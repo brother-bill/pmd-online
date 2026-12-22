@@ -695,8 +695,13 @@ export class BaseScene extends Scene {
      * Transition to an already-registered scene key, under the loading
      * curtain: it goes down here, titled from the scene registry, and the
      * target lifts it once its `onCreate` has settled (`liftCurtain`).
+     *
+     * True when the handoff was queued, false when it was refused
+     * (`startAfterStopping`): the player is still in this scene. A refusal
+     * is reported, except a second handoff while this scene is already
+     * leaving, which is a harmless double press.
      */
-    protected transitionToKey(target: string, data?: object): void {
+    protected transitionToKey(target: string, data?: object): boolean {
         // Never no data. Phaser's `Systems.start(data)` replaces
         // `settings.data` only when it is given some, so a scene entered with
         // none ran its `init` on whatever it was LAST entered with. The square
@@ -732,9 +737,21 @@ export class BaseScene extends Scene {
             // Said out loud: a refused handoff leaves the player where they
             // were with nothing on screen to say why, and an e2e that waits
             // on `currentScene()` sees only a timeout.
-            this.logger.warn('TRANSITION REFUSED', describeRefusedTransition(this, target, live));
+            const refusal = describeRefusedTransition(this, target, live);
+            this.logger.warn('TRANSITION REFUSED', refusal);
+            // Only an earlier handoff leaves `leavingFor` set here. Read
+            // defensively: a spec's scene may never have run its field
+            // initializers.
+            if (this.leavingFor === undefined) {
+                (this.crashReports as CrashReportService | undefined)?.captureDegradation(
+                    TRANSITION_REFUSED_REPORT.where,
+                    TRANSITION_REFUSED_REPORT.message,
+                    Object.fromEntries(Object.entries(refusal).map(([tag, value]) => [tag, String(value)])),
+                );
+            }
             if (!(live instanceof BaseScene && live.awaitingArrival)) this.sceneLoading?.abandon(target);
         }
+        return started;
     }
 
     /**
@@ -979,7 +996,10 @@ export function clearStaleIncomingTransition(target: Phaser.Scene | null | undef
     return true;
 }
 
-/** What a refused `scene.transition` was refused on, for the log. */
+/** The report a refused handoff sends. The message is fixed so refusals group; the scenes are tags. */
+const TRANSITION_REFUSED_REPORT = { where: 'scene/transition-refused', message: 'Scene transition refused' } as const;
+
+/** What a refused handoff was refused on, for the log and the report's tags. */
 function describeRefusedTransition(from: Phaser.Scene, key: string, target: Phaser.Scene | null | undefined) {
     const sys = target?.sys;
     return {

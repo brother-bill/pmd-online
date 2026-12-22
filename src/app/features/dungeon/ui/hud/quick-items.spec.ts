@@ -2,11 +2,12 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
@@ -135,7 +136,7 @@ describe('the strip’s cells', () => {
 /** The screen the strip is drawn on: a desktop, or a phone held either way. */
 type Screen = 'desktop' | 'phone-portrait' | 'phone-landscape';
 
-function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), screen: Screen = 'desktop') {
+function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), screen: Screen = 'desktop', extra: Provider[] = []) {
     TestBed.resetTestingModule();
     const inventory = signal(bag);
     const assigned = signal(slots);
@@ -156,6 +157,7 @@ function render(bag: InventoryItem[], slots: (string | null)[] = slotsOf(), scre
                     instant: (key: string, params?: Record<string, string | number>) => logText(key, params),
                 },
             },
+            ...extra,
         ],
     });
     const fixture = TestBed.createComponent(DungeonQuickItemsComponent);
@@ -209,9 +211,9 @@ describe('the quick item slots', () => {
 
     it('are ONE roving toolbar named Quick items: eight buttons, every kind of cell a control, one page when the bag holds nothing else', () => {
         const view = render([stack(BERRY, 3)], slotsOf(BERRY, SEED));
+        // Two toolbars: the quick strip, and Bag and Menu beside it (doc 86 §6 row 2).
         const toolbars = view.host.querySelectorAll('[role="toolbar"]');
-        expect(toolbars).toHaveLength(1);
-        expect(toolbars[0].getAttribute('aria-label')).toBe('Quick items');
+        expect(Array.from(toolbars, bar => bar.getAttribute('aria-label'))).toEqual(['Quick items', 'Bag and menu']);
         const cells = view.host.querySelectorAll('[data-quick-slot]');
         expect(cells).toHaveLength(8);
         for (const cell of cells) expect(cell.tagName).toBe('BUTTON');
@@ -243,6 +245,20 @@ describe('the quick item slots', () => {
         expect(view.slot(3).getAttribute('aria-label')).toBe('Quick slot 3, empty, Shift + 3. Choose an item');
         expect(view.slot(3).hasAttribute('aria-disabled')).toBe(false);
         expect(view.slot(4).getAttribute('aria-label')).toBe(`${getItemDef(ORB)!.name}, Stuck, Shift + 4`);
+    });
+
+    it('names a slot in the language on screen, and follows a switch while it shows (#7288)', () => {
+        const pack = switchablePack('es');
+        const view = render([stack('oran_berry', 3)], slotsOf('oran_berry', 'reviver_seed'), 'desktop', pack.providers);
+        expect(view.slot(1).getAttribute('aria-label')).toMatch(/^Baya Aranja, 3, /);
+        expect(view.slot(1).getAttribute('title')).toMatch(/^Baya Aranja, 3, /);
+        view.comp.press(1);
+        expect(view.announced()).toBe('No te queda: Semilla Revivir.');
+
+        pack.language.set('en');
+        view.flush();
+        expect(view.slot(1).getAttribute('aria-label')).toBe('Oran Berry, 3, Shift + 1');
+        expect(view.slot(1).getAttribute('title')).toBe('Oran Berry, 3, Shift + 1');
     });
 
     it('a slot whose key is unbound leaves the key out of its name', () => {

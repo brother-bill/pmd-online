@@ -78,14 +78,14 @@ class TestScene extends BaseScene {
  */
 const liveScenes: TestScene[] = [];
 
-function createScene(): TestScene {
+function createScene(captureDegradation: CrashReportService['captureDegradation'] = () => undefined): TestScene {
     const injector = Injector.create({
         providers: [
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
             { provide: SceneCatalog, useValue: new SceneCatalog() },
             { provide: LoggerService, useValue: { info: () => {}, warn: () => {} } },
-            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureDegradation } },
         ],
     });
     const scene = runInInjectionContext(injector, () => new TestScene());
@@ -761,7 +761,14 @@ describe('BaseScene hands off by stopping itself before the target starts (owner
         const heard: string[] = [];
         events.on('transitionout', () => heard.push('transitionout'));
         const live = target && {
-            sys: { isActive: () => !!target.active, isTransitioning: () => !!target.incoming, settings: {} },
+            sys: {
+                isActive: () => !!target.active,
+                isTransitioning: () => !!target.incoming,
+                // Its source is still transitioning, so the flag is live, not stale.
+                settings: target.incoming
+                    ? { isTransition: true, transitionFrom: { sys: { isTransitioning: () => true } } }
+                    : {},
+            },
         };
         Object.assign(scene, {
             events,
@@ -777,7 +784,7 @@ describe('BaseScene hands off by stopping itself before the target starts (owner
             },
         });
         const go = (key: string, data?: object) =>
-            (scene as unknown as { transitionToKey(key: string, data?: object): void }).transitionToKey(key, data);
+            (scene as unknown as { transitionToKey(key: string, data?: object): boolean }).transitionToKey(key, data);
         return { queued, heard, go };
     }
 
@@ -804,6 +811,49 @@ describe('BaseScene hands off by stopping itself before the target starts (owner
         go('target');
         go('elsewhere');
         expect(queued).toHaveLength(2);
+    });
+
+    it('answers true for a queued handoff, and reports nothing', () => {
+        const degradation = vi.fn();
+        const { go } = onManager(createScene(degradation), {});
+        expect(go('target')).toBe(true);
+        expect(degradation).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { why: 'running', target: { active: true }, tags: { targetExists: 'true', targetActive: 'true' } },
+        { why: 'incoming', target: { incoming: true }, tags: { targetExists: 'true', targetIncoming: 'true' } },
+        { why: 'missing', target: null, tags: { targetExists: 'false', targetActive: 'undefined' } },
+    ])('answers false for a $why target, and reports it once', ({ target, tags }) => {
+        const degradation = vi.fn();
+        const { go } = onManager(createScene(degradation), target);
+        expect(go('target')).toBe(false);
+        expect(degradation).toHaveBeenCalledExactlyOnceWith(
+            'scene/transition-refused',
+            'Scene transition refused',
+            expect.objectContaining({ from: 'from', to: 'target', sourceTransitioning: 'false', ...tags }),
+        );
+        const sent = degradation.mock.calls[0][2] as Record<string, unknown>;
+        expect(Object.keys(sent).sort()).toEqual([
+            'from', 'sourceTransitioning', 'targetActive', 'targetExists', 'targetIncoming', 'targetStatus', 'to',
+        ]);
+        expect(Object.values(sent).every(value => typeof value === 'string')).toBe(true);
+    });
+
+    it('answers false for a second handoff while leaving, and does not report the double press', () => {
+        const degradation = vi.fn();
+        const { go } = onManager(createScene(degradation), {});
+        expect(go('target')).toBe(true);
+        expect(go('target')).toBe(false);
+        expect(go('elsewhere')).toBe(false);
+        expect(degradation).not.toHaveBeenCalled();
+    });
+
+    it('still answers on a scene whose field initializers never ran (a spec double)', () => {
+        const scene = createScene();
+        const { go } = onManager(scene, null);
+        Object.assign(scene, { crashReports: undefined });
+        expect(go('target')).toBe(false);
     });
 
     it('a new visit of this scene is not leaving any more', () => {

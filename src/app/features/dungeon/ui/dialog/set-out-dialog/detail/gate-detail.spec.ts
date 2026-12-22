@@ -249,7 +249,11 @@ describe('gateDetail', () => {
         );
         expect(pitDetail.wildFacts.map(f => f.key)).toEqual(['boss']);
         expect(pitDetail.flags).toEqual([]);
-        expect(pitDetail.rules.length).toBeGreaterThan(0);
+        // The rule for the copy's moves, then the set picked at the gate (doc 97 §4).
+        expect(pitDetail.rules.slice(1, 3)).toEqual([
+            enInstant('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
+            enInstant('dungeon_select.info.pit_rule.picked'),
+        ]);
 
         const raidDetail = gateDetail({
             t,

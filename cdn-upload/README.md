@@ -4,7 +4,14 @@ This folder mirrors keys of the asset CDN (`assets.tahatime.com`). Nothing
 here ships with the site, and nothing reads it at run time: each file goes
 up to the same key on the R2 bucket, and is then deleted from here.
 
-Nothing is waiting.
+Waiting (2026-12-20), each for the same key on the bucket:
+
+- `sound/battle/DUN_Throw_Arc.mp3` and `sound/battle/DUN_Throw_Spike.mp3`:
+  the sound a thrown item makes as it leaves the hand
+  (`src/app/shared/config/throw-sfx.config.ts`), encoded with
+  `pnpm run encode:mp3 -- --from-cdn` from the rip's own Ogg of each key.
+  Both are on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`), which comes
+  back off once they answer 200. Until then a throw is silent, as it was.
 
 ## Sounds are MP3, one file each
 

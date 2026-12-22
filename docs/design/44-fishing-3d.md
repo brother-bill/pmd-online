@@ -1,7 +1,5 @@
 # 44 — Fishing in 3D: the lakeside view (experiment)
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: **written by an automated job as a proposal**, not by the owner. Automated job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when an automated job's proposal gets read as a work order._
 
 > **Implementation notice (#822):** this document is historical proposal
@@ -27,7 +25,7 @@ swimming. Then a **timing** phase: a vertical bar with a green zone in the
 middle, where the player presses A to stop a moving marker inside the zone,
 N times by rarity. On success the item or Pokémon **leaps out of the water**.
 The open question: *how do we render a 3D view and still have the 2D sprites
-look right?*
+look right?* (Answered in §4 and §5; the view shipped under #822.)
 
 **The short answer.**
 
@@ -1053,3 +1051,18 @@ base measured off the desktop tier, plus its `kind: "model"` credit row in
 | `lake_tackle_box` | An open tackle box with lures | 0.45 | On the deck beside the leader. |
 | `lake_bait_bucket` | A small tin bait bucket | 0.35 | On the deck beside the leader. |
 | `lake_signboard` | A wooden signboard on a post, its face blank (no lettering) | 1.4 | At the jetty's foot. |
+
+## §14 Open items
+
+The proposal's plan (§10, F3D-0 to F3D-7, and the §11 decisions) is
+superseded by what shipped: the pond opens the 3D lake (#822), the reel is
+§12's hold-to-lift, Detail is Settings → Video's, and §13.1's ten `lake_*`
+models shipped on 2026-11-20.
+
+- #822 done: the lakeside view as the pond's only fishing view, in a
+  full-view overlay, with one strike and the hold-to-lift reel (§12); the
+  wrangle and timing phases and the Patient/Simple options were never built.
+- none (needs real phones, which no automated job has) F3D-7's phone frame
+  rate: §9.3 measured only SwiftShader, and "no real phone has been
+  measured" still stands; Auto's verdict on a phone GPU is unverified.
+

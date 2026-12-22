@@ -22,6 +22,7 @@ import type { PokemonIconHeld } from './pokemon-icon.component';
             [level]="level()"
             [shiny]="shiny()"
             [held]="held()"
+            [heldItem]="heldItem()"
             [registered]="registered()"
             [favorite]="favorite()"
             [slot]="slot()"
@@ -34,6 +35,7 @@ class HostComponent {
     readonly level = signal<number | null>(12);
     readonly shiny = signal(false);
     readonly held = signal<PokemonIconHeld>('none');
+    readonly heldItem = signal<string | null>(null);
     readonly registered = signal(false);
     readonly favorite = signal(false);
     readonly slot = signal('');
@@ -106,6 +108,38 @@ describe('PokemonIconComponent', () => {
         // The bag's own marker for a stuck item, not the gem in a new colour.
         expect(face.querySelector('.held.stuck')!.textContent).toContain('🔒');
         expect(face.querySelector('.held svg.gem')).toBeNull();
+    });
+
+    it('draws the held item itself when told which, with the lock over it when it is stuck', () => {
+        host.held.set('held');
+        host.heldItem.set('oran_berry');
+        render();
+        expect(face.querySelectorAll('.held app-item-icon')).toHaveLength(1);
+        expect(face.querySelector('.held svg.gem')).toBeNull();
+        expect(face.querySelector('.held')!.textContent).not.toContain('🔒');
+
+        host.held.set('stuck');
+        render();
+        expect([...face.querySelector('.held.stuck')!.children].map(el => el.className)).toEqual(['lock', 'held-art']);
+    });
+
+    it('falls back to the gem when the picture will not load, and tries again for another item', () => {
+        host.held.set('held');
+        host.heldItem.set('oran_berry');
+        render();
+        face.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
+        render();
+        expect(face.querySelector('app-item-icon')).toBeNull();
+        expect(face.querySelector('.held svg.gem')).not.toBeNull();
+
+        host.heldItem.set('power_band');
+        render();
+        expect(face.querySelector('app-item-icon')).not.toBeNull();
+        // No picture to ask for at all: the gem from the start.
+        host.heldItem.set('not_a_real_item');
+        render();
+        expect(face.querySelector('app-item-icon')).toBeNull();
+        expect(face.querySelector('.held svg.gem')).not.toBeNull();
     });
 
     it('stars a favorite in the top-left corner, alone or beside the slot chip', () => {

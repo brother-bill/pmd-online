@@ -2,7 +2,7 @@ import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import { inject, isDevMode } from '@angular/core';
@@ -49,6 +49,9 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
+import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -69,6 +72,7 @@ import type {
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
@@ -83,9 +87,10 @@ import {
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
-import { classifyRejoinFollow } from './rejoin-follow';
+import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { startPartyRun, type PartyRunResume } from './party-run-start';
+import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -206,6 +211,8 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { mayFieldLocalAllies } from '../../../dungeon/scenes/coop-allies';
+import { NO_FLOOR_BOOSTS, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
 import {
     parkedItemCount,
@@ -258,6 +265,7 @@ import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
 import {
     LANTERN_WALL_KEY,
+    LANTERN_WALL_ART,
     lanternWallFootprint,
     lanternWallGlow,
     lanternWallInteractable,
@@ -265,8 +273,11 @@ import {
     mountLanternWall,
     type LanternWallArt,
 } from './square-lantern-wall';
+import { LanternWallScenery } from './square-lantern-wall-art';
+import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
+import { loadStoryImage } from '../../../story/scenes/story-backdrops';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
-import { lanternWallRows } from '../../../story/lib/lantern-wall';
+import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import {
     JIRACHI,
@@ -299,6 +310,7 @@ import { CampsService } from '../../../home/services/camps.service';
 import { friendAreaNameKey, friendAreaPrice } from '../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
+import { WorldMapHereService } from '../../services/world-map-here.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -325,6 +337,7 @@ import {
     GUILD_STAIRS_STATION,
     guildStairsLampHeld,
 } from './square-guild-stairs';
+import { SWAP_SHOP_STATION } from './square-swap-shop';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -369,7 +382,6 @@ import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -381,7 +393,8 @@ import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
-import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { seededGateId, seededModeOfGateId, seededRunRefusal, seededServerGeneratorLine } from '../../../dungeon/lib/seeded-run';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
@@ -389,7 +402,7 @@ import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config
 import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
-import { followRunIn } from '../district/town-run-follow';
+import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
@@ -519,12 +532,16 @@ interface HubGhost {
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly eggHatch = inject(EggHatchService);
+    private readonly rosterCapNotice = inject(RosterCapNoticeService);
+    private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
+    /** "Gathering the party…" while the gate waits on the square (doc 66 §4). */
+    private readonly gatheringLine = inject(GatheringLineService);
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
@@ -553,6 +570,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly storyClock = inject(ServerClock);
     private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
+    private readonly worldMapHere = inject(WorldMapHereService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
     private galleryStage: HubGalleryStage | null = null;
@@ -642,6 +660,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private lanternWallSolid?: Phaser.GameObjects.Rectangle;
     private lanternWallGlowOff?: () => void;
     private lanternWallDrawn?: string;
+    /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
+    private lanternWallScenery?: LanternWallScenery;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -911,13 +931,52 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The square follows on the spot, as it always has: the gate is here,
-     * and this path's own dialogs (SOS, parked run, raid week) are the only
-     * questions. Every other town map asks Follow / Stay first.
+     * The square follows a fresh start on the spot, as it always has: the
+     * gate is here, and this path's own dialogs (SOS, parked run, raid week)
+     * are the only questions. Every other town map asks Follow / Stay first.
+     *
+     * A teammate's Resume of a parked run (doc 52 §6, owner 2026-12-19) goes
+     * to the party that was in it: a member holding their own copy of that
+     * run follows on the spot, and anyone else gets the Follow / Stay the
+     * other maps ask (`squareRunStartWay`), on the square's own follow path.
      */
     protected override onPartyRunStart(payload: RunStartPayload): void {
         if (this.run.isActive()) return;
-        void this.followPartyRun(payload);
+        if (payload.floor === undefined) {
+            void this.followPartyRun(payload);
+            return;
+        }
+        void this.takePartyResume(payload).catch(this.crashReports.reportRejection('hub/party-resume'));
+    }
+
+    /** The square's Follow / Stay for a resume of a run this member was not in. */
+    private resumeOffer?: TownRunFollow;
+
+    /** A teammate resumed a parked run: follow it if it is ours too, otherwise ask. */
+    private async takePartyResume(payload: RunStartPayload): Promise<void> {
+        const visit = this.hubVisitId;
+        const here = () => this.scene.isActive() && visit === this.hubVisitId;
+        const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
+        if (!here() || this.run.isActive()) return;
+        if (squareRunStartWay(plan, payload) === 'follow') {
+            await this.followPartyRun(payload);
+            return;
+        }
+        this.resumeOffer ??= new TownRunFollow({
+            dialogs: this.dialogService,
+            trans: this.trans,
+            isActive: () => this.scene.isActive(),
+            runActive: () => this.run.isActive(),
+            dungeonName: dungeonId => this.runDisplayName(dungeonId),
+            // Already in the square: the follow is taken here, not walked to.
+            leaveToFollow: arrival => {
+                void this.followPartyRun(arrival.followRun).catch(this.crashReports.reportRejection('hub/party-resume-follow'));
+            },
+        });
+        await this.resumeOffer.offer(
+            payload,
+            this.storyText('story.party.follow.resume_body', { floor: String(payload.floor ?? 1) }),
+        );
     }
 
     private tutorialPartyDeferred = false;
@@ -1333,6 +1392,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case GUILD_STAIRS_STATION:
                 await this.useGuildStairs();
                 return;
+            // Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items in, a
+            // rarer one out. Lazily imported like the register: the dialog and
+            // the swap tables are nothing the title screen needs.
+            case SWAP_SHOP_STATION: {
+                this.dialogBusy = true;
+                const { SwapShopDialogComponent } = await import(
+                    '../../ui/dialog/swap-shop-dialog/swap-shop-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(SwapShopDialogComponent);
+                return;
+            }
         }
     }
 
@@ -1659,7 +1729,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
-        if (key === LANTERN_WALL_KEY && this.lanternWallArt) {
+        if (key === LANTERN_WALL_KEY && (this.lanternWallArt || this.lanternWallScenery)) {
             if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
             void this.openLanternWall();
             return Promise.resolve(true);
@@ -2288,6 +2358,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             lanterns: this.v5Lanterns.map(hung => hung.lantern),
             spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
             guildGlow: () => this.guildLight?.light() ?? null,
+            sceneLights: () => this.lanternWallScenery?.lights() ?? [],
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
@@ -3026,7 +3097,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 const accessories = peer.accessories ?? '';
                 if (accessories !== existing.accessories) {
                     existing.accessories = accessories;
-                    existing.driver.setAccessories(parseAccessoryIds(accessories));
+                    const look = parseAccessoryLook(accessories);
+                    existing.driver.setAccessories(look.ids, look.fit);
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
@@ -3183,7 +3255,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // the body went up bare for a frame and the hat popped on after:
             // a party back from a dungeon saw its teammate undressed, and the
             // co-op e2e read the bare frame on a slow runner.
-            driver.setAccessories(parseAccessoryIds(latest.accessories));
+            const look = parseAccessoryLook(latest.accessories);
+            driver.setAccessories(look.ids, look.fit);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);
@@ -3437,7 +3510,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * Turn in every finished daily job and story quest (doc 82 §2–§8):
-     * paid while the walker is held, the quests' scenes, ONE summary and the
+     * paid while the walker is held, each paid job's reward scene, ONE summary and the
      * rank-ups (`ArrivalTurnInService`). The items are owed, for the drain
      * that follows to place.
      */
@@ -3452,6 +3525,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         } catch (error) {
             this.crashReports.reportRejection('hub/turn-in')(error);
         }
+    }
+
+    /** Learn and name the recipes the story and the ranks have taught (`TaughtRecipesNoticeService`). */
+    private async noticeTaughtRecipes(): Promise<void> {
+        await this.taughtRecipesNotice.noticeIfTaught().catch(this.crashReports.reportRejection('hub/taught-recipes'));
     }
 
     private async performHubEntryFlow(): Promise<void> {
@@ -3519,6 +3597,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.save.ensureCampLedger();
         } catch (error) {
             this.crashReports.reportRejection('hub/camp-ledger')(error);
+        }
+        if (!alive()) return;
+        // And once per save: the accessories and camp pleas an older save
+        // kept for Pokémon long since freed (freed-pokemon-records.ts).
+        // Silent; a save with nothing left behind only gets its stamp.
+        try {
+            await this.save.pruneFreedPokemonRecords();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/freed-pokemon-records')(error);
         }
         if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
@@ -3602,11 +3689,26 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // registry row when it hatched is handed over once it has one, and an
         // Egg that can hatch now gets one notice saying so. Never a dialog by
         // itself: the Hatch is the player's, at Kangaskhan Storage.
+        let eggNoticeShown = false;
         try {
             await this.eggHatch.deliverOwedItems();
-            if (alive()) await this.eggHatch.noticeIfReady();
+            if (alive()) eggNoticeShown = await this.eggHatch.noticeIfReady();
         } catch (error) {
             this.crashReports.reportRejection('hub/egg-hatch')(error);
+        }
+        if (!alive()) return;
+        // Recipes the story or a rank taught (doc 53 §15) are named in one
+        // notice. After the Egg's, whose notice is said once a session and
+        // would be lost under this one; these keep until a notice is free.
+        await this.noticeTaughtRecipes();
+        if (!alive()) return;
+        // A roster close to its cap gets one notice per step (doc 93 §5.3).
+        // One notice is up at a time, so the Egg's and the recipes' go first
+        // and this one keeps, unrecorded, until the next entry.
+        try {
+            if (!eggNoticeShown) await this.rosterCapNotice.noticeIfNear();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/roster-cap-notice')(error);
         }
         if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that
@@ -3634,6 +3736,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
+        // The recipes again, for one the beat just played teaches.
+        if (alive()) await this.noticeTaughtRecipes();
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the
@@ -4569,7 +4673,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
         if (this.session.isActive() && this.session.hasCompany()) {
-            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined);
+            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
+        } else {
+            await this.settleFloorBoosts({ parked: state });
         }
         await this.changeScene();
     }
@@ -4687,32 +4793,57 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
             const [own, townsfolk] = await Promise.all([this.lanternWall.own(), this.lanternWall.townsfolk()]);
             if (!current()) return;
-            const slots = lanternWallSlots(lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() }));
-            const drawn = JSON.stringify(slots);
-            if (this.lanternWallArt && this.lanternWallDrawn === drawn) return;
+            const rows = lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() });
+            const { texture, path } = LANTERN_WALL_SHEET;
+            const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
+            if (!current()) return;
+            const drawn = JSON.stringify([art, rows]);
+            if (this.lanternWallDrawn === drawn) return;
             this.takeDownLanternWall();
-            this.lanternWallArt = mountLanternWall(this, slots);
-            this.lanternWallDrawn = drawn;
-            const day = BALANCE.lanternWall.dayGlow;
-            const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
-            light();
-            this.lanternWallGlowOff = this.onFrame('update', light);
+            if (art) this.standLanternWall(rows);
+            else this.drawLanternWall(rows);
             // The frame's foot: the walker bumps into it rather than through it.
             this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
-            this.addInteractable(lanternWallInteractable());
+            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h));
+            this.lanternWallDrawn = drawn;
         } catch (error) {
             this.crashReports.reportRejection('hub/lantern-wall')(error);
         }
     }
 
+    /** The wall as its art: the moon ring and its lanterns, lit by the town's dusk and lighting the square. */
+    private standLanternWall(rows: readonly LanternWallRow[]): void {
+        const scenery = new LanternWallScenery(this, {
+            lanterns: hungLanterns(rows),
+            // With the street lamps' own glow: under the crowns, over every walker.
+            haloDepth: DISTRICT_DEPTHS.above - 0.25,
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion: () => this.effectiveReducedMotion(),
+        });
+        for (const sprite of scenery.images()) this.registerLightingArt({ sprite, kind: 'surface' });
+        this.lanternWallScenery = scenery;
+        this.lanternWallGlowOff = this.onFrame('update', (time: number) => scenery.update(time));
+    }
+
+    /** The wall drawn in code, while its sheet is not here. */
+    private drawLanternWall(rows: readonly LanternWallRow[]): void {
+        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
+        const day = BALANCE.lanternWall.dayGlow;
+        const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
+        light();
+        this.lanternWallGlowOff = this.onFrame('update', light);
+    }
+
     /** Take the wall down: its art, collider, light and prompt. */
     private takeDownLanternWall(): void {
-        if (!this.lanternWallArt) return;
+        if (!this.lanternWallArt && !this.lanternWallScenery) return;
         this.lanternWallGlowOff?.();
         this.lanternWallGlowOff = undefined;
-        this.lanternWallArt.frame.destroy();
-        this.lanternWallArt.glow.destroy();
+        this.lanternWallArt?.frame.destroy();
+        this.lanternWallArt?.glow.destroy();
         this.lanternWallArt = undefined;
+        this.lanternWallScenery?.destroy();
+        this.lanternWallScenery = undefined;
         this.lanternWallDrawn = undefined;
         this.lanternWallSolid?.destroy();
         this.lanternWallSolid = undefined;
@@ -5178,7 +5309,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private resumeParkedRun(state: PmdRunState, rescued = false): void {
         if (state.dungeonId === PIT_ID) {
-            this.launchFrozenPit(state);
+            void this.launchFrozenPit(state);
         } else if (state.dungeonId === RAID_ID) {
             void this.launchFrozenRaid(state);
         } else if (storyRun(state.dungeonId)) {
@@ -5368,7 +5499,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // offered item that came back says where it went.
         const withdrawn = job?.status === 'cancelled';
         const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
-        const offered = state.rescueRewardItem ? getItemDef(state.rescueRewardItem)?.name ?? state.rescueRewardItem : null;
+        const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
         await this.dialogService.confirm({
             title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
             body: say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body') +
@@ -5380,18 +5511,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
-    private launchFrozenPit(state: PmdRunState): void {
+    private async launchFrozenPit(state: PmdRunState): Promise<void> {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5420,29 +5552,56 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
     }
 
     /**
-     * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`, so every member
-     * rolls the starter's items and shiny coats: nothing when the run
-     * replays its contents.
+     * The run start's word on this visit's contents and coat salts
+     * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
+     * through `startPartyRun`, so every member rolls the starter's items and
+     * shiny coats: nothing when the run replays its contents. With them, the
+     * run's floor boosts (`floorBoostExtra`), so every member builds the
+     * starter's floors.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
-        const salt = this.run.contentsSalt();
-        return salt === null ? {} : { contentsSalt: salt };
+    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'floorBoosts'> {
+        return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
+    }
+
+    /**
+     * Settle what the bags that set out raise on this run's floors (doc 88
+     * §8, EX-6d, `startingFloorBoosts`), after the run started and before
+     * its first floor is built or announced. `offers` are the members'
+     * words, when they were asked. A read that fails leaves the run with no
+     * boost rather than keeping the team in town.
+     */
+    private async settleFloorBoosts(
+        from: { parked?: PmdRunState; offers?: readonly FloorBoostOffer[] } = {},
+    ): Promise<void> {
+        try {
+            this.run.setFloorBoosts(await startingFloorBoosts({
+                save: this.save,
+                leadersOnly: !mayFieldLocalAllies({
+                    partyRun: this.run.partyRun(),
+                    sessionActive: this.session.isActive(),
+                    peerCount: this.session.peers().length,
+                }),
+                ...from,
+            }));
+        } catch (error) {
+            this.crashReports.reportRejection('hub/floor-boosts')(error);
+        }
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5454,10 +5613,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
-        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
-        // one that parked beside a shiny, does not find the same box or the
-        // same shiny waiting. Looted
-        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        // fresh items (owner 2026-12-06): a rescued team does not find the
+        // same box waiting. Looted tiles stay looted (`lootedTiles`), so
+        // nothing taken comes back. The shiny COATS stay (owner 2026-12-19,
+        // epic #85: a reroll on resume was the farm): `setResume` below puts
+        // back the parked coat salt, and a shiny already knocked out on the
+        // parked floor comes back plain (`coatsTaken`).
         this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
@@ -5476,7 +5637,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // whoever is here now, never read back from the parked run. The
         // descent is not: it is the parked run's, and the starter's word
         // carries it so every member walks the same floors (doc 71 §16.1).
-        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat });
+        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
+        else await this.settleFloorBoosts({ parked: state });
         void this.changeScene();
     }
 
@@ -5609,7 +5771,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
      * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun.
+     * said, and nothing is begun. A fresh attempt checks it on this device
+     * before the server's open (#7345), so a build ahead of the day's pin
+     * names the day its floors start, and is never told to reload.
      */
     private async launchSeeded(mode: SeededRunMode): Promise<void> {
         // Fetched on the first press, not with the square: the boot closure
@@ -5623,7 +5787,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
@@ -5658,18 +5822,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
+            // The generator pin first, on this device (#7345): a build that
+            // cannot play the key's run says why (an older one reloads, a
+            // newer one names the day its floors start) before anything is
+            // asked of the server, so a signed-in player's open is never
+            // spent on a run this build would refuse.
+            const clientRun = seededRunForKey(mode, clientKey);
+            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
+            if (local) {
+                await this.saySeededLine(local);
+                return;
+            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
             const source = await this.seededAttempts.source(mode);
             if (source.kind === 'refused') {
-                await this.sayStory([
-                    this.storyText(
-                        source.code === 'seeded.daily-spent'
-                            ? 'story.hub.seeded.daily_spent_account'
-                            : 'story.hub.seeded.server_generator',
-                    ),
-                ]);
+                await this.saySeededLine(
+                    source.code === 'seeded.daily-spent'
+                        ? { key: 'story.hub.seeded.daily_spent_account' }
+                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                );
                 return;
             }
             start = seededStartOf(mode, clientKey, source);
@@ -5690,8 +5863,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                   : undefined,
         );
         if (refusal) {
-            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
-            await this.sayStory([this.storyText(refusal.key, params)]);
+            await this.saySeededLine(refusal);
             return;
         }
         if (!resumed) {
@@ -5716,6 +5888,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
         }
         void this.changeScene();
+    }
+
+    /** Say a seeded run's line (a refusal, the server's no) in the story box. */
+    private async saySeededLine(line: LogLine): Promise<void> {
+        const params = Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)]));
+        await this.sayStory([this.storyText(line.key, params)]);
     }
 
     /**
@@ -5889,6 +6067,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // shiny coats on the seed's floors. No field (a starter that predates
         // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
+        // …and the starter's coat salt, when a resume kept its coats apart.
+        this.run.setCoatSalt(payload.coatSalt ?? null);
+        // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
+        this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -5917,15 +6099,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
-            this.launchFrozenPit(parked);
+            await this.launchFrozenPit(parked);
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         this.run.startPitRun();
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5961,11 +6144,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -6038,7 +6222,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
-        if (this.session.isActive()) await this.startPartyRun(def.id);
+        // A rescue walks the fallen team's floors, so the rescuer's own bag
+        // raises nothing on them (doc 88 §8, EX-6d).
+        if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null);
+        else if (rescueSeed === null) await this.settleFloorBoosts();
         void this.changeScene();
     }
 
@@ -6047,15 +6234,23 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * then broadcast the one owner-aware plan and the run's one first-clear
      * cap (`party-run-start.ts`). Distinct story quests cannot both advance:
      * the starter gets an inline, keyboard/gamepad/screen-reader operable
-     * choice and only that story enters the plan.
+     * choice and only that story enters the plan. `floors` is the parked run
+     * a resume's floor boosts are read off (`settleFloorBoosts`), or null
+     * for a run that takes none.
      */
-    private startPartyRun(dungeonId: string, resume?: PartyRunResume): Promise<void> {
+    private startPartyRun(
+        dungeonId: string,
+        resume?: PartyRunResume,
+        floors: { parked?: PmdRunState } | null = {},
+    ): Promise<void> {
         return startPartyRun(
             {
                 session: this.session,
                 answer: this.missionPlanAnswer,
                 run: this.run,
                 story: this.storyDirector,
+                gathering: this.gatheringLine,
+                ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([
                         {
@@ -6148,13 +6343,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
-        const mine = await this.rescue.listMine();
+        // Both reads are HTTP on the live square: the gathering line says
+        // so if they take a while (doc 66 §4).
+        const mine = await this.gatheringLine.during(this.rescue.listMine());
         // A claim past its 6 hours drops out of `mine` (api-time clears the
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
         const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.rescue.listOpen()).find(j => carried.has(j.id));
+        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
@@ -6176,10 +6373,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * did, and the square went on reading its keepers under the pointer).
      * A handoff that never happened (another took the curtain, or Phaser
      * refused it) gives the square back.
+     *
+     * It is also where the world map's "You are here" follows the run
+     * (doc 41 §9 W4): a followed, rejoined or resumed run never passed the
+     * gate. By `floorProfileId`, not the dungeon's id: the Pit, a raid and a
+     * seeded run wear a borrowed dungeon's skin, and their own ids, like a
+     * story run's, stand on no region and leave the marker alone.
      */
     async changeScene(): Promise<void> {
+        const placedId = this.run.floorProfileId();
+        if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
         const visit = this.hubVisitId;
         this.departing = true;
+        this.gatheringLine.clear();
         const player = this.player;
         const locked = !!player && !player.inputLocked;
         if (locked) player.inputLocked = true;
@@ -6195,6 +6401,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.gatheringLine.clear();
         this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
         this.rescueConfirmed = undefined;

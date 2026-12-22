@@ -16,6 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
+import { KEEPER_AWAY, KEEPER_IN_ROOM, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Charge, copying and partners (#6486, part 21): Wind Power and
@@ -249,6 +250,8 @@ function makeEngine(leader: DungeonEntity, ...rest: DungeonEntity[]) {
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
         syncEntities: vi.fn(),
+        // The raise record's clock (`TurnEngine.noteStatsRose`).
+        turnNumber: () => 1,
         setPhase: () => undefined,
         allyTacticFor: () => 'normal' as const,
         dungeonActive: () => true,
@@ -342,5 +345,62 @@ describe('Dancer copies a dance (TurnEngine.answerDance)', () => {
         await answerDance(leader, cast('Swords Dance'));
         expect(foe.direction).toBe('up-left');
         expect(foe.stats.statStages.atk).toBeGreaterThan(10);
+    });
+});
+
+describe('an ally’s two-turn release and Dancer copy spare a calm shopkeeper', () => {
+    /** An ally that stored a Meteor Beam to the right, the foe gone since. */
+    function charged(keeperCalm: boolean) {
+        const board = shopkeeperBoard({ moves: ['Meteor Beam'], keeperAt: { x: 8, y: 5 }, foeAt: null, keeperCalm });
+        board.ally.stats.charging = { moveName: 'Meteor Beam', direction: 'right' };
+        return board;
+    }
+
+    it('the release spends the charge and fails', async () => {
+        const board = charged(true);
+        await board.turn({ type: 'wait' });
+        expect(board.ally.stats.charging).toBeUndefined();
+        expect(board.swings).toEqual([]);
+        expect(board.keys.slice(-2)).toEqual(['dungeon.log.combat.unleashed', 'dungeon.log.combat.failed']);
+        expect(board.keeperHurt()).toBe(false);
+    });
+
+    it('the release fires at a hostile keeper', async () => {
+        const board = charged(false);
+        await board.turn({ type: 'wait' });
+        expect(board.swings).toEqual(['Meteor Beam']);
+        expect(board.keeperHurt()).toBe(true);
+    });
+
+    /** An ally with Dancer beside the leader, facing `keeperAt`'s side of the room. */
+    function dancer(keeperAt: { x: number; y: number }) {
+        const board = shopkeeperBoard({ moves: ['Tackle'], keeperAt, foeAt: null });
+        board.ally.stats.ability = 'Dancer';
+        board.moveTo(board.leader, { x: 4, y: 5 });
+        return board;
+    }
+
+    it('the copy is skipped with no line, and a later dance that spares him is still copied', async () => {
+        const board = dancer(KEEPER_IN_ROOM);
+        await board.answerDance(board.leader, 'Teeter Dance');
+        expect(board.swings).toEqual([]);
+        expect(board.keys).not.toContain('dungeon.log.ability.dancer');
+        await board.answerDance(board.leader, 'Swords Dance');
+        expect(board.swings).toEqual(['Swords Dance']);
+    });
+
+    it('with him out of reach the same dance is copied', async () => {
+        const board = dancer(KEEPER_AWAY);
+        await board.answerDance(board.leader, 'Teeter Dance');
+        expect(board.swings).toEqual(['Teeter Dance']);
+        expect(board.keys).toContain('dungeon.log.ability.dancer');
+    });
+
+    it('a skipped copy of a foe’s dance does not turn the holder', async () => {
+        const board = shopkeeperBoard({ moves: ['Tackle'], foeAt: { x: 4, y: 5 } });
+        board.ally.stats.ability = 'Dancer';
+        await board.answerDance(board.foe, 'Teeter Dance');
+        expect(board.swings).toEqual([]);
+        expect(board.ally.direction).toBe('right');
     });
 });

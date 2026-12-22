@@ -24,6 +24,7 @@ import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import { bossStoryRewardMoney } from '../../features/dungeon/lib/boss-story-reward';
 import { floorGenerationProfile } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
 import { moneyPileCenter } from '../../features/dungeon/lib/money-curve';
+import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { iqXpMultiplier } from '../../features/dungeon/lib/turn-system/iq-skills';
 import type { DungeonEntity } from '../../features/dungeon/lib/turn-system/entity-types';
 import { clearMoney } from '../../features/dungeon/scenes/expedition-settlement';
@@ -211,12 +212,14 @@ const MAX_BASE_EXP = Math.max(...Object.values(EOS_BASE_EXP), ...Object.values(D
 
 /**
  * The largest multiplier on a member's award: Exp. Elite (`iqXpMultiplier`)
- * or a bright café meal, whichever is larger (`cafeMealXpMultiplier`).
+ * or a bright café meal, whichever is larger (`cafeMealXpMultiplier`), with
+ * an `xpScale` exclusive item's share on top (doc 88 §8 EX-6g).
  * `regularOnlyExpScale` and a split `multiplayerXpShare` only ever shrink it.
  */
 function maxXpMultiplier(): number {
     const eliteHolder = { stats: { iqSkills: ['Exp. Elite'] } } as unknown as DungeonEntity;
-    return cafeMealXpMultiplier(iqXpMultiplier(eliteHolder), 'bright');
+    const bagShare = Math.max(...EXCLUSIVE_ITEM_DEFS.map(({ exclusive: { effect } }) => (effect.kind === 'xpScale' ? effect.scalar! - 1 : 0)));
+    return cafeMealXpMultiplier(iqXpMultiplier(eliteHolder), 'bright') + bagShare;
 }
 
 /**

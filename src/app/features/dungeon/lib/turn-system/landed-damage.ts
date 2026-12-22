@@ -3,6 +3,8 @@ import {
     applyEnemyDamageTuning,
     type EnemyDamageTuningContext,
 } from '../../../../shared/config/balance.config';
+import { hasActiveAbility } from './ability-engine';
+import type { DungeonEntity } from './entity-types';
 
 /**
  * What happens to one picked damage roll before it lands: the layers the
@@ -18,7 +20,7 @@ export interface LandedDamageLayers {
      * Super Fang halves, a Fissure knocks out), so no layer below moves it.
      */
     flat: boolean;
-    /** A burned attacker's physical move, unless it has Guts. */
+    /** A burned attacker's damaging hit, unless it has Guts (`burnWeakens`). */
     burnWeakened: boolean;
     /** Set when an enemy hits your side; null for every other pairing. */
     enemyTuning: EnemyDamageTuningContext | null;
@@ -26,6 +28,18 @@ export interface LandedDamageLayers {
     screenScalar: number;
     /** The floor conditions' factor and Me First's boost, 1 without them. */
     floorScalar: number;
+    /**
+     * The target is Wide Open (Glaive Rush, doc 83 §3.11):
+     * `BALANCE.wideOpenDamageScalar`, 1 otherwise (`wideOpenScalarFor`).
+     */
+    wideOpenScalar: number;
+    /**
+     * What the bag's exclusive items do to this hit (doc 88 §8 EX-6a,
+     * `exclusiveDamageScalar`): the attacker's damage dealt times the
+     * target's damage taken. Absent or 1 without them, so the wiki's damage
+     * calculator, which has no bag, leaves it out.
+     */
+    bagScalar?: number;
 }
 
 /** One roll through each layer: the number after each, the last one landing. */
@@ -40,21 +54,51 @@ export interface LandedDamage {
 
 export function landedDamage(roll: number, layers: LandedDamageLayers): LandedDamage {
     const rolled = Math.max(1, roll);
-    // Burned attackers deal reduced physical damage (any side).
+    // A burned attacker's hit is cut, physical or special (any side).
     const afterBurn = !layers.flat && layers.burnWeakened
-        ? Math.max(1, Math.floor(rolled * BALANCE.burnPhysicalScalar))
+        ? Math.max(1, Math.floor(rolled * BALANCE.burnDamageScalar))
         : rolled;
     // Enemy tuning layer (balance.config.ts): enemy → player/ally hits only.
     const afterTuning = !layers.flat && layers.enemyTuning
         ? applyEnemyDamageTuning(afterBurn, layers.enemyTuning)
         : afterBurn;
-    // Screens, then the floor: after the tuning layer, so a screen halves
-    // what would really have landed. Floored, with a 1-damage minimum —
-    // halving is a halving, never an immunity.
+    // Screens, then the floor, then Wide Open, then the bag: after the
+    // tuning layer, so a screen halves what would really have landed. One
+    // product, floored, with a 1-damage minimum — halving is a halving,
+    // never an immunity.
     const screen = layers.flat ? 1 : layers.screenScalar;
     const floor = layers.flat ? 1 : layers.floorScalar;
-    const landed = screen * floor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * screen * floor));
+    const open = layers.flat ? 1 : layers.wideOpenScalar;
+    const bag = layers.flat ? 1 : (layers.bagScalar ?? 1);
+    const factor = screen * floor * open * bag;
+    const landed = factor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * factor));
     return { roll: rolled, afterBurn, afterTuning, landed };
+}
+
+/**
+ * Does a burn weaken this hit? The one test the combat resolver, the ally's
+ * move scoring and the wiki's damage calculator all ask, for the
+ * `burnWeakened` layer.
+ *
+ * Explorers of Sky cuts every damaging hit a burned attacker lands,
+ * physical or special (`BURN_DAMAGE_MULTIPLIER`, `BALANCE.burnDamageScalar`,
+ * doc 01 row 16). Two exemptions:
+ *  - Guts (owner 2026-12-20, #7048 (a)): its holder is not weakened at all,
+ *    a recorded departure from EoS, where it is. An ability that is
+ *    suppressed (Gastro Acid) is no exemption (`hasActiveAbility`).
+ *  - A flat hit (a fixed-damage or one-hit-KO move): `landedDamage` leaves
+ *    it alone whatever this says, through `flat`.
+ *
+ * A status move deals no damage, so it is never weakened. A move the dex
+ * lacks (`null`) lands as a placeholder hit and is weakened like any other.
+ *
+ * Reads `statuses` itself rather than `hasStatus`: status-engine imports
+ * this file (`screenScalar`), and the import must not run back.
+ */
+export function burnWeakens(attacker: DungeonEntity, move: { readonly category?: string } | null | undefined): boolean {
+    if (move?.category === 'Status') return false;
+    if (!(attacker.statuses ?? []).some(status => status.type === 'burn')) return false;
+    return !hasActiveAbility(attacker, 'Guts');
 }
 
 /**

@@ -1,25 +1,31 @@
 # 69 — The dungeon HUD and the Dungeon Gate, after the owner's two references
 
-<!-- doc-followups-baseline: 3 -->
+<!-- doc-followups-baseline: 2 -->
 
 _Provenance: written 2026-11-03 in an operator session, from the owner's
 brief the same day (quoted in §0) and doc 68 §0's "UI" line, which names
-this doc. **Design + implementation spec, nothing built.** The owner's words
+this doc. **Design + implementation spec, written before the build** (what
+was built, and how it deviated, is in §11's tables). The owner's words
 are marked **Owner**; every other decision is this planning run's and is
 marked **Proposed**, so a later reader does not mistake it for an owner
 ruling (README's provenance rule). Four questions only the owner can answer
 are in §13. File:line references were read on 2026-11-03 at pmd-online
 `98077de7`; lines drift, so open the file before trusting one._
 
-**Status 2026-11-03: §13 answered; Phase 0 (F1-F6) and R1 built the same
-day** (marked in §11, deviations noted there).
+**Status 2026-12-20: built.** §13 was answered on 2026-11-03. Phase 0
+(F1-F6), the HUD (H1-H10), the gate (G1-G9) and Phase 3 (R1-R4) were built
+on 2026-11-03, and the owner's second playtest round (H11-H19, G10, G11,
+U1) on 2026-11-04 (each marked in §11, deviations noted there). G7's
+thumbnail art is not uploaded yet (§14).
 
 **2026-12-12: the gate's approved concept** (owner, #6365) is written into
 §4 [K]–[Q] and §6.2's gate keys: no armed state, Enter! on the cursor's
 place, a phone's pinned back bar, the rail down to Story, Free Exploration
 and Events, a region strip, a story line heading or picker, two badges a
-row and a detail that opens by section. Not built yet. This doc owns that
-design; the build tickets do not edit it.
+row and a detail that opens by section. **Built the same day** under #6365
+(#6440 the region strip, #6441 the story picker, #6442 the detail by
+section, #6443 fewer things at once). This doc owns that design; the build
+tickets do not edit it.
 
 ---
 
@@ -1145,7 +1151,10 @@ ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
 empty bag opens nothing and is announced. Every pad button already has a
 job on a floor, so it ships with none; one bound in the Controls dialog
 works at once. The Bag button names the key ("Bag (I)"). Every
-on-screen key hint names the bound key and the pad button.
+on-screen key hint names the bound key and the pad button. Since
+2026-12-19 B opens the bag too, beside I (Discord QoL request 2026-12-18,
+owner: build as recommended): B was Sprint's second key, and Sprint keeps
+Shift, the key the game teaches, and pad B.
 
 **Pad routes for the direct keys** (#6105). Every row of the table is
 rebindable to a pad button as well as a key, and a bound button answers.
@@ -1504,7 +1513,7 @@ where.
 
 | # | Ticket | Touches | Depends |
 |---|---|---|---|
-| G1 | **Built 2026-11-03.** The square's gate (`hub-world.scene.ts` `openDungeonSelect`) now calls `WorldMapService.openGate()`, which opens Set Out Exploring; the doc 41 map stays one press inside it (header **World map** button, `data-set-out-world-map`) and `open()`/`close()` are unchanged. Row builders extracted to `dungeon-select-dialog/gate-rows.ts` and the entry facts to `gate-info.ts`; the old dialog uses both, its specs unchanged. Breakpoints follow the pane's own width (`setOutLayoutFor`: wide ≥1100 is three columns with a vertical rail, medium ≥700 puts the rail on top, narrow pages list then detail). `PmdTabStrip` gained `orientation="vertical"` (Up/Down, Home/End) and a per-tab state line. Deviations: tabs are partial. Free Exploration (the default) is today's region list; Raids already lists the Pit and the weekly raid (a head start on G6); Featured, Story and Events show a `role=status` empty state; Regions is hidden until R2. The header [M] count (taken / `BOARD.maxAcceptedMissions`, in words for a screen reader) is built here; G4's per-place requests and filter are not. The list's thumbnail slot keeps the index glyph (TODO(G7)). Follow-up outside these files: `libs/pmd-shared/pmd-capture`'s `openGateMap` expects the map straight off the door, so `e2e/helpers/boot.ts` wraps it locally (open the gate, press World map); the lib's copy should learn that step. e2e not run | `features/dungeon/ui/dialog/set-out-dialog/**` (new), `dungeon-select-dialog/gate-rows.ts` + `gate-info.ts` (extracted), `features/town/services/world-map.service.ts` (door), `pmd-tab-strip/**`, `e2e/helpers/boot.ts` | — |
+| G1 | **Built 2026-11-03.** The square's gate (`hub-world.scene.ts` `openDungeonSelect`) now calls `WorldMapService.openGate()`, which opens Set Out Exploring; the doc 41 map stays one press inside it (header **World map** button, `data-set-out-world-map`) and `open()`/`close()` are unchanged. Row builders extracted to `dungeon-select-dialog/gate-rows.ts` and the entry facts to `gate-info.ts`; the old dialog uses both, its specs unchanged. Breakpoints follow the pane's own width (`setOutLayoutFor`: wide ≥1100 is three columns with a vertical rail, medium ≥700 puts the rail on top, narrow pages list then detail). `PmdTabStrip` gained `orientation="vertical"` (Up/Down, Home/End) and a per-tab state line. Deviations: tabs are partial. Free Exploration (the default) is today's region list; Raids already lists the Pit and the weekly raid (a head start on G6); Featured, Story and Events show a `role=status` empty state; Regions is hidden until R2. The header [M] count (taken / `BOARD.maxAcceptedMissions`, in words for a screen reader) is built here; G4's per-place requests and filter are not. The list's thumbnail slot kept the index glyph until G7 filled it. Outside these files: `libs/pmd-shared/pmd-capture`'s `openGateMap` expected the map straight off the door, so `e2e/helpers/boot.ts` wrapped it locally (open the gate, press World map); the lib's copy has since learned that step. e2e not run | `features/dungeon/ui/dialog/set-out-dialog/**` (new), `dungeon-select-dialog/gate-rows.ts` + `gate-info.ts` (extracted), `features/town/services/world-map.service.ts` (door), `pmd-tab-strip/**`, `e2e/helpers/boot.ts` | — |
 | G2 | **Built 2026-11-03.** Pure model `gateDetail()` (every word decided there, spec'd) + presentational `app-set-out-detail`: banner (kickers Story/Cleared/New/Trials/Raid/Locked, title, region + band subtitle, F5's `app-region-icon` at 48px, decorative), the old pane's facts as tiles plus a level-cap tile that always states an answer (cap / possible cap online / none), flag chips (recruit, recruit-boss, recruit-none, Monster Houses, Story), story quests with their take button, rules and the party-cap note. Selecting a row updates it; choosing arms it. A shut door shows `???` and its reason only. Deviations: Wildlife is G3, requests are G4; no placeholders left for them. The Story flag reads `playableStoryCampaigns` beats homed in the dungeon (`dungeonBeatHomes`) that the save has not played | `set-out-dialog/detail/**` | G1 |
 | G3 | **Built 2026-11-03.** Pure `gateWildlife()` / `revealTiers()` (`detail/wildlife.ts`, spec'd): common and uncommon always show; rare and very rare are ONE "?" tile per tier until the local player's first clear (`ProgressService.isCleared`), so neither species nor count leaks; empty tiers are left out; the Pit gets a sentence (its wildlife changes every five floors), the raid reads its source dungeon. `app-set-out-wildlife` loads faces with a `resource()` keyed on the dungeon, four at a time, stopping between batches when the selection changes; tiles (`app-wildlife-tile`) are named skeletons (shimmer off under reduced motion) until the face lands, one list per tier named by its label. Deviation: faces go through `SpeciesArtCache` (gained `has()`), not a new cache | `set-out-dialog/detail/wildlife.ts`, `wildlife-tile.component.ts`, `set-out-wildlife.component.ts` (new), `species-art-note/species-art-cache.ts` | G2, F1 |
 | G4 | **Built 2026-11-03.** `placeRequests()` / `requestCounts()` (`detail/place-requests.ts`, spec'd): a place's taken requests first (by doc id, the board's Accepted row id), then today's untaken notices, each a button whose name says title, floor, difficulty, state in words and that it opens the board; pressing it opens the bulletin board on that tab with the cursor on that posting (new optional `BulletinBoardDialogData`; the board's one-shot cursor move is an `afterRenderEffect`). Rows carry a "N on the board" chip. The rail's "Places with notices" filter (Story and Free Exploration) is an `aria-pressed` toggle remembered per device (`gate-prefs.ts`, guarded storage). Deviations: the board is the day's seeded `generateDailyBoard(serverClock.gameDay())`, the board's own offline source, rather than a new board-service read; a toggle button stands in for a checkbox (ngx-ui has no checkbox primitive) | `set-out-dialog/**`, `bulletin-board-dialog.component.ts` (`DIALOG_DATA`) | G2 |
@@ -1598,3 +1607,27 @@ R1 any time.
 4. **Region icons: yes, on the world map too.** The animated SVGs replace
    the PNG emblems on the world map nodes. Drilling down into subregions is
    a later idea; build for the regions that exist now.
+
+---
+
+## §14 Open items
+
+- #6365 done: the gate's approved concept (§4 [K]–[Q], §6.2), built on
+  2026-12-12 as #6440 to #6443.
+- none (proposed as a fleet ticket by job 10667) G7's operator step (§11
+  G7, §12 risk 9): run `pnpm run gate:thumbs`, have a maintainer upload
+  `dist/gate-thumbs/` to the CDN under `feature/gate/thumb/`, then set
+  `GATE_THUMBS_PUBLISHED = true` in `features/dungeon/lib/gate/gate-thumb.ts`
+  (still `false` on 2026-12-20). Until then the gate's rows fall back to the
+  boss portrait, the region icon or the row glyph.
+- none (proposed as a fleet ticket by job 10667) D12's recruit half (§10.2):
+  a per-dungeon `recruit?: 'yes' | 'boss' | 'no'` on `DungeonDef`, read by
+  the gate's flag chips, which still show the global recruit rule. The
+  Monster House chip already reads the dungeon (`buildsMonsterHouses`).
+- none (owned by doc 68 §3.2 item 2) The region maps behind Visit [region]
+  (D7, §11 Phase 3).
+- none (idea, not approved) Moving the spawn tables out of the main bundle
+  into a lazy chunk (§12 risk 6), and a repainted gate map with the act
+  regions foregrounded (§9).
+- none (owner: a later idea, §13 Q4) Drilling down from a region icon into
+  subregions.

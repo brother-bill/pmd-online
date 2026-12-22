@@ -731,6 +731,34 @@ describe('issue report', () => {
             expect(summary.turnClock).toEqual({ round: 0, waitingOn: 2, waitedMs: 0 });
         });
 
+        it('keeps a rejoin window\'s extend step, as the bare word, and nothing written after it (#5342)', () => {
+            const { input } = scene();
+            const summary = buildIssueReportSummary({
+                ...input,
+                log: facts({
+                    ...input.log,
+                    health: {
+                        ...hostileHealth(),
+                        rejoinHistory: [
+                            { t: 10, state: 'rejoining' },
+                            { t: 45_010, state: 'extend 15s (pairing in progress, open 45s)' },
+                            { t: 52_000, state: `extend ${CODE} ${RELAY_URL}` },
+                            { t: 52_500, state: `extended-${CODE}` },
+                            { t: 53_000, state: 'rejoined' },
+                        ],
+                    },
+                }),
+            });
+            expect(summary.health.rejoinHistory).toEqual([
+                { t: 10, state: 'rejoining' },
+                { t: 45_010, state: 'extend' },
+                { t: 52_000, state: 'extend' },
+                { t: 53_000, state: 'rejoined' },
+            ]);
+            const text = JSON.stringify(summary.health);
+            for (const secret of [CODE, RELAY_URL]) expect(text).not.toContain(secret);
+        });
+
         it('carries the tag, each link\'s session ping and TURN transport, and the time in signaling', () => {
             const { input } = scene();
             const summary = buildIssueReportSummary({

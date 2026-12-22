@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
-import { TM_TUTOR_MATERIALS, canPayTutor, tmMoves, tmTutorCost, tmTutorMoves } from './tm-tutor';
+import {
+    TM_TUTOR_MATERIALS,
+    canPayTutor,
+    tmMaterialSource,
+    tmMoves,
+    tmShortfall,
+    tmTutorCost,
+    tmTutorMoves,
+} from './tm-tutor';
 
 /**
  * Electivire's TM page (2026-12-10, epic #84): which moves, and what they
@@ -27,6 +35,10 @@ describe('the TM tutor (tm-tutor.ts)', () => {
         expect(squirtle).toContain('Surf');
         expect(squirtle).not.toContain('Flamethrower');
         expect(await tmTutorMoves('Not A Pokemon')).toEqual([]);
+        // The thread's "Ogerpon can't learn Agility" is the learnset, not a
+        // missing TM (doc 06 §3.10): the TM ships, Ogerpon's list lacks it.
+        expect(tmMoves()).toContain('Agility');
+        expect(await tmTutorMoves('Ogerpon')).not.toContain('Agility');
     });
 
     it('prices a move by its TM\'s tier', () => {
@@ -62,5 +74,53 @@ describe('the TM tutor (tm-tutor.ts)', () => {
         short.set(cost[0].itemId, cost[0].qty - 1);
         expect(canPayTutor(cost, short)).toBe(false);
         expect(canPayTutor([], enough)).toBe(false);
+    });
+
+    it('names how each tutor material is made, read off its one recipe', () => {
+        for (const id of TM_TUTOR_MATERIALS) {
+            const makers = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'item' && recipe.output.id === id);
+            expect(makers, id).toHaveLength(1);
+            const [recipe] = makers;
+            expect(tmMaterialSource(id), id).toEqual({
+                itemId: id,
+                station: recipe.station,
+                tools: recipe.tools ?? [],
+                inputs: recipe.inputs,
+                learn: recipe.learn,
+            });
+        }
+        // The issue's chain: Nails at the table with a Hammer, from an Iron
+        // Ingot, which is the Anvil, Tongs and a scroll.
+        expect(tmMaterialSource('nails')).toMatchObject({ station: 'table', tools: ['hammer'], learn: 'starter' });
+        expect(tmMaterialSource('nails')?.inputs.map(input => input.itemId)).toEqual(['iron_ingot']);
+        expect(tmMaterialSource('iron_ingot')).toMatchObject({ station: 'anvil', tools: ['tongs'], learn: 'scroll' });
+        // A raw material has no recipe.
+        expect(tmMaterialSource('wood')).toBeUndefined();
+        expect(tmMaterialSource('iron_ore')).toBeUndefined();
+    });
+
+    it('lists what an empty purse is short of, and follows Nails to the Iron Ingot', () => {
+        const none = new Map<string, number>();
+        expect(tmShortfall([BALANCE.tmSupply.tutorCost[1]], none).map(source => source.itemId)).toEqual([
+            'plank',
+            'nails',
+            'iron_ingot',
+        ]);
+        const every = Object.values(BALANCE.tmSupply.tutorCost);
+        expect(tmShortfall(every, none).map(source => source.itemId)).toEqual(['plank', 'nails', 'iron_ingot', 'cloth', 'glass']);
+    });
+
+    it('names only what is short, and an input only when none of it is held', () => {
+        const tier1 = BALANCE.tmSupply.tutorCost[1];
+        const paid = new Map(tier1.map(input => [input.itemId, input.qty]));
+        expect(tmShortfall([tier1], paid)).toEqual([]);
+        expect(tmShortfall([], new Map())).toEqual([]);
+
+        // Planks in hand, Nails short: Nails, and the Iron Ingot behind them.
+        const noNails = new Map([['plank', 99]]);
+        expect(tmShortfall([tier1], noNails).map(source => source.itemId)).toEqual(['nails', 'iron_ingot']);
+        // An ingot in storage is enough to make Nails, so it is not named.
+        const withIngot = new Map([['plank', 99], ['iron_ingot', 1]]);
+        expect(tmShortfall([tier1], withIngot).map(source => source.itemId)).toEqual(['nails']);
     });
 });

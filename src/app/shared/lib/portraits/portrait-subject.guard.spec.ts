@@ -22,6 +22,11 @@ import { join, relative } from 'node:path';
  *  3. Nothing outside the portrait library reads a portrait manifest or
  *     builds a portrait URL by hand, except the files below, each of which
  *     resolves its coat itself.
+ *
+ * A Spinda's spots (doc 94 §8) ride on the subject too: `portraitOf` reads
+ * its seed (`spotSeedOf`) and `loadSpeciesPortraitUrl` paints them. A file
+ * below that builds its portrait by hand gets SpriteCollab's stock spots,
+ * and its reason says so.
  */
 
 /** File (under src/app) → why its `speciesPortrait` faces have no coat. */
@@ -33,7 +38,7 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
         "a friend card names its leader's species only; no coat comes with it from api-time",
     'features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component.ts':
         'a mesh gap (`MeshGap`) names an unlinked member by species only',
-    'features/settings/ui/dialog/audio-settings-dialog/account-settings-section.component.ts':
+    'features/settings/ui/dialog/settings-dialog/account-settings-section.component.ts':
         "the pseudonym's avatar is a species the player picked (the guest leader is `portraitOf`)",
     'features/story/ui/dialog/partner-select-dialog/partner-select-dialog.component.ts':
         'a species offered as the partner, before there is one',
@@ -43,8 +48,6 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
         "Nib's labels name Latias's and Whiscash's keepsakes: the owners in the story, nobody's Pokémon (the Partner's cushion is `portraitOf`)",
     'features/town/ui/dialog/casino-dialog/daily-dig.component.ts': "the dig's Diglett and Dugtrio: NPC art",
     'features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': "the Wares counter's keeper: an NPC",
-    'features/town/ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component.ts':
-        "Sentry Duty's visitor silhouettes: a species at the gate, nobody's Pokémon",
     'features/town/ui/dialog/trade-post-dialog/market-counter/market-counter.component.ts':
         'Pelipper, the empty counter\'s mail carrier: an NPC (listings are `portraitOf`)',
     'features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts':
@@ -56,15 +59,15 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
 /** File (under src/app) → how it resolves the coat without the portrait library's helpers. */
 const OWN_RESOLVERS: Readonly<Record<string, string>> = {
     'features/multiplayer/lib/emote/emote-portrait.ts':
-        "the emote bubble: the sprite's coat through `pickCoatVariant` (`PMDAnimationDriver.portraitCoat`)",
+        "the emote bubble: the sprite's coat through `pickCoatVariant` (`PMDAnimationDriver.portraitCoat`); a Spinda's spots stay stock",
     'features/multiplayer/ui/emote-preview/emote-preview-art.service.ts':
-        "the Wares counter's emote preview: the leader's coat and form through `portraitVariantsFor`",
+        "the Wares counter's emote preview: the leader's coat and form through `portraitVariantsFor`; a Spinda's spots stay stock",
     'features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts':
-        "the story box: the speaker's coat through `getFace` / `peekFace`",
+        "the story box: the speaker's coat through `getFace` / `peekFace`; a speaker's Spinda wears stock spots",
     'features/town/ui/dialog/table-dialog/table-dialog.component.ts':
         'board pieces and memory cards: species art by dex number, no Pokémon behind them',
     'features/dev-tools/ui/dialog/sprite-viewer-dialog/sprite-viewer-extras.component.ts':
-        'the sprite viewer: the variant on the stage, chosen by hand',
+        'the sprite viewer: the variant on the stage, chosen by hand, in the spot seed picked there',
 };
 
 /** A hand-built portrait: reading a manifest's variants or building a file's URL. */

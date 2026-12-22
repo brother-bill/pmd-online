@@ -433,6 +433,21 @@ describe('swatchShelf (doc 22 §5.3)', () => {
         };
         expect(swatchShelf(new Set([dungeon.id]), fit).map(row => row.itemKey)).toEqual([sheet.id]);
     });
+
+    it('never shelves a retired wall, which still sells back as an item, and shelves the still floors (#7148 item 5)', () => {
+        const retired = SWATCH_LIST.filter(s => s.retired);
+        const still = SWATCH_LIST.filter(s => s.stillTile);
+        expect(retired.length).toBe(2);
+        expect(still.length).toBe(3);
+        const cleared = new Set([...retired, ...still].map(s => s.dungeonId));
+        const shelf = swatchShelf(cleared, allFine).map(row => row.itemKey);
+        for (const def of retired) {
+            expect(shelf, def.id).not.toContain(def.id);
+            expect(ITEM_CONFIGS[def.id], def.id).toBeDefined();
+            expect(SHOP_PRICING[def.id]?.sellPrice, def.id).toBe(BALANCE.swatchSellPrice);
+        }
+        for (const def of still) expect(shelf, def.id).toContain(def.id);
+    });
 });
 
 describe("the Wardrobe rows of api-time's stock (2026-10-04, #4598)", () => {
@@ -638,7 +653,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
     });
 
-    it('leaves no gated piece unobtainable: a starter or a scroll the server rotates, at a station the shelf sells', () => {
+    it('leaves no gated piece unobtainable: a starter, a scroll the server rotates or a taught recipe, at a station the shelf sells', () => {
         const scrolls = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').length;
         const cycle = Math.ceil(scrolls / WARES_CONFIG.scrollsPerDay);
         const onShelf = new Set<string>(
@@ -649,8 +664,10 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
         const stationFor = new Map(WORKSHOP_STATIONS.map(id => [getFurnitureDef(id)!.station!, id]));
         for (const recipe of gatedRecipes) {
-            const learnable = recipe.learn === 'starter' || onShelf.has(scrollWareId(recipe.id));
-            expect(learnable, `${recipe.id}: no scroll source`).toBe(true);
+            // A story or rank recipe is taught by its gate, and never sold.
+            const learnable = recipe.learn === 'starter' || recipe.taughtBy !== undefined || onShelf.has(scrollWareId(recipe.id));
+            expect(learnable, `${recipe.id}: no learn source`).toBe(true);
+            if (recipe.taughtBy) expect(onShelf.has(scrollWareId(recipe.id)), `${recipe.id}: sold as a scroll`).toBe(false);
             expect(onShelf.has(stationFor.get(recipe.station)!), `${recipe.id}: its station is not sold`).toBe(true);
             for (const toolId of recipe.tools ?? []) {
                 const made = CRAFT_RECIPES.some(other => other.output.kind === 'item' && other.output.id === toolId);

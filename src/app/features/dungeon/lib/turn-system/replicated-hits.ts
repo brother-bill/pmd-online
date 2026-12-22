@@ -67,6 +67,10 @@ export function replicatedHitsFromResults(
         if (result.cured?.length) hit.cured = [...result.cured];
         // A spent shield or a spat catch (#6486, part 19): on every copy.
         if (result.abilityForme) hit.formeAfter = result.abilityForme;
+        // A teammate's bag item sends it away (doc 88 §8 EX-6c): its owner warps it.
+        if (result.warpedBy && target?.isRemotePeer) hit.warp = true;
+        // A player's bag item changed its type (doc 88 §8 EX-6g): on every copy.
+        if (result.typeShift && (target?.isRemotePeer || target?.isPlayer)) hit.typeShift = result.typeShift;
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {
@@ -95,7 +99,7 @@ export function replicatedHitsFromResults(
 /** A status that is done TO its holder; an unknown name is neither. */
 function isAffliction(status: string): boolean {
     const meta = Object.hasOwn(STATUS_META, status) ? STATUS_META[status as keyof typeof STATUS_META] : undefined;
-    return meta !== undefined && meta.beneficial !== true;
+    return meta !== undefined && meta.beneficial !== true && meta.ownPrice !== true;
 }
 
 /**

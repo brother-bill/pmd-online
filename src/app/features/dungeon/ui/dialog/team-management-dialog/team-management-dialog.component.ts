@@ -50,7 +50,7 @@ import { arrivedAsLine } from '../../../../../shared/components/species-art-note
 import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
-import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpToNextLevel, xpTotal } from '../../../lib/progression';
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -58,11 +58,15 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -77,7 +81,6 @@ import {
     eosAbilities,
     getPMDSpecies,
     getPMDMove,
-    describeMove,
     calcPMDTypeEffectiveness,
     getPMDAbilityDesc,
     iqLabel,
@@ -90,6 +93,7 @@ import {
     townFormeChoices,
     lookChoices,
     nextLook,
+    moveRankAria,
     moveRankDetail,
     moveRankKey,
     moveRankPointsOf,
@@ -98,6 +102,12 @@ import {
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
+import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
+import { MovePreviewDirective } from '../../../../../shared/components/move-details/move-preview.directive';
+import { MovePreviewComponent } from '../../../../../shared/components/move-details/move-preview.component';
+import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -111,25 +121,35 @@ import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 
-interface MemberMoveDetail {
+/** One move on the Info panel, as `app-move-row` draws it (doc 85 §3). */
+interface MemberMoveDetail extends MoveRowFacts {
     name: string;
-    pp: string;
-    info: string;
+    pp: MoveRowPp;
+    /** "No PP" at zero, translated, or ''. */
+    state: string;
+    /** The row button's whole accessible name (`moveRowAriaLabel`), the rank's words included. */
+    aria: string;
     /** The rank chip and exp bar (doc 87 §7); null for a move that does not rank. */
     rank: MoveRankProgress | null;
     /** The rank in words with each bonus, or "Doesn't rank". */
     rankDetail: string;
 }
 
+/** A type on the Info panel's Types, Weak to or Resists line: its badge, and the words beside it ("Water ×1.4"). */
+interface MemberTypeWords {
+    type: string;
+    words: string;
+}
+
 /** Expanded per-member card (doc 08 §5 info panels). */
 interface MemberDetails {
-    types: string;
+    types: MemberTypeWords[];
     ability: string;
     iq: string;
     xp: string;
-    weak: string;
-    resist: string;
-    held: string;
+    weak: MemberTypeWords[];
+    resist: MemberTypeWords[];
+    held: { itemId: string; name: string; effect: string } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -166,7 +186,8 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 
 /**
  * How many Pokémon may follow the leader, the `{{count}}` of the party-size
- * hints (the Team tab's and Join the party's). Read from the slot rule, so
+ * hints (the Team tab's and Join the party's) and of the party-full notice.
+ * Read from the slot rule, so
  * the words cannot drift from it again: they said "up to 2 members" long
  * after the party was capped at leader + 1 (players' report, 2026-12).
  */
@@ -290,7 +311,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * - **Several**: the footer's Select toggle is a SELECT MODE, where a press
  *   marks a cell (✓ and a dashed frame, "selected to set free" in its name)
  *   instead of opening its menu, and "Set free (n)", shown only in that
- *   mode, asks about the lot.
+ *   mode, asks about the lot. "Select this page" beside it marks the
+ *   storage page in one press (doc 93 §5.3 item 5: a full page of 50 is one
+ *   press and one confirmation, and LT/RT still page between presses). It
+ *   leaves out what a press one by one still reaches: the party's cells,
+ *   which head every page and would be swept up on each of them, and a
+ *   starred Pokémon, which the player has said to keep. The anchors and the
+ *   leader it skips as every other path does.
  *
  * A freed Pokémon's held item goes to storage (`releaseFromRoster`). The
  * hero, the partner and the leader cannot be freed, and the UI says so rather
@@ -325,6 +352,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MoveReorderListComponent,
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
+        MoveRowComponent,
+        MovePreviewDirective,
+        MovePreviewComponent,
+        TypeIconComponent,
+        ItemIconComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -367,11 +399,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
-                    <p class="cap-meter" [class.full]="capFull()">
+                    <p class="cap-meter" [class.near]="capNear()" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
                         @if (capFull()) {
                         <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        } @else if (capNear()) {
+                        <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
                     <!-- The eight filters fold behind this one control, and
@@ -446,14 +480,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </p>
                 }
                 @if (panelDetails(); as d) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.types') }}</span>{{ d.types }}</p>
+                <!-- Types and matchups (doc 85 §3): a badge beside each word,
+                     the badge aria-hidden (app-type-icon's own host), so the
+                     line reads the same words it always did, factors too. -->
+                <p class="detail-line" data-matchups="types">
+                    <span class="detail-label">{{ t('story.register.detail.types') }}</span>
+                    @for (m of d.types; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep"> · </span>}</span></span>
+                    }
+                </p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.ability') }}</span>{{ d.ability }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq') }}</span>{{ d.iq }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.exp') }}</span>{{ d.xp }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.weak') }}</span>{{ d.weak }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.resist') }}</span>{{ d.resist }}</p>
+                <p class="detail-line" data-matchups="weak">
+                    <span class="detail-label">{{ t('story.register.detail.weak') }}</span>
+                    @for (m of d.weak; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                    } @empty {
+                    <span>{{ t('story.register.detail.nothing') }}</span>
+                    }
+                </p>
+                <p class="detail-line" data-matchups="resist">
+                    <span class="detail-label">{{ t('story.register.detail.resist') }}</span>
+                    @for (m of d.resist; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                    } @empty {
+                    <span>{{ t('story.register.detail.nothing') }}</span>
+                    }
+                </p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
+                <!-- The effect text is English in every language, so only it says so. -->
+                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -492,23 +549,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     (moved)="onReorderStep($event)"
                     (done)="finishReorder()" />
                 } @else {
-                <ul class="detail-moves">
+                <!-- The moves as rows (doc 85 §3): each a libGameBtn holding
+                     app-move-row, named in words by moveRowAriaLabel (the
+                     rank's words too, so the meter in its marks is drawn
+                     only), and each with appMovePreview, so focus, hover or
+                     a tap opens the move card beside this list. -->
+                <ul class="detail-moves" data-move-list>
                     @for (mv of d.moves; track mv.name) {
                     <li>
-                        <span class="move-head">
-                            <strong>{{ mv.name }}</strong>
-                            <span class="pp">{{ mv.pp }}</span>
-                            <!-- A move's rank (doc 87 §7). The item is not a
-                                 control, so the meter is a meter of its own. -->
-                            @if (mv.rank; as rank) {
-                            <app-move-rank-meter
-                                [progress]="rank"
-                                [meter]="true"
-                                [label]="t('story.moveRank.meter_label', { move: mv.name })" />
-                            }
-                        </span>
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="move-button"
+                            [attr.data-move]="mv.name"
+                            [attr.aria-label]="mv.aria"
+                            [appMovePreview]="mv.name">
+                            <app-move-row
+                                [name]="mv.name"
+                                [type]="mv.type"
+                                [category]="mv.category"
+                                [power]="mv.power"
+                                [pp]="mv.pp"
+                                [state]="mv.state"
+                                [stateAlert]="mv.state !== ''">
+                                <!-- A move's rank (doc 87 §7), in the row's marks. -->
+                                @if (mv.rank; as rank) {
+                                <app-move-rank-meter [progress]="rank" />
+                                }
+                            </app-move-row>
+                        </button>
                         <span class="rank-detail">{{ mv.rankDetail }}</span>
-                        {{ mv.info }}
                     </li>
                     } @empty {
                     <li>{{ t('story.register.detail.no-moves') }}</li>
@@ -520,6 +591,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
+                <!-- The one move card the rows above feed. Its box is the
+                     dialog frame (see .panel's styles), so it is placed in
+                     the visible dialog beside, above or below the move
+                     list, never over it, and follows a scroll. -->
+                <app-move-preview />
             </div>
             } @case ('give') {
             <div class="panel">
@@ -531,6 +607,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
+                        @if (showsIcon(entry.itemId)) {
+                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
+                        }
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -748,6 +827,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
+                                        [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
@@ -839,10 +919,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.ability') }}</span>{{ abilityOf(m) }}
                     </p>
-                    <p class="detail-row" appAutoScrollLine>
+                    <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        {{ itemName(held) }}@if (isHeldStuck(m)) {
+                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -929,6 +1009,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          players read as release being broken. One Pokémon
                          is set free from its own cell's menu. -->
                     @if (selectMode()) {
+                    <!-- The storage page in front of the player, in one
+                         press (doc 93 §5.3 item 5): a press on a page whose
+                         every markable Pokémon is marked takes the marks
+                         back off, and the label says which it will do. -->
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action select-page"
+                        (click)="toggleSelectPage()">
+                        {{ t(pageMarked() ? 'story.register.free.unselect_page' : 'story.register.free.select_page') }}
+                    </button>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action free"
@@ -1011,6 +1101,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
+            }
+
+            .cap-meter.near {
+                color: var(--pmd-warn);
             }
 
             .cap-meter.full {
@@ -1409,6 +1503,12 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* The two sub-panels replace the box rather than growing out of
                a cell, which is what keeps every cell one measured size. */
+            /* Deliberately NOT positioned: the move card (app-move-preview)
+               is placed in its nearest positioned ancestor, and that has to
+               be the dialog frame (position: relative), OUTSIDE the body's
+               scroller. A positioned panel scrolls with the body, so a card
+               placed above the list was clipped by the scroller's top
+               (measured at zoom 2 in the e2e build, 2026-12-20). */
             .panel {
                 display: flex;
                 flex-direction: column;
@@ -1444,32 +1544,83 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: var(--ui-space-2) 0;
             }
 
+            /* As wide as four rows need to read as a table, no wider, so
+               the move card (app-move-preview, 440px) finds room beside
+               the list where the pane has it; where it does not (a zoomed
+               pane on a laptop) it goes above or below instead
+               (placeMovePreview). */
             .detail-moves {
                 list-style: none;
                 margin: var(--ui-space-2) 0;
                 padding: 0;
+                width: min(100%, 28em);
             }
 
             .detail-moves li {
                 margin-bottom: var(--ui-space-2);
-                opacity: 0.85;
             }
 
-            /* The name, PP and rank on one line; the meter keeps to the
-               line's end (its own auto margin), clear of a long name. */
-            .move-head {
+            /* The row fills its button, start-aligned like a list row. */
+            .move-button {
                 display: flex;
-                align-items: center;
-                gap: var(--ui-space-2);
+                justify-content: flex-start;
+                width: 100%;
+                padding: var(--ui-space-3);
+                text-align: start;
             }
 
             .rank-detail {
                 display: block;
+                margin-top: var(--ui-space-1);
+                opacity: 0.85;
             }
 
-            .pp {
-                color: #9fe8a8;
-                margin-left: var(--ui-space-3);
+            /* A type badge beside its word on the Types, Weak to and
+               Resists lines; the words wrap between entries, never inside. */
+            /* The separator rides inside the words' span, so a comma sits on
+               their baseline rather than alone after the badge's box; the
+               space it carries ends the flex item, so the margin is the gap. */
+            .matchup {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.25em;
+                margin-right: 0.3em;
+                white-space: nowrap;
+            }
+
+            .matchup-badge {
+                --type-icon-size: 1.1em;
+            }
+
+            /* A held item's picture beside its name (the pane, Info, the give
+               picker). The negative margins leave the line box to the text,
+               so a row is as tall with a picture as without one. */
+            .held-art {
+                display: inline-flex;
+                flex: none;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            /* Info's lines are set tighter than the pane's (no line-height of
+               their own) and the effect wraps under the name, so the picture
+               is no taller than the line and centered on it. */
+            .detail-line .held-art {
+                position: relative;
+                top: -0.08em;
+                width: 0.95em;
+                height: 0.95em;
+            }
+
+            /* The pane's rows give way when it is full (they clip, so a flex
+               column may shrink them), which would cut the picture's foot
+               off. This one keeps its line, holding something or not, so the
+               pane reads the same for every Pokémon. */
+            .held-row {
+                flex-shrink: 0;
             }
 
             .detail-footer {
@@ -1803,6 +1954,8 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+    /** Close to the cap but not at it: the meter's warning color, and its words (doc 93 §5.3). */
+    protected readonly capNear = computed(() => !this.capFull() && rosterCapWarningStep(this.capUsed()) !== null);
 
     // ─── the body's three faces (doc 29 §7a) ───
 
@@ -2217,7 +2370,7 @@ export class TeamManagementDialogComponent {
     }
 
     /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: Record<string, string | number>): string {
+    protected t(key: string, params?: object): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
@@ -2462,6 +2615,58 @@ export class TeamManagementDialogComponent {
         this.selected.set(next);
     }
 
+    /**
+     * What "Select this page" marks: the storage page's Pokémon that could be
+     * marked one by one, less the starred ones. Never the party's cells.
+     */
+    private readonly pageMarkable = computed(() =>
+        this.rows().filter(member => !member.favorite && !this.freeRefusal(member)),
+    );
+
+    /** Every one of them is marked already, so the button takes them back off. */
+    protected readonly pageMarked = computed(() => {
+        const markable = this.pageMarkable();
+        const selected = this.selected();
+        return markable.length > 0 && markable.every(member => selected.has(member.id));
+    });
+
+    /**
+     * Mark the storage page in one press, or, when it is all marked, unmark
+     * it. Marks on other pages stay either way. What it did is said in the
+     * notice line and the live region, starred Pokémon left out included.
+     */
+    protected toggleSelectPage(): void {
+        const markable = this.pageMarkable();
+        const next = new Map(this.selected());
+        if (this.pageMarked()) {
+            for (const member of markable) next.delete(member.id);
+            this.selected.set(next);
+            this.say(this.t('story.register.free.unselect_page_done'));
+            return;
+        }
+        if (markable.length === 0) {
+            this.say(this.t('story.register.free.select_page_none'));
+            return;
+        }
+        for (const member of markable) next.set(member.id, member);
+        this.selected.set(next);
+        const starred = this.rows().some(member => member.favorite && !next.has(member.id));
+        this.say(
+            this.t(
+                starred
+                    ? 'story.register.free.select_page_done_starred'
+                    : 'story.register.free.select_page_done',
+                { count: markable.length },
+            ),
+        );
+    }
+
+    /** One line on the notice and in the live region: the press answered. */
+    private say(line: string): void {
+        this.notice.set(line);
+        this.announcement.set(line);
+    }
+
     /** aria-pressed: only in select mode, and never on an anchor. */
     protected pressedState(member: PmdRosterEntry): boolean | null {
         if (!this.selectMode() || this.isAnchor(member.id)) return null;
@@ -2502,6 +2707,7 @@ export class TeamManagementDialogComponent {
                 // The words name it: its nickname, else the species.
                 species: this.nameOf(member),
                 level: member.level,
+                heldItemId: member.heldItem ?? null,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
             })),
@@ -2783,44 +2989,62 @@ export class TeamManagementDialogComponent {
             return desc ? `${name} — ${desc}` : name;
         });
 
-        const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
-        const xp =
-            nextXp === null
-                ? this.t('story.register.detail.xp-max', { xp: member.xp })
-                : this.t('story.register.detail.xp-next', {
-                      xp: member.xp,
-                      remaining: Math.max(0, nextXp - member.xp),
-                      level: member.level + 1,
-                  });
+        // The battle log's reading: a recruit saved with 0 stands at its
+        // level's floor, not a whole curve away from the next level.
+        const total = xpTotal(member.level, member.xp);
+        const next = xpToNextLevel(member.level, member.xp);
+        const xp = next
+            ? this.t('story.register.detail.xp-next', { xp: total, remaining: next.remaining, level: next.next })
+            : this.t('story.register.detail.xp-max', { xp: total });
 
         // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
-        const weak: string[] = [];
-        const resist: string[] = [];
+        const weak: MemberTypeWords[] = [];
+        const resist: MemberTypeWords[] = [];
         for (const attackType of gen.types) {
             if (attackType.name === '???' || attackType.name === 'Stellar') continue;
             const eff = calcPMDTypeEffectiveness(attackType.name, types, gen);
-            const entry = `${attackType.name} ×${Number(eff.toFixed(2))}`;
+            const entry = { type: attackType.name, words: `${attackType.name} ×${Number(eff.toFixed(2))}` };
             if (eff > 1) weak.push(entry);
             else if (eff < 1) resist.push(entry);
         }
 
         const rankPoints = this.rankPoints();
-        const moves = member.moves.map((name, i) => {
+        const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
+        const moves = member.moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
-            const pp = member.pp?.[i] ?? move.maxPp;
+            const pp = { now: member.pp?.[i] ?? move.maxPp, max: move.maxPp };
+            const facts = moveRowFacts(name);
             const points = rankPoints[moveRankKey(name)] ?? 0;
+            const rank = moveRankProgressFor(name, points);
+            const state = pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
+            const rankAria = rank ? moveRankAria(rank) : null;
             return {
                 name,
-                pp: `${pp}/${move.maxPp} PP`,
-                info: describeMove(name, (key, params) => this.t(key, params)),
-                rank: moveRankProgressFor(name, points),
-                rankDetail: moveRankDetail(name, points, (key, params) => this.t(key, params)),
+                ...facts,
+                pp,
+                state,
+                aria: moveRowAriaLabel(
+                    {
+                        name,
+                        ...facts,
+                        pp,
+                        states: [state],
+                        rank: rankAria ? this.t(rankAria.key, rankAria.params) : '',
+                    },
+                    translate,
+                ),
+                rank,
+                rankDetail: moveRankDetail(name, points, translate),
             };
         });
 
         const held = member.heldItem
-            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
-            : '';
+            ? {
+                  itemId: member.heldItem,
+                  name: this.itemName(member.heldItem),
+                  effect: describeItem(member.heldItem),
+              }
+            : null;
 
         const footer = [
             this.t('story.register.detail.footer-dex', { number: member.dexNo }),
@@ -2831,12 +3055,12 @@ export class TeamManagementDialogComponent {
         const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
 
         return {
-            types: types.join(' · '),
+            types: types.map(type => ({ type, words: type })),
             ability: abilityLines.length ? abilityLines.join(' / ') : '—',
             iq: this.t('story.register.detail.iq-group', { iq: iqLabel(member.iq ?? 0), group: iqGroup }),
             xp,
-            weak: weak.join(', ') || this.t('story.register.detail.nothing'),
-            resist: resist.join(', ') || this.t('story.register.detail.nothing'),
+            weak,
+            resist,
             held,
             moves,
             footer,
@@ -3188,13 +3412,32 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
+        this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
+    }
+
+    /**
+     * What Make leader says. A Town look on another Pokémon keeps drawing in
+     * town whoever leads (owner 2026-12-06), so the line says so and names
+     * the menu entry that ends it (#7367: a player changed leader and still
+     * saw the old one in town). The menu's own label is passed in, so the
+     * line and the menu cannot disagree in any language.
+     */
+    private leaderLine(member: PmdRosterEntry): string {
+        const look = this.townLook();
+        if (!look || look.id === member.id) {
+            return this.t('story.register.notice.leader', { name: this.nameOf(member) });
+        }
+        return this.t('story.register.notice.leader_town_look', {
+            name: this.nameOf(member),
+            look: this.nameOf(look),
+            end: this.t('story.register.menu.town_look_end'),
+        });
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
@@ -3207,7 +3450,7 @@ export class TeamManagementDialogComponent {
         this.notice.set(
             ok
                 ? this.t('story.register.notice.joined', { name: this.nameOf(member) })
-                : this.t('story.register.notice.party-full'),
+                : this.t('story.register.notice.party-full', PARTY_SIZE_PARAMS),
         );
         await this.refresh();
     }
@@ -3219,7 +3462,18 @@ export class TeamManagementDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**

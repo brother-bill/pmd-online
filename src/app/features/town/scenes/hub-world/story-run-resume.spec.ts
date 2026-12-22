@@ -83,6 +83,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
             db: { listRunStates: vi.fn(async () => states) },
             session: { isActive: () => company, hasCompany: () => company },
             startPartyRun,
+            settleFloorBoosts: vi.fn(async () => undefined),
             changeScene,
         } as unknown as HubWorldScene;
         const launch = (id: string, state?: PmdRunState) =>
@@ -102,7 +103,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
         run.notePartyPresence(true);
         const { launch, startPartyRun, changeScene } = hubFor([], true);
         await launch(RASCAL_CHASE_ID);
-        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, undefined);
+        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, undefined, { parked: undefined });
         expect(run.partyRun()).toBe(true);
         expect(changeScene).toHaveBeenCalledOnce();
     });
@@ -111,7 +112,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
         run.notePartyPresence(true);
         const { launch, startPartyRun } = hubFor([], true);
         await launch(RASCAL_CHASE_ID, parked(RASCAL_CHASE_ID, 2));
-        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, { floor: 2 });
+        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, { floor: 2 }, { parked: parked(RASCAL_CHASE_ID, 2) });
         expect(run.consumeResume()!.floor).toBe(2);
     });
 

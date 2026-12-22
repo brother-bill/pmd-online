@@ -238,9 +238,10 @@ export const WORLD_MAP_ROOT = 'the-hometown-wilds';
  * that is missing keeps its CSS placeholder, so a blank map is never a
  * possible outcome (§9 W2).
  *
- * The party flag (§4.3, a 24x32 `marker-party.png`) was never made, and the
- * "you are here" marker is drawn in CSS, so the game names no key for it:
- * until 2026-11-28 it asked for one on every session and got a 404.
+ * The party marker (§4.3, `marker-party.png`) has its row below
+ * (`WORLD_MAP_MARKER`), beside the strips and under their rule: it is asked
+ * for only once its file is on the CDN, and until then the map draws the
+ * same arrow in CSS.
  */
 export const WORLD_MAP_ART_BASE = 'feature/world-map';
 
@@ -272,8 +273,8 @@ export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
     'weekly',
 ];
 
-/** One animated strip over the painting (§4.4). */
-export interface WorldMapStrip {
+/** One moving picture over the painting (§4.4): its file, and the region it covers. */
+interface WorldMapOverlay {
     /** CDN-relative path. */
     readonly file: string;
     /**
@@ -288,24 +289,146 @@ export interface WorldMapStrip {
     readonly y: number;
     readonly w: number;
     readonly h: number;
-    /** Frames in its vertical stack, and their rate. */
+}
+
+/** An animated strip: a vertical stack of full-region frames, and their rate. */
+export interface WorldMapStrip extends WorldMapOverlay {
     readonly frames: number;
     readonly fps: number;
 }
 
 /**
- * The animated strips (§4.4): the file, the region each one covers, and its
- * frame count and rate. Mounted only once the strip has loaded — the
- * backdrop already paints sea and sky under them. Neither is made (motion is
- * W3, doc 41 §9), so neither is shipped and the map asks for neither: until
- * 2026-11-28 both 404'd on every session that opened the map.
+ * Still pictures that drift sideways: a vertical stack of full-region rows.
+ * Row 0 is the sky without its clouds, clear wherever the painting is not
+ * sky, and it is the mask the rows after it are seen through. Those are the
+ * cloud layers, back to front.
  */
-export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapStrip } = {
+export interface WorldMapDrift extends WorldMapOverlay {
+    /** Every layer is back where it started after this long. */
+    readonly loopSeconds: number;
+    /**
+     * How far each layer moves right in one loop, in SOURCE px. It is drawn
+     * twice, that far apart, so it must be wider than the open sky plus a
+     * cloud. Different distances are what give the layers different speeds.
+     */
+    readonly periods: readonly number[];
+}
+
+/**
+ * The moving pictures (§4.4). Mounted only once the file has loaded — the
+ * backdrop already paints sea and sky under them. Both have been on the CDN
+ * since 2026-12-22, when the owner approved them.
+ */
+export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapDrift } = {
     /** 276x480: 8-frame vertical stack over the southern sea. */
-    sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: false, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
-    /** 640x336: 4-frame vertical stack over the sky band. */
-    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, frames: 4, fps: 3 },
+    sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: true, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
+    /**
+     * 640x336: the sky band, then its far, middle and near clouds. The owner
+     * wants them slow and never changing shape (2026-12-22). The art's own
+     * check holds the same numbers (`world-map-art/motion/sky/sky.mjs`).
+     */
+    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: true, x: 0, y: 0, w: 640, h: 84, loopSeconds: 240, periods: [560, 640, 720] },
 };
+
+/** The "you are here" arrow's sheet (§4.3): frames side by side, drawn pointing down. */
+export interface WorldMapMarker {
+    /** CDN-relative path. */
+    readonly file: string;
+    /** As a strip's (`WorldMapStrip.shipped`): false is never asked for. */
+    readonly shipped: boolean;
+    /** One frame, in SOURCE px of the painting. */
+    readonly w: number;
+    readonly h: number;
+    /** Where the arrow's tip ends in frame 1, in its own px. The map turns the arrow about it. */
+    readonly tip: { readonly x: number; readonly y: number };
+    /** From the tip to the end of the tail, and half the tail's width, in its own px. */
+    readonly length: number;
+    readonly tailHalf: number;
+    /** Frames in its horizontal row, and their rate. */
+    readonly frames: number;
+    readonly fps: number;
+}
+
+/**
+ * The party marker on the current node (§4.3): a 48x32 sheet, two 24x32
+ * frames of a straight red arrow, the second one px nearer its tip, so it
+ * nods at the region. The owner's pick of 2026-12-22 (#7476). The word at its
+ * tail is `world_map.you`, text the map draws. On the CDN since 2026-12-22;
+ * without the file the map draws the same arrow in CSS instead.
+ */
+export const WORLD_MAP_MARKER: WorldMapMarker = {
+    file: `${WORLD_MAP_ART_BASE}/marker-party.png`,
+    shipped: true,
+    w: 24,
+    h: 32,
+    tip: { x: 12, y: 30 },
+    length: 29,
+    tailHalf: 6,
+    frames: 2,
+    fps: 2,
+};
+
+/** Which way the arrow points; it stands on the other side of the ring. */
+export type WorldMapMarkerAngle = 'down' | 'down-left' | 'up';
+
+/** Each angle: the arrow's turn in CSS degrees, and the way from the ring to it. */
+const MARKER_ANGLES: Readonly<Record<WorldMapMarkerAngle, { readonly turn: number; readonly from: readonly [number, number] }>> = {
+    down: { turn: 0, from: [0, -1] },
+    'down-left': { turn: 45, from: [Math.SQRT1_2, -Math.SQRT1_2] },
+    up: { turn: 180, from: [0, 1] },
+};
+
+/**
+ * The regions where an arrow pointing down has no room for its word, measured
+ * in the running game on three screens in all three languages
+ * (`docs/reference/world-map-art/motion/marker-party/fit-report.txt`). The
+ * World's Edge is at the painting's top; the Northern Reach has its plate above
+ * the ring and the Riftfall Isles above that. Everywhere else it points down.
+ */
+const MARKER_ANGLE_AT: Readonly<Record<string, WorldMapMarkerAngle>> = {
+    'the-worlds-edge': 'down-left',
+    'the-northern-reach': 'up',
+};
+
+/** The tip's distance from the node's centre, in stage px: past the scope ring (78) and the story halo (91). */
+const MARKER_TIP_AT = 96;
+/** A label plate, from the hit box out: its 2px gap, its 16px of height and 2px to spare, in real px. */
+const MARKER_PLATE_PX = 20;
+/** Between the arrow's tail and the word, in stage px. */
+const MARKER_WORD_GAP = 3;
+
+/** Where the marker stands on a node, from the node's centre, in stage px. */
+export interface WorldMapMarkerPlace {
+    readonly angle: WorldMapMarkerAngle;
+    /** CSS degrees, about the tip. The word is never turned. */
+    readonly turn: number;
+    readonly tip: { readonly x: number; readonly y: number };
+    /** The point at the tail the word is set against, and its translate there. */
+    readonly word: { readonly x: number; readonly y: number; readonly shift: string };
+}
+
+/**
+ * The marker's place on a node, at a fit. A label plate is real px on a scaled
+ * stage, so an arrow on the plate's side stands farther out the smaller the
+ * map is drawn (`hit` is the node button's size, in real px).
+ */
+export function worldMapMarkerPlace(node: Pick<WorldMapNodeDef, 'id' | 'label'>, fit: number, hit: number): WorldMapMarkerPlace {
+    const angle = MARKER_ANGLE_AT[node.id] ?? 'down';
+    const { turn, from } = MARKER_ANGLES[angle];
+    const behindPlate = angle === (node.label === 'above' ? 'down' : 'up');
+    const at = behindPlate && fit > 0 ? Math.max(MARKER_TIP_AT, (hit / 2 + MARKER_PLATE_PX) / fit) : MARKER_TIP_AT;
+    const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
+    const tail = at + WORLD_MAP_MARKER.length * scale;
+    const word =
+        angle === 'down-left'
+            ? {
+                  x: from[0] * (tail + WORLD_MAP_MARKER.tailHalf * scale) + MARKER_WORD_GAP,
+                  y: from[1] * tail,
+                  shift: 'translate(0, -50%)',
+              }
+            : { x: 0, y: from[1] * (tail + MARKER_WORD_GAP), shift: angle === 'up' ? 'translate(-50%, 0)' : 'translate(-50%, -100%)' };
+    return { angle, turn, tip: { x: from[0] * at, y: from[1] * at }, word };
+}
 
 // ─── The graph (doc 41 §2) ───
 
@@ -418,7 +541,7 @@ export function worldMapFurthestRegion(
  * "You are here" (§5): `here`, the region the player is in or last set out
  * to, when it names a region the save has arrived in. A player replaying an
  * early region is marked there, not at the furthest one. When `here` is
- * unknown (null: nothing set out yet this session) or names no arrived
+ * unknown (null: nothing set out yet on this device) or names no arrived
  * region, it falls back to `worldMapFurthestRegion`.
  */
 export function worldMapCurrentRegion(

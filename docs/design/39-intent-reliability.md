@@ -1059,6 +1059,61 @@ design creates, free, for someone else to use.
    list of exactly which intents can move value without the host being able
    to verify it — and that list is the audit's starting scope.
 
+## §9 The lossy-channel scenarios: first run (2026-12-19)
+
+The two §4 step 9 scenarios ran for the first time on 2026-12-19, by hand,
+on pmd-online `fcf1f37d4` plus the harness fix below. The box was a fleet
+agent container: 4 CPUs, 8 GiB, load average about 5. Each run used one
+headless Chromium with two contexts. The app was the e2e build
+(`environment.debugHooks`, so `__pmdTestApi.setIntentLoss` is on), served by
+`node scripts/e2e-serve.mjs` on 4201 instead of `ng serve`. The party paired
+over the public Nostr relays in `PARTY_SIGNALING_RELAYS`, and each run's
+floor was Tiny Woods on seed 20260802. Each scenario ran twice and **passed
+all four times** (exit 0, every check ✓):
+
+| scenario | run (UTC) | floor host | intents dropped / sent | resends | worst outbox depth | given up | end |
+|---|---|---|---|---|---|---|---|
+| `--headless --walk --intent-loss 30` | 09:15 | A | B 5/26 | B 7 | 2 | 0 | both at seq 81, fingerprint 3738884538, `intentSeen` equal |
+| `--headless --walk --intent-loss 30` | 09:18 | A | B 9/30 | B 13 | 2 | 0 | both at seq 68, fingerprint 2246628407, `intentSeen` equal |
+| `--headless --kill-host --intent-loss 20` | 09:17 | A, killed with B holding 2 unacked | B 9/28 | B 17 | 3 | 0 | B took the floor, outbox drained, no desync |
+| `--headless --kill-host --intent-loss 20` | 09:20 | B, killed with A holding 2 unacked | A 7/27 | A 18 | 2 | 0 | A took the floor, outbox drained, no desync |
+
+What the numbers do and do not say:
+
+- Only the guest's hop is lossy in practice. The host applies its own
+  intents locally and never sends them, so its counters read 0/0. A
+  scenario run measures one peer's upstream hop at a time.
+- The `--kill-host` run has one client left at the end, so it cannot make
+  the same-seq fingerprint comparison. Its proof is that the two intents
+  still unacked at the kill drained into the new host's floor with no give-up
+  and no desync.
+- The samples are small: 26 to 30 intents per lossy walk, from 30 seconds
+  (`--loss-seconds`). A longer walk is the knob if a night ever needs more.
+- Both runs logged a burst of `[EntityGrid] peer-… cannot step onto player`
+  on the guest while its moves were being dropped. The host's view put the
+  guest on its old tile, and the guest's predicted position blocked the
+  host's walker there. It settled once the resends landed, and both runs
+  ended in agreement. That is prediction under loss, not a failure.
+- Entering the dungeon logged `ResizeObserver loop completed with undelivered
+  notifications` as an unhandled crash report on both clients. It is not
+  part of this scenario. `foreign-reports.spec.ts` sends that message on
+  purpose today.
+
+**The harness fix that run needed.** On the first try both clients timed out
+on "A hub": `openClient` stamped only the quiz, and a save in that state now
+plays into the quiz's result and the beach, not the square. It now spends the
+e2e boot's `HUB_ENTRY_BEATS` before Play (`scripts/mp-two-clients.mjs`). That
+broke every scenario in the harness, not just these two.
+
+**Nightly (proposed, not installed).** The step goes in `e2e-nightly.yml`'s
+`e2e` job after the quarantine pass. Its guard is
+`steps.e2e-build.outcome == 'success'`: it serves the build that job already
+made, runs both commands and stops the server. It starts as
+`continue-on-error`, with its own warning in the summary, because it pairs
+over public relays that the suite's `dojo-seal` deliberately avoids. It
+becomes part of the verdict after a run of green nights. Agents cannot edit
+`.github/workflows/`, so the step is filed under #6483 (Open items below).
+
 ---
 
 ## Open items
@@ -1096,6 +1151,7 @@ this is what the design still leaves undone.
   the host change) walks both clients under loss, lifts it, and exits 1
   unless intents were dropped, every outbox drained, nothing was given up
   at 50% or less, no client desynced, and both hash the same state at one
-  seq (`roundState().fingerprint`). What is left: no workflow runs the two
-  scenarios where e2e runs, and the scenario has not had its first run on
-  a box allowed to launch two browsers.
+  seq (`roundState().fingerprint`). **First run 2026-12-19: both scenarios
+  passed, twice each** (§9, with the harness fix it needed). What is left:
+  no workflow runs them. The nightly-only step in `e2e-nightly.yml` that
+  §9 describes is proposed under this ticket, for the owner to install.

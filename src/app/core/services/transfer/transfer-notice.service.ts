@@ -4,9 +4,11 @@ import { Injectable, signal } from '@angular/core';
  * A button the banner shows beside Dismiss, when the line asks the player to
  * do something about it. `sign-in` opens the sign-in dialog
  * (`AuthFlowHostService.openSignIn`): the cloud save paused on a refused
- * session (`SyncService`, `CLOUD_SAVE_PAUSED_NOTICE`).
+ * session (`SyncService`, `CLOUD_SAVE_PAUSED_NOTICE`). `contact-support`
+ * opens the issue report (`IssueReportInputService`): Pokémon registered to
+ * another account, which support can move.
  */
-export type TransferNoticeAction = 'sign-in';
+export type TransferNoticeAction = 'sign-in' | 'contact-support';
 
 /** One line for the banner: a `transfer.*` key and its params. */
 export interface TransferNotice {

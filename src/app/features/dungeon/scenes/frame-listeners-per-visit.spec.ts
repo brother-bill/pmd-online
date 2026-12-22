@@ -71,6 +71,8 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
+        // The Mega glow's frame reads the clock (`syncMegaGlows`).
+        time: { now: 0 },
         // The weather's frame asks whether this is a party floor (floor-weather.ts).
         session: { isActive: () => false },
         // The walk-up prompt's frame keeps the ground menu's Stairs row in step;
@@ -111,10 +113,10 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         const first = { update: count(events, 'update'), postupdate: count(events, 'postupdate') };
         // The pinch, the click walk's cancel poll, the buffered-action cancel
         // and the minimap ask (#4540, one listener), the walk-up
-        // prompt, the presence, the room poll, the weather, the darkness, a
-        // wild shiny's first sight and the detour framing; the bubbles' glue
-        // and the turn clocks.
-        expect(first).toEqual({ update: 9, postupdate: 2 });
+        // prompt, the presence, the Mega glow (`syncMegaGlows`), the room
+        // poll, the weather, the darkness, a wild shiny's first sight and the
+        // detour framing; the bubbles' glue and the turn clocks.
+        expect(first).toEqual({ update: 10, postupdate: 2 });
 
         phases.handleShutdown();
         expect(count(events, 'update')).toBe(0);

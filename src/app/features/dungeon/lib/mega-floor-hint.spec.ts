@@ -18,7 +18,8 @@ import {
 import { toneOf } from '../../../shared/lib/log-tone/log-tone';
 import { logLineSpoken } from '../ui/hud/hud-focus';
 import { READ_LOG_ALOUD_DEFAULT } from '../../../core/services/ui-settings/ui-settings.service';
-import { translateLine, type LogLine } from '../../../shared/lib/log-line/log-line';
+import { itemNameText } from '../../../shared/lib/items/item-name';
+import { translateLine, type LogLine, type Translate } from '../../../shared/lib/log-line/log-line';
 
 /**
  * The floor start's Mega Evolution hints (player report 2026-12-03: a shiny
@@ -47,11 +48,16 @@ function pack(lang: string): Pack {
 function node(p: Pack, key: string): unknown {
     return key.split('.').reduce<unknown>((at, part) => (at as Pack | undefined)?.[part], p);
 }
+/** `instant` over one pack; a key it does not hold comes back as the key. */
+const translator =
+    (p: Pack): Translate =>
+    (key, params) =>
+        String(node(p, key) ?? key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
 function render(p: Pack, line: LogLine): string {
-    return translateLine(line, (key, params) =>
-        String(node(p, key)).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params?.[name] ?? '')),
-    );
+    return translateLine(line, translator(p));
 }
+/** The stone as this pack names it: "Sceptilita" in Spanish, the English name in Japanese. */
+const stoneName = (p: Pack): string => itemNameText('sceptilite', translator(p));
 
 describe('megaFloorHint', () => {
     it('a leader that can Mega Evolve and has not: the ready hint, naming it', () => {
@@ -106,7 +112,7 @@ describe('megaFloorHint', () => {
                 expect(ready).toContain('Sceptile');
                 expect(ready).toContain(row);
                 const stone = render(p, megaFloorHint(leader({ speciesName: 'Grovyle' }), none)!.line);
-                for (const word of ['Grovyle', 'Sceptilite', 'Sceptile']) expect(stone).toContain(word);
+                for (const word of ['Grovyle', stoneName(p), 'Sceptile']) expect(stone).toContain(word);
                 expect(stone).not.toMatch(/\{\{/);
             });
         }
@@ -188,9 +194,9 @@ describe('megaHoldHint', () => {
             expect(town).toContain('Sceptile');
             expect(town).toContain(row);
             const townOther = render(p, megaHoldTownLine(other, 'Grovyle'));
-            for (const word of ['Sceptilite', 'Sceptile']) expect(townOther).toContain(word);
+            for (const word of [stoneName(p), 'Sceptile']) expect(townOther).toContain(word);
             const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false }));
-            for (const word of ['Sceptile', 'Sceptilite']) expect(teammate).toContain(word);
+            for (const word of ['Sceptile', stoneName(p)]) expect(teammate).toContain(word);
             for (const text of [town, townOther, teammate]) {
                 expect(text).not.toMatch(/\{\{|undefined/);
             }

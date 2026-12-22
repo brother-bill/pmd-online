@@ -71,6 +71,12 @@ describe('sealCombatSheet: a sheet never exceeds the declaration', () => {
         expect(mirror.moveRanks).toBeUndefined();
     });
 
+    it('drops a type an exclusive item gave: a spar has no bag (doc 88 §8 EX-6g)', () => {
+        expect(sealCombatSheet({ ...inflated, typeShift: 'Ghost' }, declaration())).not.toHaveProperty('typeShift');
+        expect(sealPresence({ hp: 7, maxHp: 50, ty: 'Ghost' }, declaration()).ty).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50 }, declaration())).not.toHaveProperty('ty');
+    });
+
     it('pins the species: a seat cannot field another Pokémon', () => {
         expect(sealCombatSheet(inflated, declaration()).species).toBe('Charizard');
         // A sheet that names nothing still names the declared species, so a
@@ -217,6 +223,20 @@ describe('sealPresence: presence folds no higher than the declaration', () => {
     it('keeps the owner-reported HP when it is within the declaration', () => {
         const sealed = sealPresence({ hp: 7, maxHp: 50, level: 20 }, declaration(), 25);
         expect(sealed).toEqual({ hp: 7, maxHp: 50, level: 20, mega: '' });
+    });
+
+    it('lets presence name the declared held item or none, never another (doc 06 §3.12)', () => {
+        const decl = declaration();
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: 'power_band' }, decl).hi).toBe('power_band');
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: '' }, decl).hi).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: 'gaggle_specs' }, decl).hi).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50 }, decl)).not.toHaveProperty('hi');
+
+        const fighter = buildSealedFighter('peer-b', decl, 25, { x: 1, y: 1 });
+        applyPeerPresenceToMirror(fighter, sealPresence({ hp: 7, maxHp: 50 }, decl));
+        expect(fighter.heldItem).toBe('power_band');
+        applyPeerPresenceToMirror(fighter, sealPresence({ hp: 7, maxHp: 50, hi: 'gaggle_specs' }, decl));
+        expect(fighter.heldItem).toBeNull();
     });
 
     it('accepts a reachable mega', () => {

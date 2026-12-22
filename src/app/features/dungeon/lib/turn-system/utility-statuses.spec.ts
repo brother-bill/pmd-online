@@ -28,6 +28,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
+import { encoreOn, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * G4b — the utility half of the PMD status set (design doc 30 §1.1): Leech
@@ -317,17 +318,83 @@ describe('Curse', () => {
         expect(user.stats.hp).toBe(1);
     });
 
-    it('bleeds curseDamage every curseEveryTurns for curseTurns', () => {
+    /** Sets a body's max HP (and fills it) so a beat's size is known. */
+    function withMaxHp(entity: DungeonEntity, maxHp: number): DungeonEntity {
+        entity.stats.maxHp = entity.stats.hp = maxHp;
+        return entity;
+    }
+
+    it("rolls EoS's 3 to 8 turns, one draw either way", () => {
+        for (const [r, turns] of [
+            [0, BALANCE.curseTurns.min],
+            [PINNED_RANDOM, 6],
+            [0.999, BALANCE.curseTurns.max],
+        ] as const) {
+            const { user, foe } = cursingPair('Gengar');
+            const draws: number[] = [];
+            const engine = new StatusEngine(() => {
+                draws.push(r);
+                return r;
+            });
+            engine.apply(foe, 'curse', undefined, user);
+            expect(getStatuses(foe)[0].turnsLeft, `r=${r}`).toBe(turns);
+            expect(draws).toHaveLength(1);
+        }
+        expect(BALANCE.curseTurns).toEqual({ min: 3, max: 8 });
+    });
+
+    it('bleeds a quarter of max HP every curseEveryTurns, and stops when the clock runs out', () => {
         const { user, foe, statusEngine, env } = cursingPair('Gengar');
+        withMaxHp(foe, 400);
         statusEngine.apply(foe, 'curse', undefined, user);
-        expect(getStatuses(foe)[0].turnsLeft).toBe(BALANCE.curseTurns);
+        // The pinned roll: 6 turns, so two beats.
+        expect(getStatuses(foe)[0].turnsLeft).toBe(6);
+        const beat = Math.floor(400 * BALANCE.curseMaxHpFraction);
+        expect(beat).toBe(100);
 
         expect(tickTimes(statusEngine, foe, BALANCE.curseEveryTurns - 1, env)).toBe(0);
-        expect(tickTimes(statusEngine, foe, 1, env)).toBe(BALANCE.curseDamage);
-
-        // …and it stops when the clock runs out, not before.
-        tickTimes(statusEngine, foe, BALANCE.curseTurns, env);
+        expect(tickTimes(statusEngine, foe, 1, env)).toBe(beat);
+        expect(tickTimes(statusEngine, foe, BALANCE.curseEveryTurns, env)).toBe(beat);
         expect(hasStatus(foe, 'curse')).toBe(false);
+        expect(foe.stats.hp).toBe(400 - 2 * beat);
+    });
+
+    it('a body too small for the share still loses curseMinDamage a beat', () => {
+        const { user, foe, statusEngine, env } = cursingPair('Gengar');
+        withMaxHp(foe, 3);
+        statusEngine.apply(foe, 'curse', undefined, user);
+        expect(tickTimes(statusEngine, foe, BALANCE.curseEveryTurns, env)).toBe(BALANCE.curseMinDamage);
+        expect(BALANCE.curseMinDamage).toBe(1);
+    });
+
+    it('scales the beat by the tick scale inside the beat', () => {
+        const { user, foe, statusEngine, env } = cursingPair('Gengar');
+        withMaxHp(foe, 400);
+        statusEngine.apply(foe, 'curse', undefined, user);
+        const halved: StatusTickEnv = { ...env, tickDamageScale: () => 0.5 };
+        expect(tickTimes(statusEngine, foe, BALANCE.curseEveryTurns, halved)).toBe(50);
+    });
+
+    it('a boss takes one beat at most, capped at curseBossMaxHpFraction of its max HP', () => {
+        const curseBoss = (r: number) => {
+            const { user, foe, env } = cursingPair('Gengar');
+            foe.isBoss = true;
+            withMaxHp(foe, 4000);
+            const engine = new StatusEngine(() => r);
+            engine.apply(foe, 'curse', undefined, user);
+            return { foe, engine, env };
+        };
+        // A long roll (6, halved to 3): one beat, a sixteenth not a quarter.
+        const long = curseBoss(PINNED_RANDOM);
+        expect(getStatuses(long.foe)[0].turnsLeft).toBe(BALANCE.curseEveryTurns);
+        expect(tickTimes(long.engine, long.foe, 10, long.env)).toBe(4000 * BALANCE.curseBossMaxHpFraction);
+        expect(hasStatus(long.foe, 'curse')).toBe(false);
+        // The longest roll (8, halved to 4) is held to the same one beat.
+        const longest = curseBoss(0.999);
+        expect(getStatuses(longest.foe)[0].turnsLeft).toBe(BALANCE.curseEveryTurns);
+        // A short roll (3, halved to 2) ends before the cadence comes round.
+        const short = curseBoss(0);
+        expect(tickTimes(short.engine, short.foe, 10, short.env)).toBe(0);
     });
 
     it('a NON-Ghost user casts the stat trade on itself and pays nothing', () => {
@@ -682,12 +749,23 @@ describe('Bind / Wrap constriction', () => {
         expect(statusData(victim, 'immobilized')?.sourceId).toBe(binder.id);
     });
 
-    it('squeezes for bindDamage every bindEveryTurns while the binder stays close', () => {
+    it('squeezes for a share of max HP every bindEveryTurns while the binder stays close', () => {
         const { binder, victim, statusEngine, env } = boundPair();
+        victim.stats.maxHp = victim.stats.hp = 320;
         statusEngine.apply(victim, 'immobilized', undefined, binder);
-        expect(tickTimes(statusEngine, victim, BALANCE.bindEveryTurns, env)).toBe(
-            BALANCE.bindDamage,
-        );
+        const beat = Math.floor(320 * BALANCE.bindMaxHpFraction);
+        expect(beat).toBe(20);
+        expect(tickTimes(statusEngine, victim, BALANCE.bindEveryTurns, env)).toBe(beat);
+        expect(tickTimes(statusEngine, victim, BALANCE.bindEveryTurns, env)).toBe(beat);
+    });
+
+    it('a body too small for the share is still squeezed for bindMinDamage', () => {
+        const { binder, victim, statusEngine, env } = boundPair();
+        victim.stats.maxHp = victim.stats.hp = 20;
+        statusEngine.apply(victim, 'immobilized', undefined, binder);
+        expect(tickTimes(statusEngine, victim, BALANCE.bindEveryTurns, env)).toBe(BALANCE.bindMinDamage);
+        // The floor is the old flat squeeze.
+        expect(BALANCE.bindMinDamage).toBe(2);
     });
 
     it('frees the victim the moment the binder walks away', () => {
@@ -718,9 +796,9 @@ describe('boss caps', () => {
             boss.stats.gender = 'M';
             const { statusEngine } = makeContext([boss, charmer]);
             statusEngine.apply(boss, state, undefined, charmer, { moveName: 'Tackle' });
-            expect(getStatuses(boss)[0]?.turnsLeft, state).toBeLessThanOrEqual(
-                BALANCE.defensiveStatusBossMaxTurns,
-            );
+            // Curse is held to its cadence instead: one beat at most.
+            const cap = state === 'curse' ? BALANCE.curseEveryTurns : BALANCE.defensiveStatusBossMaxTurns;
+            expect(getStatuses(boss)[0]?.turnsLeft, state).toBeLessThanOrEqual(cap);
         }
     });
 });
@@ -915,5 +993,38 @@ describe('enemy AI scores the utility states', () => {
         const plain = board(4, ['Tackle'], ['Karate Chop']);
         EnemyAI.decide(plain.enemy, plain.context);
         expect(draws).toHaveLength(0);
+    });
+});
+
+describe('an Encore that would have an ally hit a calm shopkeeper', () => {
+    const locked = (opts: Partial<Parameters<typeof shopkeeperBoard>[0]> = {}) =>
+        shopkeeperBoard({ moves: ['Tackle', 'Blizzard'], ally: { statuses: [encoreOn('Blizzard')] }, ...opts });
+
+    it('is the regular attack on the foe in front, for no PP', async () => {
+        const board = locked();
+        const pp = board.ppLeft('Blizzard');
+        await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+        expect(board.swings).toEqual([REGULAR_SWING]);
+        expect(board.foe.stats.hp).toBeLessThan(900);
+        expect(board.keeperHurt()).toBe(false);
+        expect(board.ppLeft('Blizzard')).toBe(pp);
+    });
+
+    it('is a wait with no foe on the faced tile, the keeper himself included', async () => {
+        for (const keeperAt of [{ x: 5, y: 7 }, { x: 6, y: 5 }]) {
+            const board = locked({ foeAt: { x: 8, y: 8 }, keeperAt });
+            const pp = board.ppLeft('Blizzard');
+            await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+            expect(board.swings).toEqual([]);
+            expect(board.keeperHurt()).toBe(false);
+            expect(board.ppLeft('Blizzard')).toBe(pp);
+        }
+    });
+
+    it('fires as before once he is hostile', async () => {
+        const board = locked({ keeperCalm: false });
+        await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+        expect(board.swings).toEqual(['Blizzard']);
+        expect(board.keeperHurt()).toBe(true);
     });
 });

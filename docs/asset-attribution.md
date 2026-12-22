@@ -194,6 +194,22 @@ Their release treatment remains the owner's recorded decision under ticket
 How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
+### Sentry Duty footprint cards (`feature/sentry-duty/footprints/`)
+
+The 42 footprint prints Sentry Duty shows beside a visitor's silhouette
+(doc 87 §5.3) are **the main series' footprint art**, © Nintendo /
+Creatures Inc. / GAME FREAK inc.: 36 from Brilliant Diamond / Shining
+Pearl, 6 from the Generation V games, each taken from its Bulbagarden
+Archives file page and recolored to one brown (`#5c3e24`) on a transparent
+32×32 canvas. The owner decided on 2026-12-20 to ship them with credits.
+Each file's `manual.json` row names the species, the games and the file
+page; no individual artist, ripper or editor is recorded, and the rows
+carry no sha256 yet, because the files were staged for an upload (job
+10702) and were not on the CDN when the rows were written. No reuse
+license is established for them; the credit records where they came from.
+The seven blank cards (species that leave no print) are transparent files
+the game never fetches, so they have no row.
+
 ### The guild stairwell on square v5 (`feature/hub-world/square-v5/`)
 
 The Lampkeepers' Guild's stairwell, east of Ampharos's shop, and its banner
@@ -247,6 +263,7 @@ third-party work, and the records below are the project's own.
 | Rank badge: Guildmaster (`item/Rank_Badge_Guildmaster.None.png`) | 1 | PixelLab, 16x16, 2026-11-18, styled after the six `Rank_Badge_*` items above | `rank.config.ts` (tier 10's `artBadge` row) |
 | The Partner's hand bell (`feature/story/hand-bell.png`), the evening bell vignette's prop | 1 | PixelLab, 16x16, 2026-11-18 | `vignette-bell-cutscene.ts` (`VIGNETTE_BELL_ART`) |
 | Berries PMDO draws no sprite for: Pecha, Cheri, Chesto, Rawst, Aspear (`item/Berry_<Name>.None.png`) | 5 | PixelLab, 16x16, 2026-12-07, styled after PMDODump's `item/Berry_Oran.None.png`; made and published by the operator, look approved by the owner | `docs/art/orders/2026-12-04-berry-seed-icons.md` (rows 1 to 5); `item-registry.ts` (the berry rows); `berry-seed-icons.spec.ts` |
+| Guild emblem parts: 8 frames and 12 symbols, each drawn at 24 and 64 px (`ui/guild-emblem-{shapes,symbols}-{24,64}.png`) | 20 x 2 | PixelLab, styled after `ui/type-icons.png`; five key values, no hue, recolored by the client; made and published by the operator, the redraw approved by the owner on 2026-12-21 | `docs/art/orders/2026-12-14-guild-emblem-parts.md`; `guild-emblem-art.ts`; `guild-emblem-art.spec.ts` (the fixture strips under `src/testing/fixtures/guild-emblem/`) |
 | Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labeled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
 | Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
 | Spinda's Café art set, v1 (shipped 2026-11-06 under `feature/cafe/v1/`: the room and station atlas `cafe-art.{png,json}`, `facade.png` and the HUD's `ui/*.png`; carried unchanged into `feature/cafe/v2/`) | 15 + 2 + 1 | PixelLab, 2026-11-06: `create_image_pro` for the table, stool, chopping board, plate, pan, bin, drying rack, Shuckle juice press, call bell, radio, window, wall menu board, Spinda emblem, potted plant and facade; `create_ui_asset` for the dialog panel and the HUD kit (the red menu buttons); `create_topdown_tileset` for the rug body. A crop of north-v3 as the style reference, palette-locked to `style-guide.md`'s colors; 332 generations. No PixelLab job is recorded for the rest of the set's 72 PNGs: the counter is hand-laid (a rejected counter run was its color reference), the pot is hand-drawn, the dirty plate and the plate stack are derived from the clean plate, and the floors, walls, stove, sink, pass, crates, door and HUD icons carry no tool record. The build script draws the stove's embers, the pot's steam, the mop, the sconce and the runner's joins | `docs/design/cafe-art/pixellab-ids.md` ("Used in the set": job ids and picks; rejected runs; style references); `docs/design/cafe-art/inventory.md`; doc 45 §19; commit bd8e8157 (#1342) |

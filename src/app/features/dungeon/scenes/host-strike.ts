@@ -1,12 +1,15 @@
-import type { HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
+import type { HostStrikeDrop, HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
 import { sid } from '../../multiplayer/lib/mp-debug';
 import type {
     CombatSheet,
     FloorIntent,
     GridPos,
+    ResolvedStrike,
     StrikeRefusal,
 } from '../../multiplayer/lib/protocol';
 import { REGULAR_ATTACK_MOVE } from '../lib/turn-system/combat-resolver';
+import { who } from '../lib/turn-system/log-ref';
+import { isPayDay, payDayPile } from '../lib/turn-system/pay-day';
 import type {
     DungeonEntity,
     EntityStats,
@@ -19,6 +22,8 @@ import {
     type RemotePeerEntity,
 } from '../lib/turn-system/remote-peer-entity';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
+import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 
 export type StrikeIntent = Extract<FloorIntent, { kind: 'strike' }>;
 
@@ -55,6 +60,28 @@ export interface HostedStrikeWorld {
     bystanders(peerId: string): DungeonEntity[];
     /** One line on the mp event log. */
     note(message: string): void;
+    /**
+     * What a teammate's Pay Day KO needs from the host's floor (#7339's
+     * party half). Absent, nothing drops (a spar, a spec about the rest).
+     */
+    payDay?: HostedPayDay;
+}
+
+/**
+ * The host's floor, lent to a teammate's Pay Day KO. The host's own KOs
+ * drop through `TurnEngine.dropPayDayMoney` and never come here.
+ */
+export interface HostedPayDay {
+    /** An enemy still on the board at any HP (`TurnEngine.findEnemyBody`). */
+    body(enemyId: string): DungeonEntity | undefined;
+    /** One of the floor's ordinary Poké piles (`DungeonStateManager.rollMoneyPile`). */
+    rollPile(): number;
+    /**
+     * Lay the pile on our own board, on `at` or the nearest free tile
+     * (`TurnEngine.layHostedItem`, which does not report it as a drop): the
+     * tile it landed on, or null when none was free.
+     */
+    lay(itemKey: string, at: GridPos, count: number): GridPos | null;
 }
 
 /**
@@ -87,6 +114,9 @@ export function resolveHostedStrike(
     if (!mirror) return 'sheet';
 
     const fold = applyCombatSheet(mirror, sheet, world.runCap);
+    // A raise on the owner's game this turn (doc 83 §3.11): the stages came
+    // with the sheet, and the record of when goes on the host's engine.
+    if (sheet.statsRose) world.engine.noteStatsRose?.(mirror);
     if (fold.clamped) {
         world.note(
             `strike #${seq} from ${sid(peerId)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`,
@@ -96,6 +126,7 @@ export function resolveHostedStrike(
     // Which of its moves hurt a foe, for the attacker to earn its own rank
     // points from (doc 87 §6). Nobody's points are earned here.
     const foeHurtBy = foeHurtByWatcher();
+    const felledBy = felledByWatcher();
     let resolution: ReturnType<typeof resolvePartyStrike>;
     try {
         resolution = resolvePartyStrike(
@@ -103,7 +134,13 @@ export function resolveHostedStrike(
             mirror,
             intent,
             { floorSeed: world.floorSeed, seq },
-            { localPeerId: world.localPeerId, onSwing: foeHurtBy.watch },
+            {
+                localPeerId: world.localPeerId,
+                onSwing: (moveName, strike) => {
+                    foeHurtBy.watch(moveName, strike);
+                    felledBy.watch(moveName, strike);
+                },
+            },
         );
     } finally {
         restore();
@@ -112,6 +149,9 @@ export function resolveHostedStrike(
         // Not on the wire yet: the attacker's own PP tracker spends it (ticket 7).
         world.note(`strike #${seq} from ${sid(peerId)}: owes ${owed.amount} more PP of ${owed.moveName}`);
     }
+    const drops = world.payDay
+        ? payDayDrops(world.payDay, resolution.defeats, felledBy.moves, resolution.log)
+        : [];
     return {
         moveName: intent.moveName ?? REGULAR_ATTACK_MOVE,
         // Struggle goes as the regular attack, but is a move for EXP.
@@ -127,7 +167,63 @@ export function resolveHostedStrike(
         animMs: intent.animMs,
         ...(resolution.swapWith !== undefined ? { swapWith: resolution.swapWith } : {}),
         ...(foeHurtBy.moves.length > 0 ? { foeHurtBy: [...foeHurtBy.moves] } : {}),
+        ...(drops.length > 0 ? { drops } : {}),
     };
+}
+
+/**
+ * The move whose own swing knocked out each enemy, by enemy id (the first
+ * swing that did, undefined for the regular attack). A linked chain's swing
+ * names its own link, so a chain that only HEADS with Pay Day pays for the
+ * KOs Pay Day landed and no others, which is `TurnEngine`'s killing-move
+ * rule for the host's own KOs.
+ */
+function felledByWatcher(): {
+    watch: (moveName: string | undefined, strike: ResolvedStrike) => void;
+    readonly moves: ReadonlyMap<string, string | undefined>;
+} {
+    const moves = new Map<string, string | undefined>();
+    return {
+        moves,
+        watch: (moveName, strike) => {
+            for (const hit of strike.hits) {
+                if (!hit.fainted || !hit.targetEnemyId || moves.has(hit.targetEnemyId)) continue;
+                moves.set(hit.targetEnemyId, moveName);
+            }
+        },
+    };
+}
+
+/**
+ * Pay Day in a party (#7339's party half): each wild a teammate's Pay Day
+ * knocked out drops one of the floor's Poké piles where it fell, by the
+ * rules of the host's own KO (`TurnEngine.dropPayDayMoney`): never a boss,
+ * never the regular attack, one pile held to `itemStackCap`
+ * (`payDayPile`). Each is laid on the host's board here and comes back as
+ * a `drops` entry, which `FloorHost.resolvedStrike` orders as the host's own
+ * `itemDropped` so every other screen, the killer's included, shows it.
+ * Its line joins the strike's log, which every screen prints.
+ */
+function payDayDrops(
+    floor: HostedPayDay,
+    defeats: readonly string[],
+    felledBy: ReadonlyMap<string, string | undefined>,
+    log: LogLine[],
+): HostStrikeDrop[] {
+    const drops: HostStrikeDrop[] = [];
+    const paid = new Set<string>();
+    for (const enemyId of defeats) {
+        if (paid.has(enemyId) || !isPayDay(felledBy.get(enemyId))) continue;
+        paid.add(enemyId);
+        const enemy = floor.body(enemyId);
+        if (!enemy || enemy.isBoss || enemy.isPlayer || enemy.isAlly) continue;
+        const count = payDayPile(() => floor.rollPile());
+        const at = floor.lay(POKE_MONEY_ITEM_ID, { ...enemy.position }, count);
+        if (!at) continue;
+        drops.push({ at: { x: at.x, y: at.y }, itemKey: POKE_MONEY_ITEM_ID, count });
+        log.push(logLine('dungeon.log.item.pay-day-dropped', { name: who(enemy), amount: count }));
+    }
+    return drops;
 }
 
 /** The parts of a body a strike can write, kept to be put back. */
@@ -140,6 +236,9 @@ interface HeldBody {
     travelSpeedChanges: EntityStats['travelSpeedChanges'];
     travelSpeedBase: EntityStats['travelSpeedBase'];
     lastDamageTaken: EntityStats['lastDamageTaken'];
+    hitsTaken: EntityStats['hitsTaken'];
+    types: EntityStats['types'];
+    typeShift: EntityStats['typeShift'];
     entity: DungeonEntity;
     statuses: EntityStatus[] | undefined;
 }
@@ -158,6 +257,9 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
         lastDamageTaken: entity.stats.lastDamageTaken
             ? { ...entity.stats.lastDamageTaken }
             : undefined,
+        hitsTaken: entity.stats.hitsTaken,
+        types: entity.stats.types,
+        typeShift: entity.stats.typeShift,
         statuses: entity.statuses?.map(status => ({ ...status })),
     }));
     return () => {
@@ -169,6 +271,9 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
             body.stats.travelSpeedChanges = body.travelSpeedChanges;
             body.stats.travelSpeedBase = body.travelSpeedBase;
             body.stats.lastDamageTaken = body.lastDamageTaken;
+            body.stats.hitsTaken = body.hitsTaken;
+            body.stats.types = body.types;
+            body.stats.typeShift = body.typeShift;
             body.entity.statuses = body.statuses;
         }
     };

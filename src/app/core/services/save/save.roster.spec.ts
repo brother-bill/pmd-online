@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { registerEvolution } from '@singularity/pmd-contracts';
-import { SaveService } from './save.service';
+import type { Withdrawal } from '@singularity/pmd-contracts';
+import { RosterFullError, SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -10,6 +11,7 @@ import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
 import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
+import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',
@@ -84,6 +86,76 @@ describe('SaveService — roster cap (doc 28 §4)', () => {
         expect(prize.level).toBe(MAX_LEVEL);
         expect(wild.level).toBe(42);
         expect((await save.getRoster()).find(r => r.id === prize.id)?.level).toBe(MAX_LEVEL);
+    });
+
+    describe('the paths that used to skip the check (doc 93 §5.3)', () => {
+        const fullRoster = () => Array.from({ length: BALANCE.rosterCap }, (_, i) => entry({ id: `mon-${i}` }));
+        const vaultPikachu = (id = 'srv-7f3a-pikachu'): Withdrawal => ({
+            id: 9,
+            kind: 'pokemon',
+            status: 'claimed',
+            claimedAt: '2026-12-21T00:00:00.000Z',
+            ackedAt: null,
+            payload: {
+                kind: 'pokemon',
+                pokemon: {
+                    id,
+                    holder: 'vault',
+                    species: 'Pikachu',
+                    dexNo: 25,
+                    shiny: false,
+                    gender: 'F',
+                    origin: 'raid',
+                    status: 'active',
+                    mirror: null,
+                    mirrorHash: null,
+                    releasedAt: null,
+                    createdAt: '2026-12-20T00:00:00.000Z',
+                },
+            },
+        });
+
+        it('a Trade Post or parcel Pokémon waits at the Post, its ack unclaimed', async () => {
+            const { save } = setup(fullRoster());
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toEqual({ applied: false, reason: 'roster-full' });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+            // Unclaimed here, so the recovery list brings it back once there is room.
+            expect(await save.hasCollected(9)).toBe(false);
+        });
+
+        it('a withdrawal this roster already holds takes no room, so its replay lands', async () => {
+            const roster = fullRoster();
+            roster[0] = entry({ id: 'srv-7f3a-pikachu' });
+            const { save } = setup(roster);
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toEqual({
+                applied: true,
+                kind: 'pokemon',
+                rosterId: 'srv-7f3a-pikachu',
+            });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
+
+        it('lands once a place is free', async () => {
+            const { save } = setup(fullRoster().slice(1));
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toMatchObject({ applied: true, kind: 'pokemon' });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
+
+        it('a quiz retake brings no starter, and writes nothing', async () => {
+            const hero = profile({ heroRosterId: 'mon-0', quizCompletedAt: '2026-09-01T00:00:00.000Z', quizNature: 'Brave' });
+            const { save } = setup(fullRoster(), hero);
+            await expect(save.completeQuiz('Sassy', 'Riolu')).rejects.toBeInstanceOf(RosterFullError);
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+            expect(await save.getProfile()).toMatchObject({ heroRosterId: 'mon-0', quizNature: 'Brave' });
+        });
+
+        it('a retake below the cap still brings its starter', async () => {
+            const hero = profile({ heroRosterId: 'mon-0', quizCompletedAt: '2026-09-01T00:00:00.000Z', quizNature: 'Brave' });
+            const { save } = setup(fullRoster().slice(1), hero);
+            const riolu = await save.completeQuiz('Sassy', 'Riolu');
+            expect(riolu.species).toBe('Riolu');
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
     });
 
     it('reports usage for the cap meter', async () => {
@@ -390,6 +462,19 @@ describe('SaveService — adopting the register uuid (doc 28 §1)', () => {
 
         await save.adoptRegisteredId('partner-local', 'uuid-partner', '2026-09-10T12:00:00.000Z');
         expect((await save.getProfile()).partnerRosterId).toBe('uuid-partner');
+    });
+
+    it('moves a Lycanroc\'s spent change of form with the id, so registering never gives it back (owner 2026-12-19)', async () => {
+        const { save } = setup(
+            [entry({ id: 'lycanroc-local', species: 'Lycanroc-Midnight', dexNo: 745 })],
+            profile({ storyFlags: { [hourFormFixedFlag('lycanroc-local')]: true, 'other-flag': true } }),
+        );
+
+        await save.adoptRegisteredId('lycanroc-local', 'uuid-lycanroc', '2026-12-20T12:00:00.000Z');
+        expect((await save.getProfile()).storyFlags).toEqual({
+            [hourFormFixedFlag('uuid-lycanroc')]: true,
+            'other-flag': true,
+        });
     });
 
     it('is a no-op for a Pokémon freed while the mint was in flight', async () => {

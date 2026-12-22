@@ -30,10 +30,11 @@ export interface Mission {
   id: string;
   kind: 'daily' | 'story' | 'player-rescue';
   type: MissionType;                 // reuse dungeon-mystery enum
+  variant?: MissionVariant;          // the special job it is, if any (#7152), read through missionVariantOf
   dungeonId: string;                 // any unlocked dungeon (or bonus-pool dungeon)
   targetFloor: number;               // 1..5
   client: string;                    // species asking (flavor + escort body)
-  target?: string;                   // species to rescue/defeat, item to fetch
+  target?: string;                   // species to rescue/defeat, item to fetch, a bodyguard job's attacker
   difficulty: 1 | 2 | 3 | 4 | 5;     // drives RP + reward table
   reward: { money: number; rp: number; item?: string };
   expiresAt?: string;                // dailies expire at board reset
@@ -46,9 +47,25 @@ Mission types at launch (each maps to generator + runtime behavior):
 |---|---|---|
 | Rescue | Client Pokémon spawns on a tile ("Help me!") | Player reaches it → warps out with them |
 | Defeat outlaw | Stronger hostile with outlaw marker (+3 levels, slight stat boost) | Outlaw defeated |
+| Thief (an outlaw, #7152) | The outlaw, marked `runsFromFoes`: while it sees a foe it steps away, over tiles that foe could stand on too, and it fights when it has no step to take. It never leaves the floor | Outlaw defeated |
+| Monster house (an outlaw, #7152) | The outlaw waits in a room armed as the floor's Monster House (`outlawRoom`): the floor's own house when it has one, else the drawn tile's room or the nearest that fits, never the leader's starting room or a Kecleon shop. The ambush drops on whoever steps in. With no room that fits, it is an ordinary outlaw | Outlaw defeated; the gang does not have to fall |
+| Impostor (an outlaw, #7152) | The outlaw wears the guise of another species from the floor's spawn table (`impostorGuise`) until a hit takes HP. The floor's line names the wanted species, never the guise. With nobody to pass for, it is an ordinary outlaw | Outlaw defeated |
 | Find item | Mission item guaranteed in floor item pool | Item picked up + dungeon exited (any direction) |
+| Treasure hunt (a find-item whose `target` is the Deluxe Box, #7152) | The client's box lies on a tile, tagged with the job; any other Deluxe Box is the player's own and never counts | Box carried off that floor: stairs, pitfall, detour or a live exit. The box leaves the bag with the job, so the player never keeps it. Until then it stays in the bag, as the Egg does (`staysInBag`): it cannot be placed, thrown, given, traded, sold or put in an SOS, and unlike the Egg a Trip Trap cannot shake it loose. The player's own Deluxe Boxes can. Leaving without it, or a collapse, keeps the job; an SOS freeze keeps the box; Save & leave puts it back on its floor |
 | Deliver item | Client waits on floor | Hand over the requested item from bag |
 | Escort | Client joins as fragile ally on floor 1 | Client alive at target floor destination |
+| Bodyguard (an escort with a `target`, #7152) | The client stands beside the leader and one attacker of the target species is staged as an outlaw is | Attacker beaten while the client stands. A fallen client, or leaving the floor first, ends the attempt and keeps the job |
+
+**Special jobs are a `variant`, not five more types** (#7152). Each of the
+five is played on a base type and is worded and staged on its own; the rest,
+reward included, is the base job's. `missionVariantOf` (pmd-contracts) is the one
+reader: a variant that does not fit its `type`, that lacks the `target` it
+needs (bodyguard, treasure hunt) or that a build does not know is played as
+the plain base job. The daily board posts them from `BOARD_VARIANTS_FROM_DAY`
+(2026-12-28) on, rolled on a stream of their own, so nothing but `variant`
+and `target` differs from the plain notice: half the escorts are bodyguard
+jobs, half the find-item notices are treasure hunts, and an outlaw notice is
+equally likely plain, a thief, a monster house or an impostor.
 
 **Overlap is allowed and encouraged:** multiple accepted missions can point
 at the same dungeon and resolve in a single run ("you can overlap quests for
@@ -99,9 +116,9 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   the guild has not confirmed or refused, and a lapsed rescue claim with its
   reclaim prompt. Each claimed doc carries a claim record of what it paid
   (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
-  section, listing today's and yesterday's turned-in jobs with what each
-  paid, is doc 82 child 3's board half, not on `main` yet (#5360, doc 82
-  Open items).
+  section lists today's and yesterday's turned-in jobs with what each paid
+  (`turnedInRows` in `bulletin-board-dialog.component.ts`); it is doc 82
+  child 3's board half, built under #5360 (doc 82 Open items).
 
 ## §3 Story questlines
 
@@ -263,3 +280,10 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Accept/turn-in loop in hub with RP + rewards
 - [x] Story quest engine + first quest arc playable end-to-end
 - [x] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor
+
+## Open items
+
+- #5360 The e2e assertion of the Accepted tab's read-only "Turned in" row:
+  the row is built (§2), but `e2e/tests/hub.spec.ts`'s return-journey test
+  still carries a comment marking where its assertion goes (doc 82 Open
+  items).

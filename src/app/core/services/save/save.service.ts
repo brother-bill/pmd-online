@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
+import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
@@ -90,10 +91,18 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
-import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { mintId } from '../../../shared/lib/util/mint-id';
+import {
+    rankRepeatGrantId,
+    rankUpsFor,
+    unrecordedHeldTierFlags,
+    type RankUp,
+} from '../../../shared/lib/rank/rank-rewards';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import {
@@ -123,12 +132,17 @@ import {
     claimedHistoryOverflow,
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
+import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
+import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
+import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
+import { localRows } from '../database/local-rows';
+import type { PmdLocalKind } from '../database/database.schema';
 import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -137,6 +151,12 @@ const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
 
 /** How `SaveService.importBlob` treats what the local save holds now. */
+/**
+ * What accepting a mission came to (`acceptMission`). `full` is the job cap,
+ * `rescues-full` the player-rescue cap inside it.
+ */
+export type MissionAcceptance = 'accepted' | 'full' | 'rescues-full' | 'duplicate' | 'expedition';
+
 export interface ImportBlobOptions {
     /**
      * Keep the local save's known recipes (doc 53 §5): union them into the
@@ -198,6 +218,19 @@ function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
 }
 
 /**
+ * Thrown by an add that would take the roster past `BALANCE.rosterCap`
+ * (doc 93 §5.3) and has no refusal of its own to return (`completeQuiz`).
+ * Nothing was written. The caller says the remedy line,
+ * `story.register.cap.full_hint`.
+ */
+export class RosterFullError extends Error {
+    constructor() {
+        super(`roster-full:${BALANCE.rosterCap}`);
+        this.name = 'RosterFullError';
+    }
+}
+
+/**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
  * exception: an unplaceable good leaves the Vault untouched and is reported
  * so Pelipper can say why.
@@ -208,9 +241,11 @@ export type VaultWithdrawalOutcome =
           /**
            * 'duplicate' — this ack id already landed here (retry / replay);
            * 'poke-gated' — the sync blob can't carry bankMoney yet (doc 21 M-A);
-           * 'unsupported-item' — this build's registry has no such item.
+           * 'unsupported-item' — this build's registry has no such item;
+           * 'roster-full' — a Pokémon, and the roster is at `BALANCE.rosterCap`
+           *   (doc 93 §5.3): it stays at the Post until a Set free makes room.
            */
-          reason: 'duplicate' | 'poke-gated' | 'unsupported-item';
+          reason: 'duplicate' | 'poke-gated' | 'unsupported-item' | 'roster-full';
       }
     | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
     | { applied: true; kind: 'pokemon'; rosterId: string }
@@ -289,6 +324,20 @@ const OPAQUE_EXTRA_COLLECTIONS = {
 } as const;
 
 type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
+
+/**
+ * The `pmdLocal` kinds `resetSave` wipes (doc 74 §4.4): the in-flight
+ * ledgers, which describe the save being thrown away. Listed by kind, never
+ * "every kind but", so a kind added later is wiped only once somebody says so.
+ */
+export const RESET_WIPES_LOCAL_KINDS: readonly PmdLocalKind[] = ['grant', 'unlock', 'transfer', 'trade'];
+
+/**
+ * The `pmdLocal` kinds `resetSave` keeps: this install's id (starting a new
+ * save is the same install, #3524) and the quiz answers, as the two
+ * collections were kept before the switch.
+ */
+export const RESET_KEEPS_LOCAL_KINDS: readonly PmdLocalKind[] = ['install', 'quiz'];
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -458,9 +507,18 @@ export class SaveService {
      *
      * `mutate` must stay synchronous and pure — awaiting inside it would
      * reopen the window this exists to close.
+     *
+     * `housekeeping` is for a write the game makes by itself to an older
+     * save (a once-per-save stamp or backfill): `updatedAt` says when the
+     * save was last PLAYED, which is what the restore-or-keep question shows
+     * the player, and entering the square on a device left for days must not
+     * make its old save read as today's.
      */
-    async mutateProfile<T>(mutate: (current: PmdProfile) => ProfileMutation<T>): Promise<T> {
-        return (await this.commitProfile(mutate)).result;
+    async mutateProfile<T>(
+        mutate: (current: PmdProfile) => ProfileMutation<T>,
+        options: { readonly housekeeping?: boolean } = {},
+    ): Promise<T> {
+        return (await this.commitProfile(mutate, options.housekeeping)).result;
     }
 
     /**
@@ -479,6 +537,7 @@ export class SaveService {
 
     private commitProfile<T>(
         mutate: (current: PmdProfile) => ProfileMutation<T>,
+        housekeeping = false,
     ): Promise<{ profile: PmdProfile; result: T }> {
         return this.queueProfileWrite(async () => {
             const collections = await this.db.collections();
@@ -493,7 +552,7 @@ export class SaveService {
                 ...current,
                 ...patch,
                 id: PROFILE_ID,
-                updatedAt: new Date().toISOString(),
+                updatedAt: housekeeping ? current.updatedAt : new Date().toISOString(),
             };
             await collections.pmdProfile.upsert(profile);
             return { profile, result };
@@ -1063,8 +1122,14 @@ export class SaveService {
      * `gender` is the one the starter choice showed, which the nature decides
      * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
+     *
+     * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
+     * writes anything (doc 93 §5.3): the starter would take the roster past
+     * the cap, and a save past it is refused by the cloud whole. The tent
+     * asks first, so this is the backstop for every other caller.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
+        if (!(await this.canAddToRoster())) throw new RosterFullError();
         // A save from before the per-Pokémon record is settled BEFORE this
         // sitting adds its starter: afterwards the new quiz starter would read
         // as evidence of an earlier retake and cost the hero its nature.
@@ -1135,7 +1200,7 @@ export class SaveService {
                 },
                 result: null,
             };
-        });
+        }, { housekeeping: true });
     }
 
     /**
@@ -1182,9 +1247,9 @@ export class SaveService {
     }
 
     /**
-     * Leader + partner, ordered by slot. Saves from before the cap dropped
-     * to leader + 1 can hold members in out-of-range slots — those are
-     * demoted to storage here (idempotent, fires once per legacy save).
+     * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
+     * in a slot past the cap (a save from the leader + 3 days) is demoted to
+     * storage here (idempotent, fires once per such save).
      */
     async getParty(): Promise<PmdRosterEntry[]> {
         const roster = await this.getRoster();
@@ -1266,6 +1331,11 @@ export class SaveService {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
     }
 
+    /** Whether a roster entry already stands under this id (a replay takes no room). */
+    private async rosterHolds(id: string): Promise<boolean> {
+        return (await this.getRoster()).some(entry => entry.id === id);
+    }
+
     async addToRoster(
         species: string,
         level: number,
@@ -1323,7 +1393,8 @@ export class SaveService {
              * audit ledger. Set by the three places a prize is actually won:
              * the Pit's arena victory (`pit-trial`), the raid legendary
              * (`weekly-raid`) and `RegistryService.claimPrize`, which carries
-             * whichever of the two the held prize was won under.
+             * whichever of the two the held prize was won under (and nothing
+             * for a held recruit that was no prize).
              *
              * Deliberately NOT derived from `origin`. `boss` is also the
              * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
@@ -1346,6 +1417,14 @@ export class SaveService {
              * passes it.
              */
             quizNature?: string;
+            /**
+             * A Spinda's spot seed (doc 94 §7), kept as given: a recruit seen
+             * with a pattern, a trade that carries one. Omitted, or not a
+             * seed (`isSpotSeed`), a Spinda rolls its own here, once, which
+             * covers every way a Pokémon joins (a gift, an egg, the vault, a
+             * raid, Minecraft, brobot). Ignored for any other species.
+             */
+            spotSeed?: number;
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -1365,6 +1444,7 @@ export class SaveService {
             if (!housingFor({ id: opts.id ?? '', species, origin: opts.origin }, context).housed) slot = -1;
         }
         const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
+        const spotSeed = hasSpotPattern(species) ? (isSpotSeed(opts.spotSeed) ? opts.spotSeed : rollSpotSeed()) : null;
         const entry: PmdRosterEntry = {
             id:
                 opts.id ??
@@ -1390,6 +1470,7 @@ export class SaveService {
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
             ...(opts.arrivedAs ? { arrivedAs: { id: opts.arrivedAs.id, name: opts.arrivedAs.name } } : {}),
             ...(opts.quizNature ? { quizNature: opts.quizNature } : {}),
+            ...(spotSeed !== null ? { spotSeed } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             // Strictly after the newest recruit, so newest-first is the order
             // they joined in even within one millisecond (`recruit-order.ts`).
@@ -1451,7 +1532,42 @@ export class SaveService {
             await doc.remove();
             outcome.freed.push(entry);
         }
+        // What the profile held for each of them goes too: the accessories
+        // it wore and its camp plea (`freed-pokemon-records.ts`). Kept, they
+        // grew both records with every Pokémon ever had, toward the
+        // contract's key limit.
+        const freedIds = outcome.freed.map(entry => entry.id);
+        if (freedIds.length > 0) {
+            await this.mutateProfile(current => ({ patch: withoutFreedRecords(current, freedIds) ?? {}, result: null }));
+        }
         return outcome;
+    }
+
+    /**
+     * Drop the per-Pokémon profile keys a save already holds for Pokémon no
+     * longer on its roster (`freed-pokemon-records.ts`): the ones
+     * `removeFromRoster` left behind before it cleaned up after itself. Once
+     * per save, stamped with `FREED_RECORDS_PRUNED_FLAG`; called on hub
+     * entry. A save with no roster yet (before the quiz) is left unstamped.
+     *
+     * The profile is read before the roster on purpose (`orphanRecordKeys`).
+     * Returns how many keys it dropped.
+     */
+    async pruneFreedPokemonRecords(): Promise<number> {
+        const profile = await this.getProfile();
+        if (profile.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return 0;
+        const roster = await this.getRoster();
+        if (roster.length === 0) return 0;
+        const keys = orphanRecordKeys(profile, new Set(roster.map(entry => entry.id)));
+        return this.mutateProfile(current => {
+            if (current.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return { patch: {}, result: 0 };
+            const dropped = dropOrphanRecords(current, keys);
+            const count =
+                keys.settings.filter(key => key in (current.settings ?? {})).length +
+                keys.storyFlags.filter(key => key in current.storyFlags).length;
+            const storyFlags = { ...(dropped?.storyFlags ?? current.storyFlags), [FREED_RECORDS_PRUNED_FLAG]: true };
+            return { patch: { ...(dropped?.settings ? { settings: dropped.settings } : {}), storyFlags }, result: count };
+        }, { housekeeping: true });
     }
 
     /**
@@ -1572,8 +1688,16 @@ export class SaveService {
         // and then fail the insert, losing the Pokémon; this one is not that
         // row's, so it stays as it is, unsealed.
         if (serverId !== localId && (await collections.pmdRoster.findOne(serverId).exec())) return null;
+        // A Spinda saved before v17 draws the spots its id derives
+        // (`spotSeedOf`); pinned here before the id changes, so a seal never
+        // changes its pattern.
+        const pinnedSpots =
+            serverId !== localId && hasSpotPattern(current.species) && !isSpotSeed(current.spotSeed)
+                ? spotSeedOf(current)
+                : null;
         const next: PmdRosterEntry = {
             ...current,
+            ...(pinnedSpots !== null ? { spotSeed: pinnedSpots } : {}),
             id: serverId,
             registered: true,
             registeredAt,
@@ -1594,6 +1718,13 @@ export class SaveService {
                 // The Town look names a roster id too, and follows its row.
                 if (townLookIdOf(current) === localId) {
                     patch.settings = { ...(patch.settings ?? current.settings), [TOWN_LOOK_SETTING]: serverId };
+                }
+                // A Lycanroc's spent change of form names the row too (`hourFormFixedFlag`).
+                const oldFlag = hourFormFixedFlag(localId);
+                if (current.storyFlags[oldFlag] !== undefined) {
+                    const storyFlags = { ...current.storyFlags, [hourFormFixedFlag(serverId)]: current.storyFlags[oldFlag] };
+                    delete storyFlags[oldFlag];
+                    patch.storyFlags = storyFlags;
                 }
                 if (current.heroRosterId === localId) patch.heroRosterId = serverId;
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
@@ -2139,7 +2270,7 @@ export class SaveService {
         }
     }
 
-    /** Move a storage member into the partner slot; false when the party is full. */
+    /** Move a storage member into the first open party slot; false when the party is full. */
     async moveToParty(id: string): Promise<boolean> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
@@ -2171,7 +2302,7 @@ export class SaveService {
         await this.mutateProfile(current => {
             const flags = applyCampLedger(current.storyFlags, planCampLedger(members, current));
             return { patch: flags ? { storyFlags: flags } : {}, result: null };
-        });
+        }, { housekeeping: true });
     }
 
     /** Owned camps and the story anchors, after a ledger pass. */
@@ -3317,10 +3448,12 @@ export class SaveService {
         });
     }
 
-    /** Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active (doc 05 §1). */
-    async acceptMission(
-        mission: Mission,
-    ): Promise<'accepted' | 'full' | 'duplicate' | 'expedition'> {
+    /**
+     * Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active
+     * (doc 05 §1), and of those `BOARD.maxAcceptedRescues` player rescues
+     * (`rescues-full`, which only a player rescue can get).
+     */
+    async acceptMission(mission: Mission): Promise<MissionAcceptance> {
         // A parked expedition freezes the mission ledger (2026-07-15):
         // a job accepted now would ride a run quicksaved BEFORE it existed
         // — resuming could complete it retroactively against old floors.
@@ -3333,6 +3466,9 @@ export class SaveService {
             if (missions.some(m => m.id === mission.id)) return 'duplicate';
             const active = missions.filter(m => m.status !== 'claimed');
             if (active.length >= BOARD.maxAcceptedMissions) return 'full';
+            if (isPlayerRescueMissionId(mission.id) && countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
+                return 'rescues-full';
+            }
             await collections.pmdMissions.insert({
                 id: mission.id,
                 boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
@@ -3531,8 +3667,11 @@ export class SaveService {
     /**
      * Award RP and apply crossed-tier money + item rewards (doc 04). Rank-ups
      * only ever happen through here — and this is only called from hub flows.
+     * A tier's money and items pay once per save (`rankUpsFor`, owner
+     * 2026-12-19); a tier crossed again comes back with `repeat` and its
+     * small reward instead.
      */
-    async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankTier[] }> {
+    async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankUp[] }> {
         // RP and the tier reward are computed from the balances INSIDE the
         // lock: two awards racing (a mission claim and a run payout) would
         // otherwise both start from the same RP and the second would erase
@@ -3540,17 +3679,21 @@ export class SaveService {
         const { oldRp, newRp, crossed, storyAtGrant } = await this.mutateProfile(current => {
             const oldRp = current.rankPoints;
             const newRp = oldRp + Math.max(0, amount);
-            const crossed = tiersCrossed(oldRp, newRp);
-            const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
+            const { rankUps, money, paidFlags } = rankUpsFor(oldRp, newRp, current.storyFlags);
             return {
-                patch: { rankPoints: newRp, money: current.money + rewardMoney },
+                patch: {
+                    rankPoints: newRp,
+                    money: current.money + money,
+                    ...(Object.keys(paidFlags).length > 0 ? { storyFlags: { ...current.storyFlags, ...paidFlags } } : {}),
+                },
                 // The story record as it stood INSIDE the lock, carried out so
                 // the audit rows below describe the same profile the tiers were
                 // crossed against rather than a re-read one.
-                result: { oldRp, newRp, crossed, storyAtGrant: current.story },
+                result: { oldRp, newRp, crossed: rankUps, storyAtGrant: current.story },
             };
         });
-        await this.finishRankAward(crossed, newRp, storyAtGrant);
+        // No receipt to replay here, so each award's repeat reward is its own grant.
+        await this.finishRankAward(crossed, newRp, storyAtGrant, mintId('rp'));
         return { oldRp, newRp, crossed };
     }
 
@@ -3559,22 +3702,26 @@ export class SaveService {
      * item enqueues if the process stops after that commit. Audit rows remain
      * first-claim-only advisory, like awardRp: retries must not mint new random
      * event IDs for the same unlock. */
-    async claimStoryReward(flag: string, money: number, rp: number): Promise<{ claimed: boolean; crossed: RankTier[] }> {
-        const award = await this.mutateProfile(current => {
+    async claimStoryReward(flag: string, money: number, rp: number): Promise<{ claimed: boolean; crossed: RankUp[] }> {
+        const award = await this.mutateProfile<ClaimedRankAward>(current => {
             const claimed = current.storyFlags[flag] !== true;
             const oldRp = current.rankPoints;
             const newRp = claimed ? oldRp + Math.max(0, rp) : oldRp;
-            const crossed = claimed ? tiersCrossed(oldRp, newRp) : RANK_TIERS.filter(tier => current.storyFlags[`${flag}:rank:${tier.tier}`] === true);
+            const receipt = (tier: number): string => `${flag}:rank:${tier}`;
+            if (!claimed) {
+                return { patch: {}, result: { claimed, crossed: rankUpReceipts(current.storyFlags, receipt), newRp, storyAtGrant: current.story } };
+            }
+            const ups = rankUpsFor(oldRp, newRp, current.storyFlags);
             return {
-                patch: claimed ? {
-                    money: current.money + Math.max(0, money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                patch: {
+                    money: current.money + Math.max(0, money) + ups.money,
                     rankPoints: newRp,
-                    storyFlags: { ...current.storyFlags, [flag]: true, ...Object.fromEntries(crossed.map(tier => [`${flag}:rank:${tier.tier}`, true])) },
-                } : {},
-                result: { claimed, crossed, newRp, storyAtGrant: current.story },
+                    storyFlags: { ...current.storyFlags, [flag]: true, ...ups.paidFlags, ...rankUpReceiptFlags(ups.rankUps, receipt) },
+                },
+                result: { claimed, crossed: ups.rankUps, newRp, storyAtGrant: current.story },
             };
         });
-        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, flag, award.claimed, true);
         return { claimed: award.claimed, crossed: award.claimed ? award.crossed : [] };
     }
 
@@ -3601,38 +3748,41 @@ export class SaveService {
     async claimMissionReward(
         missionId: string,
         reward: { money: number; rp: number; flags?: readonly string[] },
-    ): Promise<{ claimed: boolean; crossed: RankTier[] } | null> {
+    ): Promise<{ claimed: boolean; crossed: RankUp[] } | null> {
         const award = await this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
             const doc = await collections.pmdMissions.findOne(missionId).exec();
             if (doc?.status !== 'completed') return null;
             const receipt = missionClaimReceipt(missionId);
-            return this.mutateProfile(current => {
+            const tierReceipt = (tier: number): string => missionClaimRankReceipt(missionId, tier);
+            return this.mutateProfile<ClaimedRankAward>(current => {
                 const claimed = current.storyFlags[receipt] !== true;
                 const oldRp = current.rankPoints;
                 const newRp = claimed ? oldRp + Math.max(0, reward.rp) : oldRp;
-                const crossed = claimed
-                    ? tiersCrossed(oldRp, newRp)
-                    : RANK_TIERS.filter(tier => current.storyFlags[missionClaimRankReceipt(missionId, tier.tier)] === true);
+                if (!claimed) {
+                    return { patch: {}, result: { claimed, crossed: rankUpReceipts(current.storyFlags, tierReceipt), newRp, storyAtGrant: current.story } };
+                }
+                const ups = rankUpsFor(oldRp, newRp, current.storyFlags);
                 return {
-                    patch: claimed ? {
-                        money: current.money + Math.max(0, reward.money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                    patch: {
+                        money: current.money + Math.max(0, reward.money) + ups.money,
                         rankPoints: newRp,
                         storyFlags: {
                             ...current.storyFlags,
                             ...Object.fromEntries((reward.flags ?? []).map(flag => [flag, true])),
                             [receipt]: true,
-                            ...Object.fromEntries(crossed.map(tier => [missionClaimRankReceipt(missionId, tier.tier), true])),
+                            ...ups.paidFlags,
+                            ...rankUpReceiptFlags(ups.rankUps, tierReceipt),
                         },
-                    } : {},
-                    result: { claimed, crossed, newRp, storyAtGrant: current.story },
+                    },
+                    result: { claimed, crossed: ups.rankUps, newRp, storyAtGrant: current.story },
                 };
             });
         });
         if (!award) return null;
         // Outside the mission queue: the audit snapshot and the grant ledger
         // are other services, and nothing they do may wait on this queue.
-        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, missionId, award.claimed, true);
         return { claimed: award.claimed, crossed: award.crossed };
     }
 
@@ -3649,14 +3799,22 @@ export class SaveService {
         });
     }
 
-    private async finishRankAward(crossed: RankTier[], newRp: number, storyAtGrant: PmdProfile['story'], audit = true, requirePersisted = false): Promise<void> {
+    private async finishRankAward(
+        crossed: readonly RankUp[],
+        newRp: number,
+        storyAtGrant: PmdProfile['story'],
+        repeatKey: string,
+        audit = true,
+        requirePersisted = false,
+    ): Promise<void> {
         // Every rank-up passes through here (see the method docblock), which is
         // what makes this the one place the unlock audit ledger has to be told
         // about a tier (owner 2026-09-21). The snapshot carries `newRp` because
         // that is the total the tier was crossed WITH — `oldRp` would describe
         // a player who had not earned it yet, and the server's check compares
         // the tier against the points in the snapshot.
-        for (const tier of audit ? crossed : []) {
+        // A repeat tier was recorded on the climb that first paid it.
+        for (const tier of audit ? crossed.filter(up => !up.repeat) : []) {
             await this.unlockLedger.record(
                 'rank-tier',
                 String(tier.tier),
@@ -3670,17 +3828,19 @@ export class SaveService {
         // ledger row is durable; ItemGrantService.drain() places it at the
         // next safe point (hub entry, board claim) and asks the player to
         // free space only if it genuinely does not fit.
+        //
+        // A repeat tier pays its prizes no second time (owner 2026-12-19):
+        // one small item instead, keyed by the award so a replayed claim
+        // queues the same row and a later climb a new one.
         for (const tier of crossed) {
-            for (const reward of tier.rewardItems) {
-                const queued = await this.grants.enqueue({
-                    id: `rank:${tier.tier}:${reward.itemId}`,
-                    itemId: reward.itemId,
-                    qty: reward.qty,
-                    source: 'rank',
-                });
+            const prizes = tier.repeat
+                ? [{ id: rankRepeatGrantId(tier.tier, repeatKey), ...BALANCE.rankRepeatReward }]
+                : tier.rewardItems.map(reward => ({ id: `rank:${tier.tier}:${reward.itemId}`, ...reward }));
+            for (const prize of prizes) {
+                const queued = await this.grants.enqueue({ id: prize.id, itemId: prize.itemId, qty: prize.qty, source: 'rank' });
                 // A failed insert may be reported as a duplicate by the store.
                 // The tutorial must remain due until that prize is really durable.
-                if (requirePersisted && queued !== 'queued' && !(await this.grants.get(`rank:${tier.tier}:${reward.itemId}`))) {
+                if (requirePersisted && queued !== 'queued' && !(await this.grants.get(prize.id))) {
                     throw new Error('Rank reward was not persisted');
                 }
             }
@@ -3692,7 +3852,9 @@ export class SaveService {
      * with a negative — that path pays tier rewards on the way up and its
      * `Math.max(0, amount)` ignores negatives outright. A penalty only ever
      * subtracts, clamps at zero, and never un-earns a tier's prizes: the
-     * guild's opinion of you drops, your badge does not get taken away.
+     * guild's opinion of you drops, and the tier it costs you is not paid
+     * again when you climb back (`rankUpsFor`). The same commit records
+     * every tier the team held as paid, for a save from before that record.
      *
      * Returns the points actually lost (0 when the team had none).
      */
@@ -3700,9 +3862,15 @@ export class SaveService {
         if (amount <= 0) return 0;
         return this.mutateProfile(current => {
             const lost = Math.min(current.rankPoints, Math.floor(amount));
-            return lost > 0
-                ? { patch: { rankPoints: current.rankPoints - lost }, result: lost }
-                : { patch: {}, result: 0 };
+            if (lost <= 0) return { patch: {}, result: 0 };
+            const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
+            return {
+                patch: {
+                    rankPoints: current.rankPoints - lost,
+                    ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
+                },
+                result: lost,
+            };
         });
     }
 
@@ -3813,7 +3981,16 @@ export class SaveService {
         await wipe(collections.pmdProgress);
 
         for (const entry of blob.roster) {
-            await collections.pmdRoster.insert({ ...entry, heldItem: entry.heldItem ?? null });
+            // The contract also takes a `spotSeed` of 0, which this save's
+            // schema (1..0xFFFFFFFF) refuses, and one refused row would stop
+            // the import halfway: a seed that is not one is left off, and the
+            // Spinda derives its own (`spotSeedOf`).
+            const { spotSeed, ...rest } = entry;
+            await collections.pmdRoster.insert({
+                ...rest,
+                heldItem: entry.heldItem ?? null,
+                ...(isSpotSeed(spotSeed) ? { spotSeed } : {}),
+            });
         }
         for (const entry of blob.bag) {
             await collections.pmdBag.insert(entry);
@@ -3836,7 +4013,10 @@ export class SaveService {
         // Opaque extras last: their collections may not exist in this build,
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
-        await this.importSyncExtra('townRecords', blob.townRecords);
+        // Never a cached attestation from the cloud copy (doc 93 §6 A0): it
+        // names another device's key, or this one's over an older register,
+        // and this device asks for its own.
+        await this.importSyncExtra('townRecords', townRecordsForSave(blob.townRecords));
         const recipesKept = await this.keepKnownRecipes(knownBefore);
         const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
@@ -4028,7 +4208,10 @@ export class SaveService {
      * flight would let that mutation's upsert resurrect the save just wiped.
      *
      * Local frozen runs are wiped with the profile, before new review work
-     * is admitted. The quiz-answer collection is left alone.
+     * is admitted. Of the local-only rows (`pmdLocal`, doc 74 §4.4) the
+     * ledgers go (`RESET_WIPES_LOCAL_KINDS`) and the install id and quiz
+     * answers stay (`RESET_KEEPS_LOCAL_KINDS`), by kind: a new kind is in
+     * neither list until somebody decides, and a spec fails until then.
      */
     resetSave(): Promise<void> {
         return this.db.replaceSave(() => this.resetLocalSave());
@@ -4040,10 +4223,18 @@ export class SaveService {
             { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
         >;
 
+        // A name this build does not open is a wipe that did not happen, not
+        // one to skip: the four ledgers left `pmdLocal`'s place unwiped in
+        // silence the day their collections became its kinds (doc 74).
         const wipe = async (name: string) => {
             const collection = collections[name];
-            if (!collection) return;
+            if (!collection) throw new Error(`resetSave: the save has no ${name} collection to wipe`);
             const docs = await collection.find().exec();
+            await Promise.all(docs.map(d => d.remove()));
+        };
+        const { pmdLocal } = await this.db.collections();
+        const wipeKind = async (kind: PmdLocalKind) => {
+            const docs = await localRows(pmdLocal, kind).find();
             await Promise.all(docs.map(d => d.remove()));
         };
 
@@ -4058,15 +4249,12 @@ export class SaveService {
             'pmdStorage',
             'pmdMissions',
             'pmdProgress',
-            'pmdPendingGrants',
-            'pmdUnlockLedger',
-            'pmdFurnitureTransfers',
-            'pmdTrades',
             'pmdHome',
             'pmdTownRecords',
         ]) {
             await wipe(name);
         }
+        for (const kind of RESET_WIPES_LOCAL_KINDS) await wipeKind(kind);
     }
 
     // ─── money ───
@@ -4221,6 +4409,18 @@ export class SaveService {
         if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
         }
+        // A full roster is the same kind of "not here, not yet" (doc 93 §5.3):
+        // a Pokémon past the cap fails the cloud save's schema whole, so it
+        // waits at the Post, unclaimed here, and the recovery list brings it
+        // back once a Set free has made room. One this save already holds
+        // under the server uuid takes no room, so its replay goes through.
+        if (
+            payload.kind === 'pokemon' &&
+            !(await this.rosterHolds(payload.pokemon.id)) &&
+            !(await this.canAddToRoster())
+        ) {
+            return { applied: false, reason: 'roster-full' };
+        }
         if (!(await this.claimCollected(String(id)))) {
             return { applied: false, reason: 'duplicate' };
         }
@@ -4349,4 +4549,30 @@ export class SaveService {
             return { patch: { yard: award.records }, result: award };
         });
     }
+}
+
+/** What a pay-once claim's profile commit hands `finishRankAward`. */
+interface ClaimedRankAward {
+    claimed: boolean;
+    crossed: RankUp[];
+    newRp: number;
+    storyAtGrant: PmdProfile['story'];
+}
+
+/**
+ * The receipt flags of a claim's rank-ups: one per tier crossed, and a
+ * `:repeat` beside it for a tier paid on an earlier climb, so a replay
+ * shows the ceremony the first claim owed.
+ */
+function rankUpReceiptFlags(rankUps: readonly RankUp[], receipt: (tier: number) => string): Record<string, true> {
+    return Object.fromEntries(
+        rankUps.flatMap(up => [[receipt(up.tier), true] as const, ...(up.repeat ? [[`${receipt(up.tier)}:repeat`, true] as const] : [])]),
+    );
+}
+
+/** The rank-ups a claim's receipts record (`rankUpReceiptFlags`), for its replay. */
+function rankUpReceipts(flags: Readonly<Record<string, boolean>>, receipt: (tier: number) => string): RankUp[] {
+    return RANK_TIERS.filter(tier => flags[receipt(tier.tier)] === true).map(tier =>
+        flags[`${receipt(tier.tier)}:repeat`] === true ? { ...tier, repeat: true as const } : tier,
+    );
 }

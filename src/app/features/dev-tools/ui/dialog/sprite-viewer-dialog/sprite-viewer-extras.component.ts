@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -9,6 +9,8 @@ import { AppEvents, EventBus } from '../../../../../shared/events';
 import type { Direction8 } from '../../../../../shared/types/grid';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import type { PortraitVariant } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { browserSpotPortraitRaster, paintSpotPortraitUrl, spotPortraitCoat } from '../../../../../shared/lib/portraits/spot-portrait';
+import type { SpotPortraitRaster } from '../../../../../shared/lib/portraits/spot-portrait';
 import { DungeonLoaderService } from '../../../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { DEV_DUNGEON_TILESETS } from '../../../lib/sprite-viewer/dev-tilesets';
 
@@ -20,11 +22,21 @@ import { DEV_DUNGEON_TILESETS } from '../../../lib/sprite-viewer/dev-tilesets';
  */
 const PARTICLE_LIST_LIMIT = 12;
 
+/** The canvas half of a painted portrait; a spec, whose jsdom has no canvas, provides its own. */
+export const SPRITE_VIEWER_PORTRAIT_RASTER = new InjectionToken<SpotPortraitRaster>('SPRITE_VIEWER_PORTRAIT_RASTER', {
+    providedIn: 'root',
+    factory: () => browserSpotPortraitRaster,
+});
+
 /**
  * The species' portraits (emotions) for the variant on the stage: what the
  * old `?debug` Pokémon picker showed beside its sprite, kept when the two
  * became one tool (owner 2026-11-14). Read through `PortraitLoaderService`,
  * which falls back to the base variant's portraits, and says which it used.
+ *
+ * With a spot seed (Spinda) every face is painted from it, by the painter the
+ * game's own portraits use. Those URLs are this component's: they are revoked
+ * when the next seed's faces are in, and when it closes.
  */
 @Component({
     selector: 'app-sprite-viewer-portraits',
@@ -67,6 +79,12 @@ export class SpriteViewerPortraitsComponent {
 
     readonly speciesId = input.required<string>();
     readonly variantId = input<string | null>(null);
+    /** The spot seed the faces are painted from, null for the stock spots. */
+    readonly spots = input<number | null>(null);
+    private readonly raster = inject(SPRITE_VIEWER_PORTRAIT_RASTER);
+    /** The painted face of each trait, as an object URL. */
+    private readonly painted = signal<ReadonlyMap<string, string>>(new Map());
+    private paint = 0;
 
     protected readonly loading = signal(false);
     private readonly variant = signal<PortraitVariant | null>(null);
@@ -85,11 +103,47 @@ export class SpriteViewerPortraitsComponent {
             const variantId = this.variantId() ?? undefined;
             untracked(() => void this.load(id, variantId));
         });
+        effect(() => {
+            const variant = this.variant();
+            const seed = this.spots();
+            untracked(() => void this.paintFaces(variant, seed));
+        });
+        inject(DestroyRef).onDestroy(() => {
+            this.paint++;
+            this.showPainted(new Map());
+        });
     }
 
     protected url(trait: string): string {
+        const painted = this.painted().get(trait);
+        if (painted) return painted;
         const variant = this.variant();
         return variant ? this.portraits.buildImageUrl(this.speciesId(), variant, trait) : '';
+    }
+
+    /** Paint every face of `variant` from `seed`; the last faces stay up until these are in. */
+    private async paintFaces(variant: PortraitVariant | null, seed: number | null): Promise<void> {
+        const paint = ++this.paint;
+        const faces = new Map<string, string>();
+        if (variant && seed !== null) {
+            const form = variant.path.split(/[/_]/)[0];
+            const coat = spotPortraitCoat(variant.path, form && form !== '0000' ? form : null);
+            await Promise.all(variant.traits.map(async emotion => {
+                const stockUrl = this.portraits.buildImageUrl(this.speciesId(), variant, emotion);
+                // A face that cannot be painted shows the stock one, as in the game.
+                const url = await paintSpotPortraitUrl(seed, { stockUrl, emotion, coat }, this.raster).catch(() => null);
+                if (url) faces.set(emotion, url);
+            }));
+        }
+        if (paint === this.paint) this.showPainted(faces);
+        else revokeAll(faces);
+    }
+
+    /** Show `faces` and free the ones they replace. */
+    private showPainted(faces: ReadonlyMap<string, string>): void {
+        const old = this.painted();
+        this.painted.set(faces);
+        revokeAll(old);
     }
 
     private async load(id: string, variantId: string | undefined): Promise<void> {
@@ -108,6 +162,10 @@ export class SpriteViewerPortraitsComponent {
             if (pick === this.pick) this.loading.set(false);
         }
     }
+}
+
+function revokeAll(faces: ReadonlyMap<string, string>): void {
+    for (const url of faces.values()) URL.revokeObjectURL(url);
 }
 
 /**

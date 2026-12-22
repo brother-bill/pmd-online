@@ -7,6 +7,7 @@ import {
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import type { BuildIdentity } from '../build-version/build-identity';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
@@ -31,7 +32,8 @@ import {
     type ForeignSummary,
     type TallyStorage,
 } from './foreign-reports';
-import { ALWAYS_SENT_WHERES, expectedNetworkKind, type ExpectedNetworkKind } from './expected-network';
+import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
+import { deviceRegion, isPairedOutcome, type PairedOutcome } from './paired-outcomes';
 import { RecentErrorRing, type RecentClientError } from './recent-errors';
 
 export type { RecentClientError } from './recent-errors';
@@ -96,6 +98,60 @@ export function workerFailureContext(failure: WorkerFailureReport): { tags: Reco
             error: failure.error.slice(0, TAG_VALUE_MAX),
         },
         extra: { error: failure.error, usageMiB: mib(failure.usageBytes), quotaMiB: mib(failure.quotaBytes) },
+    };
+}
+
+/**
+ * Where and how the once-per-device Register catalog mismatch is sent
+ * (`AcquisitionCatalogMismatchService`, #7062).
+ */
+export const CATALOG_MISMATCH_REPORT = { where: 'acquisition', message: 'acquisition catalog mismatch' } as const;
+
+/** How many hex characters of a catalog version a tag carries; `extra` has the whole one. */
+export const CATALOG_TAG_HEX = 12;
+
+/**
+ * What a reload would do about a catalog mismatch, from comparing this tab's
+ * build with the served one: `stale-client` (the server serves another build,
+ * so this tab is the old one), `same-build` (a reload brings the same bundle
+ * and the same catalog, the case #7062 was reported for) or `unknown`.
+ */
+export type CatalogMismatchVerdict = 'stale-client' | 'same-build' | 'unknown';
+
+/** One Register catalog mismatch, as `CrashReportService.reportCatalogMismatch` sends it. */
+export interface CatalogMismatchReport {
+    /** The catalog this bundle carries (`ACQUISITION_CATALOG_VERSION`). */
+    readonly clientCatalog: string;
+    /** The catalog api-time named in its refusal, or null when it named none. */
+    readonly serverCatalog: string | null;
+    readonly running: BuildIdentity;
+    /** The build the server serves now, or null when it could not say. */
+    readonly served: BuildIdentity | null;
+    readonly verdict: CatalogMismatchVerdict;
+}
+
+/** A build's name for a tag: its main bundle, else its version, else `unknown`. */
+function buildTag(build: BuildIdentity | null): string {
+    return build?.main ?? build?.version ?? 'unknown';
+}
+
+/** The report's searchable tags (catalogs cut to {@link CATALOG_TAG_HEX}) and its extra (both catalogs whole). */
+export function catalogMismatchContext(report: CatalogMismatchReport): { tags: Record<string, string>; extra: Record<string, unknown> } {
+    return {
+        tags: {
+            where: CATALOG_MISMATCH_REPORT.where,
+            client_catalog: report.clientCatalog.slice(0, CATALOG_TAG_HEX),
+            server_catalog: report.serverCatalog?.slice(0, CATALOG_TAG_HEX) ?? 'unknown',
+            running_build: buildTag(report.running),
+            served_build: buildTag(report.served),
+            verdict: report.verdict,
+        },
+        extra: {
+            clientCatalog: report.clientCatalog,
+            serverCatalog: report.serverCatalog,
+            running: report.running,
+            served: report.served,
+        },
     };
 }
 
@@ -262,6 +318,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
  *    is one warning per build per device, with the worker's own error text
  *    (`reportWorkerFailure`).
+ *  - The Register refusing this build's acquisition catalog (#7062) is one
+ *    warning per device per pair of catalogs (`reportCatalogMismatch`).
  *  - Degradations are sent on a budget (`admitDegradation`, owner
  *    2026-12-03): an `info` one is a breadcrumb, never an event, and an
  *    expected-network kind (`expected-network.ts`) is one event per kind per
@@ -274,7 +332,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    captured or the deduplicated paths took as the game's, whether or not
  *    the SDK is on, and repeats the dedupe did not re-send. Not the drops
  *    that are no fault (a foreign script, a cancelled cutscene, the
- *    browser's media refusals).
+ *    browser's media refusals). Beside them, every `warning` degradation
+ *    (`captureDegradation`: a stopped game loop, a blocked recovery), sent
+ *    or withheld by the budget: those are the "nothing happens" reports.
+ *    One row per warning, and never at the cost of an error's row.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -315,7 +376,7 @@ export class CrashReportService extends SharedCrashReportService {
     });
     /** The expected-network kinds this session has already sent its one event for. */
     private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
-    /** The latest errors, for the bug report (`recentErrors`). Per instance, never module state. */
+    /** The latest errors and handled warnings, for the bug report (`recentErrors`). Per instance, never module state. */
     private readonly recent = new RecentErrorRing({
         capacity: BALANCE.bugReport.recentErrors,
         messageChars: BALANCE.bugReport.recentErrorMessageChars,
@@ -362,9 +423,27 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     /**
-     * The newest `BALANCE.bugReport.recentErrors` errors, oldest first, for
-     * the bug report's diagnostics (#6342): when, where and the error's name
-     * and message, cut short. A copy, never persisted.
+     * The Register refused this build's acquisition catalog (#7062): which
+     * two catalogs disagreed, which build this tab runs and which one the
+     * server serves, and so whether a reload could have helped.
+     * `AcquisitionCatalogMismatchService` sends it once per device per pair
+     * of catalogs, so it is a warning and never re-counted here.
+     */
+    reportCatalogMismatch(report: CatalogMismatchReport): void {
+        const { tags, extra } = catalogMismatchContext(report);
+        this.captureMessage(CATALOG_MISMATCH_REPORT.message, {
+            tags,
+            extra,
+            fingerprint: [CATALOG_MISMATCH_REPORT.where, CATALOG_MISMATCH_REPORT.message, report.verdict],
+            level: 'warning',
+        });
+    }
+
+    /**
+     * The newest `BALANCE.bugReport.recentErrors` errors and handled
+     * warnings, oldest first, for the bug report's diagnostics (#6342): when,
+     * where and the error's name and message (a warning's message alone), cut
+     * short. Errors are kept before warnings. A copy, never persisted.
      */
     recentErrors(): readonly RecentClientError[] {
         return this.recent.list();
@@ -400,6 +479,21 @@ export class CrashReportService extends SharedCrashReportService {
             timestamp: Date.now() / 1000,
             data: { ...connectivityFacts(value.facts), attempt: value.attempt },
         });
+    }
+
+    /**
+     * One party join attempt's first link, counted in today's tally under
+     * its route, account and round-trip bucket, with this browser's
+     * time-zone continent added here (`paired-outcomes.ts`, doc 49
+     * §7.6.4 (b)). Never an event: the counts ride on the daily summary, and
+     * a facts object with any value off its enum is dropped. The first
+     * record of a later day may send the earlier day's summary.
+     */
+    countPairedOutcome(facts: Omit<PairedOutcome, 'region'>): void {
+        const outcome: PairedOutcome = { route: facts.route, account: facts.account, rtt: facts.rtt, region: deviceRegion() };
+        if (!isPairedOutcome(outcome)) return;
+        const summary = this.foreignTally.recordPaired(outcome, Date.now());
+        if (summary) this.sendDailySummary(summary);
     }
 
     /**
@@ -467,6 +561,10 @@ export class CrashReportService extends SharedCrashReportService {
      * as before when `admitDegradation` lets it through, with the budget's
      * tags added, and only a breadcrumb otherwise. `extra` (not searched on:
      * a stack, a long detail) rides on the event when one is sent.
+     *
+     * A `warning` is kept for the player's own bug report first
+     * (`recentErrors`), whatever the budget then says: its `where` and
+     * message only, never the tags or `extra`.
      */
     override captureDegradation(
         where: string,
@@ -475,6 +573,7 @@ export class CrashReportService extends SharedCrashReportService {
         level: 'warning' | 'info' = 'warning',
         extra?: Record<string, unknown>,
     ): void {
+        if (level === 'warning') this.recent.recordWarning(message, where);
         const admitted = this.admitDegradation(where, message, level);
         if (!admitted) return;
         this.degradationExtra = extra && Object.keys(extra).length ? extra : null;
@@ -503,6 +602,8 @@ export class CrashReportService extends SharedCrashReportService {
      *  - An expected-network kind is counted in today's tally, always, and
      *    passes only on a sampled day and only the first time this session,
      *    tagged with its kind and `sample_rate` so a count scales back up.
+     *    One every device sends (`sentFromEveryDevice`) passes on any day,
+     *    `BALANCE.crashReportRepeatedDropsPerDay` times.
      *  - Anything else passes untouched.
      *
      * A caller that sends its own `captureMessage` (link health, which builds
@@ -512,13 +613,19 @@ export class CrashReportService extends SharedCrashReportService {
         const kind = expectedNetworkKind(where, message);
         if (!kind && ALWAYS_SENT_WHERES.includes(where)) return {};
         let sampled = false;
+        let countToday = 0;
         if (kind) {
             const recorded = this.foreignTally.recordExpected(kind, Date.now());
             sampled = recorded.sampled;
+            countToday = recorded.count;
             if (recorded.summary) this.sendDailySummary(recorded.summary);
         }
         if (level === 'info') return this.withhold(where, message, level, kind, 'info');
         if (!kind) return {};
+        if (sentFromEveryDevice(kind)) {
+            if (countToday > BALANCE.crashReportRepeatedDropsPerDay) return this.withhold(where, message, level, kind, 'sent enough today');
+            return { budget_kind: kind, sample_rate: '1' };
+        }
         if (!sampled) return this.withhold(where, message, level, kind, 'unsampled day');
         if (this.networkKindsSent.has(kind)) return this.withhold(where, message, level, kind, 'already sent this session');
         this.networkKindsSent.add(kind);
@@ -756,14 +863,21 @@ export class CrashReportService extends SharedCrashReportService {
 
     /**
      * An earlier day's tally, as one sampled info event grouped as one issue:
-     * the foreign errors dropped and the expected-network degradations
-     * counted. Outside the session bound.
+     * the foreign errors dropped, the expected-network degradations counted
+     * and the party links paired (`extra.paired`, only on a day that paired
+     * one). Outside the session bound.
      */
     private sendDailySummary(summary: ForeignSummary): void {
         this.captureMessage(foreignSummaryMessage(summary), {
             level: 'info',
             tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
-            extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample, network: summary.network },
+            extra: {
+                count: summary.count,
+                reasons: summary.reasons,
+                sample: summary.sample,
+                network: summary.network,
+                ...(summary.paired ? { paired: summary.paired } : {}),
+            },
             fingerprint: [FOREIGN_SUMMARY_WHERE],
         });
     }

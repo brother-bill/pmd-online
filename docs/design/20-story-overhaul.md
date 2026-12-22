@@ -329,8 +329,7 @@ pursuable. The constraints are hard and must be stated before any proposal:
 - **Multiplayer gameplay is Trystero P2P** — a full WebRTC mesh with no
   authoritative server anywhere in the loop. api-time never sees a party, a
   room, a floor, or a run seed. Anything a peer asserts is *claimed*, not
-  verified (`raid-config.ts` says it outright: "there is no server to
-  arbitrate").
+  verified: there is no server in the loop to arbitrate.
 - **api-time holds cross-player data only** — rescue jobs, board completions,
   the save snapshot (doc 09). Server-authoritative, JWT-guarded.
 - **The single-player game must be complete and completable with no network at
@@ -524,3 +523,30 @@ Cutting the whole of §5 leaves Act 1 and the spine untouched.
 - [x] `validate-story-keys` reads config-module `keyBase` values
 - [x] **Offline:** the ambient layer performs no network call at all — every input is the local save plus the pure tables here, and `hub-chatter.service.spec` fails if `fetch` is so much as touched. A local read that fails leaves the square quiet, never stuck
 - [x] WCAG 2.2 AA on the shipped surfaces: chatter never takes focus or input (nothing to skip — it is scenery), every line is re-readable as text in the Team Log's `role="log"` list, and the bubble pop respects `prefers-reduced-motion`
+
+## Open items
+
+This doc is an automated job's proposal (see Provenance); what it leaves
+unbuilt was never approved as a whole. Checked against the code on
+2026-12-20.
+
+- #6713 #6714 #6715 The lantern wall (§6): designed in doc 92, its contract,
+  api-time and client blocks.
+- none (proposal, not approved) Standing (§7, class 2) and the Team Log's
+  "What the town thinks" page: `hub-chatter.ts` reads `story.standing`, and
+  nothing writes one.
+- none (proposal, not approved) Access choices (§7, class 3): the Magnemite
+  and mailbox branches behind `rascal-report` and `refugee-welcome`.
+- none (proposal, not approved) The Well of Answers, the chorus and
+  threadlight (§6): no `pmd/well` or `pmd/chorus` route and no client.
+- none (proposal, not approved) The four visitor kinds and their tokens or
+  keys (§8): the daily visitor has one persona (greet, want, opinion).
+- none (proposal, not approved) Line tables for the wandering cast (§4.2):
+  Magnemite and the Bidoof gang have no lines or sprite in the square; Team
+  Rascal speaks in the Act 2 and Act 3 scenes instead (doc 70).
+- none (built in another form) Witnessed scenes (§6, the Definition of
+  done's `witnessed` box): doc 68 §3.8 writes `witnessed['spine.<beat>']`
+  for a key scene seen in a party and offers its skip later
+  (`StoryStateService.hasWitnessed`, `WitnessedSceneSkip`).
+- none (met by a pointer) The first Definition of done box: doc 13's header
+  note sends readers to this doc's §3 for rules 8 to 11.

@@ -1,0 +1,418 @@
+desktop 1920x1080, region ring 55px
+  straight en YOU  word 54x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  straight es TÚ   word 37x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  straight ja きみ   word 98x30  10/10 regions have an angle that fits (down 8, down-left 6, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  lean     en YOU  word 54x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  lean     es TÚ   word 37x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  lean     ja きみ   word 98x30  10/10 regions have an angle that fits (down 8, down-left 6, down-right 4, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hollow-crown down-right: word on the-worlds-edge
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  wedge    en YOU  word 54x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  wedge    es TÚ   word 37x30  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  wedge    ja きみ   word 98x30  10/10 regions have an angle that fits (down 8, down-left 6, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+
+phone-landscape 844x390, region ring 25px
+  straight en YOU  word 24x13  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  straight es TÚ   word 16x13  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  straight ja きみ   word 44x13  10/10 regions have an angle that fits (down 9, down-left 6, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     en YOU  word 24x13  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     es TÚ   word 16x13  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     ja きみ   word 44x13  10/10 regions have an angle that fits (down 9, down-left 6, down-right 4, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hollow-crown down-right: word on the-worlds-edge
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  wedge    en YOU  word 24x13  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  wedge    es TÚ   word 16x13  10/10 regions have an angle that fits (down 8, down-left 7, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+  wedge    ja きみ   word 44x13  10/10 regions have an angle that fits (down 8, down-left 6, down-right 5, up 5)
+      the-northern-reach down: word on the-riftfall-isles
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+      the-riftfall-isles up: word on the-northern-reach
+
+phone-upright 390x844, region ring 22px
+  straight en YOU  word 21x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  straight es TÚ   word 14x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  straight ja きみ   word 38x12  10/10 regions have an angle that fits (down 9, down-left 6, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     en YOU  word 21x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     es TÚ   word 14x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  lean     ja きみ   word 38x12  10/10 regions have an angle that fits (down 9, down-left 6, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  wedge    en YOU  word 21x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  wedge    es TÚ   word 14x12  10/10 regions have an angle that fits (down 9, down-left 7, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map
+  wedge    ja きみ   word 38x12  10/10 regions have an angle that fits (down 9, down-left 6, down-right 5, up 6)
+      the-worlds-edge down: word leaves the map
+      the-sealed-coast down-left: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-riven-hours down-left: arrow on its name plate; word on its name plate; word on the-northern-reach
+      the-northern-reach down-left: arrow on its name plate; word on its name plate; word on the-lantern-marches
+      the-lantern-marches down-left: word leaves the map
+      the-hometown-wilds down-right: arrow on a request pin
+      the-sealed-coast down-right: arrow on its name plate; word on its name plate; word on a request pin; word on the-hometown-wilds
+      the-riven-hours down-right: arrow on its name plate; word on its name plate; word on the-spine-of-the-sky
+      the-northern-reach down-right: arrow on its name plate; word on its name plate
+      the-lantern-marches down-right: word on the-riftfall-isles
+      the-hometown-wilds up: arrow leaves the map; word leaves the map
+      the-sealed-coast up: arrow leaves the map; word leaves the map
+      the-spine-of-the-sky up: word leaves the map
+      the-riven-hours up: arrow leaves the map; word leaves the map

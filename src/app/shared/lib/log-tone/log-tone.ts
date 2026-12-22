@@ -53,6 +53,7 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     party: 'info',
     exp: 'reward',
     bazaar: 'info',
+    trawl: 'info',
     mp: 'info',
     rescue: 'info',
     boss: 'danger',
@@ -67,6 +68,10 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     lookalike: 'info',
     // The Egg's walk lines (doc 91, #6571): it moved, or it stays in the bag.
     egg: 'info',
+    // Fishing in a floor's water (doc 27 §2.3).
+    fish: 'info',
+    // Type names a line fills in (AI Brooch, doc 88 EX-6g), never a line alone.
+    type: 'info',
 };
 
 /** Single keys whose tone differs from their family's (key without the prefix). */
@@ -111,8 +116,19 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'mission.escort-offline-only': 'info',
     'mission.escort-start': 'info',
     'mission.item-found': 'info',
+    // The special jobs (#7152): a bodyguard's attacker, the arrest jobs'
+    // targets and a treasure hunt's box.
+    'mission.thief-here': 'danger',
+    'mission.gang-here': 'danger',
+    'mission.impostor-here': 'danger',
+    'mission.attacker-here': 'danger',
+    'mission.attacker-defeated': 'reward',
+    'mission.guard-failed': 'danger',
+    'mission.treasure-found': 'info',
+    'mission.treasure-out': 'reward',
     'recruit.declined': 'info',
     'recruit.boss-declined': 'info',
+    'recruit.boss-owned-party': 'info',
     'recruit.stored': 'info',
     // A rare coat the register granted, revealed as the recruit joins: the
     // offer never showed it, so this line is how it is told in words.
@@ -213,11 +229,12 @@ const OPEN = '';
 const CLOSE = '';
 const SENTINEL = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g');
 
-function segmentFor(value: LogParamValue, translate: Translate): LogSegment {
-    if (typeof value === 'number') return { kind: 'number', text: String(value) };
-    if (typeof value === 'string') return { kind: 'term', text: value };
-    if (isEntityRef(value)) return { kind: 'entity', text: value.name, side: value.ref };
-    return { kind: 'text', text: String(paramText(value, translate)) };
+function segmentFor(key: string, name: string, value: LogParamValue, translate: Translate): LogSegment {
+    const text = String(paramText(key, name, value, translate));
+    if (typeof value === 'number') return { kind: 'number', text };
+    if (typeof value === 'string') return { kind: 'term', text };
+    if (isEntityRef(value)) return { kind: 'entity', text, side: value.ref };
+    return { kind: 'text', text };
 }
 
 function pushText(out: LogSegment[], text: string): void {
@@ -247,7 +264,7 @@ export function segmentLine(line: LogLine, translate: Translate): LogSegment[] {
         pushText(out, sentence.slice(at, match.index));
         const entry = entries[Number(match[1])];
         if (entry) {
-            const seg = segmentFor(entry[1], translate);
+            const seg = segmentFor(line.key, entry[0], entry[1], translate);
             if (seg.kind === 'text') pushText(out, seg.text);
             else out.push(seg);
         }

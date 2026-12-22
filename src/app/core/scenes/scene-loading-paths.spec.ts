@@ -246,7 +246,7 @@ const idle = { sys: { isActive: () => false, isTransitioning: () => false, setti
                 { provide: SceneService, useValue: { setCurrentScene: () => {}, getCurrentScene: () => undefined } },
                 { provide: InjectableService, useValue: {} },
                 { provide: LoggerService, useValue: { info: () => {}, warn: () => {} } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureDegradation: () => undefined } },
             ],
         });
         const made = runInInjectionContext(injector, () => new Kind(key));

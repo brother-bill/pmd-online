@@ -16,6 +16,7 @@ import {
     SQUARE_GUILD_STAIRS_ARRIVAL,
     SQUARE_GUILD_STAIRS_ARRIVAL_FACING,
 } from './square-guild-stairs';
+import { SQUARE_SWAP_SHOP, SWAP_SHOP_KEEPER, SWAP_SHOP_STATION } from './square-swap-shop';
 
 /**
  * Pokémon Square after the move (doc 32 §3, H4) — as data.
@@ -39,7 +40,7 @@ import {
 /**
  * The square's station keys.
  *
- * Twelve, and none of them renamed: the ones that went north
+ * Fourteen. The twelve doc 32 §3 left here were none of them renamed: the ones that went north
  * (`district/guild-grounds-stations.ts`) and the three that went south
  * (`district/landing-stations.ts`) kept their keys, their dialogs, their
  * gates and their chatter cast, because doc 32 §3 is a MOVE.
@@ -53,8 +54,11 @@ import {
  * The shop is the plot's `wares` walk-up now; the live contract's leftovers
  * for it are dropped as it is read (`SQUARE_V5_RETIRED`).
  *
- * `stairs` is the newest (doc 87 §3, #6236): the Lampkeepers' Guild's way
- * down into its hall, east of Ampharos's shop (`square-guild-stairs.ts`).
+ * `stairs` is the Lampkeepers' Guild's way down into its hall, east of
+ * Ampharos's shop (doc 87 §3, #6236, `square-guild-stairs.ts`).
+ *
+ * `swapshop` is the newest (doc 88 §8 EX-2c, #7092): Croagunk's Swap Shop,
+ * which trades exclusive items (`square-swap-shop.ts`).
  *
  * `team` is back (owner playtest 2026-09-15, doc 32 §3): H2 sent Chansey's
  * register to the guild tree-hut door and the owner sent it home, because
@@ -74,7 +78,8 @@ export type SquareStationKey =
     | 'plot'
     | 'appraisal'
     | 'visitor'
-    | typeof GUILD_STAIRS_STATION;
+    | typeof GUILD_STAIRS_STATION
+    | typeof SWAP_SHOP_STATION;
 
 /**
  * Where the day's visitor stands (doc 20 §8) — the north rim of the
@@ -361,6 +366,21 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         x: SQUARE_GUILD_STAIRS.x,
         y: SQUARE_GUILD_STAIRS.y,
         labelKey: 'story.square.station.stairs',
+    },
+    // Croagunk's Swap Shop (doc 88 §5, EX-2c): exclusive items in, a rarer
+    // one out. On open grass, so walked round on every side and walked into
+    // like Chimecho (`swappable`); each square's point and why it is there
+    // are `square-swap-shop.ts`'s.
+    {
+        key: SWAP_SHOP_STATION,
+        anchor: SWAP_SHOP_STATION,
+        x: SQUARE_SWAP_SHOP.x,
+        y: SQUARE_SWAP_SHOP.y,
+        labelKey: 'story.square.station.swapshop',
+        npcId: SWAP_SHOP_KEEPER.npcId,
+        npcName: SWAP_SHOP_KEEPER.npcName,
+        swappable: true,
+        promptReachPx: BALANCE.squarePromptReachPx.swapshop,
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The prompt name comes from the feature's own subtree.

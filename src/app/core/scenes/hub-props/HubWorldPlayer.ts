@@ -320,6 +320,28 @@ export class HubWorldPlayer {
     public inputLocked = false;
 
     /**
+     * Stand still until every direction is let go: a run in circles has just
+     * turned into a spin (`idle-emotes.ts`). The keys still held from the
+     * circling would walk on the next frame, and a walk ends a held emote, so
+     * the spin would end the moment it started. Letting go clears it; the
+     * next press walks and ends the spin, as it ends the wheel's.
+     */
+    public holdUntilReleased(): void {
+        this.releaseLatch = true;
+    }
+    private releaseLatch = false;
+
+    /** Does this species' sprite have the animation at all (its manifest)? */
+    public hasEmoteAnimation(animName: string): boolean {
+        return this.animationDriver?.hasAnimationInManifest(animName) ?? false;
+    }
+
+    /** End a held emote and rest, facing as now: the AFK nap, woken by input. */
+    public endEmote(): void {
+        this.animationDriver?.endEmote(this.currentDirection);
+    }
+
+    /**
      * Turn in place (wiki comments, owner reply 2026-12-09: "rotate in place
      * without the View Tile option"): while one of these keys, or the pad
      * button, is held, a direction turns the walker and takes no step. The
@@ -461,7 +483,7 @@ export class HubWorldPlayer {
         // navigator-polled (not Phaser's plugin): see gamepad-poll.ts
         const gamepad = activeGamepad();
 
-        // Sprint: the player's binding (Shift / B / pad Ⓑ by default), held
+        // Sprint: the player's binding (Shift / pad Ⓑ by default), held
         this.isRunning = this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, gamepad);
         const speed = (this.isRunning ? this.RUN_SPEED : this.WALK_SPEED) * this.paceScale;
 
@@ -490,6 +512,24 @@ export class HubWorldPlayer {
             const turned = turnWalkInput(this.velocity, this.inputYaw);
             this.velocity.x = turned.x;
             this.velocity.y = turned.y;
+        }
+
+        // The spin's stop (`holdUntilReleased`): no step, and no turn, until
+        // every direction is let go. The body rests, which a held emote keeps.
+        if (this.releaseLatch) {
+            if (this.velocity.x === 0 && this.velocity.y === 0) {
+                this.releaseLatch = false;
+            } else {
+                this.autoWalk?.cancel();
+                this.velocity.x = 0;
+                this.velocity.y = 0;
+                this.intended.x = 0;
+                this.intended.y = 0;
+                body.setVelocity(0, 0);
+                this.shadow.setPosition(this.sprite.x, this.sprite.y);
+                if (Date.now() >= this.oneShotAnimUntil) this.setIdle();
+                return;
+            }
         }
 
         // Turn in place: the direction asked for turns the walker, and no
@@ -768,6 +808,8 @@ export class HubWorldPlayer {
         }
 
         const accessories = this.animationDriver.getAccessories();
+        // The look's nudges ride with its pieces onto the new driver (parent #7316).
+        const accessoryFit = this.animationDriver.getAccessoryFit();
         const oldX = this.sprite.x;
         const oldY = this.sprite.y;
         const oldManager = this.pokemonManager;
@@ -785,7 +827,7 @@ export class HubWorldPlayer {
         this.pokemonManager = nextManager;
         this.animationDriver = new PMDAnimationDriver(this.scene, nextManager, nextId, this.readinessPolicy);
 
-        this.animationDriver.setAccessories(accessories);
+        this.animationDriver.setAccessories(accessories, accessoryFit);
 
         // Create new sprites at same position
         const sprites = this.animationDriver.initSprites(oldX, oldY);

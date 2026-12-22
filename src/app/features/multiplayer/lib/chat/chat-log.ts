@@ -181,9 +181,25 @@ export class ChatLog {
         });
     }
 
-    clear(): void {
-        this.entries = [];
-        this.seen.clear();
+    /** Forget every line, or every one `keep` does not ask for, and what was seen. */
+    clear(keep: (entry: ChatEntry) => boolean = () => false): void {
+        this.entries = this.entries.filter(keep);
+        this.seen = new Set(this.entries.map(entry => `${entry.peerId}:${entry.seq}`));
+    }
+
+    /**
+     * The latest line we sent `friend` did not reach them (the relay's
+     * `dmRe`, which names the friend and not the line). False with none.
+     */
+    markUndelivered(friend: number): boolean {
+        for (let i = this.entries.length - 1; i >= 0; i--) {
+            const { peerId, direct } = this.entries[i];
+            if (peerId !== CHAT_SELF || direct?.friend !== friend) continue;
+            if (direct.undelivered) return false;
+            direct.undelivered = true;
+            return true;
+        }
+        return false;
     }
 
     /** The line a sender logged under `seq`, if it is still in the log. */

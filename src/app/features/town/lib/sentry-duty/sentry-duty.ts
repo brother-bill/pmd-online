@@ -6,14 +6,15 @@ import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import type { MinigameCell, MinigameDef } from '../../../../shared/lib/minigames/minigame-def';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
 import { mixSeed, randInt, shuffleInPlace } from '../../../../shared/lib/util/rng';
-import { SENTRY_DUTY_FOOTPRINTS } from './sentry-duty-footprints';
 
 /**
  * Sentry Duty (design doc 87 §5): the guild gate's one-seat guessing game.
  *
  * Ten visitors come to the gate, one at a time. Each is one of four species,
- * and the clues arrive one at a time, vague to exact: the footprint (only
- * for a species that has one), then type, weight, Friend Area and family.
+ * and the clues arrive one at a time, vague to exact: type, weight, Friend
+ * Area and family. The first one comes with the visitor's silhouette and,
+ * for a species that has a card, its footprint (`sentry-duty-footprints.ts`);
+ * neither scores on its own, so neither is a clue of its own here.
  * Naming the visitor on the first clue earns 3, then 2, then 1. A wrong pick
  * removes that choice and reveals the next clue, so after three misses the
  * last choice standing is the answer and pays nothing.
@@ -36,9 +37,9 @@ export interface SentryDutyClue {
     key: string;
     params: Record<string, string | number>;
     /**
-     * The visitor's silhouette shows beside this clue. Set on the first TEXT
-     * clue only: the silhouette never scores alone, so it is never a clue of
-     * its own.
+     * The visitor's silhouette, and its footprint card where it has one,
+     * show beside this clue. Set on the first TEXT clue only: neither scores
+     * alone, so neither is a clue of its own.
      */
     silhouette: boolean;
 }
@@ -89,7 +90,6 @@ export const SENTRY_DUTY_ID = 'sentry-duty';
 
 /** Clue keys. Literal, so the i18n spec sees every one of them. */
 export const SENTRY_DUTY_KEYS = {
-    footprint: 'story.sentry_duty.clue.footprint',
     typeOne: 'story.sentry_duty.clue.type_one',
     typeTwo: 'story.sentry_duty.clue.type_two',
     area: 'story.sentry_duty.clue.area',
@@ -192,9 +192,6 @@ export function cluesFor(answer: string, choices: readonly string[]): SentryDuty
     const found = species(answer);
     if (!found) return [];
     const clues: SentryDutyClue[] = [];
-    if (SENTRY_DUTY_FOOTPRINTS.has(found.name)) {
-        clues.push({ key: SENTRY_DUTY_KEYS.footprint, params: { dexNo: found.num }, silhouette: false });
-    }
     const [type, type2] = found.types;
     clues.push(
         type2

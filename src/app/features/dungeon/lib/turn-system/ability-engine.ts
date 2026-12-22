@@ -1,4 +1,4 @@
-import type { AbilityField, DungeonEntity } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -28,6 +28,12 @@ import { who } from './log-ref';
 import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
+import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+import { hasLiveType, liveTypes } from './live-types';
+import { answerWithCounterStatus, type CounterStatusHooks } from '../exclusive/exclusive-counter-status';
+import { exclusiveMechanicsOf, weatherHolds } from '../exclusive/exclusive-mechanics';
+
+export { heldAbilities } from './held-abilities';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -101,31 +107,18 @@ export function withAbilitiesSuppressed<T>(
  * Every ability this body has that works right now, in slot order: one or
  * two (Explorers of Sky gives a Pokémon both of its species' abilities at
  * once, `eosAbilities`), and none under Gastro Acid (dungeon moves 2/2,
- * EoS: "loses the benefit of its ability"). Every rule in this file reads
- * its abilities through here. Read off the status list directly, because
- * status-engine imports this file. `stats?.` because a few harnesses stand
- * up a bare body with no stats for a trap that never needed them.
+ * EoS: "loses the benefit of its ability"). While another body on the floor
+ * gives off Neutralizing Gas (`abilitiesNeutralized`), only an ability bound
+ * to its species or form works (`UNSWAPPABLE_ABILITIES`: Multitype, Stance
+ * Change, Schooling …). Every rule in this file reads its abilities through
+ * here. Read off the status list directly, because status-engine imports
+ * this file. `stats?.` because a few harnesses stand up a bare body with no
+ * stats for a trap that never needed them.
  */
 export function activeAbilities(entity: DungeonEntity): string[] {
     if (!entity.stats || suppressed(entity)) return [];
-    return heldAbilities(entity);
-}
-
-/**
- * The abilities this body holds, working or not: the one an ability swap
- * gave it for the floor (`EntityStats.abilityOverride`, #6486 part 17) in
- * place of both of its own, else its own in slot order. `activeAbilities`
- * is this less Gastro Acid and a Mold Breaker; the swaps read this one to
- * ask what a body has to give or to lose.
- */
-export function heldAbilities(entity: DungeonEntity): string[] {
-    const stats = entity.stats;
-    if (!stats) return [];
-    if (stats.abilityOverride) return [stats.abilityOverride];
-    const out: string[] = [];
-    if (stats.ability) out.push(stats.ability);
-    if (stats.secondAbility && stats.secondAbility !== stats.ability) out.push(stats.secondAbility);
-    return out;
+    const held = heldAbilities(entity);
+    return abilitiesNeutralized(entity) ? held.filter(name => UNSWAPPABLE_ABILITIES.has(name)) : held;
 }
 
 /** The first working ability (slot order), or undefined. */
@@ -133,11 +126,23 @@ export function activeAbility(entity: DungeonEntity): string | undefined {
     return activeAbilities(entity)[0];
 }
 
+/**
+ * Every mechanic this body has right now: its working abilities' (slot
+ * order), then what the bag's exclusive items give it (doc 88 §4, EX-1c:
+ * `exclusiveMechanicsOf`, each named by its item). The bag's come AFTER, so
+ * an ability of the same kind answers first, and outside `activeAbilities`:
+ * an exclusive item is not an ability, so Gastro Acid, Mold Breaker and
+ * Neutralizing Gas leave it working (decided, doc 88 §8 EX-1c). What a swap
+ * or a copy takes is read off `heldAbilities` / `activeAbilities` (Trace,
+ * Receiver, Wandering Spirit), and Mummy gives the ability that fired, so an
+ * item's mechanic never moves to another body.
+ */
 function mechanicsOf(entity: DungeonEntity): HeldMechanic[] {
     const out: HeldMechanic[] = [];
     for (const name of activeAbilities(entity)) {
         for (const mechanic of getPMDAbilityMechanics(name)) out.push({ name, mechanic });
     }
+    for (const granted of exclusiveMechanicsOf(entity.stats)) out.push(granted);
     return out;
 }
 
@@ -180,6 +185,10 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
+ * A bag item's `clear` row (Castform's Weather Cape, doc 88 §8 EX-6a; the
+ * Guard and Dragon Gems, EX-3a) holds
+ * when the floor has no weather (`null`, read through `weatherHolds`); a
+ * caller that passed no weather at all still gets no weather row.
  * A row with a `forme` holds only while the body is in it (Shields Down's
  * Meteor Form).
  */
@@ -192,7 +201,7 @@ export function abilityBlocksStatus(
         h =>
             h.mechanic.kind === 'statusImmunity' &&
             h.mechanic.statuses.includes(status) &&
-            (h.mechanic.weather === undefined || h.mechanic.weather === weather) &&
+            (h.mechanic.weather === undefined || (weather !== undefined && weatherHolds(weather, h.mechanic.weather))) &&
             // Shields Down's Meteor Form (#6486, part 18): only in that forme.
             (h.mechanic.forme === undefined || h.mechanic.forme === entity.formeSpecies),
     );
@@ -328,8 +337,10 @@ export interface AbilityAbsorb {
 
 /**
  * If `defender` absorbs `moveType` (Volt/Water Absorb, Flash Fire, Lightning
- * Rod, Storm Drain), returns how; otherwise undefined. Levitate's Ground
- * immunity is handled by terrain-traversal, not here.
+ * Rod, Storm Drain), returns how; otherwise undefined. A bag item answers
+ * after the abilities: one that heals (`typeAbsorb`), then a type Globe
+ * (`typeGuard`, doc 88 §8 EX-3a), which only stops the hit. Levitate's
+ * Ground immunity is handled by terrain-traversal, not here.
  */
 export function abilityAbsorbs(
     defender: DungeonEntity,
@@ -400,7 +411,7 @@ export function abilityEvasionStageBonus(
 ): number {
     let stages = 0;
     for (const { mechanic } of mechanicsOf(defender)) {
-        if (mechanic.kind === 'weatherEvasion' && weather === mechanic.weather) stages += mechanic.stages;
+        if (mechanic.kind === 'weatherEvasion' && weatherHolds(weather, mechanic.weather)) stages += mechanic.stages;
         if (mechanic.kind === 'confusedEvasion' && confused) stages += mechanic.stages;
     }
     return stages;
@@ -674,15 +685,28 @@ export function abilityRegenIntervalScalar(
 
 /**
  * Chlorophyll / Swift Swim — the holder's attack repeats once in its weather.
- * A move's repeat is a second cast and pays its PP (#5821).
+ * A move's repeat is a second cast and pays its PP (#5821). A bag item's
+ * row can be Clear (EX-1d, `weatherHolds`).
  */
 export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
 ): boolean {
-    return mechanicsOf(attacker).some(
-        h => h.mechanic.kind === 'weatherDoubleStrike' && weather === h.mechanic.weather,
-    );
+    return abilityDoubleStrikeName(attacker, weather) !== undefined;
+}
+
+/**
+ * The ability or bag item that repeats the holder's attack under `weather`,
+ * for the log line, or undefined when none does. The first row that HOLDS,
+ * so a body with Swift Swim and a sunny item is named by the item in sun.
+ */
+export function abilityDoubleStrikeName(
+    attacker: DungeonEntity,
+    weather: string | null | undefined,
+): string | undefined {
+    return mechanicsOf(attacker).find(
+        h => h.mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, h.mechanic.weather),
+    )?.name;
 }
 
 /** Pressure — extra PP the ATTACKER pays for striking this defender (0 otherwise). */
@@ -843,7 +867,7 @@ export function abilityTeamVeilAgainstStatus(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatusImmunity' || !mechanic.statuses.includes(status)) continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             if (mechanic.fromOthers && ownDoing) continue;
             return { holder, ability: name };
         }
@@ -866,7 +890,7 @@ export function abilityTeamVeilAgainstStatDrop(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatDropImmunity') continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             return { holder, ability: name };
         }
     }
@@ -1077,7 +1101,7 @@ export function abilityTurnsQuickMove(
     const move = dexMove(moveName);
     if (!move) return undefined;
     const quickened = abilityQuickensMove(user, moveName);
-    if (quickened?.mechanic.darkImmune && move.category === 'Status' && target.stats.types.includes('Dark')) {
+    if (quickened?.mechanic.darkImmune && move.category === 'Status' && hasLiveType(target, 'Dark')) {
         return { kind: 'dark', holder: user, ability: quickened.name };
     }
     if (move.priority <= 0 && !quickened) return undefined;
@@ -1450,20 +1474,22 @@ export function abilityStatChangesOnTurnedMove(
 }
 
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */
-export interface AbilityHitHooks {
+export interface AbilityHitHooks extends CounterStatusHooks {
     /** Seeded, host-authoritative gameplay RNG (same stream as crit/secondaries). */
     rng(): number;
     /**
      * Apply a status to an entity through the immunity-aware StatusEngine
      * path. `source` is who inflicted it — threaded because Cute Charm's
      * infatuation is refused unless it knows whose charm it was (and that
-     * the two genders differ).
+     * the two genders differ). `options` carries a length of its own for it
+     * (the bag's Shadow Hold and Constriction, doc 88 §8 EX-6b).
      */
     applyStatus(
         entity: DungeonEntity,
         status: StatusType,
         source?: DungeonEntity,
         data?: { moveName?: string },
+        options?: ApplyStatusOptions,
     ): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
@@ -1636,6 +1662,10 @@ export function resolveDefenderOnHit(
         if (answers && (!counters || attacker.stats.hp <= 0)) continue;
         reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
+    // The bag's own answers, after the abilities (doc 88 §8 EX-6b).
+    if (counters && attacker.stats.hp > 0) {
+        answerWithCounterStatus(attacker, defender, !!facts?.regular || !move || move.category === 'Physical', hooks);
+    }
 }
 
 function reactToHit(
@@ -1650,11 +1680,14 @@ function reactToHit(
 ): void {
     switch (mechanic.kind) {
         case 'contactStatus':
-            // Any damaging hit by another Pokémon, physical or special, as
-            // Static's and Flame Body's lines say — EXCEPT a `physicalOnly`
-            // row (Cute Charm, whose line says "physical hit"). The category test comes
-            // FIRST so a special hit against a Cute Charm holder draws no RNG
-            // and the seeded stream stays where the golden left it.
+            // A `physicalOnly` row (Static, Poison Point, Flame Body, Cute
+            // Charm: owner 2026-12-21, #7240, for the first three) answers a
+            // PHYSICAL hit only, contact or ranged, the regular attack
+            // included (it reaches here as Tackle); a special move never sets
+            // it off, at any range. The category test comes FIRST so a special
+            // hit against such a holder draws no RNG and the seeded stream
+            // stays where the golden left it. Stench is not `physicalOnly`:
+            // it keeps the any-damaging-hit rule, physical or special.
             if (mechanic.physicalOnly && move?.category !== 'Physical') break;
             if (
                 hooks.rng() < mechanic.chance &&
@@ -1699,7 +1732,7 @@ function reactToHit(
             // Arena Trap (grounded attackers), Magnet Pull (Steel attackers),
             // Shadow Tag (any): a chance to immobilise whoever struck the holder.
             const t = mechanic.onlyType;
-            const types = attacker.stats.types;
+            const types = liveTypes(attacker);
             const applies = !t
                 ? true
                 : t === 'Ground'

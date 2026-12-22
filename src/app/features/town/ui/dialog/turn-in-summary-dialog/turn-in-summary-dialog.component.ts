@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import type { TurnInSummaryData } from './turn-in-summary';
 
 /**
@@ -19,7 +21,7 @@ import type { TurnInSummaryData } from './turn-in-summary';
     selector: 'app-turn-in-summary-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.turn-in-summary.title')">
             <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial [id]="headingId">
@@ -30,7 +32,7 @@ import type { TurnInSummaryData } from './turn-in-summary';
                     <li class="job" [class.unpaid]="!row.paid">
                         <span class="job-title">{{ row.title }}</span>
                         @for (line of row.lines; track $index) {
-                            <span class="job-line">{{ line }}</span>
+                            <span class="job-line">@for (id of line.itemIds; track $index) {@if (showsIcon(id)) {<app-item-icon class="item-art" [itemId]="id" (failed)="iconFailed(id)" />}}{{ line.text }}</span>
                         }
                     </li>
                 }
@@ -77,6 +79,14 @@ import type { TurnInSummaryData } from './turn-in-summary';
                 color: var(--pmd-gold);
             }
 
+            .item-art {
+                display: inline-flex;
+                width: 1.4em;
+                height: 1.4em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
             .unpaid .job-line {
                 color: var(--pmd-warn);
             }
@@ -99,6 +109,17 @@ export class TurnInSummaryDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<TurnInSummaryData>(DIALOG_DATA);
     protected readonly headingId = 'turn-in-summary-heading';
+
+    /** Items whose picture would not load: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+    }
 
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);

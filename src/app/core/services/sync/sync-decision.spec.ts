@@ -26,7 +26,31 @@ describe('login sync resolution (doc 09 §2)', () => {
         ).toBe('restore-silent');
     });
 
-    it('pushes when local is as new or newer (client-authoritative)', () => {
+    it('never pushes over a save this device did not last sync, however new its own looks (user 2321)', () => {
+        // Device A last synced S1, device B pushed S2, and A was played on
+        // before its reconcile.
+        expect(
+            decideSyncAction({
+                serverSavedAt: '2026-12-18T01:06:00.000Z',
+                localUpdatedAt: '2026-12-21T22:54:13.000Z',
+                localIsFresh: false,
+                lastSyncedSavedAt: '2026-12-10T00:00:00.000Z',
+            }),
+        ).toBe('offer-restore');
+    });
+
+    it('asks a device that never synced when both saves have real progress, whatever the clocks say', () => {
+        const input = {
+            serverSavedAt: '2026-12-18T01:06:00.000Z',
+            localUpdatedAt: '2026-12-21T22:56:22.000Z',
+            localIsFresh: false,
+            lastSyncedSavedAt: null,
+        };
+        expect(decideSyncAction({ ...input, bothHaveProgress: true })).toBe('offer-restore');
+        expect(decideSyncAction({ ...input, bothHaveProgress: false })).toBe('push');
+    });
+
+    it('never synced, and not two games: pushes when local is as new or newer (client-authoritative)', () => {
         expect(
             decideSyncAction({
                 serverSavedAt: '2026-07-01T00:00:00.000Z',

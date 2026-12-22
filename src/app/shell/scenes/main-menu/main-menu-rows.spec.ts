@@ -7,7 +7,7 @@ import { MenuOverlayComponent } from '../../../shared/components/menu/menu-overl
 import { MenuControllerService } from '../../../core/services/menu/menu-controller.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ISSUE_REPORT_DIALOG } from '../../../core/dialogs/issue-report.dialog';
-import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { SettingsDialogComponent } from '../../../features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { MainMenuScene } from './main-menu.scene';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -45,6 +45,7 @@ function scene({ devTools = false, online = false, menuController }: SceneOption
         },
         dialogService: { open, openDialog },
         uiSfx: { play: vi.fn(() => false) },
+        crashReports: { reportRejection: () => vi.fn() },
         add: { image: vi.fn(() => ({ width: 1920, height: 1080, setScale: vi.fn() })) },
         cameras: { main: { centerX: 960, centerY: 540, width: 1920, height: 1080 } },
         music: { play: vi.fn() },
@@ -73,7 +74,7 @@ describe('MainMenuScene: the rows', () => {
     it('Settings opens the Settings dialog, which opens on the account', () => {
         const { rows, open } = scene();
         rows[2]!.action!();
-        expect(open).toHaveBeenCalledWith(AudioSettingsDialogComponent);
+        expect(open).toHaveBeenCalledWith(SettingsDialogComponent);
     });
 
     it('adds Dev tools as a fourth row only behind the developer gate', () => {

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { selectAccessories } from '../../../../shared/config/accessories.config';
+import { selectAccessories, type AccessoryLook } from '../../../../shared/config/accessories.config';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { CustomerState, KitchenSetup, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { initKitchen, kitchenHash, stepKitchen } from '../../lib/kitchen/kitchen-machine';
@@ -106,20 +107,33 @@ describe('customerLooks', () => {
 describe('chefLook', () => {
     // Catalogue order, which is the order `selectAccessories` hands back.
     const worn = ['straw-hat', 'gold-pendant', 'sunglasses'];
+    const bare = (ids: string[]): AccessoryLook => ({ ids, fit: {} });
 
     it('puts the toque on through service, keeping the chef\'s own face and neck pieces', () => {
         for (const phase of ['countdown', 'service', 'lastOrders'] as const) {
-            expect(chefLook(phase, worn, false)).toEqual(['gold-pendant', 'sunglasses', CHEF_TOQUE]);
-            expect(chefLook(phase, worn, true)).toEqual(['gold-pendant', 'sunglasses', GOLDEN_TOQUE]);
-            expect(selectAccessories(chefLook(phase, worn, false))).toHaveLength(3);
+            expect(chefLook(phase, bare(worn), false).ids).toEqual(['gold-pendant', 'sunglasses', CHEF_TOQUE]);
+            expect(chefLook(phase, bare(worn), true).ids).toEqual(['gold-pendant', 'sunglasses', GOLDEN_TOQUE]);
+            expect(selectAccessories(chefLook(phase, bare(worn), false).ids)).toHaveLength(3);
         }
     });
 
     it('shows the wardrobe as worn in planning and from ended on', () => {
         for (const phase of ['ended', 'planning', 'over'] as const) {
-            expect(chefLook(phase, worn, true)).toEqual(worn);
-            expect(chefLook(phase, [], false)).toEqual([]);
+            expect(chefLook(phase, bare(worn), true).ids).toEqual(worn);
+            expect(chefLook(phase, bare([]), false).ids).toEqual([]);
         }
+    });
+
+    it('keeps each slot\'s nudge, so the toque sits where the chef nudged their hat', () => {
+        const fit: AccessoryFit = {
+            hat: { x: 2, y: -1, rotation: 15, layer: 'behind' },
+            face: { x: -1, y: 0, rotation: 0, layer: 'front' },
+        };
+        expect(chefLook('service', { ids: worn, fit }, false)).toEqual({
+            ids: ['gold-pendant', 'sunglasses', CHEF_TOQUE],
+            fit,
+        });
+        expect(chefLook('ended', { ids: worn, fit }, false)).toEqual({ ids: worn, fit });
     });
 });
 
@@ -167,13 +181,15 @@ describe('hatMilestonesReached', () => {
 describe('CosmeticsLayer', () => {
     function fakeDriver() {
         const calls: string[][] = [];
+        const fits: (AccessoryFit | undefined)[] = [];
         const driver = {
-            setAccessories: vi.fn((ids: readonly string[]) => {
+            setAccessories: vi.fn((ids: readonly string[], fit?: AccessoryFit) => {
                 calls.push([...ids]);
+                fits.push(fit);
                 return [...ids];
             }),
         };
-        return { driver: driver as unknown as PMDAnimationDriver, calls, raw: driver };
+        return { driver: driver as unknown as PMDAnimationDriver, calls, fits, raw: driver };
     }
 
     function setup(owned: string[] = []) {
@@ -191,7 +207,9 @@ describe('CosmeticsLayer', () => {
             self: 0,
             chefDriver: index => drivers[index]?.driver ?? null,
             // The local chef wears a straw hat and shades; the peer wears the golden toque.
-            chefWears: index => (index === 0 ? ['straw-hat', 'sunglasses'] : ['golden-toque']),
+            chefWears: index => (index === 0
+                ? { ids: ['straw-hat', 'sunglasses'], fit: {} }
+                : { ids: ['golden-toque'], fit: {} }),
             ownership,
         });
         return { layer, drivers, grants, ownership };
@@ -209,6 +227,39 @@ describe('CosmeticsLayer', () => {
         layer.render({ ...state, phase: 'ended' });
         expect(drivers[0].calls.at(-1)).toEqual(['straw-hat', 'sunglasses']);
         expect(drivers[1].calls.at(-1)).toEqual(['golden-toque']);
+    });
+
+    it('dresses each chef with their own slot nudges, the toque taking the hat\'s, and re-dresses on a new nudge', () => {
+        const selfFit: AccessoryFit = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } };
+        const peerFit: AccessoryFit = { hat: { x: -3, y: 4, rotation: 0, layer: 'auto' } };
+        const fits = { self: selfFit, peer: peerFit };
+        const drivers = [fakeDriver(), fakeDriver()];
+        const ownership = {
+            load: vi.fn(async () => new Set<string>()),
+            owned: signal<ReadonlySet<string>>(new Set()).asReadonly(),
+            grantMilestone: vi.fn(async () => []),
+        };
+        const layer = new CosmeticsLayer({
+            self: 0,
+            chefDriver: index => drivers[index]?.driver ?? null,
+            chefWears: index => (index === 0
+                ? { ids: ['straw-hat', 'sunglasses'], fit: fits.self }
+                : { ids: ['golden-toque'], fit: fits.peer }),
+            ownership,
+        });
+        const service = { ...initKitchen(SETUP), phase: 'service' as const };
+        layer.render(service);
+        expect(drivers[0].calls).toEqual([['sunglasses', CHEF_TOQUE]]);
+        expect(drivers[0].fits).toEqual([selfFit]);
+        expect(drivers[1].fits).toEqual([peerFit]);
+        // The same look next frame: nothing to redo.
+        layer.render(service);
+        expect(drivers[0].calls).toHaveLength(1);
+        // A new nudge on the same pieces is a new look.
+        fits.self = { hat: { x: 0, y: 3, rotation: 0, layer: 'auto' } };
+        layer.render(service);
+        expect(drivers[0].calls).toHaveLength(2);
+        expect(drivers[0].fits.at(-1)).toEqual(fits.self);
     });
 
     it('serves an owner of the golden toque in it', () => {

@@ -113,7 +113,11 @@ flow must not put one there next bout (§7 V2).
 - **Kecleon's stall** opens before bouts 3 and 5 (`armyStallBefore`).
 - **A kit's reinforcements** (Call for Backup, the Rescue Team) stop at 6
   (`sideCap`), so a full team gains nothing from them. Whether to drop them
-  from the v2 offers is #3137's call.
+  from the v2 offers is #3137's call. Since #7349 (2026-12-21) the piece
+  text names the cap, the next bout's panel and the kit panel say how many
+  join this bout and who they copy (`reinforceNote`), and the copy is the
+  highest level, then the highest base stat total: on level alone every
+  army member ties, so the copies had always been the starter.
 - **The receipt key moves to `colosseum.run.v3`**, and the first write drops
   `colosseum.run.v2` with v1's. No player ever held either (`playerOpen` is
   off), and a v2 receipt's 8-bout card would otherwise read as corrupt.
@@ -561,7 +565,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, `bank.v22a6528e.json` from the 2026-12-09 combat merges, `bank.v1d763771.json` since no type grants an immunity, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, `bank.v22a6528e.json` from the 2026-12-09 combat merges, `bank.v1d763771.json` since no type grants an immunity, `bank.v0dc84b44.json` since a line stops at the first body, `bank.v9cee13ff.json` since doc 83's move riders, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2294,7 +2298,38 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `1d763771` today (2026-12-14). No type grants an immunity (owner
+- It is `c6614ebc` today (2026-12-21). Two changes share it. Static, Poison
+  Point and Flame Body answer a physical hit only, on every body (owner
+  2026-12-21, option B on #7240): a special move never sets them off, at any
+  range, and draws nothing from the stream. Outrage, Thrash, Petal Dance and
+  Raging Fury strike several weaker times (doc 83 §3.1, #7188). The token
+  hash in `colosseum-consumables.spec.ts` moved with it, to `2da8e9ab`. The
+  bank was regenerated once for both.
+- It was `3c417a39` before that (2026-12-21): a reinforcement copies the
+  highest base stats among fighters of the top level (#7349).
+- It was `9cee13ff` before that (2026-12-20). Doc 83's move riders (#7114:
+  Glaive Rush's Wide Open, Rage Fist's count, Smack Down's grounding, Core
+  Enforcer, Alluring Voice and Burning Jealousy, the stat riders of Clear
+  Smog, Fell Stinger and Spectral Thief) moved it from `0dc84b44`. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3`: "simVersion
+  9cee13ff: 115 rows, 89344 sims, 327 candidates"; exhibition cards 99.7%
+  repeat-free (never more than one repeat), army cards 100%.
+  `bank.v0dc84b44.json` is gone; a live army run whose card no longer
+  re-deals the same is called off on its next entry, as below. §9.5's curve
+  was not re-measured on it.
+- It was `0dc84b44` before that (2026-12-20). A non-piercing line and a 2-tile
+  move (front-1, front-2, front-10, front-endlessly) now stop at the first
+  body in the way, as in Explorers of Sky: they hit that body only if it is
+  a valid target, so a teammate standing in front of a foe shields it and
+  the move hits nothing. That moved it from `1d763771`. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3`: "simVersion
+  0dc84b44: 116 rows, 90032 sims, 328 candidates"; exhibition cards 99.5%
+  repeat-free (never more than one repeat), army cards 100%. The branch
+  was then rebased over 26 later merges on `main`, and the fingerprint
+  stayed `0dc84b44`, so the bank stands. `bank.v1d763771.json` is gone; a
+  live army run whose card no longer re-deals the same is called off on its
+  next entry, as below. §9.5's curve was not re-measured on it.
+- It was `1d763771` before that (2026-12-14). No type grants an immunity (owner
   2026-12-10, epic #84) and moved it from `22a6528e`: Ghost into a Normal
   type and Electric into a Ground type are half damage ("It had little
   effect") where they did nothing, Levitate turns a Ground move away (it
@@ -2843,14 +2878,17 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
-  7).
-- #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
-- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1 §1.5).
-- #6472 **Watching a party member's run** (§8 M2), the first multiplayer
-  step: one party action, `colRun`, with its `parse*` validator. Nothing of
-  it is in the code.
-- #6473 **A co-op army** (§8 M3), after spectating.
+- #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
+  v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
+  steps, #6470 to #6473.
+- #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
+  v1 §5).
+- #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
+  §1.5).
+- #6472 frozen **Watching a party member's run** (§8 M2), the first
+  multiplayer step: one party action, `colRun`, with its `parse*`
+  validator. Nothing of it is in the code.
+- #6473 frozen **A co-op army** (§8 M3), after spectating.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 

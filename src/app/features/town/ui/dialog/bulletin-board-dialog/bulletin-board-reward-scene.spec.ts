@@ -22,7 +22,11 @@ import { StoryQuestService } from '../../../../story/services/story-quest.servic
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
-import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
+import { claimRewardScene, dailyThanksKey } from '../../../../dungeon/lib/missions/claim-reward-scene';
+import { boardDust } from '../../../lib/missions/board-dust';
+import { boardRecruit } from '../../../lib/missions/board-recruit';
+import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
+import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -198,18 +202,56 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         expect(close).not.toHaveBeenCalled();
     });
 
-    it('a daily job keeps the board open with its notice — no scene', async () => {
-        await claim(
-            doc({
-                ...storyQuestToMission(quest),
-                id: 'daily-1',
-                kind: 'daily',
-            }),
-        );
+    it("a daily job closes the board and plays its client's thank-you and handout, as the arrival does (owner 2026-12-19)", async () => {
+        const mission: Mission = { ...storyQuestToMission(quest), id: 'daily-1', kind: 'daily' };
+        await claim(doc(mission));
 
         expect(claimMissionReward).toHaveBeenCalledTimes(1);
-        expect(play).not.toHaveBeenCalled();
-        expect(close).not.toHaveBeenCalled();
+        expect(order).toEqual(['item', 'pay', 'close', 'scene']);
+        const scene = play.mock.calls[0][0];
+        expect(scene.thankers[0]).toEqual({ species: mission.client, lines: [{ key: dailyThanksKey('daily-1') }] });
+        expect(scene.narration).toBeUndefined();
+        expect(scene.rewards).toEqual(claimRewardScene(mission).rewards);
+        expect(scene.rewards.length).toBeGreaterThan(0);
+    });
+
+    it("a top-rank daily job hands over the type Dust it paid (doc 88 §5)", async () => {
+        const base: Mission = { ...storyQuestToMission(quest), id: 'daily-d', kind: 'daily', type: 'find-item', client: 'Wooper', difficulty: 5 };
+        let mission = base;
+        for (let i = 0; boardDust(mission) === null; i++) mission = { ...base, id: `daily-d${i}` };
+        const dust = boardDust(mission)!;
+
+        await claim(doc(mission));
+
+        expect(grant).toHaveBeenCalledWith({ id: `mission:${mission.id}:exclusive`, itemId: dust, source: 'mission' });
+        expect(play.mock.calls[0][0].rewards).toEqual(claimRewardScene(mission, undefined, undefined, { dust }).rewards);
+        expect(play.mock.calls[0][0].rewards).toContainEqual({ kind: 'item', itemId: dust });
+    });
+
+    it('a daily rescue whose "???" is its client: the client asks to join after the scene and the rank-ups (owner 2026-12-21)', async () => {
+        const base: Mission = { ...storyQuestToMission(quest), id: 'daily-r', kind: 'daily', type: 'rescue', target: 'Togepi' };
+        let mission = base;
+        for (let i = 0; boardRecruit(mission) === null; i++) mission = { ...base, id: `daily-r${i}` };
+        const ask = vi.fn(async () => {
+            order.push('recruit-ask');
+            return 'declined' as const;
+        });
+        TestBed.overrideProvider(BoardRecruitOfferService, { useValue: { ask } });
+        vi.spyOn(TestBed.inject(MissionPayoutService), 'showRankUps').mockImplementation(async () => void order.push('rank-ups'));
+
+        await claim(doc(mission));
+
+        await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+        expect(ask).toHaveBeenCalledWith(expect.objectContaining({ missionId: mission.id, species: 'Togepi' }));
+        expect(order).toEqual(['item', 'pay', 'close', 'scene', 'rank-ups', 'recruit-ask']);
+    });
+
+    it('a daily job with no rescued client asks nothing', async () => {
+        const ask = vi.fn();
+        TestBed.overrideProvider(BoardRecruitOfferService, { useValue: { ask } });
+        await claim(doc({ ...storyQuestToMission(quest), id: 'daily-1', kind: 'daily' }));
+        await vi.waitFor(() => expect(order).toContain('scene'));
+        expect(ask).not.toHaveBeenCalled();
     });
 
     it('a daily job records no story claim', async () => {

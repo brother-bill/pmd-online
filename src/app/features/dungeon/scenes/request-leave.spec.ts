@@ -28,7 +28,15 @@ function call(scene: DungeonScene, method: string, ...args: unknown[]) {
 describe('leave the dungeon after a finished request', () => {
     beforeEach(() => TestBed.configureTestingModule({}));
 
-    function setup(opts: { party?: boolean; captured?: boolean; teammateStanding?: boolean } = {}) {
+    function setup(opts: {
+        party?: boolean;
+        captured?: boolean;
+        teammateStanding?: boolean;
+        /** The run's jobs, as `loadActiveMissions` pairs them (default: the one delivery, ours). */
+        missions?: { mission: Mission; doc: { id: string; status: string; progress?: Record<string, unknown> } | null; ownerPeerIds?: string[] }[];
+        /** Anything else the path under test reads off the scene. */
+        extra?: Record<string, unknown>;
+    } = {}) {
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         let answer!: (leave: boolean) => void;
@@ -43,13 +51,16 @@ describe('leave the dungeon after a finished request', () => {
         const captured = { value: opts.captured ?? false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             trans: { instant: (key: string) => key },
-            activeMissions: [{ mission, doc: { id: mission.id, status: 'accepted' } }],
+            activeMissions: opts.missions ?? [{ mission, doc: { id: mission.id, status: 'accepted' } }],
             sharedMissionsDone: new Set<string>(),
             missionClientTiles: new Map([[mission.id, { x: 4, y: 7 }]]),
             missionClientSprites: new Map(),
             dungeonState: { clearMissionClient: vi.fn() },
             dungeonTurnStore: store,
-            saveService: { completeMission: vi.fn().mockResolvedValue(true) },
+            saveService: {
+                completeMission: vi.fn().mockResolvedValue(true),
+                updateMissionProgress: vi.fn().mockResolvedValue(true),
+            },
             run: { isActive: () => true, runInstanceId: () => 'run-1', sparring: () => false },
             session: {
                 isActive: () => opts.party === true,
@@ -59,6 +70,9 @@ describe('leave the dungeon after a finished request', () => {
             },
             floorSync: {
                 reportLeftRun,
+                reportMissionCompleted: vi.fn(),
+                claimItem: vi.fn(),
+                adoptMissionItem: vi.fn(),
                 isDownedShared: () => opts.teammateStanding === false,
             },
             dialogService: { ask },
@@ -67,6 +81,7 @@ describe('leave the dungeon after a finished request', () => {
             isDungeonInputCaptured: () => captured.value,
             isCoopDowned: () => false,
             carryFallenOut,
+            ...opts.extra,
         }) as DungeonScene;
         return {
             scene, store, ask, close, stop, reportLeftRun, carryFallenOut, captured,
@@ -210,6 +225,134 @@ describe('leave the dungeon after a finished request', () => {
             await h.answer(true);
             expect(h.reportLeftRun).toHaveBeenCalledOnce();
             expect(h.store.endReason()).toBe('escape');
+        });
+    });
+
+    /**
+     * Every way a request finishes on the floor, each asking (owner, Discord
+     * 2026-12-19: "not fixed"). A solo find-item job never asked: its item is
+     * staged untagged, and that pickup wrote the evidence by hand.
+     */
+    describe('every kind of finished request asks', () => {
+        const job = (over: Partial<Mission>): Mission => ({ ...mission, ...over });
+        const ours = (m: Mission) => ({ mission: m, doc: { id: m.id, status: 'accepted', progress: {} } });
+        const asked = (h: ReturnType<typeof setup>) => {
+            call(h.scene, 'pollRequestLeaveOffer');
+            return h.ask.mock.calls.map(([data]) => data.body);
+        };
+
+        it('a solo find-item job: picking its (untagged) item up asks, saying it has to get out', () => {
+            const find = job({ id: 'daily-find', type: 'find-item', target: 'oran-berry' });
+            const h = setup({ missions: [ours(find)] });
+            call(h.scene, 'onItemPickedUp', { x: 3, y: 3, itemKey: 'oran-berry', count: 1 });
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-found']);
+            expect(h.store.messages().map(m => m.key)).toContain('dungeon.log.mission.item-found');
+            expect(h.scene['saveService'].updateMissionProgress).toHaveBeenCalledWith('daily-find', { found: true });
+            // Another copy of the same item finds nothing more, and asks nothing more.
+            call(h.scene, 'onItemPickedUp', { x: 4, y: 3, itemKey: 'oran-berry', count: 1 });
+            expect(asked(h)).toHaveLength(1);
+        });
+
+        it('a pickup that is no job’s item asks nothing', () => {
+            const find = job({ id: 'daily-find', type: 'find-item', target: 'oran-berry' });
+            const h = setup({ missions: [ours(find)] });
+            call(h.scene, 'onItemPickedUp', { x: 3, y: 3, itemKey: 'apple', count: 1 });
+            expect(asked(h)).toEqual([]);
+        });
+
+        it('a solo outlaw: its defeat asks', () => {
+            const outlaw = job({ id: 'daily-outlaw', type: 'defeat-outlaw', target: 'Ekans' });
+            const h = setup({ missions: [ours(outlaw)] });
+            call(h.scene, 'settleOutlawDefeat', 'daily-outlaw');
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+            expect(h.scene['saveService'].completeMission).toHaveBeenCalledWith('daily-outlaw', { defeated: true });
+        });
+
+        it('a party outlaw: the defeat goes to the host, and its ordered completion asks', () => {
+            const outlaw = job({ id: 'daily-outlaw', type: 'defeat-outlaw', target: 'Ekans' });
+            const h = setup({ party: true, missions: [ours(outlaw)] });
+            call(h.scene, 'settleOutlawDefeat', 'daily-outlaw');
+            expect(h.scene['floorSync'].reportMissionCompleted).toHaveBeenCalledWith('daily-outlaw');
+            expect(asked(h)).toEqual([]);
+            call(h.scene, 'settleMissionCompletion', 'daily-outlaw');
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+        });
+
+        it('a solo rescue: reaching the client asks', () => {
+            const rescue = job({ id: 'daily-rescue', type: 'rescue', target: 'Pidgey' });
+            const h = setup({ missions: [ours(rescue)] });
+            call(h.scene, 'settleMissionCompletion', 'daily-rescue');
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+        });
+
+        it("a player's rescue job asks once the board has the rescue", async () => {
+            const id = 'player-rescue-42';
+            const rescue = job({ id, kind: 'player-rescue', type: 'rescue', target: 'Pidgey' });
+            const h = setup({
+                missions: [ours(rescue)],
+                extra: {
+                    rescueVisit: {},
+                    rescueConfirm: { confirm: vi.fn().mockResolvedValue({ kind: 'confirmed' }) },
+                },
+            });
+            const run = h.scene['run'] as unknown as Record<string, unknown>;
+            run['runSeed'] = () => 7;
+            call(h.scene, 'settleMissionCompletion', id);
+            expect(asked(h)).toEqual([]);
+            const pending = h.scene['pendingRescueCompletions'] as Map<string, Promise<void>>;
+            await Promise.all(pending.values());
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+        });
+
+        it('an SOS rescue (a code another player posted) asks', () => {
+            const id = 'player-rescue-code-ABCD';
+            const rescue = job({ id, kind: 'player-rescue', type: 'rescue', target: 'Pidgey' });
+            const h = setup({
+                missions: [ours(rescue)],
+                extra: { rescueCodes: { read: () => ({ ok: false }) } },
+            });
+            call(h.scene, 'settleMissionCompletion', id);
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+        });
+
+        it('a solo escort: reaching its floor alive asks', async () => {
+            const escort = job({ id: 'daily-escort', type: 'escort', targetFloor: 2 });
+            const h = setup({
+                missions: [ours(escort)],
+                extra: {
+                    entityGrid: {},
+                    playerAdapter: {},
+                    allyCarry: new Map([['escort-daily-escort', { hp: 10 }]]),
+                },
+            });
+            await call(h.scene, 'spawnEscortClients', 2);
+            expect(h.store.messages().map(m => m.key)).toContain('dungeon.log.mission.escort-complete');
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+        });
+
+        it("in a party, a teammate's job finished asks us too (we own none of it)", () => {
+            const rescue = job({ id: 'their-rescue', type: 'rescue', target: 'Pidgey' });
+            const h = setup({ party: true, missions: [{ mission: rescue, doc: null }] });
+            call(h.scene, 'settleMissionCompletion', 'their-rescue');
+            expect(asked(h)).toEqual(['story.dungeon.request-leave.body-done']);
+            expect(h.ask.mock.calls[0][0].note).toBe('story.dungeon.request-leave.party-note');
+            expect(h.scene['saveService'].completeMission).not.toHaveBeenCalled();
+        });
+
+        it("in a party, a find-item job's item settling asks the owner and the helper alike", () => {
+            const find = job({ id: 'plan-find', type: 'find-item', target: 'oran-berry' });
+            for (const self of ['owner', 'helper']) {
+                const h = setup({
+                    party: true,
+                    missions: [{
+                        ...(self === 'owner' ? ours(find) : { mission: find, doc: null }),
+                        ownerPeerIds: ['owner'],
+                    }],
+                });
+                Object.assign(h.scene['session'], { selfId: self });
+                call(h.scene, 'settleMissionItemClaim', 'plan-find', 'helper', 'owner', 'oran-berry', 1);
+                expect(asked(h)).toEqual(['story.dungeon.request-leave.body-found']);
+            }
         });
     });
 });

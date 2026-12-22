@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -16,6 +16,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { HudAnnouncerService } from './hud-announcer.service';
 
@@ -59,7 +60,7 @@ function leader(moves: string[], links: boolean[]) {
 
 const FOUR = ['Ember', 'Scratch', 'Growl', 'Smokescreen'];
 
-function render(moves: string[], links: boolean[], linkBoxes: number) {
+function render(moves: string[], links: boolean[], linkBoxes: number, extra: Provider[] = [], movesLabel = 'dungeon.hud.menu.moves') {
     const pad = new Subject<{ type: string; action: string }>();
     const addMessage = vi.fn();
     const bag = linkBoxes > 0 ? [{ itemKey: LINK_BOX_ITEM_ID, count: linkBoxes }] : [];
@@ -92,6 +93,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
             // UI asked for rather than a sentence en.json could reword.
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            ...extra,
         ],
     });
     const announce = vi.spyOn(TestBed.inject(HudAnnouncerService), 'announce');
@@ -122,7 +124,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
     const rows = () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')];
     // Tab opens the ground menu; Moves, then the Link moves row.
     key('Escape');
-    click('dungeon.hud.menu.moves');
+    click(movesLabel);
     return {
         fixture,
         addMessage,
@@ -132,8 +134,10 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         press,
         openLinkPage: () => click('story.moves.link.open'),
         rows,
-        /** Each row's label, without its bracket or fact. */
+        /** Each row's label, without its bracket or fact: a move row's name (doc 85 §3), or the plain label. */
         names: () => rows().map(row => {
+            const moveName = row.querySelector('app-move-row .name');
+            if (moveName) return moveName.textContent?.trim();
             const name = row.querySelector('.item-name')?.cloneNode(true) as HTMLElement | undefined;
             name?.querySelector('.link-mark')?.remove();
             return name?.textContent?.trim();
@@ -143,6 +147,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         cursor: () => rows().findIndex(row => row.classList.contains('active')),
         title: () => host().querySelector('.menu-title')?.textContent?.trim() ?? '',
         info: () => host().querySelector('.menu-info')?.textContent?.trim() ?? '',
+        settle,
     };
 }
 
@@ -168,14 +173,20 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         expect(view.names()).toEqual(FOUR);
         expect(view.marks()).toEqual(['┌', '└', '', '']);
         const [ember, scratch, growl] = view.rows();
-        expect(ember.textContent).toContain('story.moves.link.linked');
-        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.break');
-        expect(scratch.textContent).toContain('story.moves.link.pick');
-        // The bracket in words, beside what the row does.
-        expect(scratch.getAttribute('aria-label')).toBe(
-            'story.moves.link.aria.pick, story.moves.link.aria.in-chain',
+        // What choosing each does is the move row's state word.
+        expect(ember.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.linked');
+        // The move in words (doc 85 §3), then what choosing it does; the
+        // break sentence names both moves, so the chain is not said twice.
+        expect(ember.getAttribute('aria-label')).toBe(
+            'Ember, Fire, story.moveDetails.category.Special, dungeon.hud.moves.row.power_aria, ' +
+                'dungeon.hud.move.pp_aria, story.moves.link.aria.break',
         );
-        expect(growl.getAttribute('aria-label')).toBe('story.moves.link.aria.pick');
+        expect(scratch.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.pick');
+        // The bracket in words, after what the row does: Scratch is the chain's foot.
+        expect(scratch.getAttribute('aria-label')).toMatch(
+            /, story\.moves\.link\.aria\.pick, dungeon\.hud\.moves\.row\.linked_previous$/,
+        );
+        expect(growl.getAttribute('aria-label')).toMatch(/, story\.moves\.link\.aria\.pick$/);
         expect(view.info()).toContain('story.moves.link.info-break');
     });
 
@@ -232,15 +243,31 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         const [ember] = view.rows();
         // The reason is TEXT in the state column and in the aria-label (which
         // replaces the row's content for a screen reader), never the dimming.
-        expect(ember.textContent).toContain('story.moves.link.needs-box');
-        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.pick-needs-box');
+        expect(ember.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.needs-box');
+        expect(ember.getAttribute('aria-label')).toMatch(/^Ember, .*, story\.moves\.link\.aria\.pick-needs-box$/);
         expect(ember.getAttribute('aria-disabled')).toBe('true');
 
         ember.click();
         view.fixture.detectChanges();
         expect(emitted).toEqual([]);
         expect(view.title()).toBe('story.moves.link.title');
-        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', { item: 'Link Box' });
+        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', {
+            item: { key: `item_names.id.${LINK_BOX_ITEM_ID}` },
+        });
+    });
+
+    it('names the Link Box in the language on screen, through a switch with the page open', () => {
+        const pack = switchablePack('es');
+        const view = render(FOUR, [false, false, false], 0, pack.providers, pack.instant('dungeon.hud.menu.moves'));
+        view.click(pack.instant('story.moves.link.open'));
+        const state = () => view.rows()[0].querySelector('app-move-row .state')?.textContent?.trim();
+        expect(state()).toBe('Necesita una Caja Enlace');
+        expect(view.rows()[0].getAttribute('aria-label')).toContain('necesita una Caja Enlace');
+
+        pack.language.set('en');
+        view.settle();
+        expect(state()).toBe('Needs a Link Box');
+        expect(view.rows()[0].getAttribute('aria-label')).toContain('Link Box');
     });
 
     it('links all FOUR moves: the cap is the whole moveset', () => {
@@ -265,8 +292,9 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         const view = render([...FOUR, 'Tackle'], [true, true, true, false], 5);
         view.openLinkPage();
         const tackle = view.rows()[4];
-        expect(tackle.textContent).toContain('story.moves.link.full');
-        expect(tackle.getAttribute('aria-label')).toBe('story.moves.link.aria.full');
+        expect(tackle.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.full');
+        // The full sentence says the chain; the bracket is not said again.
+        expect(tackle.getAttribute('aria-label')).toMatch(/^Tackle, .*, story\.moves\.link\.aria\.full$/);
         expect(tackle.getAttribute('aria-disabled')).toBe('true');
         tackle.click();
         view.fixture.detectChanges();

@@ -219,6 +219,12 @@ round as the vault wallet.
   Poké"), the note if any, and Accept and Decline, as a Pokémon gift's. On
   accept, the card says "5,000 Poké added to your money." The main menu's
   prompt counts it as a gift, not a message (`menuPromptKind`).
+- The message runs to 1,000 characters (`GIFT_LIMITS.messageMax`; 200 until
+  2026-12-21, owner). It keeps its line breaks and, past a third of the
+  screen (a quarter beside a Pokémon, money or items), scrolls inside the
+  card, so Accept and Decline stay on screen. The limit binds what an admin
+  sends; a reader takes a message of any length (`PlayerGiftSchema`), because
+  a build that enforced its own maximum refused the whole mailbox.
 - The arrival banner and the square's arrival dialog take it like any gift.
 - A refusal says what it always says, plus `update-required` ("Update the
   game to accept this gift"), which only a new build that somehow meets a
@@ -244,3 +250,11 @@ round as the vault wallet.
 Children 3 and 5 can run side by side once 2 lands, and 6 once 1 lands:
 their files do not overlap. 4 waits for 3 because both edit the facts query
 the gift columns feed.
+
+## 10. Open items
+
+- none (nothing left undone: all ten children of §9 are built. Checked on
+  2026-12-20: `PlayerGift.money` and `items` in pmd-contracts, the admin
+  contract, api-time's `money` and `items` columns and the wealth signals'
+  `giftedMoney`, client-time's Poké money and Items kinds, and the game's
+  `creditMoney` and `grantItems` in `gift.service.ts`.)

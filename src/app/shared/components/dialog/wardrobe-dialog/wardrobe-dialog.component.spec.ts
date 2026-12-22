@@ -1,14 +1,20 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { ACCESSORY_FIT_RULES, DEFAULT_ACCESSORY_SLOT_FIT, type AccessoryFit } from '@singularity/pmd-contracts';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
+import { FIGURE_SNAPSHOT } from '../../../../core/services/figure-snapshot/figure-snapshot';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { BALANCE } from '../../../config/balance.config';
+import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { ACCESSORIES } from '../../../config/accessories.config';
 import { WardrobeDialogComponent } from './wardrobe-dialog.component';
+import { WARDROBE_PREVIEW_FACINGS } from './wardrobe-preview.component';
 
 async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) await Promise.resolve();
@@ -35,10 +41,47 @@ async function reveal(id: string): Promise<HTMLButtonElement> {
     throw new Error(`no row for ${id}`);
 }
 
+/** The roster the preview reads its species and coat from (`WardrobeData.species` is a nickname). */
+const ROSTER = [{ id: 'member-a', species: 'Pikachu', shiny: true, moves: [] }];
+const NO_PORTRAITS = { getManifest: async () => null, preloadTraits: async () => undefined, buildImageUrl: () => '' };
+
+function saveButton(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>('.actions button')!;
+}
+function cancelButton(): HTMLButtonElement {
+    return document.querySelectorAll<HTMLButtonElement>('.actions button')[1];
+}
+async function openTab(name: 'pieces' | 'adjust'): Promise<void> {
+    const tab = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find(button => button.textContent?.includes(`story.wardrobe.tab.${name}`))!;
+    tab.click();
+    await settle();
+}
+function center(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>('.pad .center')!;
+}
+function arrow(dir: 'up' | 'down' | 'left' | 'right'): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(`.pad .arrow[aria-label="story.wardrobe.adjust.${dir}"]`)!;
+}
+function where(): string {
+    return document.querySelector('.where')?.textContent ?? '';
+}
+function tool(name: 'rotate-left' | 'rotate-right' | 'reset'): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(`.tools .${name}`)!;
+}
+function radio(label: string): HTMLInputElement {
+    const row = [...document.querySelectorAll<HTMLLabelElement>('label.option')].find(l => l.textContent?.includes(label));
+    return row!.querySelector('input')!;
+}
+const hatFit = (over: Partial<typeof DEFAULT_ACCESSORY_SLOT_FIT>) => ({ ...DEFAULT_ACCESSORY_SLOT_FIT, ...over });
+
 describe('wardrobe input and saving', () => {
     let pad: Subject<{ type: string; action: string }>;
     let set: ReturnType<typeof vi.fn>;
+    let setLook: ReturnType<typeof vi.fn>;
     let markDirty: ReturnType<typeof vi.fn>;
+    /** The saved look — set before `beforeEach` opens the dialog. */
+    let saved: { ids: string[]; fit: AccessoryFit } = { ids: ['straw-hat'], fit: {} };
     let restoreVisibility: () => void;
     /** What the ownership service reports — set before `beforeEach` opens the dialog. */
     let owned = new Set<string>();
@@ -46,13 +89,16 @@ describe('wardrobe input and saving', () => {
     beforeEach(async () => {
         pad = new Subject();
         set = vi.fn(async (_id: string, ids: string[]) => ids);
+        setLook = vi.fn(async (_id: string, ids: string[], fit: AccessoryFit) => ({ ids, fit }));
         markDirty = vi.fn();
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         TestBed.configureTestingModule({ providers: [
-            { provide: AppearanceService, useValue: { get: async () => ['straw-hat'], set } },
+            { provide: AppearanceService, useValue: { getLook: async () => saved, set, setLook } },
             { provide: WardrobeOwnershipService, useValue: { load: async () => owned } },
+            { provide: SaveService, useValue: { getRoster: async () => ROSTER } },
+            { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
             { provide: SyncService, useValue: { markDirty } },
             // The key, then its params, so a nested line shows what it was given.
             { provide: TranslationService, useValue: { instant: (value: string, params?: Record<string, unknown>) =>
@@ -70,6 +116,7 @@ describe('wardrobe input and saving', () => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         TestBed.resetTestingModule();
         owned = new Set();
+        saved = { ids: ['straw-hat'], fit: {} };
     });
 
     it('exposes a named dialog, pressed state, and one tab stop for the choices', () => {
@@ -93,10 +140,10 @@ describe('wardrobe input and saving', () => {
         pendant.click();
         await settle();
         expect(pendant.getAttribute('aria-pressed')).toBe('true');
-        expect(set).not.toHaveBeenCalled();
+        expect(setLook).not.toHaveBeenCalled();
         document.querySelector<HTMLButtonElement>('.actions button')!.click();
         await settle();
-        expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['ribbon-hat', 'gold-pendant']);
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['ribbon-hat', 'gold-pendant'], {});
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
@@ -117,15 +164,15 @@ describe('wardrobe input and saving', () => {
         expect(document.querySelector('cdk-dialog-container')?.contains(document.activeElement)).toBe(true);
         pad.next({ type: 'down', action: 'pmdDialogCancel' });
         await settle();
-        expect(set).not.toHaveBeenCalled();
+        expect(setLook).not.toHaveBeenCalled();
     });
 
     it('clears each slot and announces storage errors without closing', async () => {
         choices()[0].click();
-        set.mockRejectedValueOnce(new Error('disk full'));
+        setLook.mockRejectedValueOnce(new Error('disk full'));
         document.querySelector<HTMLButtonElement>('.actions button')!.click();
         await settle();
-        expect(set).toHaveBeenCalledExactlyOnceWith('member-a', []);
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', [], {});
         expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.error');
         expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
         expect(markDirty).not.toHaveBeenCalled();
@@ -142,7 +189,7 @@ describe('wardrobe input and saving', () => {
         expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.locked');
         document.querySelector<HTMLButtonElement>('.actions button')!.click();
         await settle();
-        expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat']);
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], {});
     });
 
     it('names the station that makes a crafted piece in its locked hint (doc 53 §10)', async () => {
@@ -154,6 +201,12 @@ describe('wardrobe input and saving', () => {
         await settle();
         expect(document.querySelector('.actions [role="status"]')?.textContent)
             .toContain('story.wardrobe.earn.craft story.crafting.station.loom');
+    });
+
+    it('says the story teaches a piece whose recipe no scroll does (doc 53 §15)', async () => {
+        choices()[0].focus();
+        const badge = await reveal('guild-badge');
+        expect(badge.textContent).toContain('story.wardrobe.earn.craft-story story.crafting.station.anvil');
     });
 
     it('offers the face slot between hat and neck', async () => {
@@ -184,6 +237,274 @@ describe('wardrobe input and saving', () => {
         await settle();
         expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.locked');
     });
+
+    it('lists worn slots only on the Adjust tab, and says so when nothing is worn', async () => {
+        await openTab('adjust');
+        const slots = [...document.querySelectorAll<HTMLInputElement>('input[name$="-slots"]')];
+        expect(slots.map(input => input.value)).toEqual(['hat']);
+        expect(slots[0].checked).toBe(true);
+        expect(where()).toContain('story.wardrobe.adjust.where story.wardrobe.hat story.wardrobe.adjust.default');
+        await openTab('pieces');
+        choices()[0].click();
+        await settle();
+        await openTab('adjust');
+        expect(center()).toBeNull();
+        expect(document.querySelector('.tab-panel')?.textContent).toContain('story.wardrobe.adjust.none_worn');
+    });
+
+    it('nudges by touch a pixel a press, says it in words, and saves it with the look', async () => {
+        await openTab('adjust');
+        arrow('right').click();
+        arrow('right').click();
+        arrow('up').click();
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.x_right 2');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+        expect(setLook).not.toHaveBeenCalled();
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], { hat: hatFit({ x: 2, y: -1 }) });
+        expect(markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('keeps every pad action a visible button: four arrows that are not tab stops around one that is', async () => {
+        await openTab('adjust');
+        const pad = document.querySelector('.pad')!;
+        expect(pad.getAttribute('role')).toBe('group');
+        expect(pad.querySelectorAll('.arrow[tabindex="-1"]')).toHaveLength(4);
+        expect(center().getAttribute('tabindex')).toBeNull();
+        expect(center().getAttribute('aria-pressed')).toBe('false');
+        expect(center().getAttribute('aria-describedby')).toMatch(/-where .*-hint$/);
+    });
+
+    it('needs Enter before the arrow keys nudge, and Escape leaves the pad without closing (doc 86 §2.3)', async () => {
+        await openTab('adjust');
+        center().focus();
+        key(center(), 'ArrowLeft');
+        await settle();
+        // Not opted in: the arrow walked focus on, and moved nothing.
+        expect(where()).toContain('story.wardrobe.adjust.default');
+        center().focus();
+        pressActivationKey(center(), 'Enter');
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('true');
+        expect(document.querySelector('.hint')?.textContent).toContain('story.wardrobe.adjust.hint_keys_on');
+        key(center(), 'ArrowLeft');
+        key(center(), 'ArrowDown');
+        key(center(), 'ArrowDown');
+        await settle();
+        expect(document.activeElement).toBe(center());
+        expect(where()).toContain('story.wardrobe.adjust.x_left 1');
+        expect(where()).toContain('story.wardrobe.adjust.y_down 2');
+        key(center(), 'Escape');
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('false');
+        expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
+        expect(document.activeElement).toBe(center());
+        // Space opts in too, and so it out again.
+        pressActivationKey(center(), ' ');
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('true');
+        pressActivationKey(center(), ' ');
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('nudges by pad: A opts in, the d-pad nudges, B leaves the pad and then closes', async () => {
+        await openTab('adjust');
+        center().focus();
+        pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('true');
+        pad.next({ type: 'down', action: 'pmdDialogRight' });
+        pad.next({ type: 'down', action: 'pmdDialogUp' });
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
+        expect(where()).toContain('story.wardrobe.adjust.y_up 1');
+        expect(document.activeElement).toBe(center());
+        pad.next({ type: 'down', action: 'pmdDialogCancel' });
+        await settle();
+        expect(center().getAttribute('aria-pressed')).toBe('false');
+        expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
+        pad.next({ type: 'down', action: 'pmdDialogCancel' });
+        await settle();
+        expect(document.querySelector('cdk-dialog-container')).toBeNull();
+        expect(setLook).not.toHaveBeenCalled();
+    });
+
+    it('stops at the contract limits and says so', async () => {
+        await openTab('adjust');
+        const { x, y, rotation } = ACCESSORY_FIT_RULES;
+        for (let i = 0; i < x.max + 2; i++) arrow('right').click();
+        for (let i = 0; i < -y.min + 2; i++) arrow('up').click();
+        for (let i = 0; i < rotation.max / rotation.step + 2; i++) tool('rotate-right').click();
+        await settle();
+        expect(where()).toContain(`story.wardrobe.adjust.x_right ${x.max}`);
+        expect(where()).toContain(`story.wardrobe.adjust.y_up ${-y.min}`);
+        expect(where()).toContain(`story.wardrobe.adjust.turn_right ${rotation.max}`);
+        expect(where()).toContain('story.wardrobe.adjust.limit');
+        arrow('left').click();
+        await settle();
+        expect(where()).not.toContain('story.wardrobe.adjust.limit');
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], {
+            hat: hatFit({ x: x.max - x.step, y: y.min, rotation: rotation.max }),
+        });
+    });
+
+    it('turns from the toolbar by Enter and Space, sets the layer, and resets to the default', async () => {
+        await openTab('adjust');
+        const tools = document.querySelector('.tools')!;
+        expect(tools.getAttribute('role')).toBe('toolbar');
+        pressActivationKey(tool('rotate-left'), 'Enter');
+        pressActivationKey(tool('rotate-left'), ' ');
+        await settle();
+        const step = ACCESSORY_FIT_RULES.rotation.step;
+        expect(where()).toContain(`story.wardrobe.adjust.turn_left ${2 * step}`);
+        const behind = radio('story.wardrobe.adjust.layer_option_behind');
+        behind.click();
+        await settle();
+        expect(behind.checked).toBe(true);
+        expect(where()).toContain('story.wardrobe.adjust.layer_behind');
+        arrow('down').click();
+        await settle();
+        pressActivationKey(tool('reset'), 'Enter');
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.default');
+        expect(radio('story.wardrobe.adjust.layer_option_auto').checked).toBe(true);
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], {});
+    });
+
+    it('keeps the nudge on a swap and clears it on "No hat"', async () => {
+        await openTab('adjust');
+        arrow('right').click();
+        await settle();
+        await openTab('pieces');
+        choices()[2].click();
+        await settle();
+        expect(choices()[2].getAttribute('aria-pressed')).toBe('true');
+        await openTab('adjust');
+        expect(where()).toContain('story.wardrobe.adjust.x_right 1');
+        await openTab('pieces');
+        choices()[0].click();
+        choices()[2].click();
+        await settle();
+        await openTab('adjust');
+        expect(where()).toContain('story.wardrobe.adjust.default');
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['ribbon-hat'], {});
+    });
+
+    it('Cancel writes nothing, whatever was nudged', async () => {
+        await openTab('adjust');
+        arrow('right').click();
+        tool('rotate-right').click();
+        await settle();
+        cancelButton().click();
+        await settle();
+        expect(document.querySelector('cdk-dialog-container')).toBeNull();
+        expect(setLook).not.toHaveBeenCalled();
+        expect(set).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled();
+    });
+
+    it('announces a failed save of a nudge and stays open', async () => {
+        await openTab('adjust');
+        arrow('down').click();
+        await settle();
+        setLook.mockRejectedValueOnce(new Error('disk full'));
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], { hat: hatFit({ y: 1 }) });
+        expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.error');
+        expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
+        expect(markDirty).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the portrait when the game draws no picture', async () => {
+        await new Promise(resolve => setTimeout(resolve, BALANCE.wardrobePreviewDebounceMs + 20));
+        await settle();
+        expect(document.querySelectorAll('app-wardrobe-preview .shot')).toHaveLength(1);
+        expect(document.querySelector('app-wardrobe-preview .shot.portrait [role="img"]')?.getAttribute('aria-label'))
+            .toBe('story.wardrobe.preview.portrait');
+    });
+});
+
+describe('wardrobe preview strip', () => {
+    let snapshot: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+        snapshot = vi.fn(async (request: { facing: string }) => `data:image/png;base64,${request.facing}`);
+        const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
+        restore = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        TestBed.configureTestingModule({ providers: [
+            { provide: AppearanceService, useValue: {
+                getLook: async () => ({ ids: ['straw-hat'], fit: { hat: hatFit({ x: 1 }) } }),
+                setLook: vi.fn(),
+            } },
+            { provide: WardrobeOwnershipService, useValue: { load: async () => new Set() } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: SaveService, useValue: { getRoster: async () => ROSTER } },
+            { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
+            { provide: FIGURE_SNAPSHOT, useValue: snapshot },
+            { provide: TranslationService, useValue: { instant: (value: string) => value } },
+            { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() } },
+        ] });
+        // The title's name is a nickname: the preview must not draw it.
+        TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Sparky' } });
+        TestBed.inject(ApplicationRef).tick();
+        await settle();
+    });
+    let restore: () => void;
+    afterEach(() => {
+        TestBed.inject(DialogService).closeAll();
+        restore();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    const debounce = () => new Promise(resolve => setTimeout(resolve, BALANCE.wardrobePreviewDebounceMs + 20));
+
+    it('draws one picture a facing of the roster species in the saved look, after the wait', async () => {
+        expect(snapshot).not.toHaveBeenCalled();
+        await debounce();
+        await settle();
+        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
+        expect(snapshot.mock.calls.map(([request]) => request.facing)).toEqual([...WARDROBE_PREVIEW_FACINGS]);
+        expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({
+            species: 'Pikachu',
+            variant: expect.objectContaining({ shiny: true }),
+            accessories: ['straw-hat'],
+            fit: { hat: hatFit({ x: 1 }) },
+        }));
+        const images = [...document.querySelectorAll<HTMLImageElement>('app-wardrobe-preview img')];
+        expect(images.map(img => img.getAttribute('alt'))).toEqual(WARDROBE_PREVIEW_FACINGS.map(f => `story.wardrobe.preview.${f}`));
+    });
+
+    it('asks once per change, after the last press settles, with the unsaved draft', async () => {
+        await debounce();
+        await settle();
+        snapshot.mockClear();
+        await openTab('adjust');
+        arrow('right').click();
+        await settle();
+        arrow('right').click();
+        await settle();
+        arrow('down').click();
+        await settle();
+        expect(snapshot).not.toHaveBeenCalled();
+        await debounce();
+        await settle();
+        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
+        for (const [request] of snapshot.mock.calls) expect(request.fit).toEqual({ hat: hatFit({ x: 3, y: 1 }) });
+        await debounce();
+        expect(snapshot).toHaveBeenCalledTimes(WARDROBE_PREVIEW_FACINGS.length);
+    });
 });
 
 describe('wardrobe — a bought Wares piece', () => {
@@ -194,13 +515,15 @@ describe('wardrobe — a bought Wares piece', () => {
     });
 
     it('is worn like any other once owned', async () => {
-        const set = vi.fn(async (_id: string, ids: string[]) => ids);
+        const setLook = vi.fn(async (_id: string, ids: string[], fit: AccessoryFit) => ({ ids, fit }));
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
         try {
             TestBed.configureTestingModule({ providers: [
-                { provide: AppearanceService, useValue: { get: async () => [], set } },
+                { provide: AppearanceService, useValue: { getLook: async () => ({ ids: [], fit: {} }), setLook } },
                 { provide: WardrobeOwnershipService, useValue: { load: async () => new Set(['feather-pin']) } },
+                { provide: SaveService, useValue: { getRoster: async () => ROSTER } },
+                { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: TranslationService, useValue: { instant: (value: string) => value } },
                 { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() } },
@@ -216,7 +539,7 @@ describe('wardrobe — a bought Wares piece', () => {
             expect(pin.getAttribute('aria-pressed')).toBe('true');
             document.querySelector<HTMLButtonElement>('.actions button')!.click();
             await settle();
-            expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['feather-pin']);
+            expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['feather-pin'], {});
         } finally {
             Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         }

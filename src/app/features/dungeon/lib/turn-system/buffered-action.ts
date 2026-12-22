@@ -33,6 +33,8 @@ export function bufferedActionLabel(action: EntityAction): LogLine {
             return logLine('dungeon.hud.buffer.kind.throw', { item: itemName(action.itemKey) });
         case 'giveItem':
             return logLine('dungeon.hud.buffer.kind.give', { item: itemName(action.itemKey) });
+        case 'placeItem':
+            return logLine('dungeon.hud.buffer.kind.place', { item: itemName(action.itemKey) });
         case 'takeItem':
             // The engine takes whatever is held when the turn runs; a menu's
             // itemKey only names it here, and without one the chip says Action.
@@ -45,6 +47,8 @@ export function bufferedActionLabel(action: EntityAction): LogLine {
             return logLine('dungeon.hud.buffer.kind.wait');
         case 'megaEvolve':
             return logLine('dungeon.hud.buffer.kind.mega');
+        case 'fish':
+            return logLine('dungeon.hud.buffer.kind.fish');
         default:
             return logLine('dungeon.hud.buffer.kind.other');
     }
@@ -90,6 +94,7 @@ export function bufferedActionDropLine(action: EntityAction, world: BufferedActi
         case 'useItem':
         case 'throwItem':
         case 'giveItem':
+        case 'placeItem':
         case 'sellItem':
             if (!action.itemKey || world.looseCount(action.itemKey) <= 0) {
                 return logLine('dungeon.log.buffer.dropped-item', {

@@ -17,8 +17,16 @@
  * always shown to that player as it is. A hit that takes HP off the holder
  * ends it (`CombatResolver`, `applyReplicatedHit`), on every copy of the
  * body, since every copy hears of the hit.
+ *
+ * The Hallucination omen (doc 95 §3) is this same guise on every wild body:
+ * `wildIllusionGuise`'s `anySpecies`. Allies see through it, as they do
+ * through a Zoroark's (`ally-move-scoring.ts` reads the real types).
+ *
+ * An impostor outlaw (#7152) wears one too, whatever its species
+ * (`impostorGuise`).
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
 import { eosAbilities, getPMDAbilityMechanics } from '../../../../shared/lib/pokemon-data';
 import { mixSeed } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, IllusionGuise } from './entity-types';
@@ -26,6 +34,12 @@ import { entityName } from './log-ref';
 
 /** Salts the guise stream apart from the moveset stream on the same seed and id. */
 const ILLUSION_SALT = 0x1_11_05_10;
+
+/** Salts the Hallucination omen's guises apart from Illusion's own (doc 95 §3.2). */
+const HALLUCINATION_SALT = 0x4a11_0c19;
+
+/** Salts an impostor outlaw's guise apart from both (#7152). */
+const IMPOSTOR_SALT = 0x1a90_5702;
 
 /** True when the ability `name` gives its holder a guise. */
 function isIllusion(name: string): boolean {
@@ -48,11 +62,30 @@ export function holdsIllusion(entity: Pick<DungeonEntity, 'stats'>): boolean {
     return held.some(name => !!name && isIllusion(name));
 }
 
+/** One of `names`, evenly, on the body's own stream under `salt`. Undefined when there are none. */
+function drawGuise(
+    names: readonly string[],
+    salt: number,
+    floorSeed: number | undefined,
+    enemyId: string,
+): IllusionGuise | undefined {
+    if (names.length === 0) return undefined;
+    const rng = mulberry32(mixSeed(mixSeed(floorSeed ?? 0, salt), hashString(enemyId)));
+    const name = names[Math.min(names.length - 1, Math.floor(rng() * names.length))];
+    return { species: name, name };
+}
+
 /**
  * The guise a wild `species` wears on this floor: a species of the floor's
  * spawn table (`pool`, its entries' names) that holds no Illusion itself,
  * picked evenly on the body's own stream (`floorSeed`, `enemyId`). Undefined
  * for a species without Illusion, and for a table with nothing else in it.
+ *
+ * With `anySpecies` (the Hallucination omen, doc 95 §3), a body Illusion
+ * gives no guise wears one too: any species of the table, its own included,
+ * on a stream of its own. A Kecleon shopkeeper's id never does: nobody may
+ * strike him by mistake.
+ *
  * Draws nothing from the gameplay stream.
  */
 export function wildIllusionGuise(
@@ -60,13 +93,32 @@ export function wildIllusionGuise(
     pool: readonly { readonly name: string }[],
     floorSeed: number | undefined,
     enemyId: string,
+    anySpecies = false,
 ): IllusionGuise | undefined {
-    if (!speciesHoldsIllusion(species)) return undefined;
-    const names = [...new Set(pool.map(entry => entry.name))].filter(name => !speciesHoldsIllusion(name));
-    if (names.length === 0) return undefined;
-    const rng = mulberry32(mixSeed(mixSeed(floorSeed ?? 0, ILLUSION_SALT), hashString(enemyId)));
-    const name = names[Math.min(names.length - 1, Math.floor(rng() * names.length))];
-    return { species: name, name };
+    const names = [...new Set(pool.map(entry => entry.name))];
+    if (speciesHoldsIllusion(species)) {
+        const own = drawGuise(names.filter(name => !speciesHoldsIllusion(name)), ILLUSION_SALT, floorSeed, enemyId);
+        if (own) return own;
+    }
+    if (!anySpecies || isKecleonShopEnemy(enemyId)) return undefined;
+    return drawGuise(names, HALLUCINATION_SALT, floorSeed, enemyId);
+}
+
+/**
+ * The guise an impostor outlaw wears (#7152): a species of the floor's spawn
+ * table other than its own, picked evenly on the body's own stream
+ * (`floorSeed`, `enemyId`), so every client of a party picks the same one.
+ * Undefined when the table holds no other species: the job is then an
+ * ordinary outlaw's. Draws nothing from the gameplay stream.
+ */
+export function impostorGuise(
+    species: string,
+    pool: readonly { readonly name: string }[],
+    floorSeed: number | undefined,
+    enemyId: string,
+): IllusionGuise | undefined {
+    const names = [...new Set(pool.map(entry => entry.name))].filter(name => name !== species);
+    return drawGuise(names, IMPOSTOR_SALT, floorSeed, enemyId);
 }
 
 /**

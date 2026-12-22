@@ -16,9 +16,17 @@ import { entityName } from '../../lib/turn-system/log-ref';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGamepadButton,
+    LibGamepadService,
+    LibRovingToolbarDirective,
+    LibRovingToolbarItemDirective,
+} from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
+import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
@@ -152,6 +160,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         HudDividerComponent,
         HudIconComponent,
         LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -186,13 +196,27 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                      the teammates', each section under a gem divider. The
                      tab on its right edge collapses it to a column of faces
                      and bars, like a sidenav (P too; remembered per device,
-                     DungeonHudPrefs.partyCards). -->
-                <div class="side-wrap" data-hud-group="party" data-hud-obstacle>
+                     DungeonHudPrefs.partyCards).
+                     ONE stop for the whole panel (doc 86 §2.1, §6 row 1): a
+                     vertical roving toolbar over every control in it, from
+                     Status and Co-op through the leader's card, each
+                     teammate's card and mute toggle, to the collapse tab
+                     (each marked libRovingToolbarItem where it is drawn).
+                     Up and Down step, Home and End go to the ends, and the
+                     arrows wrap round it, as round the move cards and the
+                     quick strip (doc 86 §3). The section keeps no name of
+                     its own: the toolbar says it. -->
+                <div
+                    class="side-wrap"
+                    data-hud-group="party"
+                    data-hud-obstacle
+                    libRovingToolbar
+                    orientation="vertical"
+                    [attr.aria-label]="t('dungeon.hud.side.aria')">
                     <section
                         id="dhud-side-panel"
                         class="side-panel"
-                        [class.compact]="sideCompact()"
-                        [attr.aria-label]="t('dungeon.hud.side.aria')">
+                        [class.compact]="sideCompact()">
                         <app-party-sidebar part="rail" />
                         <app-hud-divider />
                         <app-dungeon-status-panel [compact]="sideCompact()" (openMember)="onMemberRow($event)" />
@@ -206,6 +230,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         libGameBtn
                         variant="ghost"
                         class="side-collapse"
+                        libRovingToolbarItem
                         aria-controls="dhud-side-panel"
                         [attr.aria-expanded]="!sideCompact()"
                         [attr.aria-label]="t(sideCompact() ? 'dungeon.hud.side.expand' : 'dungeon.hud.side.collapse')"
@@ -686,6 +711,7 @@ export class DungeonHudOverlayComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly session = inject(PartySessionService);
     private readonly trans = inject(TranslationService);
+    private readonly clock = inject(GAME_CLOCK);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     protected readonly announcer = inject(HudAnnouncerService);
@@ -693,10 +719,13 @@ export class DungeonHudOverlayComponent {
     protected readonly groundMenu = viewChild(DungeonGroundMenuComponent);
     private readonly moveCards = viewChild(DungeonMoveCardsComponent);
     private readonly quickItems = viewChild(DungeonQuickItemsComponent);
+    private readonly minimap = viewChild(DungeonMinimapComponent);
 
     protected readonly minimapSize = computed(() => this.ui.dungeonHudPrefs(this.layout.phone()).minimap);
-    /** What the minimap draws this dungeon's water, lava or chasm as: the scene's own rule. */
-    protected readonly secondaryTerrain = computed(() => secondaryTerrainFor(this.run.dungeon()?.themeTags));
+    /** What the minimap draws this floor's water, lava or chasm as: the scene's own rule, from the floor's tileset. */
+    protected readonly secondaryTerrain = computed(() =>
+        secondaryTerrainFor(this.run.floorTileset(this.store.floorNumber())),
+    );
 
     /** The party panel is collapsed to its column of faces (P, or its tab). */
     protected readonly sideCompact = computed(
@@ -1035,6 +1064,9 @@ export class DungeonHudOverlayComponent {
         }
         this.focusGroup = 'map';
         target.focus();
+        // The walk key is the opt-in itself (doc 86 §2.3): it lands with the
+        // cursor up, where F6, R3 and Tab land on the map without it.
+        this.minimap()?.optIn();
     }
 
     /**
@@ -1388,10 +1420,12 @@ export class DungeonHudOverlayComponent {
             }
             const event = new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true });
             active.dispatchEvent(event);
-            // Nothing answered the arrow (the party panel is buttons, not a
-            // roving widget): step to the next or previous control of the
-            // group, as Tab would. Without it the pad reached the panel's
-            // first button only (integration pass 2026-11-06).
+            // Nothing answered the arrow (the chat panel's head and footer
+            // are buttons, not a roving widget; the party panel was too
+            // until doc 86 §6 row 1 made it one): step to the next or
+            // previous control of the group, as Tab would. Without it the
+            // pad reached a group's first button only (integration pass
+            // 2026-11-06).
             if (event.defaultPrevented || this.document.activeElement !== active) return;
             stepInHudGroup(active, forward ? 1 : -1)?.focus();
             return;
@@ -1400,7 +1434,12 @@ export class DungeonHudOverlayComponent {
             if (active && this.inAnyGroup(active)) active.click();
             return;
         }
-        if (action === HUD_FOCUS_PAD.BACK) this.leaveFocusMode(true);
+        if (action === HUD_FOCUS_PAD.BACK) {
+            // B out of the map's cursor first, back to the map (doc 86 §2.3),
+            // as Escape does on the map itself.
+            if (active?.closest('[data-hud-group="map"]') && this.minimap()?.optOut()) return;
+            this.leaveFocusMode(true);
+        }
     }
 
     // ─── the HUD announcer (doc 69 §6.1) ───
@@ -1502,7 +1541,7 @@ export class DungeonHudOverlayComponent {
                     const tone = toneOf(line);
                     if (!logLineSpoken(line, tone, setting)) continue;
                     this.announcer.announce(
-                        translateLine(line, (key, params) => this.t(key, params)),
+                        translateLine(line, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay())),
                         { urgent: tone === 'danger' },
                     );
                 }

@@ -5,6 +5,7 @@ import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PLAYER_REPORT_REASONS,
+    type Friend,
     type GuildSummary,
     type MyGuildResponse,
     type PlayerProfileStats,
@@ -16,6 +17,7 @@ import { PlayerAliasService } from '../../../../core/services/alias/player-alias
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
+import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -50,6 +52,7 @@ import {
     REPORT_REASON_OPTIONS,
     ownLookSlots,
     playerCardFigureScale,
+    playerCardFriendId,
     playerCardGuild,
     playerCardLevel,
     playerCardOrigin,
@@ -76,7 +79,7 @@ const target = (extra: Partial<PlayerCardTarget> = {}, presence: Partial<PlayerC
     figure: null,
     ...extra,
     presence: {
-        name: 'Brave Charizard #4821', species: 'Charizard', shiny: false, accessories: [],
+        name: 'Brave Charizard #4821', species: 'Charizard', shiny: false, accessories: [], fit: {},
         badge: '', rankTier: 3, level: 24, helper: false, ...presence,
     },
 });
@@ -102,6 +105,9 @@ interface Setup {
     mine?: { badges?: string[]; helper?: boolean };
     /** My player Guild, as the Guild Roll reads it (`GET /pmd/guilds/mine`); none by default. */
     guild?: GuildSummary;
+    /** My friends list, and who on it a direct message would reach. */
+    friends?: readonly Friend[];
+    online?: readonly number[];
     /** Names on the chat mute list from the start. */
     muted?: readonly string[];
 }
@@ -139,6 +145,14 @@ async function setup(options: Setup = {}) {
             else next.add(name);
             return next;
         }));
+    const mute = vi.fn((name: string) => muted.update(set => new Set(set).add(name)));
+    const online = signal<readonly number[]>(options.online ?? []);
+    const openFriendChat = vi.fn((_userId: number) => true);
+    const confirm = vi.fn(async (_data: ConfirmData) => true);
+    const accountVersion = signal(1);
+    const success: FriendsActionResult = { code: 'success', key: 'story.friends.outcome.success' };
+    const block = vi.fn(async (_userId: number): Promise<FriendsActionResult> => success);
+    const blockWorldPeer = vi.fn(async (_token: string): Promise<FriendsActionResult> => success);
     const inviteOutcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     const setInvite = (peer: string, outcome: PartyInviteOutcome) => inviteOutcomes.update(map => new Map(map).set(peer, outcome));
     const invite = vi.fn(async (peer: string) => setInvite(peer, 'pending'));
@@ -183,7 +197,7 @@ async function setup(options: Setup = {}) {
                     getCurrentLang: () => 'en',
                 },
             },
-            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput, confirm } },
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
             { provide: OwnLookService, useValue: { owned: ownedRead, wear } },
@@ -198,18 +212,23 @@ async function setup(options: Setup = {}) {
             },
             { provide: PlayerReportService, useValue: { report, isReported: (peer: string) => reportedPeers().has(peer) } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
-            { provide: ChatService, useValue: { isMuted: (name: string) => muted().has(name), toggleMute } },
+            { provide: ChatService, useValue: {
+                isMuted: (name: string) => muted().has(name), toggleMute, mute,
+                canMessage: (id: number) => online().includes(id), openFriendChat,
+            } },
             { provide: PartyInviteService, useValue: { outcomes: inviteOutcomes.asReadonly(), invite } },
             { provide: CrashReportService, useValue: { reportRejection } },
             { provide: LiveAnnouncer, useValue: { announce } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
-            { provide: PmdAuthService, useValue: { isSignedIn: signal(true), user: signal({ id: 1 }) } },
+            { provide: PmdAuthService, useValue: {
+                isSignedIn: signal(true), user: signal({ id: 1 }), get accountVersion() { return accountVersion(); },
+            } },
             {
                 provide: FriendsService,
                 useValue: {
-                    friends: signal(null), incoming: signal(null), outgoing: signal(null), unknown: signal(true),
+                    friends: signal(options.friends ?? null), incoming: signal(null), outgoing: signal(null), unknown: signal(true),
                     busy: signal([]), isWorldBusy: () => false, isRequestBusy: () => false,
-                    sendToWorldPeer, accept: vi.fn(), decline: vi.fn(), send: vi.fn(),
+                    block, blockWorldPeer, sendToWorldPeer, accept: vi.fn(), decline: vi.fn(), send: vi.fn(),
                 },
             },
         ],
@@ -264,7 +283,8 @@ async function setup(options: Setup = {}) {
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
         editLook, radios, radio,
         report, reportOutcomes, reportedPeers, reportToggle, reasons, sendReport, notice,
-        muted, toggleMute, invite, inviteOutcomes, setInvite, announce, inviteButton, muteButton,
+        muted, toggleMute, mute, invite, inviteOutcomes, setInvite, announce, inviteButton, muteButton,
+        openFriendChat, confirm, accountVersion, block, blockWorldPeer,
     };
 }
 
@@ -535,7 +555,7 @@ describe('PlayerCardComponent', () => {
             expect(root.querySelector('app-friend-action')).not.toBeNull();
             expect(h.buttons()).toEqual([
                 'story.friends.action.add', 'story.zosma.invite.button', 'story.zosma.roster.mute',
-                'story.player-card.report.open', 'story.player-card.close',
+                'story.friends.block.label', 'story.player-card.report.open', 'story.player-card.close',
             ]);
             // Each record is a tile with its icon, decorative beside the words.
             expect([...root.querySelectorAll('.stat dt lib-icon')].map(icon => icon.getAttribute('aria-hidden'))).toEqual([
@@ -555,10 +575,10 @@ describe('PlayerCardComponent', () => {
         });
 
         it.each<[WorldPlayerRelation, number | null, string[], string | null]>([
-            ['none', null, ['story.friends.action.add', ...WORLD, 'story.player-card.report.open', 'story.player-card.close'], null],
-            ['friend', null, [...WORLD, 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.friends'],
-            ['outgoing', 9, [...WORLD, 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.sent'],
-            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', ...WORLD, 'story.player-card.report.open', 'story.player-card.close'], null],
+            ['none', null, ['story.friends.action.add', ...WORLD, 'story.friends.block.label', 'story.player-card.report.open', 'story.player-card.close'], null],
+            ['friend', null, [...WORLD, 'story.friends.block.label', 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.friends'],
+            ['outgoing', 9, [...WORLD, 'story.friends.block.label', 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.sent'],
+            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', ...WORLD, 'story.friends.block.label', 'story.player-card.report.open', 'story.player-card.close'], null],
             // Your own account met in a world: nothing to befriend, invite, mute or report.
             ['self', null, ['story.player-card.close'], null],
         ])('relation %s: offers what that relation allows', async (relation, requestId, expected, status) => {
@@ -850,7 +870,7 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             h.radio(OWNED_HAT.id, 'hat')!.click();
             await h.settle();
-            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id]);
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], {});
             expect(figureSrc(h)).toBe(`data:image/png;base64,${OWNED_HAT.id}`);
             expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
             expect(h.wear).toHaveBeenCalledWith('leader-1', [OWNED_HAT.id]);
@@ -873,6 +893,28 @@ describe('PlayerCardComponent', () => {
             expect(h.card.target()!.presence.accessories).toEqual([]);
             expect(figureSrc(h)).toBe('data:image/png;base64,bare');
             expect(h.popover()!.querySelector('[role="status"]')!.textContent).toContain('story.player-card.look.save-error');
+        });
+
+        it('a hat swapped for another keeps the saved nudge, and a failed save puts the nudge back with the look (parent #7316)', async () => {
+            const hat = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' as const } };
+            const h = await setup({ owned: [OWNED_HAT.id] });
+            const draw = figures();
+            await h.open(own({ accessories: [FREE_HAT.id], fit: hat }), 'key', draw);
+            expect(draw).toHaveBeenLastCalledWith([FREE_HAT.id], hat);
+            h.editLook()!.click();
+            await h.settle();
+            h.radio(OWNED_HAT.id, 'hat')!.click();
+            await h.settle();
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], hat);
+            expect(h.card.target()!.presence.fit).toEqual(hat);
+            // "No hat" drops the nudge; the save fails, so the hat comes back nudged.
+            h.wearResults.push(false);
+            h.radio('', 'hat')!.click();
+            await h.settle();
+            expect(draw).toHaveBeenCalledWith([], {});
+            expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
+            expect(h.card.target()!.presence.fit).toEqual(hat);
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], hat);
         });
 
         it('a wardrobe that cannot be read leaves Edit look shut, and says so', async () => {
@@ -1092,6 +1134,135 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             expect(h.inviteButton()).not.toBeNull();
             expect(h.muteButton()).not.toBeNull();
+        });
+    });
+
+    describe('Message and Block (doc 84 §4.2, §4.3)', () => {
+        const friendRow = (userId: number, extra: Partial<Friend> = {}): Friend => ({
+            userId, teamName: 'Team Blaze', alias: 'Brave Charizard #4821', aliasAvatar: 'Charizard',
+            leaderSpecies: 'Charizard', rankTier: 3, since: '2026-12-01', ...extra,
+        });
+        const NAME = 'Brave Charizard #4821';
+        const messageButton = () => document.querySelector<HTMLButtonElement>('.player-card button.message');
+        const blockButton = () => document.querySelector<HTMLButtonElement>('.player-card button.block');
+
+        it('an online friend gets Message, which closes the card and opens the chat on them', async () => {
+            const ui = await setup({ profile: profile({ relation: 'friend' }), friends: [friendRow(5, { alias: 'Calm Bea #0043' }), friendRow(42)], online: [42] });
+            await ui.open();
+            expect(messageButton()?.getAttribute('aria-label')).toBe(`story.friends.message.name ${NAME}`);
+            ui.openFriendChat.mockImplementation(() => {
+                expect(ui.card.isOpen(), 'the card is gone first').toBe(false);
+                return true;
+            });
+            messageButton()!.click();
+            await ui.settle();
+            expect(ui.openFriendChat).toHaveBeenCalledExactlyOnceWith(42);
+        });
+
+        it.each([
+            ['offline', { profile: profile({ relation: 'friend' }), friends: [friendRow(42)] }],
+            ['a stranger', { profile: profile(), friends: [friendRow(42)], online: [42] }],
+            ['two friends of one name', { profile: profile({ relation: 'friend' }), friends: [friendRow(42), friendRow(43)], online: [42, 43] }],
+        ] as const)('no Message: %s', async (_why, options) => {
+            const ui = await setup(options);
+            await ui.open();
+            expect(messageButton()).toBeNull();
+            expect(blockButton()).not.toBeNull();
+        });
+
+        it('Block needs the server\'s card: never for a guest, or on your own', async () => {
+            const ui = await setup();
+            await ui.open();
+            expect(blockButton()).toBeNull();
+            ui.load.mockResolvedValue(profile({ relation: 'self' }));
+            await ui.open(target({ peerId: 'w-me', worldPeerId: 'w-me' }));
+            expect(blockButton()).toBeNull();
+        });
+
+        it('a stranger: asks, blocks by card token, mutes them, says so and closes', async () => {
+            const ui = await setup({ profile: profile() });
+            await ui.open();
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.confirm).toHaveBeenCalledExactlyOnceWith({
+                title: `story.friends.block.title ${NAME}`,
+                body: `story.friends.block.body-stranger ${NAME}`,
+                confirmLabel: 'story.friends.block.confirm',
+                cancelLabel: 'story.friends.block.cancel',
+                defaultTo: 'cancel',
+            });
+            expect(ui.blockWorldPeer).toHaveBeenCalledExactlyOnceWith('card.tok.en');
+            expect(ui.block).not.toHaveBeenCalled();
+            expect(ui.mute).toHaveBeenCalledExactlyOnceWith(NAME);
+            expect(ui.forget).toHaveBeenCalledWith('w-stranger');
+            expect(ui.announce).toHaveBeenCalledWith(`story.friends.block.done ${NAME}`, 'polite');
+            expect(ui.card.isOpen()).toBe(false);
+        });
+
+        it('a card left open blocks with a token that is still live', async () => {
+            const ui = await setup({ profile: profile() });
+            await ui.open();
+            ui.load.mockResolvedValue(profile({ token: 'new.tok.en' }));
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.blockWorldPeer).toHaveBeenCalledExactlyOnceWith('new.tok.en');
+        });
+
+        it('a friend: the question says the friendship ends, and it goes by account id', async () => {
+            const ui = await setup({ profile: profile({ relation: 'friend' }), friends: [friendRow(42)] });
+            await ui.open();
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.confirm.mock.calls[0][0].body).toBe(`story.friends.block.body ${NAME}`);
+            expect(ui.block).toHaveBeenCalledExactlyOnceWith(42);
+            expect(ui.blockWorldPeer).not.toHaveBeenCalled();
+        });
+
+        it('a party-mate is muted by their pseudonym, the name a stranger has in the world', async () => {
+            const ui = await setup({ profile: profile() });
+            await ui.open(target({ peerId: 'p-mate', partyMate: true }, { name: 'Team Blaze' }));
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.mute).toHaveBeenCalledExactlyOnceWith(NAME);
+        });
+
+        it('Cancel, or an account that changed under the question, blocks nobody', async () => {
+            const ui = await setup({ profile: profile() });
+            await ui.open();
+            ui.confirm.mockResolvedValueOnce(false);
+            blockButton()!.click();
+            await ui.settle();
+            ui.confirm.mockImplementationOnce(async () => { ui.accountVersion.set(2); return true; });
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.confirm).toHaveBeenCalledTimes(2);
+            expect(ui.blockWorldPeer).not.toHaveBeenCalled();
+            expect(ui.mute).not.toHaveBeenCalled();
+            expect(blockButton()?.hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it('a refusal is said on the card, or on the page once the card is gone, and mutes nobody', async () => {
+            const ui = await setup({ profile: profile() });
+            const refused: FriendsActionResult = { code: 'block-limit', key: 'story.friends.outcome.block-limit' };
+            await ui.open();
+            ui.blockWorldPeer.mockResolvedValue(refused);
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.notice()).toBe('story.friends.outcome.block-limit');
+            expect(ui.card.isOpen()).toBe(true);
+            ui.confirm.mockImplementationOnce(async () => { ui.card.close(); return true; });
+            blockButton()!.click();
+            await ui.settle();
+            expect(ui.announce).toHaveBeenCalledExactlyOnceWith('story.friends.outcome.block-limit', 'polite');
+            expect(ui.mute).not.toHaveBeenCalled();
+        });
+
+        it('the model: exactly one friend of that name and portrait, and only on a friend\'s card', () => {
+            const friendCard = profile({ relation: 'friend' });
+            expect(playerCardFriendId(friendCard, [friendRow(42), friendRow(43, { aliasAvatar: 'Mew' })])).toBe(42);
+            expect(playerCardFriendId(friendCard, [friendRow(42), friendRow(43)])).toBeNull();
+            expect(playerCardFriendId(friendCard, null)).toBeNull();
+            expect(playerCardFriendId(profile(), [friendRow(42)])).toBeNull();
         });
     });
 

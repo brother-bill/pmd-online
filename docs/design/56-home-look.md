@@ -426,3 +426,24 @@ stage seen from the front, and nothing turns continuously.
 - **The owner's to confirm (defaults built):** the stage pitch (1.0 rad),
   and whether walk mode keeps zoom (yes, clamped). The looks and Plan were
   answered on 2026-10-27: no.
+
+## Open items
+
+- #1583 done: the projection audit and its fixes, 31 front-on redraws, the
+  home styles, the starter-themed tent and the 3D view with editing (status
+  note at the top). The art and decisions below are what it left.
+- none (proposed as a fleet ticket by job 10667) Redraw `kotatsu` front-on
+  (§1.3, "Still open after the redraw": two attempts came out too shallow
+  or too narrow).
+- none (proposed as a fleet ticket by job 10667) A code rule for rotation
+  for the thirteen (e)-only rows (`tent`, `carpet_gust`, `tree_town`,
+  `sign_crossroads`, `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`,
+  `bench`, `flowerbed`, `trophy_shelf`, `aquarium`), which draw one art box at
+  every rotation (§1.3).
+- none (needs the owner's decision first: a footprint never grows without
+  one, §1.2) The three statues under (a): a wider footprint or a narrower
+  drawing (§1.3).
+- none (owned by doc 31 §7's art ledger) The dome and tree-hut style sheets;
+  their rooms draw a still dungeon tile until the art is uploaded (§2).
+- none (the owner's to confirm; defaults are built) The stage camera's pitch
+  (1.0 rad) and whether walk mode keeps zoom (§4, end).

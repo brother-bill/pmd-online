@@ -1,7 +1,5 @@
 # Marowak spectator betting
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: **written by an automated job as a proposal**, not by the owner — PR #147, 2026-09-17, opened by the job runner for automated job #734 / ticket #359. The betting and settlement plumbing shipped in the same PR; the doc's own 'important limitation' is that the lobby had no arena-entry consumer_
 
 The party dialog's spar lobby has one pre-match pool for a **single-game 1v1**.
@@ -73,3 +71,10 @@ all participants and pass its ruleset, seats **and bettingPoolId** into
 `FloorSyncService.startFloor(floor, payload)`. Until that launcher exists, a
 pool can open and lock but will refund on cancellation/disconnect/timeout.
 Service tests exercise the genuine host-reducer result boundary directly.
+(Closed by #159, 2026-09-17: `SparArenaEntryService` consumes the pending
+`dojoStart` on every participant, and `DungeonScene` passes the run's sparring
+payload, `bettingPoolId` included, into `FloorSyncService.startFloor`.)
+
+## Open items
+
+- none (nothing left undone: the pool and its settlement shipped in #147, and the arena entry the doc waited on shipped in #159; the trust limits above are accepted by design, not unbuilt work)

@@ -24,6 +24,7 @@ import { provideAudioSettings } from './core/services/audio-settings/audio-setti
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideFocusZoomReset } from './shared/providers/focus-zoom-reset.provider';
+import { provideViewportScrollPin } from './shared/providers/viewport-scroll-pin.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
@@ -34,6 +35,8 @@ import { provideInputGlyphDevice } from './core/services/input/input-glyph-devic
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
+import { provideFigureSnapshot } from './shell/phaser-game/figure-snapshot.provider';
+import { providePageLanguage } from './core/services/i18n/page-language';
 import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
@@ -48,7 +51,7 @@ import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialo
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
-import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
@@ -62,6 +65,7 @@ import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/sc
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
+import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
@@ -150,6 +154,8 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         provideFocusZoomReset(),
+        // The page back at scroll 0 when iOS leaves it scrolled after the keyboard closes.
+        provideViewportScrollPin(),
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
@@ -188,7 +194,7 @@ export const appConfig: ApplicationConfig = {
         provideFriendsDialog(),
         provideShopDialog(),
         provideBulletinBoardDialog(),
-        provideAudioSettingsDialog(),
+        provideSettingsDialog(),
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
@@ -203,6 +209,8 @@ export const appConfig: ApplicationConfig = {
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
+        // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).
+        providePageLanguage(),
         // Arrivals from outside the game get a moveset the dungeon allows (`ARRIVAL_MOVES`).
         provideArrivalMoves(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
@@ -212,6 +220,8 @@ export const appConfig: ApplicationConfig = {
         provideRunRest(),
         // The Egg a run walks in its bag (`CARRIED_EGG`, doc 91 §2.2).
         provideCarriedEgg(),
+        // A cast into a floor's water: the player's rod, the roll and the catch's save (`DUNGEON_FISHING`, doc 27 §2.3).
+        provideDungeonFishing(),
         // The save's played beats (`PLAYED_BEATS`): a story descent's dark band, a story emote.
         providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
@@ -232,6 +242,8 @@ export const appConfig: ApplicationConfig = {
         provideRhythmParty(),
         // Every scene a handoff can name, by key (`SceneCatalog`).
         provideGameScenes(),
+        // A dialog's picture of a Pokémon in what it wears, drawn by the running game (`FIGURE_SNAPSHOT`).
+        provideFigureSnapshot(),
         // The developer gate loads the test API through this; the import is the shell's.
         provideTestApiLoader(),
         // Fired, not awaited: the promise is deliberately NOT returned, so

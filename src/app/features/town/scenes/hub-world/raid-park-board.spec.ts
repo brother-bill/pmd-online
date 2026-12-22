@@ -150,6 +150,7 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             raidSchedule: { resolve: async () => WEEK },
             run: { startRaidRun: vi.fn(() => true), setResume: vi.fn(), rerollFloorContents: vi.fn(), contentsSalt: () => null },
+            settleFloorBoosts: vi.fn(async () => undefined),
             db: { clearRunState: async (id: string) => { cleared.push(id); } },
             save: {
                 bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
@@ -240,6 +241,7 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
             },
         });
         (hub['save'] as unknown as Record<string, unknown>)['ensureCampLedger'] = async () => {};
+        (hub['save'] as unknown as Record<string, unknown>)['pruneFreedPokemonRecords'] = async () => 0;
         const enter = () => (HubWorldScene.prototype['performHubEntryFlow'] as (this: unknown) => Promise<void>).call(hub);
         return { order, enter };
     }

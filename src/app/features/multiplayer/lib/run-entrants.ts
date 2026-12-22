@@ -7,8 +7,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
  * A member standing anywhere in town but the square is asked Follow / Stay
  * when the party sets off, so "the party" and "the run" are two different
  * sets, and the dungeon's shared numbers are about the run: the boss's HP
- * scales with the bodies it faces, the raid legendary goes to someone who
- * cleared the raid, and a spawn rank is a tile somebody will stand on.
+ * scales with the bodies it faces, and a spawn rank is a tile somebody will
+ * stand on.
  *
  * The set every client agrees on is PRESENCE IN A DUNGEON, on any floor —
  * the reading the boss cutscene barrier already takes for its participants.
@@ -69,6 +69,20 @@ export function spawnRankIds(
 ): string[] {
     if (!openingFloor) return runEntrants(selfId, peers);
     return [selfId, ...peers.map(peer => peer.peerId)].sort();
+}
+
+/**
+ * The crowd a boss faces beyond the leader, the `extraMembers` of
+ * `bossHpMultiplier`: the allies fielded on this screen plus the run's other
+ * entrants. It is one count for both kinds of body, so a solo leader with
+ * two partners (`MAX_PARTY_SLOT`, owner 2026-12-19) meets the same wall as a
+ * party of three players, each bringing only their leader (doc 10 §1).
+ * `peers` is null off a party session. Never a member who stayed in town,
+ * and never `peersOnFloor`, which is racy at staggered arrivals and would
+ * give each client a different boss max HP (`run-entrants.ts`' header).
+ */
+export function bossCrowd(fieldedAllies: number, peers: readonly EntrantPresence[] | null): number {
+    return fieldedAllies + (peers ? entrantPeers(peers).length : 0);
 }
 
 /**

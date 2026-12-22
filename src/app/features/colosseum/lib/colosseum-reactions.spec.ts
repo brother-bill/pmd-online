@@ -21,12 +21,25 @@ const matchup = (red: ColosseumFighterSpec[], blue: ColosseumFighterSpec[]): Col
 /** Powder Snow reaches every foe in the pit: one strike, three targets, in the resolver's order. */
 const SNOW = { type: 'attack' as const, moveName: 'Powder Snow', direction: 'right' as const };
 const SNORUNT = f('Snorunt', 20, ['Powder Snow']);
+/**
+ * Earthquake is a PHYSICAL move that reaches everyone in the pit but its user:
+ * with one Snorunt on red, the same three targets Powder Snow reaches. Static
+ * answers a physical hit only (owner 2026-12-21, #7240), so its test strikes
+ * with this rather than the special Powder Snow, which can no longer set it off.
+ */
+const QUAKE = { type: 'attack' as const, moveName: 'Earthquake', direction: 'right' as const };
+const QUAKER = f('Snorunt', 20, ['Earthquake']);
 
-/** Turn 1 with r0's Powder Snow ordered: the strike, its reactions, and the attacker. */
-function snowTurn(blue: ColosseumFighterSpec[], seed: number, arrange?: (sim: ColosseumSim) => void) {
-    const sim = new ColosseumSim(matchup([SNORUNT], blue), { seed, record: true });
+/** Turn 1 with r0's Powder Snow (or `order`) ordered: the strike, its reactions, and the attacker. */
+function snowTurn(
+    blue: ColosseumFighterSpec[],
+    seed: number,
+    arrange?: (sim: ColosseumSim) => void,
+    attack: { red: ColosseumFighterSpec; order: typeof SNOW | typeof QUAKE } = { red: SNORUNT, order: SNOW },
+) {
+    const sim = new ColosseumSim(matchup([attack.red], blue), { seed, record: true });
     arrange?.(sim);
-    sim.order('r0', SNOW);
+    sim.order('r0', attack.order);
     const events = sim.step();
     const at = events.findIndex(e => e.k === 'strike' && e.id === 'r0');
     const strike = events[at] as Extract<ColosseumEvent, { k: 'strike' }> | undefined;
@@ -42,7 +55,7 @@ describe('the sim\'s attacker reactions, per hit', () => {
     it('records Static\'s paralysis at the hit that laid it, naming the ability', () => {
         let found = 0;
         for (let seed = 1; seed <= 12 && found === 0; seed++) {
-            const { strike, at, reactions } = snowTurn(times(3, f('Pikachu', 20, ['Thunder Shock'])), seed);
+            const { strike, at, reactions } = snowTurn(times(3, f('Pikachu', 20, ['Thunder Shock'])), seed, undefined, { red: QUAKER, order: QUAKE });
             if (!strike) continue;
             expect(strike.hits.length).toBe(3);
             const back = reactions.get(at);

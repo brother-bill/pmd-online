@@ -17,6 +17,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 import {
     checkedEntry,
     queuedReceipt,
@@ -158,8 +159,7 @@ export class RescueThanksService {
         const [bag, storage, profile] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getProfile()]);
         if (!active()) return 'skipped';
         const options = giftableItems(bag, storage).flatMap(row => {
-            const def = getItemDef(row.itemId);
-            return def ? [{ itemId: row.itemId, name: def.name, count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
+            return getItemDef(row.itemId) ? [{ itemId: row.itemId, name: this.itemName(row.itemId), count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
         });
         const ref = this.dialogs.open<RescueRewardDialogComponent, RescueRewardData, RescueRewardResult>(
             RescueRewardDialogComponent,
@@ -169,7 +169,7 @@ export class RescueThanksService {
                     options,
                     money: profile.money,
                     bank: profile.bankMoney ?? 0,
-                    offered: offeredItem ? (getItemDef(offeredItem)?.name ?? offeredItem) : null,
+                    offered: offeredItem ? this.itemName(offeredItem) : null,
                     pokeCap: RESCUE_THANKS_POKE_CAP,
                     send: gift => this.send(jobId, gift),
                 },
@@ -560,10 +560,15 @@ export class RescueThanksService {
     private giftLabel(gift: RescueThanksGift): string {
         return gift.kind === 'poke'
             ? this.text('story.rescue.thanks.poke', { amount: String(gift.amount) })
-            : (getItemDef(gift.itemId)?.name ?? gift.itemId);
+            : this.itemName(gift.itemId);
     }
 
-    private text(key: string, params: Record<string, string>): string {
+    /** An item's name in the player's language: for the screen only, a gift travels as its id. */
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.text(key, params));
+    }
+
+    private text(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

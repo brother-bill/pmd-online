@@ -18,12 +18,22 @@ export interface ItemShelfDetail {
     readonly sub: string;
     /** What the item does. Said here and nowhere else in the dialog. */
     readonly description: string;
+    /** `'en'` for a registry description (`describeItem`), which is English on every page (WCAG 3.1.2). */
+    readonly descriptionLang?: 'en';
+    /** A sentence in the page's own language that ends the description. Absent draws nothing. */
+    readonly descriptionEnd?: string;
     /**
      * What KIND of thing it is ("Emote", "Furniture", "Cosmetic"), drawn
      * above the name: a shelf that mixes kinds (the Wares counter) says
      * which one the cursor is on. Absent draws nothing.
      */
     readonly kind?: string;
+    /**
+     * One more line under the description, for a fact about the player
+     * rather than the item (a TM: which of your Pokémon can learn it).
+     * Absent draws nothing.
+     */
+    readonly note?: string;
 }
 
 /**
@@ -124,7 +134,10 @@ export interface ItemShelfDetail {
                 @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 }
-                <p class="panel-desc">{{ row.description }}</p>
+                <p class="panel-desc">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
+                @if (row.note) {
+                <p class="panel-note">{{ row.note }}</p>
+                }
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
                 </div>
@@ -255,7 +268,8 @@ export interface ItemShelfDetail {
                 order: 1;
             }
 
-            .panel.compact .panel-desc {
+            .panel.compact .panel-desc,
+            .panel.compact .panel-note {
                 flex: 1 0 100%;
                 order: 3;
             }
@@ -348,6 +362,15 @@ export interface ItemShelfDetail {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
+            }
+
+            /* A fact about the player, not the item: the good-news color,
+               which the words carry on their own as well. */
+            .panel-note {
+                margin: var(--ui-space-2) 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-ok);
             }
 
             /* At the pane's foot when there is room for it. */

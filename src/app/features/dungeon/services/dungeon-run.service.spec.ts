@@ -23,6 +23,8 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
+import { parkedRunResume } from './parked-resume';
+import type { PmdRunState } from '../../../core/services/database/database.service';
 
 describe('DungeonRunService', () => {
     let service: DungeonRunService;
@@ -73,7 +75,7 @@ describe('DungeonRunService', () => {
         }
     });
 
-    it("pays the run's dungeon's EXP share, and the main quest's in the tutorial and the Pit (owner 2026-12-09)", () => {
+    it("pays the run's dungeon's EXP share, the main quest's in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
         expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
         for (const index of [1, 5, 7, 12]) {
             const def = getDungeonByIndex(index)!;
@@ -84,8 +86,13 @@ describe('DungeonRunService', () => {
         expect(service.expLadderScale()).toBe(1);
         service.startTutorialRun(42);
         expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        expect(service.expCatchUp()).toBeUndefined();
         service.startPitRun(7);
-        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        expect(service.expLadderScale()).toBe(BALANCE.pitExp.scale);
+        expect(service.expLadderScale()).toBeGreaterThanOrEqual(2 * BALANCE.eosExpLadderScale);
+        expect(service.expCatchUp()).toBe(BALANCE.pitExp.catchUp);
+        service.startRun(getDungeonByIndex(12)!);
+        expect(service.expCatchUp()).toBeUndefined();
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {
@@ -213,6 +220,110 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
         follower.setContentsSalt(salt);
         for (const floor of [1, 3, 7]) expect(follower.floorContentsSeed(floor)).toBe(service.floorContentsSeed(floor));
         expect(follower.contentsRunSeed()).toBe(service.contentsRunSeed());
+    });
+
+    describe('a resume keeps the coats (owner 2026-12-19, epic #85)', () => {
+        const parkedRow = (overrides: Partial<PmdRunState> = {}): PmdRunState => ({
+            id: 'tiny-woods',
+            dungeonId: 'tiny-woods',
+            runSeed: 4242,
+            floorNumber: 3,
+            belly: 80,
+            inventory: [],
+            status: 'active',
+            updatedAt: '2026-12-19T00:00:00.000Z',
+            ...overrides,
+        });
+
+        it('a fresh run rolls its coats on its contents salt, and parks that salt', () => {
+            service.startRun(def(), 4242);
+            expect(service.coatSalt()).toBe(service.contentsSalt());
+            for (const floor of floors) expect(service.floorCoatSeed(floor)).toBe(service.floorContentsSeed(floor));
+            expect(service.coatRecord(3)).toEqual({ coatSalt: service.contentsSalt(), coatsTaken: [] });
+            expect(service.describeForParty(3)?.coatSalt).toBeUndefined();
+        });
+
+        it('floor boosts are the run\'s: told to a rejoiner, gone at the next start (doc 88 §8, EX-6d)', () => {
+            service.startRun(def(), 4242);
+            expect(service.floorBoosts()).toEqual({});
+            expect(service.describeForParty(2)).not.toHaveProperty('floorBoosts');
+            service.setFloorBoosts({ kecleonShop: true });
+            expect(service.describeForParty(2)?.floorBoosts).toEqual({ kecleonShop: true });
+            service.startRun(def(), 4242);
+            expect(service.floorBoosts()).toEqual({});
+            service.setFloorBoosts({ hiddenStairs: true });
+            service.endRun();
+            expect(service.floorBoosts()).toEqual({});
+        });
+
+        it('the resume rolls the items again and the coats on the parked salt', () => {
+            service.startRun(def(), 4242);
+            const parkedSalt = service.coatSalt()!;
+            const coats = floors.map(floor => service.floorCoatSeed(floor));
+            const boss = service.contentsRunSeed();
+            const items = floors.map(floor => service.floorContentsSeed(floor));
+            service.noteCoatTaken(3, 5);
+            const row = parkedRow({ ...service.coatRecord(3) });
+            expect(row.coatsTaken).toEqual([5]);
+
+            // The resume, as `launchFrozenRun` does it
+            service.startRun(def(), 4242);
+            service.rerollFloorContents();
+            service.setResume(parkedRunResume(row, 3));
+            expect(floors.map(floor => service.floorCoatSeed(floor))).toEqual(coats);
+            expect(service.contentsRunSeed()).toBe(boss);
+            expect(floors.map(floor => service.floorContentsSeed(floor))).not.toEqual(items);
+            expect(service.coatSalt()).toBe(parkedSalt);
+            expect(service.coatsTakenOn(3)).toEqual([5]);
+            expect(service.coatsTakenOn(4)).toEqual([]);
+            // The party is told both, so every member rolls the same coats
+            const said = service.describeForParty(3)!;
+            expect(said.coatSalt).toBe(parkedSalt);
+            expect(said.contentsSalt).toBe(service.contentsSalt());
+            // …and the next park writes the same coats back
+            expect(service.coatRecord(3)).toEqual({ coatSalt: parkedSalt, coatsTaken: [5] });
+        });
+
+        it('a row parked before the field resumes on the visit\'s own coats, as it always did', () => {
+            service.startRun(def(), 4242);
+            const before = service.floorCoatSeed(3);
+            service.startRun(def(), 4242);
+            service.rerollFloorContents();
+            service.setResume(parkedRunResume(parkedRow(), 3));
+            expect(service.coatSalt()).toBe(service.contentsSalt());
+            expect(service.floorCoatSeed(3)).not.toBe(before);
+            expect(service.coatsTakenOn(3)).toEqual([]);
+        });
+
+        it('a knocked-out shiny is the latest floor\'s alone, and a new run forgets it', () => {
+            service.startRun(def(), 4242);
+            service.noteCoatTaken(2, 4);
+            service.noteCoatTaken(2, 1);
+            service.noteCoatTaken(2, 4);
+            expect(service.coatsTakenOn(2)).toEqual([1, 4]);
+            service.noteCoatTaken(3, 0);
+            expect(service.coatsTakenOn(2)).toEqual([]);
+            expect(service.coatsTakenOn(3)).toEqual([0]);
+            service.startRun(def(), 4242);
+            expect(service.coatsTakenOn(3)).toEqual([]);
+            service.noteCoatTaken(3, 0);
+            service.endRun();
+            expect(service.coatsTakenOn(3)).toEqual([]);
+            expect(service.coatSalt()).toBeNull();
+        });
+
+        it('a follower takes the starter\'s coat salt, and an authored run parks none', () => {
+            service.startRun(def(), 4242);
+            service.setResume(parkedRunResume(parkedRow({ coatSalt: 0x51a7 }), 3));
+            const follower = TestBed.runInInjectionContext(() => new DungeonRunService());
+            follower.startRun(def(), 4242);
+            follower.setContentsSalt(service.contentsSalt());
+            follower.setCoatSalt(0x51a7);
+            for (const floor of floors) expect(follower.floorCoatSeed(floor)).toBe(service.floorCoatSeed(floor));
+            expect(follower.contentsRunSeed()).toBe(service.contentsRunSeed());
+            service.startTutorialRun(42);
+            expect(service.coatRecord(1)).toEqual({});
+        });
     });
 
     it('a starter on an older build sends no salt, and its follower replays the seed as it does', () => {

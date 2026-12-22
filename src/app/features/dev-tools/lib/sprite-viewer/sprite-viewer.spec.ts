@@ -5,9 +5,12 @@ import {
     checkSheetSize,
     filterSpecies,
     missingFileLabel,
+    parseSpotSeed,
     spriteViewerAnimations,
     spriteViewerSpecies,
     spriteViewerVariants,
+    spotSeedHex,
+    stepSpotSeed,
 } from './sprite-viewer';
 
 /**
@@ -203,5 +206,30 @@ describe('a missing file is named', () => {
             'sprites/0514/manifest.json',
         );
         expect(missingFileLabel('https://example.test/other.png')).toBe('https://example.test/other.png');
+    });
+});
+
+describe('spot seeds', () => {
+    it('reads decimal and 0x hex, from 1 to 0xFFFFFFFF', () => {
+        expect(['1', ' 42 ', '4294967295', '0x1f', '0XFFFFFFFF'].map(parseSpotSeed)).toEqual([1, 42, 0xffffffff, 31, 0xffffffff]);
+    });
+
+    it('refuses everything else', () => {
+        for (const bad of ['', '0', '0x0', '4294967296', '0x100000000', '-1', '1.5', '1e3', 'ff', '0x', 'seed']) {
+            expect(parseSpotSeed(bad), bad).toBeNull();
+        }
+    });
+
+    it('writes hex in eight digits, which reads back as the same seed', () => {
+        expect(spotSeedHex(31)).toBe('0x0000001F');
+        expect(parseSpotSeed(spotSeedHex(0xdeadbeef))).toBe(0xdeadbeef);
+    });
+
+    it('steps by one and wraps, with the stock spots between the two ends', () => {
+        expect(stepSpotSeed(5, 1)).toBe(6);
+        expect(stepSpotSeed(1, -1)).toBe(0xffffffff);
+        expect(stepSpotSeed(0xffffffff, 1)).toBe(1);
+        expect(stepSpotSeed(null, 1)).toBe(1);
+        expect(stepSpotSeed(null, -1)).toBe(0xffffffff);
     });
 });

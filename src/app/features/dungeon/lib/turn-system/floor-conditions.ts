@@ -3,8 +3,10 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
+import { DASH_REACH, ROOM_FOES_REACH, type MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 import {
     EXPANDING_FORCE_MOVE,
+    GRASSY_GLIDE_MOVE,
     GRASSY_HALVED_MOVES,
     TERRAIN_PULSE_MOVE,
     TERRAIN_PULSE_TYPES,
@@ -12,14 +14,17 @@ import {
     TERRAINS,
     type FloorConditionType,
 } from './floor-condition-type';
+import { abilitiesNeutralized, type NeutralizingGasCloud } from './held-abilities';
+import { hasLiveType } from './live-types';
 
 /**
  * The slice of a body these rules read. Structural rather than
  * `DungeonEntity` so this file stays a leaf of the import graph.
  */
 interface FloorBody {
-    stats: { types: readonly string[]; ability?: string | null; secondAbility?: string | null };
+    stats: { types: readonly string[]; hp?: number; ability?: string | null; secondAbility?: string | null };
     statuses?: readonly { type: StatusType }[];
+    neutralizingGas?: NeutralizingGasCloud;
 }
 
 const holds = (body: FloorBody, type: StatusType) => body.statuses?.some(s => s.type === type) === true;
@@ -38,15 +43,31 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
  */
 
 /**
+ * Does this body fly or float, by its own nature? A Flying type right now
+ * (`liveTypes`: not one roosting, or Soaked to pure Water), a Levitate
+ * holder, or a Magnet Rise floater. Levitate under Gastro Acid, or beside
+ * another body's Neutralizing Gas (`abilitiesNeutralized`), is no Levitate.
+ * No floor condition is read: `isGrounded` adds Gravity and Grounded on top,
+ * and the status engine refuses Grounded (Smack Down) on a body this says no
+ * to, since there is nothing to knock down.
+ */
+export function isAloft(entity: FloorBody): boolean {
+    if (hasLiveType(entity, 'Flying')) return true;
+    const levitates = entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate';
+    if (levitates && !holds(entity, 'gastroAcid') && !abilitiesNeutralized(entity)) return true;
+    return holds(entity, 'magnetRise');
+}
+
+/**
  * Is this Pokémon on the ground? Not a Flying type, not Levitate, not
- * floating on Magnet Rise — unless Gravity is on the floor, which grounds
- * every one of them (EoS). Levitate under Gastro Acid is no Levitate.
+ * floating on Magnet Rise (`isAloft`) — unless Gravity is on the floor,
+ * which grounds every one of them (EoS), or Smack Down left it Grounded
+ * (doc 83 §3.11), which grounds that one.
  */
 export function isGrounded(entity: FloorBody, conditions: readonly FloorConditionType[]): boolean {
     if (conditions.includes('gravity')) return true;
-    if (entity.stats.types.includes('Flying')) return false;
-    if ((entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate') && !holds(entity, 'gastroAcid')) return false;
-    return !holds(entity, 'magnetRise');
+    if (holds(entity, 'grounded')) return true;
+    return !isAloft(entity);
 }
 
 /** The terrain on the floor, if any: there is at most one. */
@@ -77,6 +98,35 @@ function terrainPulseType(conditions: readonly FloorConditionType[], attacker: F
     const terrain = activeTerrain(conditions);
     if (!terrain || !isGrounded(attacker, conditions)) return undefined;
     return TERRAIN_PULSE_TYPES[terrain] as TypeName | undefined;
+}
+
+/**
+ * The reach the floor gives a move, or undefined for its own row (doc 83
+ * §3.13, "Behavior (decided)"). Two moves change with a terrain, both under
+ * a grounded user, as in the main series (neither is in a Mystery Dungeon
+ * game):
+ *
+ * - **Expanding Force on Psychic Terrain** hits every foe: §4.3's foes in
+ *   the user's room (`ROOM_FOES_REACH`), the reach Explorers of Sky gave
+ *   the main series' other spread special moves (Heat Wave, Blizzard).
+ * - **Grassy Glide on Grassy Terrain** takes +1 priority, which §4.2 makes
+ *   the dash (`DASH_REACH`, two tiles).
+ *
+ * Every reader of a move's range on a live floor asks this first (the
+ * strike, the AI, the prediction, the HUD), so they agree. No wire change:
+ * each client lays the floor conditions itself.
+ */
+export function floorMoveReach(
+    moveName: string,
+    attacker: FloorBody,
+    conditions: readonly FloorConditionType[],
+): MoveReach | undefined {
+    if (moveName !== EXPANDING_FORCE_MOVE && moveName !== GRASSY_GLIDE_MOVE) return undefined;
+    const terrain = activeTerrain(conditions);
+    if (!terrain || !isGrounded(attacker, conditions)) return undefined;
+    if (moveName === EXPANDING_FORCE_MOVE && terrain === 'psychicTerrain') return ROOM_FOES_REACH;
+    if (moveName === GRASSY_GLIDE_MOVE && terrain === 'grassyTerrain') return DASH_REACH;
+    return undefined;
 }
 
 /**

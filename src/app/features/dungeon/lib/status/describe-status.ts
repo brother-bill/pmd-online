@@ -13,6 +13,7 @@ import {
     TIME_TRIPPER_SPEED_LEVELS,
 } from '../turn-system/iq-skills';
 import { weatherChipImmune } from '../turn-system/weather-rules';
+import { liveTypes } from '../turn-system/live-types';
 import type { EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
@@ -327,6 +328,7 @@ const REVEAL_KEY: Record<MinimapReveal, string> = {
     items: 'story.status.reveal.items',
     foes: 'story.status.reveal.foes',
     buried: 'story.status.reveal.buried',
+    traps: 'story.status.reveal.traps',
 };
 
 function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
@@ -399,6 +401,10 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
     }
     if (held?.dungeonZoom) rows.push(row('zoom', logLine('story.status.item.zoom')));
     if (held?.thrownPierce) rows.push(row('pierce', logLine('story.status.item.pierce')));
+    if (held?.critBonus) {
+        rows.push(row('crit', logLine('story.status.item.crit', { percent: round2(held.critBonus * 100) })));
+    }
+    if (held?.weatherProof) rows.push(row('weather', logLine('story.status.item.weather')));
     // Everything the bag can be made to hold is holdable, and most of it does
     // nothing there. Say so rather than leaving an item off the panel that
     // the player can see on the sprite.
@@ -430,10 +436,13 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
                 turns: BALANCE.statusDot[status.type].everyTurns,
             };
         case 'burn':
+            // The first beat on the next turn (`firstTurn: 1`), as the
+            // poisons'. The cut is 204/256 in EoS, printed to two places
+            // ("about x0.8"), the way a stage multiplier is.
             return {
                 damage: BALANCE.statusDot.burn.damage,
                 turns: BALANCE.statusDot.burn.everyTurns,
-                scalar: BALANCE.burnPhysicalScalar,
+                scalar: round2(BALANCE.burnDamageScalar),
             };
         case 'paralysis':
             return { percent: Math.round(BALANCE.paralysisSkipChance * 100) };
@@ -447,7 +456,7 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
         case 'leechSeed':
             return { damage: BALANCE.leechSeedDamage, turns: BALANCE.leechSeedEveryTurns };
         case 'curse':
-            return { damage: BALANCE.curseDamage, turns: BALANCE.curseEveryTurns };
+            return { percent: Math.round(BALANCE.curseMaxHpFraction * 1000) / 10, turns: BALANCE.curseEveryTurns };
         case 'nightmare':
             return { damage: BALANCE.nightmareDamage, turns: BALANCE.nightmareEveryTurns };
         case 'ingrain':
@@ -463,6 +472,9 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
         case 'charged':
             // Wind Power and Electromorphosis's charge (#6486, part 21).
             return { scalar: BALANCE.abilities.chargedPowerScalar };
+        case 'wideOpen':
+            // Glaive Rush's drawback (doc 83 §3.11).
+            return { scalar: BALANCE.wideOpenDamageScalar };
         case 'dropeye':
             // The box on a floor with no darkness; a dark floor's own box is
             // the sentence's "or a dark floor's own distance".
@@ -541,7 +553,7 @@ function weatherRows(
     // with. Only said for a weather that has a chip to be spared from.
     if (
         (weather === 'sandstorm' || weather === 'hail' || weather === 'snow') &&
-        weatherChipImmune(subject.stats.types, weather)
+        weatherChipImmune(liveTypes(subject), weather)
     ) {
         rows.push({
             source: 'weather',

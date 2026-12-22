@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthFlowHostService } from '../../../../core/services/auth/auth-flow-host.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -15,12 +16,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *   device) and took them off this roster, and
  * - the Twitch link flow came back to the game with an outcome.
  *
- * It also carries the save-sync lines (`transfer.sync.*`), and one of those
- * asks something of the player: the cloud save paused on a refused session
- * carries a Sign in button (`TransferNotice.action`) that opens the sign-in
- * dialog. The line stays up behind the dialog, so a player who closes it
- * comes back to the button, and `SyncService` takes it down once a new
- * session resumes the save.
+ * It also carries the save-sync lines (`transfer.sync.*`), and two of those
+ * ask something of the player, with a button (`TransferNotice.action`): the
+ * cloud save paused on a refused session carries Sign in, which opens the
+ * sign-in dialog, and Pokémon registered to another account carry Contact
+ * support, which opens the issue report. The line stays up behind the
+ * dialog, so a player who closes it comes back to the button, and
+ * `SyncService` takes it down once a push finds it no longer true.
  *
  * Screen space, a sibling of the canvas in `phaser-game.component.html`, in
  * the rejoin banner's idiom and one row below it so the two never cover each
@@ -43,6 +45,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <button type="button" libGameBtn class="action" (click)="signIn()">
                 {{ t('transfer.banner.signIn') }}
             </button>
+            } @else if (notice.action === 'contact-support') {
+            <button type="button" libGameBtn class="action" (click)="contactSupport()">
+                {{ t('transfer.banner.contactSupport') }}
+            </button>
             }
             <button type="button" libGameBtn variant="secondary" class="action" (click)="notices.dismiss()">
                 {{ t('transfer.banner.dismiss') }}
@@ -54,6 +60,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         `
             :host {
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                font-family: var(--ui-font-family);
             }
 
             .banner {
@@ -64,9 +71,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 transform: translateX(-50%);
                 z-index: var(--pmd-z-banner);
                 display: flex;
+                /* The buttons drop under a line too long to sit beside, so
+                   a phone reads a full-width line, not a sliver of one. */
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 0.85em;
-                max-width: min(46em, 92vw);
+                justify-content: flex-end;
+                gap: 0.65em 0.85em;
+                /* Sized by its words, to the middle half of a wide screen
+                   (clear of the main menu's rows, top left) and nearly all
+                   of a phone's. */
+                box-sizing: border-box;
+                width: max-content;
+                max-width: min(46em, 92vw, max(50vw, 28em));
                 padding: 0.65em 1em;
                 /* A colour, not --pmd-menu-border: that token is a
                    border-IMAGE value (url(...) 8), which makes a border
@@ -83,6 +99,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                1.3 rather than the game font's 0.625 because the line can
                carry a species name with a glyph Pokemon-MD lacks. */
             .text {
+                flex: 1 1 18em;
                 font-size: 1.15em;
                 line-height: 1.3;
                 white-space: normal;
@@ -103,6 +120,7 @@ export class TransferNoticeBannerComponent {
     private readonly trans = inject(TranslateService);
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly issueReport = inject(IssueReportInputService);
 
     constructor() {
         // The banner is what reads the link outcome off the URL: it is
@@ -113,6 +131,10 @@ export class TransferNoticeBannerComponent {
 
     protected signIn(): void {
         this.authFlow.openSignIn().catch(this.crashReports.reportRejection('transfer-notice/sign-in'));
+    }
+
+    protected contactSupport(): void {
+        this.issueReport.open();
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

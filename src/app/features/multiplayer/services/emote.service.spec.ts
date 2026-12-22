@@ -1,5 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject, NEVER } from 'rxjs';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import type { PmdProfile } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PLAYED_BEATS, type PlayedBeats } from '../../../core/services/story/played-beats';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
@@ -13,22 +16,24 @@ import { EmoteService } from './emote.service';
  * `PLAYED_BEATS` (multiplayer may not import the story feature), and the
  * wheel learns it the moment the beat is written, not on the next boot.
  */
-function setup(beats?: PlayedBeats) {
+function setup(beats?: PlayedBeats, sendEmote: (emoteId: string) => boolean = () => true) {
     const save = {
         getProfile: async () => ({ id: 'main', settings: {} }),
         mutateProfile: async () => null,
+        profileChanges: () => NEVER,
     };
     const records = {
         dojo: async () => ({ belts: [] }),
         getFishing: async () => ({ prizesOwned: [] }),
         garden: async () => ({ wild: [] }),
     };
-    const chat = { chatEnabled: signal(true), emoteWheelOpen: signal(false), sendEmote: () => true };
+    const chat = { chatEnabled: signal(true), emoteWheelOpen: signal(false), sendEmote };
     TestBed.configureTestingModule({
         providers: [
             { provide: SaveService, useValue: save },
             { provide: TownRecordsService, useValue: records },
             { provide: ChatService, useValue: chat },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             ...(beats ? [{ provide: PLAYED_BEATS, useValue: beats }] : []),
         ],
     });
@@ -81,5 +86,212 @@ describe('EmoteService — the story ladder (doc 71 §15 item 9)', () => {
         await settle();
         expect(emotes.isOwned('anim.little-dance')).toBe(true);
         expect(emotes.ownedDefs().map(def => def.id)).toContain('anim.little-dance');
+    });
+});
+
+/**
+ * The emotes a body does by itself (`idle-emotes.ts`, owner 2026-12-19): the
+ * wheel's own send, bought or not, and nothing owned or slotted because of it.
+ */
+describe('EmoteService — natural emotes (the spin and the nap)', () => {
+    it('sends through ChatService.sendEmote, the wheel\'s path, without owning the row', async () => {
+        const sent: string[] = [];
+        const emotes = setup(undefined, id => (sent.push(id), true));
+        await emotes.refresh();
+        expect(emotes.isOwned('anim.spin')).toBe(false);
+        expect(emotes.play('anim.spin')).toBe(false);
+        expect(sent).toEqual([]);
+
+        expect(emotes.playNatural('anim.spin')).toBe(true);
+        expect(emotes.playNatural('anim.nap')).toBe(true);
+        expect(sent).toEqual(['anim.spin', 'anim.nap']);
+    });
+
+    it('adds nothing to what is owned or to the wheel', async () => {
+        const emotes = setup();
+        await emotes.refresh();
+        const owned = [...emotes.owned()];
+        const slots = [...emotes.slots()];
+        emotes.playNatural('anim.nap');
+        expect([...emotes.owned()]).toEqual(owned);
+        expect([...emotes.slots()]).toEqual(slots);
+    });
+
+    it('refuses an id the registry does not know, and reports the throttle\'s refusal', async () => {
+        const emotes = setup(undefined, () => false);
+        await emotes.refresh();
+        expect(emotes.playNatural('anim.no-such-row')).toBe(false);
+        expect(emotes.playNatural('anim.spin')).toBe(false);
+    });
+});
+
+
+/**
+ * A save whose profile really holds settings, with the stream
+ * `SaveService.profileChanges` gives: the profile now, then after every
+ * write. `restore` swaps the profile the way a cloud import does, behind the
+ * service's back; `silently` changes it with no stream emission at all.
+ */
+function storedSave(settings: Record<string, string> = {}) {
+    let profile = { id: 'main', settings: { ...settings } } as unknown as PmdProfile;
+    const profile$ = new BehaviorSubject<PmdProfile>(profile);
+    const records = {
+        dojo: vi.fn(async () => ({ belts: [] as string[] })),
+        getFishing: vi.fn(async () => ({ prizesOwned: [] as string[] })),
+        garden: vi.fn(async () => ({ wild: [] as string[] })),
+    };
+    let getProfileGate: Promise<void> | null = null;
+    const save = {
+        getProfile: async () => {
+            const read = profile;
+            if (getProfileGate) await getProfileGate;
+            return read;
+        },
+        profileChanges: () => profile$,
+        mutateProfile: async <T>(mutate: (current: PmdProfile) => { patch: Partial<PmdProfile>; result: T }) => {
+            const { patch, result } = mutate(profile);
+            if (Object.keys(patch).length > 0) {
+                profile = { ...profile, ...patch };
+                profile$.next(profile);
+            }
+            return result;
+        },
+    };
+    const chat = { chatEnabled: signal(true), emoteWheelOpen: signal(false), sendEmote: () => true };
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: TownRecordsService, useValue: records },
+            { provide: ChatService, useValue: chat },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+        ],
+    });
+    return {
+        emotes: TestBed.inject(EmoteService),
+        records,
+        settings: () => profile.settings as Record<string, string>,
+        restore(next: Record<string, string>) {
+            profile = { ...profile, settings: { ...next } };
+            profile$.next(profile);
+        },
+        silently(next: Record<string, string>) {
+            profile = { ...profile, settings: { ...next } };
+        },
+        /** Hold every `getProfile` read (taken now) until the returned call. */
+        holdProfileReads(): () => void {
+            let release!: () => void;
+            getProfileGate = new Promise<void>(resolve => (release = resolve));
+            return () => {
+                getProfileGate = null;
+                release();
+            };
+        },
+    };
+}
+
+/**
+ * In-game report (2026-12-18): the nap emote, bought at Sudowoodo's, left the
+ * shelf but was on neither the wheel nor the Arrange list. The shelf and the
+ * wheel read one `owned` signal, so the purchase was in it and then fell out
+ * of it: a re-derive that dropped it, from a copy of the settings the service
+ * never brought up to date.
+ */
+describe('EmoteService — a purchase stays owned (in-game report 2026-12-18)', () => {
+    it('lands on the first free spoke and in the Arrange list, and on disk', async () => {
+        const { emotes, settings } = storedSave();
+        await emotes.refresh();
+        await emotes.grantPurchase('anim.nap');
+        expect(emotes.isOwned('anim.nap')).toBe(true);
+        expect(emotes.slots()).toContain('anim.nap');
+        expect(emotes.ownedDefs().map(def => def.id)).toContain('anim.nap');
+        expect(settings()['emotesOwned'].split(',')).toContain('anim.nap');
+        expect(settings()['emoteSlots'].split(',')).toContain('anim.nap');
+    });
+
+    it('a record read that fails costs that record, never what was bought', async () => {
+        const { emotes, records } = storedSave({ emotesOwned: 'anim.nap' });
+        await emotes.refresh();
+        expect(emotes.isOwned('anim.nap')).toBe(true);
+
+        records.dojo.mockRejectedValueOnce(new Error('town records closed'));
+        await emotes.refresh();
+        expect(emotes.isOwned('anim.nap')).toBe(true);
+        expect(emotes.ownedDefs().map(def => def.id)).toContain('anim.nap');
+    });
+
+    it('a failed read keeps what that record last said (a belt stays earned)', async () => {
+        const { emotes, records } = storedSave();
+        records.dojo.mockResolvedValue({ belts: ['yellow'] });
+        await emotes.refresh();
+        expect(emotes.isOwned('emoji.shock')).toBe(true);
+
+        records.dojo.mockRejectedValue(new Error('closed'));
+        await emotes.refresh();
+        expect(emotes.isOwned('emoji.shock')).toBe(true);
+    });
+
+    it('a refresh whose profile read started before the purchase cannot take it back', async () => {
+        const save = storedSave();
+        await save.emotes.refresh();
+        const release = save.holdProfileReads();
+        const stale = save.emotes.refresh();
+        await save.emotes.grantPurchase('anim.nap');
+        release();
+        await stale;
+        expect(save.emotes.isOwned('anim.nap')).toBe(true);
+        expect(save.emotes.slots()).toContain('anim.nap');
+    });
+
+    it('follows a cloud restore: what the restored save bought is owned without a reload', async () => {
+        const save = storedSave();
+        await save.emotes.refresh();
+        expect(save.emotes.isOwned('anim.nap')).toBe(false);
+
+        save.restore({ emotesOwned: 'anim.nap,emoji.star', emoteSlots: 'anim.nap,,,,,,,' });
+        expect(save.emotes.isOwned('anim.nap')).toBe(true);
+        expect(save.emotes.isOwned('emoji.star')).toBe(true);
+        expect(save.emotes.slots()[0]).toBe('anim.nap');
+    });
+
+    it('buys against what is STORED, so an older copy never writes over a restored purchase', async () => {
+        const save = storedSave();
+        await save.emotes.refresh();
+        // A purchase the service has not heard of (another device's, brought
+        // by an import the stream has not delivered yet).
+        save.silently({ emotesOwned: 'emoji.star' });
+
+        await save.emotes.grantPurchase('anim.nap');
+        const bought = save.settings()['emotesOwned'].split(',');
+        expect(bought).toContain('emoji.star');
+        expect(bought).toContain('anim.nap');
+        expect(save.emotes.isOwned('emoji.star')).toBe(true);
+        expect(save.emotes.isOwned('anim.nap')).toBe(true);
+    });
+
+    it('a full wheel keeps its spokes, and the purchase is still in the Arrange list', async () => {
+        const full = 'emoji.heart,emoji.sparkle,emoji.note,emoji.happy,emoji.question,anim.pose,emoji.star,emoji.gift';
+        const save = storedSave({ emotesOwned: 'emoji.star,emoji.gift', emoteSlots: full });
+        await save.emotes.refresh();
+        await save.emotes.grantPurchase('anim.nap');
+        expect(save.emotes.slots().join(',')).toBe(full);
+        expect(save.emotes.ownedDefs().map(def => def.id)).toContain('anim.nap');
+    });
+
+    it('an arranged slot holds in memory and on disk', async () => {
+        const save = storedSave();
+        await save.emotes.refresh();
+        await save.emotes.setSlot(7, 'emoji.heart');
+        expect(save.emotes.slots()[7]).toBe('emoji.heart');
+        expect(save.settings()['emoteSlots'].split(',')[7]).toBe('emoji.heart');
+    });
+
+    it('a purchase whose write fails still holds for the session', async () => {
+        const save = storedSave();
+        await save.emotes.refresh();
+        const saveService = TestBed.inject(SaveService) as unknown as { mutateProfile: () => Promise<never> };
+        saveService.mutateProfile = () => Promise.reject(new Error('disk full'));
+        await save.emotes.grantPurchase('anim.nap');
+        expect(save.emotes.isOwned('anim.nap')).toBe(true);
+        expect(save.emotes.slots()).toContain('anim.nap');
     });
 });

@@ -3,15 +3,21 @@ import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { craftOutputName } from '../../../../shared/lib/craft-resolver/craft-output-name';
+import { recipesTaughtAtRank } from '../../../../shared/lib/craft-resolver/craft-teaching';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService, type EggReceipt } from '../egg.service';
+import { TaughtRecipesNoticeService } from '../taught-recipes-notice.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
-import type { RankTier } from '../../../../shared/config/rank.config';
+import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -23,10 +29,12 @@ export type TurnInVia = PmdMissionClaim['via'];
 
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
-    /** Item names, in the order paid: the job's own, the SOS offer, a treasure. */
+    /** Item ids, in the order paid: the job's own, the SOS offer, a treasure, a Dust. */
+    itemIds: string[];
+    /** The same items' names in the player's language, to print and never to store. */
     itemNames: string[];
     /** Rank tiers the RP crossed; their ceremony is `showRankUps`. */
-    crossed: RankTier[];
+    crossed: RankUp[];
     /**
      * What became of the notice's Egg (doc 91 §3.4): in the bag, in the Eggs
      * tab, refused because one is already held, or received before. Null
@@ -52,6 +60,9 @@ export class MissionPayoutService {
     private readonly dialogService = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly eggs = inject(EggService);
+    private readonly crafting = inject(CraftingService);
+    private readonly taughtNotice = inject(TaughtRecipesNoticeService);
+    private readonly crashReports = inject(CrashReportService);
 
     /**
      * Pay a completed mission, or null when the ledger refused it (already
@@ -62,9 +73,10 @@ export class MissionPayoutService {
      *
      * `pointsOnly` is a shared SOS another rescuer reached first (the
      * completion's `rewardWon: false`): the reward went to them, so this
-     * pays the rank points alone, with no reward item, offer, treasure or
-     * money. The grant ids stay keyed by the mission id, which carries the
-     * SOS id, so a retry, a second tab or a refresh adds no grant either way.
+     * pays the rank points alone, with no reward item, offer, treasure,
+     * Dust or money. The grant ids stay keyed by the mission id, which
+     * carries the SOS id, so a retry, a second tab or a refresh adds no
+     * grant either way.
      *
      * `egg` is a daily notice's "???" Egg (doc 91 §3), handed over like the
      * reward items: before the status flip, keyed by its grant id
@@ -89,6 +101,8 @@ export class MissionPayoutService {
         extras: {
             bonusItem: string | null;
             treasure: string | null;
+            /** A top-rank daily notice's type Dust (`boardDust`). */
+            dust?: string | null;
             egg?: NewEgg | null;
             pointsOnly?: boolean;
             flags?: readonly string[];
@@ -102,7 +116,7 @@ export class MissionPayoutService {
             const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, [], null));
             if (!crossed) return null;
             this.sync.markDirty();
-            return { itemNames: [], crossed, egg: null };
+            return { itemIds: [], itemNames: [], crossed, egg: null };
         }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
@@ -138,17 +152,25 @@ export class MissionPayoutService {
                 source: 'mission',
             });
         }
+        // A top-rank daily notice's type Dust (doc 88 §5), owed the same way.
+        if (extras.dust) {
+            await this.grants.grant({
+                id: `mission:${doc.id}:exclusive`,
+                itemId: extras.dust,
+                source: 'mission',
+            });
+        }
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
         const reward = { money: mission.reward.money, rp: mission.reward.rp, flags };
-        const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure].filter((id): id is string => !!id);
+        const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure, extras.dust].filter((id): id is string => !!id);
         const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, itemIds, egg));
         if (!crossed) return null;
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
-        const itemNames = itemIds.map(id => getItemDef(id)?.name ?? id);
-        return { itemNames, crossed, egg };
+        const itemNames = itemIds.map(id => this.itemName(id));
+        return { itemIds, itemNames, crossed, egg };
     }
 
     /**
@@ -172,7 +194,7 @@ export class MissionPayoutService {
         missionId: string,
         reward: { money: number; rp: number; flags: readonly string[] },
         record: PmdMissionClaim,
-    ): Promise<RankTier[] | null> {
+    ): Promise<RankUp[] | null> {
         const claim = await this.save.claimMissionReward(missionId, reward);
         if (!claim) return null;
         if (!(await this.save.setMissionStatus(missionId, 'claimed', record))) return null;
@@ -182,9 +204,11 @@ export class MissionPayoutService {
 
     /**
      * The rank-up ceremony, one story box per tier crossed. Resolves when
-     * the last one closes.
+     * the last one closes. A tier that teaches a recipe says so on a last
+     * line (doc 53 §15), the first time only.
      */
-    async showRankUps(crossed: readonly RankTier[]): Promise<void> {
+    async showRankUps(crossed: readonly RankUp[]): Promise<void> {
+        const learned = await this.learnRankRecipes(crossed);
         const closings = crossed.map(tier => {
             const lines = [
                 this.t('story.board.rank-up.congrats'),
@@ -194,9 +218,16 @@ export class MissionPayoutService {
                 // sentence still names the tier, which is what a screen
                 // reader gets.
                 { text: this.t('story.board.rank-up.now', { rank: tier.name }), badge: rankBadgeView(tier.tier) },
-                tier.rewardMoney > 0
-                    ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
-                    : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
+                // A tier climbed back into pays its prize once per save
+                // (owner 2026-12-19); the line names the small item instead.
+                tier.repeat
+                    ? this.t('story.board.rank-up.repeat', { item: this.itemName(BALANCE.rankRepeatReward.itemId), slots: tier.bagSlots })
+                    : tier.rewardMoney > 0
+                        ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
+                        : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
+                ...taughtBy(tier)
+                    .filter(id => learned.has(id))
+                    .map(id => this.t('story.board.rank-up.recipe', { name: craftOutputName(id, (key, params) => this.t(key, params)) })),
             ];
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
                 StoryTextDialogComponent,
@@ -207,10 +238,40 @@ export class MissionPayoutService {
         await Promise.all(closings);
     }
 
+    /**
+     * Learn what the crossed tiers teach before the ceremony names it, so the
+     * square's notice (`TaughtRecipesNoticeService`) does not say it again,
+     * and return the ids that were new. `learnTaught` learns the story's
+     * recipes too: what no line here names is handed to that notice. A write
+     * that fails costs the line, never the ceremony, and leaves the recipe
+     * for the notice.
+     */
+    private async learnRankRecipes(crossed: readonly RankUp[]): Promise<ReadonlySet<string>> {
+        const named = new Set(crossed.flatMap(taughtBy));
+        if (named.size === 0) return named;
+        try {
+            const learned = await this.crafting.learnTaught();
+            this.taughtNotice.hold(learned.filter(id => !named.has(id)));
+            return new Set(learned);
+        } catch (error) {
+            this.crashReports.reportRejection('rank-up/taught-recipes')(error);
+            return new Set();
+        }
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
     private t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
+}
+
+/** The recipes a crossed tier teaches; none when it is climbed back into. */
+function taughtBy(tier: RankUp): string[] {
+    return tier.repeat ? [] : recipesTaughtAtRank(tier.tier);
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { BoostID } from '@pkmn/data';
+import type { BoostID, TypeName } from '@pkmn/data';
 import type { StatusType } from '../../../types/status';
 
 /**
@@ -109,6 +109,25 @@ export interface MoveGuard {
 }
 
 /**
+ * A damaging move's stage effect that is not a count laid on a hit (doc 83
+ * §3.10, `move-rules/stat-stages.ts`):
+ *
+ * - `reset-target`: a target the hit leaves standing goes back to neutral
+ *   stages (Clear Smog), as Haze does to each body it reaches.
+ * - `steal-raised`: once the strike has passed the accuracy roll, and before
+ *   its damage, the user takes every stage the target has above neutral and
+ *   the target's go back to it (Spectral Thief).
+ * - `knockout-boost`: a hit that knocks its target out raises the user's
+ *   stages by `selfBoosts`, in steps (Fell Stinger).
+ *
+ * Speed is a travel level here, never a stage, so none of them touches it.
+ */
+export type StageRider =
+    | { readonly kind: 'reset-target' }
+    | { readonly kind: 'steal-raised' }
+    | { readonly kind: 'knockout-boost'; readonly selfBoosts: StageSteps };
+
+/**
  * An Explorers of Sky explosion (`TryExplosion`): every body within
  * `radius` tiles of the user AND the user itself take the blast. A team
  * member loses half its current HP (at least 1), anyone else `foeDamage`,
@@ -139,6 +158,17 @@ export type MoveHpCost =
     | { readonly kind: 'max-hp'; readonly share: DamageFraction; readonly when: 'always' | 'if-hit' | 'up-front' };
 
 /**
+ * What a move costs its own user's TYPE (doc 98): the user must have `type`
+ * right now, or the move fails before it does anything, and a use that lands
+ * leaves the user with `status`, the state that takes the type away (Double
+ * Shock's Electric).
+ */
+export interface MoveTypeCost {
+    readonly type: TypeName;
+    readonly status: StatusType;
+}
+
+/**
  * The per-move mechanics this game pins over the dex: one optional field per
  * profile field, each beating the EoS row and the rule (doc 83 §4.7). A
  * `null` takes the mechanic away (an override `hits: null` makes a move hit
@@ -146,6 +176,8 @@ export type MoveHpCost =
  */
 export interface MoveMechanicsOverride {
     readonly hits?: MoveHitCount | null;
+    /** The user is confused once the use is over (Outrage's rampage, `multi-hit.ts`). */
+    readonly confusesUser?: boolean;
     /** A share of the user's MAX HP (`resolveRecoil`), not of the damage. */
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;
@@ -155,14 +187,23 @@ export interface MoveMechanicsOverride {
     readonly boosts?: StageSteps | null;
     /** In steps (`StageSteps`), not the dex's mainline stages. */
     readonly selfBoosts?: StageSteps | null;
+    readonly stageRider?: StageRider | null;
     readonly selfKo?: MoveSelfKo | null;
     readonly explosion?: MoveExplosion | null;
     readonly hpCost?: MoveHpCost | null;
+    /** The type a landed use takes off its user, `null` for none (`resolveTypeCost`). */
+    readonly typeCost?: MoveTypeCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly repeatLockout?: boolean;
+    /** The state a landed hit lays on the user (`resolveSelfStatus`), `null` for none. */
+    readonly selfStatus?: StatusType | null;
     readonly guard?: MoveGuard | null;
+    readonly breaksScreens?: boolean;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
+    /** The state a landed hit lays on a target that already moved this turn (`resolveMovedTargetStatus`), `null` for none. */
+    readonly movedTargetStatus?: StatusType | null;
 }
 
 /**

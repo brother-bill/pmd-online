@@ -4,8 +4,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { accessoryKey, milestoneKey, questKey } from './restaurant-summary.model';
 import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-summary.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -27,7 +27,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-restaurant-summary',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -85,7 +85,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 <li>
                                     <span class="gold">{{ t(milestoneKey(m.id)) }}</span>
                                     @if (rewardLine(m); as line) {
-                                        <span class="note">{{ line }}</span>
+                                        <span class="note">
+                                            @for (f of m.furniture; track f.itemId) {
+                                                <app-item-icon class="item-icon" [itemId]="f.itemId" />
+                                            }
+                                            {{ line }}
+                                        </span>
                                     }
                                 </li>
                             }
@@ -205,6 +210,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 opacity: 0.8;
                 margin-left: 6px;
             }
+            /* Decoration beside the item's name, on the text's own line. */
+            .item-icon {
+                display: inline-flex;
+                width: 18px;
+                height: 18px;
+                margin-right: 4px;
+                vertical-align: middle;
+            }
             .actions {
                 display: flex;
                 justify-content: flex-end;
@@ -268,8 +281,7 @@ export class RestaurantSummaryComponent {
     protected rewardLine(m: { furniture: { itemId: string; qty: number }[]; accessories: string[] }): string {
         const names = [
             ...m.furniture.map(f => {
-                const def = getFurnitureDef(f.itemId);
-                const name = def ? this.t(def.nameKey) : (getItemDef(f.itemId)?.name ?? f.itemId);
+                const name = itemNameText(f.itemId, (key, params) => this.t(key, params));
                 return f.qty > 1 ? `${name} ×${f.qty}` : name;
             }),
             ...m.accessories.map(id => this.t(accessoryKey(id))),

@@ -17,8 +17,15 @@
  * A violation, per ticket id of an Open items bullet:
  *
  *   (unknown)     the id is not on the board;
- *   (done)        the id is `done`, last updated more than `GRACE_DAYS` ago,
- *                 and its bullet is still open: mark it `done` or remove it;
+ *   (done)        the id is closed (`CLOSED_STATUSES`: `done`, or `merged`,
+ *                 a ticket whose pull request landed), last updated more than
+ *                 `GRACE_DAYS` ago, and its bullet is not marked `done` (it is
+ *                 open, or `frozen`). This is the closed parent with an
+ *                 unbuilt bullet (the missed-work audit of 2026-12-19: #5578
+ *                 closed with no children and one step of its plan built):
+ *                 mark it `done` if the work is all built, and otherwise
+ *                 write `#id done: <what was built>` and give the rest a
+ *                 bullet of its own, under the ticket that holds it now;
  *   (abandoned)   the id is `abandoned` and its bullet does not say
  *                 `superseded by #id`;
  *   (dead-target) the bullet's `superseded by` target is not on the board,
@@ -40,8 +47,19 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { APP_ROOT, readOpenItems, targets } from './check.mjs';
 
-/** How long a `done` ticket's bullet may stay open: the time to mark it. */
+/** How long a closed ticket's bullet may stay open: the time to mark it. */
 export const GRACE_DAYS = 7;
+
+/**
+ * Board statuses that say a ticket's work is finished: `done`, and `merged`
+ * (its pull request landed; the board moves it to done later, or never, when
+ * nothing else closes it). `planned` is not one: a planned parent closes when
+ * its children are done.
+ */
+export const CLOSED_STATUSES = Object.freeze(['done', 'merged']);
+
+/** Bullet statuses that say the cited work is not built yet. */
+const UNBUILT_BULLETS = new Set(['open', 'frozen']);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const COMMAND =
@@ -140,20 +158,24 @@ export function sweepItems(items, board, now) {
                 });
                 continue;
             }
-            if (ticket.status === 'done' && item.status === 'open') {
+            if (CLOSED_STATUSES.includes(ticket.status) && UNBUILT_BULLETS.has(item.status)) {
                 const age = ticket.updatedAt === null ? null : now - ticket.updatedAt;
                 if (age === null || age > GRACE_DAYS * DAY_MS) {
                     const since =
                         age === null
                             ? 'with no updated_at on the board'
                             : `since ${iso(ticket.updatedAt)} (${Math.floor(age / DAY_MS)} days)`;
+                    const marked = item.status === 'frozen' ? 'marked frozen' : 'still open';
                     violations.push({
                         line: item.line,
                         kind: 'done',
                         id,
                         status: ticket.status,
                         updatedAt: iso(ticket.updatedAt),
-                        message: `${id} is done ${since} and its bullet is still open: write \`${id} done\` or remove the bullet`,
+                        message:
+                            `${id} is ${ticket.status} ${since} and its bullet is ${marked}: write \`${id} done\` ` +
+                            'or remove the bullet, and if part of the work is unbuilt, give it a bullet of its own ' +
+                            'under the ticket that holds it now',
                     });
                 }
             }
@@ -251,7 +273,7 @@ export function formatReport(docs, { read, skipped, now }) {
         `doc-followups sweep: ${count} violation(s) in ${
             docs.length
         } of ${read} doc(s), against the board at ${iso(now)}${foreign}.`,
-        `A done ticket's bullet is marked done or removed within ${GRACE_DAYS} days; an abandoned one's says superseded by the ticket that holds the work.`,
+        `A done or merged ticket's bullet is marked done or removed within ${GRACE_DAYS} days, its unbuilt rest a bullet of its own; an abandoned one's says superseded by the ticket that holds the work.`,
     );
     return lines.join('\n');
 }

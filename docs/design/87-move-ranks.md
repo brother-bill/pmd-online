@@ -340,6 +340,14 @@ only a number and not only in a detail box. The rest is **Behavior
   Moves pages, the hub Tab menu's Moves page, and the Team box's move
   list. It is one shared component, so doc 85's `app-move-row` (BM-1)
   hosts the same one when it lands, rather than a second copy.
+- The dungeon's quick paths to a move carry it too (player request
+  2026-12-18, owner 2026-12-19): the bottom bar's move cards, at the end of
+  the type and range row (the name's row has no room to give), and the
+  quick-move wheel's spokes, beside the PP. There it is
+  the same component in its `compact` size: a shorter bar and no "Max" word
+  (rank 5 is the chip's `R5` over a full bar). The card or spoke is the
+  focused control, so its name carries the words after the PP, and its
+  focus ring is the button's own.
 - An excluded move shows no chip and no bar, and its detail says "Doesn't
   rank" in words.
 - The detail box lists each number with its bonus, for example
@@ -422,3 +430,15 @@ same seed, and the bar is a unit spec over its fill and accessible name.
 - Counts in §3 were taken from `PMD_MOVE_DATA` and `@pkmn/dex` gen 9 at
   `52c20b09`: 295 damaging moves in the EoS table, 96 of them with accuracy
   70 to 95, 168 at 100, 24 sure-hit.
+
+## 11. Open items
+
+- none (built 2026-12-12 and 13, so nothing is open) MR-1 to MR-6 (§8):
+  the profile's `moveRanks` field, `BALANCE.moveRanks` and the rank rules,
+  combat, profile v7 and earning, co-op through `CombatSheet.moveRanks`,
+  and the rank chip and exp bar on every move list with the wiki paragraph.
+- none (proposed as a fleet ticket by job 10667) the one layout fact §8
+  gives `ui-scale-probe`'s portrait phone: the rank bar fits a 44px move
+  row. `e2e/tests/ui-scale-probe.spec.ts` has no rank assertion.
+- none (owned by doc 85 §10, BM-1) `app-move-row` hosts the same rank chip
+  and bar when it lands (§7).

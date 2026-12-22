@@ -390,7 +390,8 @@
       "self": {
         "boosts": {
           "atk": 2
-        }
+        },
+        "statsRose": true
       },
       "log": [
         {

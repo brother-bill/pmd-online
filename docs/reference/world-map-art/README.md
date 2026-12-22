@@ -70,7 +70,24 @@ overlay's `--frame-row × -240px` with a 120 px idle step.
 
 Optional `sea.png`, `sky.png` and `marker-party.png` are **deliberately not
 made**. The backdrop paints its own sea and sky, the overlay mounts a strip
-only once it loads, and the brief excludes motion.
+only once it loads, and the brief excludes motion. (The owner ordered
+`marker-party.png` again on 2026-12-21, #7156, and on 2026-12-22 turned down
+the flag drawn for it, then three curved arrows, and approved a straight
+arrow. It is `feature/world-map/marker-party.png`, 48×32 and 247 bytes, not on
+the CDN yet. Its scripts, the two other arrows and the measured fit are in
+`motion/marker-party/`, and the order, with the upload steps, is
+`docs/art/orders/2026-12-22-world-map-party-marker.md`.)
+
+_Since 2026-12-22 `sea.png` is made_
+(`docs/art/orders/2026-12-22-world-map-sea-strip.md`). Its guide tiles and its
+own build, check and preview scripts are in `motion/sea/`. The strip was drawn
+with PixelLab that day and the owner approved it as drawn. It is not on the
+CDN yet; the order file has the upload command.
+
+_`sky.png` is made too_, the same day
+(`docs/art/orders/2026-12-22-world-map-sky-strip.md`): the painting's own
+clouds, cut out so the map can drift them. Its scripts and check are in
+`motion/sky/`. The owner approved it, and it is not on the CDN yet.
 
 ## Verification
 

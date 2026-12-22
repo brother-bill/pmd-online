@@ -38,7 +38,8 @@ recommended default. The mockups are SVG files in
   fallbacks that ship first so no child waits on art.
 - **Five owner questions** (§9): a bag Sort command, row height against
   rows per page, the detail box's size, tinting whole rows, and the art
-  order.
+  order. Q2 to Q5 have side-by-side previews captured from the game
+  (2026-12-20).
 
 ## §1 What the lists draw today
 
@@ -135,8 +136,49 @@ pad or touch player gets it with no hover. It is tied to the list with
 **Behavior (decided):** the Link moves and Reorder moves rows stay rows at
 the foot of the Moves page, drawn as today (they are actions, not moves).
 
+**Built (BM-2, fleet job 10989):** `shared/components/move-box/`
+(`app-move-box`, display only), in the info line's place on the dungeon
+ground menu's Moves, a partner's Moves and the restore picker, and on the
+hub Tab menu's Moves page. The Link moves and Reorder moves rows, and the
+Link, partner and Reorder pages, keep the info line's own text. Q3's answer
+is one constant, `MOVE_BOX_SIZE` in `list-rows.config.ts` (`'compact'`
+until the owner answers; `'full'` draws `app-move-details` in its taller
+slot through the same component). The choices made while building it:
+
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`MOVE_BOX_LINES.compact`), the item box's height and one more than
+  the four-line info line: the chip and category, the four values, then
+  three lines the rank line (doc 87 §7, `moveRankDetail`, kept from the
+  info line) and the effect share, the rank first. A page with a hint of
+  its own spends one of those three on it.
+- **Behavior (decided):** the Range value is the move card's short word
+  (`dungeon.hud.moves.range.*`, "Line 10 tiles"), as the Q3 preview drew
+  it, not the long `story.moveDetails.range.*` sentence, which cannot share
+  a line with three other values. The labels are `story.moveDetails.label.*`
+  and a Status move's power is `story.moveDetails.power.none`. No new keys.
+- **Behavior (decided):** the hub has no PP, so its box shows the move's
+  own max PP; a partner whose slots carry no PP does the same.
+- **Behavior (decided):** a partner's Moves page keeps its rule ("never
+  uses a move you switch off") as the box's last line, since it was the
+  info line's text there.
+- **Behavior (decided):** the box describes the cursor row. On the hub's
+  windowed list that is the row's own `aria-describedby`; on the ground
+  menu's `lib-game-menu` it is the menu's own `activeDescribedBy` input,
+  on the active option only.
+
 **The hub's Moves page** draws the same rows. It gains the PP column and the
 link brackets it never had, and stays read-only in town.
+
+**Built (BM-3, fleet job 11051):** `entries()` in `hub-menu.component.ts`
+hands each move to `app-move-row`, with the bracket (`chainGlyph`) outside
+the row and the rank meter in its marks.
+
+- **Behavior (decided):** PP is the leader's saved PP over the move's own
+  max, full where the save has none. A save can hold more than that max (a
+  rank or an IQ skill raises it in a dungeon), and the row stops at the max.
+- **Behavior (decided):** a move at 0 says "No PP" in the row and in its
+  name, as the dungeon's and the Team box's rows do. Choosing it still plays
+  its flourish: town spends no PP.
 
 ![The hub Tab menu, proposed](85-bag-and-move-lists/03-hub-menu.svg)
 
@@ -179,6 +221,47 @@ move's type chip, category and power, and who in the party can learn it
 **Behavior (decided):** the rows and the box read the same registry the
 lists read now. Nothing about what a bag holds, its slot count (doc 57 §3)
 or its order changes, unless the owner picks Sort (Q1).
+
+**Built (BM-4, fleet job 10823):** `shared/components/bag-row/`:
+`app-bag-row`, `app-item-box`, `app-bag-mark-icon` (the vector lock and
+star, `BAG_MARK_ORDER` ready for BM-8's strip) and `bag-row-label.ts`
+(`ITEM_CATEGORY_WORD_KEYS`, `bagTmFacts`, `bagRowAriaLabel`, and the TM
+learner line the purple counter and the box now share). The dungeon ground
+menu's Items and Throw pages and the hub Bag draw the row; the box takes the
+info line's place there and on the item's own submenu pages (actions, quick
+slot, give, use). Restore PP, the shops and storage are unchanged (§8.7).
+The choices made while building it:
+
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`ITEM_BOX_LINES`), one more than the four-line info line, so a TM in
+  town has a line each for its name and category, its description, its
+  move, who can learn it and the town cue. It is still one fixed height for
+  every item. The name, the TM line, the learners and the cue are one line
+  each with an ellipsis; the description takes whole lines of what is left.
+- **Behavior (decided):** the row words are "Stuck" (today's marker word)
+  and "Usable" for the town marker; the row's accessible name adds the TM's
+  type and then "usable in town". The box's town cue is today's
+  `story.town_use.menu_hint` / `menu_hint_give` sentence, not a new one.
+- **Behavior (decided):** the row keeps every marker the lists had
+  before it: Sticky (the lock and "Stuck"), an exclusive item's "works
+  from the bag" (doc 88 §6: its glyph beside the word, the word in the
+  row's `aria-label`, read off the registry so both menus mark the same
+  rows) and the dungeon's quick slot chip (#6105, projected after the
+  markers). The exclusive item's "Helps: …" line, which led the info line,
+  is the box's line right under the name.
+- **Behavior (decided):** the learners line is the purple counter's
+  (`story.shop.tm-learners.*`): who in the party can learn the disc, then
+  who already knows it, or "Checking…" while the learnset is read.
+- **Behavior (decided):** the box describes the bag list's cursor row
+  (`aria-describedby` on that row), and the cursor row of the item's
+  submenu pages (its actions, its quick slot, who gets it, who uses it)
+  through `lib-game-menu`'s `activeDescribedBy`. The revive list keeps its
+  info line and points at nothing.
+- The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
+  draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
+  `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
+  text's size (1em, no `artPx`). Neither page's rows change height. The
+  item box's sprite is a fixed 48 design px (`ITEM_BOX_ART_PX`).
 
 ## §5 Phones and the screen-space rules
 
@@ -239,8 +322,13 @@ marks.
 - **Keyboard, pad and touch:** unchanged, because the lists are unchanged.
   The boxes follow the cursor and are never hover-only.
 - **Language:** every new word is a key in en, es and ja. Move names stay
-  English (owner); item names are #5348; until then both, and the effect
-  text, are registry English marked `lang="en"`.
+  English (owner). Item names have Spanish rows and one helper,
+  `shared/lib/items/item-name.ts` (#7288); in Japanese they stay English.
+  The bag row and the item box mark a name `lang="en"` only where it is
+  English on a page that is not (`itemNameLang`), and every bag menu, the
+  quick items and the item wheel follow a language switch while open
+  (`PAGE_LANGUAGE`, `core/services/i18n/page-language.ts`). The move names
+  and the effect text are registry English marked `lang="en"`.
 
 ## §8 Behavior (decided)
 
@@ -269,6 +357,95 @@ place, so changing the answer later is one edit.
 | Q3 | **Move box size** in the dungeon ground menu | The compact box (chip, category, four numbers, effect), as mocked | The full `app-move-details` panel (adds target), which needs a taller fixed slot |
 | Q4 | **Tint**: color each move row faintly by its type, as the battle cards are? | No: the type edge and the badge only. Four tinted rows under a gold cursor wash read as noise in a list. | Tint every row like the cards (`TYPE_TINT_SHARE`) |
 | Q5 | **Art**: order the five icons in §6 from PixelLab? | Yes, as §6 and the order file | Keep the vector glyphs for good |
+
+### Previews of Q2 to Q5 (2026-12-20)
+
+The owner asked to see these before deciding (2026-12-19, #7136: "I am
+not sure what this is about. need to see some concept/preview UI"). Each
+picture shows both options side by side, the recommended one on the left,
+at three sizes: a desktop at 1920×1080 cropped to the menu, a phone held
+upright (390×844) and a phone held sideways (844×390). Each picture was
+captured from the game in a browser (the e2e build) on Tiny Woods floor 1.
+The leader is a Charmander set to Ember, Metal Claw, Dragon Breath and
+Smokescreen, with a full bag of 16 stacks.
+
+What is real and what is a stand-in:
+
+- **Real components:** the move rows are BM-1's `app-move-row` and its
+  category glyphs (PR #3077, not merged when these were taken). The item
+  pictures are each item's own sprite (`app-item-icon`), and the full
+  panel is `app-move-details` with its `app-type-chip`.
+- **Stand-ins for children not built:** the compact move box (BM-2), the
+  bag row (BM-4: the sprite is drawn before the name in today's Items
+  row), and the pixel category cells of Q5 (no PixelLab cell is drawn
+  yet).
+- The code that drew them was a throwaway patch over PR #3077 and is not in
+  this pull request. Nothing in the game changes.
+
+**Q2, bag rows.** Measured in the game, today's bag rows are already taller
+than 36 design px at all three sizes. At 1920×1080 the text sets them
+(38 CSS px), and on a phone the 24 CSS px touch floor does. So both options
+show the same rows a page: 9 on the desktop, 5 sideways, 1 upright. The
+"16 a page against 13" in the table above assumed 26 px rows, which the
+game does not draw at these sizes. Here the choice is only the size of the
+art.
+
+![Q2: 24 px item art against 16 px, desktop and phones](85-bag-and-move-lists/q2-bag-row-height.png)
+
+**Q3, the move box.** The compact box fits today's fixed info slot. The
+full panel adds Target and the long range words ("A straight line up to 10
+tiles, stopping at the first Pokémon"). It needs a taller slot: the menu
+grows from 555 to 773 px on the desktop, and on an upright phone the panel
+runs past the bottom of the HUD strip. It also shows the move's PP maximum
+only (12), where the compact box shows the PP left (12/12).
+
+![Q3: the compact move box against the full move details panel](85-bag-and-move-lists/q3-move-box.png)
+
+**Q4, row tint.** BM-1's rows as built, then with its one constant,
+`MOVE_ROW_TINT`, set to `true`. That paints each row in the move card's
+body tint (`typeTint().body`).
+
+![Q4: move rows with the type edge and badge only, against tinted rows](85-bag-and-move-lists/q4-row-tint.png)
+
+**Q5, the icon art.** The left column is NOT PixelLab output. It shows
+16×16 pixel stand-ins made from BM-1's own shapes in the art order's
+colors, with an outline and shading, to show how a 16-pixel cell reads at a
+row's size. The type badges beside them are real PixelLab art
+(`ui/type-icons.png`), the style the order asks for. The bag markers
+(Sticky, Use in town) are not shown, because the bag row that carries them
+is BM-4. The last row of the picture enlarges the desktop rows.
+
+![Q5: pixel stand-ins for the PixelLab cells against the vector glyphs](85-bag-and-move-lists/q5-icon-art.png)
+
+**Seen on an upright phone, under every option:** the dungeon ground menu
+sits in the HUD strip above the log, about 180 CSS px tall. The Moves page
+loses its title off the top, and the Items page shows one row a page
+("Page 3 / 16"). The hub Tab menu moves into the band sheet there (§5), but
+the dungeon ground menu does not.
+
+**Q2 answered (owner, 2026-12-21): 16 px item art, keeping nine items a
+page in the dungeon**, not 24 px art in 36 px rows. The dungeon Items and
+Throw pages draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX`
+in `list-rows.config.ts`, passed as `app-bag-row`'s `artPx`), the same box
+as #3114's `DUNGEON_BAG_ART_PX`, which it replaced. It sits under the text's 0.625 line box,
+so the rows keep the list pages' 38 px and nine a page at 1920x1080. The
+town Bag keeps its rows and draws the sprite at the text's size (1em), as
+#3114 left it: 78 px rows, four a page. The page sizes that led to the
+answer:
+
+**Q2, the real page sizes (BM-4, 2026-12-20).** The table's "13 rows a
+page instead of 16" took the pane as 432 px of 26 px rows at a font scale of 1.
+Design space's font scale is 3 (`UI_DESIGN_FONT_SCALE`), and the hub Bag
+already states its row as `26px x --ui-font-scale`, so on a 1920x1080
+screen the pane (432 design px, less the page rail's ~72) held about 4 hub
+rows of 78 and about 9 dungeon rows of 38 (the dungeon's rows are the list
+pages' 0.625 line box, not 26 px). The default as built, 36 px at the row's
+type, is 108 design px: 3 rows a page in both menus, measured on the e2e
+build at 1920x1080 (2026-12-20: 108 px rows in a 358 px list, ten stacks
+over 3 pages in the hub and 4 in the dungeon). The figures for today's
+rows are arithmetic from the stylesheets; the portrait phone's figure is
+`bm4-probe`. The alternative (16 px art in today's rows)
+keeps today's page sizes, and is what the owner chose.
 
 **Q1 answered (owner, 2026-12-06): Sort**, the recommended option, and no
 manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
@@ -306,6 +483,37 @@ manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
   `core/services/save/save.service.ts`'s `getBag` / `setBag`), a schema
   version bump that this child does not make.
 
+**The storage-style grid, and the first half of BM-4 (owner, 2026-12-20).**
+A Discord request (baleon6825, 2026-12-18: "It'd be nice if it was like how
+u see it in the storage") asked for the bag as a grid of tiles. The owner
+chose **A: keep the list, and add each item's sprite to its row** (this
+design's bag row), over a grid, and asked to see it before approving.
+What is built so far is the row's art:
+
+- `app-bag-row` (`shared/components/bag-row/`), display only, inside each
+  row's button on the dungeon Items and Throw pages and the town menu's Bag.
+  The item's `app-item-icon` sits in a square box. The box is drawn on every
+  row, art or not, so the window's one-row measure still holds. (#3114
+  projected the list's own words into it; the second half of BM-4, §4
+  "Built", gave the row its own name, markers and count, and kept the Sticky
+  marker, the exclusive item's marker, doc 88 §6, and the quick slot chip.)
+- **Q2 answered (owner, 2026-12-20): 16 px sprites, nine items a page, in
+  the dungeon bag.** The previews of #3114 put the sprite at the text's
+  size (1em), which took the dungeon rows from 38 to 54 px at 1920x1080,
+  nine rows a page to six. The owner chose neither that nor Q2's 24 px. The
+  dungeon Items and Throw pages draw the sprite in a fixed 16 design px box
+  (`BAG_ROW_ART_PX` in `list-rows.config.ts` since the second half, which
+  replaced `DUNGEON_BAG_ART_PX`; `app-bag-row`'s `artPx`). It sits under
+  the text's 0.625 line box, so the rows keep their 38 px and nine a page.
+- **The town Bag keeps the text-sized box** (1em, `app-bag-row`'s default),
+  as the owner's answer left it. Its rows' floor is already 26/14 of the
+  text, so the sprite leaves them at 78 px and four a page.
+  `scripts/capture-bag-rows.cjs` measures both pages.
+- The rest of BM-4 is built (§4 "Built"): the item box in place of the
+  info line, the category words, the Use marker in town and a TM's type
+  badge. The phone's row height is held by `ui-scale-probe`'s portrait
+  phone (Open items).
+
 ## §10 Children
 
 Each is one pull request; BM-1 and BM-4 come first, and the rest depend on
@@ -324,7 +532,7 @@ one of them.
 
 Out of scope: the battle move cards and wheel (already done, doc 69),
 the shops and storage (`appPmdItemTile`), and translating item names
-(#5348; move names stay English, by the owner's rule).
+(#7288, `item-name.ts`; move names stay English, by the owner's rule).
 
 ## §11 The mockups
 
@@ -346,3 +554,60 @@ illustrative.
 | `04-team-info.svg` | the Team box Info panel with move rows and the move preview card |
 | `05-phone-portrait.svg` | the Items page in the band sheet on a phone held upright |
 | `06-art-order.svg` | the icons that exist, and the five the order adds |
+
+The four PNG previews beside them were captured from the game, not drawn
+(§9, "Previews of Q2 to Q5"). Unlike the SVGs, they show the CDN's art as
+the game draws it (item and Pokémon sprites, the Tiny Woods tiles), as the
+wiki's pictures in `public/wiki-media/` do:
+
+| File | Shows |
+|---|---|
+| `q2-bag-row-height.png` | Q2: 24 px item art against 16 px, in the dungeon Items page |
+| `q3-move-box.png` | Q3: the compact move box against `app-move-details` |
+| `q4-row-tint.png` | Q4: untinted move rows against tinted ones |
+| `q5-icon-art.png` | Q5: pixel stand-ins for the PixelLab cells against the vector glyphs |
+
+## §12 Open items
+
+- #5578 done: BM-7, the bag's Sort (§9 "Q1 answered", §10):
+  `sortBagRows` in `shared/lib/items/bag-sort.ts`, the `bag.sort` binding
+  (S, pad Y), the Sort button on the dungeon Items page and the town Bag,
+  and `DungeonTurnStore.sortInventory`. The parent closed with only this
+  child built; the rest is below.
+- none (proposed as a fleet ticket by job 10667) BM-1, `app-move-row`
+  with the vector category glyphs and the move row's label keys, adopted on
+  the dungeon Moves, teammate Moves, restore and Link pages (§3, §10).
+- none (built by fleet job 10989, see §3 "Built") BM-2, the move box in
+  place of `menu-info` on every move page, with `story.moveDetails.*`
+  words (§3, §10).
+- none (built by fleet job 11051, see §3) BM-3, the hub Moves
+  page on `app-move-row`, with PP and brackets (§10).
+- none (built by fleet job 10823, see §4 "Built") BM-4, `app-bag-row` and
+  the item box with category word keys, on the dungeon Items and Throw
+  pages, the hub Bag and the TM facts and learners (§4, §5, §10).
+- none (built by fleet job 10988) the bag row's height on
+  `ui-scale-probe`'s portrait phone, the browser half of §5: the town Bag
+  opened by a tap in the band sheet, each row at least 44 CSS px and the
+  sheet held to the phone floors at its 14px text floor
+  (`helpers/phone-floors.ts`'s `BAND_SHEET`). Its first run found Sort
+  35px wide on touch; the sheet now gives it 44px both ways.
+- none (built by fleet job 10998) the same sheet driven by keys: the probe
+  presses a key over a Bag of more than a page and holds the key caps a
+  touch player never sees (Sort's S, the list's PgUp/PgDn cue) to the 14px
+  floor. They drew at 11.9 and 11.6px; the sheet now sets `--ui-text-floor`
+  to 14px (`pmd-menu-panel.scss`), and Sort's word and key cap floor
+  against it as the cue already did.
+- none (built by fleet job 11034, see §4 "Built") an `aria-describedby` for
+  `lib-game-menu`'s active option (`activeDescribedBy` in `libs/kit`'s
+  ngx-ui), so the dungeon item's submenu pages point at the item box as the
+  bag list does.
+- none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
+  panel's move rows with `appMovePreview` and matchup badges (§10).
+- none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
+  the Move Relearner and move replace dialogs (§10).
+- none (waits for the owner's answer to §9 Q5 and the operator's PixelLab
+  upload) BM-8, the art strips: two sheet services on the
+  `TypeIconSheetService` pattern (§6, §10).
+- none (not decided: it needs a save schema bump nobody has asked for) the
+  town Bag's sorted order across a reload; today it lasts the session (§9,
+  "What persists").

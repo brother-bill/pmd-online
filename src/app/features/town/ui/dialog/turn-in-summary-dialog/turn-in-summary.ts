@@ -4,12 +4,18 @@ import { missionTitle, type MissionTitleText } from '../../../lib/missions/missi
 import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
 import type { BatchTurnIn } from '../../../services/mission-turn-in/mission-turn-in.service';
 
+/** One sentence of a row, and the items it names, whose pictures are drawn beside it. */
+export interface TurnInSummaryLine {
+    text: string;
+    itemIds?: readonly string[];
+}
+
 /** One job's row in the square's turn-in summary (doc 82 §8). */
 export interface TurnInSummaryRow {
     /** The job, as the board titles it. */
     title: string;
     /** What it paid, one sentence a line; or why it paid nothing. */
-    lines: string[];
+    lines: TurnInSummaryLine[];
     /** False for a job that paid nothing (expired, or left for the board). */
     paid: boolean;
 }
@@ -26,7 +32,9 @@ export interface TurnInSummaryData {
  * taken (`already-turned-in`, which pays nothing here and needs no word).
  *
  * - A paid job: its money and rank points, its items (the job's own, a
- *   top-rank notice's treasure), the Egg's outcome and the vault credit.
+ *   top-rank notice's treasure or Dust), the Egg's outcome and the vault credit.
+ *   A rescued Pokémon who asks to join (`board-recruit.ts`) is not here:
+ *   it asks after this summary and the rank-ups.
  * - An expired daily job: that it expired and paid nothing.
  * - A job left unpaid (an Egg that could not be read, a turn-in that
  *   failed): why, and to turn it in at the board.
@@ -40,25 +48,28 @@ export function turnInSummary(results: readonly BatchTurnIn[], t: MissionTitleTe
             case 'already-turned-in':
                 continue;
             case 'expired':
-                rows.push({ title, lines: [t('story.turn-in-summary.expired')], paid: false });
+                rows.push({ title, lines: [{ text: t('story.turn-in-summary.expired') }], paid: false });
                 continue;
             case 'egg-unreadable':
-                rows.push({ title, lines: [t('story.turn-in-summary.egg-unreadable')], paid: false });
+                rows.push({ title, lines: [{ text: t('story.turn-in-summary.egg-unreadable') }], paid: false });
                 continue;
             case 'failed':
-                rows.push({ title, lines: [t('story.turn-in-summary.failed')], paid: false });
+                rows.push({ title, lines: [{ text: t('story.turn-in-summary.failed') }], paid: false });
                 continue;
             case 'paid': {
                 const { money, rp } = outcome.mission.reward;
                 total.money += money;
                 total.rp += rp;
-                const lines = [rewardLine(money, rp, t)];
+                const lines: TurnInSummaryLine[] = [{ text: rewardLine(money, rp, t) }];
                 if (outcome.payment.itemNames.length > 0) {
-                    lines.push(t('story.turn-in-summary.items', { items: outcome.payment.itemNames.join(', ') }));
+                    lines.push({
+                        text: t('story.turn-in-summary.items', { items: outcome.payment.itemNames.join(', ') }),
+                        itemIds: outcome.payment.itemIds,
+                    });
                 }
-                lines.push(eggReceiptLine(outcome.payment.egg, t));
-                if (outcome.vaultCredited) lines.push(vaultCreditLine(outcome.mission, t));
-                rows.push({ title, lines: lines.filter(line => line !== ''), paid: true });
+                lines.push({ text: eggReceiptLine(outcome.payment.egg, t) });
+                if (outcome.vaultCredited) lines.push({ text: vaultCreditLine(outcome.mission, t) });
+                rows.push({ title, lines: lines.filter(line => line.text !== ''), paid: true });
                 continue;
             }
         }

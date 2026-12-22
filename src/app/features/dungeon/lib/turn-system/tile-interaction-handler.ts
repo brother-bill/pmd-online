@@ -1,7 +1,8 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
+import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
@@ -10,6 +11,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne, traversalOf } from './terrain-traversal';
+import { liveTypes } from './live-types';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
 import { isEnemy, isWalkingPartyAlly } from './entity-queries';
@@ -36,8 +38,8 @@ export interface TileInteractionResult {
     itemCount?: number;
     /** Find-item objective attached to the picked floor instance. */
     missionId?: string;
-    /** Which counter (`BazaarServiceKind`), on a `bazaar-stall` result. */
-    stallKind?: string;
+    /** Which counter, on a `bazaar-stall` result. */
+    stallKind?: BazaarServiceKind;
     /** Where the thing that produced this result is. */
     at?: GridPosition;
     /**
@@ -87,6 +89,12 @@ export interface DeliveryOffer {
  * with stairs never springs a trap. Pure logic, no Phaser.
  */
 export class TileInteractionHandler {
+    /**
+     * The pay-up sheet has been asked since the leader last stood on a
+     * Kecleon carpet (`checkLeaderTile`): it opens once per departure.
+     */
+    private checkoutAsked = false;
+
     constructor(
         private readonly dungeonState: DungeonStateManager,
         private readonly store: DungeonTurnStore,
@@ -178,10 +186,22 @@ export class TileInteractionHandler {
         // (`?.` on the store's own methods, like the `stats?` tolerance
         // above: spec harnesses hand this handler partial store stubs, and a
         // shop-less floor must not be the thing that makes them throw.)
+        //
+        // ONCE per departure: the sheet a step off the carpet opened is not
+        // opened again until the leader has been back on it. A ware that
+        // cannot go back (thrown, eaten, glued down by a Sticky Trap) stays
+        // on the ledger after the sheet's Put back, and asking again on
+        // every later step skipped every tile the leader walked onto: no
+        // pickup, no stairs, no trap, anywhere on the floor (player report,
+        // 2026.12.18: a thrown ware fell off the carpet, and after that
+        // nothing could be picked up at all). What is still owed then is
+        // settled as the ledger always was: theft on leaving the floor.
         const onCarpet = this.dungeonState.isShopTileAt(pos.x, pos.y);
         this.store.setOnShopCarpet?.(onCarpet);
+        if (onCarpet) this.checkoutAsked = false;
         const unpaid = this.store.unpaidItems?.() ?? [];
-        if (!onCarpet && unpaid.length > 0 && !this.store.shopHostile?.()) {
+        if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
+            this.checkoutAsked = true;
             return { type: 'shop-checkout' };
         }
 
@@ -424,7 +444,7 @@ export class TileInteractionHandler {
         price: number,
         context: TurnEngineContext,
     ): TileInteractionResult {
-        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
             context.addMessage('dungeon.log.shop.bag-full');
             return { type: 'none' };
@@ -502,7 +522,7 @@ export class TileInteractionHandler {
         // are news the first time and log spam every time after.
         const known = trap.revealed;
 
-        if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
+        if (def?.ground && isAirborne(liveTypes(entity), [entity.stats?.ability])) {
             if (!known) {
                 this.revealUntriggered(pos);
                 context.addMessage('dungeon.log.trap.floated-over', {
@@ -576,8 +596,8 @@ export class TileInteractionHandler {
      * Chebyshev 1, and the keeper row is TWO tiles off the aisle
      * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
      */
-    private nextBazaarStall(pos: GridPosition): { kind: string; at: GridPosition } | null {
-        let found: { kind: string; at: GridPosition } | null = null;
+    private nextBazaarStall(pos: GridPosition): { kind: BazaarServiceKind; at: GridPosition } | null {
+        let found: { kind: BazaarServiceKind; at: GridPosition } | null = null;
         const adjacentNow = new Set<string>();
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -696,7 +716,7 @@ export class TileInteractionHandler {
         pos: GridPosition,
         at: GridPosition,
         context: TurnEngineContext,
-    ): { delivery?: DeliveryOffer; stallKind?: string } | null {
+    ): { delivery?: DeliveryOffer; stallKind?: BazaarServiceKind } | null {
         if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
         const tile = this.dungeonState.getTileStateAt(at.x, at.y);
         const client = tile?.hasMissionClient;
@@ -781,5 +801,5 @@ export class TileInteractionHandler {
 
 /** An item's registry name — a log PARAM, never the raw key (doc 30 §1.7). */
 function itemDisplayName(itemKey: string): string {
-    return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+    return itemConfigOf(itemKey)?.name ?? itemKey;
 }

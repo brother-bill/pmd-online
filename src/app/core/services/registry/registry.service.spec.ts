@@ -737,6 +737,25 @@ describe('RegistryService — held raid prizes (doc 28 §4)', () => {
     });
 });
 
+describe("RegistryService — an Egg's 409s (doc 91 §2.1, doc 93 §5.3)", () => {
+    const conflict = (message: string) => async (): Promise<PmdApiReply> => ({
+        status: 409,
+        body: { statusCode: 409, message, error: 'Conflict' },
+    });
+
+    it('a full register is the roster, which a Set free can fix', async () => {
+        serve(conflict('the roster is full (1000); the Egg waits until there is room'));
+        const { registry } = setup([]);
+        expect(await registry.mintEgg('daily-2026-12-15-3', 'Pichu')).toEqual({ kind: 'roster-full' });
+    });
+
+    it('an Egg before its due instant is not yet', async () => {
+        serve(conflict('the Egg from mission daily-2026-12-15-3 hatches at 2026-12-17T07:05:00.000Z'));
+        const { registry } = setup([]);
+        expect(await registry.mintEgg('daily-2026-12-15-3', 'Pichu')).toEqual({ kind: 'not-yet' });
+    });
+});
+
 describe('RegistryService — presence seal flag (doc 28 §2)', () => {
 
     it('is 1 only when the LEADER carries the seal', async () => {
@@ -866,12 +885,11 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
     });
 
     it('does not re-ask on every hub entry once an answer failed to verify', async () => {
-        // An answer that fails verification (the register's key was
-        // unpublished until 2026-12-19; a dev build against a local api-time
-        // still fails every one) fails closed and NOTHING caches — which is
-        // how hub entry became an unconditional GET on every single walk into
-        // the square. The read
-        // cache cannot cover this on its own: a registry write clears it.
+        // An answer that fails verification (a build with no register key, or
+        // a dev build against a local api-time, fails every one) fails closed
+        // and NOTHING caches — which is how hub entry became an unconditional
+        // GET on every single walk into the square. The read cache cannot
+        // cover this on its own: a registry write clears it.
         const apiCalls = serve(apiMock(async () => ({
             body: {
                 payload: {

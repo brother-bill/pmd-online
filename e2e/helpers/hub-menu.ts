@@ -26,7 +26,9 @@ interface HubMenuState {
  * before each press, so a late open is never toggled shut.
  */
 export async function openHubMenu(page: Page): Promise<Locator> {
-    const menu = page.locator('app-hub-menu .ground-menu');
+    // On a touch screen held upright the menu is a band sheet, rendered into
+    // a body-level overlay pane (PmdBandSheetDirective), so outside the host.
+    const menu = page.locator('app-hub-menu .ground-menu, .pmd-band-sheet-pane .ground-menu.sheet');
     const read = (): Promise<HubMenuState> =>
         page.evaluate(() => (window as any).__pmdTestApi.hubMenu());
     for (let press = 0; press < 3; press++) {

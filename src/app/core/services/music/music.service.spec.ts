@@ -128,6 +128,43 @@ describe('MusicService: the mixer', () => {
         expect(gain().events.length).toBe(before);
     });
 
+    it.each([1, 0.1, 0])('lands a fade-in on a slider moved during it (music %s)', async level => {
+        vi.useFakeTimers();
+        const playing = music.play('explorers_of_sky/theme', { fadeInMs: 400 });
+        await vi.advanceTimersByTimeAsync(0);
+        await playing;
+
+        settings.setMusic(level);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(400);
+
+        // Measured in Firefox on the main menu (2026-12-22): Music at 0% set
+        // during the fade-in left the theme at the old level for good.
+        expect(gain().value).toBeCloseTo(expected(0.3, level), 5);
+    });
+
+    it('leaves a track stopped mid fade-in to its fade-out, whatever the slider did', async () => {
+        vi.useFakeTimers();
+        const playing = music.play('explorers_of_sky/theme', { fadeInMs: 400 });
+        await vi.advanceTimersByTimeAsync(0);
+        await playing;
+
+        settings.setMusic(1);
+        TestBed.tick();
+        // The fake never glides: put the gain where a real one is mid-ramp.
+        gain().value = 0.03;
+        const stopped = music.stop(400);
+        const ramps = gain().ramps().length;
+        await vi.advanceTimersByTimeAsync(0);
+        // The cancelled fade-in does not write the slider over the fade-out.
+        expect(gain().events.at(-1)?.op).toBe('setTargetAtTime');
+        expect(gain().ramps().length).toBe(ramps);
+
+        await vi.advanceTimersByTimeAsync(400);
+        await stopped;
+        expect(gain().value).toBe(0);
+    });
+
     it('lets a mute cut a fade-in short, rather than land on the level from before it', async () => {
         vi.useFakeTimers();
         const playing = music.play('explorers_of_sky/theme', { fadeInMs: 400 });
@@ -286,6 +323,20 @@ describe('MusicService: loop seams', () => {
         await vi.advanceTimersByTimeAsync(seam.leadMs);
         expect(pause).toHaveBeenCalled();
         expect(outgoing.disconnected).toBe(true);
+    });
+
+    it('lands the next pass on a slider moved during its fade-in', async () => {
+        await music.play(NIGHT_TOWN_BGM);
+        const [first] = tapped();
+        const seam = BALANCE.musicLoop.nightTown;
+        playingAt(first, 74.5);
+        await vi.advanceTimersByTimeAsync(750 - seam.leadMs);
+
+        TestBed.inject(AudioSettingsService).setMusic(0.1);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(seam.fadeInMs);
+
+        expect(audio.context().gains[1].gain.value).toBeCloseTo(0.35 * 0.3 * 0.1, 5);
     });
 
     it('starts Sacred Shrine\'s next pass at full level under the fading tail', async () => {

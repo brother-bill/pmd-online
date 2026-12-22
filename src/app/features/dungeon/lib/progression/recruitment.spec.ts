@@ -1,4 +1,5 @@
 import {
+    bossOfferOpen,
     bossRecruitChance,
     bossRecruitRoll,
     recruitBase,
@@ -142,5 +143,17 @@ describe('bossRecruitRoll — the shared boss revisit roll (#1958)', () => {
         for (const count of buckets) {
             expect(Math.abs(count - N / 10)).toBeLessThan(N / 10 * 0.08);
         }
+    });
+});
+
+describe('bossOfferOpen — owning one already (owner 2026-12-20, #7036)', () => {
+    it('solo, the boss asks whether or not one is owned', () => {
+        expect(bossOfferOpen({ owned: false, inParty: false })).toBe(true);
+        expect(bossOfferOpen({ owned: true, inParty: false })).toBe(true);
+    });
+
+    it('in a party, only a member without one is asked', () => {
+        expect(bossOfferOpen({ owned: false, inParty: true })).toBe(true);
+        expect(bossOfferOpen({ owned: true, inParty: true })).toBe(false);
     });
 });

@@ -100,8 +100,8 @@ export class MusicService {
             const volume = this.volume;
             const silenced = this.settings.silenced();
             const level = this.audio && this.graph.volumeFor(this.audio);
-            // A fade owns the level while it runs and lands on the value it
-            // reads at its start; stamping the slider on top would jump. A
+            // A fade owns the level while it runs, and stamping the slider on
+            // top would jump: `fadeIn` lands on the slider's value then. A
             // mute does not wait for it: a fade-in would land on the level
             // from before the mute, and a fade-out cut short still stops.
             if (level && (!level.fading || silenced)) level.set(volume);
@@ -238,7 +238,7 @@ export class MusicService {
             () => {
                 if (this.audio !== el) return 'playing' as const;
                 this.unpark();
-                if (opts.fadeInMs) void this.levelOf(el).fadeTo(this.volume, opts.fadeInMs);
+                if (opts.fadeInMs) this.fadeIn(el, opts.fadeInMs);
                 this.armSeam(el, track);
                 return 'playing' as const;
             },
@@ -569,7 +569,7 @@ export class MusicService {
         next.play().then(
             () => {
                 if (this.audio !== next) return;
-                if (fadeInMs > 0) void level.fadeTo(this.volume, fadeInMs);
+                if (fadeInMs > 0) this.fadeIn(next, fadeInMs);
                 this.armSeam(next, watch.track);
             },
             () => {
@@ -609,6 +609,21 @@ export class MusicService {
         el.pause();
         el.src = '';
         this.graph.release(el);
+    }
+
+    /**
+     * Fade the playing element up to the slider's level over `ms`, landing on
+     * where the slider is at the END: the effect leaves a level alone while a
+     * fade owns it, so a slider moved during the ramp was otherwise lost, and
+     * the track kept the old level until the next move. A fade cut short by a
+     * `play()` or `stop()` finds the element no longer ours, or already on its
+     * next fade, and writes nothing.
+     */
+    private fadeIn(el: HTMLAudioElement, ms: number): void {
+        const level = this.levelOf(el);
+        void level.fadeTo(this.volume, ms).then(() => {
+            if (this.audio === el && !level.fading) level.set(this.volume);
+        });
     }
 
     private fadeOutAndStop(el: HTMLAudioElement, ms: number): Promise<void> {

@@ -17,9 +17,9 @@ import { floorSeedFrom } from '../../../../shared/lib/util/rng';
  * - **Coat.** A Pit trial and the weekly raid always guard a shiny
  *   (`bossAlwaysShiny`, which `BossFloor` calls). A story boss rolls
  *   `BALANCE.shinyBossChance` (`storyBossShiny`) from the run seed under
- *   the run's contents salt when the floor builds, so nothing before the
- *   run can name its coat, an expedition code included
- *   (`floor-contents.ts`, owner 2026-12-10). A legendary or a mythical
+ *   the run's coat salt when the floor builds, so nothing before the run
+ *   can name its coat, an expedition code included (`floor-contents.ts`,
+ *   owner 2026-12-10), and a resumed run keeps it (owner 2026-12-19). A legendary or a mythical
  *   story boss rolls `BALANCE.legendaryShinyChance` instead
  *   (`storyBossShinyChance`, owner 2026-12-12).
  */
@@ -37,7 +37,7 @@ export function bossAlwaysShiny(ctx: BossCoatContext): boolean {
 
 /**
  * A story boss's coat: a pure hash of the run's CONTENTS seed
- * (`DungeonRunService.contentsRunSeed`, the run seed under its salt), the
+ * (`DungeonRunService.contentsRunSeed`, the run seed under its coat salt), the
  * floor and the boss's spawn slot, never a gameplay draw, so every party
  * member holding the starter's salt sees the same coat whenever their boss
  * floor builds. Unchanged from the run-seed roll on a run with no salt.

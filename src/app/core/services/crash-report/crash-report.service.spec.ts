@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { CRASH_REPORTING_OPTIONS, CrashReportService as SharedCrashReportService } from '@singularity/ngx-utils';
 import { environment } from '../../../../environments/environment';
-import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
+import { CATALOG_MISMATCH_REPORT, CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
@@ -950,6 +950,18 @@ describe('CrashReportService (pmd-online)', () => {
             expect(message.mock.calls[0][1].tags).toEqual({ where: 'district/painting-missing' });
         });
 
+        it('a link that keeps dropping is sent from every device, twice a day', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 21, 12));
+            const reports = withLoader(deferredLoader().load);
+            const rejoins = () => reports.admitDegradation('party/link-health', 'Party link degraded: rejoins');
+            const sent = { budget_kind: 'link-degraded:rejoins', sample_rate: '1' };
+            expect([rejoins(), rejoins(), rejoins()]).toEqual([sent, sent, null]);
+            now.mockReturnValue(Date.UTC(2026, 11, 22, 12));
+            expect(rejoins()).toEqual(sent);
+        });
+
         it('real errors, unlisted warnings and the closed save send as today, on any day', () => {
             quiet();
             vi.spyOn(Math, 'random').mockReturnValue(0.99);
@@ -993,6 +1005,63 @@ describe('CrashReportService (pmd-online)', () => {
         });
     });
 
+    describe('paired party links, counted (doc 49 §7.6.4 (b))', () => {
+        /** The browser's resolved time zone, as `Intl` would report it. */
+        const timeZone = (zone: string | undefined) =>
+            vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+                .mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions);
+
+        it('is never an event: the day\'s counts, with the time-zone continent, ride on the next day\'s summary beside its failures', () => {
+            vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+            const zone = timeZone('America/Chicago');
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const crumb = vi.spyOn(reports, 'addBreadcrumb');
+
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '200-300ms' });
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '200-300ms' });
+            zone.mockReturnValue({ timeZone: 'Europe/Berlin' } as Intl.ResolvedDateTimeFormatOptions);
+            reports.countPairedOutcome({ route: 'direct-nat', account: 'signed-out', rtt: '<50ms' });
+            reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+            expect(message).not.toHaveBeenCalled();
+            expect(crumb.mock.calls.filter(([c]) => c.category !== 'degradation')).toEqual([]);
+
+            now.mockReturnValue(Date.UTC(2026, 11, 3, 8));
+            random.mockReturnValue(0);
+            reports.countPairedOutcome({ route: 'direct-lan', account: 'unknown', rtt: 'none' });
+            expect(message).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledWith('counted 1 expected-network degradation, 3 paired party links', {
+                level: 'info',
+                tags: { where: FOREIGN_SUMMARY_WHERE, day: '2026-12-02', sample_rate: String(BALANCE.crashReportForeignSummarySampleRate) },
+                extra: {
+                    count: 0,
+                    reasons: {},
+                    sample: '',
+                    network: { 'party-failed:pairing': 1 },
+                    paired: { 'relayed|signed-in|200-300ms|na': 2, 'direct-nat|signed-out|<50ms|eu': 1 },
+                },
+                fingerprint: [FOREIGN_SUMMARY_WHERE],
+            });
+        });
+
+        it('counts a browser with no time zone as unknown, and drops facts off their enums', () => {
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+            timeZone(undefined);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '<50ms' });
+            reports.countPairedOutcome({ route: '203.0.113.7' as never, account: 'signed-in', rtt: '<50ms' });
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '42ms' as never });
+
+            now.mockReturnValue(Date.UTC(2026, 11, 3, 8));
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '<50ms' });
+            expect(message.mock.calls[0][1].extra?.['paired']).toEqual({ 'relayed|signed-in|<50ms|unknown': 1 });
+        });
+    });
+
     it('a worker the update service took away is one warning with the worker\'s own words (2026-12-02)', () => {
         const reports = withLoader(deferredLoader().load);
         const message = vi.spyOn(reports, 'captureMessage');
@@ -1025,5 +1094,46 @@ describe('CrashReportService (pmd-online)', () => {
         });
         expect(context.tags['error']).toHaveLength(200);
         expect(context.extra).toEqual({ error, usageMiB: 3, quotaMiB: 1024 });
+    });
+
+    it('a Register catalog mismatch is one warning tagged with both catalogs, both builds and the verdict (#7062)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const message = vi.spyOn(reports, 'captureMessage');
+        const client = '0123456789ab'.padEnd(64, 'c');
+        const server = 'fedcba987654'.padEnd(64, 'd');
+        reports.reportCatalogMismatch({
+            clientCatalog: client,
+            serverCatalog: server,
+            running: { version: '2026.12.19+1111111', main: 'main-RUN00000.js' },
+            served: { version: '2026.12.20+2222222', main: null },
+            verdict: 'stale-client',
+        });
+        reports.reportCatalogMismatch({
+            clientCatalog: client,
+            serverCatalog: null,
+            running: { version: null, main: null },
+            served: null,
+            verdict: 'unknown',
+        });
+        expect(message).toHaveBeenCalledTimes(2);
+        const [text, context] = message.mock.calls[0];
+        expect(text).toBe(CATALOG_MISMATCH_REPORT.message);
+        expect(context.level).toBe('warning');
+        expect(context.fingerprint).toEqual([CATALOG_MISMATCH_REPORT.where, CATALOG_MISMATCH_REPORT.message, 'stale-client']);
+        expect(context.tags).toEqual({
+            where: 'acquisition',
+            client_catalog: '0123456789ab',
+            server_catalog: 'fedcba987654',
+            running_build: 'main-RUN00000.js',
+            served_build: '2026.12.20+2222222',
+            verdict: 'stale-client',
+        });
+        expect(context.extra).toMatchObject({ clientCatalog: client, serverCatalog: server });
+        expect(message.mock.calls[1][1].tags).toMatchObject({
+            server_catalog: 'unknown',
+            running_build: 'unknown',
+            served_build: 'unknown',
+            verdict: 'unknown',
+        });
     });
 });

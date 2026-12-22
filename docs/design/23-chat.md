@@ -889,7 +889,7 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 - [x] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay — shipped: `dungeon.scene.ts:2419`, `district.scene.ts:787`, `guild-grounds.scene.ts:176` (plus `landing.scene.ts:105`, `hub-world.scene.ts:331`); `CHAT_TOGGLE_KEYS = ['t', 'y', '/']` (`chat-widget.component.ts:92`, a toggle, handled at `:1580`); Esc in the field or the open panel calls `closePanel()`, which hands focus back to the canvas (`chat-widget.component.ts:1561,1704,1720`)
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
 - [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`features/multiplayer/config/quick-chat.config.ts`)
-- [x] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash — shipped: `teamTalk` defaults on (`chat.service.ts:39,155`; it works solo too, see §7), the switch is `audio-settings-dialog.component.ts:148` (`setTeamTalkOn`), the send path `chat-widget.component.ts:1750` → `chat.service.ts:293` `sendTeamTalk`; mutes are `hashTeamName` sets in `profile.settings.chatMutedNameHashes` (`chat.service.ts:40,456`) rather than §7's `pmdTownRecords.mutedPeers`. The notice shipped as a standing line, not a first-focus one-shot: `story.chat.sessionNotice` under the panel's Help disclosure (`chat-widget.component.ts:350`), and no `story.chat.notice.*` keys exist
+- [x] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash — shipped: `teamTalk` defaults on (`chat.service.ts:39,155`; it works solo too, see §7), the switch is `settings-dialog.component.ts:148` (`setTeamTalkOn`), the send path `chat-widget.component.ts:1750` → `chat.service.ts:293` `sendTeamTalk`; mutes are `hashTeamName` sets in `profile.settings.chatMutedNameHashes` (`chat.service.ts:40,456`) rather than §7's `pmdTownRecords.mutedPeers`. The notice shipped as a standing line, not a first-focus one-shot: `story.chat.sessionNotice` under the panel's Help disclosure (`chat-widget.component.ts:350`), and no `story.chat.notice.*` keys exist
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch
 - [ ] Specs in §10; lint/tsc/test green
@@ -1019,3 +1019,17 @@ A server-side team-name check on `PUT /pmd/save` was drafted here and is
 **not filed**: the owner decided on 2026-09-09 that party scoping is the
 safeguard and no filtering is needed yet. If it is ever wanted it is an
 S-sized api-time ticket with the wordlist published from `libs/pmd-shared/pmd-contracts`.
+
+## Open items
+
+- none (owner's call 2026-09-09: party scoping is the safeguard, no filter
+  yet) T1-api, the server-side team-name check on `PUT /pmd/save`: drafted
+  here and not filed (§1, T1-api).
+- none (owned by doc 84) Direct messages to friends, planned beside the
+  Team / Town channel toggle (§1, Channels).
+- none (bookkeeping, no build work found) The Definition of done's
+  unticked rows (pad set, touch button and native input; Charter gating;
+  the §9 checklist; the §10 specs). The Charter gate shipped (T1, "As
+  shipped"), and the W7b "Not done" list is stale: `DistrictScene` now
+  carries chat bubbles and emotes, and two-browser e2e specs
+  (`zosma-party`, `boss-scene-party`) draw a remote player's bubble.

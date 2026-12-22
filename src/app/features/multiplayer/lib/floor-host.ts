@@ -100,6 +100,22 @@ export interface HostStrikeOutcome {
     swapWith?: string;
     /** The moves that hurt a foe, for the attacker's own rank points (`strikeResolved.foeHurtBy`). */
     foeHurtBy?: readonly string[];
+    /**
+     * Items the KOs left on the floor, already laid on the host's own board
+     * (a teammate's Pay Day pile, `resolveHostedStrike`). Host-local (never
+     * on the wire): `resolvedStrike` orders each as the host's own
+     * `itemDropped` behind the KOs. Never filled for the host's own strike,
+     * whose KOs drop through its engine and report themselves.
+     */
+    drops?: readonly HostStrikeDrop[];
+}
+
+/** One item a resolved strike left on the floor (`HostStrikeOutcome.drops`). */
+export interface HostStrikeDrop {
+    /** The tile it landed on, on the host's board. */
+    at: GridPos;
+    itemKey: string;
+    count: number;
 }
 
 /**
@@ -167,8 +183,23 @@ function sameTile(a: GridPos, b: GridPos): boolean {
     return a.x === b.x && a.y === b.y;
 }
 
-/** An outlaw's enemy id is its mission's (`spawnOutlaw`). */
+/** An outlaw's enemy id is its mission's (`spawnOutlaw`), and so is a bodyguard job's attacker's. */
 const OUTLAW_PREFIX = 'outlaw-';
+
+/**
+ * The client a mission guards on this floor, if it is a bodyguard job: the
+ * only escort that shares a floor with its mission's completion, since a plain
+ * one completes on arrival and is not placed. `down` covers one whose HP has
+ * been ordered to 0 with its defeat still to come.
+ */
+function guardedClient(
+    state: FloorSimState,
+    missionId: string,
+): { escortId: string; species: string; down: boolean } | undefined {
+    const escort = state.escorts?.[`escort-${missionId}`];
+    if (!escort) return undefined;
+    return { escortId: escort.escortId, species: escort.species, down: escort.defeated === true || escort.hp <= 0 };
+}
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -201,7 +232,16 @@ export class FloorHost {
      */
     private swapOffers = new Map<string, SwapOffer>();
 
-    constructor(private readonly floor: number, startSeq = 0) {
+    /**
+     * `dropReach` is the furthest a player's dropped item may land from them,
+     * asked as a drop arrives: a throw's range, or a Long Toss's while the
+     * party has one (doc 88 §8 EX-6f, `PartySessionService.throwReach`).
+     */
+    constructor(
+        private readonly floor: number,
+        startSeq = 0,
+        private readonly dropReach: () => number = () => BALANCE.throwRange,
+    ) {
         this.nextSeq = startSeq + 1;
     }
 
@@ -731,13 +771,21 @@ export class FloorHost {
                     }),
                 ]);
 
-            case 'completeMission':
+            case 'completeMission': {
                 // Only objectives in the starter-negotiated plan may enter
                 // shared state. Repeats are acknowledgements by silence: the
                 // completion is already in snapshots/history and save writes
                 // are owner-idempotent.
                 if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
                 if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
+                // A bodyguard job needs its client standing and its attacker
+                // beaten (the KO is always reported ahead of this). The second
+                // is for a peer that could not place the attacker and reports
+                // the arrival, while everybody else is still fighting it.
+                const guarded = guardedClient(state, intent.missionId);
+                const attackerId = `${OUTLAW_PREFIX}${intent.missionId}`;
+                if (guarded?.down) return [];
+                if (guarded && state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
                 return [
                     this.emit({
                         kind: 'missionCompleted',
@@ -745,6 +793,7 @@ export class FloorHost {
                         byPeerId: from,
                     }),
                 ];
+            }
 
             case 'dropItem': {
                 // The dropper already put it on their own floor, so this is
@@ -766,7 +815,8 @@ export class FloorHost {
                 //   happened at the dropper's own tile: a full-bag swap lands
                 //   on it, a Trip-trap scatter one step off it, and a thrown
                 //   item that nobody caught backtracks along its flight, so
-                //   `BALANCE.throwRange` is the furthest honest drop there is.
+                //   a throw's range is the furthest honest drop there is
+                //   (`dropReach`: longer while the party has a Long Toss).
                 //   This is what stops a peer planting loot under your feet,
                 //   or on the stairs, from across the floor.
                 //
@@ -777,7 +827,7 @@ export class FloorHost {
                 // (`parse.ts`'s `itemKey`), so a peer can no longer invent one.
                 const dropper = state.peers[from];
                 if (!dropper) return [];
-                if (chebyshev(dropper.pos, intent.at) > BALANCE.throwRange) return [];
+                if (chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
                 // A caught throw (doc 06 §3.6) names who takes it. A catcher
                 // who is not on this floor — gone, or never was — or is the
                 // thrower is dropped from the event and the item simply lies
@@ -796,6 +846,7 @@ export class FloorHost {
                         at: intent.at,
                         itemKey: intent.itemKey,
                         count: intent.count ?? 1,
+                        ...(intent.boxFoe !== undefined ? { boxFoe: intent.boxFoe } : {}),
                         // A NEW instance, so the drop is snatchable on its own
                         // terms and is not shadowed by the claim that retired
                         // whatever used to lie there — which is the common
@@ -1188,7 +1239,8 @@ export class FloorHost {
      * never fire for a peer's strike (`captureCombatEvent` drops them):
      * - a calm shopkeeper who took damage turns the shop (`shopTurnedHostile`,
      *   the assault the attacker's own `KECLEON_THEFT` used to report);
-     * - a fallen outlaw completes its agreed mission (`missionCompleted`);
+     * - a fallen outlaw completes its agreed mission (`missionCompleted`),
+     *   and a bodyguard job's attacker does while the client stands;
      * - a fallen escort is lost (`escortDefeated`).
      * Each is idempotent against the report the host's own engine still
      * sends for its own strike (the reducer and `validate` refuse a repeat).
@@ -1228,7 +1280,36 @@ export class FloorHost {
             ...(outcome.foeHurtBy?.length ? { foeHurtBy: [...outcome.foeHurtBy] } : {}),
         });
         const aftermath = after.map(body => this.emit(body));
-        return this.spendAndMaybeAdvance(state, [resolved, ...aftermath, ...this.strikeSwap(state, from, outcome)]);
+        const drops = this.strikeDrops(state, outcome);
+        return this.spendAndMaybeAdvance(state, [
+            resolved,
+            ...aftermath,
+            ...drops,
+            ...this.strikeSwap(state, from, outcome),
+        ]);
+    }
+
+    /**
+     * What a strike's KOs left on the floor (`HostStrikeOutcome.drops`, a
+     * teammate's Pay Day pile), as one `itemDropped` each behind the KOs. The
+     * host already laid each on its own board, so the dropper named is the
+     * HOST: every other screen, the killer's included, materializes it, and
+     * the host skips its own copy (`FloorSyncService`, "everyone EXCEPT the
+     * dropper"). Naming the killer would hide the pile from the player who
+     * earned it. A new instance each, and a count held to `itemStackCap`,
+     * which `parse.ts` refuses above.
+     */
+    private strikeDrops(state: FloorSimState, outcome: HostStrikeOutcome): FloorEvent[] {
+        return (outcome.drops ?? []).map(drop =>
+            this.emit({
+                kind: 'itemDropped',
+                byPeerId: state.hostId,
+                at: { x: drop.at.x, y: drop.at.y },
+                itemKey: drop.itemKey,
+                count: Math.min(Math.max(1, Math.floor(drop.count)), BALANCE.itemStackCap),
+                instanceId: this.mintInstanceId(),
+            }),
+        );
     }
 
     /**
@@ -1306,7 +1387,18 @@ export class FloorHost {
             const missionId = enemyId.slice(OUTLAW_PREFIX.length);
             if (!(state.missionIds ?? []).includes(missionId)) continue;
             if ((state.completedMissions ?? []).includes(missionId)) continue;
-            log.push(logLine('dungeon.log.mission.outlaw-defeated'));
+            const guarded = guardedClient(state, missionId);
+            if (guarded) {
+                // The client can go down in the very strike that fells its attacker.
+                const fell = after.some(body => body.kind === 'escortDefeated' && body.escortId === guarded.escortId);
+                if (guarded.down || fell) continue;
+                log.push(logLine('dungeon.log.mission.attacker-defeated', {
+                    target: state.enemies?.[enemyId]?.species ?? '',
+                    name: guarded.species,
+                }));
+            } else {
+                log.push(logLine('dungeon.log.mission.outlaw-defeated'));
+            }
             after.push({ kind: 'missionCompleted', missionId, byPeerId: from });
         }
         const assault = hits.some(

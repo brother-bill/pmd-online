@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../../../lib/kecleon-shop';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -15,8 +17,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * dialog on purpose: same brother, same counter, different floor.
  *
  * Copy is i18n-keyed (`story.shop.*` in public/i18n/{en,es,ja}.json). The
- * dungeon message log is keyed too (`dungeon.log.*`); only the names inside
- * its lines (species, items) stay English.
+ * dungeon message log is keyed too (`dungeon.log.*`). Item names are drawn
+ * from the item id in the player's language; `name` on the engine's rows is
+ * the English one the log line is written with.
  */
 
 /**
@@ -100,7 +103,7 @@ export const COUNTER_STYLES = `
     selector: 'app-kecleon-checkout-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemMentionComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.shop.checkout.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.shop.checkout.title') }}</h2>
@@ -109,7 +112,7 @@ export const COUNTER_STYLES = `
                 @for (line of data.lines; track line.itemKey) {
                 <li class="row">
                     <span class="name"
-                        >{{ line.name }}@if (line.count > 1) { <small>×{{ line.count }}</small> }</span
+                        ><app-item-mention [itemId]="line.itemKey">{{ itemName(line.itemKey) }}@if (line.count > 1) { <small>×{{ line.count }}</small> }</app-item-mention></span
                     >
                     <span class="price">{{ line.price }}P</span>
                 </li>
@@ -144,6 +147,10 @@ export class KecleonCheckoutDialogComponent {
     protected readonly dialogRef = inject<DialogRef<ShopCheckoutChoice>>(DialogRef);
     protected readonly data = inject<ShopCheckoutSheet>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+
+    protected itemName(itemKey: string): string {
+        return itemNameText(itemKey, (key, params) => this.t(key, params));
+    }
 
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
@@ -185,7 +192,10 @@ export class KecleonSellDialogComponent {
     private readonly trans = inject(TranslationService);
 
     protected readonly offer = computed(() =>
-        this.t('story.shop.sell.offer', { item: this.data.name, price: this.data.price }),
+        this.t('story.shop.sell.offer', {
+            item: itemNameText(this.data.itemKey, (key, params) => this.t(key, params)),
+            price: this.data.price,
+        }),
     );
 
     protected t(key: string, params?: Record<string, string | number>): string {

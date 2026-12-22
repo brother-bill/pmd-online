@@ -43,12 +43,28 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  * grows away from the speaker instead of down over them.
  */
 
-/** The slice of a Phaser `Frame` the measurement reads. */
+/**
+ * The slice of a Phaser `Frame` the measurement reads. A trimmed frame (a
+ * spotted Spinda's repacked atlas, doc 94 §6.1) is measured in its source
+ * box: its cut sits at (`x`, `y`) in a `realWidth` × `realHeight` frame, and
+ * the centre is that box's.
+ */
 interface FrameRect {
     cutX: number;
     cutY: number;
     cutWidth: number;
     cutHeight: number;
+    trimmed?: boolean;
+    x?: number;
+    y?: number;
+    realWidth?: number;
+    realHeight?: number;
+}
+
+/** Where `frame`'s cut sits in its source box, and that box's size. */
+function sourceBox(frame: FrameRect): { x: number; y: number; w: number; h: number } {
+    if (!frame.trimmed) return { x: 0, y: 0, w: frame.cutWidth, h: frame.cutHeight };
+    return { x: frame.x ?? 0, y: frame.y ?? 0, w: frame.realWidth ?? frame.cutWidth, h: frame.realHeight ?? frame.cutHeight };
 }
 
 /** The slice of a Phaser `Texture` the measurement reads. */
@@ -140,7 +156,8 @@ function measure(texture: MeasurableTexture, readAlpha: ReadAlpha): number | nul
         if (!block) return null;
         const row = firstDrawnRow(block, frame);
         if (row === null) continue;
-        const above = frame.cutHeight / 2 - row;
+        const box = sourceBox(frame);
+        const above = box.h / 2 - (row + box.y);
         if (best === null || above > best) best = above;
     }
     return best;
@@ -232,8 +249,9 @@ function measureFrameBoxes(texture: MeasurableTexture, readAlpha: ReadAlpha): Re
             }
         }
         if (x1 < 0) continue;
-        const cx = frame.cutWidth / 2;
-        const cy = frame.cutHeight / 2;
+        const box = sourceBox(frame);
+        const cx = box.w / 2 - box.x;
+        const cy = box.h / 2 - box.y;
         out.set(name, { left: x0 - cx, right: x1 + 1 - cx, top: y0 - cy, bottom: y1 + 1 - cy });
     }
     return out;

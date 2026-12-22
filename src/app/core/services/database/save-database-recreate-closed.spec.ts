@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { RxStorage } from 'rxdb';
 import { DatabaseService } from './database.service';
+import { localRows } from './local-rows';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, closedSaveGuard } from './save-database-closed';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -70,8 +71,8 @@ describe('DatabaseService: a recreate after the save was marked closed', () => {
         expect(closed.closedAt()).toBeNull();
         expect((await db.getProgress()).id).toBe('main');
         await db.saveQuizAnswer('q1', 1);
-        const { quizAnswers } = await db.collections();
-        expect((await quizAnswers.find().exec()).map(doc => doc.questionId)).toEqual(['q1']);
+        const { pmdLocal } = await db.collections();
+        expect((await localRows(pmdLocal, 'quiz').find()).map(doc => doc.questionId)).toEqual(['q1']);
         expect(errors).not.toHaveBeenCalled();
         await internals.database?.close();
     });

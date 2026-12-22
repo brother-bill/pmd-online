@@ -4,13 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from './chat.service';
+import { FriendMessagesService } from './friend-messages.service';
+import { FriendsService } from './friends.service';
 import { PartySessionService } from './party-session.service';
+import { FakeFriendMessages, friendCard } from '../../../../testing/fake-friend-messages';
+import { WORLD_REPORT_WINDOW_MS, type Friend } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { TownRecordsMutation } from '../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../core/services/database/database.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { EmoteService } from './emote.service';
-import { baseQuickChatIds } from '../config/quick-chat.config';
+import { baseQuickChatIds, quickChatKey } from '../config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { hashTeamName } from '../lib/chat/chat-protocol';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
@@ -83,6 +87,12 @@ class FakeSession {
         return true;
     }
 
+    readonly dmReports: { from: string; line: string }[] = [];
+    reportWorldDm(from: string, line: string): boolean {
+        this.dmReports.push({ from, line });
+        return true;
+    }
+
     join(code: string): void {
         this.shareCode.set(code);
         this.isActive.set(true);
@@ -131,6 +141,8 @@ async function setup(
     } = {},
 ) {
     const session = new FakeSession();
+    const messages = new FakeFriendMessages();
+    const friendsList = signal<Friend[] | null>([friendCard(42, 'Team Ana'), friendCard(43, '', 'Calm Bea #0043')]);
     const gates = fakeFeatureGates(options.chatRemembered === false ? [] : ['chat']);
     const profile = {
         teamName: 'Team Test',
@@ -148,6 +160,8 @@ async function setup(
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: FeatureGateService, useValue: gates },
+            { provide: FriendMessagesService, useValue: messages },
+            { provide: FriendsService, useValue: { friends: friendsList } },
             {
                 provide: SaveService,
                 useValue: {
@@ -201,6 +215,8 @@ async function setup(
     return {
         chat,
         session,
+        messages,
+        friendsList,
         bubbles,
         gates,
         profile,
@@ -1553,6 +1569,324 @@ describe('ChatService — Quick Chat unlocks in the town records', () => {
         try {
             expect(ui.chat.unlockedPhraseIds().has(saved)).toBe(true);
             expect(ui.chat.quickChatReady()).toBe(false);
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * The Friends channel (doc 84 §4.3, #7270) over a stand-in for the engine
+ * (`FakeFriendMessages`): what is offered, where a line goes, and which lines
+ * a conversation holds. The engine's own rules are
+ * `friend-messages.service.spec.ts`'s.
+ */
+describe('ChatService — the Friends channel', () => {
+    afterEach(() => vi.useRealTimers());
+
+    type Harness = Awaited<ReturnType<typeof setup>>;
+
+    /** In Zosma, Friends chat on, Ana and Bea online, talking to Ana. */
+    async function withAna(options: Parameters<typeof setup>[0] = {}) {
+        const ui = await setup(options);
+        ui.session.enterWorld();
+        ui.messages.enabled.set(true);
+        ui.messages.onlineFriendIds.set([42, 43]);
+        ui.chat.setChannel('friends');
+        ui.chat.setFriend(42);
+        TestBed.tick();
+        return ui;
+    }
+
+    /** Past the shared one-line-a-second throttle. */
+    const nextSecond = () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.now() + BALANCE.chatRateLimitMs);
+    };
+    const spoken = (ui: Harness) => ui.chat.entries().map(entry => [entry.name, entry.text, ui.chat.channelOf(entry)]);
+
+    it('is offered only while a world is held and friends can message us, beside the rooms there are', async () => {
+        const ui = await setup();
+        try {
+            ui.messages.enabled.set(true);
+            expect(ui.chat.channels(), 'no world').toEqual([]);
+            ui.session.join('QK7PW3');
+            expect(ui.chat.channels(), 'a party alone').toEqual([]);
+            ui.session.enterWorld();
+            expect(ui.chat.channels()).toEqual(['team', 'town', 'friends']);
+            ui.session.leave();
+            expect(ui.chat.channels()).toEqual(['town', 'friends']);
+            expect(ui.chat.channelChoice()).toBe(true);
+            ui.messages.enabled.set(false);
+            expect(ui.chat.channels()).toEqual(['town']);
+            expect(ui.chat.channelChoice()).toBe(false);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('lists the online friends by the friends list’s names, and nobody who is offline', async () => {
+        const ui = await withAna();
+        try {
+            expect(ui.chat.onlineFriends()).toEqual([
+                { userId: 43, name: 'Calm Bea #0043' },
+                { userId: 42, name: 'Team Ana' },
+            ]);
+            ui.messages.onlineFriendIds.set([42, 99]);
+            expect(ui.chat.onlineFriends()).toEqual([{ userId: 42, name: 'Team Ana' }]);
+            expect(ui.chat.friend(), 'the picked friend stays picked offline').toEqual({ userId: 42, name: 'Team Ana' });
+            ui.friendsList.set([]);
+            expect(ui.chat.friend(), 'and not off the list').toBeNull();
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('Message picks the channel and the friend, and asks for the composer, only while they can be reached', async () => {
+        const ui = await setup();
+        try {
+            let asked = 0;
+            ui.chat.openRequested.subscribe(() => asked++);
+            ui.session.enterWorld();
+            ui.messages.onlineFriendIds.set([42]);
+            expect(ui.chat.openFriendChat(42), 'Friends chat off').toBe(false);
+            ui.messages.enabled.set(true);
+            expect(ui.chat.openFriendChat(43), 'offline').toBe(false);
+            expect([asked, ui.chat.channel(), ui.chat.friend()]).toEqual([0, 'town', null]);
+            expect(ui.chat.openFriendChat(42)).toBe(true);
+            expect([asked, ui.chat.channel(), ui.chat.friend()?.userId]).toEqual([1, 'friends', 42]);
+            const settings = TestBed.inject(UiSettingsService);
+            settings.setChatUi('hide');
+            expect(ui.chat.canMessage(42), 'the chat is hidden').toBe(false);
+            settings.setChatUi('show');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('mute() mutes a name once, and never undoes it', async () => {
+        const ui = await setup();
+        try {
+            ui.chat.mute('Calm Bea #0043');
+            ui.chat.mute('Calm Bea #0043');
+            expect(ui.chat.isMuted('Calm Bea #0043')).toBe(true);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('sends Team Talk and Quick Chat to the friend alone, filtered, with no bubble over anybody', async () => {
+        const ui = await withAna();
+        try {
+            ui.session.join('QK7PW3');
+            expect(ui.chat.sendTeamTalk('  what a shit move ')).toBe(true);
+            nextSecond();
+            const phraseId = baseQuickChatIds()[0];
+            expect(ui.chat.sendQuickChat(phraseId)).toBe(true);
+            expect(ui.messages.sent.map(({ to, payload }) => [to, payload.k, payload.p, payload.t])).toEqual([
+                [42, 't', '', 'what a ♪♪♪ move'],
+                [42, 'q', phraseId, ''],
+            ]);
+            expect(ui.session.sent, 'neither room hears it').toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.chat.entries().map(entry => [ui.chat.channelOf(entry), entry.direct?.name])).toEqual([
+                ['friends', 'Team Ana'],
+                ['friends', 'Team Ana'],
+            ]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('shares the one send throttle, and an emote still goes to the room', async () => {
+        const ui = await withAna();
+        try {
+            expect(ui.chat.sendTeamTalk('one')).toBe(true);
+            expect(ui.chat.sendTeamTalk('two'), 'inside the same second').toBe(false);
+            nextSecond();
+            expect(ui.chat.sendEmote('anim.nap')).toBe(true);
+            expect(ui.messages.sent).toHaveLength(1);
+            expect(ui.session.sent).toEqual([expect.objectContaining({ k: 'e', p: 'anim.nap' })]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('sends and logs nothing with nobody picked, or when the frame did not leave', async () => {
+        const ui = await withAna();
+        try {
+            ui.chat.setFriend(null);
+            expect(ui.chat.sendTeamTalk('anyone?')).toBe(false);
+            ui.chat.setFriend(42);
+            ui.messages.leaves = false;
+            expect(ui.chat.sendTeamTalk('hello?')).toBe(false);
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.session.sent).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('never says a friend’s line to a room when Friends goes away: nothing leaves until a channel is picked', async () => {
+        const ui = await withAna();
+        try {
+            ui.session.join('QK7PW3');
+            ui.messages.reachable.set(false);
+            expect(ui.chat.friendsLost()).toBe(true);
+            expect(ui.chat.sendTeamTalk('for Ana only')).toBe(false);
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(false);
+            expect(ui.session.sent).toEqual([]);
+            ui.messages.reachable.set(true);
+            expect(ui.chat.channel(), 'back, it is where the player left it').toBe('friends');
+            ui.messages.reachable.set(false);
+            ui.chat.setChannel('town');
+            expect(ui.chat.sendTeamTalk('hello all')).toBe(true);
+            expect(ui.session.sent).toHaveLength(1);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('with Team Talk off, no free text goes to a friend, and the engine is told to drop theirs', async () => {
+        const ui = await withAna();
+        try {
+            expect(ui.messages.acceptsFreeText()).toBe(true);
+            await ui.chat.setTeamTalkOn(false);
+            expect(ui.messages.acceptsFreeText()).toBe(false);
+            expect(ui.chat.sendTeamTalk('hello')).toBe(false);
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(true);
+            expect(ui.messages.sent.map(({ payload }) => payload.k)).toEqual(['q']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('logs a friend’s line on whatever channel is up, tagged, unread and announced, with no bubble', async () => {
+        const ui = await withAna();
+        try {
+            ui.chat.setChannel('town');
+            const heard: string[] = [];
+            ui.chat.directReceived.subscribe(entry => heard.push(entry.text));
+            ui.messages.arrive(43, 'at the pond');
+            expect(spoken(ui)).toEqual([['Calm Bea #0043', 'at the pond', 'friends']]);
+            expect(heard).toEqual(['at the pond']);
+            expect(ui.chat.unread()).toBe(1);
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.chat.waiting().get(43)).toBe(1);
+
+            // Opening Bea's conversation reads it.
+            ui.chat.panelOpen.set(true);
+            ui.chat.setChannel('friends');
+            ui.chat.setFriend(43);
+            TestBed.tick();
+            expect(ui.chat.waiting().size).toBe(0);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a conversation is what this device kept, then this session’s lines, each once and nobody else’s', async () => {
+        const ui = await withAna();
+        try {
+            ui.messages.keep(42, { at: 10, t: 'yesterday' });
+            ui.messages.keep(42, { at: 11, dir: 'out', k: 'q', p: baseQuickChatIds()[0], delivered: false });
+            ui.messages.keep(42, { at: 12, k: 'q', p: 'a.phrase.of.a.later.build' });
+            ui.messages.keep(43, { at: 13, t: 'not Ana' });
+            ui.messages.arrive(42, 'today');
+            ui.chat.sendTeamTalk('hello');
+            ui.messages.arrive(43, 'not Ana either');
+
+            const { kept, live } = ui.chat.conversation();
+            expect(kept.map(entry => [entry.peerId, entry.text, entry.direct?.undelivered])).toEqual([
+                ['dm:42', 'yesterday', false],
+                ['self', quickChatKey(baseQuickChatIds()[0]), true],
+            ]);
+            expect(live.map(entry => entry.text)).toEqual(['today', 'hello']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a muted friend’s words show neither live nor read back', async () => {
+        const ui = await withAna();
+        try {
+            ui.messages.keep(42, { at: 10, t: 'rude' });
+            ui.messages.keep(42, { at: 11, k: 'q', p: baseQuickChatIds()[0] });
+            ui.chat.toggleMute('Team Ana');
+            ui.messages.arrive(42, 'rude again');
+            const { kept, live } = ui.chat.conversation();
+            expect(kept.map(entry => [entry.kind, entry.text])).toEqual([['q', '']]);
+            expect(live).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('marks the line the relay could not deliver, and says to whom without saying why', async () => {
+        const ui = await withAna();
+        try {
+            const failed: unknown[] = [];
+            ui.chat.directFailed.subscribe(friend => failed.push(friend));
+            ui.chat.sendTeamTalk('are you there');
+            ui.messages.refuse(42);
+            expect(ui.chat.entries()[0].direct?.undelivered).toBe(true);
+            expect(failed).toEqual([{ userId: 42, name: 'Team Ana' }]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('keeps direct messages through a party and a world change, and drops them with their history', async () => {
+        const ui = await withAna();
+        try {
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1, seq: 0 }, 'w-a', 'world');
+            ui.messages.arrive(42, 'from Ana');
+            ui.messages.arrive(43, 'from Bea');
+            ui.session.join('QK7PW3');
+            TestBed.tick();
+            expect(ui.chat.entries()).toHaveLength(3);
+            ui.session.enterWorld('other');
+            TestBed.tick();
+            expect(ui.chat.entries().map(entry => entry.text)).toEqual(['from Ana', 'from Bea']);
+            ui.messages.cleared.next([43]);
+            expect(ui.chat.entries().map(entry => entry.text)).toEqual(['from Ana']);
+            ui.messages.clearAll();
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.chat.unread()).toBe(0);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('reports a friend’s typed line by account, once, while the relay still remembers it', async () => {
+        const ui = await withAna();
+        try {
+            ui.messages.keep(42, { at: 10, t: 'kept from before' });
+            ui.messages.arrive(42, 'rude');
+            ui.chat.sendTeamTalk('mine');
+            const { kept, live: [theirs, ours] } = ui.chat.conversation();
+            expect(ui.chat.canReport(kept[0]), 'read back').toBe(false);
+            expect(ui.chat.canReport(ours), 'our own').toBe(false);
+            expect(ui.chat.canReport(theirs)).toBe(true);
+            expect(ui.chat.reportLine(theirs)).toBe(true);
+            expect(ui.session.dmReports).toEqual([{ from: '42', line: 'rude' }]);
+            expect(ui.session.reports).toEqual([]);
+            expect(ui.chat.reportLine(theirs)).toBe(false);
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(theirs.ts + WORLD_REPORT_WINDOW_MS);
+            expect(ui.chat.canReport(theirs), 'past the relay’s window').toBe(false);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('the reset puts nobody on the channel', async () => {
+        const ui = await withAna();
+        try {
+            ui.chat.resetSession();
+            expect(ui.chat.channel()).toBe('town');
+            expect(ui.chat.friend()).toBeNull();
         } finally {
             ui.release();
         }

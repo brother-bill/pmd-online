@@ -185,7 +185,10 @@ _Built by ticket 7 (2026-09-30). Where it differs from the plan above:_
   number waits (`visualDelayMs`), and so does the faint: the KO'd enemy
   leaves the board at once (`removeEntity(…, { keepBody: true })`) and its
   body faints at the hit. A KO with no swing in progress faints on arrival.
-  Before, it vanished with no faint at all._
+  Before, it vanished with no faint at all._ A faint opens with one turn on
+  the spot (`faint-spin.ts`, 2026-12-22: the body's `Rotate`, else its Idle
+  through the eight facings; not a boss, not under Reduce motion). `playFaint`
+  still resolves after 250 ms, so no turn waits for the spin.
 - _**Movesets were not in presence.** Presence gained `mvs` (the leader's
   moves, comma-joined, party-only, never a world key).
   `ParticleLoaderService.preloadMoves` fetches through the same
@@ -557,7 +560,7 @@ release.
 
 - **Entry points:**
   - "Experiencing issues? Send a report" in the Options dialog
-    (`audio-settings-dialog.component.ts`, between the build line and Done).
+    (`settings-dialog.component.ts`, between the build line and Done).
     The Options dialog is reachable from the town menu, the dungeon ground
     menu and the title, so every scene has the entry.
   - The same button beside "Copy connection report" in the Party Status
@@ -749,3 +752,15 @@ Ticket 1 runs from the start.
 - Doc 39 §2.4's 250 ms ack coalescing was never built. Nothing here needs it.
 - The api-time submodule is empty in planning worktrees. It was not needed,
   because the report goes to Sentry.
+
+## §11 Open items
+
+- #537 #538 #539 #540 #544 #551 #553 #541 #543 #545 done: §9's ten tickets
+  (1 to 10, in that order) landed on 2026-09-29/30; the *Landed* notes
+  above record what each settled. The report's entry points and contents
+  changed since (#6942, #6979, §6).
+- none (a known limit the doc records, with no fix proposed) §3.1's last
+  paragraph: the host runs the co-op turn clock only between its own replay
+  effects, so a host whose own scene effect never settles times nobody out.
+- none (owned by doc 39 §2.4, and nothing here needs it) §10's 250 ms ack
+  coalescing, never built.

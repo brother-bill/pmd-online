@@ -6,6 +6,7 @@ import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/do
 import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
+import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
@@ -36,8 +37,17 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
+import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRampFloor, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import {
+    SEEDED_REFUSAL_KEYS,
+    SEEDED_RUN_ID,
+    seededKit,
+    seededModifier,
+    seededRampFloor,
+    seededRunRefusal,
+    seededSegmentDef,
+} from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
@@ -311,6 +321,30 @@ export class DungeonRunService implements RunInPlay {
      * everyone's (`setContentsSalt`).
      */
     private _contentsSalt: number | null = null;
+    /**
+     * The salt this visit's shiny COATS roll on (`floor-contents.ts`), when
+     * it is not the contents salt: a parked run's resume puts back the salt
+     * it was parked with (owner 2026-12-19, epic #85), so the floors keep
+     * their coats while the items roll again. Null = the contents salt, which
+     * every run start and every follower without the field gets.
+     */
+    private _coatSalt: number | null = null;
+    /**
+     * What the team's exclusive items raise on this run's floors (doc 88 §8,
+     * EX-6d), worked out once as the run starts and never again until the
+     * next start: a floor is rebuilt from its seed (a leader's retry, a
+     * rejoiner) and must come out the same. In a party the starter's word is
+     * everyone's (`setFloorBoosts`). None until something says otherwise, so
+     * the tutorial, a dojo bout, a spar and a seeded run never have any.
+     */
+    private _floorBoosts: FloorBoosts = NO_FLOOR_BOOSTS;
+    /**
+     * The coat draws on one floor whose shiny was knocked out
+     * (`noteCoatTaken`), so a park can record them and its resume rolls them
+     * plain (`coatsTakenOn`). Only the latest floor's: a later floor is
+     * rebuilt from nothing, and only the parked floor is built again.
+     */
+    private _coatsTaken: { floor: number; draws: Set<number> } | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
@@ -428,6 +462,12 @@ export class DungeonRunService implements RunInPlay {
     readonly isPit = computed(() => this._pitFloor() > 0);
     /** A Daily Descent or a Weekly Trial (doc 87 §4.1, `startSeededRun`). */
     readonly isSeeded = computed(() => this._seeded() !== null);
+    /**
+     * The week's omen this run is played under (doc 95 §1.3, RM-2:
+     * `seededModifier`), or null outside a Weekly Trial or before the first
+     * omen week. The scene hands it to the engine as the floor starts.
+     */
+    readonly seededModifier = computed(() => seededModifier(this._seeded()));
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
@@ -506,6 +546,9 @@ export class DungeonRunService implements RunInPlay {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
+        this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
+        this._coatsTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
@@ -754,6 +797,10 @@ export class DungeonRunService implements RunInPlay {
         if (this.capRunKind() === 'expedition') Object.assign(payload, this.seedRecord());
         // A rejoiner rolls the same contents as the party it rejoins.
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
+        // …and the same coats, which a resume keeps apart from the items.
+        if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
+        // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
+        if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
@@ -986,12 +1033,21 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * The run seed under this visit's salt, for a run-wide roll that is
-     * contents rather than layout: a story boss's shiny coat (`BossFloor`).
-     * The run seed itself when there is no salt.
+     * The seed a floor's shiny COATS roll from (`contentsShinyRoll`): the
+     * contents seed, under the coat salt a resume kept when there is one.
+     */
+    floorCoatSeed(floor: number): number {
+        return floorContentsSeed(this.floorSeed(floor), this.coatSalt());
+    }
+
+    /**
+     * The run seed under this visit's COAT salt, for the one run-wide roll
+     * that is a coat: a story boss's (`BossFloor`). A resume keeps it, so a
+     * park on the floor before the boss cannot reroll the boss's coat (owner
+     * 2026-12-19). The run seed itself when there is no salt.
      */
     contentsRunSeed(): number {
-        return floorContentsSeed(this._runSeed(), this._contentsSalt);
+        return floorContentsSeed(this._runSeed(), this.coatSalt());
     }
 
     /** This visit's contents salt, or null when the floors replay their contents. */
@@ -999,12 +1055,64 @@ export class DungeonRunService implements RunInPlay {
         return this._contentsSalt;
     }
 
+    /** The salt this visit's coats roll on: a resume's kept one, else the contents salt. */
+    coatSalt(): number | null {
+        return this._coatSalt ?? this._contentsSalt;
+    }
+
+    /** What the team's exclusive items raise on this run's floors (doc 88 §8, EX-6d). */
+    floorBoosts(): FloorBoosts {
+        return this._floorBoosts;
+    }
+
     /**
-     * Give this visit fresh contents (owner 2026-12-06): a rescuer's run and
-     * a parked run's resume each call it after starting the run. Every run
-     * start already rolls a fresh salt, so this only matters to a caller
-     * that wants one again; it says so where it happens. In a party the
-     * caller is the run's starter, and the run start carries the salt.
+     * Settle the run's floor boosts, once, between the run start and the
+     * first build: the starter's own reckoning, or for a follower the
+     * starter's word (`RunStartPayload.floorBoosts`; absent is none).
+     */
+    setFloorBoosts(boosts: FloorBoosts): void {
+        this._floorBoosts = boosts;
+    }
+
+    /** A follower takes the starter's coat salt (`RunStartPayload.coatSalt`); absent is the contents salt. */
+    setCoatSalt(salt: number | null): void {
+        this._coatSalt = salt;
+    }
+
+    /**
+     * A shiny on `floor` was knocked out: its coat draw (`EnemyEntity.coatDraw`)
+     * is spent, and the next park of this floor records it. A new floor
+     * starts a new list.
+     */
+    noteCoatTaken(floor: number, draw: number): void {
+        if (this._coatsTaken?.floor !== floor) this._coatsTaken = { floor, draws: new Set() };
+        this._coatsTaken.draws.add(draw);
+    }
+
+    /** The coat draws spent on `floor`, ascending; none for any other floor. */
+    coatsTakenOn(floor: number): number[] {
+        if (this._coatsTaken?.floor !== floor) return [];
+        return [...this._coatsTaken.draws].sort((a, b) => a - b);
+    }
+
+    /**
+     * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
+     * `coatsTaken`), so its resume rolls the same ones: nothing on a run
+     * whose contents replay (no salt).
+     */
+    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken'> {
+        const salt = this.coatSalt();
+        if (salt === null) return {};
+        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor) };
+    }
+
+    /**
+     * Give this visit fresh contents (owner 2026-12-06): a parked run's
+     * resume calls it after starting the run. Every run start already rolls
+     * a fresh salt, so this only matters to a caller that wants one again;
+     * it says so where it happens. In a party the caller is the run's
+     * starter, and the run start carries the salt. The COATS are not
+     * contents here (owner 2026-12-19): a resume keeps them (`setResume`).
      */
     rerollFloorContents(): void {
         this._contentsSalt = freshContentsSalt();
@@ -1064,6 +1172,9 @@ export class DungeonRunService implements RunInPlay {
         this._sparring.set(null);
         this._partyRun.set(false);
         this._contentsSalt = null;
+        this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
+        this._coatsTaken = null;
         this._resume = null;
         this._followingParty = false;
         this._joiningInProgress = false;
@@ -1080,6 +1191,13 @@ export class DungeonRunService implements RunInPlay {
      */
     setResume(resume: RunResume): void {
         this._resume = resume;
+        // The parked floors' coats (owner 2026-12-19, epic #85): the salt
+        // they were parked with, and the shinies already knocked out on the
+        // parked floor. A row parked before the field rolls the visit's own.
+        if (resume.coatSalt !== undefined) this._coatSalt = resume.coatSalt;
+        this._coatsTaken = resume.coatsTaken?.length
+            ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
+            : null;
         this._doughEatenOn = null;
         this._restedArmed = false;
         this._mealArmed = false;
@@ -1505,14 +1623,25 @@ export class DungeonRunService implements RunInPlay {
      * The share of EoS's EXP award a kill on this run pays
      * (`dungeonExpLadderScale`, `BALANCE.openingExpPace`). It belongs to the
      * dungeon it names, rescues and jobs there included, as the opening ease
-     * does; the tutorial, the Pit, a raid and a story descent pay the main
-     * quest's `BALANCE.eosExpLadderScale`.
+     * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
+     * a raid, a seeded run and a story descent the main quest's
+     * `BALANCE.eosExpLadderScale`.
      */
     expLadderScale(): number {
-        if (this.isTutorial() || this.isPit() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
+        if (this.isPit()) return BALANCE.pitExp.scale;
+        if (this.isTutorial() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
         if (!def || this._descent()) return BALANCE.eosExpLadderScale;
         return dungeonExpLadderScale(def);
+    }
+
+    /**
+     * The catch-up a kill on this run pays a member below the foe's level
+     * (`BALANCE.pitExp.catchUp`): the Pit's alone, where a level-5 entrant
+     * meets foes that climb 0.8 levels a floor. Anywhere else, none.
+     */
+    expCatchUp(): ExperienceCatchUp | undefined {
+        return this.isPit() ? BALANCE.pitExp.catchUp : undefined;
     }
 
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */

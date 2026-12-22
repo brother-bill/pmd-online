@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { gameDayKey } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -11,7 +10,6 @@ import {
     type FishingJunkKind,
     type FishingRodId,
     type RodGateContext,
-    rodUnlocked,
 } from '../../../shared/config/fishing/fishing.config';
 import { FISHING_POOLS } from '../config/fishing-pools.generated';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -24,31 +22,26 @@ import {
 } from '../lib/fishing-machine-3d';
 import {
     type FishingCatch,
-    catchLevel,
     fishingProgressLevel,
     rollBite,
 } from '../lib/fishing-roll';
 import {
-    applyCatch,
     applyLineFound,
-    applyRod,
     buyPrize,
-    claimContest,
-    awardTickets,
     fishingCatchGrantId,
     fishingPrizeGrantId,
     furnitureOwed,
     isFishingGrantId,
 } from '../../../shared/lib/fishing-records/fishing-records';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { rankForRp } from '../../dungeon/lib/progression';
-import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
 import { StoryStateService } from '../../story/services/story-state.service';
+import { CatchLandingService } from './catch-landing.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
@@ -149,6 +142,7 @@ export function catchTier(caught: FishingCatch): Fish3dTier {
 export class FishingService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
+    private readonly landing = inject(CatchLandingService);
     private readonly records = inject(TownRecordsService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
@@ -218,19 +212,8 @@ export class FishingService {
 
     // ─── Rod / gate context ───
 
-    async gateContext(): Promise<RodGateContext> {
-        const [profile, fishing, pondUnlocked, hasLinesBeat] = await Promise.all([
-            this.save.getProfile(),
-            this.records.getFishing(),
-            this.storyState.hasBeat('square.pond'),
-            this.storyState.hasBeat('square.pond.lines'),
-        ]);
-        return {
-            pondUnlocked,
-            rankTier: rankForRp(profile.rankPoints).tier,
-            totalCatches: fishing.totalCatches,
-            hasLinesBeat,
-        };
+    gateContext(): Promise<RodGateContext> {
+        return this.landing.gateContext();
     }
 
     // ─── Session ───
@@ -280,11 +263,7 @@ export class FishingService {
             this.end();
             return;
         }
-        // The ladder is progress-derived; keep the Log's rod field current.
-        // `applyRod` hands the record straight back when the ladder did not
-        // move, and an updater that does that writes nothing — so casting a
-        // line does not upsert the town doc on every cast.
-        await this.records.updateFishing(rec => applyRod(rec, rod));
+        await this.landing.recordRod(rod);
         if (castId !== this.castId) return;
         this._rod.set(rod);
         this._messages.set([this.t('story.fishing.msg.cast')]);
@@ -506,7 +485,7 @@ export class FishingService {
 
     /**
      * Roll → card. Junk gets a SHORT label (the log already carries
-     * Whiscash's sentence about it), a berry gets its registry name and
+     * Whiscash's sentence about it), a berry gets its item name and
      * texture, and everything else falls back to a drawn glyph keyed on
      * `junkKind` so a card is never blank.
      */
@@ -523,25 +502,24 @@ export class FishingService {
         }
         const { junk, berryItemId } = caught;
         if (junk.kind === 'berry') {
-            const def = getItemDef(berryItemId ?? 'oran_berry');
+            const itemId = berryItemId ?? 'oran_berry';
             return {
                 kind: 'junk',
                 junkKind: 'berry',
-                label: def?.name ?? (berryItemId ?? 'oran_berry'),
-                itemTexture: def?.texture,
+                label: this.itemName(itemId),
+                itemTexture: getItemDef(itemId)?.texture,
             };
         }
         if (junk.kind === 'material') {
             const itemId = berryItemId ?? junk.itemIds?.[0] ?? 'wood';
-            const def = getItemDef(itemId);
             return {
                 kind: 'junk',
                 junkKind: 'material',
                 label: this.t('story.fishing.ui.catch.material', {
-                    item: def?.name ?? itemId,
+                    item: this.itemName(itemId),
                     n: String(junk.qty ?? 1),
                 }),
-                itemTexture: def?.texture,
+                itemTexture: getItemDef(itemId)?.texture,
             };
         }
         // Furniture names itself: the card says "Driftwood Table", not
@@ -551,7 +529,7 @@ export class FishingService {
             return {
                 kind: 'junk',
                 junkKind: 'furniture',
-                label: this.furnitureName(junk.furnitureId),
+                label: this.itemName(junk.furnitureId),
             };
         }
         const labelKey =
@@ -618,60 +596,14 @@ export class FishingService {
     private async resolvePokemon(
         caught: Extract<FishingCatch, { kind: 'pokemon' }>,
     ): Promise<PmdRosterEntry | null> {
-        const { entry, shiny, sizeCm, isContest } = caught;
-
-        // Refuse, never silently lose: the pond checks the roster-storage cap.
-        const roster = await this.save.getRoster();
-        const stored = roster.filter(r => r.partySlot === -1).length;
-        if (stored >= BALANCE.rosterStorageCap) {
+        const { entry, shiny, sizeCm } = caught;
+        const landed = await this.landing.land(caught);
+        if (landed.kind === 'storage-full') {
             this.pushMessage(
                 this.t('story.fishing.msg.storageFull', { species: entry.species }),
             );
             return null;
         }
-
-        // Every catch is level 5 (doc 27 §5.4), never above the leader
-        // (owner, 2026-12-06), with that level's learnset.
-        const level = catchLevel(roster.find(r => r.partySlot === 0)?.level);
-        const moves = await getDefaultMoveset(entry.species, level);
-        const joined = await this.save.addToRoster(entry.species, level, {
-            moves,
-            shiny,
-            toStorage: true,
-            origin: 'pond',
-        });
-
-        // The whole landing — catch, tickets, contest bonus — is ONE
-        // serialised town-records mutation: the read it is computed from and
-        // the write that stores it cannot be split by the dojo or the yard.
-        // One game day for the cap and the contest bonus (#1453): the species
-        // the bonus pays for is generated from it, and the cap rolls with it.
-        // `now()` rather than the `gameDay()` signal, so the key is the one
-        // `mutateFishing` heals the record against, even on a rollover's tick.
-        const dayKey = gameDayKey(this.serverClock.now());
-        const landed = await this.records.mutateFishing(before => {
-            let rec = applyCatch(before, entry.species, sizeCm, shiny);
-
-            const ticketResult = awardTickets(
-                rec,
-                dayKey,
-                BALANCE.fishTicketsPerCatch,
-                BALANCE.fishTicketCapPerDay,
-            );
-            rec = ticketResult.rec;
-
-            let contestClaimed = false;
-            if (isContest) {
-                const contest = claimContest(rec, dayKey);
-                rec = contest.rec;
-                contestClaimed = contest.claimed;
-                // The once-a-day bonus deliberately ignores the daily cap.
-                if (contestClaimed) {
-                    rec = { ...rec, tickets: rec.tickets + BALANCE.fishContestBonus };
-                }
-            }
-            return { rec, result: { rec, awarded: ticketResult.awarded, contestClaimed } };
-        });
 
         this.pushMessage(
             this.t('story.fishing.msg.landed', {
@@ -680,16 +612,16 @@ export class FishingService {
             }),
         );
         if (shiny) this.pushMessage(this.t('story.fishing.msg.shiny'));
-        if (landed.awarded > 0) {
-            this.pushMessage(this.t('story.fishing.msg.tickets', { n: String(landed.awarded) }));
+        if (landed.ticketsAwarded > 0) {
+            this.pushMessage(this.t('story.fishing.msg.tickets', { n: String(landed.ticketsAwarded) }));
         }
         // The cap said out loud (Discord, 2026-12-06: a catch that paid no
         // ticket read as a bug): on the catch that reaches it, and on every
         // catch it then stops from earning one.
         const cap = String(BALANCE.fishTicketCapPerDay);
-        if (landed.awarded === 0) {
+        if (landed.ticketsAwarded === 0) {
             this.pushMessage(this.t('story.fishing.msg.ticketCapReached', { cap }));
-        } else if ((landed.rec.ticketsToday ?? 0) >= BALANCE.fishTicketCapPerDay) {
+        } else if (landed.ticketCapReached) {
             this.pushMessage(this.t('story.fishing.msg.ticketCapHit', { cap }));
         }
         if (landed.contestClaimed) {
@@ -702,7 +634,7 @@ export class FishingService {
         }
 
         await this.announceRodUnlocks();
-        return joined;
+        return landed.entry;
     }
 
     /**
@@ -736,7 +668,7 @@ export class FishingService {
                 const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
-                const item = getItemDef(itemId)?.name ?? itemId;
+                const item = this.itemName(itemId);
                 this.pushMessage(
                     this.t(
                         landedIn === 'bag'
@@ -757,7 +689,7 @@ export class FishingService {
                 const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, qty, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
-                const item = getItemDef(itemId)?.name ?? itemId;
+                const item = this.itemName(itemId);
                 this.pushMessage(
                     landedIn === 'bag'
                         ? this.t(junk.nameKey, { item, n: String(qty) })
@@ -796,7 +728,7 @@ export class FishingService {
                 // owed, so there is nowhere to name.
                 if (placed === null) return null;
                 const landedIn = await this.destinationOf(placed, fishingPrizeGrantId(junk.id));
-                const item = this.furnitureName(junk.furnitureId);
+                const item = this.itemName(junk.furnitureId ?? '');
                 this.pushMessage(
                     this.t(
                         landedIn === 'bag'
@@ -859,28 +791,11 @@ export class FishingService {
 
     /** After a catch, tell the player when a better rod just opened. */
     private async announceRodUnlocks(): Promise<void> {
-        const ctx = await this.gateContext();
         const unlockKeys = {
             good: 'story.fishing.msg.rodUnlocked.good',
             super: 'story.fishing.msg.rodUnlocked.super',
         } as const;
-        // One mutation for both rungs: the ladder only moves up, so applying
-        // them in order inside the lock gives the same record as two writes
-        // and cannot be interleaved between them.
-        const unlocked = await this.records.mutateFishing(before => {
-            let rec = before;
-            const announced: ('good' | 'super')[] = [];
-            for (const rod of ['good', 'super'] as const) {
-                if (!rodUnlocked(rod, ctx)) continue;
-                const upgraded = applyRod(rec, rod);
-                if (upgraded !== rec) {
-                    rec = upgraded;
-                    announced.push(rod);
-                }
-            }
-            return { rec, result: announced };
-        });
-        for (const rod of unlocked) this.pushMessage(this.t(unlockKeys[rod]));
+        for (const rod of await this.landing.unlockRods()) this.pushMessage(this.t(unlockKeys[rod]));
     }
 
     // ─── Prizes ───
@@ -971,15 +886,9 @@ export class FishingService {
         });
     }
 
-    /** Any pond item's display name: a furniture piece's keyed name, else the registry's. */
+    /** Any pond item's name in the player's language, furniture included. */
     private itemName(itemId: string): string {
-        return getFurnitureDef(itemId) ? this.furnitureName(itemId) : (getItemDef(itemId)?.name ?? itemId);
-    }
-
-    /** A piece's keyed display name, for the log line and the catch card. */
-    private furnitureName(furnitureId: string | undefined): string {
-        const def = furnitureId ? getFurnitureDef(furnitureId) : undefined;
-        return def ? this.t(def.nameKey) : (furnitureId ?? '');
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     // ─── Helpers ───
@@ -988,7 +897,7 @@ export class FishingService {
         this._messages.set([...this._messages(), text].slice(-8));
     }
 
-    private t(key: string, params?: Record<string, string>): string {
+    private t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

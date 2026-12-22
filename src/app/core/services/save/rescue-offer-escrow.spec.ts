@@ -1,12 +1,13 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TREASURE_HUNT_BOX_ID, type Mission } from '@singularity/pmd-contracts';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from '../database/save-validation';
 import { SaveService } from './save.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
-import { pmdBagSchema, pmdProfileSchema, pmdRunStateSchema, pmdStorageSchema } from '../database/database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdRunStateSchema, pmdStorageSchema } from '../database/database.schema';
 import { RescueOfferEscrowService, bagOfferOptions, rescueOfferDebitReceipt, takeOneFromBag } from './rescue-offer-escrow.service';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
@@ -29,6 +30,7 @@ async function harness(storage: Record<string, number> = { max_elixir: 2 }) {
             pmdProfile: { schema: pmdProfileSchema, migrationStrategies: migration(pmdProfileSchema.version) },
             pmdBag: { schema: pmdBagSchema, migrationStrategies: migration(pmdBagSchema.version) },
             pmdStorage: { schema: pmdStorageSchema, migrationStrategies: migration(pmdStorageSchema.version) },
+            pmdMissions: { schema: pmdMissionSchema, migrationStrategies: migration(pmdMissionSchema.version) },
             pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: migration(pmdRunStateSchema.version) },
         });
         const db = Object.assign(Object.create(DatabaseService.prototype), {
@@ -146,6 +148,30 @@ describe('the SOS offer escrow', () => {
         expect(await h.escrow.setOffer(h.frozen, { itemId: 'oran_berry', from: 'bag' }, () => false)).toBe('lost-save');
         expect(await holdings(h.db)).toEqual(START);
         expect((await h.db.getRunState())!.rescueRewardItem).toBeNull();
+    });
+
+    it("never offers a treasure hunt client's box, and still offers the player's own", async () => {
+        const h = await harness();
+        const mission: Mission = {
+            id: 'daily-hunt', kind: 'daily', type: 'find-item', variant: 'treasure-hunt', dungeonId: snapshot.dungeonId,
+            targetFloor: 3, client: 'Pichu', target: TREASURE_HUNT_BOX_ID, difficulty: 1, reward: { money: 100, rp: 10 },
+        };
+        const { pmdMissions } = await h.db.collections();
+        await pmdMissions.insert({
+            id: mission.id, boardDate: '2026-12-22', missionJson: mission as unknown as Record<string, unknown>,
+            status: 'accepted', progress: { found: true }, acceptedAt: '2026-12-22T08:00:00.000Z',
+        });
+        const box = { itemKey: TREASURE_HUNT_BOX_ID, count: 1 };
+        const offerWith = async (inventory: PmdRunState['inventory']) => {
+            await h.db.saveRunState({ ...snapshot, inventory });
+            const result = await h.escrow.setOffer((await h.db.getRunState())!, { itemId: TREASURE_HUNT_BOX_ID, from: 'bag' }, always);
+            return { result, left: (await h.db.getRunState())!.inventory.length };
+        };
+        expect(await offerWith([box])).toEqual({ result: 'not-giftable', left: 1 });
+        expect(await offerWith([box, { ...box }])).toEqual({ result: 'offered', left: 1 });
+        // The job given up: what is left in the bag is the player's.
+        await (await pmdMissions.findOne(mission.id).exec())!.remove();
+        expect(await offerWith([box])).toEqual({ result: 'offered', left: 0 });
     });
 
     it('takes one copy however many times the same offer is sent at once', async () => {

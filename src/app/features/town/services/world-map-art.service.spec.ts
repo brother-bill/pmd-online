@@ -4,6 +4,7 @@ import { WorldMapArtService } from './world-map-art.service';
 import {
     WORLD_MAP_ART,
     WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_MARKER,
     WORLD_MAP_STRIPS,
 } from '../../../shared/config/town/world-map.config';
 
@@ -97,16 +98,34 @@ describe('WorldMapArtService', () => {
         }
     });
 
-    it('never asks for a strip that is not shipped, even once the backdrop has loaded', async () => {
+    it('never asks for a strip or a party marker that is not shipped, even once the backdrop has loaded', async () => {
         art.ensureLoaded();
         byPath(WORLD_MAP_ART.backdrop).load();
         byPath(WORLD_MAP_ART.nodeFrame).load();
         await flush();
-        // 2026-11-28: the unmade strips (and the party flag) 404'd on every open.
-        const strips = Object.values(WORLD_MAP_STRIPS);
+        // 2026-11-28: the unmade strips (and the party marker) 404'd on every open.
+        const strips = [...Object.values(WORLD_MAP_STRIPS), WORLD_MAP_MARKER];
         const asked = FakeImage.all.map(image => image.src);
         for (const strip of strips) expect(asked.includes(`cdn/${strip.file}`)).toBe(strip.shipped);
         expect(asked).toHaveLength(2 + strips.filter(strip => strip.shipped).length);
+    });
+
+    it('asks for a shipped marker only after the backdrop, and is ready without waiting on it', async () => {
+        const row = WORLD_MAP_MARKER as { shipped: boolean };
+        const was = row.shipped;
+        row.shipped = true;
+        try {
+            art.ensureLoaded();
+            expect(byPath(WORLD_MAP_MARKER.file)).toBeUndefined();
+            byPath(WORLD_MAP_ART.backdrop).load();
+            byPath(WORLD_MAP_ART.nodeFrame).load();
+            await flush();
+            expect(byPath(WORLD_MAP_MARKER.file)).toBeDefined();
+            expect(WORLD_MAP_MARKER.file in art.snapshot()).toBe(false);
+            expect(art.status()).toBe('ready');
+        } finally {
+            row.shipped = was;
+        }
     });
 
     it('is missing as soon as the backdrop fails — the placeholder is the map', () => {

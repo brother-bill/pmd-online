@@ -4,7 +4,7 @@ import { SwUpdate } from '@angular/service-worker';
 import type { NavigationError } from '@angular/router';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
-import { compareBuilds, type BuildIdentity } from '../build-version/build-identity';
+import { compareBuilds, type BuildIdentity, type BuildVerdict } from '../build-version/build-identity';
 import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration';
 
 /**
@@ -79,10 +79,12 @@ export const RELOADED_FROM_KEY = 'pmd-update-reloaded-from';
 
 /**
  * Where a tab notes the build it reloaded itself away from over a missing
- * chunk (sessionStorage, like {@link RELOADED_FROM_KEY}): the main bundle, or
- * the version string when the page cannot name its bundle. A page that finds
- * its own build here already had its one reload for that build, so a second
- * missing chunk puts the prompt up instead, and the reload can never loop.
+ * chunk or any other sign of a stale build ({@link AppUpdateService.staleBuildSuspected}:
+ * a Register catalog mismatch, #7062), in sessionStorage like
+ * {@link RELOADED_FROM_KEY}: the main bundle, or the version string when the
+ * page cannot name its bundle. A page that finds its own build here already
+ * had its one reload for that build, whichever sign asked for it, so a second
+ * sign puts the prompt up instead, and the reload can never loop.
  */
 export const STALE_CHUNK_RELOAD_KEY = 'pmd-stale-chunk-reloaded-from';
 
@@ -106,6 +108,18 @@ export interface StaleChunkReloadHooks {
      * `BALANCE.appUpdate.chunkReloadSaveMs`, and goes ahead if it fails.
      */
     save(): Promise<unknown>;
+}
+
+/**
+ * This tab's build against the one the server serves now
+ * ({@link AppUpdateService.compareServedBuild}). `served` is null when the
+ * server could not say, or was not asked because this page cannot name its
+ * own build; the verdict is then `unknown`.
+ */
+export interface StaleBuildCheck {
+    readonly running: BuildIdentity;
+    readonly served: BuildIdentity | null;
+    readonly verdict: BuildVerdict;
 }
 
 /** How the prompt reloads the page; specs pass their own. */
@@ -169,7 +183,10 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   whatever the player just tried cannot load on this build any more, so
  *   the tab saves and reloads itself, once per build
  *   ({@link STALE_CHUNK_RELOAD_KEY}), unless a dungeon floor is in play,
- *   where the prompt goes up as before.
+ *   where the prompt goes up as before. Any other sign of an old tab (the
+ *   Register refusing this build's acquisition catalog, #7062) takes the
+ *   same path through {@link staleBuildSuspected}, under the same
+ *   once-per-build guard.
  * - **The kill switch** is the worker's own: deploy without `ngsw.json` (a
  *   404, never the SPA fallback, for a `.json`) and every installed worker
  *   deletes its caches and unregisters itself on its next check.
@@ -181,8 +198,8 @@ export class AppUpdateService {
     private readonly reloadPage = inject(APP_UPDATE_RELOAD);
     private readonly destroyRef = inject(DestroyRef);
     private readonly build = inject(BuildVersionService);
-    /** A `chunkFailed` check under way: a burst of failed chunks asks the server once. */
-    private checkingChunk: Promise<void> | null = null;
+    /** A `staleBuildSuspected` check under way: a burst of signs asks the server once. */
+    private checkingStale: Promise<void> | null = null;
     /** A worker being taken away; Reload waits for it, so the old worker cannot answer. */
     private dropping: Promise<void> | null = null;
     /** The worker already failed on the build this tab booted: no checks, no worker. */
@@ -193,8 +210,8 @@ export class AppUpdateService {
     private readonly reportedHere = new Set<string>();
     /** Set by the app at boot; without it a missing chunk only prompts. */
     private staleChunkHooks: StaleChunkReloadHooks | null = null;
-    /** A reload over a missing chunk is saving and on its way: nothing else is asked. */
-    private chunkReloading = false;
+    /** A reload over a stale build is saving and on its way: nothing else is asked. */
+    private staleReloading = false;
     private reportWorkerFailure: ((report: WorkerFailureReport) => void) | null = null;
     private readonly pendingReports: WorkerFailureReport[] = [];
 
@@ -279,37 +296,64 @@ export class AppUpdateService {
     }
 
     /**
-     * A lazy chunk failed to load (PMD-ONLINE-7). When the server is serving
-     * another build than the one this tab booted, this tab is the old one
-     * and the chunk's name is gone for good: Retry can never fetch it. So the
-     * tab saves and reloads itself onto the new build, once per build
-     * ({@link reloadForStaleChunk}). A dungeon floor in play, a second miss on
-     * the same build, or no session storage to guard the reload with gets
-     * the update prompt instead (the reload is then the player's, as for a
-     * deploy the worker found). A worker in control may also say so through
-     * `unrecoverable`; this covers every tab, with a worker or none. The same
-     * build served means the network failed, not the deploy: nothing
-     * changes, and the scene's Retry and the connection banner speak.
+     * A lazy chunk failed to load (PMD-ONLINE-7): when the server serves
+     * another build, the chunk's name is gone for good and Retry can never
+     * fetch it. {@link staleBuildSuspected} decides what happens. A worker in
+     * control may also say so through `unrecoverable`; this covers every tab,
+     * with a worker or none.
      */
     chunkFailed(): Promise<void> {
-        if (this.checkingChunk) return this.checkingChunk;
-        const check = this.checkServedBuild().finally(() => {
-            if (this.checkingChunk === check) this.checkingChunk = null;
-        });
-        this.checkingChunk = check;
-        return check;
-    }
-
-    private async checkServedBuild(): Promise<void> {
-        const running = this.build.running();
-        if (!running.main && running.version === null) return;
-        const served = await this.build.servedBuild();
-        if (compareBuilds(running, served).verdict === 'other') await this.reloadForStaleChunk();
+        return this.staleBuildSuspected();
     }
 
     /**
-     * The tab is an old build and a chunk it needs is gone. Reload, after the
-     * save, unless that is not safe to do by itself:
+     * Something this tab asked for suggests it is an old build: a lazy chunk
+     * that would not load ({@link chunkFailed}), or the Register refusing the
+     * acquisition catalog this bundle carries (#7062). When the server is
+     * serving another build than the one this tab runs, the tab saves and
+     * reloads itself onto the new build, once per build
+     * ({@link reloadForStaleBuild}, {@link STALE_CHUNK_RELOAD_KEY}, shared by
+     * every sign so two of them can never loop). A dungeon floor in play, a
+     * second sign on the same build, or no session storage to guard the
+     * reload with gets the update prompt instead (the reload is then the
+     * player's, as for a deploy the worker found). The same build served
+     * means a reload would change nothing: nothing happens, and the caller's
+     * own words (the scene's Retry, the Register's line) speak.
+     *
+     * `check` is a comparison the caller already made
+     * ({@link compareServedBuild}), so the server is not asked twice. Signs
+     * that arrive while a check is under way share it.
+     */
+    staleBuildSuspected(check?: StaleBuildCheck): Promise<void> {
+        if (this.checkingStale) return this.checkingStale;
+        const run = this.actOnServedBuild(check).finally(() => {
+            if (this.checkingStale === run) this.checkingStale = null;
+        });
+        this.checkingStale = run;
+        return run;
+    }
+
+    /**
+     * This tab's build against the one the server serves now. The server is
+     * not asked when this page cannot name its own build (no bundle and no
+     * version: the dev server), since nothing could be compared.
+     */
+    async compareServedBuild(): Promise<StaleBuildCheck> {
+        const running = this.build.running();
+        if (!running.main && running.version === null) return { running, served: null, verdict: 'unknown' };
+        const served = await this.build.servedBuild();
+        return { running, served, verdict: compareBuilds(running, served).verdict };
+    }
+
+    private async actOnServedBuild(given: StaleBuildCheck | undefined): Promise<void> {
+        const check = given ?? (await this.compareServedBuild());
+        if (check.verdict === 'other') await this.reloadForStaleBuild();
+    }
+
+    /**
+     * The tab is an old build: a chunk it needs is gone, or the server's
+     * data has moved on from it. Reload, after the save, unless that is not
+     * safe to do by itself:
      *
      * - a reload pressed on this bundle already came back on it (the worker
      *   still serves it): {@link offer} takes the worker away instead;
@@ -319,19 +363,19 @@ export class AppUpdateService {
      *   note that it did ({@link claimStaleChunkReload}): the prompt, so it
      *   can never loop.
      */
-    private async reloadForStaleChunk(): Promise<void> {
-        if (this.chunkReloading) return;
+    private async reloadForStaleBuild(): Promise<void> {
+        if (this.staleReloading) return;
         const hooks = this.staleChunkHooks;
         if (this.reloadDidNotHelp() || !hooks || hooks.held() || !this.claimStaleChunkReload()) {
             this.offer();
             return;
         }
-        this.chunkReloading = true;
+        this.staleReloading = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const bound = new Promise<void>(resolve => {
             timer = setTimeout(resolve, BALANCE.appUpdate.chunkReloadSaveMs);
         });
-        // A save that fails still reloads: the build cannot load what the player asked for.
+        // A save that fails still reloads: the build cannot do what the player asked for.
         const save = Promise.resolve().then(() => hooks.save()).then(() => undefined, () => undefined);
         await Promise.race([save, bound]);
         clearTimeout(timer);

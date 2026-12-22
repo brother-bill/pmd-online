@@ -4,11 +4,22 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, reformStats } from './entity-stats-factory';
 import { applyIqStatTrades } from './iq-skills';
 import { carriedForme } from './leader-switch';
-import { battleFormeSpecies, clampMoveRank, isBattleFormeOf, megaFormeByName, moveRankKey } from '../../../../shared/lib/pokemon-data';
+import {
+    battleFormeSpecies,
+    clampMoveRank,
+    isBattleFormeOf,
+    megaFormeByDisplayName,
+    megaFormeByName,
+    moveRankKey,
+} from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
 import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
+import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from '../exclusive/exclusive-bag-hook';
+import { sameExclusiveItems } from '../exclusive/exclusive-grant';
+import { endTypeShiftWithoutItem, shiftBodyType } from '../exclusive/exclusive-type-shift';
+import { pokemonType } from '../../../../shared/config/type-labels.config';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -62,8 +73,12 @@ export class RemotePeerEntity implements DungeonEntity {
     moves: string[] = [];
     /** Owner-reported statuses (presence `st`) — host combat reads these. */
     statuses: EntityStatus[] = [];
-    /** Owner-reported mega forme ('' / undefined = base). Presence keeps the
-     *  combat stats above in sync with it, so this is display/parity only. */
+    /**
+     * Owner-reported mega forme (undefined = base): presence `mega`, the
+     * combat sheet, or the `megaEvolve` cue (`megaEvolveMirror`). A change
+     * re-forms the body (`setMirrorMega`): presence restates the four battle
+     * stats and HP, and the types, abilities and speed follow the forme.
+     */
     megaForme?: string;
     /**
      * The forme a move put the owner's body in (Relic Song's
@@ -76,7 +91,10 @@ export class RemotePeerEntity implements DungeonEntity {
     formeSpecies?: string;
     /** Owner mid-step right now (presence `mv`) — solid, not swappable. */
     midStep = false;
-    /** The owner's held item, from its `CombatSheet` (target-side hooks read it). */
+    /**
+     * The owner's held item (target-side hooks read it): presence `hi` keeps
+     * it from the first tick, and each `CombatSheet` re-states it.
+     */
     heldItem?: string | null;
     /** The owner's move-link flags (doc 30 §1.6), from its `CombatSheet`. */
     moveLinks: boolean[] = [];
@@ -142,6 +160,10 @@ export interface PeerMirrorPresence {
     il?: string;
     /** An ability swap's ability for the floor ('' = its own; `PeerPresence.ab`). */
     ab?: string;
+    /** The type a bag item turned it into ('' = its own; `PeerPresence.ty`). */
+    ty?: string;
+    /** The held item's id ('' = none; `PeerPresence.hi`). */
+    hi?: string;
     /** Comma-joined StatusType names ('' = none). */
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
@@ -214,7 +236,12 @@ export function applyPeerPresenceToMirror(
     if (peer.def !== undefined && peer.def > 0) mirror.stats.def = peer.def;
     if (peer.spa !== undefined && peer.spa > 0) mirror.stats.spAtk = peer.spa;
     if (peer.spd !== undefined && peer.spd > 0) mirror.stats.spDef = peer.spd;
-    mirror.megaForme = peer.mega ? peer.mega : undefined;
+    // The Mega forme. A change re-forms what presence does not carry (the
+    // types, ability and speed), or the host's enemies kept hitting a Mega
+    // Charizard X as Fire/Flying until its owner's next strike sent a sheet.
+    // A late joiner's first sample, a floor's fresh mirror and a Mega that
+    // ended all come through here.
+    setMirrorMega(mirror, peer.mega ? peer.mega : undefined, peer);
     // A move's forme (Relic Song): the four stats above are already the
     // forme's, and the types follow it. Absent (an older peer) keeps the
     // mirror's, as every field here does.
@@ -224,6 +251,7 @@ export function applyPeerPresenceToMirror(
             mirror.formeSpecies = forme;
             const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), mirror.stats.level);
             mirror.stats.types = rebuilt.types;
+            delete mirror.stats.typeShift;
             mirror.stats.traversal = rebuilt.traversal;
         }
     }
@@ -238,6 +266,14 @@ export function applyPeerPresenceToMirror(
         if (peer.ab) mirror.stats.abilityOverride = peer.ab;
         else delete mirror.stats.abilityOverride;
     }
+    // A type a bag item gave it (doc 88 §8 EX-6g), '' for its own, after the
+    // forme's types above. Absent (an older peer) keeps the mirror's.
+    if (peer.ty !== undefined) shiftBodyType(mirror.stats, pokemonType(peer.ty));
+    // The held item (doc 06 §3.12): '' is nothing held. The enemy AI reads
+    // it before the owner's first strike sends a combat sheet (Gaggle
+    // Specs). Absent (an older peer) keeps the mirror's, as every field here
+    // does.
+    if (peer.hi !== undefined) mirror.heldItem = peer.hi || null;
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
     // is the old swap-always behaviour, not a teammate nobody can pass.
@@ -251,6 +287,100 @@ export function applyPeerPresenceToMirror(
         if (key in stages) stages[key] = stage;
     }
 }
+/** The four battle stats presence may carry, by their presence keys. */
+const PRESENCE_BATTLE_STATS = [
+    ['atk', 'atk'],
+    ['def', 'def'],
+    ['spAtk', 'spa'],
+    ['spDef', 'spd'],
+] as const;
+
+/**
+ * Put the mirror in Mega forme `mega` (a suffix, undefined for the base),
+ * re-forming its body the way the owner's own did (`reformStats`, as
+ * `megaEvolveLeader` and `revertMegaBody` do): types, abilities, traversal
+ * and speed always, and each battle stat `carried` does not state (presence
+ * states all four, a sealed seat's presence none). HP and max HP are always
+ * the sender's. No change, no work: a sheet's ability is never overwritten
+ * by a presence tick that only restates the Mega.
+ */
+function setMirrorMega(
+    mirror: RemotePeerEntity,
+    mega: string | undefined,
+    carried: Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>> = {},
+): boolean {
+    if (mega === mirror.megaForme) return false;
+    const from = mirrorStatsSpecies(mirror);
+    mirror.megaForme = mega;
+    const to = mirrorStatsSpecies(mirror);
+    if (to === from) return true;
+    const stats = mirror.stats;
+    const reformed = reformStats(stats, from, to);
+    for (const [key, field] of PRESENCE_BATTLE_STATS) {
+        const sent = carried[field];
+        if (sent === undefined || sent <= 0) stats[key] = reformed[key];
+    }
+    stats.speed = reformed.speed;
+    stats.types = reformed.types;
+    delete stats.typeShift;
+    stats.ability = reformed.ability;
+    if (reformed.secondAbility !== undefined) stats.secondAbility = reformed.secondAbility;
+    else delete stats.secondAbility;
+    stats.traversal = reformed.traversal;
+    return true;
+}
+
+/**
+ * A teammate's `megaEvolve` cue reached us (`DungeonScene.renderPeerCue`):
+ * its mirror takes the Mega forme at once, HP and max HP included, IN
+ * PLACE (the resolver may be watching this `stats` object). The cue is
+ * ordered before the wait that spends the owner's turn, so the floor host's
+ * enemies already hit the Mega in that round's enemy phase, not the base
+ * body presence still described. The next presence sample restates the
+ * owner's own numbers and finds the forme already set (`setMirrorMega`).
+ * False when the cue names no Mega of the mirror's species, or it is one.
+ */
+export function megaEvolveMirror(mirror: RemotePeerEntity, displayName: string): boolean {
+    const forme = megaFormeByDisplayName(mirror.speciesName, displayName);
+    if (!forme || mirror.megaForme === forme.forme) return false;
+    const stats = mirror.stats;
+    const reformed = reformStats(stats, mirrorStatsSpecies(mirror), forme.megaSpecies);
+    stats.maxHp = reformed.maxHp;
+    stats.hp = reformed.hp;
+    return setMirrorMega(mirror, forme.forme);
+}
+
+/**
+ * What the party's bag gives a teammate's mirror (EX-1e, doc 88 §3 Co-op),
+ * worked out by the turn engine's one hook from the owner's side
+ * (`TurnEngine.syncExclusiveGrants`), kept as the mirror's
+ * `stats.exclusiveGrant` RECORD only. The numbers are the owner's to apply
+ * to its own body, and presence (`atk`/`def`/`spa`/`spd`, `maxHp`) and the
+ * combat sheet carry them here already, so moving them again would count
+ * the grant twice. What reads the record is a hit the floor host resolves:
+ * the capped sheet's rebuild (`applyCombatSheet`), which builds the body
+ * from its species and so has to add the bag's max HP back, and each
+ * non-stat kind as it is wired. Returns whether the record changed.
+ */
+export function recordMirrorExclusiveGrant(mirror: RemotePeerEntity, grant: ExclusiveGrant): boolean {
+    const kept: NonNullable<EntityStats['exclusiveGrant']> = {};
+    for (const stat of EXCLUSIVE_GRANT_STATS) {
+        if (grant[stat]) kept[stat] = grant[stat];
+    }
+    // The defensive kinds (EX-1c) and the weather kinds (EX-1d) go with the
+    // numbers: `mechanicsOf` reads them off this record when the floor host
+    // resolves a hit on the mirror, or the mirror's own second strike.
+    const had = mirror.stats.exclusiveGrant;
+    const mechanics = grant.mechanics ?? [];
+    const sameMechanics = sameExclusiveItems(had?.mechanics ?? [], mechanics);
+    if (mechanics.length > 0) kept.mechanics = sameMechanics ? had?.mechanics : mechanics;
+    const next = Object.keys(kept).length > 0 ? kept : undefined;
+    if (sameMechanics && EXCLUSIVE_GRANT_STATS.every(stat => (had?.[stat] ?? 0) === (next?.[stat] ?? 0))) return false;
+    mirror.stats.exclusiveGrant = next;
+    endTypeShiftWithoutItem(mirror.stats);
+    return true;
+}
+
 /**
  * The forme a peer says its body is in (presence `fm`, `CombatSheet.
  * formeSpecies`), as the mirror keeps it: one of the mirror's own species'
@@ -290,6 +420,7 @@ export function reformMirror(mirror: RemotePeerEntity, formeSpecies: string): bo
     stats.spDef = reformed.spDef;
     stats.speed = reformed.speed;
     stats.types = reformed.types;
+    delete stats.typeShift;
     stats.ability = reformed.ability;
     stats.secondAbility = reformed.secondAbility;
     stats.traversal = reformed.traversal;
@@ -344,6 +475,8 @@ export interface CombatSheetFold {
  *   capped body's numbers are rebuilt in that forme too;
  * - the ability an ability swap left it holding (`abilityOverride`), whole
  *   like the forme: absent is its own abilities;
+ * - the type a bag item turned it into (`typeShift`), whole the same way:
+ *   absent is its own types;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
  *   travel speed, HP, the moveset and its links, the charge in progress,
  *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
@@ -360,7 +493,8 @@ export interface CombatSheetFold {
  * above it, or above the body's own `levelCap`, resolves AT the cap, and the
  * six stats and max HP are then rebuilt at that level (keeping the HP
  * fraction) rather than trusted, because they were the uncapped body's: the
- * species at the cap, plus the body's flat bonuses and its stat trade.
+ * species at the cap, plus the body's flat bonuses and its stat trade, and
+ * the bag's max HP from the mirror's record (`recordMirrorExclusiveGrant`).
  */
 export function applyCombatSheet(
     mirror: RemotePeerEntity,
@@ -387,6 +521,8 @@ export function applyCombatSheet(
     // numbers when capped.
     const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), level);
     stats.types = rebuilt.types;
+    delete stats.typeShift;
+    shiftBodyType(stats, pokemonType(sheet.typeShift));
     stats.traversal = rebuilt.traversal;
 
     if (clamped) {
@@ -403,6 +539,10 @@ export function applyCombatSheet(
         }
         rebuilt.iqSkills = sheet.iqSkills ?? stats.iqSkills;
         if (rebuilt.iqSkills) applyIqStatTrades(rebuilt);
+        // The bag's max HP (EX-1e): the four stats above already hold its
+        // share through `combatBonuses`, max HP has no such record, so it
+        // comes from the mirror's own (`recordMirrorExclusiveGrant`).
+        rebuilt.maxHp += stats.exclusiveGrant?.maxHp ?? 0;
         stats.maxHp = rebuilt.maxHp;
         stats.hp = Math.round(rebuilt.maxHp * Math.max(0, Math.min(1, fraction)));
         stats.atk = rebuilt.atk;
@@ -460,6 +600,10 @@ export function applyCombatSheet(
     // only when it is set, so a sheet without it is a last move that worked.
     if (sheet.lastMoveFailed) stats.lastMoveFailed = true;
     else if (stats.lastMoveFailed !== undefined) stats.lastMoveFailed = undefined;
+    // The owner's count of the hits it took this floor, whole, the same way:
+    // a sheet without it is a body no hit has landed on.
+    if (sheet.hitsTaken) stats.hitsTaken = sheet.hitsTaken;
+    else if (stats.hitsTaken !== undefined) stats.hitsTaken = undefined;
     if (sheet.pp !== undefined) {
         mirror.movePp = {};
         sheet.pp.forEach((pp, slot) => {

@@ -11,7 +11,8 @@
  * web URL in it) is the game's and is sent. `ForeignReportTally` counts what
  * it drops, so the drop is never silent: one sampled summary a day per
  * device ("filtered N foreign reports", grouped as one issue), which also
- * carries the day's expected-network counts (`expected-network.ts`).
+ * carries the day's expected-network counts (`expected-network.ts`) and its
+ * paired party links (`paired-outcomes.ts`).
  *
  * CSP violation reports never pass through here: the browser posts them
  * straight to Sentry from the policy's `report-uri`, so their filter belongs
@@ -19,6 +20,7 @@
  */
 
 import { EXPECTED_NETWORK_KIND_IDS, type ExpectedNetworkKind } from './expected-network';
+import { PAIRED_KEYS_PER_DAY_MAX, parsePairedOutcomeKey, pairedOutcomeKey, type PairedOutcome } from './paired-outcomes';
 
 /** Why an error was judged not the game's. */
 export type ForeignErrorReason = 'injected-global' | 'extension-frame' | 'no-own-frame';
@@ -171,6 +173,11 @@ export interface ForeignTallyDay {
      * before the budget existed; drawn on first use.
      */
     networkSampled?: boolean;
+    /**
+     * Party links paired that day, per `pairedOutcomeKey` combination
+     * (`paired-outcomes.ts`). Absent until the first one.
+     */
+    paired?: Record<string, number>;
 }
 
 /** The summary to send: an earlier day's tally, and the rate it was sampled at. */
@@ -180,6 +187,8 @@ export interface ForeignSummary {
     reasons: Partial<Record<ForeignErrorReason, number>>;
     sample: string;
     network: Partial<Record<ExpectedNetworkKind, number>>;
+    /** Present only when the day paired a party link. */
+    paired?: Record<string, number>;
     sampleRate: number;
 }
 
@@ -213,12 +222,26 @@ function parseCounts<K extends string>(value: unknown, keys: readonly K[]): Part
     return counts;
 }
 
+/** Stored paired counts: known keys with whole positive counts, at most `PAIRED_KEYS_PER_DAY_MAX`; absent when none. */
+function parsePaired(value: unknown): Record<string, number> | undefined {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const counts: Record<string, number> = {};
+    let kept = 0;
+    for (const [key, n] of Object.entries(value as Record<string, unknown>)) {
+        if (kept >= PAIRED_KEYS_PER_DAY_MAX) break;
+        if (!parsePairedOutcomeKey(key) || typeof n !== 'number' || !Number.isSafeInteger(n) || n <= 0) continue;
+        counts[key] = n;
+        kept += 1;
+    }
+    return kept > 0 ? counts : undefined;
+}
+
 function parseTally(raw: string | null): ForeignTallyDay | null {
     if (!raw) return null;
     try {
         const value: unknown = JSON.parse(raw);
         if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-        const { day, count, reasons, sample, network, networkSampled } = value as Record<string, unknown>;
+        const { day, count, reasons, sample, network, networkSampled, paired } = value as Record<string, unknown>;
         if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
         if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
         return {
@@ -228,6 +251,7 @@ function parseTally(raw: string | null): ForeignTallyDay | null {
             sample: typeof sample === 'string' ? sample.slice(0, FOREIGN_SAMPLE_MAX_CHARS) : '',
             network: parseCounts(network, EXPECTED_NETWORK_KIND_IDS),
             ...(typeof networkSampled === 'boolean' ? { networkSampled } : {}),
+            ...withPaired(parsePaired(paired)),
         };
     } catch {
         return null;
@@ -236,6 +260,11 @@ function parseTally(raw: string | null): ForeignTallyDay | null {
 
 const networkTotal = (day: Pick<ForeignTallyDay, 'network'>) =>
     Object.values(day.network).reduce((sum: number, n) => sum + (n ?? 0), 0);
+
+const pairedTotal = (day: Pick<ForeignTallyDay, 'paired'>) =>
+    Object.values(day.paired ?? {}).reduce((sum, n) => sum + n, 0);
+
+const withPaired = (paired: Record<string, number> | undefined) => (paired ? { paired } : {});
 
 /**
  * Counts, per UTC day in localStorage, the errors dropped as foreign and the
@@ -274,17 +303,36 @@ export class ForeignReportTally {
     }
 
     /**
+     * Counts one paired party link under its combination
+     * (`paired-outcomes.ts`), and hands back the earlier day's summary when
+     * this is the first record of a later day. A day that already holds
+     * `PAIRED_KEYS_PER_DAY_MAX` combinations adds to those and drops a new
+     * one; one device never pairs that many ways in a day.
+     */
+    recordPaired(outcome: PairedOutcome, now: number): ForeignSummary | null {
+        const key = pairedOutcomeKey(outcome);
+        return this.update(now, current => {
+            const paired = (current.paired ??= {});
+            if (paired[key] === undefined && Object.keys(paired).length >= PAIRED_KEYS_PER_DAY_MAX) return;
+            paired[key] = (paired[key] ?? 0) + 1;
+        }).summary;
+    }
+
+    /**
      * Counts one expected-network degradation of `kind`, and says whether
-     * today is one of this device's sampled days (`sampled`), and the
+     * today is one of this device's sampled days (`sampled`), how many of
+     * the kind today holds with this one (`count`), and the
      * earlier day's summary when this is the first record of a later day.
      */
-    recordExpected(kind: ExpectedNetworkKind, now: number): { sampled: boolean; summary: ForeignSummary | null } {
+    recordExpected(kind: ExpectedNetworkKind, now: number): { sampled: boolean; count: number; summary: ForeignSummary | null } {
         let sampled = false;
+        let count = 0;
         const { summary } = this.update(now, current => {
-            current.network[kind] = (current.network[kind] ?? 0) + 1;
+            count = (current.network[kind] ?? 0) + 1;
+            current.network[kind] = count;
             sampled = current.networkSampled === true;
         });
-        return { sampled, summary };
+        return { sampled, count, summary };
     }
 
     private update(now: number, change: (current: ForeignTallyDay) => void): { summary: ForeignSummary | null } {
@@ -303,9 +351,10 @@ export class ForeignReportTally {
         if (stored && stored.day === today) {
             current = stored;
         } else {
-            if (stored && stored.day < today && (stored.count > 0 || networkTotal(stored) > 0) && this.random() < this.rates.summary) {
-                const { day, count, reasons, sample, network } = stored;
-                summary = { day, count, reasons, sample, network, sampleRate: this.rates.summary };
+            const anything = stored && (stored.count > 0 || networkTotal(stored) > 0 || pairedTotal(stored) > 0);
+            if (stored && anything && stored.day < today && this.random() < this.rates.summary) {
+                const { day, count, reasons, sample, network, paired } = stored;
+                summary = { day, count, reasons, sample, network, ...withPaired(paired), sampleRate: this.rates.summary };
             }
             current = { day: today, count: 0, reasons: {}, sample: '', network: {} };
         }
@@ -325,10 +374,12 @@ export class ForeignReportTally {
  * The summary's message: one issue (the fingerprint), its counts in the
  * title, so the issue's events read at a glance.
  */
-export function foreignSummaryMessage(summary: Pick<ForeignSummary, 'count' | 'network'>): string {
+export function foreignSummaryMessage(summary: Pick<ForeignSummary, 'count' | 'network' | 'paired'>): string {
     const network = networkTotal(summary);
+    const paired = pairedTotal(summary);
     const parts: string[] = [];
-    if (summary.count > 0 || network === 0) parts.push(`filtered ${summary.count} foreign report${summary.count === 1 ? '' : 's'}`);
+    if (summary.count > 0 || (network === 0 && paired === 0)) parts.push(`filtered ${summary.count} foreign report${summary.count === 1 ? '' : 's'}`);
     if (network > 0) parts.push(`counted ${network} expected-network degradation${network === 1 ? '' : 's'}`);
+    if (paired > 0) parts.push(`${paired} paired party link${paired === 1 ? '' : 's'}`);
     return parts.join(', ');
 }

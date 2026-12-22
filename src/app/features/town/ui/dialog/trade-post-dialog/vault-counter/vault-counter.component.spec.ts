@@ -8,7 +8,7 @@ import type { VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import type { VaultWithdrawalOutcome } from '../../../../../../core/services/save/save.service';
 import type { WithdrawalDelivery } from '../../../../services/vault-withdrawal.service';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE, MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { enText } from '../../../../../../../testing/en-pack';
 import {
@@ -532,6 +532,14 @@ describe('Trade Post: the Vault counter', () => {
             const line = await withdrawWith({ pokemon: pokemon(EEVEE) }, { withdrawPokemon }, deliver);
             expect(withdrawPokemon).toHaveBeenCalledWith(EEVEE_ID);
             expect(line).toBe(say('story.market.withdraw.ok.pokemon', { good: 'eevee Lv12' }));
+        });
+
+        it('a Pokémon the full roster has no place for waits with Pelipper (doc 93 §5.3)', async () => {
+            const deliver = doorThat({ applied: false, reason: 'roster-full' }, null);
+            const line = await withdrawWith({ pokemon: pokemon(EEVEE) }, { withdrawPokemon: async () => eeveeClaim }, deliver);
+            expect(line).toBe(
+                say('story.market.withdraw.roster-full', { good: 'eevee Lv12', cap: BALANCE.rosterCap.toLocaleString() }),
+            );
         });
 
         it('Poké in the bank', async () => {

@@ -1,0 +1,803 @@
+{
+  "variants": {
+    "normal": "0000",
+    "shiny": "0000/0001"
+  },
+  "coverage": [
+    {
+      "id": "0000",
+      "name": "0000",
+      "animations": 35,
+      "withOffsets": 35
+    },
+    {
+      "id": "0000/0001",
+      "name": "Shiny",
+      "animations": 13,
+      "withOffsets": 13
+    },
+    {
+      "id": "0001",
+      "name": "Cutscene",
+      "animations": 19,
+      "withOffsets": 19
+    },
+    {
+      "id": "0001/0001",
+      "name": "Cutscene_Shiny",
+      "animations": 19,
+      "withOffsets": 19
+    },
+    {
+      "id": "0002",
+      "name": "Altcolor",
+      "animations": 35,
+      "withOffsets": 35
+    },
+    {
+      "id": "0002/0001",
+      "name": "Altcolor_Shiny",
+      "animations": 35,
+      "withOffsets": 35
+    },
+    {
+      "id": "0003",
+      "name": "Cutscene_Altcolor",
+      "animations": 19,
+      "withOffsets": 19
+    },
+    {
+      "id": "0003/0001",
+      "name": "Cutscene_Altcolor_Shiny",
+      "animations": 19,
+      "withOffsets": 19
+    }
+  ],
+  "ramps": {
+    "fur": [
+      "#ffe79f",
+      "#dfaf67",
+      "#bf7727"
+    ],
+    "spotNormal": [
+      "#ff875f",
+      "#d73f00",
+      "#773f00"
+    ],
+    "spotShiny": [
+      "#b4c65c",
+      "#6d7738",
+      "#2e3317"
+    ],
+    "swapped": [
+      {
+        "normal": "#ff875f",
+        "shiny": "#b4c65c",
+        "pixels": 21178
+      },
+      {
+        "normal": "#d73f00",
+        "shiny": "#6d7738",
+        "pixels": 11999
+      },
+      {
+        "normal": "#773f00",
+        "shiny": "#2e3317",
+        "pixels": 4367
+      }
+    ],
+    "shared": [
+      {
+        "color": "#000000",
+        "pixels": 55927
+      },
+      {
+        "color": "#ffe79f",
+        "pixels": 46968
+      },
+      {
+        "color": "#dfaf67",
+        "pixels": 26829
+      },
+      {
+        "color": "#bf7727",
+        "pixels": 5617
+      },
+      {
+        "color": "#ffffff",
+        "pixels": 290
+      },
+      {
+        "color": "#a75f1f",
+        "pixels": 276
+      },
+      {
+        "color": "#d73f00",
+        "pixels": 242
+      },
+      {
+        "color": "#d7dfdf",
+        "pixels": 234
+      },
+      {
+        "color": "#ff875f",
+        "pixels": 214
+      },
+      {
+        "color": "#afb7bf",
+        "pixels": 80
+      },
+      {
+        "color": "#df771f",
+        "pixels": 12
+      }
+    ]
+  },
+  "readBody": [
+    {
+      "facing": "DOWN",
+      "crown": -13,
+      "hx": 0,
+      "width": 16,
+      "eyes": 5,
+      "frames": 20
+    },
+    {
+      "facing": "DOWN-R",
+      "crown": -15,
+      "hx": -1,
+      "width": 13,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "RIGHT",
+      "crown": -15.5,
+      "hx": -2,
+      "width": 13,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "UP-R",
+      "crown": -10,
+      "hx": -1,
+      "width": 15,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "UP",
+      "crown": -6,
+      "hx": 0,
+      "width": 17,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "UP-L",
+      "crown": -10,
+      "hx": 1.1,
+      "width": 15,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "LEFT",
+      "crown": -15,
+      "hx": 2.3,
+      "width": 14,
+      "eyes": 0,
+      "frames": 20
+    },
+    {
+      "facing": "DOWN-L",
+      "crown": -15,
+      "hx": 1.1,
+      "width": 13,
+      "eyes": 0,
+      "frames": 20
+    }
+  ],
+  "headingCentroids": [
+    {
+      "facing": "DOWN",
+      "dark": 44,
+      "across": 0
+    },
+    {
+      "facing": "DOWN-R",
+      "dark": 35,
+      "across": 0.04
+    },
+    {
+      "facing": "RIGHT",
+      "dark": 24,
+      "across": 0.07
+    },
+    {
+      "facing": "UP-R",
+      "dark": 9,
+      "across": 0.07
+    },
+    {
+      "facing": "UP",
+      "dark": 3,
+      "across": 0
+    },
+    {
+      "facing": "UP-L",
+      "dark": 8,
+      "across": -0.08
+    },
+    {
+      "facing": "LEFT",
+      "dark": 22,
+      "across": -0.09
+    },
+    {
+      "facing": "DOWN-L",
+      "dark": 34,
+      "across": -0.04
+    }
+  ],
+  "headings": {
+    "Idle": {
+      "frames": 72,
+      "offRow": 4,
+      "list": [
+        "RIGHT#1→DOWN-R",
+        "RIGHT#8→UP-R",
+        "LEFT#1→DOWN-L",
+        "LEFT#8→UP-L"
+      ],
+      "agrees": 68,
+      "misses": [
+        "Idle/1/5: draft DOWN-R, shipped RIGHT",
+        "Idle/1/6: draft DOWN-R, shipped RIGHT",
+        "Idle/7/5: draft DOWN-L, shipped LEFT",
+        "Idle/7/6: draft DOWN-L, shipped LEFT"
+      ]
+    },
+    "Walk": {
+      "frames": 88,
+      "offRow": 4,
+      "list": [
+        "RIGHT#2→DOWN-R",
+        "RIGHT#3→DOWN-R",
+        "LEFT#2→DOWN-L",
+        "LEFT#3→DOWN-L"
+      ],
+      "agrees": 84,
+      "misses": [
+        "Walk/1/7: draft DOWN-R, shipped RIGHT",
+        "Walk/1/8: draft DOWN-R, shipped RIGHT",
+        "Walk/7/7: draft DOWN-L, shipped LEFT",
+        "Walk/7/8: draft DOWN-L, shipped LEFT"
+      ]
+    },
+    "Attack": {
+      "frames": 88,
+      "offRow": 0,
+      "list": [],
+      "agrees": 88,
+      "misses": []
+    },
+    "Shoot": {
+      "frames": 88,
+      "offRow": 14,
+      "list": [
+        "RIGHT#3→DOWN-R",
+        "RIGHT#4→DOWN-R",
+        "RIGHT#5→DOWN-R",
+        "RIGHT#6→DOWN-R",
+        "RIGHT#7→DOWN-R",
+        "RIGHT#8→DOWN-R",
+        "RIGHT#9→DOWN-R",
+        "LEFT#3→DOWN-L",
+        "LEFT#4→DOWN-L",
+        "LEFT#5→DOWN-L",
+        "LEFT#6→DOWN-L",
+        "LEFT#7→DOWN-L",
+        "LEFT#8→DOWN-L",
+        "LEFT#9→DOWN-L"
+      ],
+      "agrees": 74,
+      "misses": [
+        "Shoot/2/3: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/4: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/5: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/6: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/7: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/8: draft DOWN-R, shipped RIGHT",
+        "Shoot/2/9: draft DOWN-R, shipped RIGHT",
+        "Shoot/6/3: draft DOWN-L, shipped LEFT",
+        "Shoot/6/4: draft DOWN-L, shipped LEFT",
+        "Shoot/6/5: draft DOWN-L, shipped LEFT",
+        "Shoot/6/6: draft DOWN-L, shipped LEFT",
+        "Shoot/6/7: draft DOWN-L, shipped LEFT",
+        "Shoot/6/8: draft DOWN-L, shipped LEFT",
+        "Shoot/6/9: draft DOWN-L, shipped LEFT"
+      ]
+    },
+    "Charge": {
+      "frames": 80,
+      "offRow": 20,
+      "list": [
+        "RIGHT#0→DOWN-R",
+        "RIGHT#1→DOWN-R",
+        "RIGHT#2→DOWN-R",
+        "RIGHT#3→DOWN-R",
+        "RIGHT#4→DOWN-R",
+        "RIGHT#5→DOWN-R",
+        "RIGHT#6→DOWN-R",
+        "RIGHT#7→DOWN-R",
+        "RIGHT#8→DOWN-R",
+        "RIGHT#9→DOWN-R",
+        "LEFT#0→DOWN-L",
+        "LEFT#1→DOWN-L",
+        "LEFT#2→DOWN-L",
+        "LEFT#3→DOWN-L",
+        "LEFT#4→DOWN-L",
+        "LEFT#5→DOWN-L",
+        "LEFT#6→DOWN-L",
+        "LEFT#7→DOWN-L",
+        "LEFT#8→DOWN-L",
+        "LEFT#9→DOWN-L"
+      ],
+      "agrees": 60,
+      "misses": [
+        "Charge/2/0: draft DOWN-R, shipped RIGHT",
+        "Charge/2/1: draft DOWN-R, shipped RIGHT",
+        "Charge/2/2: draft DOWN-R, shipped RIGHT",
+        "Charge/2/3: draft DOWN-R, shipped RIGHT",
+        "Charge/2/4: draft DOWN-R, shipped RIGHT",
+        "Charge/2/5: draft DOWN-R, shipped RIGHT",
+        "Charge/2/6: draft DOWN-R, shipped RIGHT",
+        "Charge/2/7: draft DOWN-R, shipped RIGHT",
+        "Charge/2/8: draft DOWN-R, shipped RIGHT",
+        "Charge/2/9: draft DOWN-R, shipped RIGHT",
+        "Charge/6/0: draft DOWN-L, shipped LEFT",
+        "Charge/6/1: draft DOWN-L, shipped LEFT",
+        "Charge/6/2: draft DOWN-L, shipped LEFT",
+        "Charge/6/3: draft DOWN-L, shipped LEFT",
+        "Charge/6/4: draft DOWN-L, shipped LEFT",
+        "Charge/6/5: draft DOWN-L, shipped LEFT",
+        "Charge/6/6: draft DOWN-L, shipped LEFT",
+        "Charge/6/7: draft DOWN-L, shipped LEFT",
+        "Charge/6/8: draft DOWN-L, shipped LEFT",
+        "Charge/6/9: draft DOWN-L, shipped LEFT"
+      ]
+    },
+    "Hurt": {
+      "frames": 16,
+      "offRow": 2,
+      "list": [
+        "DOWN-R#0→RIGHT",
+        "DOWN-R#1→RIGHT"
+      ],
+      "agrees": 14,
+      "misses": [
+        "Hurt/1/0: draft RIGHT, shipped DOWN-R",
+        "Hurt/1/1: draft RIGHT, shipped DOWN-R"
+      ]
+    },
+    "Double": {
+      "frames": 128,
+      "offRow": 0,
+      "list": [],
+      "agrees": 128,
+      "misses": []
+    },
+    "Sleep": {
+      "frames": 2,
+      "offRow": 2,
+      "list": [
+        "DOWN#0→DOWN-R",
+        "DOWN#1→DOWN-R"
+      ],
+      "agrees": 0,
+      "misses": [
+        "Sleep/0/0: draft DOWN-R, shipped DOWN",
+        "Sleep/0/1: draft DOWN-R, shipped DOWN"
+      ]
+    }
+  },
+  "altcolor": {
+    "variant": "0002",
+    "swapped": [
+      {
+        "normal": "#ff875f",
+        "altcolor": "#ef7e7c",
+        "pixels": 3039
+      },
+      {
+        "normal": "#dfaf67",
+        "altcolor": "#d7b787",
+        "pixels": 3405
+      },
+      {
+        "normal": "#d73f00",
+        "altcolor": "#d53d4f",
+        "pixels": 1397
+      },
+      {
+        "normal": "#ffe79f",
+        "altcolor": "#f4f3e2",
+        "pixels": 6321
+      },
+      {
+        "normal": "#bf7727",
+        "altcolor": "#a67155",
+        "pixels": 616
+      },
+      {
+        "normal": "#df771f",
+        "altcolor": "#8a5940",
+        "pixels": 4
+      },
+      {
+        "normal": "#a75f1f",
+        "altcolor": "#8a5940",
+        "pixels": 32
+      }
+    ]
+  },
+  "headTable": [
+    {
+      "facing": "DOWN",
+      "dx": 1.5,
+      "dy": -4.5,
+      "rx": 8,
+      "ry": 6
+    },
+    {
+      "facing": "DOWN-R",
+      "dx": -5,
+      "dy": -3,
+      "rx": 7.5,
+      "ry": 5.5
+    },
+    {
+      "facing": "RIGHT",
+      "dx": -4.5,
+      "dy": -4,
+      "rx": 7,
+      "ry": 5.5
+    },
+    {
+      "facing": "UP-R",
+      "dx": -2,
+      "dy": -1.5,
+      "rx": 7.5,
+      "ry": 5
+    },
+    {
+      "facing": "UP",
+      "dx": 0.5,
+      "dy": 0,
+      "rx": 8,
+      "ry": 5.5
+    },
+    {
+      "facing": "UP-L",
+      "dx": 2,
+      "dy": -1.5,
+      "rx": 7.5,
+      "ry": 5
+    },
+    {
+      "facing": "LEFT",
+      "dx": 5.5,
+      "dy": -3,
+      "rx": 7,
+      "ry": 5.5
+    },
+    {
+      "facing": "DOWN-L",
+      "dx": 3,
+      "dy": -4.5,
+      "rx": 7.5,
+      "ry": 5
+    }
+  ],
+  "eraseStats": {
+    "Idle/normal": {
+      "erased": 1609,
+      "painted": 0,
+      "kept": 1321
+    },
+    "Idle/shiny": {
+      "erased": 1609,
+      "painted": 0,
+      "kept": 1321
+    },
+    "Walk/normal": {
+      "erased": 1974,
+      "painted": 0,
+      "kept": 1682
+    },
+    "Walk/shiny": {
+      "erased": 1974,
+      "painted": 0,
+      "kept": 1682
+    },
+    "Attack/normal": {
+      "erased": 1819,
+      "painted": 0,
+      "kept": 1598
+    },
+    "Attack/shiny": {
+      "erased": 1819,
+      "painted": 0,
+      "kept": 1598
+    }
+  },
+  "sets": [
+    {
+      "set": "town (HUB_PLAYER_ANIMATIONS)",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Attack",
+        "Shoot",
+        "Charge"
+      ],
+      "missing": [],
+      "frames": 416,
+      "rgbaBytes": 4241408,
+      "pngBytes": 74829,
+      "overlayBytes": 312976,
+      "trimmedBytes": 784448
+    },
+    {
+      "set": "town ghost (HUB_NPC_ANIMATIONS)",
+      "animations": [
+        "Idle",
+        "Walk"
+      ],
+      "missing": [],
+      "frames": 160,
+      "rgbaBytes": 1118208,
+      "pngBytes": 32189,
+      "overlayBytes": 120336,
+      "trimmedBytes": 297720
+    },
+    {
+      "set": "dungeon (DUNGEON_ACTOR_ANIMATIONS)",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Attack",
+        "Shoot",
+        "Charge",
+        "Hurt",
+        "Double",
+        "Sleep"
+      ],
+      "missing": [
+        "Throw",
+        "Special0"
+      ],
+      "frames": 562,
+      "rgbaBytes": 6543360,
+      "pngBytes": 103626,
+      "overlayBytes": 423104,
+      "trimmedBytes": 1087504
+    }
+  ],
+  "bench": [
+    {
+      "animation": "Idle",
+      "atlas": "288x384",
+      "throttle": 1,
+      "decodeMs": 1.3999998569488525,
+      "readMs": 0.6000001430511475,
+      "paintMs": 0.8000001907348633,
+      "writeMs": 0.09999990463256836
+    },
+    {
+      "animation": "Walk",
+      "atlas": "440x384",
+      "throttle": 1,
+      "decodeMs": 1.7999999523162842,
+      "readMs": 1,
+      "paintMs": 1,
+      "writeMs": 0.10000014305114746
+    },
+    {
+      "animation": "Attack",
+      "atlas": "792x640",
+      "throttle": 1,
+      "decodeMs": 2.5999999046325684,
+      "readMs": 2.1000001430511475,
+      "paintMs": 1.0999999046325684,
+      "writeMs": 0.20000004768371582
+    },
+    {
+      "animation": "Shoot",
+      "atlas": "440x448",
+      "throttle": 1,
+      "decodeMs": 1.4000000953674316,
+      "readMs": 0.9000000953674316,
+      "paintMs": 1,
+      "writeMs": 0.10000014305114746
+    },
+    {
+      "animation": "Charge",
+      "atlas": "240x320",
+      "throttle": 1,
+      "decodeMs": 1.1000001430511475,
+      "readMs": 0.5,
+      "paintMs": 0.7999999523162842,
+      "writeMs": 0
+    },
+    {
+      "animation": "Hurt",
+      "atlas": "112x512",
+      "throttle": 1,
+      "decodeMs": 1,
+      "readMs": 0.3000001907348633,
+      "paintMs": 0.20000004768371582,
+      "writeMs": 0
+    },
+    {
+      "animation": "Double",
+      "atlas": "896x576",
+      "throttle": 1,
+      "decodeMs": 2.5,
+      "readMs": 2.200000047683716,
+      "paintMs": 1.2999999523162842,
+      "writeMs": 0.20000004768371582
+    },
+    {
+      "animation": "Sleep",
+      "atlas": "64x32",
+      "throttle": 1,
+      "decodeMs": 0.6000001430511475,
+      "readMs": 0.10000014305114746,
+      "paintMs": 0.09999990463256836,
+      "writeMs": 0
+    },
+    {
+      "animation": "Idle",
+      "atlas": "288x384",
+      "throttle": 4,
+      "decodeMs": 4,
+      "readMs": 2.6000001430511475,
+      "paintMs": 3.700000047683716,
+      "writeMs": 0.10000014305114746
+    },
+    {
+      "animation": "Walk",
+      "atlas": "440x384",
+      "throttle": 4,
+      "decodeMs": 4,
+      "readMs": 4.099999904632568,
+      "paintMs": 4.599999904632568,
+      "writeMs": 0.9000000953674316
+    },
+    {
+      "animation": "Attack",
+      "atlas": "792x640",
+      "throttle": 4,
+      "decodeMs": 5.700000047683716,
+      "readMs": 11.299999952316284,
+      "paintMs": 4.799999952316284,
+      "writeMs": 1.2999999523162842
+    },
+    {
+      "animation": "Shoot",
+      "atlas": "440x448",
+      "throttle": 4,
+      "decodeMs": 3.8000001907348633,
+      "readMs": 4.599999904632568,
+      "paintMs": 4.400000095367432,
+      "writeMs": 1
+    },
+    {
+      "animation": "Charge",
+      "atlas": "240x320",
+      "throttle": 4,
+      "decodeMs": 4,
+      "readMs": 2.1999998092651367,
+      "paintMs": 3.4000000953674316,
+      "writeMs": 0.7000000476837158
+    },
+    {
+      "animation": "Hurt",
+      "atlas": "112x512",
+      "throttle": 4,
+      "decodeMs": 3.9000000953674316,
+      "readMs": 2.1999998092651367,
+      "paintMs": 1,
+      "writeMs": 0.39999985694885254
+    },
+    {
+      "animation": "Double",
+      "atlas": "896x576",
+      "throttle": 4,
+      "decodeMs": 5.5,
+      "readMs": 10.700000047683716,
+      "paintMs": 6.400000095367432,
+      "writeMs": 1.6000001430511475
+    },
+    {
+      "animation": "Sleep",
+      "atlas": "64x32",
+      "throttle": 4,
+      "decodeMs": 3.5,
+      "readMs": 1.2000000476837158,
+      "paintMs": 0.09999990463256836,
+      "writeMs": 0.09999990463256836
+    }
+  ],
+  "portraits": {
+    "normal": {
+      "fur": [
+        "#ffe79f",
+        "#e7c78f",
+        "#dfaf7f"
+      ],
+      "spot": [
+        "#ff875f",
+        "#cf672f"
+      ],
+      "outline": "#3f2f47"
+    },
+    "shiny": {
+      "fur": [
+        "#ffe79f",
+        "#ddc98b",
+        "#c3c483"
+      ],
+      "spot": [
+        "#b4c65c",
+        "#7f8c41"
+      ],
+      "outline": "#3a3d25"
+    },
+    "altcolor": {
+      "fur": [
+        "#fbedd9",
+        "#efd1b6",
+        "#e0ba98"
+      ],
+      "spot": [
+        "#d86d6a",
+        "#af5652"
+      ],
+      "outline": "#38332c"
+    },
+    "altcolor-shiny": {
+      "fur": [
+        "#fbedd9",
+        "#efd1b6",
+        "#e0ba98"
+      ],
+      "spot": [
+        "#a0ab49",
+        "#767f27"
+      ],
+      "outline": "#3a3d25"
+    }
+  },
+  "seeds": [
+    "00000001",
+    "FFFFFFFF",
+    "77777777",
+    "32D6F264",
+    "35D6F71D",
+    "34D6F58A"
+  ],
+  "written": [
+    "idle-normal.png",
+    "idle-shiny.png",
+    "walk-normal.png",
+    "walk-shiny.png",
+    "attack-normal.png",
+    "attack-shiny.png",
+    "walk-frames.png",
+    "portraits.png"
+  ]
+}

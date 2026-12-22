@@ -2,6 +2,7 @@ import { DUNGEON_REGISTRY, type DungeonDef, type ThemeTag } from '../dungeon-reg
 import type { ExclusiveType } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import type { EosExclusiveItem } from './exclusive-item-source';
+import { EXCLUSIVE_EFFECT_KINDS_WIRED } from './exclusive-items.tracking';
 
 /**
  * Where each locked-chamber item sits in THIS game (owner 2026-12-12, doc 88
@@ -139,4 +140,14 @@ export function chamberPlacements(rows: readonly EosExclusiveItem[] = EXCLUSIVE_
         out.push({ item: row.name, eosDungeon: chamber.dungeon, eosFloor: chamber.floor, type, theme, dungeonId: dungeon.id, floor });
     }
     return out;
+}
+
+/**
+ * The placements whose item lies in its chamber today: those whose effect
+ * kind the engine reads from the bag (`EXCLUSIVE_EFFECT_KINDS_WIRED`). An
+ * item of any other kind has no registry row, so it must never be laid; it
+ * joins by itself when its kind is wired (doc 88 §8, EX-6).
+ */
+export function builtChamberPlacements(): ChamberPlacement[] {
+    return chamberPlacements(EXCLUSIVE_ITEMS_TABLE.filter(row => EXCLUSIVE_EFFECT_KINDS_WIRED.has(row.effect.kind)));
 }

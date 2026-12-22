@@ -1039,6 +1039,8 @@ or Team Talk needs.
     off onto still ranks the whole party, because nobody knows yet who is
     coming, and the round roster seeded from those ranks is the join-race
     guard. A stayer's tile there stays empty and the sweep drops them.
+  - Since #7153 the raid prize has no candidates: everyone who cleared
+    claims their own (doc 03 §2), and a stayer did not clear.
   - Leader-only runs (no allies whenever any party peer exists) still read
     the whole party. A member can still follow or rejoin at any time, and
     allies already on the floor cannot be taken back.

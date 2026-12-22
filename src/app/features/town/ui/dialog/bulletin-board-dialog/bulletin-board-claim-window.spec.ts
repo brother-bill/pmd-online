@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { vi } from 'vitest';
 import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -28,6 +29,8 @@ import { DUNGEON_SPAWN_TABLES } from '../../../../dungeon/config/dungeon-spawn-t
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 import { noticeEgg } from '../../../lib/eggs/board-egg';
+import { boardRecruit } from '../../../lib/missions/board-recruit';
+import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -84,6 +87,9 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
     let loadTables: () => Promise<DungeonSpawnTables>;
     /** The Egg the player already holds, and what handing one over answers. */
     let heldEgg: PmdEgg | null;
+    /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
+    let ledger: PmdMissionDoc[];
+    const addToRoster = vi.fn(async (species: string) => ({ id: 'x', species }));
     const receiveEgg = vi.fn();
 
     beforeEach(async () => {
@@ -95,6 +101,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             return DUNGEON_SPAWN_TABLES;
         };
         heldEgg = null;
+        ledger = [];
+        addToRoster.mockClear();
         for (const spy of [completeBoardMission, claimMissionReward, grant, abandonMission, setMissionStatus, expireBoardMissions, receiveEgg]) {
             spy.mockReset();
         }
@@ -123,7 +131,10 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                     provide: SaveService,
                     useValue: {
                         getProfile: async () => PROFILE,
-                        getMissions: async () => [],
+                        getMissions: async () => ledger,
+                        getRoster: async () => [],
+                        canAddToRoster: async () => true,
+                        addToRoster,
                         expireBoardMissions,
                         abandonMission,
                         setMissionStatus,
@@ -148,7 +159,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
-                { provide: RewardSceneService, useValue: { play: vi.fn() } },
+                { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {
@@ -191,6 +202,19 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toContain(`story.board.vault-credit {"poke":${vaultPoke(target)}}`);
             expect(abandonMission).not.toHaveBeenCalled();
+        });
+
+        it("names what it paid in Spanish in the payout notice, and saves the item's id", async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const base = job(TODAY);
+            const mission: Mission = { ...(base.missionJson as unknown as Mission), reward: { money: 10, rp: 5, item: 'oran_berry' } };
+            const notice = await turnIn({ ...base, missionJson: mission as unknown as Record<string, unknown> });
+
+            expect(notice).toContain('Baya Aranja');
+            expect(notice).not.toContain('Oran Berry');
+            const record = setMissionStatus.mock.calls[0][2] as { rewardItemIds: string[] };
+            expect(record.rewardItemIds[0]).toBe('oran_berry');
+            expect(JSON.stringify(record)).not.toContain('Baya');
         });
 
         it("yesterday's job is the day of grace: it pays, and a high-difficulty one names the item", async () => {
@@ -424,14 +448,54 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             );
         });
     });
+    describe('a daily rescue notice\'s "???" rescued Pokémon (board-recruit.ts)', () => {
+        /** Today's first notice made a rescue of Togepi, under the first id whose "???" is the rescued Pokémon. */
+        function recruitJob(): PmdMissionDoc {
+            const base = job(TODAY);
+            const mission: Mission = { ...(base.missionJson as unknown as Mission), type: 'rescue', target: 'Togepi' };
+            for (let i = 0; ; i++) {
+                const id = `daily-${TODAY}-r${i}`;
+                if (boardRecruit({ ...mission, id }) !== null) {
+                    return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
+                }
+            }
+        }
+
+        it('the turn-in adds nobody and its receipt says nothing of it: the client asks afterwards (owner 2026-12-21)', async () => {
+            const ask = vi.fn(async () => 'declined' as const);
+            TestBed.overrideProvider(BoardRecruitOfferService, { useValue: { ask } });
+            const target = recruitJob();
+            ledger = [target];
+            const notice = await turnIn(target);
+
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
+            expect(addToRoster).not.toHaveBeenCalled();
+            expect(notice).not.toContain('story.board.recruit');
+            expect(receiveEgg).not.toHaveBeenCalled();
+            await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+            expect(ask).toHaveBeenCalledWith(expect.objectContaining({ missionId: target.id, species: 'Togepi' }));
+        });
+
+        it('shows the same "???" an Egg shows on its row, so the row does not say which', async () => {
+            const target = recruitJob();
+            const instance = await board();
+            instance['missions'].set([target.missionJson as unknown as Mission]);
+            const row = instance['rows']().find(r => r.id === target.id)!;
+            expect(row.mystery).toEqual({ text: 'story.board.egg.mystery', name: 'story.board.egg.mystery-name' });
+        });
+    });
+
     describe('a daily notice\'s "???" Egg (doc 91 §3)', () => {
-        /** Today's first notice, under the first id `boardEgg` says `wanted` for. */
+        /**
+         * Today's first notice, under the first id `boardEgg` says `wanted`
+         * for. One without carries no "???" at all: no rescued Pokémon either.
+         */
         function eggJob(wanted: boolean): PmdMissionDoc {
             const base = job(TODAY);
             const mission = base.missionJson as unknown as Mission;
             for (let i = 0; ; i++) {
                 const id = `daily-${TODAY}-e${i}`;
-                if (boardEgg({ ...mission, id }) === wanted) {
+                if (boardEgg({ ...mission, id }) === wanted && boardRecruit({ ...mission, id }) === null) {
                     return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
                 }
             }
@@ -507,6 +571,29 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             await instance['readEggs']();
             expect(instance['rows']().find(row => row.id === target.id)!.rewardNote).toBe('story.board.egg.one-only');
             expect(instance['rows']().find(row => row.id === plain.id)!.rewardNote).toBeUndefined();
+        });
+
+        it('gives nothing away in Spanish either: no picture, and no name but "???"', async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const base = missionOf(eggJob(true));
+            const mission: Mission = { ...base, reward: { money: base.reward.money, rp: base.reward.rp } };
+            const egg = noticeEgg(mission, DUNGEON_SPAWN_TABLES)!;
+            const fixture = TestBed.createComponent(BulletinBoardDialogComponent);
+            const instance = fixture.componentInstance;
+            await new Promise(resolve => setTimeout(resolve, 0));
+            instance['missions'].set([mission]);
+            await instance['readEggs']();
+            fixture.detectChanges();
+
+            const row = instance['rows']()[0];
+            expect(row.mystery).toBeDefined();
+            expect(JSON.stringify(row)).not.toContain(egg.species);
+            const li = (fixture.nativeElement as HTMLElement).querySelector('li.mission')!;
+            expect(li.querySelectorAll('app-item-icon')).toHaveLength(row.bonus.length);
+            expect(li.querySelector('.bonus:last-of-type')!.querySelector('app-item-icon')).toBeNull();
+            expect(li.textContent).toContain('???');
+            expect(li.textContent).not.toContain(egg.species);
+            expect(li.textContent).not.toContain(esInstant('item_names.id.egg'));
         });
 
         it('shows no "???" until the floor tables are in, and fetches none for a board without an Egg', async () => {

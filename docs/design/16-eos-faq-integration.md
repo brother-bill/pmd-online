@@ -112,7 +112,8 @@ Two invariants govern all integration:
   version-tagged, wide-id (≥11-bit species) code format later.
 - **Netcode**: shareable codes require a **pure `(seed, dungeon_id, floor)` generator**
   with versioned RNG so a code reproduces byte-identical dungeons for everyone.
-- ✅ **Built 2026-09-21** (the code half; the taxonomy half is still open).
+- ✅ **Built 2026-09-21** (the code half; the taxonomy half followed on
+  2026-12-22, below).
   `features/dungeon/lib/rescue-code/` is 100 bits — format, `GENERATOR_VERSION`, kind
   (SOS / A-OK / thank-you / mission), dungeon index, floor, 32-bit seed,
   **11-bit** dex, reserved, CRC-16 — rendered as 20 glyphs with no `O/0/I/1`
@@ -125,6 +126,11 @@ Two invariants govern all integration:
   A board SOS hands out its code too (2026-12-06): an all-clear for a run
   that is also on the board first withdraws the board job
   (`RescueCodeService.redeemAokCode`), so nobody claims a team already home.
+- ✅ **Built 2026-12-22** (the taxonomy half, #7152). The board's five types
+  gained five special jobs, each a `variant` on its base type: bodyguard (an
+  escort), treasure hunt (a find-item), and thief, monster house and impostor
+  (outlaws). "Pursue" is not a job of its own: the thief is the outlaw that
+  runs. Doc 05 §1 has what each stages and what completes it.
 
 ---
 
@@ -167,10 +173,10 @@ Two invariants govern all integration:
 **Tier 3 — large / opt-in:**
 - **PMD-native stat + damage system** (balance-breaking migration) — not started.
 - ✅ **Shareable Wondermail-style codes** (multiplayer social; our own encoding)
-  — done 2026-09-21, see §SOS/Wondermail above. What is still open from that
-  section is the **mission-type taxonomy** for the bulletin board (escort /
-  bodyguard / treasure / delivery / the arrest family), which shares nothing
-  with the code format and can land on its own.
+  — done 2026-09-21, see §SOS/Wondermail above.
+- ✅ **Mission-type taxonomy** for the bulletin board (bodyguard, treasure
+  hunt, thief, monster house, impostor) — done 2026-12-22 (#7152), see
+  §SOS/Wondermail above.
 
 ## Unified dungeon format (done — the "ideal global format" + A/B blend)
 
@@ -244,3 +250,15 @@ assert draw counts and independent crit/miss outcomes. Enemy strikes carry
 individual authoritative hit payloads; puppets never re-roll them. Player
 visual intents preserve all strike offsets, which are cosmetic wall-clock
 measurements and never feed the seeded combat stream.
+
+## Open items
+
+- #7152 done: the mission-type taxonomy for the bulletin board (§SOS /
+  Wondermail, Tier 3). Five special jobs, each a `variant` on one of the five
+  `MissionTypeSchema` types: bodyguard, treasure hunt, thief, monster house
+  and impostor (doc 05 §1), on the daily board from 2026-12-28. The owner did
+  not take the bigger versions, so nothing more is planned here.
+- none (opt-in, not approved: Tier 3 adopts it only by choice, and nobody
+  has chosen it) The PMD-native stat and damage system from
+  `level-up-stats.txt` (§Level-up stats), which would invalidate every
+  `BALANCE` scalar and the combat golden.

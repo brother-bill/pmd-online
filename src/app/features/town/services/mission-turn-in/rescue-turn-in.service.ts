@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
-import type { RankTier } from '../../../../shared/config/rank.config';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
+import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
 import { claimRewardScene } from '../../../dungeon/lib/missions/claim-reward-scene';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
 import {
@@ -57,6 +58,7 @@ export class RescueTurnInService {
     private readonly grants = inject(ItemGrantService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly trans = inject(TranslationService);
 
     /** The pass in progress; a second caller waits for it and runs after. */
     private queue: Promise<unknown> = Promise.resolve();
@@ -77,7 +79,7 @@ export class RescueTurnInService {
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
         const paid: {
             doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rpWithheld: boolean;
-            crossed: RankTier[];
+            crossed: RankUp[];
         }[] = [];
         for (const doc of docs) {
             if (!alive()) break;
@@ -112,10 +114,10 @@ export class RescueTurnInService {
             const scene = claimRewardScene(
                 { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
                 undefined,
-                itemId => getItemDef(itemId)?.name ?? itemId,
+                itemId => itemNameText(itemId, (key, params) => String(this.trans.instant(key, params))),
                 { pointsOnly, rpWithheld },
             );
-            if (scene) await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
+            await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
         }
         if (alive()) await this.payout.showRankUps(paid.flatMap(entry => entry.crossed));
         return paid.map(({ doc }) => ({ missionId: doc.id, byCode: rescueCodeFrom(doc.id) !== null }));

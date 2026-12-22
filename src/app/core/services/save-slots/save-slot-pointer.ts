@@ -26,7 +26,8 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
  * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the save's owner,
  * the save revision it was last adopted at (`pmd.sync.revision`: since the
  * player can reset one slot, ticket 5290), the gift accept ledger
- * (`pmd.gifts.accepting`) and the last run's log (`pmd.dungeon.lastRunLog`).
+ * (`pmd.gifts.accepting`), the last run's log (`pmd.dungeon.lastRunLog`) and
+ * the world map's "You are here" (`pmd.worldMap.here`).
  * Slot 1 keeps the bare key, so an existing device reads exactly what it
  * wrote before. Account and device notes stay global on purpose: the
  * reconcile lease, the plot loans, the A-OK outbox, the trade secret, the

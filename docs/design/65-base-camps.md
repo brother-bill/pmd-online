@@ -1,7 +1,5 @@
 # 65 — Friend Areas (where your Pokémon live)
 
-<!-- doc-followups-baseline: 1 -->
-
 > **Words (2026-11-21).** This doc was titled "Friend Areas as base camps",
 > after the owner's request, and below it calls a Friend Area a "camp". It is
 > not one of the seven **base camps** a player's own base stands on (doc 33
@@ -136,9 +134,9 @@ the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
   camp with you; a swapped ally goes to rest in its own camp.
 - **The road out** returns to the plot, at the sign.
 
-Every camp has a map. The last five (2026-10-26, follow-up to the first PR)
-were painted as water, lava or cloud, so their ground was authored by hand
-over the painting (a mask from the painting's colors plus drawn shapes,
+Every camp has a map. The last five (2026-10-26, a second commit after
+the first PR) were painted as water, lava or cloud, so their ground was
+authored by hand over the painting (a mask from the painting's colors plus drawn shapes,
 then `pnpm run author:zone-collision <slug> --mask`), each with a `spawn` and
 a `square` exit at the bottom of the painting:
 
@@ -221,13 +219,6 @@ camp, wanted ones first, then by price, each with who is waiting or who lives
 there. Buying asks first, with the focus on *Not now* (the money rule), and
 says who can now come along.
 
-## 7. Open
-
-- A camp-size cap (how many live there) is not modeled; every resident lives
-  in its camp and the scene shows ten.
-- Moving a camp member into the house (doc 22 §7) is unchanged: house
-  residents are shown in the house, not the camp.
-
 ## Code
 
 | Piece | Where |
@@ -241,3 +232,12 @@ says who can now come along.
 | Camp scene | `features/town/scenes/zone/zone.scene.ts` (camp mode), `camp-residents.ts` |
 | The plea | `HubWorldScene.maybeAskForHome` |
 | e2e journey | `e2e/tests/base-camps.spec.ts` |
+
+## 7. Open items
+
+- none (not requested: no owner ask for a cap) A camp-size cap (how many
+  live there) is not modeled; every resident lives in its camp and the
+  scene shows ten (`BALANCE.camps.residentsShown`).
+- none (nothing to build: doc 22 §7 owns the house) Moving a camp member
+  into the house is unchanged; house residents are shown in the house, not
+  the camp.

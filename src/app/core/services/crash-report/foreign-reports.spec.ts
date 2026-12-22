@@ -7,6 +7,7 @@ import {
     stackFrameUrls,
     type TallyStorage,
 } from './foreign-reports';
+import { PAIRED_KEYS_PER_DAY_MAX } from './paired-outcomes';
 
 const ORIGIN = 'https://pmd-online.com';
 
@@ -217,12 +218,13 @@ describe('ForeignReportTally', () => {
         it('counts each kind per day, and the earlier day\'s counts ride on the summary even with no foreign drop', () => {
             const store = memory();
             const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0.1 }, () => 0.05);
-            expect(tally.recordExpected('party-failed:no-peer', DAY)).toEqual({ sampled: true, summary: null });
+            expect(tally.recordExpected('party-failed:no-peer', DAY)).toEqual({ sampled: true, count: 1, summary: null });
             tally.recordExpected('party-failed:no-peer', DAY + 1);
             tally.recordExpected('sprite-fallback:manifest-missing', DAY + 2);
 
             expect(tally.recordExpected('link-degraded:ping', NEXT_DAY)).toEqual({
                 sampled: true,
+                count: 1,
                 summary: {
                     day: '2026-12-02',
                     count: 0,
@@ -262,7 +264,7 @@ describe('ForeignReportTally', () => {
             const store = memory();
             store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({ day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x' }));
             const tally = new ForeignReportTally(() => store, { summary: 1, network: 0.1 }, () => 0);
-            expect(tally.recordExpected('party-failed:pairing', DAY)).toEqual({ sampled: true, summary: null });
+            expect(tally.recordExpected('party-failed:pairing', DAY)).toEqual({ sampled: true, count: 1, summary: null });
             expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toEqual({
                 day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x',
                 network: { 'party-failed:pairing': 1 }, networkSampled: true,
@@ -276,6 +278,86 @@ describe('ForeignReportTally', () => {
             }));
             const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
             expect(tally.recordExpected('party-drop:unbound', NEXT_DAY).summary?.network).toEqual({ 'party-drop:unbound': 2 });
+        });
+    });
+
+    describe('paired party links (doc 49 §7.6.4 (b))', () => {
+        const RELAYED_NA = { route: 'relayed', account: 'signed-in', rtt: '200-300ms', region: 'na' } as const;
+        const NAT_EU = { route: 'direct-nat', account: 'signed-out', rtt: '<50ms', region: 'eu' } as const;
+
+        it('counts each combination per day, and a day that only paired still sends its summary', () => {
+            const store = memory();
+            const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0.1 }, () => 0.1);
+            expect(tally.recordPaired(RELAYED_NA, DAY)).toBeNull();
+            expect(tally.recordPaired(RELAYED_NA, DAY + 1)).toBeNull();
+            expect(tally.recordPaired(NAT_EU, DAY + 2)).toBeNull();
+            expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toMatchObject({
+                day: '2026-12-02',
+                paired: { 'relayed|signed-in|200-300ms|na': 2, 'direct-nat|signed-out|<50ms|eu': 1 },
+            });
+
+            expect(tally.recordPaired(NAT_EU, NEXT_DAY)).toEqual({
+                day: '2026-12-02',
+                count: 0,
+                reasons: {},
+                sample: '',
+                network: {},
+                paired: { 'relayed|signed-in|200-300ms|na': 2, 'direct-nat|signed-out|<50ms|eu': 1 },
+                sampleRate: 0.2,
+            });
+            expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!).paired).toEqual({ 'direct-nat|signed-out|<50ms|eu': 1 });
+        });
+
+        it('rides beside the same day\'s failures, so the two divide', () => {
+            const store = memory();
+            const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
+            tally.recordExpected('party-failed:pairing', DAY);
+            tally.recordPaired(RELAYED_NA, DAY + 1);
+            const summary = tally.record('no-own-frame', 'x', NEXT_DAY);
+            expect(summary).toMatchObject({ network: { 'party-failed:pairing': 1 }, paired: { 'relayed|signed-in|200-300ms|na': 1 } });
+            expect(foreignSummaryMessage(summary!)).toBe('counted 1 expected-network degradation, 1 paired party link');
+        });
+
+        it('a day sampled out sends nothing, and a day that paired nothing carries no paired field', () => {
+            const store = memory();
+            const sampledOut = new ForeignReportTally(() => store, { summary: 0.2, network: 0 }, () => 0.5);
+            sampledOut.recordPaired(RELAYED_NA, DAY);
+            expect(sampledOut.recordPaired(RELAYED_NA, NEXT_DAY)).toBeNull();
+
+            const plain = memory();
+            const tally = new ForeignReportTally(() => plain, { summary: 1, network: 0 }, () => 0);
+            tally.record('no-own-frame', 'x', DAY);
+            expect(tally.record('no-own-frame', 'x', NEXT_DAY)).not.toHaveProperty('paired');
+        });
+
+        it('keeps at most PAIRED_KEYS_PER_DAY_MAX combinations, adding to those it holds', () => {
+            const store = memory();
+            const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
+            const zones = ['na', 'sa', 'eu', 'af', 'as', 'oc', 'other', 'unknown'] as const;
+            const rtts = ['<50ms', '50-100ms', '100-200ms', '200-300ms', '300-500ms'] as const;
+            for (const region of zones) for (const rtt of rtts) tally.recordPaired({ ...RELAYED_NA, region, rtt }, DAY);
+            const first = { ...RELAYED_NA, region: 'na', rtt: '<50ms' } as const;
+            tally.recordPaired(first, DAY);
+            const paired = JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!).paired as Record<string, number>;
+            expect(Object.keys(paired)).toHaveLength(PAIRED_KEYS_PER_DAY_MAX);
+            expect(paired['relayed|signed-in|<50ms|na']).toBe(2);
+            expect(paired['relayed|signed-in|300-500ms|unknown']).toBeUndefined();
+        });
+
+        it('drops a stored key or count that is not one it would write', () => {
+            const store = memory();
+            store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({
+                day: '2026-12-02', count: 0, reasons: {}, sample: '', network: {}, networkSampled: false,
+                paired: { 'relayed|signed-in|200-300ms|na': 3, 'relayed|signed-in|200-300ms|America/Chicago': 4, 'direct-lan|unknown|none|eu': -1 },
+            }));
+            const tally = new ForeignReportTally(() => store, { summary: 1, network: 0 }, () => 0);
+            expect(tally.recordPaired(NAT_EU, NEXT_DAY)?.paired).toEqual({ 'relayed|signed-in|200-300ms|na': 3 });
+
+            store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({
+                day: '2026-12-02', count: 0, reasons: {}, sample: '', network: {}, paired: ['relayed|signed-in|200-300ms|na'],
+            }));
+            // Nothing valid stored: an empty day, so nothing to send.
+            expect(tally.recordPaired(NAT_EU, NEXT_DAY)).toBeNull();
         });
     });
 });

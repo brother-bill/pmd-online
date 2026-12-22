@@ -38,5 +38,21 @@ describe('who keeps the party post (doc 70 §14 item 6)', () => {
         expect(after).not.toContain('chimecho-roll-call');
         expect(after).not.toContain('chimecho-unlisted');
         expect(after).toContain('act3-zangoose-post-count');
+        expect(after).toContain('act3-zangoose-post-slips');
+        // Chime back at the post (epilogue.post): Zangoose's keeper lines stop
+        // and Chime's come back (in-game report, 2026.12.19).
+        const returned = ids([PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT]);
+        expect(returned).not.toContain('act3-zangoose-post-count');
+        expect(returned).not.toContain('act3-zangoose-post-slips');
+        expect(returned).toContain('chimecho-roll-call');
+    });
+
+    it('gives every Zangoose keeper line the same window as the keeper itself', () => {
+        const zangooseLines = HUB_CHATTER.filter(def => def.id.includes('zangoose'));
+        expect(zangooseLines.length).toBeGreaterThan(0);
+        for (const def of zangooseLines) {
+            expect(def.requires?.beats).toContain(PARTY_POST_HANDOVER_BEAT);
+            expect(def.requires?.notBeats).toContain(PARTY_POST_RETURN_BEAT);
+        }
     });
 });

@@ -2,7 +2,7 @@ import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { WATERING_CAN_ID } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
-import { ITEM_CONFIGS, ItemCategory } from '../../types/dungeon-item-types';
+import { ItemCategory, itemConfigOf } from '../../types/dungeon-item-types';
 import { slotsForQty, stackCapFor } from './item-stacking';
 
 /**
@@ -75,7 +75,7 @@ const CRAFTING_INPUTS: ReadonlySet<string> = new Set(CRAFT_RECIPES.flatMap(recip
  * never a move between pools or a second stored copy.
  */
 export function matchesStorageKind(itemId: string, kind: StorageKind): boolean {
-    const category = ITEM_CONFIGS[itemId]?.category;
+    const category = itemConfigOf(itemId)?.category;
     switch (kind) {
         case 'all': return true;
         case 'base': return category !== undefined && BASE_CATEGORIES.has(category);
@@ -134,7 +134,7 @@ export type StorageCaps = Readonly<Record<StoragePool, number>>;
 
 /** Which limit an item counts toward. An id the registry does not know is Kangaskhan's. */
 export function storagePoolFor(itemId: string): StoragePool {
-    const category = ITEM_CONFIGS[itemId]?.category;
+    const category = itemConfigOf(itemId)?.category;
     if (category === ItemCategory.Material) return 'materials';
     return category !== undefined && BASE_CATEGORIES.has(category) ? 'home' : 'kangaskhan';
 }

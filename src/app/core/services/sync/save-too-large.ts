@@ -22,6 +22,31 @@ export type SaveTooLargeSource = 'schema' | 'body' | 'server';
 /** The banner line (`transfer.*`, the notice banner's namespace). */
 export const SAVE_TOO_LARGE_NOTICE = 'transfer.sync.tooLarge';
 
+/**
+ * The banner line when the refusal is the roster's own bound (doc 93 §5.3):
+ * it names the roster and how many to set free, because that one the player
+ * can fix, where every other size refusal is ours to fix.
+ */
+export const ROSTER_OVER_CAP_NOTICE = 'transfer.sync.rosterOverCap';
+
+/**
+ * The roster bound a size refusal hit (`roster` over
+ * `REGISTER_CONFIG.rosterCap`, the save schema's `.max`), read off the zod
+ * issue's own `maximum`; null when the roster's length is not one of the
+ * refused bounds. An entry's field over its bound (`roster.3.species`) is
+ * not the roster's length and is left to the general line.
+ */
+export function rosterBoundRefused(error: unknown): number | null {
+    const issues = (error as { issues?: unknown } | null)?.issues;
+    if (!Array.isArray(issues)) return null;
+    for (const issue of issues) {
+        const { code, path, maximum } = (issue ?? {}) as { code?: unknown; path?: unknown; maximum?: unknown };
+        const atRoster = Array.isArray(path) && path.length === 1 && path[0] === 'roster';
+        if (code === 'too_big' && atRoster && typeof maximum === 'number') return maximum;
+    }
+    return null;
+}
+
 /** Any 413 on a save PUT is this refusal: a proxy's has no keyed body, and means the same. */
 export function isTooLargeStatus(status: number): boolean {
     return status === 413;

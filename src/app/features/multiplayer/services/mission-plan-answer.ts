@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, inject, type Provider } from '@angular/core
 import type { Mission } from '@singularity/pmd-contracts';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { floorBoostItems, type FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 
 /** What this device tells a starter negotiating a run (`MissionPlanResponse`). */
 export interface MissionPlanAnswer {
@@ -9,6 +10,8 @@ export interface MissionPlanAnswer {
     missions: Mission[];
     /** Has this save cleared the dungeon (doc 55 §4.7)? */
     cleared: boolean;
+    /** My leader and the floor items in my bag (doc 88 §8, EX-6d); absent with no leader. */
+    floorOffer?: FloorBoostOffer;
 }
 
 /**
@@ -31,11 +34,26 @@ export class MissionPlanAnswerService {
     private readonly progress = inject(ProgressService);
 
     async answer(dungeonId: string): Promise<MissionPlanAnswer> {
-        const [missions, cleared] = await Promise.all([
+        const [missions, cleared, floorOffer] = await Promise.all([
             this.acceptedMissions(dungeonId),
             this.isCleared(dungeonId),
+            // A read that fails says nothing about floors: the starter needs
+            // the rest of the answer, whose silence would cap the party.
+            this.floorOffer().catch(() => undefined),
         ]);
-        return { missions, cleared };
+        return floorOffer ? { missions, cleared, floorOffer } : { missions, cleared };
+    }
+
+    /**
+     * What this player brings to the run's floor boosts (doc 88 §8, EX-6d):
+     * the leader who would walk in, and the bag's floor items. A sticky pile
+     * does not count, as for every exclusive item.
+     */
+    async floorOffer(): Promise<FloorBoostOffer | undefined> {
+        const [leader, bag] = await Promise.all([this.save.getLeader(), this.save.getBag()]);
+        if (!leader) return undefined;
+        const loose = bag.filter(row => row.qty > row.stickyQty).map(row => row.itemId);
+        return { leader: leader.species, items: floorBoostItems(loose) };
     }
 
     /** My accepted missions targeting this dungeon (the shared run list). */

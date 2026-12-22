@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgress } from '../../lib/pokemon-data';
 
@@ -9,7 +9,9 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
  * "Max". ONE component for every move list: the dungeon ground menu's Moves
  * and teammate Moves pages, the town menu's Moves page and the Team box's
  * move list, and doc 85's `app-move-row` (BM-1) hosts this same one when it
- * lands.
+ * lands. The dungeon's own quick paths to a move, the bottom bar's move
+ * cards and the quick-move wheel, host it too, `compact` (player request
+ * 2026-12-18, owner 2026-12-19).
  *
  * The numbers come from `moveRankProgress` / `moveRankProgressFor`
  * (`shared/lib/pokemon-data/move-rank-progress.ts`), and the host hands the
@@ -31,6 +33,14 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
  *   list items), the meter is a `role="meter"` named by `label`, with the
  *   points as its value and the same words as its `aria-valuetext`.
  *
+ * ## Compact
+ *
+ * `compact` is the same chip and bar for a surface read in a glance, under
+ * time pressure, beside a move's other facts (the move cards, the wheel's
+ * spokes): a shorter bar, no "Max" word (rank 5 is still the chip's `R5`
+ * over a full bar, and the words still say "Max"), and no auto margin, so
+ * it sits where its host puts it, centered in a wheel spoke's column too.
+ *
  * ## Look
  *
  * Every length is in em off the row's own font size, so the meter follows
@@ -48,6 +58,7 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
     host: {
         class: 'move-rank-meter',
         '[class.max]': 'isMax()',
+        '[class.compact]': 'compact()',
         '[attr.data-rank]': 'progress().rank',
     },
     template: `
@@ -63,7 +74,7 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
             [attr.aria-valuetext]="meter() ? ariaText() : null">
             <span class="chip" aria-hidden="true">{{ t('story.moveRank.chip', { rank: progress().rank }) }}</span>
             <span class="track" aria-hidden="true"><span class="fill" [style.width.%]="fillPercent()"></span></span>
-            @if (isMax()) {
+            @if (isMax() && !compact()) {
             <span class="max-word" aria-hidden="true">{{ t('story.moveRank.max') }}</span>
             }
         </span>
@@ -103,7 +114,9 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
                 position: relative;
                 display: inline-block;
                 box-sizing: border-box;
-                width: 3.2em;
+                /* A host short of room (app-move-row, whose three columns
+                   share the row) may shorten the bar; it stays a bar. */
+                width: var(--move-rank-track-width, 3.2em);
                 height: max(3px, 0.45em);
                 border: max(1px, 0.08em) solid var(--pmd-info);
                 border-radius: 0.25em;
@@ -120,6 +133,20 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
             .max-word {
                 color: var(--pmd-gold);
             }
+
+            /* Compact: the move cards and the wheel's spokes. */
+            :host(.compact) {
+                margin-left: 0;
+                gap: 0.25em;
+            }
+
+            :host(.compact) .body {
+                gap: 0.25em;
+            }
+
+            :host(.compact) .track {
+                width: 2.2em;
+            }
         `,
     ],
 })
@@ -129,6 +156,8 @@ export class MoveRankMeterComponent {
     readonly progress = input.required<MoveRankProgress>();
     /** A `role="meter"` of its own, for a row that is not the focused control. */
     readonly meter = input(false);
+    /** The move cards' and the wheel's size: a shorter bar and no "Max" word (the words still say it). */
+    readonly compact = input(false, { transform: booleanAttribute });
     /** The meter's name in `meter` mode ("Thunderbolt rank", `story.moveRank.meter_label`). */
     readonly label = input('');
 

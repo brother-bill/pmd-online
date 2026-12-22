@@ -107,12 +107,14 @@ and the next Tab comes back in at the start.
 
 **On a floor** (`DungeonHudOverlayComponent`):
 
-1. The party panel: Status (and Co-op in a party), the leader's card, the
-   team column (one stop: Up and Down walk each teammate's card and a
-   peer's mute toggle), and the panel's collapse tab.
-2. The minimap's button, then the requests.
+1. The party panel, ONE stop (doc 86 §6 row 1): Up and Down walk Status
+   (and Co-op in a party), the leader's card, each teammate's card and a
+   peer's mute toggle, and the panel's collapse tab.
+2. The minimap's button (Enter opts in to its cursor, doc 86 §2.3), then
+   the requests.
 3. The bottom bar, left to right: the view toolbar (one stop), the move
-   cards (one stop), the quick items with Bag (one stop), then Menu.
+   cards (one stop), the quick items (one stop), then Bag and Menu (one
+   stop, Left and Right between them).
 4. The chat panel (below).
 
 **In town**, the scene draws no HUD of its own, so it starts at the dock:
@@ -120,7 +122,8 @@ the bottom-right row, corner first (the Friends button when requests are
 waiting; the quick mute when the game is muted), then the chat panel.
 
 **The chat panel**, in both: the head (move handle, the fold arrow,
-the resize handle; the channel switch when there is a choice), the log (ONE
+the resize handle; the channel switch when there is a choice, a stop only
+while composing, #7270), the log (ONE
 stop, a scrollable `role="log"`: while composing, Up and Down walk its rows'
 mute toggles and Reports, Home and End go to the oldest and the newest),
 Quick Chat, the field (its focus opens the composer, as a click does), the
@@ -148,7 +151,7 @@ rests the composer and hands them back, with the draft kept.
   to the dock's Friends button, Enter opening the Friends list.
 - Unit specs beside each piece: `chat-widget.component.spec.ts` ("the HUD
   tab order"), `dungeon-hud-overlay.component.spec.ts` (HUD focus mode from
-  a Tab), `party-sidebar.component.spec.ts` (the team column), and ngx-ui's
+  a Tab), `party-sidebar.component.spec.ts` (the team column), `hud-input-standard.spec.ts` (doc 86 §6, the party panel, Bag and Menu and the minimap by key and pad), and ngx-ui's
   `lib-roving-toolbar.directive.spec.ts` (orientation and wrap).
 
 A new HUD control goes in this order where its DOM position puts it, and in

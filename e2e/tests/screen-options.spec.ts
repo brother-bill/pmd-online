@@ -56,7 +56,7 @@ async function showSettingsTab(settings: Locator, name: 'Interface' | 'Controls'
 async function openSettingsInTown(page: Page): Promise<Locator> {
     const menu = await openHubMenu(page);
     await menu.getByRole('button', { name: /^settings$/i }).click();
-    const settings = page.locator('app-audio-settings-dialog');
+    const settings = page.locator('app-settings-dialog');
     await expect(settings).toBeVisible();
     await showSettingsTab(settings, 'Controls');
     return settings;
@@ -128,7 +128,7 @@ test.describe('screen options, landscape phone 844x390', () => {
         await openApp(page);
         await atMainMenu(page);
         await page.getByRole('option', { name: /^settings$/i }).click();
-        const settings = page.locator('app-audio-settings-dialog');
+        const settings = page.locator('app-settings-dialog');
         await expect(settings).toBeVisible();
         await showSettingsTab(settings, 'Interface');
 
@@ -177,7 +177,7 @@ test.describe('screen options, landscape phone 844x390', () => {
         await openApp(page);
         await atMainMenu(page);
         await page.getByRole('option', { name: /^settings$/i }).click();
-        const settings = page.locator('app-audio-settings-dialog');
+        const settings = page.locator('app-settings-dialog');
         await expect(settings).toBeVisible();
         await showSettingsTab(settings, 'Controls');
         await expect(onScreenControls(settings).getByRole('radio', { name: /^auto$/i })).toBeVisible();

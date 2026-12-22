@@ -12,6 +12,8 @@ import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service
 import { CraftingService } from './crafting.service';
 import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { rankTierPaidFlag } from '../../../shared/lib/rank/rank-rewards';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 
@@ -26,6 +28,8 @@ import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 type Row = Record<string, unknown>;
 
 interface Seed {
+    /** Over the fresh profile: its beats, rank points and flags. */
+    profile?: Row;
     bag?: Row[];
     storage?: Row[];
     townRecords?: Row[];
@@ -33,7 +37,7 @@ interface Seed {
 
 function setup(seed: Seed = {}) {
     const fake = fakeDatabaseService({
-        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '', ...seed.profile }],
         bag: seed.bag ?? [],
         storage: seed.storage ?? [],
         // The doc exists, so a refusal's read cannot be a first-use create.
@@ -130,6 +134,37 @@ describe('CraftingService — known recipes', () => {
         expect(upsert).not.toHaveBeenCalled();
 
         expect((await h.reload().crafting.load()).has('iron_ingot')).toBe(true);
+    });
+});
+
+describe('CraftingService.learnTaught — the story and the ranks (doc 53 §15)', () => {
+    const TAUGHT_PROFILE = {
+        // Bronze today, Silver before a theft: the paid flags remember it.
+        rankPoints: RANK_TIERS[1].rpNeeded,
+        storyFlags: { [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true },
+        story: { beats: { 'spine.act1.lugia': true, 'spine.act2.groudon': false }, choices: {} },
+    };
+
+    it('teaches a save what it already passed, writes once, then nothing', async () => {
+        const h = setup({ profile: TAUGHT_PROFILE, townRecords: [{ id: 'main', crafting: { v: 1, known: ['iron_ingot'] } }] });
+        const upsert = vi.spyOn(h.collections.pmdTownRecords, 'upsert');
+        expect((await h.crafting.learnTaught()).sort()).toEqual(['statue_lugia', 'trophy_bronze', 'trophy_silver']);
+        expect(upsert).toHaveBeenCalledTimes(1);
+        expect(h.collections.pmdTownRecords.rows[0]['crafting']).toEqual({
+            v: 1, known: ['iron_ingot', 'statue_lugia', 'trophy_bronze', 'trophy_silver'],
+        });
+        expect(h.crafting.known().has('trophy_silver')).toBe(true);
+
+        expect(await h.crafting.learnTaught()).toEqual([]);
+        expect(upsert).toHaveBeenCalledTimes(1);
+        expect((await h.reload().crafting.load()).has('statue_lugia')).toBe(true);
+    });
+
+    it('teaches a new save nothing and writes nothing', async () => {
+        const h = setup();
+        const upsert = vi.spyOn(h.collections.pmdTownRecords, 'upsert');
+        expect(await h.crafting.learnTaught()).toEqual([]);
+        expect(upsert).not.toHaveBeenCalled();
     });
 });
 

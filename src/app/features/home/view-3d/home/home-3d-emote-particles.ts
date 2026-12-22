@@ -35,6 +35,13 @@ export interface EmoteParticleSpot extends ParticleFlipbookSpot {
  * (`Camp3dSparkleSource.player`).
  */
 export { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
+/**
+ * The flipbook itself, for the room's ambience (`Home3dScene.syncAmbience`):
+ * a room whose rows name one waits on its sheet's picture anyway, so it
+ * waits on this chunk too, and the room's first draw carries neither
+ * (2026-12-21, paying for the diary lying on its table, doc 30 A6).
+ */
+export { ParticleFlipbook } from '../../../../shared/lib/three/particle-flipbook';
 
 /** How long a one-shot sheet plays, ms: its row at the 2D loader's rate. */
 export { particleFlipbookMs as emoteParticleMs } from '../../../../shared/lib/three/particle-flipbook';

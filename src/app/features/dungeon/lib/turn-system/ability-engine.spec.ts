@@ -97,9 +97,9 @@ describe('ability-engine: status immunity (StatusEngine chokepoint)', () => {
 });
 
 describe('ability-engine: defender on-hit reactions', () => {
-    it('Static paralyses the attacker when the roll lands (any damaging move)', () => {
+    it('Static paralyses the attacker when the roll lands (a physical hit)', () => {
         const h = harness([0.05]); // < 0.12
-        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Static'), specialMove(), 6, h.hooks);
+        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Static'), physicalMove(), 6, h.hooks);
         expect(h.statuses).toEqual([{ id: 'atk', status: 'paralysis' }]);
         expect(h.messages[0]).toMatch(/Static/);
     });
@@ -423,10 +423,89 @@ describe('ability-engine: the batch that was described and inert (doc 16)', () =
         expect(sources).toEqual(['def']);
     });
 
-    it('Static is still ANY damaging hit — physicalOnly did not leak onto it', () => {
-        const h = harness([0.05]);
-        resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Static'), specialMove(), 6, h.hooks);
-        expect(h.statuses).toEqual([{ id: 'atk', status: 'paralysis' }]);
+    /**
+     * Owner 2026-12-21 (#7240, option B): Static, Poison Point and Flame Body
+     * answer a PHYSICAL hit only, on every body. A special move never sets
+     * them off, at any range, and draws nothing from the stream; a physical
+     * ranged move and the regular attack (Tackle, Physical, `regular`) do.
+     */
+    describe('Static, Poison Point and Flame Body answer a physical hit only (#7240)', () => {
+        const ROWS = [
+            ['Static', 'paralysis'],
+            ['Poison Point', 'poison'],
+            ['Flame Body', 'burn'],
+        ] as const;
+
+        /** A harness whose stream counts every draw, each one a landed roll. */
+        function counted() {
+            const h = harness([]);
+            let drew = 0;
+            h.hooks.rng = () => (drew++, 0.01);
+            return { ...h, draws: () => drew };
+        }
+
+        function side(id: string, ability: string, isPlayer: boolean): DungeonEntity {
+            const body = ent(id, ability);
+            (body as { isPlayer: boolean }).isPlayer = isPlayer;
+            return body;
+        }
+
+        for (const [ability, status] of ROWS) {
+            it(`${ability}: a physical hit lands ${status} on a landed roll`, () => {
+                const h = counted();
+                resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', ability), physicalMove(), 6, h.hooks);
+                expect(h.statuses).toEqual([{ id: 'atk', status }]);
+                expect(h.draws()).toBe(1);
+                expect(h.messages[0]).toContain(ability);
+            });
+
+            it(`${ability}: a special hit lands nothing and draws no RNG`, () => {
+                const h = counted();
+                resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', ability), specialMove(), 6, h.hooks);
+                expect(h.statuses).toEqual([]);
+                expect(h.messages).toEqual([]);
+                expect(h.draws()).toBe(0);
+            });
+
+            it(`${ability}: the regular attack (Tackle, Physical, regular) lands it`, () => {
+                const h = counted();
+                const tackle = { name: 'Tackle', category: 'Physical' } as PMDMove;
+                resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', ability), tackle, 6, h.hooks, { regular: true });
+                expect(h.statuses).toEqual([{ id: 'atk', status }]);
+                expect(h.draws()).toBe(1);
+            });
+
+            it(`${ability}: a physical ranged move (Rock Throw) lands it`, () => {
+                const h = counted();
+                const rockThrow = { name: 'Rock Throw', category: 'Physical' } as PMDMove;
+                resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', ability), rockThrow, 6, h.hooks);
+                expect(h.statuses).toEqual([{ id: 'atk', status }]);
+            });
+
+            it(`${ability}: an enemy holder hit by the player and a player holder hit by an enemy behave the same`, () => {
+                for (const [attackerIsPlayer, holderIsPlayer] of [[true, false], [false, true]] as const) {
+                    const physical = counted();
+                    resolveDefenderOnHit(
+                        side('atk', 'Blaze', attackerIsPlayer), side('def', ability, holderIsPlayer),
+                        physicalMove(), 6, physical.hooks);
+                    expect(physical.statuses, `holder isPlayer=${holderIsPlayer}`).toEqual([{ id: 'atk', status }]);
+
+                    const special = counted();
+                    resolveDefenderOnHit(
+                        side('atk', 'Blaze', attackerIsPlayer), side('def', ability, holderIsPlayer),
+                        specialMove(), 6, special.hooks);
+                    expect(special.statuses, `holder isPlayer=${holderIsPlayer}`).toEqual([]);
+                    expect(special.draws(), `holder isPlayer=${holderIsPlayer}`).toBe(0);
+                }
+            });
+        }
+
+        it('Stench still answers ANY damaging hit: the physical-only call did not leak onto it', () => {
+            const h = counted();
+            resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Stench'), specialMove(), 6, h.hooks);
+            expect(h.statuses).toEqual([{ id: 'atk', status: 'terrified' }]);
+            expect(h.draws()).toBe(1);
+        });
     });
 });
 

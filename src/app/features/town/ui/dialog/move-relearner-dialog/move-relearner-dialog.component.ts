@@ -1,7 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameMenuComponent,
+    LibGameMenuRowDirective,
+    type LibGameMenuOption,
+    type LibGameMenuSelectEvent,
+} from '@singularity/ngx-ui';
 
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -19,11 +25,29 @@ import {
     relearnableMoves,
 } from '../../../../dungeon/lib/progression';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
+import {
+    moveRowAriaLabel,
+    moveRowFacts,
+    type MoveRowFacts,
+    type MoveRowPp,
+} from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { TM_TUTOR_MATERIALS, canPayTutor, tmTutorCost, tmTutorMoves } from '../../../lib/tm-tutor';
+import {
+    TM_TUTOR_MATERIALS,
+    canPayTutor,
+    tmShortfall,
+    tmTutorCost,
+    tmTutorMoves,
+    type TmMaterialSource,
+} from '../../../lib/tm-tutor';
+import { tmLearners, tmOtherLearnersLine, withoutMember, type TmLearners } from '../../../lib/tm-learners';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -37,6 +61,32 @@ type Step = 'member' | 'page' | 'move' | 'confirm' | 'forget';
 /** The confirm page's two rows. */
 const TEACH = 'teach';
 const OTHER = 'other';
+
+/**
+ * What a move page's row hands `app-move-row` (doc 85 §3): the move's
+ * registry facts, its PP, the known word and the price.
+ */
+interface RelearnerMoveRow extends MoveRowFacts {
+    readonly name: string;
+    /**
+     * The move's full PP, `now/max` at its max: what a taught move arrives
+     * with, and on the keep-4 page the figure the details box beside it
+     * shows (this counter does not read the member's spent PP).
+     */
+    readonly pp: MoveRowPp;
+    /** "already knows it", or ''. */
+    readonly state: string;
+    /** What it costs on this page ("500 Poké", "5 × Plank, 5 × Nails"), or '' (known, or the keep-4 page). */
+    readonly price: string;
+    /** The TM page's price, material by material, for their pictures; none on a Poké page. */
+    readonly materials: readonly MaterialPart[];
+}
+
+/** One material of a price: "5 × Plank". */
+interface MaterialPart {
+    readonly itemId: string;
+    readonly text: string;
+}
 
 /** Each open counter's details panel gets its own DOM id. */
 let nextDetailsId = 0;
@@ -66,7 +116,13 @@ let nextDetailsId = 0;
  * CRAFTED materials from the bag and storage, never Poké
  * (`features/town/lib/tm-tutor.ts`, `BALANCE.tmSupply.tutorCost`): the
  * price follows the disc's tier, and the materials a page needs are listed
- * under it with how many the player holds, so a greyed row says why.
+ * under it with how many the player holds, so a greyed row says why. When
+ * a move on the page cannot be paid for, the hint adds what is missing and
+ * where each piece is made (station, tools, inputs, and whether its recipe
+ * comes from a scroll), derived from `CRAFT_RECIPES` by `tmShortfall`, and
+ * that stations and tools are on the Workshop shelf at Sudowoodo Wares: a
+ * new player holds none of it, and every row greyed with no reason taught
+ * nothing (2026-12-19, parent #6397).
  *
  * Any page can be turned off (`moveRelearnerEnabled`, `eggMovesEnabled`,
  * `tmSupply.tutorEnabled`). With all three off the station does not stand
@@ -88,6 +144,14 @@ let nextDetailsId = 0;
  * `disabled` on the option rather than missing from it, and the reason rides
  * the row's own label — a price you cannot pay is information, and a row
  * that vanished teaches nothing.
+ *
+ * The stock and keep-4 pages draw each move as `app-move-row` (doc 85 §3,
+ * §10): the type badge, the name, the category glyph, power and PP in
+ * columns, with the price (or "already knows it") after the name. The row
+ * is only how it looks; the option keeps its label (typeahead's words) and
+ * gets the row's accessible name, `moveRowAriaLabel` with the price or the
+ * known word as its state. The member, page and confirm pages stay plain
+ * labels.
  *
  * The keep-4 flow is the game's existing one, asked here instead of in a
  * dungeon: a full moveset means picking what to forget, and backing out of
@@ -113,14 +177,22 @@ let nextDetailsId = 0;
     selector: 'app-move-relearner-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent, MoveDetailsComponent],
+    imports: [
+        LibGameButtonDirective,
+        PmdDialogFrameComponent,
+        LibGameMenuComponent,
+        LibGameMenuRowDirective,
+        MoveDetailsComponent,
+        MoveRowComponent,
+        ItemIconComponent,
+    ],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
             <p class="hint">{{ hint() }}</p>
 
-            <div class="counter" [class.with-details]="shownMove() !== null">
+            <div class="counter" [class.with-details]="shownMove() !== null" [class.tm-stock]="onTmStock()">
                 <!-- The list owns Up/Down (the dialog's walk stands down and
                      forwards the d-pad to it as arrow keys); Left/Right hand
                      focus back to the walk, so the pad reaches Back. -->
@@ -132,12 +204,54 @@ let nextDetailsId = 0;
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
                         (selected)="onSelected($event)"
-                        (back)="goBack()" />
+                        (back)="goBack()">
+                        <!-- A move page's row is app-move-row (doc 85 §3);
+                             the option's aria-label says it in words. Every
+                             other page keeps its label. -->
+                        <ng-template [libGameMenuRow]="options()" let-row let-i="index">
+                            @if (moveRows()[i]; as move) {
+                            <span class="move-cell">
+                            <app-move-row
+                                [name]="move.name"
+                                [type]="move.type"
+                                [category]="move.category"
+                                [power]="move.power"
+                                [pp]="move.pp"
+                                [state]="move.state">
+                                @if (move.price && move.materials.length === 0) {
+                                <span class="price">{{ move.price }}</span>
+                                }
+                            </app-move-row>
+                            <!-- The TM page's price is a line of its own: beside
+                                 the name it left the name no room. A move
+                                 already known keeps the line, empty, so the
+                                 rows stay one height. -->
+                            @if (onTmStock()) {
+                            <span class="price materials">
+                                @for (part of move.materials; track part.itemId) {
+                                <span class="material">@if (hasIcon(part.itemId)) {<app-item-icon class="item-art" [itemId]="part.itemId" (failed)="iconFailed(part.itemId)" />}{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
+                                }
+                            </span>
+                            }
+                            </span>
+                            } @else {
+                            <span>
+                                @for (itemId of rowArt(row.value); track itemId) {
+                                <app-item-icon class="item-art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                                }
+                                {{ row.label }}
+                            </span>
+                            }
+                        </ng-template>
+                    </lib-game-menu>
                 </div>
 
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
                     <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    @if (otherLearners(); as line) {
+                    <p class="others">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -204,6 +318,15 @@ let nextDetailsId = 0;
                 top: 0;
             }
 
+            /* Who else could be taught the move: a fact about the player's
+               team, in the good-news color the words carry on their own. */
+            .others {
+                margin: 8px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-ok);
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -225,6 +348,60 @@ let nextDetailsId = 0;
             .purse {
                 opacity: 0.8;
             }
+
+            /* A move row's price, after the name: a step smaller than the
+               name, on one line, at the row's own color (it is read, so no
+               dimming beyond what a greyed row already gets). */
+            .price {
+                font-size: max(var(--ui-text-floor, 0px), 0.86em);
+                white-space: nowrap;
+            }
+
+            .move-cell {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            /* Under the move, in line with its badge. Whole materials wrap
+               when a narrow pane has no room for all three. */
+            .materials {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 0.25em;
+                font-size: max(var(--ui-text-floor, 0px), 0.8em);
+                min-height: 1.3em;
+                line-height: 1.3;
+            }
+
+            /* Three materials on one line: the list takes the room the
+               details can spare (the two still sit side by side at 1280x720,
+               and stack on a phone), and the menu gives up its own inset. */
+            .counter.with-details.tm-stock .list {
+                flex: 4 1 270px;
+            }
+
+            .tm-stock .details {
+                flex: 1 1 230px;
+            }
+
+            .tm-stock lib-game-menu {
+                --lib-game-menu-border-width: 0;
+                --lib-game-menu-item-padding: 10px 8px 10px 26px;
+            }
+
+            /* A material's picture beside its name. The negative margins
+               leave the line box to the text, so a row is as tall with a
+               picture as without one. */
+            .item-art {
+                display: inline-flex;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
         `,
     ],
 })
@@ -232,6 +409,8 @@ export class MoveRelearnerDialogComponent {
     protected readonly dialogRef = inject(DialogRef);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
     private readonly sync = inject(SyncService);
 
@@ -244,6 +423,15 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /**
+     * The whole roster, party and Friend Areas alike: the TM page names
+     * who ELSE could be taught the move under the cursor (`tm-learners.ts`,
+     * Discord 12-11, owner-approved 2026-12-19).
+     */
+    private readonly roster = signal<PmdRosterEntry[]>([]);
+    /** Who can learn each TM move the page has shown, over `roster`; absent while it is read. */
+    private readonly learners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
     private readonly memberId = signal('');
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
@@ -261,11 +449,42 @@ export class MoveRelearnerDialogComponent {
     /** The TM page's stock, confirm or keep-4 page is up: its purse is materials. */
     protected readonly onTmPage = computed(() => this.page() === 'tm' && this.step() !== 'member' && this.step() !== 'page');
 
+    /** The TM page's stock is up: each row carries its price on a second line. */
+    protected readonly onTmStock = computed(() => this.page() === 'tm' && this.step() === 'move');
+
     constructor() {
         void this.reload();
+        effect(() => {
+            const move = this.page() === 'tm' ? this.shownMove() : null;
+            const roster = this.roster();
+            if (move) untracked(() => this.readLearners(move, roster));
+        });
+    }
+
+    /**
+     * The line under the move's details on the TM page: who else of the
+     * player's Pokémon can learn it. Null on every other page, and on the
+     * keep-4 page, whose moves are the member's own.
+     */
+    protected readonly otherLearners = computed<string | null>(() => {
+        if (this.page() !== 'tm' || this.step() === 'forget') return null;
+        const move = this.shownMove();
+        if (!move) return null;
+        const learners = this.learners().get(move);
+        return tmOtherLearnersLine(learners && withoutMember(learners, this.memberId()), (k, p) => this.t(k, p));
+    });
+
+    private readLearners(move: string, roster: readonly PmdRosterEntry[]): void {
+        if (this.learners().has(move)) return;
+        void tmLearners(move, roster, undefined, this.learnsetCache).then(found => {
+            // A purchase re-reads the roster; an answer over the old one is dropped.
+            if (this.roster() !== roster) return;
+            this.learners.update(map => new Map(map).set(move, found));
+        });
     }
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -280,6 +499,9 @@ export class MoveRelearnerDialogComponent {
         this.money.set(profile.money);
         this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
+        this.roster.set(roster);
+        // A taught move changes who knows what: every line is read again.
+        this.learners.set(new Map());
         // The active party, leader first — a counter teaches moves to the
         // Pokémon you brought, not to the whole storage box.
         this.party.set(
@@ -319,8 +541,25 @@ export class MoveRelearnerDialogComponent {
                 return (this.member()?.moves ?? []).map(move => ({
                     label: move,
                     value: move,
+                    ariaLabel: this.moveRowAria(this.moveRow(move, '', '')),
                 }));
         }
+    });
+
+    /**
+     * What `app-move-row` draws for each option, by index: a row on the
+     * stock and keep-4 pages, null on every other page and for the stock's
+     * "nothing here" row.
+     */
+    protected readonly moveRows = computed<(RelearnerMoveRow | null)[]>(() => {
+        const step = this.step();
+        const options = this.options();
+        if (step !== 'move' && step !== 'forget') return options.map(() => null);
+        return options.map(option => {
+            const move = option.value;
+            if (!move) return null;
+            return step === 'forget' ? this.moveRow(move, '', '') : this.stockRow(move);
+        });
     });
 
     /**
@@ -391,6 +630,7 @@ export class MoveRelearnerDialogComponent {
                     : this.t('story.relearner.move.row', { move, cost }),
                 value: move,
                 disabled: isKnown || tooDear,
+                ariaLabel: this.moveRowAria(this.stockRow(move)),
             };
         });
         return rows.length
@@ -413,11 +653,45 @@ export class MoveRelearnerDialogComponent {
                     : this.t('story.relearner.move.tm-row', { move, cost: this.materialsLabel(move) }),
                 value: move,
                 disabled: isKnown || !canPayTutor(tmTutorCost(move), this.materials()),
+                ariaLabel: this.moveRowAria(this.stockRow(move)),
             };
         });
         return rows.length
             ? rows
             : [{ label: this.t('story.relearner.move.none'), value: '', disabled: true }];
+    }
+
+    /**
+     * A stock row: the known word for a move the member already has, the
+     * page's price otherwise (Poké, or the TM page's materials).
+     */
+    private stockRow(move: string): RelearnerMoveRow {
+        if (this.member()?.moves.includes(move)) return this.moveRow(move, this.knownWord(move), '');
+        if (this.page() !== 'tm') return this.moveRow(move, '', this.t('common_units.poke', { amount: this.cost() }));
+        return this.moveRow(move, '', this.materialsLabel(move), this.materialParts(tmTutorCost(move)));
+    }
+
+    private moveRow(name: string, state: string, price: string, materials: readonly MaterialPart[] = []): RelearnerMoveRow {
+        const full = getPMDMove(name).pp;
+        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price, materials };
+    }
+
+    /**
+     * "already knows it": the known row's line with the move's name taken
+     * off its front, which is where all three packs put it. A translation
+     * that does not open with the name keeps its whole line.
+     */
+    private knownWord(move: string): string {
+        const line = this.t('story.relearner.move.known', { move });
+        return line.startsWith(move) ? line.slice(move.length).replace(/^[\s:：]+/u, '') : line;
+    }
+
+    /** A move row's accessible name (`moveRowAriaLabel`), its state the price or the known word. */
+    private moveRowAria(row: RelearnerMoveRow): string {
+        return moveRowAriaLabel(
+            { ...row, states: [row.state, row.price] },
+            (key, params) => this.t(key, params),
+        );
     }
 
     /** `move`'s price as words: "5 × Plank, 5 × Nails". */
@@ -426,14 +700,43 @@ export class MoveRelearnerDialogComponent {
     }
 
     private ingredientsLabel(inputs: readonly CraftIngredient[]): string {
-        return inputs
-            .map(input =>
-                this.t('story.relearner.materials.part', {
-                    qty: input.qty,
-                    name: getItemDef(input.itemId)?.name ?? input.itemId,
-                }),
-            )
-            .join(this.t('story.relearner.materials.separator'));
+        return this.materialParts(inputs)
+            .map(part => part.text)
+            .join(this.materialsSeparator());
+    }
+
+    private materialParts(inputs: readonly CraftIngredient[]): MaterialPart[] {
+        return inputs.map(({ itemId, qty }) => ({
+            itemId,
+            text: this.t('story.relearner.materials.part', { qty, name: this.itemName(itemId) }),
+        }));
+    }
+
+    protected materialsSeparator(): string {
+        return this.t('story.relearner.materials.separator');
+    }
+
+    /** The pictures before a plain row's label: the materials that teaching the chosen TM move spends. */
+    protected rowArt(value: string | undefined): readonly string[] {
+        if (value !== TEACH || this.step() !== 'confirm' || this.page() !== 'tm') return [];
+        return tmTutorCost(this.pending())
+            .map(input => input.itemId)
+            .filter(itemId => this.hasIcon(itemId));
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected hasIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** The TM page's purse: how many of each tutor material the bag and storage hold. */
@@ -453,7 +756,7 @@ export class MoveRelearnerDialogComponent {
                 });
             }
             case 'move':
-                if (this.page() === 'tm') return this.t('story.relearner.hint.tm');
+                if (this.page() === 'tm') return this.tmHint();
                 return this.page() === 'egg'
                     ? this.t('story.relearner.hint.egg', {
                           base: eggMoveBaseSpecies(this.member()?.species ?? ''),
@@ -477,6 +780,40 @@ export class MoveRelearnerDialogComponent {
             case 'forget':
                 return this.t('story.relearner.hint.forget', { move: this.pending() });
         }
+    }
+
+    /**
+     * The TM stock's hint. While any move on it the member does not know is
+     * beyond the materials held, it goes on to say what is missing and where
+     * each piece is made (`tmShortfall`, read off the recipes).
+     */
+    private tmHint(): string {
+        const hint = this.t('story.relearner.hint.tm');
+        const known = new Set(this.member()?.moves ?? []);
+        const held = this.materials();
+        const unpaid = this.stock()
+            .filter(move => !known.has(move))
+            .map(move => tmTutorCost(move))
+            .filter(cost => !canPayTutor(cost, held));
+        const short = tmShortfall(unpaid, held);
+        if (short.length === 0) return hint;
+        const list = short.map(source => this.sourceLabel(source)).join(this.materialsSeparator());
+        return `${hint} ${this.t('story.relearner.sources.line', { list })}`;
+    }
+
+    /**
+     * One missing material and where it is made:
+     * "Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll)".
+     */
+    private sourceLabel(source: TmMaterialSource): string {
+        const params = {
+            station: this.t(`story.crafting.station.${source.station}`),
+            tools: source.tools.map(id => this.itemName(id)).join(this.materialsSeparator()),
+            inputs: this.ingredientsLabel(source.inputs),
+        };
+        const made = this.t(source.tools.length ? 'story.relearner.sources.where-tools' : 'story.relearner.sources.where', params);
+        const where = source.learn === 'scroll' ? this.t('story.relearner.sources.scroll', { where: made }) : made;
+        return this.t('story.relearner.sources.part', { item: this.itemName(source.itemId), where });
     }
 
     /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */

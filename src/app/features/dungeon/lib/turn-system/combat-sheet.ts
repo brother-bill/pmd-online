@@ -18,6 +18,12 @@ export interface CombatSheetExtras {
     movePp?: readonly { currentPp: number; maxPp: number }[];
     /** The team's Belly (the store's, not the body's): Belly Drum reads it. */
     belly?: number;
+    /**
+     * One of the body's stats rose this turn, on its owner's game
+     * (`TurnEngine.statsRoseThisTurn`): a foe's Alluring Voice or Burning
+     * Jealousy on the host reads it (doc 83 §3.11).
+     */
+    statsRose?: boolean;
 }
 
 /**
@@ -57,6 +63,8 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.ability && stats.secondAbility) sheet.secondAbility = stats.secondAbility;
     // An ability swap's ability for the floor (#6486, part 17); none = its own.
     if (stats.abilityOverride) sheet.abilityOverride = stats.abilityOverride;
+    // The type AI Brooch gave it (doc 88 §8 EX-6g); none = its own types.
+    if (stats.typeShift) sheet.typeShift = stats.typeShift.to;
     if (entity.heldItem) sheet.heldItem = entity.heldItem;
     if (stats.combatBonuses) sheet.combatBonuses = { ...stats.combatBonuses };
     if (stats.gender) sheet.gender = stats.gender;
@@ -71,6 +79,8 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.iq !== undefined) sheet.iq = stats.iq;
     if (stats.stockpile) sheet.stockpile = stats.stockpile;
     if (stats.lastMoveFailed) sheet.lastMoveFailed = true;
+    if (stats.hitsTaken) sheet.hitsTaken = stats.hitsTaken;
+    if (extras.statsRose) sheet.statsRose = true;
     if (extras.belly !== undefined) sheet.belly = Math.max(0, Math.round(extras.belly));
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
     // The body's own move ranks, slot for slot (doc 87 §6), and only when one

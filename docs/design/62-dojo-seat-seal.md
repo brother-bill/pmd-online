@@ -650,3 +650,21 @@ and outside this job.
 - Until the key pair is filled in, a shipped lane 4b refuses every PvP seat
   with `blocked-seal-unavailable`. That is the intended state, not a
   regression. Nothing in this section creates, reads or commits a key.
+
+## Open items
+
+Lanes 0 and 3–7 are built in pmd-online (status note), and lane 1's
+optional `holder` is in `libs/pmd-shared/pmd-contracts/src/attestation.ts`.
+What is left sits outside pmd-online:
+
+- none (proposed as a fleet ticket by job 10667) The registry key step, §3's
+  operator prerequisite: fill `PMD_REGISTRY_PUBLIC_KEY` (still `''` in
+  `attestation.ts` on 2026-12-20) with the public half of api-time's
+  `PMD_REGISTRY_PRIVATE_KEY`. Until it lands every check returns `no-key` and
+  every production PvP seat refuses with `blocked-seal-unavailable` (§10.7).
+  An operator action; no lane generates, reads or commits a key.
+- none (proposed as a fleet ticket by job 10667) Confirm lane 2 (§10.6) is
+  built and deployed in api-time: `POST /pmd/registry/attestation
+  { holderKey }`, `mirrorOf` from pmd-contracts, the keyed 400. This doc does
+  not record it landing, and the two-peer e2e stubs the POST, so it does not
+  prove it.

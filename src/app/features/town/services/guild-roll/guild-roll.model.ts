@@ -206,6 +206,29 @@ export const GUILD_FIELD_REFUSAL_KEYS: Readonly<Record<GuildFieldRefusal, string
     'tag-not-allowed': 'story.guild_roll.found.refusal.tag-not-allowed',
 };
 
+/**
+ * api-time's refusal of a found, as the form shows it: under the field it is
+ * about (a taken or refused name, a refused tag), or beside Found when it is
+ * about the player (`account-too-young`, `rejoin-wait`, …) or the link.
+ */
+export interface FoundRefusal {
+    readonly field: 'name' | 'tag' | null;
+    readonly text: string;
+}
+
+/** Which field a refused found is about; null when it is about neither. */
+export function foundRefusalField(outcome: GuildOutcome): FoundRefusal['field'] {
+    switch (outcome) {
+        case GUILD_ERROR_CODES.nameNotAllowed:
+        case GUILD_ERROR_CODES.nameTaken:
+            return 'name';
+        case GUILD_ERROR_CODES.tagNotAllowed:
+            return 'tag';
+        default:
+            return null;
+    }
+}
+
 // ─── Roles ───
 
 export const GUILD_ROLE_KEYS: Readonly<Record<GuildRole, string>> = {
@@ -241,8 +264,23 @@ export function canDemote(mine: GuildRole | null, theirs: GuildRole, self: boole
 
 // ─── The emblem's parts ───
 
-/** The form's first emblem: the hall's own lamp, gold on navy. */
+/**
+ * The form's first emblem: the hall's own lamp, gold on navy, on a SHIELD,
+ * so nobody gets the Lampkeepers' mark (below) without choosing it.
+ */
 export const DEFAULT_GUILD_EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
+
+/**
+ * The Lampkeepers' Guild's own mark, the kit's first emblem: a lit lantern
+ * in a ring (`docs/art/orders/2026-12-14-guild-emblem-parts.md`). Data, not
+ * art: it is drawn from the same two parts as any guild's. A player guild
+ * may pick the same four parts (no emblem is reserved); the story guild is
+ * always named in full beside it.
+ */
+export const LAMPKEEPERS_EMBLEM: GuildEmblem = { shape: 'circle', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
+
+/** The Lampkeepers' mark's accessible name: the guild, not its parts. */
+export const LAMPKEEPERS_EMBLEM_LABEL_KEY = 'story.guild_roll.lampkeepers-emblem';
 
 export const EMBLEM_SHAPE_KEYS: Readonly<Record<GuildEmblemShape, string>> = {
     shield: 'story.guild_roll.emblem.shape.shield',

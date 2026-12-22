@@ -172,12 +172,30 @@ describe('StatusEngine', () => {
             });
         }
 
-        it('holds the poisons to the EoS ROM (pret/pmd-sky, pmdsky-debug names)', () => {
-            // POISON_DAMAGE / POISON_DAMAGE_COOLDOWN, and
-            // BAD_POISON_DAMAGE_TABLE (all 6) / BAD_POISON_DAMAGE_COOLDOWN.
-            // Retuning these is leaving EoS parity: say so in balance.config.
+        it('holds the poisons and burn to the EoS ROM (pret/pmd-sky, pmdsky-debug names)', () => {
+            // POISON_DAMAGE / POISON_DAMAGE_COOLDOWN,
+            // BAD_POISON_DAMAGE_TABLE (all 6) / BAD_POISON_DAMAGE_COOLDOWN,
+            // and BURN_DAMAGE / BURN_DAMAGE_COOLDOWN, each countdown zeroed
+            // when the status is laid. Retuning these is leaving EoS parity:
+            // say so in balance.config.
             expect(BALANCE.statusDot.poison).toEqual({ damage: 2, everyTurns: 20, firstTurn: 1 });
             expect(BALANCE.statusDot.badPoison).toEqual({ damage: 6, everyTurns: 5, firstTurn: 1 });
+            expect(BALANCE.statusDot.burn).toEqual({ damage: 6, everyTurns: 50, firstTurn: 1 });
+        });
+
+        it('burn lands on the next tick, then every BALANCE period, over two periods', () => {
+            const rule = BALANCE.statusDot.burn;
+            const ticks = rule.everyTurns * 2 + 1;
+            const engine = new StatusEngine(seqRng(0));
+            const entity = makeEntity();
+            entity.stats.hp = entity.stats.maxHp = 500;
+            engine.apply(entity, 'burn');
+            const hits: number[] = [];
+            for (let t = 1; t <= ticks; t++) {
+                if (engine.tick(entity).damage > 0) hits.push(t);
+            }
+            expect(hits).toEqual(poisonBeats(rule, ticks));
+            expect(hits).toEqual([1, 1 + rule.everyTurns, 1 + 2 * rule.everyTurns]);
         });
 
         it('bad poison never escalates: every beat deals the same', () => {
@@ -209,15 +227,6 @@ describe('StatusEngine', () => {
             expect([1, 2, 3, 4, 5, 6].filter(t => dotBeatLands(rule, t))).toEqual([3, 6]);
             const early = { ...rule, firstTurn: 1 };
             expect([1, 2, 3, 4, 5, 6, 7].filter(t => dotBeatLands(early, t))).toEqual([1, 4, 7]);
-        });
-
-        it('burn deals 2 damage every 3 ticks', () => {
-            const engine = new StatusEngine(seqRng(0));
-            const entity = makeEntity();
-            engine.apply(entity, 'burn');
-            expect(engine.tick(entity).damage).toBe(0);
-            expect(engine.tick(entity).damage).toBe(0);
-            expect(engine.tick(entity).damage).toBe(2);
         });
 
         it('expires timed statuses and messages the expiry', () => {
@@ -390,6 +399,18 @@ describe('StatusEngine', () => {
                 'destinyBond',
                 // The Dropeye Seed's state (#6643): timed, 40-49 turns.
                 'dropeye',
+                // Throat Chop's (doc 83 §3.11, #7114): timed, 2 turns.
+                'throatChop',
+                // Glaive Rush's Wide Open (doc 83 §3.11): a price its user
+                // pays, timed, so a tile takes it off as it takes a recharge.
+                'wideOpen',
+                // Smack Down's Grounded (doc 83 §3.11): a foe's doing, timed.
+                'grounded',
+                // Doc 98's four type changes laid on a target, all timed.
+                'soaked',
+                'magicPowdered',
+                'forestCursed',
+                'trickOrTreated',
             ]);
         });
 
@@ -427,6 +448,7 @@ describe('StatusEngine', () => {
                 'counter',
                 'mirrorCoat',
                 'metalBurst',
+                'shellTrap',
                 // Dungeon moves 1/2: every one is cast on the user or its
                 // team, so every one is a boon a tile leaves standing.
                 'enduring',
@@ -449,6 +471,10 @@ describe('StatusEngine', () => {
                 // Charged (#6486, part 21): the holder's own stored power,
                 // untimed until an Electric move spends it.
                 'charged',
+                // Doc 98: what the holder's own move did to its types (Double
+                // Shock's spent Electric, Roost's folded wings), not a harm.
+                'discharged',
+                'roosting',
             ]);
         });
 

@@ -10,11 +10,13 @@ import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
 import { LANTERN_WALL_ART, LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallPromptPoint } from './square-lantern-wall';
+import { LANTERN_WALL_SHEET, lanternWallFrameAt } from './square-lantern-wall-ring';
 import {
     GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, SQUARE_V5_GUILD_BANNER, SQUARE_V5_GUILD_HOLE, SQUARE_V5_GUILD_STAIRS, SQUARE_V5_GUILD_STEP,
     v5GuildStairsColliders, v5GuildStairsDrawn,
 } from './square-guild-stairs';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { SQUARE_V5_SWAP_SHOP, SWAP_SHOP_STATION } from './square-swap-shop';
 
 /**
  * Square v5 is every player's square (owner 2026-10-23), so its stations get
@@ -126,8 +128,9 @@ describe('square v5 (the live contract) walks', () => {
         // The rest are keepers served across a counter or a desk, or posts
         // with their back to a wall, as on the shipped square. Ampharos left
         // this list on 2026-11-22 for his own counter (below): the crossroads
-        // is open ground now.
-        for (const key of ['party', 'visitor']) {
+        // is open ground now. Croagunk's Swap Shop joined it (doc 88 §5): no
+        // counter, on the grass at the top of the south road's east hedge.
+        for (const key of ['party', 'visitor', SWAP_SHOP_STATION]) {
             const station = ALL_STATIONS.find(row => row.key === key)!;
             expect([...REACH.approach(station).octants].sort(), key).toEqual([...OCTANTS].sort());
         }
@@ -137,6 +140,20 @@ describe('square v5 (the live contract) walks', () => {
         for (const target of ALL_STATIONS) {
             expect(REACH.promptSpot(target.key, ALL_STATIONS), `nowhere reachable does the prompt name '${target.key}'`).not.toBeNull();
         }
+    });
+
+    it("stands Croagunk where square-swap-shop.ts puts him on v5, on open ground he is walked into, room to pass either side", () => {
+        const croagunk = LAYOUT.stations.find(station => station.key === SWAP_SHOP_STATION)!;
+        expect(croagunk).toMatchObject(SQUARE_V5_SWAP_SHOP);
+        // Placed from code (`v5Stations`): the live contract names no point for him.
+        expect(CONTRACT.stations[SWAP_SHOP_STATION]).toBeUndefined();
+        expect(REACH.standable(croagunk)).toBe(true);
+        expect(croagunk.swappable).toBe(true);
+        let west = 0;
+        let east = 0;
+        while (REACH.standable({ x: croagunk.x - west - 2, y: croagunk.y })) west += 2;
+        while (REACH.standable({ x: croagunk.x + east + 2, y: croagunk.y })) east += 2;
+        expect(west + east + 2).toBeGreaterThan(24);
     });
 
     it("Ampharos stands behind the counter of the house drawn for him, and nobody is on the crossroads (owner 2026-11-22)", () => {
@@ -456,6 +473,17 @@ describe('square v5 (the live contract): the lantern wall keeps every road and s
         const overlaps = (a: { x: number; y: number; w: number; h: number }) =>
             a.x < foot.x + foot.w && foot.x < a.x + a.w && a.y < foot.y + foot.h && foot.y < a.y + a.h;
         expect(GROUND.colliders.filter(overlaps)).toEqual([]);
+    });
+
+    it('stands as the moon ring on the same foot: open ground between the ring and the grass, and off the road', () => {
+        const left = lanternWallFrameAt().x;
+        const { ring, feet } = LANTERN_WALL_SHEET;
+        // The sand begins at the plaza's west edge; the ring leaves some of it showing.
+        expect(left + ring.x0 - PLAZA.x0).toBeGreaterThanOrEqual(3);
+        expect(left + ring.x1).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
+        // The collider every walk below meets is the first wall's, and it holds both of the ring's feet.
+        expect(left + feet.x0).toBeGreaterThanOrEqual(foot.x);
+        expect(left + feet.x1 + 1).toBeLessThanOrEqual(foot.x + foot.w);
     });
 
     it('takes no station ground: every station is further than a prompt radius from its prompt', () => {

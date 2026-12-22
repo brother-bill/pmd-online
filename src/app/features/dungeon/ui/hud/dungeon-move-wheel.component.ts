@@ -18,10 +18,13 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { castMoveSlot, MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS, moveCastRefusal } from './move-cast';
 
 /** Screen positions for the four move slots (up / right / down / left). */
@@ -65,6 +68,11 @@ const PAD = {
  * broken. Input capture still holds until the trigger/Q physically
  * releases, so residual face-button presses can't leak into gameplay.
  *
+ * Each spoke shows its move's rank beside its PP: the move lists' chip and
+ * exp bar (`MoveRankMeterComponent`, compact; player request 2026-12-18,
+ * owner 2026-12-19), only where the slot carries the team's rank points and
+ * the move ranks, and in words in the spoke's name.
+ *
  * It fills the whole game screen and magnifies its text from
  * `--ui-magnification` (2026-09-21) — see the note on `.wheel` below and
  * `shared/config/ui-scale.config.ts` before changing any length here. A
@@ -74,7 +82,7 @@ const PAD = {
 @Component({
     selector: 'app-dungeon-move-wheel',
     standalone: true,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, MoveRankMeterComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
@@ -110,7 +118,14 @@ const PAD = {
                     <span class="move" [class.no-pp]="slot.currentPp <= 0 || slot.sealed || !!slot.lockedBy">
                         {{ slot.name }}{{ slotMark(slot) }}
                     </span>
-                    <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
+                    <!-- PP, then the move's rank (doc 87 §7), whose words
+                         are in the spoke's name. -->
+                    <span class="facts">
+                        <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
+                        @if (spoke.rank; as rank) {
+                        <app-move-rank-meter compact [progress]="rank" />
+                        }
+                    </span>
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
                         {{ t('dungeon.hud.move.hits_allies') }}
@@ -155,6 +170,14 @@ const PAD = {
                 color: var(--dhud-ally-armed);
                 font-weight: bold;
             }
+            /* PP and the rank chip on one line, centered under the name. */
+            .facts {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 0 0.5em;
+            }
             .pp {
                 /* "12/20" is game-font text, but the slash sits next to the
                    fallback-drawn key line above, so it states a box too. */
@@ -169,6 +192,7 @@ export class DungeonMoveWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
+    private readonly pageOwners = inject(PageOwnerService);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     private readonly restoreRequests = inject(MoveRestoreRequestService);
     private readonly sceneService = inject(SceneService);
@@ -234,6 +258,11 @@ export class DungeonMoveWheelComponent {
         const parts = [`${slot.name}${this.slotMark(slot)}`];
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         parts.push(this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }));
+        const rank = moveRankProgressFor(slot.name, slot.rankPoints);
+        if (rank) {
+            const { key, params } = moveRankAria(rank);
+            parts.push(this.t(key, params));
+        }
         if (moveCastRefusal(slot) === 'no-pp') parts.push(this.t('dungeon.hud.moves.restore_aria'));
         if (slot.hitsAllies) parts.push(this.t('dungeon.hud.move.hits_allies'));
         return parts.join(', ');
@@ -289,11 +318,16 @@ export class DungeonMoveWheelComponent {
             down: this.inputDevice.choose('↓', pad(LibGamepadButton.A)),
             left: this.inputDevice.choose('←', pad(LibGamepadButton.X)),
         };
-        return (['up', 'right', 'down', 'left'] as WheelDir[]).map(dir => ({
-            dir,
-            glyph: glyph[dir],
-            slot: slots[DIR_TO_SLOT[dir]] ?? null,
-        }));
+        return (['up', 'right', 'down', 'left'] as WheelDir[]).map(dir => {
+            const slot = slots[DIR_TO_SLOT[dir]] ?? null;
+            return {
+                dir,
+                glyph: glyph[dir],
+                slot,
+                // The rank chip and bar (doc 87 §7), or null where none shows
+                rank: slot ? moveRankProgressFor(slot.name, slot.rankPoints) : null,
+            };
+        });
     });
 
 
@@ -317,7 +351,11 @@ export class DungeonMoveWheelComponent {
             .subscribe(e => {
                 if (e.action === PAD.HOLD) {
                     if (e.type === 'down') {
-                        this.tryOpen();
+                        // One pull, one meaning (doc 86 §2.4, §6 row 5): LT
+                        // pages whatever holds focus and pages (the quick
+                        // strip, the requests card), so it opens no wheel
+                        // there, in focus mode or out of it.
+                        if (!this.pageOwners.active()) this.tryOpen();
                     } else if (!this.tapMode()) {
                         // Touch LATCHES: the L/R pill is a tap, not a hold, so
                         // closing on release would shut the wheel before a

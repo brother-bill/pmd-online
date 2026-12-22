@@ -7,11 +7,13 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { quickCellLabel, quickCells, quickItemName, quickSlotKey, type QuickCell } from './quick-items';
 
 /** A spoke's place on its diamond. */
@@ -255,6 +257,7 @@ export class DungeonItemWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly quickSlots = inject(QuickSlotsService);
     private readonly dialogService = inject(DialogService);
+    private readonly pageOwners = inject(PageOwnerService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -262,6 +265,8 @@ export class DungeonItemWheelComponent {
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly open = signal(false);
     /** One pick per hold: set by a pick, cleared by the next open. */
@@ -316,7 +321,11 @@ export class DungeonItemWheelComponent {
                 if (e.action === PAD_HOLD) {
                     if (e.type === 'down') {
                         this.triggerDown = true;
-                        this.tryOpen();
+                        // One pull, one meaning (doc 86 §2.4, §6 row 5): RT
+                        // pages whatever holds focus and pages (the quick
+                        // strip, the requests card), so it opens no wheel
+                        // there, in focus mode or out of it.
+                        if (!this.pageOwners.active()) this.tryOpen();
                     } else {
                         this.triggerDown = false;
                         // Touch LATCHES: the R pill is a tap, and closing on
@@ -355,6 +364,7 @@ export class DungeonItemWheelComponent {
     }
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -378,7 +388,7 @@ export class DungeonItemWheelComponent {
     }
 
     protected itemName(itemKey: string): string {
-        return quickItemName(itemKey);
+        return quickItemName(itemKey, (key, params) => this.t(key, params));
     }
 
     /** "×3", "×0" for none left, and the bag's Stuck mark for a stuck stack. */

@@ -11,6 +11,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { loadPmdDex } from '../../../shared/lib/pokemon-data';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
+import { hatchlingRosterOrigin } from '../../../shared/lib/roster/hatchling-origin';
 import { eggMovesFor } from '../../dungeon/lib/progression/move-learn';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { eggSeed, hatchItem, hatchMoves, hatchRosterId, hatchShiny } from '../lib/eggs/egg-hatch';
@@ -25,8 +26,9 @@ import { EggService } from './egg.service';
  *   while the item has no registry row to be handed over as (EG-7).
  * - `none`: no Egg waits where a hatch in town can reach it.
  * - `not-ready`: the steps or the day are not met yet on the trusted clock.
- * - `roster-full`: at `BALANCE.rosterCap`; the Egg waits, never lost.
- * - `register-not-yet`: the register's clock says not yet, or its roster cap.
+ * - `roster-full`: at `BALANCE.rosterCap` here, or at the register's own cap
+ *   (its 409 says which); the Egg waits, never lost.
+ * - `register-not-yet`: the register's clock says not yet.
  * - `register-unreachable`: the register did not answer; the Egg waits.
  */
 export type EggHatchOutcome =
@@ -116,6 +118,10 @@ export class EggHatchService {
         const missionId = eggMissionId(egg.id);
         const mint = missionId ? await this.registry.mintEgg(missionId, egg.species) : ({ kind: 'refused' } as const);
         if (mint.kind === 'not-yet') return { kind: 'register-not-yet' };
+        // The register counts its own active rows, which can be at the cap
+        // while this device's roster is not (a Pokémon in the vault, another
+        // device's recruit): the remedy is the same Set free (doc 93 §5.3).
+        if (mint.kind === 'roster-full') return { kind: 'roster-full' };
         if (mint.kind === 'unreachable') return { kind: 'register-unreachable' };
         const minted = mint.kind === 'minted' ? mint.pokemon : null;
 
@@ -132,10 +138,9 @@ export class EggHatchService {
             gender: egg.gender,
             // The roster, not the party (§4).
             toStorage: true,
-            // The save's origins have no `egg` (pmd-contracts' closed enum);
-            // the register's row says `egg`, and the save says what it says
-            // for a register `recruit`: not filed under a roster origin.
-            origin: 'unfiled',
+            // `egg` once the deployed api-time accepts it in a save, `unfiled`
+            // until then (`BALANCE.eggs.saveOriginEgg`).
+            origin: hatchlingRosterOrigin(),
             ...(minted ? { registeredAt: minted.createdAt } : {}),
         });
         if (minted) this.registry.recordMinted(minted.id).catch(this.crashReports.reportRejection('eggs/mint-ledger'));

@@ -15,6 +15,8 @@ import type { DungeonEntity, EntityAction } from './entity-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { logText } from '../../../../../testing/log-text';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
+import { KEEPER_AWAY, KEEPER_IN_ROOM, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Move links on EVERY party member (owner, 2026-12-06, the dec7 review):
@@ -290,5 +292,104 @@ describe('a partner fires its linked chain as one action', () => {
         };
         await internals.performLinkedEntityAttack(foe as never, { type: 'attack', moveName: 'Vine Whip' });
         expect(foe.cast).toEqual(['Vine Whip']);
+    });
+});
+
+describe('a partner holds back the links that would hit a calm shopkeeper', () => {
+    beforeEach(() => setGameplayRng(() => 0.5));
+    afterEach(() => resetGameplayRng());
+
+    const LINKED = ['Ice Beam', 'Blizzard'];
+
+    function linkedBoard(opts: Partial<Parameters<typeof shopkeeperBoard>[0]> = {}) {
+        const board = shopkeeperBoard({ moves: LINKED, ...opts });
+        board.engine.setMoveLinks(board.ally.id, board.ally.moves.slice(1).map(() => true));
+        return board;
+    }
+
+    it('Ice Beam linked to Blizzard casts Ice Beam alone, untaxed and with no chain line', async () => {
+        const board = linkedBoard();
+        const blizzards = board.ppLeft('Blizzard');
+        const scales: (number | undefined)[] = [];
+        const strikes = CombatResolver.strikes.bind(CombatResolver);
+        const spy = vi.spyOn(CombatResolver, 'strikes').mockImplementation((attacker, action, context) => {
+            scales.push(action.accuracyScale);
+            return strikes(attacker, action, context);
+        });
+        await board.attack({ moveName: 'Ice Beam' });
+        spy.mockRestore();
+
+        expect(board.swings).toEqual(['Ice Beam']);
+        expect(scales).toEqual([undefined]);
+        expect(board.keys).not.toContain('dungeon.log.move.linked-chain');
+        expect(board.foe.stats.hp).toBeLessThan(900);
+        expect(board.keeperHurt()).toBe(false);
+        expect(board.ppLeft('Blizzard')).toBe(blizzards);
+    });
+
+    it('casts both once he is hostile, or when he is out of its reach', async () => {
+        const hostile = linkedBoard({ keeperCalm: false });
+        await hostile.attack({ moveName: 'Ice Beam' });
+        expect(hostile.swings).toEqual(LINKED);
+        expect(hostile.keeperHurt()).toBe(true);
+
+        const away = linkedBoard({ keeperAt: KEEPER_AWAY });
+        await away.attack({ moveName: 'Ice Beam' });
+        expect(away.swings).toEqual(LINKED);
+        expect(away.keeperHurt()).toBe(false);
+    });
+
+    it('skips only the held link: the ones after it still fire', async () => {
+        const board = linkedBoard({ moves: ['Ice Beam', 'Blizzard', 'Tackle'] });
+        await board.attack({ moveName: 'Ice Beam' });
+        expect(board.swings).toEqual(['Ice Beam', 'Tackle']);
+    });
+
+    it('asks again before each cast, because bodies move mid-chain', async () => {
+        const board = linkedBoard({ keeperAt: KEEPER_AWAY });
+        const swing = board.ally.executeAction;
+        board.ally.executeAction = (action, engine) => {
+            board.moveTo(board.keeper, KEEPER_IN_ROOM);
+            return swing(action, engine);
+        };
+        await board.attack({ moveName: 'Ice Beam' });
+        expect(board.swings).toEqual(['Ice Beam']);
+        expect(board.keeperHurt()).toBe(false);
+    });
+
+    it('a held first move takes its whole chain with it', async () => {
+        const board = linkedBoard({ moves: ['Blizzard', 'Ice Beam'] });
+        await board.attack({ moveName: 'Blizzard' });
+        expect(board.swings).toEqual([REGULAR_SWING]);
+    });
+
+    it('a confused partner has no say in it', async () => {
+        const board = linkedBoard();
+        await board.attack({ moveName: 'Ice Beam', confused: true });
+        expect(board.swings).toEqual(LINKED);
+        expect(board.keeperHurt()).toBe(true);
+    });
+
+    it('the weather repeat is held when the first strike felled the foe in front of him', async () => {
+        const board = shopkeeperBoard({ moves: ['Ice Beam'], keeperAt: { x: 8, y: 5 } });
+        board.ally.stats.ability = 'Slush Rush';
+        board.engine.getWeather = () => 'hail';
+        board.foe.stats.hp = 1;
+        await board.attack({ moveName: 'Ice Beam' });
+        expect(board.foe.stats.hp).toBe(0);
+        expect(board.swings).toEqual(['Ice Beam']);
+        expect(board.keeperHurt()).toBe(false);
+    });
+
+    it('the leader’s own chain still hits him', async () => {
+        const board = shopkeeperBoard({ moves: ['Tackle'] });
+        board.moveTo(board.leader, { x: 5, y: 4 });
+        board.leader.moves = LINKED;
+        board.engine.setMoveLinks(board.leader.id, [true]);
+        await (board.engine as never as {
+            executeLinkedChain(action: EntityAction): Promise<unknown>;
+        }).executeLinkedChain({ type: 'attack', moveName: 'Ice Beam', direction: 'right' });
+        expect(board.swings).toEqual(LINKED);
+        expect(board.keeperHurt()).toBe(true);
     });
 });
