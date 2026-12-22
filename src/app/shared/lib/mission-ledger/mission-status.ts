@@ -67,6 +67,22 @@ export function isTreasureHunt(mission: Mission): boolean {
 }
 
 /**
+ * The clients' boxes a frozen run's bag holds, one item id per open treasure
+ * hunt in its dungeon marked found: only a freeze writes that mark
+ * (`treasure-hunts.ts`). What `staysInBag` counts for a bag read from town.
+ */
+export function frozenClientBoxes(
+    docs: readonly { status: string; progress: Record<string, boolean>; missionJson: Record<string, unknown> }[],
+    dungeonId: string,
+): string[] {
+    return docs.flatMap(({ status, progress, missionJson }) => {
+        const mission = missionJson as unknown as Mission;
+        const held = status === 'accepted' && progress['found'] && mission.dungeonId === dungeonId;
+        return held && isTreasureHunt(mission) && mission.target ? [mission.target] : [];
+    });
+}
+
+/**
  * Which ONE of this run's jobs a picked-up `itemKey` satisfies: the oldest
  * accepted find-item job of ours that wants it and has not been satisfied yet,
  * or null. A second identical item then satisfies the next one.

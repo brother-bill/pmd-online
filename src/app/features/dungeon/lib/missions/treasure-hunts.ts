@@ -13,11 +13,16 @@ import { isTreasureHunt } from '../../../../shared/lib/mission-ledger/mission-st
  * what is taken is always ONE of them, and the player's own count is what it
  * was.
  *
+ * While the job is open its box never leaves the bag by the player's hand:
+ * `keepInBag` tells the run store, and every way out asks `staysInBag`
+ * (`shared/lib/items/stays-in-bag.ts`), the Egg's own rule. Without that, a
+ * box dropped for a teammate would be theirs to keep and the job would lay
+ * out another.
+ *
  * What ends it:
  * - Leaving the floor with the box in the bag (stairs, a pitfall, a detour,
  *   or a live exit from the dungeon) completes the job.
- * - Leaving without it (dropped, thrown, sold) clears the found mark. The
- *   job stays accepted.
+ * - Leaving without it clears the found mark. The job stays accepted.
  * - A collapse takes the box and the mark. An SOS freeze keeps both.
  * - A run parked any other way keeps neither, since a Save & leave keeps
  *   nothing gained on its floor (`floor-gains.ts`): the resumed floor lays
@@ -56,6 +61,8 @@ export interface TreasureHuntHost<D extends LedgerDoc> {
     bagHolds(itemKey: string): boolean;
     /** Take one out of the run bag; false when it holds none. */
     takeFromBag(itemKey: string): boolean;
+    /** The boxes in the bag changed: one item id per job whose box it holds. */
+    keepInBag(itemKeys: readonly string[]): void;
     /** The party's verdict gave this job's box to somebody else. */
     teammateHolds(missionId: string): boolean;
     say(key: string, params: Record<string, string>): void;
@@ -87,7 +94,18 @@ export class TreasureHunts<D extends LedgerDoc> {
 
     /** A run starts, fresh or resumed (`restore` brings back a frozen one's). */
     reset(): void {
-        this.carried.clear();
+        for (const missionId of [...this.carried.keys()]) this.letGo(missionId);
+    }
+
+    private hold(missionId: string, itemKey: string): void {
+        this.carried.set(missionId, itemKey);
+        this.host.keepInBag([...this.carried.values()]);
+    }
+
+    private letGo(missionId: string): boolean {
+        if (!this.carried.delete(missionId)) return false;
+        this.host.keepInBag([...this.carried.values()]);
+        return true;
     }
 
     /**
@@ -97,18 +115,18 @@ export class TreasureHunts<D extends LedgerDoc> {
      */
     received(missionId: string, itemKey: string): void {
         if (this.carried.has(missionId)) this.host.takeFromBag(itemKey);
-        else this.carried.set(missionId, itemKey);
+        else this.hold(missionId, itemKey);
     }
 
     /** The party gave the box to its owner: ours leaves the bag, if we had it. */
     handedOver(missionId: string): void {
         const itemKey = this.carried.get(missionId);
-        if (itemKey !== undefined && this.carried.delete(missionId)) this.host.takeFromBag(itemKey);
+        if (itemKey !== undefined && this.letGo(missionId)) this.host.takeFromBag(itemKey);
     }
 
     /** The host refused our pickup, and its rollback has taken the box out of the bag. */
     refused(missionId: string): void {
-        this.carried.delete(missionId);
+        this.letGo(missionId);
     }
 
     /** Is this job's box still to be picked up (again), as the stairs question asks it? */
@@ -128,7 +146,7 @@ export class TreasureHunts<D extends LedgerDoc> {
             const { doc, mission } = entry;
             if (!isTreasureHunt(mission) || doc?.status !== 'accepted' || !doc.progress['found']) continue;
             if (resumed && mission.target && this.host.bagHolds(mission.target)) {
-                this.carried.set(mission.id, mission.target);
+                this.hold(mission.id, mission.target);
                 this.host.found().add(mission.id);
             } else {
                 writes.push(this.clearMark(entry));
@@ -155,7 +173,7 @@ export class TreasureHunts<D extends LedgerDoc> {
             if (!isTreasureHunt(mission) || doc?.status !== 'accepted') continue;
             const itemKey = this.carried.get(mission.id);
             if (itemKey === undefined && !this.host.found().has(mission.id)) continue;
-            this.carried.delete(mission.id);
+            this.letGo(mission.id);
             const out = itemKey === undefined
                 ? leaving && this.host.teammateHolds(mission.id)
                 : this.host.takeFromBag(itemKey);
@@ -185,7 +203,7 @@ export class TreasureHunts<D extends LedgerDoc> {
             const entry = this.host.missions().find(candidate => candidate.mission.id === missionId);
             const ours = entry?.doc?.status === 'accepted';
             if (ours && which === 'helped') continue;
-            this.carried.delete(missionId);
+            this.letGo(missionId);
             this.host.takeFromBag(itemKey);
             if (entry && ours) writes.push(this.clearMark(entry));
         }

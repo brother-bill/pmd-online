@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
+import { staysInBag } from '../../../shared/lib/items/stays-in-bag';
+import { frozenClientBoxes } from '../../../shared/lib/mission-ledger/mission-status';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { LoggerService } from '../logger/logger.service';
@@ -27,7 +29,7 @@ export interface RescueOfferChoice {
  *
  * - `unchanged`: the SOS already offers that (or offers nothing, and nothing was asked for).
  * - `not-owned`: the item is no longer where the choice said it was.
- * - `not-giftable`: not an item a rescue may carry (`isRescueGiftItem`).
+ * - `not-giftable`: not an item a rescue may carry (`isRescueGiftItem`), or a treasure hunt client's box (`staysInBag`).
  * - `no-sos`: no frozen run with that settlement is waiting for a rescue.
  * - `lost-save`: the save changed hands (another account, a restore) mid-write.
  */
@@ -152,7 +154,12 @@ export class RescueOfferEscrowService {
             const current = run!.rescueRewardItem ?? null;
             if ((choice?.itemId ?? null) === current) return 'unchanged';
 
-            if (choice?.from === 'bag' && !takeOneFromBag(run!.inventory, choice.itemId)) return 'not-owned';
+            if (choice?.from === 'bag') {
+                if (!takeOneFromBag(run!.inventory, choice.itemId)) return 'not-owned';
+                const jobs = (await collections.pmdMissions.find().exec()).map(doc => doc.toJSON());
+                if (staysInBag(choice.itemId, run!.inventory, frozenClientBoxes(jobs, run!.dungeonId))) return 'not-giftable';
+                if (!owned()) return 'lost-save';
+            }
             if (choice?.from === 'storage') {
                 const row = await collections.pmdStorage.findOne(choice.itemId).exec();
                 if (!row || row.qty < 1 || !owned()) return owned() ? 'not-owned' : 'lost-save';

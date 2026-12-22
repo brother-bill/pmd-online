@@ -1557,6 +1557,7 @@ export class DungeonScene extends BaseScene {
             found: () => (scene.foundMissionItems ??= new Set<string>()),
             bagHolds: itemKey => scene.dungeonTurnStore.inventory().some(i => i.itemKey === itemKey && i.count > 0),
             takeFromBag: itemKey => scene.dungeonTurnStore.takeMissionItem(itemKey),
+            keepInBag: itemKeys => scene.dungeonTurnStore.setClientBoxes(itemKeys),
             teammateHolds: missionId => {
                 const holder = scene.settledMissionItemClaims?.get(missionId)?.recipientPeerId;
                 return holder !== undefined && holder !== scene.session.selfId;
@@ -6163,7 +6164,7 @@ export class DungeonScene extends BaseScene {
             if (this.attackerStands(mission.id) && this.guardedClient(mission.id)) staged.add(mission.id);
             else staged.delete(mission.id);
         }
-        // A client's box picked up and put down again is still to be fetched.
+        // A client's box that is not in the bag is still to be fetched.
         const found = new Set(this.foundMissionItems ?? []);
         for (const missionId of [...found]) {
             if (DungeonScene.treasures(this).leftOnFloor(missionId)) found.delete(missionId);

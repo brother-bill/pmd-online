@@ -554,6 +554,53 @@ describe('the treasure hunt job', () => {
         });
     });
 
+    describe('what the bag keeps for a client', () => {
+        const kept = (h: Awaited<ReturnType<typeof setup>>) => h.store.clientBoxes();
+
+        it('solo: from the pickup until the box leaves with its job', async () => {
+            const h = await setup({ bag: [{ itemKey: BOX, count: 1 }] });
+            expect(kept(h)).toEqual([]);
+            h.pickUp(hunt.id);
+            expect(kept(h)).toEqual([BOX]);
+            await h.leaveFloor();
+            expect(kept(h)).toEqual([]);
+        });
+
+        it('solo: in a rescued run, and no longer once the run ends', async () => {
+            const h = await setup({ found: true, resumed: true, bag: [{ itemKey: BOX, count: 1 }] });
+            expect(kept(h)).toEqual([BOX]);
+            await h.endRun('defeat');
+            expect(kept(h)).toEqual([]);
+        });
+
+        it("party: a helper keeps it from the pickup until the owner has it, and the owner from then on", async () => {
+            const helper = await setup({ owned: false, owners: ['owner'], bag: [{ itemKey: BOX, count: 1 }] });
+            helper.pickUp(hunt.id);
+            expect(kept(helper)).toEqual([BOX]);
+            helper.claim(SELF, 'owner');
+            expect(kept(helper)).toEqual([]);
+
+            TestBed.resetTestingModule();
+            const owner = await setup({ owners: [SELF] });
+            owner.claim('helper', SELF);
+            expect(kept(owner)).toEqual([BOX]);
+        });
+
+        it('party: a pickup the host refused keeps nothing', async () => {
+            const h = await setup({ owners: [SELF], bag: [{ itemKey: BOX, count: 1 }] });
+            h.pickUp(hunt.id);
+            (DungeonScene as unknown as { treasures(scene: DungeonScene): { refused(id: string): void } })
+                .treasures(h.scene).refused(hunt.id);
+            expect(kept(h)).toEqual([]);
+        });
+
+        it("a plain find-item's item is the player's from the start", async () => {
+            const h = await setup({ missions: [plain] });
+            h.pickUp(undefined, 'oran_berry');
+            expect(kept(h)).toEqual([]);
+        });
+    });
+
     describe('a plain find-item beside it', () => {
         it('is staged untagged, found by any such item, and asks about leaving the dungeon', async () => {
             const h = await setup({ missions: [plain] });

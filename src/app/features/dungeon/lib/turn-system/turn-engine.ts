@@ -207,6 +207,7 @@ import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
+import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
@@ -219,7 +220,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -1411,9 +1412,9 @@ export class TurnEngine implements TurnEngineContext {
         const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
         // The Egg is never the stack left on the tile (doc 91 §8): an Egg
-        // not carried out of the dungeon is lost.
+        // not carried out of the dungeon is lost. Nor is a client's box.
         const offered = index === null ? undefined : this.store.inventory()[index];
-        if (offered && isEggItem(offered.itemKey)) {
+        if (offered && this.staysInBag(offered.itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
             this.sayLeftForFullBag(itemName, source);
             return;
@@ -1567,10 +1568,10 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
-        // An Egg is never sold (doc 91 §8), nor an exclusive item (doc 88
-        // §3): it stays in the bag, asked about before the offer so no price
+        // An Egg is never sold (doc 91 §8), nor a client's box, nor an
+        // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
-        if (isEggItem(itemKey) || isExclusiveItem(itemKey)) {
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -2757,6 +2758,7 @@ export class TurnEngine implements TurnEngineContext {
         const refusal = placeRefusal({
             itemKey,
             inventory: this.store.inventory(),
+            clientBoxes: this.store.clientBoxes?.(),
             tile: this.dungeonState.getTileStateAt(at.x, at.y),
         });
         if (refusal) {
@@ -2794,8 +2796,9 @@ export class TurnEngine implements TurnEngineContext {
         const target = this.partyMember(targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
-        // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
-        if (isEggItem(itemKey)) {
+        // The Egg is walked in the bag, never held (doc 91 §2.2, §8), and a
+        // client's box is not the player's to hand over.
+        if (this.staysInBag(itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: def.name });
             return;
         }
@@ -2869,6 +2872,11 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             returnedItemKey: returned,
         });
+    }
+
+    /** The Egg, or a client's box: no way out of the bag takes it. */
+    private staysInBag(itemKey: string): boolean {
+        return staysInBag(itemKey, this.store.inventory(), this.store.clientBoxes?.());
     }
 
     /** The leader ('player') or an ally, by the id a give or take names. */

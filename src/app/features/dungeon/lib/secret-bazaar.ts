@@ -36,10 +36,11 @@ import {
     bazaarWares,
 } from '../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
-import { getItemDef, isEggItem, isExclusiveItem } from '../../../shared/config/item-registry';
+import { getItemDef, isExclusiveItem } from '../../../shared/config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
+import { staysInBag } from '../../../shared/lib/items/stays-in-bag';
 
 /**
  * One thing a keeper is offering: a row the counter sheet draws as a button.
@@ -122,6 +123,11 @@ const GONE = logLine('dungeon.log.bazaar.gone');
 /** Kirlia has something to restore for this member: HP, or any move's PP. */
 function needsKirlia(member: BazaarMember, pp: BazaarPartyPp): boolean {
     return member.stats.hp < member.stats.maxHp || pp.missing(member.id);
+}
+
+/** Swalot never gets it: the Egg, a client's box (`staysInBag`) or an exclusive item (doc 88 §3). */
+function keptFromTrade(store: DungeonTurnStore, itemKey: string): boolean {
+    return staysInBag(itemKey, store.inventory(), store.clientBoxes?.()) || isExclusiveItem(itemKey);
 }
 
 /**
@@ -221,9 +227,10 @@ export function bazaarSheet(
             sheet.offers = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                // An Egg is never sold or swapped (doc 91 §8), so it gets no row.
+                // An Egg is never sold or swapped (doc 91 §8), nor a client's
+                // box, so neither gets a row.
                 // Nor an exclusive item (doc 88 §3): it works from the bag.
-                .filter(({ slot }) => !slot.sticky && slot.count > 0 && !isEggItem(slot.itemKey) && !isExclusiveItem(slot.itemKey))
+                .filter(({ slot }) => !slot.sticky && slot.count > 0 && !keptFromTrade(store, slot.itemKey))
                 .flatMap(({ slot, index }) => {
                     const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
                     const paid = bazaarSellPrice(slot.itemKey, 1, dungeonLevel);
@@ -346,9 +353,9 @@ export function applyBazaarOffer(
         const slot = store.inventory()[index];
         if (!slot || slot.count <= 0) return { ok: false, messages: [GONE] };
         if (slot.sticky) return { ok: false, messages: [logLine('dungeon.log.bazaar.stuck')] };
-        // No row offers an Egg or an exclusive item; an offer id that names
+        // No row offers a kept item (`keptFromTrade`); an offer id that names
         // one anyway is refused.
-        if (isEggItem(slot.itemKey) || isExclusiveItem(slot.itemKey)) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        if (keptFromTrade(store, slot.itemKey)) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
         const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
 
         if (offerId.startsWith('sell:')) {
