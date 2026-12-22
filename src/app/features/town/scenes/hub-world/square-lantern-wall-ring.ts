@@ -5,7 +5,7 @@ import { LANTERN_WALL_POINT } from './square-lantern-wall';
  * The lantern wall's art (the owner's pick, 2026-12-22: "a moon ring is
  * nice"): a round timber ring with a wishing star on top, two paper lanterns
  * over three, as data. `LanternWallScenery` draws it. The numbers are the
- * sheet's (`docs/reference/lantern-wall/pipeline/build-sheet.cjs`).
+ * sheet's (`scripts/lantern-wall/build-sheet.cjs`).
  *
  * Phaser-free: the reach spec reads it.
  */

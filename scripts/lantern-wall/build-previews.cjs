@@ -4,7 +4,7 @@
  * right at each time of day, the two close up, the walk-up label, and the
  * sway as one animated PNG.
  *
- *   node docs/reference/lantern-wall/pipeline/build-previews.cjs <captureDir>
+ *   node scripts/lantern-wall/build-previews.cjs <captureDir>
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +12,7 @@ const zlib = require('node:zlib');
 const { PNG } = require('pngjs');
 
 const IN = path.resolve(process.argv[2]);
-const OUT = path.resolve(__dirname, '../previews');
+const OUT = path.resolve(__dirname, '../../docs/reference/lantern-wall/previews');
 const GAP = 12;
 const read = name => PNG.sync.read(fs.readFileSync(path.join(IN, `${name}.png`)));
 

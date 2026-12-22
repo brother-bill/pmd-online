@@ -57,8 +57,8 @@ Under reduced motion the lanterns neither sway nor flicker. The numbers are
 
 ## Making it again
 
-- `pipeline/build-sheet.cjs` draws the sheet pixel by pixel. The three looks'
+- `scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three looks'
   frames were PixelLab's; this ring is drawn by hand after the one picked.
 - `scripts/capture-lantern-wall.cjs` shoots it in the game (`moon`, and
-  `drawn` for the wall drawn in code), and `pipeline/build-previews.cjs` lays
+  `drawn` for the wall drawn in code), and `scripts/lantern-wall/build-previews.cjs` lays
   the shots out.

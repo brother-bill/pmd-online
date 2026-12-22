@@ -2,7 +2,7 @@
  * Build the lantern wall's sheet: the moon ring, its star and feet, and the
  * paper lanterns, pixel by pixel.
  *
- *   node docs/reference/lantern-wall/pipeline/build-sheet.cjs
+ *   node scripts/lantern-wall/build-sheet.cjs
  *
  * The sheet is the frame at its top left (48 px wide) and, from x 50 down,
  * five 10 px cells 13 px apart: the red paper lantern unlit and lit, the
@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PNG } = require('pngjs');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '../../docs/reference/lantern-wall');
 const OUT = path.join(ROOT, 'staging/feature/lantern-wall');
 
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
