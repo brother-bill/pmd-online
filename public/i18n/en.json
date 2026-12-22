@@ -7454,7 +7454,7 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
+            "sessionNotice": "Team and Town chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
             "reported": "Reported",
             "reportedLabel": "You reported {{name}}'s line",
@@ -7463,7 +7463,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
+            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, except your messages with friends. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -7499,8 +7499,13 @@
                 "town": "Town",
                 "nowTeam": "Team: only your party hears what you say.",
                 "nowTown": "Town: everyone standing here and your party hear what you say.",
-                "switchTo": "Switch to {{channel}}.",
-                "speech": "{{channel}} chat, {{line}}"
+                "speech": "{{channel}} chat, {{line}}",
+                "friends": "Friends",
+                "label": "Who hears what you say",
+                "pick": "Talk to: {{channel}}",
+                "nowTownAlone": "Town: everyone standing here hears what you say.",
+                "nowFriends": "Friends: only {{name}} hears what you say.",
+                "nowFriendsPick": "Friends: only the friend you pick hears what you say."
             },
             "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
             "ui": {
@@ -7544,6 +7549,33 @@
                 "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
                 "friendSent": "Friend request sent to {{name}}.",
                 "friendAccepted": "You and {{name}} are friends now."
+            },
+            "friends": {
+                "label": "Friends can message me",
+                "hint": "Mutual friends only: you and a friend who has this on too can write to each other from anywhere in Zosma. While it is on, you show as online to those friends and nobody else. Off, you send nothing, receive nothing and see nobody online.",
+                "historyNotice": "Messages are saved on this device only. You won't see them on another device, or after clearing your browser's data.",
+                "clear": "Clear message history",
+                "clearTitle": "Clear message history?",
+                "clearBody": "This deletes every conversation with your friends that is saved on this device. It cannot be undone, and your friends keep their own copies.",
+                "clearConfirm": "Clear history",
+                "clearCancel": "Keep it",
+                "cleared": "Message history cleared.",
+                "to": "To {{name}}",
+                "toLabel": "To {{name}}: pick another friend.",
+                "waiting": "New messages from other friends: {{count}}.",
+                "rowNew": "{{name}} ({{count}} new)",
+                "with": "Messages with {{name}}",
+                "pick": "Who do you want to message?",
+                "pickFirst": "Pick a friend to message first.",
+                "noneOnline": "None of your friends are online to message right now.",
+                "placeholder": "Message {{name}}…",
+                "earlier": "Earlier on this device",
+                "now": "This session",
+                "unreachable": "{{name}} can't get messages right now.",
+                "lost": "Friends chat is not available right now. Your line stays here and is not sent.",
+                "notSent": "That line was not sent. You can send it again.",
+                "toYou": "{{name}} to you",
+                "youTo": "You to {{name}}"
             }
         },
         "party": {

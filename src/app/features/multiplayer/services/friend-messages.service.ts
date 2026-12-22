@@ -94,7 +94,10 @@ function accountId(wire: string): number | null {
  * - **History** (doc 84 §4.4, `DmHistory`): `conversation`,
  *   `clearConversation`, `clearAll`, and `revision`, which moves on every
  *   write. A friend who leaves the friends list loses their conversation
- *   the next time the list is read without them.
+ *   the next time the list is read without them. `cleared` says so to
+ *   `ChatService`, whose log holds this session's lines.
+ * - **Team Talk off** (`acceptsFreeText`, `ChatService`'s to answer): a
+ *   friend's free text is dropped on receive, neither kept nor announced.
  * - **Guests and signed-out players**: inert. Nothing is fetched, sent or
  *   kept, and every read is empty.
  *
@@ -133,6 +136,19 @@ export class FriendMessagesService {
             .filter((id): id is number => id !== null);
     });
 
+    /**
+     * Is there a Friends channel to talk on (doc 84 §4.3): signed in, the
+     * switch on, and a world held (a dungeon or home included, where the
+     * relay still routes a direct message)?
+     */
+    readonly available = computed(() => this._enabled() && this.session.inWorld() && this.userId() !== null);
+
+    /**
+     * Does the player hear free text? Team Talk's switch is `ChatService`'s,
+     * which sets this (it is built on this service, not the other way round).
+     */
+    acceptsFreeText: () => boolean = () => true;
+
     private readonly _revision = signal(0);
     /** Moves on every write to the local history, so a reader can re-read `conversation`. */
     readonly revision = this._revision.asReadonly();
@@ -144,6 +160,14 @@ export class FriendMessagesService {
     private readonly _received = new Subject<ReceivedFriendMessage>();
     /** Each friend's line that survived the receive checks, after it was kept. */
     readonly received: Observable<ReceivedFriendMessage> = this._received.asObservable();
+
+    private readonly _cleared = new Subject<readonly number[] | 'all'>();
+    /**
+     * Conversations that are gone from this device (Clear, an unfriend), by
+     * friend, or `'all'`: also when the account changes, since the next one
+     * must not see what the last one said.
+     */
+    readonly cleared: Observable<readonly number[] | 'all'> = this._cleared.asObservable();
 
     private started = false;
     /** The stored switch as last seen, so an unrelated profile write never flips a toggle back. */
@@ -189,6 +213,7 @@ export class FriendMessagesService {
                     this.lastUserId = userId;
                     this.lastFriendIds = null;
                     this.stop(false);
+                    this._cleared.next('all');
                 }
                 if (!on) this.stop(true);
                 else if (!this.openSent) this.requestToken(false);
@@ -242,7 +267,8 @@ export class FriendMessagesService {
         const { k, p, t, ts, seq } = payload;
         if (!this.session.sendWorldDm(String(toUserId), { k, p, t, ts, seq })) return false;
         this.keep(userId, toUserId, {
-            at: Date.now(),
+            // The line's own time, so the caller can tell its log entry from this row.
+            at: payload.ts,
             dir: 'out',
             k,
             p: k === 'q' ? p : '',
@@ -264,6 +290,7 @@ export class FriendMessagesService {
         if (!history) return;
         history.clearConversation(userId);
         this.bump();
+        this._cleared.next([userId]);
     }
 
     /** Delete every conversation this account keeps on this device (Settings → Clear). */
@@ -272,6 +299,7 @@ export class FriendMessagesService {
         if (!history) return;
         history.clearAll();
         this.bump();
+        this._cleared.next('all');
     }
 
     // ── The token ────────────────────────────────────────────────────────────
@@ -394,8 +422,11 @@ export class FriendMessagesService {
         if (ids === null) return;
         const before = this.lastFriendIds;
         this.lastFriendIds = ids;
-        const history = this.history();
-        if (history && history.retain(new Set(ids)).length > 0) this.bump();
+        const gone = this.history()?.retain(new Set(ids)) ?? [];
+        if (gone.length > 0) {
+            this.bump();
+            this._cleared.next(gone);
+        }
         // The first list read says nothing new: the token was minted from it.
         if (before !== null && this.openSent) this.requestToken(true);
     }
@@ -419,6 +450,7 @@ export class FriendMessagesService {
             if (!findQuickChatGroup(parsed.p)) return;
             line = { at: Date.now(), dir: 'in', k: 'q', p: parsed.p, t: '', delivered: true };
         } else if (parsed.k === 't') {
+            if (!this.acceptsFreeText()) return;
             line = { at: Date.now(), dir: 'in', k: 't', p: '', t: filterChatText(parsed.t.trim()), delivered: true };
         } else {
             // An emote is performed on a body, and a DM has none (`WORLD_DM_KINDS`).

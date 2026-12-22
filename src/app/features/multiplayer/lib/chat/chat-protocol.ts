@@ -66,15 +66,36 @@ export type ChatPayload = ChatPayloadFields & {
 /**
  * Which conversation a log line belongs to (doc 84): `team` = only the party
  * heard it, `town` = it reached a Zosma world room too, so people outside the
- * party could hear it.
+ * party could hear it, `friends` = a direct message to or from one friend.
  */
-export type ChatChannel = 'team' | 'town';
+export type ChatChannel = 'team' | 'town' | 'friends';
 
-/** The visible tag on a line, and the toggle's words (`story.chat.channel.*`). */
+/** The visible tag on a line, and the channel switch's words (`story.chat.channel.*`). */
 export const CHAT_CHANNEL_KEYS: Readonly<Record<ChatChannel, string>> = {
     team: 'story.chat.channel.team',
     town: 'story.chat.channel.town',
+    friends: 'story.chat.channel.friends',
 };
+
+/** A direct message's other half (doc 84 §4): who it is with, and how it went. */
+export interface ChatDirect {
+    /** The friend's account id. */
+    friend: number;
+    /** The friend, as the friends list shows them. */
+    name: string;
+    /** Ours, and the relay answered `unreachable`. */
+    undelivered: boolean;
+    /** Read back from this device's history rather than heard this session. */
+    kept: boolean;
+}
+
+/**
+ * The log key of a friend's direct messages: their account, never a peer id
+ * (a room may hold the same person under one, with a `seq` of its own).
+ */
+export function directPeerId(friend: number): string {
+    return `dm:${friend}`;
+}
 
 /** Phrase ids are config keys, never free text — keep them short and sane. */
 const MAX_PHRASE_ID_CHARS = 64;
@@ -137,6 +158,8 @@ export interface ChatEntry {
     glyph: string;
     ts: number;
     seq: number;
+    /** Set on the Friends channel's lines, and only there. */
+    direct?: ChatDirect;
 }
 
 /**

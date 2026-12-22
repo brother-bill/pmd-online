@@ -13,6 +13,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { AudioSettingsService } from '../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../features/multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../features/multiplayer/services/friend-messages.service';
+import { FakeFriendMessages } from '../../../../testing/fake-friend-messages';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
@@ -259,6 +261,7 @@ describe('checkbox keyboard operability', () => {
                             setTeamTalkOn: setOptIn,
                         },
                     },
+                    { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
                     { provide: SaveSlotsService, useValue: saveSlotsStub() },
                     { provide: SaveFileService, useValue: saveFileStub() },
                 ],

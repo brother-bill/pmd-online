@@ -16,6 +16,8 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
+import { FakeFriendMessages } from '../../../../../../testing/fake-friend-messages';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
@@ -97,6 +99,7 @@ function configureSettings(
                 muteInBackground: signal(true), setMuteInBackground: vi.fn(),
             } },
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
+            { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
             // The account section's player card fetches the pseudonym (its own spec covers it).
@@ -419,6 +422,92 @@ describe('Settings Chat Show / Hide', () => {
         await TestBed.inject(ApplicationRef).whenStable();
         expect(settings.chatUi()).toBe('show');
         expect(document.querySelector('#team-talk-toggle')).not.toBeNull();
+    });
+});
+
+/**
+ * Settings → Chat, "Friends can message me" (doc 84 §4.2, §4.4): the opt-in,
+ * its warning and Clear. The three words a player acts on are read in the
+ * English that ships.
+ */
+describe('Settings Friends chat', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let messages: FakeFriendMessages;
+    const toggle = () => document.querySelector<HTMLInputElement>('#friend-messages-toggle');
+    const clear = () => document.querySelector<HTMLButtonElement>('.friend-messages-clear')!;
+    const said = () => [...document.querySelectorAll('app-settings-dialog [role="status"]')].map(node => node.textContent?.trim());
+    const stable = () => TestBed.inject(ApplicationRef).whenStable();
+
+    async function open(signedIn: boolean): Promise<void> {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(PmdAuthService, { useValue: {
+            isSignedIn: signal(signedIn), user: signal(signedIn ? { id: 7, email: 'me@example.test' } : null),
+            resolving: signal(false), accountVersion: 1, loadAuthProviders: vi.fn(async () => undefined),
+        } });
+        dialogs = TestBed.inject(DialogService);
+        messages = TestBed.inject(FriendMessagesService) as unknown as FakeFriendMessages;
+        onTab('interface');
+        dialogs.open(SettingsDialogComponent);
+        await stable();
+    }
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is not offered to a guest', async () => {
+        await open(false);
+        expect(toggle()).toBeNull();
+        expect(document.querySelector('.friend-messages-clear')).toBeNull();
+    });
+
+    it('is a named checkbox, off by default, described by what it does and the warning', async () => {
+        await open(true);
+        expect(nameFromLabel(toggle()!)).toBe('story.chat.friends.label');
+        expect(toggle()!.checked).toBe(false);
+        const described = toggle()!.getAttribute('aria-describedby')!.split(' ')
+            .map(id => document.getElementById(id)?.textContent?.trim());
+        expect(described).toEqual(['story.chat.friends.hint', 'story.chat.friends.historyNotice']);
+        expect(enText('story.chat.friends.label')).toBe('Friends can message me');
+        expect(enText('story.chat.friends.historyNotice')).toBe(
+            "Messages are saved on this device only. You won't see them on another device, or after clearing your browser's data.",
+        );
+    });
+
+    it('turns the service on and off, and the row follows it', async () => {
+        await open(true);
+        toggle()!.click();
+        await stable();
+        expect(messages.enabled()).toBe(true);
+        expect(toggle()!.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('story.chat.on');
+        toggle()!.click();
+        await stable();
+        expect(messages.enabled()).toBe(false);
+    });
+
+    it('clears the history only once confirmed, and says so', async () => {
+        await open(true);
+        messages.keep(42, { at: 1, t: 'hi' });
+        const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+        clear().click();
+        await stable();
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.chat.friends.clearTitle', body: 'story.chat.friends.clearBody', defaultTo: 'cancel',
+        }));
+        expect(messages.conversation(42)).toHaveLength(1);
+        expect(said()).not.toContain('story.chat.friends.cleared');
+
+        confirm.mockResolvedValue(true);
+        clear().click();
+        await stable();
+        expect(messages.conversation(42)).toEqual([]);
+        expect(said()).toContain('story.chat.friends.cleared');
     });
 });
 

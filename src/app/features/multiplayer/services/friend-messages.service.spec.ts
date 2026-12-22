@@ -40,6 +40,7 @@ function harness(options: { signedIn?: boolean; enabled?: boolean; inWorld?: boo
     const dms: { to: string; payload: ChatPayload }[] = [];
     const session = {
         worldState,
+        inWorld: computed(() => worldState().state === 'in'),
         worldFriendsOnline,
         sendWorldFriends: vi.fn((token: string, open: boolean) => {
             if (worldState().state !== 'in') return false;
@@ -148,6 +149,37 @@ describe('FriendMessagesService (doc 84 §4)', () => {
             await h.welcome();
             expect(h.tokenAsks()).toBe(0);
             expect(h.frames).toEqual([]);
+        });
+    });
+
+    describe('what the Friends channel reads', () => {
+        it('is available only signed in, switched on and holding a world', async () => {
+            const h = harness({ enabled: true, inWorld: false });
+            await h.settle();
+            expect(h.service.available(), 'no world').toBe(false);
+            h.worldState.set({ state: 'in' });
+            expect(h.service.available()).toBe(true);
+            await h.service.setEnabled(false);
+            expect(h.service.available(), 'switched off').toBe(false);
+            await h.service.setEnabled(true);
+            h.signedIn.set(false);
+            expect(h.service.available(), 'signed out').toBe(false);
+        });
+
+        it('says which conversations are gone: a clear, an unfriend, another account', async () => {
+            const h = harness({ enabled: true });
+            await h.settle();
+            const gone: unknown[] = [];
+            h.service.cleared.subscribe(which => gone.push(which));
+            h.session.onWorldDm?.('42', QUICK);
+            h.session.onWorldDm?.('43', QUICK);
+            h.service.clearConversation(43);
+            h.list.set([friend(43)]);
+            await h.settle();
+            h.service.clearAll();
+            h.user.set({ id: 8, email: 'other@example.test' });
+            await h.settle();
+            expect(gone).toEqual([[43], [42], 'all', 'all']);
         });
     });
 
@@ -405,6 +437,18 @@ describe('FriendMessagesService (doc 84 §4)', () => {
             h.session.onWorldDm?.('42', QUICK);
             expect(h.service.conversation(42)).toEqual([]);
         });
+    });
+
+    it('with Team Talk off, a friend’s free text is neither kept nor announced, and Quick Chat still is', async () => {
+        const h = harness({ enabled: true });
+        await h.settle();
+        h.service.acceptsFreeText = () => false;
+        const heard: unknown[] = [];
+        h.service.received.subscribe(message => heard.push(message));
+        h.session.onWorldDm?.('42', TEXT);
+        h.session.onWorldDm?.('42', QUICK);
+        expect(h.service.conversation(42).map(line => line.k)).toEqual(['q']);
+        expect(heard).toHaveLength(1);
     });
 
     describe('the local history', () => {

@@ -26,6 +26,7 @@ import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAlou
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/auth-contract';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -565,6 +566,39 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </span>
                             </label>
                             <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                        }
+
+                        <!-- Friends chat (doc 84 §4.2, §4.4): the opt-in, off by default,
+                             for a signed-in player whatever else chat is set to, since it
+                             also decides who sees them online. The warning and Clear stay
+                             with it either way: turning it off keeps the history. -->
+                        @if (auth.isSignedIn()) {
+                            <label libGameChoice class="toggle-row">
+                                <input
+                                    id="friend-messages-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    aria-describedby="friend-messages-hint friend-messages-warning"
+                                    [checked]="friendMessages.enabled()"
+                                    (change)="onFriendMessagesToggle($event)" />
+                                <span class="toggle-label">{{ t('story.chat.friends.label') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{ friendMessages.enabled() ? t('story.chat.on') : t('story.chat.off') }}
+                                </span>
+                            </label>
+                            <p id="friend-messages-hint" class="chat-hint">{{ t('story.chat.friends.hint') }}</p>
+                            <p id="friend-messages-warning" class="chat-hint">{{ t('story.chat.friends.historyNotice') }}</p>
+                            <div class="scale-actions">
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    class="friend-messages-clear"
+                                    aria-describedby="friend-messages-warning"
+                                    (click)="onClearFriendMessages()">
+                                    {{ t('story.chat.friends.clear') }}
+                                </button>
+                            </div>
+                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ friendMessagesCleared() ? t('story.chat.friends.cleared') : '' }}</p>
                         }
                         }
                         @case ('controls') {
@@ -1151,6 +1185,9 @@ export class SettingsDialogComponent {
         return this.fullscreen.installedStandalone ? null : 'unsupported';
     });
     protected readonly chat = inject(ChatService);
+    protected readonly friendMessages = inject(FriendMessagesService);
+    /** Set by Clear message history; the status line under it says so. */
+    protected readonly friendMessagesCleared = signal(false);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
@@ -1495,6 +1532,27 @@ export class SettingsDialogComponent {
     protected onTeamTalkToggle(event: Event): void {
         void this.chat.setTeamTalkOn((event.target as HTMLInputElement).checked);
         this.blip();
+    }
+
+    protected onFriendMessagesToggle(event: Event): void {
+        void this.friendMessages.setEnabled((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected async onClearFriendMessages(): Promise<void> {
+        this.friendMessagesCleared.set(false);
+        const accountVersion = this.auth.accountVersion;
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('story.chat.friends.clearTitle'),
+            body: this.t('story.chat.friends.clearBody'),
+            confirmLabel: this.t('story.chat.friends.clearConfirm'),
+            cancelLabel: this.t('story.chat.friends.clearCancel'),
+            defaultTo: 'cancel',
+        });
+        // The answer was about the account that was asked.
+        if (!confirmed || accountVersion !== this.auth.accountVersion) return;
+        this.friendMessages.clearAll();
+        this.friendMessagesCleared.set(true);
     }
 
     protected pct(value: number): number {
