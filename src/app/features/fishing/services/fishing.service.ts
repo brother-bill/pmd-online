@@ -41,6 +41,7 @@ import {
     isFishingGrantId,
 } from '../../../shared/lib/fishing-records/fishing-records';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 import { rankForRp } from '../../dungeon/lib/progression';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { ProgressService } from '../../../core/services/progress/progress.service';
@@ -506,7 +507,7 @@ export class FishingService {
 
     /**
      * Roll → card. Junk gets a SHORT label (the log already carries
-     * Whiscash's sentence about it), a berry gets its registry name and
+     * Whiscash's sentence about it), a berry gets its item name and
      * texture, and everything else falls back to a drawn glyph keyed on
      * `junkKind` so a card is never blank.
      */
@@ -523,25 +524,24 @@ export class FishingService {
         }
         const { junk, berryItemId } = caught;
         if (junk.kind === 'berry') {
-            const def = getItemDef(berryItemId ?? 'oran_berry');
+            const itemId = berryItemId ?? 'oran_berry';
             return {
                 kind: 'junk',
                 junkKind: 'berry',
-                label: def?.name ?? (berryItemId ?? 'oran_berry'),
-                itemTexture: def?.texture,
+                label: this.itemName(itemId),
+                itemTexture: getItemDef(itemId)?.texture,
             };
         }
         if (junk.kind === 'material') {
             const itemId = berryItemId ?? junk.itemIds?.[0] ?? 'wood';
-            const def = getItemDef(itemId);
             return {
                 kind: 'junk',
                 junkKind: 'material',
                 label: this.t('story.fishing.ui.catch.material', {
-                    item: def?.name ?? itemId,
+                    item: this.itemName(itemId),
                     n: String(junk.qty ?? 1),
                 }),
-                itemTexture: def?.texture,
+                itemTexture: getItemDef(itemId)?.texture,
             };
         }
         // Furniture names itself: the card says "Driftwood Table", not
@@ -551,7 +551,7 @@ export class FishingService {
             return {
                 kind: 'junk',
                 junkKind: 'furniture',
-                label: this.furnitureName(junk.furnitureId),
+                label: this.itemName(junk.furnitureId),
             };
         }
         const labelKey =
@@ -736,7 +736,7 @@ export class FishingService {
                 const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
-                const item = getItemDef(itemId)?.name ?? itemId;
+                const item = this.itemName(itemId);
                 this.pushMessage(
                     this.t(
                         landedIn === 'bag'
@@ -757,7 +757,7 @@ export class FishingService {
                 const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, qty, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
-                const item = getItemDef(itemId)?.name ?? itemId;
+                const item = this.itemName(itemId);
                 this.pushMessage(
                     landedIn === 'bag'
                         ? this.t(junk.nameKey, { item, n: String(qty) })
@@ -796,7 +796,7 @@ export class FishingService {
                 // owed, so there is nowhere to name.
                 if (placed === null) return null;
                 const landedIn = await this.destinationOf(placed, fishingPrizeGrantId(junk.id));
-                const item = this.furnitureName(junk.furnitureId);
+                const item = this.itemName(junk.furnitureId ?? '');
                 this.pushMessage(
                     this.t(
                         landedIn === 'bag'
@@ -971,15 +971,9 @@ export class FishingService {
         });
     }
 
-    /** Any pond item's display name: a furniture piece's keyed name, else the registry's. */
+    /** Any pond item's name in the player's language, furniture included. */
     private itemName(itemId: string): string {
-        return getFurnitureDef(itemId) ? this.furnitureName(itemId) : (getItemDef(itemId)?.name ?? itemId);
-    }
-
-    /** A piece's keyed display name, for the log line and the catch card. */
-    private furnitureName(furnitureId: string | undefined): string {
-        const def = furnitureId ? getFurnitureDef(furnitureId) : undefined;
-        return def ? this.t(def.nameKey) : (furnitureId ?? '');
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     // ─── Helpers ───
@@ -988,7 +982,7 @@ export class FishingService {
         this._messages.set([...this._messages(), text].slice(-8));
     }
 
-    private t(key: string, params?: Record<string, string>): string {
+    private t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

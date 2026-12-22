@@ -6,7 +6,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { CHESS } from '../../../../../shared/lib/minigames/chess/chess';
 import type { ChessMove, ChessState } from '../../../../../shared/lib/minigames/chess/chess';
 import { fromFen, initialPosition, squareFromName } from '../../../../../shared/lib/minigames/chess/chess-rules';
+import { GUMMI_DROP } from '../../../../../shared/lib/minigames/gummi-drop';
 import type { MinigameView } from '../../../../../shared/lib/minigames/minigame-def';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { BoardGridComponent, artKey, boardRows } from './board-grid.component';
 
 /** Echoes the key back, so assertions read the KEY and never English prose. */
@@ -80,6 +82,18 @@ describe('BoardGridComponent (doc 26 §5)', () => {
         expect(cells()[0].getAttribute('aria-label')).toContain('story.yard.chess.cell.rascal-rook');
         // e4 is empty.
         expect(cells()[36].getAttribute('aria-label')).toContain('story.yard.chess.cell.empty');
+    });
+
+    it('names a Gummi Drop cell\'s gummi in Spanish, and leaves the view\'s English name alone', () => {
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+        const { fixture, host, cells } = render();
+        const state = GUMMI_DROP.apply({ ...GUMMI_DROP.init(0, 2), gummis: ['grass_gummi', 'fire_gummi'] }, 0, { col: 0 });
+        const view = GUMMI_DROP.view(state, { seat: null });
+        host.view.set(view);
+        fixture.detectChanges();
+        const square = view.cells.findIndex(cell => cell.owner === 0);
+        expect(cells()[square].getAttribute('aria-label')).toMatch(/^Canal 1, fila 1, Gominola Planta del asiento 1\b/);
+        expect(view.cells[square].labelParams?.['gummi']).toBe('Grass Gummi');
     });
 
     it('says "legal move" in words as well as drawing the hint dot', () => {

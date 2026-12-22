@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { RestaurantPayout } from '../../lib/economy/restaurant-records';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
+import { esInstant } from '../../../../../testing/es-pack';
 import { RestaurantResultsComponent } from './restaurant-results.component';
 import type { RestaurantResultsData, RestaurantResultsRun } from './restaurant-results.model';
 
@@ -30,7 +31,7 @@ describe('RestaurantResultsComponent pay lines', () => {
         newBest: false,
     };
 
-    function payLines(payout: RestaurantPayout, status: RestaurantResultsRun['status']): string[] {
+    function render(payout: RestaurantPayout, status: RestaurantResultsRun['status'], instant: typeof esInstant = key => key): HTMLElement {
         const data: RestaurantResultsData = {
             mode: 'run',
             host: true,
@@ -52,7 +53,7 @@ describe('RestaurantResultsComponent pay lines', () => {
         TestBed.configureTestingModule({
             imports: [RestaurantResultsComponent],
             providers: [
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant } },
                 { provide: RestaurantRecordsService, useValue: { cafeName: signal<string | null>(null) } },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: data },
@@ -60,7 +61,11 @@ describe('RestaurantResultsComponent pay lines', () => {
         });
         const fixture = TestBed.createComponent(RestaurantResultsComponent);
         fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function payLines(payout: RestaurantPayout, status: RestaurantResultsRun['status']): string[] {
+        const host = render(payout, status);
         return [...host.querySelectorAll('.pay p')].map(p => p.textContent?.trim() ?? '');
     }
 
@@ -78,5 +83,16 @@ describe('RestaurantResultsComponent pay lines', () => {
             'lost',
         );
         expect(lines).toEqual(['story.restaurant.results.lastShare', 'story.restaurant.results.runPaid']);
+    });
+
+    it('names the star reward in Spanish, with its picture on that line only', () => {
+        const host = render({ ...PAYOUT, starItem: 'sitrus_berry' }, 'on', esInstant);
+        const withIcon = [...host.querySelectorAll('.pay p')].filter(p => p.querySelector('app-item-icon'));
+        expect(withIcon.map(p => p.textContent?.trim())).toEqual([
+            `¡Tres estrellas! Spinda te da ${esInstant('item_names.id.sitrus_berry')}.`,
+        ]);
+        expect(esInstant('item_names.id.sitrus_berry')).not.toMatch(/Sitrus|item_names/);
+        // Decoration: the line already says the name.
+        expect(withIcon[0].querySelector('img')?.getAttribute('alt')).toBe('');
     });
 });

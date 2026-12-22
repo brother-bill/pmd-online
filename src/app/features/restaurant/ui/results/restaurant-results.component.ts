@@ -5,9 +5,16 @@ import { RestaurantRecordsService } from '../../services/restaurant-records.serv
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { levelUnlocks } from '../../lib/economy/restaurant-records';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { RestaurantResultsChoice, RestaurantResultsData } from './restaurant-results.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+
+/** One line of the pay list, with the item it hands over when it is about one. */
+interface PayLine {
+    readonly text: string;
+    readonly itemId?: string;
+}
 
 /**
  * The café's results (doc 45 §1.4; a DAY result in a run, §13.2) — a CDK
@@ -30,7 +37,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-restaurant-results',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -69,7 +76,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
                 <div class="pay" role="status">
                     @for (line of payLines(); track $index) {
-                        <p>{{ line }}</p>
+                        <p>
+                            @if (line.itemId; as itemId) {
+                                <app-item-icon class="item-icon" [itemId]="itemId" />
+                            }
+                            {{ line.text }}
+                        </p>
                     }
                 </div>
 
@@ -166,6 +178,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 color: var(--pmd-gold, #f8d030);
                 font-size: 15px;
             }
+            /* Decoration beside the item's name, on the text's own line. */
+            .item-icon {
+                display: inline-flex;
+                width: 18px;
+                height: 18px;
+                margin-right: 4px;
+                vertical-align: middle;
+            }
             .tomorrow {
                 font-style: italic;
             }
@@ -201,53 +221,51 @@ export class RestaurantResultsComponent {
     protected readonly starGlyphs = computed(() => '★'.repeat(this.s.stars) + '☆'.repeat(3 - this.s.stars));
 
     /** Pay, in the order it matters: what reached the wallet, then why it is that number. */
-    protected readonly payLines = computed(() => {
+    protected readonly payLines = computed<PayLine[]>(() => {
         const pay = this.data.payout;
-        const lines: string[] = [];
+        const lines: PayLine[] = [];
+        const say = (key: string, params?: Record<string, string | number>) => lines.push({ text: this.t(key, params) });
         if (!pay.fresh) {
-            lines.push(this.t('story.restaurant.results.alreadyPaid'));
+            say('story.restaurant.results.alreadyPaid');
         } else if (pay.run) {
-            lines.push(this.t('story.restaurant.results.lastShare', { share: pay.share }));
+            say('story.restaurant.results.lastShare', { share: pay.share });
         } else if (pay.bank !== null) {
-            lines.push(this.t('story.restaurant.results.banked', { share: pay.share }));
+            say('story.restaurant.results.banked', { share: pay.share });
         } else {
-            lines.push(this.t('story.restaurant.results.paid', { money: pay.share }));
+            say('story.restaurant.results.paid', { money: pay.share });
         }
-        if (pay.capped > 0) lines.push(this.t('story.restaurant.results.capped', { capped: pay.capped }));
+        if (pay.capped > 0) say('story.restaurant.results.capped', { capped: pay.capped });
         if (this.s.chefs > 1 && pay.fresh) {
-            lines.push(this.t('story.restaurant.results.split', { chefs: this.s.chefs }));
+            say('story.restaurant.results.split', { chefs: this.s.chefs });
         }
         if (pay.bank !== null) {
-            lines.push(this.t('story.restaurant.results.bank', { bank: pay.bank }));
+            say('story.restaurant.results.bank', { bank: pay.bank });
             // The run goes on: say what pays the bank, or a player who keeps
             // saving and leaving waits for Poké that never comes (#bugs 2026-12-18).
-            lines.push(this.t('story.restaurant.results.whenPaid'));
+            say('story.restaurant.results.whenPaid');
         }
         if (pay.run) {
-            lines.push(
-                this.t('story.restaurant.results.runPaid', {
-                    money: pay.run.pay,
-                    banked: pay.run.banked,
-                    mult: pay.run.mult.toFixed(2),
-                }),
-            );
+            say('story.restaurant.results.runPaid', {
+                money: pay.run.pay,
+                banked: pay.run.banked,
+                mult: pay.run.mult.toFixed(2),
+            });
         }
-        if (pay.stale > 0) lines.push(this.t('story.restaurant.results.stale', { money: pay.stale }));
+        if (pay.stale > 0) say('story.restaurant.results.stale', { money: pay.stale });
         if (pay.starItem) {
-            lines.push(
-                this.t('story.restaurant.results.starItem', { item: getItemDef(pay.starItem)?.name ?? pay.starItem }),
-            );
+            const item = itemNameText(pay.starItem, (key, params) => this.t(key, params));
+            lines.push({ text: this.t('story.restaurant.results.starItem', { item }), itemId: pay.starItem });
         }
         if (pay.levelAfter > pay.levelBefore) {
-            lines.push(this.t('story.restaurant.results.levelUp', { level: pay.levelAfter }));
+            say('story.restaurant.results.levelUp', { level: pay.levelAfter });
             const opened: string[] = [];
             for (let level = pay.levelBefore + 1; level <= pay.levelAfter; level++) opened.push(...levelUnlocks(level));
             if (opened.length > 0) {
-                lines.push(this.t('story.restaurant.results.unlocked', { list: opened.map(key => this.t(key)).join(', ') }));
+                say('story.restaurant.results.unlocked', { list: opened.map(key => this.t(key)).join(', ') });
             }
         }
-        if (pay.newBest && pay.fresh) lines.push(this.t('story.restaurant.results.newBest'));
-        if (pay.run?.newBestRun) lines.push(this.t('story.restaurant.results.newBestRun'));
+        if (pay.newBest && pay.fresh) say('story.restaurant.results.newBest');
+        if (pay.run?.newBestRun) say('story.restaurant.results.newBestRun');
         return lines;
     });
 
