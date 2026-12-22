@@ -5267,6 +5267,14 @@ export const BALANCE = {
          * about one every two days.
          */
         boardDustChance: 0.5,
+        /**
+         * The chance that a Treasure Box holds an item for the team
+         * (`shared/lib/items/treasure-box.ts`): one that helps a species in
+         * the party when Xatu opens it. The rest of the time it is any of
+         * the box's 220 items. The source gives no rate, so this is a
+         * starting value to tune.
+         */
+        treasureBoxTeamShare: 0.5,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

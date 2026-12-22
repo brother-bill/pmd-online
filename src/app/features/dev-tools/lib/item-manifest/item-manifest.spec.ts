@@ -5,6 +5,8 @@ import { ACCESSORIES } from '../../../../shared/config/accessories.config';
 import { RELEASES } from '../../../../shared/config/catalog/releases';
 import type { ReleaseRow } from '../../../../shared/config/catalog/releases';
 import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
+import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
@@ -51,11 +53,18 @@ describe('the item manifest', () => {
     });
 
     it('lists an exclusive item only once something hands it out (doc 88 §8 EX-1a)', () => {
-        // Chambers, jobs, appraisal and the Swap Shop (EX-2 to EX-5) give the
-        // rest; today the only source is a hatch, for these five egg items.
+        // `grant-tables.ts` knows two ways so far: a hatch, for five egg items,
+        // and a Treasure Box, for the 220 items the source table says are in one (EX-4a).
         const listed = manifest.filter(entry => entry.kind === 'item' && entry.group === 'exclusive');
-        expect(listed.map(entry => entry.id).sort()).toEqual(['blue_jewel', 'guard_sand', 'red_jewel', 'thundershard', 'yellow_jewel']);
-        for (const entry of listed) expect(entry.sources.map(source => source.kind), entry.id).toEqual(['derived']);
+        const hatched = ['blue_jewel', 'guard_sand', 'red_jewel', 'thundershard', 'yellow_jewel'];
+        const boxed = EXCLUSIVE_ITEMS_TABLE.filter(row => row.sources.some(source => source.kind === 'treasure-box')).map(row =>
+            exclusiveItemId(row.name),
+        );
+        expect(boxed).toHaveLength(220);
+        expect(listed.map(entry => entry.id).sort()).toEqual([...hatched, ...boxed].sort());
+        for (const entry of listed) {
+            expect(entry.sources.map(source => source.kind), entry.id).toEqual([hatched.includes(entry.id) ? 'derived' : 'loot']);
+        }
         const rows = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive');
         expect(rows.length).toBeGreaterThan(listed.length);
     });
@@ -143,6 +152,11 @@ describe('the item manifest', () => {
 
 describe('the item manifest, entry by entry', () => {
     const sourcesOf = (key: string): string[] => (byKey.get(key) as ManifestEntry).sources.map(source => `${source.kind}: ${source.via}`);
+
+    it('sends the Treasure Box to defeated foes and its items to the box (doc 88 §5)', () => {
+        expect(sourcesOf('item:treasure_box')).toEqual(['loot: dropped by a defeated foe']);
+        expect(sourcesOf('item:bulba_claw')).toEqual(['loot: Treasure Box, opened by Xatu (dropped by a defeated foe)']);
+    });
 
     it('finds the nine once-unobtainable prize rows (doc 43 §1.3) on their prize tables', () => {
         expect(sourcesOf('furniture:chess_table')).toContain('prize: Play Yard prize wall, 30 tickets');

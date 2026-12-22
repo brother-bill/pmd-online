@@ -24,7 +24,9 @@ import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
 import { EVOLUTION_BANDS, type EvolutionBand } from '../../shared/config/evolution-band.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { TREASURE_BOX } from '../../shared/config/treasure-box.config';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
+import { TREASURE_BOX_PRIZES } from '../../shared/lib/items/treasure-box';
 import { evolutionItemsInBand } from '../../shared/lib/items/evolution-bands';
 import { isTradeable } from '../../shared/lib/items/item-trade';
 import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/items/treasure-rates';
@@ -358,6 +360,17 @@ export const CHAMBER_BOX_TABLE: WikiTable = {
     rowArt: DEPOSIT_BOXES.map(box => [item(box.id)]),
 };
 
+/**
+ * The Treasure Box (doc 88 §5): it has no tier and no chamber odds, so it is
+ * in none of the tables above, and both pages that explain boxes say this.
+ */
+export const TREASURE_BOX_TEXT =
+    `A ${TREASURE_BOX.name} has no tier. It holds one of ${TREASURE_BOX_PRIZES.length} exclusive items, each of which helps one family of Pokémon just by being in your bag. ${percent(BALANCE.exclusiveItems.treasureBoxTeamShare)} of the time Xatu finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`;
+
+/** How boxes here differ from Explorers of Sky's. */
+export const BOX_DIFFERENCE =
+    `Only the ${TREASURE_BOX.name} holds exclusive items, as the boxes in Explorers of Sky do. A deposit box holds items you cannot find on a floor.`;
+
 /** The boxes a floor can hold (`onFloors`), and the tier-2 ones among them. */
 const FLOOR_BOXES = DEPOSIT_BOXES.filter(box => loot.boxPerItemTile[box.id] !== undefined);
 const FLOOR_TIER2 = FLOOR_BOXES.filter(box => box.tier === 2);
@@ -569,6 +582,8 @@ export const TREASURE_SECTION: WikiSection = {
     sources: [
         'src/app/shared/config/deposit-box.config.ts',
         'src/app/shared/lib/items/deposit-box.ts',
+        'src/app/shared/config/treasure-box.config.ts',
+        'src/app/shared/lib/items/treasure-box.ts',
         'src/app/shared/lib/dungeon-detour/dungeon-detour.ts',
         'src/app/shared/lib/items/treasure-rates.ts',
         'src/app/features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component.ts',
@@ -591,6 +606,7 @@ export const TREASURE_SECTION: WikiSection = {
         { title: 'Deposit boxes', paragraphs: [
             'You cannot open a box yourself. Carry it out of the dungeon, and Xatu in the square opens it for free. He will not open one while your bag is full.',
             'Inside is one item, drawn evenly from what that box can hold.',
+            TREASURE_BOX_TEXT,
         ], table: BOX_TABLE,
         more: { bullets: [
             `A tier-1 box holds one of: ${listAnd(TIER1_PRIZES)}.`,
@@ -599,6 +615,6 @@ export const TREASURE_SECTION: WikiSection = {
             `A tier-3 box holds any of the ${MEGA_STONE_COUNT} Mega stones.`,
             `On a floor, about ${chanceText(loot.anyBoxPerItemTile)} items is a box: ${withArticle(listOr(FLOOR_BOXES.map(box => box.name)))}. The others are never found lying there.`,
         ] },
-        difference: 'Boxes here hold items you cannot find on a floor, not species-only items.' },
+        difference: BOX_DIFFERENCE },
     ],
 };

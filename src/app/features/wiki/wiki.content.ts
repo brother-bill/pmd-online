@@ -78,7 +78,8 @@ import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-s
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
-    EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
+    BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
+    TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
@@ -1065,7 +1066,7 @@ export const HELD_TABLE = itemTable('Held items',
     i => i.category === 'held' && !i.megaStone && !i.evolutionItem);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
-export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
+export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
@@ -1477,7 +1478,7 @@ const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
     material: 'crafting materials',
     tool: 'tools',
     key: 'Keys and Link Boxes',
-    box: 'deposit boxes',
+    box: 'deposit boxes and Treasure Boxes',
     egg: 'Eggs',
     exclusive: 'exclusive items',
 };
@@ -2916,12 +2917,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section(FLOOR_LOOT_SECTION_ID, 'Loot on dungeon floors: which dungeons lay each lookalike'),
                 { label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' },
             ] },
-            { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
+            { title: 'Keys, boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
-                'Carry a deposit box out of the dungeon and Xatu in the square opens it for free. Inside is one item from the box’s tier, from a Max Reviver Seed up to a Mega stone. He will not open it if your bag is full.',
+                'Carry a box out of the dungeon and Xatu in the square opens it for free. He will not open it if your bag is full. A deposit box holds one item from its tier, from a Max Reviver Seed up to a Mega stone.',
+                TREASURE_BOX_TEXT,
             ], table: KEY_BOX_TABLE,
-            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.',
+            difference: BOX_DIFFERENCE,
             links: [section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds')] },
             { title: 'Crafting materials and tools', paragraphs: [
                 'A material is crafting stock: wood, string, ore and the like. A tool is kept and never used up. The Watering Can is the tool for watering flowers.',

@@ -11,7 +11,7 @@ import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY, VAULT_KEY_ITEM_IDS } from '../../config/item-registry';
 import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
-import { clamp01 } from '../util/clamp';
+import { clamp, clamp01 } from '../util/clamp';
 import { hash32, unitHash } from '../util/rng';
 import { evolutionItemsInBand } from './evolution-bands';
 
@@ -30,8 +30,7 @@ import { evolutionItemsInBand } from './evolution-bands';
  *    carried out of a dungeon to have Xatu hand you a Luminous Orb is a box
  *    that was worth less than the tile it was sitting on. What is left is
  *    the part of that list you can only buy or earn — Max Reviver Seed, the
- *    ribbons, the bow, the band — which is the honest reading of
- *    "exclusive item" this game can offer (see the config header).
+ *    ribbons, the bow, the band.
  *
  * Tier 2 here is every evolution item: the union of the three tier-2 boxes'
  * pools. A tier-2 box draws from its own band's share of it
@@ -98,6 +97,21 @@ function cachedPrizes(boxId: string): readonly string[] {
 }
 
 /**
+ * A caller's roll held inside [0,1). A non-finite one reads as 0, so it opens
+ * the first prize rather than indexing with NaN and minting `undefined` into
+ * somebody's bag. `Math.random()` cannot produce one; a caller that scales
+ * its own number can.
+ */
+export function unitRoll(roll: number): number {
+    return Number.isFinite(roll) ? clamp(roll, 0, 0.999999) : 0;
+}
+
+/** The prize a roll lands on, each as likely as the next; null from an empty pool. */
+export function prizeAt<T>(prizes: readonly T[], roll: number): T | null {
+    return prizes.length === 0 ? null : prizes[Math.floor(unitRoll(roll) * prizes.length)];
+}
+
+/**
  * Open a box: which item comes out, drawn uniformly from that box's own
  * pool (`depositBoxPrizesFor`).
  *
@@ -112,14 +126,7 @@ function cachedPrizes(boxId: string): readonly string[] {
  */
 export function openDepositBox(itemId: string, roll: number): string | null {
     if (!depositBox(itemId)) return null;
-    const prizes = cachedPrizes(itemId);
-    if (prizes.length === 0) return null;
-    // A non-finite roll opens the first prize rather than indexing with NaN
-    // and minting `undefined` into somebody's bag. `Math.random()` cannot
-    // produce one; a caller that scales its own number can.
-    const safe = Number.isFinite(roll) ? roll : 0;
-    const clamped = Math.min(0.999999, Math.max(0, safe));
-    return prizes[Math.floor(clamped * prizes.length)];
+    return prizeAt(cachedPrizes(itemId), roll);
 }
 
 /**

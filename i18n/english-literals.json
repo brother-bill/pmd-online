@@ -115,7 +115,7 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
-            "count": 21,
+            "count": 22,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
@@ -635,7 +635,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 152,
+            "count": 153,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
@@ -753,6 +753,10 @@
         "src/app/shared/config/trap-table.ts": {
             "count": 2,
             "reason": "internal 1: enum value used as an id; data-known 1: trap name: CLAUDE.md content rules keep trap names English as registry params"
+        },
+        "src/app/shared/config/treasure-box.config.ts": {
+            "count": 1,
+            "reason": "data-known 1: item name (the Treasure Box is an item): #5348"
         },
         "src/app/shared/config/zones/zone-contract.ts": {
             "count": 14,

@@ -4,6 +4,7 @@ import { DEPOSIT_BOXES } from '../../shared/config/deposit-box.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../shared/config/item-registry';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
 import { isTradeable } from '../../shared/lib/items/item-trade';
+import { TREASURE_BOX_PRIZES } from '../../shared/lib/items/treasure-box';
 import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/items/treasure-rates';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { LUMINOUS_RIBBON_ID, evolutionOptionsFor, evolutionTargets } from '../dungeon/lib/progression/evolution';
@@ -15,7 +16,7 @@ import {
     BOX_GALLERY, BOX_TABLE, CHAMBER_BOX_TABLE, EEVEE_CHART, EVOLUTION_CHAMBER_TABLE, EVOLUTION_ITEM_TABLE,
     TRADE_FRIENDSHIP_EVOLUTIONS, TRADE_FRIENDSHIP_EXAMPLES, TRADE_FRIENDSHIP_TABLE,
     EVOLUTION_KIND_EXAMPLES, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, EVOLUTION_STALL_TABLE, KEY_IMPORT_ODDS,
-    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_SECTION,
+    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
 } from './wiki-treasure.content';
 
@@ -236,6 +237,23 @@ describe('wiki: Keys, sealed chambers and deposit boxes', () => {
         expect(BOX_TABLE.rows.map(row => row[0])).toEqual(DEPOSIT_BOXES.map(box => box.name));
         // Only the boxes marked `onFloors` (tier 1 and the Pretty Box) are floor loot.
         DEPOSIT_BOXES.forEach((box, i) => expect(cell(BOX_TABLE, i, 2).includes('dungeon floors'), box.id).toBe(box.onFloors));
+    });
+});
+
+describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
+    it('says what is inside from the pool and the tuned share, on both pages that explain boxes', () => {
+        expect(TREASURE_BOX_TEXT).toContain(`one of ${TREASURE_BOX_PRIZES.length} exclusive items`);
+        expect(TREASURE_BOX_TEXT).toContain(`${Math.round(BALANCE.exclusiveItems.treasureBoxTeamShare * 1000) / 10}% of the time`);
+        expect(topicText(topic('Deposit boxes'))).toContain(TREASURE_BOX_TEXT);
+        const items = WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!;
+        expect(topicText(items)).toContain(TREASURE_BOX_TEXT);
+        expect(items.table!.rows.map(row => row[0])).toContain('Treasure Box');
+    });
+
+    it('is in none of the deposit boxes’ tables, which are tiers and chamber odds', () => {
+        for (const table of [BOX_TABLE, CHAMBER_BOX_TABLE]) {
+            expect(table.rows.some(row => row[0].startsWith('Treasure Box')), table.caption).toBe(false);
+        }
     });
 });
 

@@ -438,11 +438,11 @@ export function buildItemManifest(
 
 /**
  * Explorers of Sky's exclusive items (doc 88 §8 EX-1a) have registry rows
- * before anything hands them out: chambers, jobs, appraisal and the Swap
- * Shop are EX-2 to EX-5. Until a source gives one, it stays out of the
- * manifest, as it stays out of the wiki and the site, rather than reading
- * as a row somebody forgot. One a source does give (an egg item handed over
- * at a hatch) is in, like any other item.
+ * before anything hands them out. Until a source in `grant-tables.ts` gives
+ * one, it stays out of the manifest, as it stays out of the wiki and the
+ * site, rather than reading as a row somebody forgot. One a source does give
+ * (an egg item handed over at a hatch, a Treasure Box's 1★ item) is in, like
+ * any other item.
  */
 function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
     return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);

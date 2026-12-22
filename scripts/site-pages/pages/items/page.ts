@@ -123,10 +123,10 @@ export const CATEGORY_PAGES: Readonly<Record<PageCategory, CategoryCopy>> = {
         lede: 'A Key opens a sealed staircase, and a Link Box links two of a team member’s moves together.',
     },
     box: {
-        h1: 'Deposit boxes',
-        title: 'Deposit boxes | PMD Online wiki',
-        description: 'Every deposit box in PMD Online, the free Pokémon Mystery Dungeon fan game, found in dungeons and opened back in town.',
-        lede: 'A deposit box is carried out of a dungeon and opened by Xatu at the guild. It is never used from the bag.',
+        h1: 'Deposit boxes and the Treasure Box',
+        title: 'Deposit boxes and the Treasure Box | PMD Online wiki',
+        description: 'Every box in PMD Online, the free Pokémon Mystery Dungeon fan game: the deposit boxes and the Treasure Box, opened back in town.',
+        lede: 'A box is carried out of a dungeon and opened by Xatu in the square. It is never used from the bag.',
     },
     material: {
         h1: 'Crafting materials',

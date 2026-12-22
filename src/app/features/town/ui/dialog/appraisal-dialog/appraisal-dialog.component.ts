@@ -4,14 +4,16 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { DEPOSIT_BOX_IDS } from '../../../../../shared/config/deposit-box.config';
+import { isDepositBox } from '../../../../../shared/config/deposit-box.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { isTreasureBox } from '../../../../../shared/config/treasure-box.config';
 import { openDepositBox } from '../../../../../shared/lib/items/deposit-box';
+import { openTreasureBox } from '../../../../../shared/lib/items/treasure-box';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit boxes
- * a team carries out of a dungeon.
+ * and Treasure Boxes (doc 88 §5) a team carries out of a dungeon.
  *
  * The whole feature on this side is: list the boxes in the bag, take one,
  * put back what was inside. Both writes go through `SaveService` — the box
@@ -117,7 +119,7 @@ export class AppraisalDialogComponent {
         const bag = await this.save.getBag();
         this.boxes.set(
             bag
-                .filter(row => DEPOSIT_BOX_IDS.includes(row.itemId))
+                .filter(row => isDepositBox(row.itemId) || isTreasureBox(row.itemId))
                 // Stuck copies cannot be handed over (doc 30 §1.4), so the
                 // row counts only what the player can actually give him.
                 .map(row => ({
@@ -133,7 +135,7 @@ export class AppraisalDialogComponent {
         if (this.busy()) return;
         this.busy.set(true);
         try {
-            const prize = openDepositBox(row.itemId, Math.random());
+            const prize = await this.draw(row.itemId);
             if (!prize) return;
             // Room first: a full bag must refuse the appraisal, not swallow
             // the box and hand back nothing.
@@ -153,6 +155,16 @@ export class AppraisalDialogComponent {
         } finally {
             this.busy.set(false);
         }
+    }
+
+    /** What is inside one box. A Treasure Box leans toward the team as it stands now. */
+    private async draw(boxId: string): Promise<string | null> {
+        if (!isTreasureBox(boxId)) return openDepositBox(boxId, Math.random());
+        const team = await this.save.getParty();
+        return openTreasureBox(
+            team.map(member => member.species),
+            { team: Math.random(), item: Math.random() },
+        );
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

@@ -19,7 +19,9 @@ import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry
 import { EGG_ITEM_ID, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
+import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
 import { evolutionItemsInBand } from '../../../../shared/lib/items/evolution-bands';
+import { TREASURE_BOX_PRIZES } from '../../../../shared/lib/items/treasure-box';
 import { BOSS_DROP_POOLS, firstClearItem } from '../../../../shared/lib/rank/rank-engine';
 import { MEW_GIFT } from '../../../dungeon/scenes/mew-encounter';
 import { MILESTONES, QUEST_POOL } from '../../../restaurant/config/restaurant-quests.config';
@@ -259,6 +261,18 @@ function eggHatch(): GrantTableSource[] {
     );
 }
 
+/** The Treasure Box a defeated foe leaves (doc 88 §5), and what Xatu finds in one. */
+function treasureBox(): GrantTableSource[] {
+    return [
+        { key: itemKey(TREASURE_BOX.id), kind: 'loot', via: 'dropped by a defeated foe' },
+        ...TREASURE_BOX_PRIZES.map(({ itemId }) => ({
+            key: itemKey(itemId),
+            kind: 'loot' as const,
+            via: `${TREASURE_BOX.name}, opened by Xatu (dropped by a defeated foe)`,
+        })),
+    ];
+}
+
 /** Every grant table's sources, table by table. */
 export function grantTableSources(): GrantTableSource[] {
     return [
@@ -280,5 +294,6 @@ export function grantTableSources(): GrantTableSource[] {
         ...campPickups(),
         ...boardSurprises(),
         ...eggHatch(),
+        ...treasureBox(),
     ];
 }

@@ -310,7 +310,7 @@ Four of these need more than a hook:
 |---|---|---|
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
-| Treasure Box, appraised (foes drop them) | 220 species 1★ | Xatu appraises deposit boxes, but foes drop nothing today except a Collector's 4% box. A foe box drop is a new mechanic (it is also what `boxDropUp` needs) |
+| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). Foes drop nothing today except a Collector's 4% box. A foe box drop is a new mechanic (EX-4b; it is also what `boxDropUp` needs) |
 | Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
@@ -378,6 +378,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 724 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
+| `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
 | `shared/config/exclusive-item-art.config.ts` | each item's icon (§8 EX-7): `EXCLUSIVE_ITEM_ART`, EoS's sprite and palette per item, and `exclusiveItemTexture(eosName)`, the `ItemDef.texture` its registry row draws with. `exclusive-items/exclusive-item-art.spec.ts` holds every row with `exclusive` to it, so the bag, storage, the dungeon floor and the asset map's Items tab show the table's look |
@@ -415,7 +416,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
 | EX-2 | Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
 | EX-3 | The type families (72, Fairy included): chamber Silks where §5.1 puts them, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
-| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first | EX-2 |
+| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal (built, below), EX-4b the foes that drop it | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
@@ -913,6 +914,46 @@ the 33 on this date. The other 16 wait for their effect kinds (§11.4).
   "In the chamber", read from the same list. `EXCLUSIVE_ITEMS_NOT_BUILT`
   stays 186: it counts effects, and this wires none.
 
+### As built (EX-4a, 2026-12-22)
+
+EX-4a adds the Treasure Box and lets Xatu open it. The 220 species 1★ items
+with a `treasure-box` source come out of it. They were built already
+(`statBoost`, EX-1), so `EXCLUSIVE_ITEMS_NOT_BUILT` stays 186. No foe drops
+a box yet: that is EX-4b.
+
+- **One item, `treasure_box`**, category `box`, effect `deposit-box`, so its
+  use text and its refusal already name Xatu. It is on no floor, shelf or
+  stall. It is not one of `DEPOSIT_BOXES`: that list is what a sealed chamber
+  draws, what Collector drops, what `TREASURE_RATES` counts and what the
+  wiki's tier tables show. A bag row cannot remember where its box came
+  from, so a foe's box needs its own id.
+- **The sprite** is the Shiny Box's, `Box_Yellow.None`. The CDN has eight
+  `Box_*` sprites and the deposit boxes use all of them. A Shiny Box never
+  lies on a floor, so there a yellow box is always a Treasure Box.
+- **The draw** (`openTreasureBox`). The pool is every row of
+  `EXCLUSIVE_ITEMS_TABLE` with a `treasure-box` source and a registry row,
+  read from the table. With the team share's chance the item is one that
+  helps a species in the party when the box is opened
+  (`exclusiveItemHelps`). Otherwise, or when no item helps anybody in the
+  party, it is any item of the pool. Both draws are uniform.
+- **The appraisal** is the deposit boxes' own dialog, free, in the same
+  order: room in the bag first, then the box out, then the item in. A stuck
+  box is not listed.
+- **Between one player and their finds** (§9 Q5). The box has no row in
+  pmd-contracts' market table (`generate-market-items.ts` leaves it out by
+  id, so the table did not change), a rescue cannot carry it
+  (`staysWithItsFinder`), and a party trade refuses its category.
+- **The item manifest** lists the box (from defeated foes) and its 220
+  items (from the box).
+
+Starting values, the owner's to tune:
+
+| What | Value | Where |
+|---|---|---|
+| How often the item is one for the team | 50% | `BALANCE.exclusiveItems.treasureBoxTeamShare` |
+| Kecleon's price for one | 200 Poké | the registry row's `sellPrice` (a tier-1 deposit box's) |
+| Its reference buy price (nothing sells one) | 700 Poké | the registry row's `buyPrice` |
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1040,3 +1081,11 @@ sealed chambers (EX-3b, §5.1) and the Dusts on 5★ daily notices (EX-3c, §5).
 
 - #7091 **The Gems and Globes** are trades, so until the Swap Shop (EX-2)
   lands only the Dev tools grant gives a player one.
+
+### 11.6 The rest of EX-4
+
+The box and its appraisal are built (§8, EX-4a).
+
+- #7091 **EX-4b, the drop**: foes leave Treasure Boxes, at a rate of its
+  own, and `boxDropUp` raises it. Until then no player can find a box. The
+  wiki says what one holds, and where it is found is added with the drop.
