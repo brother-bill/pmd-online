@@ -277,6 +277,8 @@ third-party work, and the records below are the project's own.
 | Chartroom Study set: 2D sheets (`objects/Chart_*.None`, 2026-11-24) and 3D models (`models/chart_*.glb`) | 8 + 7 | Sheets: one PixelLab batch, `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat compass rug) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1 (`face_limit` 10000 for the one-cell pieces, 12000 for the map table and the map chest), each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/chart.json` (the briefs); `art-order/provenance/chart.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
 | Snug Burrow set: 2D sheets (`objects/Burrow_*.None`, 2026-11-24) and 3D models (`models/burrow_*.glb`) | 10 + 9 | Sheets: PixelLab `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat curtains) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1, each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/burrow.json` (the briefs); `art-order/provenance/burrow.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
 | Emberglow Parlor set: 2D sheets (`objects/Ember_*.None`, 2026-11-24) and 3D models (`models/ember_*.glb`) | 9 + 8 | Sheets: one PixelLab batch, `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat drapes) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1 (`face_limit` 12000 for the chimney breast and the piano bench, 10000 for the six one-cell pieces), each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/ember.json` (the briefs); `art-order/provenance/ember.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
+| World map: the moving sea (`feature/world-map/sea.png`) | 1 | PixelLab `animate_image_pixminimax`, seed 7474, 2026-12-22, from a crop of the map's own painting (`wide-painted.png`) as the first and last frame. Frames 2 to 8 are PixelLab's, cut to the open water and put back on the painting's six sea colors by script; frame 1 is the painting's own water. Look approved by the owner on 2026-12-22 | `docs/art/orders/2026-12-22-world-map-sea-strip.md` ("What was drawn": the job id); `docs/reference/world-map-art/motion/sea/` (raw frames, `pick.json`, scripts, check) |
+| World map: the "you are here" arrow (`feature/world-map/marker-party.png`) | 1 | PixelLab `create_image_pro`, 2026-12-22, job `5deec678`, candidate 8; the light rim and the second frame (the first, one pixel lower) are added by script. The owner's pick of three on 2026-12-22 | `docs/art/orders/2026-12-22-world-map-party-marker.md` ("The record"); `docs/reference/world-map-art/motion/marker-party/` (raw output, scripts, check) |
 
 Shipped by the operator with **no tool recorded either way**, and so not in
 the notices' generated-art table: the 31 front-on redraws
@@ -284,9 +286,13 @@ the notices' generated-art table: the 31 front-on redraws
 (commit 3707d3fb) and `Crop_Reviver.None` (commit 58db9212). Name the tool
 here and in the notices if it turns out to be a generator.
 
-Not generated: the world-map art (`docs/reference/world-map-art/PROMPTS.md`
-says so, and it is staged, not published), the favicon (a sprite crop) and the
-title film (rendered from game assets by `scripts/title-film`).
+Not generated: the rest of the world-map art, the favicon (a sprite crop) and
+the title film (rendered from game assets by `scripts/title-film`). The
+world map's painting, node frames and emblems are drawn by the project's own
+scripts (`docs/reference/world-map-art/PROMPTS.md`). Its drifting clouds
+(`feature/world-map/sky.png`) are the painting's own clouds, cut out by a
+script; PixelLab's first version of them was turned down and nothing of it is
+in the file (`docs/art/orders/2026-12-22-world-map-sky-strip.md`).
 
 PixelLab's terms were read on 2026-10-13 (last updated 2025-11-23): the
 maker owns the output and may use it for any purpose without permission, bar
