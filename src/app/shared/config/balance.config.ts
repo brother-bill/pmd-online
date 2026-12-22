@@ -10456,13 +10456,27 @@ export const MINECRAFT_LINK = {
  */
 export const REGISTRY = {
     /**
-     * HTTP writes one drain may spend. Deliberately far below the hourly
+     * HTTP writes one drain may spend on mints and redemptions (releases have
+     * `drainReleaseBudget`). Deliberately far below the hourly
      * bucket: hub entries are minutes apart, so a long queue still empties
      * over a session, and a player who does nothing but re-enter the square
      * cannot exhaust the hour in a minute. Non-HTTP work (retiring a legacy
      * mint, skipping one whose context was never stored) costs nothing.
      */
     drainWriteBudget: 6,
+    /**
+     * Releases one pass may send, apart from `drainWriteBudget`: api-time
+     * takes 300 an hour (doc 93 §3.2), so five full passes fit in one. A
+     * batch may be a whole roster set free at once; what a pass leaves
+     * waits for the next one.
+     */
+    drainReleaseBudget: 60,
+    /**
+     * Releases in a row that may be answered with an error worth retrying (a
+     * 5xx, an unreadable answer) before the pass takes it for an outage. One
+     * row the register keeps failing on is passed over instead.
+     */
+    releaseMissLimit: 3,
     /**
      * Gap between writes inside one drain. The hourly bucket does not care
      * about spacing; the EDGE does — an instant burst of six is what a

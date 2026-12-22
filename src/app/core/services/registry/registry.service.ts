@@ -29,6 +29,7 @@ import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { GAME_CLOCK } from '../clock/game-clock';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
@@ -38,9 +39,12 @@ import {
     dequeueAll,
     enqueue,
     newIdempotencyKey,
+    nextRelease,
     pruneRunReports,
+    queuedReleaseCount,
     queuesDiffer,
     redemptionExpired,
+    settleRelease,
 } from '../../../shared/lib/registry/registry-queue';
 import {
     acquisitionRefusalKey,
@@ -154,6 +158,27 @@ interface WriteResult<T> {
 }
 
 /**
+ * What one pass over a queue may still send. Each pass hands its own to every
+ * write it makes. A direct, player-initiated write carries none, so it neither
+ * waits behind a pass in progress nor spends that pass's budget.
+ *
+ * The budget is counted per HTTP write, never per queue entry: a release
+ * batch is one entry and as many writes as it has ids.
+ */
+interface Pacing {
+    left: number;
+    /** Writes sent so far; the first one waits for no gap. */
+    spent: number;
+    halted: 'budget' | 'rate-limited' | null;
+}
+
+interface WriteOptions {
+    /** Keep a refusal's parsed body on the result. */
+    readRefusal?: boolean;
+    pacing?: Pacing;
+}
+
+/**
  * 4xx codes a LATER request can still fix, so the queue holds on to them:
  * 401/403 are "sign in again" (the session renewal is a different request),
  * 408/425 are "that did not arrive in time", 429 is "not yet". Every other
@@ -172,7 +197,7 @@ const REGISTRY_READ_PATHS = ['/pmd/registry', '/pmd/raid'] as const;
 
 /** Queued writes still waiting, and when this client will next try them. */
 export interface RegistrySyncStatus {
-    /** Pending mints + pending wild-recruit redemptions + pending releases. */
+    /** Pending mints + pending wild-recruit redemptions + Pokémon still to release. */
     pending: number;
     /** Epoch ms of the earliest next attempt; 0 when writes are not parked. */
     retryAt: number;
@@ -185,7 +210,7 @@ function pendingCount(records: PmdTownRecords): number {
     return (
         records.pendingRegistrations.length +
         (records.pendingAcquisitions ?? []).length +
-        records.pendingReleases.length
+        queuedReleaseCount(records.pendingReleases)
     );
 }
 
@@ -385,7 +410,10 @@ export class RegistryService {
     });
     private readonly _attestationRejection = signal<Extract<AttestationCheck, { ok: false }>['reason'] | null>(null);
     readonly attestationRejection = this._attestationRejection.asReadonly();
-    private syncInFlight: Promise<void> | null = null;
+    private syncInFlight: Promise<number> | null = null;
+    /** The one pass sending queued releases, whoever started it (`sendReleases`). */
+    private releasesInFlight: Promise<void> | null = null;
+    private readonly crashReports = inject(CrashReportService);
     private readonly db = inject(DatabaseService);
     private readonly destroyRef = inject(DestroyRef);
     private attestationOwner: AttestationOwner | null = null;
@@ -489,18 +517,6 @@ export class RegistryService {
     /** Epoch ms before which the attestation POST is not worth repeating. */
     private nextAttestationFetchAt = 0;
 
-    /**
-     * Pacing for the drain in progress, or null outside one.
-     *
-     * The budget lives HERE rather than in `drain()`'s loops because a
-     * release batch is one queue entry and several HTTP writes: a counter the
-     * loop owned would let one legacy batch of forty ids spend the hour by
-     * itself. Direct, player-initiated writes leave this null — those are one
-     * per action and were never the burst.
-     */
-    private pacing: { left: number; spent: number; halted: 'budget' | 'rate-limited' | null } | null =
-        null;
-
     // ─── transport ───
 
     /** Every register route, through its route definition (`pmdRouteSend`). */
@@ -517,24 +533,25 @@ export class RegistryService {
     private async write<T>(
         path: string,
         send: PmdCallSend,
-        opts: { readRefusal?: boolean } = {},
+        opts: WriteOptions = {},
     ): Promise<WriteResult<T>> {
+        const { pacing } = opts;
         // A 429 the server has not yet forgiven applies to every write, not
         // just the path that earned it: the bucket is per ACCOUNT. Asking
         // again inside the cooldown is what turned one refusal into a loop.
         if (Date.now() < this._retryAt()) {
-            if (this.pacing) this.pacing.halted ??= 'rate-limited';
+            if (pacing) pacing.halted ??= 'rate-limited';
             return { data: null, halted: true };
         }
-        if (this.pacing) {
-            if (this.pacing.left <= 0) {
-                this.pacing.halted ??= 'budget';
+        if (pacing) {
+            if (pacing.left <= 0) {
+                pacing.halted ??= 'budget';
                 return { data: null, halted: true };
             }
             // Space them out. The hourly bucket does not care; the edge does.
-            if (this.pacing.spent > 0) await delay(REGISTRY.drainSpacingMs);
-            this.pacing.left--;
-            this.pacing.spent++;
+            if (pacing.spent > 0) await delay(REGISTRY.drainSpacingMs);
+            pacing.left--;
+            pacing.spent++;
         }
         if (!this.auth.isSignedIn()) return { data: null };
         const answer = await pmdCall(send, { timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth });
@@ -551,7 +568,7 @@ export class RegistryService {
                 // first entry, and a stale code would outrank the sentence
                 // that explains why nothing is being sent right now.
                 this.setFailure(path, null);
-                this.backOffWrites(answer.retryAfter);
+                this.backOffWrites(answer.retryAfter, pacing);
                 return { data: null, status: 429 };
             }
             this.setFailure(path, {
@@ -584,13 +601,13 @@ export class RegistryService {
      * already does — and stop the drain in progress, because every remaining
      * write in it would be answered by the same refusal.
      */
-    private backOffWrites(retryAfter: string | null): void {
+    private backOffWrites(retryAfter: string | null, pacing?: Pacing): void {
         const now = Date.now();
         const wait = retryAfterDelayMs(retryAfter, this.writeBackoffMs, now);
         this._retryAt.update(current => Math.max(current, now + wait));
         this.writeBackoffMs = Math.min(this.writeBackoffMs * 2, REGISTRY.writeMaxBackoffMs);
         this.setFailure('rate-limit', { key: 'story.register.sync.rate_limited', status: 429 });
-        if (this.pacing) this.pacing.halted = 'rate-limited';
+        if (pacing) pacing.halted = 'rate-limited';
     }
 
     /** Keep it, or will the server never take it? */
@@ -651,6 +668,7 @@ export class RegistryService {
      */
     private async postRegistration(
         queued: QueuedRegistration,
+        pacing?: Pacing,
     ): Promise<{ verdict: WriteVerdict; receipt?: RegistrationReceipt; body: RegistrationRequest }> {
         let body = queued.body;
         const contextKey = `registration:${body.localId}`;
@@ -670,7 +688,7 @@ export class RegistryService {
                 }
                 if (body.nature !== nature) body = { ...body, nature };
             }
-            const answer = await this.mint(body);
+            const answer = await this.mint(body, pacing);
             if (answer.verdict !== 'taken') {
                 if (answer.verdict === 'ok') this.setFailure(contextKey, null);
                 return { verdict: answer.verdict, receipt: answer.receipt, body };
@@ -697,6 +715,7 @@ export class RegistryService {
     /** One mint request, and what its answer means for this registration. */
     private async mint(
         body: RegistrationRequest,
+        pacing?: Pacing,
     ): Promise<{ verdict: WriteVerdict | 'taken'; receipt?: RegistrationReceipt }> {
         const { origin, species, nature, weekKey } = body;
         const path =
@@ -720,7 +739,7 @@ export class RegistryService {
                 : origin === 'partner'
                 ? pmdRouteSend(this.http, pmdRegister.pmdMintPartner, { body: { species, ...slotField } })
                 : pmdRouteSend(this.http, pmdRegister.pmdClaimRaid, { body: { weekKey: weekKey! } });
-        const res = await this.write<unknown>(path, send);
+        const res = await this.write<unknown>(path, send, { pacing });
         if (res.data === null) {
             const verdict = this.verdictFor(res);
             if (verdict === 'drop') {
@@ -1076,11 +1095,11 @@ export class RegistryService {
     }
 
     /** One drain step for a queued redemption: send it, or retire it for free. */
-    private async redeemQueued(queued: QueuedAcquisition, halted: boolean): Promise<WriteVerdict> {
+    private async redeemQueued(queued: QueuedAcquisition, pacing: Pacing): Promise<WriteVerdict> {
         const ready = await this.redeemable(queued);
         if (ready !== 'send') return ready;
-        if (halted) return 'retry';
-        return (await this.redeem(queued)).verdict;
+        if (pacing.halted) return 'retry';
+        return (await this.redeem(queued, pacing)).verdict;
     }
 
     /**
@@ -1108,6 +1127,7 @@ export class RegistryService {
      */
     private async redeem(
         queued: QueuedAcquisition,
+        pacing?: Pacing,
     ): Promise<{ verdict: WriteVerdict; sealed?: PmdRosterEntry }> {
         const grant = queued.body;
         const path = `${ACQUISITION_PATH}/redeem`;
@@ -1122,7 +1142,7 @@ export class RegistryService {
                     acquisitionKey: grant.acquisitionKey,
                 },
             }),
-            { readRefusal: true },
+            { readRefusal: true, pacing },
         );
         if (res.data === null) {
             const code = parseAcquisitionCode(res.refusal);
@@ -1207,6 +1227,11 @@ export class RegistryService {
      * Surrender the seals of released Pokémon. Unregistered ones never post —
      * the register has nothing to release — so the caller can pass the whole
      * freed batch and let this sort it out.
+     *
+     * Resolves once the batch is STORED, before the first request: the
+     * Pokémon are already off the roster, so an id lost with a closed tab
+     * would be a row nobody ever releases, still counting toward the server's
+     * cap. Sending carries on in the background.
      */
     async release(freed: readonly PmdRosterEntry[]): Promise<void> {
         const ids = freed.filter(e => e.registered === true).map(e => e.id);
@@ -1216,9 +1241,6 @@ export class RegistryService {
             queuedAt: new Date().toISOString(),
             body: { ids },
         };
-        // Only a clean confirmation skips the queue; a permanent refusal is
-        // retired by the drain rather than here (see `register()`).
-        if ((await this.postRelease(queued)) === 'ok') return;
         this._pending.set(
             await this.save.mutateTownRecords(records => {
                 const pendingReleases = enqueue(records.pendingReleases, queued);
@@ -1228,51 +1250,126 @@ export class RegistryService {
                 };
             }),
         );
+        // A pass in progress may have read the queue for the last time just
+        // before this batch joined it, so one more follows it.
+        const sending = this.releasesInFlight
+            ? this.releasesInFlight.catch(() => undefined).then(() => this.sendReleases())
+            : this.sendReleases();
+        void sending.catch(this.crashReports.reportRejection('registry/release'));
     }
 
-    private async postRelease(queued: QueuedRelease): Promise<WriteVerdict> {
-        /** Paths the server permanently refused, and what it said. */
-        const refusedPaths: string[] = [];
-        let refusedStatus: number | undefined;
-        // Legacy queue entries contain batches. Each server release is
-        // idempotent by row id, so replaying a partially completed batch is
-        // safe, and it takes no Idempotency-Key: the queue's stays local.
-        for (const id of queued.body.ids) {
-            const path = `/pmd/registry/${encodeURIComponent(id)}/release`;
-            const res = await this.write<unknown>(path, pmdRouteSend(this.http, pmdRegister.pmdReleasePokemon, { params: { id } }));
-            if (res.data === null) {
-                // A row this account cannot release is not a reason to hold the
-                // REST of the batch hostage — nor to keep asking about it.
-                if (this.verdictFor(res) === 'drop') {
-                    refusedPaths.push(path);
-                    refusedStatus = res.status;
-                    continue;
+    /**
+     * Send the queued releases, one pass at a time. The background send of
+     * `release()` and `syncPending()` both come through here, and whoever arrives
+     * second joins the pass in progress, so no id is ever out twice at once.
+     *
+     * `alreadySent` is how many writes the caller has just made, so the first
+     * release keeps its distance from them.
+     */
+    private sendReleases(alreadySent = 0): Promise<void> {
+        // Never from the story browser's dev slot (see `syncPending`).
+        if (this.storyDev.active()) return Promise.resolve();
+        this.releasesInFlight ??= this.releasePass(alreadySent).finally(() => {
+            this.releasesInFlight = null;
+        });
+        return this.releasesInFlight;
+    }
+
+    /**
+     * One pass over `pendingReleases`, on its own budget
+     * (`REGISTRY.drainReleaseBudget`).
+     *
+     * The queue is read again before every request and each settled id leaves
+     * it at once, so a pass cut short anywhere keeps exactly the ids still to
+     * send. The pass ends when nothing is left, on a halt (budget, 429), when
+     * the register cannot be heard, or when the account or save it began for
+     * is no longer the current one: another account's 404 must not retire an
+     * id this account still owes.
+     *
+     * An id answered with an error a later try may fix stays queued and the
+     * pass goes on past it, so one bad row cannot hold up the rest.
+     * `REGISTRY.releaseMissLimit` such answers in a row is an outage.
+     */
+    private async releasePass(alreadySent: number): Promise<void> {
+        const account = this.auth.accountVersion;
+        const generation = this.db.saveGeneration;
+        const current = () =>
+            this.auth.isSignedIn() &&
+            this.auth.accountVersion === account &&
+            this.db.saveGeneration === generation &&
+            !this.storyDev.active();
+        if (!current()) return;
+        const pacing: Pacing = {
+            left: REGISTRY.drainReleaseBudget,
+            spent: alreadySent,
+            halted: null,
+        };
+        /** Ids this pass has asked about: one request each, whatever came of it. */
+        const asked = new Set<string>();
+        let misses = 0;
+        let refused = false;
+        while (current()) {
+            const id = nextRelease((await this.save.getTownRecords()).pendingReleases, asked);
+            if (id === null || !current()) break;
+            asked.add(id);
+            const { verdict, path, status } = await this.postRelease(id, pacing);
+            if (!current()) break;
+            if (verdict === 'ok' || verdict === 'drop') {
+                misses = 0;
+                await this.settleRelease(id);
+                if (verdict === 'drop') {
+                    // One line for the pass, in place of the raw `http_error`
+                    // each refused id left: `failure()` shows the FIRST entry,
+                    // so a bare "HTTP 404" would win over the sentence that
+                    // explains what happened to the queue.
+                    this.setFailure(path, refused ? null : { key: 'story.register.sync.refused_release', status });
+                    refused = true;
                 }
-                return 'retry';
+                continue;
             }
-            const parsed = ReleaseResponseSchema.safeParse(res.data);
-            if (
-                !parsed.success ||
-                parsed.data.pokemon.id !== id ||
-                parsed.data.pokemon.status !== 'released'
-            ) {
-                this.setFailure(path, { key: 'story.register.sync.invalid_response' });
-                return 'retry';
-            }
+            // Nothing sent, or nothing heard back: no later id fares better.
+            if (pacing.halted || status === undefined) break;
+            if (++misses >= REGISTRY.releaseMissLimit) break;
         }
-        if (refusedPaths.length > 0) {
-            // Replace the raw `http_error` each refused id left behind rather
-            // than adding a second entry beside it: `failure()` shows the
-            // FIRST one, so a bare "HTTP 404" would otherwise win over the
-            // sentence that explains what happened to the queue.
-            for (const path of refusedPaths) this.setFailure(path, null);
-            this.setFailure(refusedPaths[0], {
-                key: 'story.register.sync.refused_release',
-                status: refusedStatus,
-            });
-            return 'drop';
+        // Once per pass, not per id: the count is read out by a live region.
+        await this.refreshSyncStatus();
+    }
+
+    /**
+     * Ask the register to release one row. Idempotent by row id, so replaying
+     * one whose answer was lost is safe, and it takes no Idempotency-Key: the
+     * queue's stays local.
+     */
+    private async postRelease(
+        id: string,
+        pacing: Pacing,
+    ): Promise<{ verdict: WriteVerdict; path: string; status?: number }> {
+        const path = `/pmd/registry/${encodeURIComponent(id)}/release`;
+        const res = await this.write<unknown>(
+            path,
+            pmdRouteSend(this.http, pmdRegister.pmdReleasePokemon, { params: { id } }),
+            { pacing },
+        );
+        const status = res.status;
+        if (res.data === null) return { verdict: this.verdictFor(res), path, status };
+        const parsed = ReleaseResponseSchema.safeParse(res.data);
+        if (
+            !parsed.success ||
+            parsed.data.pokemon.id !== id ||
+            parsed.data.pokemon.status !== 'released'
+        ) {
+            this.setFailure(path, { key: 'story.register.sync.invalid_response' });
+            return { verdict: 'retry', path, status };
         }
-        return 'ok';
+        return { verdict: 'ok', path, status };
+    }
+
+    /** Take one settled id out of the stored queue, as the queue is now. */
+    private async settleRelease(id: string): Promise<void> {
+        await this.save.mutateTownRecords(records => ({
+            patch: { pendingReleases: settleRelease(records.pendingReleases, id) },
+            result: undefined,
+        }));
     }
 
     // ─── queue drain ───
@@ -1289,7 +1386,11 @@ export class RegistryService {
         this.syncInFlight ??= this.drain().finally(() => {
             this.syncInFlight = null;
         });
-        return this.syncInFlight;
+        // Releases come after the mints and outside their guard: a long
+        // release queue takes a while, and a mint queued meanwhile must not
+        // wait for it. They already name server ids, so an unrelated pending
+        // mint cannot prevent their release.
+        await this.sendReleases(await this.syncInFlight);
     }
 
     /** Read the queue lengths back into the Register notice. */
@@ -1298,13 +1399,16 @@ export class RegistryService {
     }
 
     /**
-     * One pass over the queues, BUDGETED.
+     * One pass over the queued mints and redemptions, BUDGETED. Answers how
+     * many writes it sent.
      *
      * Three rules, and the loop shape below is all three of them:
      *
-     * 1. A drain spends at most `REGISTRY.drainWriteBudget` HTTP writes,
-     *    spaced. The server's bucket is 30/hour per account; this used to
-     *    fire the entire queue on every hub entry.
+     * 1. A drain spends at most `REGISTRY.drainWriteBudget` HTTP writes on
+     *    mints and redemptions, spaced. The server's bucket is 30/hour per
+     *    account; this used to fire the entire queue on every hub entry.
+     *    Releases have a bucket ten times that, and so their own budget
+     *    (`sendReleases`).
      * 2. A 429 STOPS the pass and parks every write until `Retry-After`.
      *    Carrying on would earn the same answer for each remaining item and
      *    push the cooldown further out.
@@ -1315,23 +1419,19 @@ export class RegistryService {
      * Work that costs no request (retiring a legacy generic mint) still
      * happens after a halt: it is free, and it shortens the next pass.
      */
-    private async drain(): Promise<void> {
-        if (!this.auth.isSignedIn()) return;
+    private async drain(): Promise<number> {
+        if (!this.auth.isSignedIn()) return 0;
         await this.fileOwedMints();
         const records = await this.save.getTownRecords();
         this._pending.set(pendingCount(records));
 
-        const pacing = {
+        const pacing: Pacing = {
             left: REGISTRY.drainWriteBudget,
             spent: 0,
             // Already parked by an earlier 429: walking back into the hub is
             // not new information, so do not ask again to find that out.
-            halted: (Date.now() < this._retryAt() ? 'rate-limited' : null) as
-                | 'budget'
-                | 'rate-limited'
-                | null,
+            halted: Date.now() < this._retryAt() ? 'rate-limited' : null,
         };
-        this.pacing = pacing;
 
         /** Registrations this pass finished with — confirmed OR retired. */
         const settledMints: string[] = [];
@@ -1339,56 +1439,40 @@ export class RegistryService {
         const revisedMints = new Map<string, RegistrationRequest>();
         /** Redemptions this pass finished with — sealed, refused OR retired. */
         const settledAcquisitions: string[] = [];
-        /** Releases this pass finished with — confirmed OR retired. */
-        const settledReleases: string[] = [];
-        try {
-            for (const queued of records.pendingRegistrations) {
-                if (!this.isMintable(queued.body.origin)) {
-                    // Retire old generic mint requests for ordinary local
-                    // recruits. Free — no request, so a halt does not skip it.
-                    settledMints.push(queued.idempotencyKey);
-                    continue;
-                }
-                // `continue`, not `break`: the retirements above are still
-                // worth collecting from the rest of the queue.
-                if (pacing.halted) continue;
-                const { verdict, receipt, body } = await this.postRegistration(queued);
-                if (body !== queued.body) revisedMints.set(queued.idempotencyKey, body);
-                if (verdict === 'ok' && receipt) {
-                    await this.applyReceipt(receipt, {
-                        origin: queued.body.origin,
-                        weekKey: queued.body.weekKey,
-                    });
-                }
-                // A mint the server will never accept stops being asked about;
-                // the Pokémon stays on the roster, playable, just unsealed.
-                if (verdict === 'ok' || verdict === 'drop') {
-                    settledMints.push(queued.idempotencyKey);
-                }
+        for (const queued of records.pendingRegistrations) {
+            if (!this.isMintable(queued.body.origin)) {
+                // Retire old generic mint requests for ordinary local
+                // recruits. Free — no request, so a halt does not skip it.
+                settledMints.push(queued.idempotencyKey);
+                continue;
             }
+            // `continue`, not `break`: the retirements above are still
+            // worth collecting from the rest of the queue.
+            if (pacing.halted) continue;
+            const { verdict, receipt, body } = await this.postRegistration(queued, pacing);
+            if (body !== queued.body) revisedMints.set(queued.idempotencyKey, body);
+            if (verdict === 'ok' && receipt) {
+                await this.applyReceipt(receipt, {
+                    origin: queued.body.origin,
+                    weekKey: queued.body.weekKey,
+                });
+            }
+            // A mint the server will never accept stops being asked about;
+            // the Pokémon stays on the roster, playable, just unsealed.
+            if (verdict === 'ok' || verdict === 'drop') {
+                settledMints.push(queued.idempotencyKey);
+            }
+        }
 
-            // Wild recruits (doc 28 §3.1.9): the same pacing and budget, and
-            // the same settle-or-keep rule. A redemption that may not be sent
-            // — expired, or its entry is no longer the grant's — is retired
-            // for free, so a halt does not skip it either.
-            for (const queued of records.pendingAcquisitions ?? []) {
-                const verdict = await this.redeemQueued(queued, pacing.halted !== null);
-                if (verdict === 'ok' || verdict === 'drop') {
-                    settledAcquisitions.push(queued.idempotencyKey);
-                }
+        // Wild recruits (doc 28 §3.1.9): the same pacing and budget, and
+        // the same settle-or-keep rule. A redemption that may not be sent
+        // — expired, or its entry is no longer the grant's — is retired
+        // for free, so a halt does not skip it either.
+        for (const queued of records.pendingAcquisitions ?? []) {
+            const verdict = await this.redeemQueued(queued, pacing);
+            if (verdict === 'ok' || verdict === 'drop') {
+                settledAcquisitions.push(queued.idempotencyKey);
             }
-
-            // These already name server ids; an unrelated pending mint cannot
-            // prevent their release.
-            for (const queued of records.pendingReleases) {
-                if (pacing.halted) break;
-                const verdict = await this.postRelease(queued);
-                if (verdict === 'ok' || verdict === 'drop') {
-                    settledReleases.push(queued.idempotencyKey);
-                }
-            }
-        } finally {
-            this.pacing = null;
         }
 
         // Dequeue by KEY from the doc as it is now, not from the snapshot this
@@ -1412,19 +1496,16 @@ export class RegistryService {
                     current.pendingAcquisitions ?? [],
                     settledAcquisitions,
                 );
-                const pendingReleases = dequeueAll(current.pendingReleases, settledReleases);
                 const changed =
                     settledMints.length > 0 ||
                     revisedMints.size > 0 ||
                     settledAcquisitions.length > 0 ||
-                    settledReleases.length > 0 ||
                     queuesDiffer(current.pendingRunReports, nextReports);
                 return {
                     patch: changed
                         ? {
                               pendingRegistrations,
                               pendingAcquisitions,
-                              pendingReleases,
                               pendingRunReports: nextReports,
                           }
                         : {},
@@ -1432,11 +1513,12 @@ export class RegistryService {
                         ...current,
                         pendingRegistrations,
                         pendingAcquisitions,
-                        pendingReleases,
                     }),
                 };
             }),
         );
+
+        return pacing.spent;
     }
 
     /**
