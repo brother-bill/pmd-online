@@ -81,6 +81,7 @@ async function chancesSet({ kind = 'expedition', active = true }: { kind?: CapRu
         allyCarry: new Map(),
         enemies: [],
         shinySightings: { reset: vi.fn() },
+        floorFishingController: { beginFloor: vi.fn(async () => undefined) },
         testApi: { registerTurnEngine: vi.fn() },
         partySpawnReservation: () => undefined,
         spawnPartyAllies: vi.fn(async () => undefined),

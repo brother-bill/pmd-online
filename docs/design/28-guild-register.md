@@ -670,11 +670,31 @@ boot and checkpoint alike — and the server kept the last save from before it.
 ≤ 1000` on every mint (§6).
 
 **Set free.** `POST /pmd/registry/:id/release` — the row goes `released`,
-final; it can never be re-added, sold or listed. The client deletes the
-roster entry only after the server confirms (offline: the local delete is
-queued in `pmdTownRecords.pendingReleases` and replayed on the next sync;
-the roster cap counts the entry as gone immediately so the player is never
-stuck).
+final; it can never be re-added, sold or listed. The client never waits for
+it. The roster entry is deleted locally first, so the roster cap counts it as
+gone at once, online or off. Then `RegistryService.release()`:
+
+- **Stores the batch first.** The registered ids go into
+  `pmdTownRecords.pendingReleases` as one entry, and only then does
+  `release()` resolve and the first request leave. A tab closed at any
+  moment after that loses no id. Signed out, it is stored and nothing is sent.
+- **Sends in the background, one request per id.** One pass runs at a time:
+  a set-free and the drain on hub entry (`syncPending()`) share it, so an id
+  is never out twice at once, and a batch stored while a pass runs is sent by
+  that pass or by one right behind it.
+- **Keeps its progress.** Each id the server confirms, or refuses for good
+  (a 4xx other than 401, 403, 408, 425 and 429), leaves the stored batch
+  before the next is sent. A pass that stops keeps only the ids still to send.
+- **Has its own budget:** `REGISTRY.drainReleaseBudget` (60) a pass, spaced by
+  `drainSpacingMs`, against the server's 300 an hour (doc 93 §3.2). Mints and
+  redemptions keep `drainWriteBudget` (6). What is left waits for the next
+  hub entry or set-free, so a batch of 200 takes four passes.
+- **Stops** on a 429 (every register write then waits for `Retry-After`),
+  when no answer comes, when the account or the save changes, and after
+  `releaseMissLimit` (3) failed answers in a row. One id the server keeps
+  failing on is passed over and asked about again next time.
+
+The Register notice counts the Pokémon still to release, not the batches.
 
 **Pagination** — see §7.
 
@@ -772,10 +792,11 @@ to jump. `BALANCE.rosterPageSize = 50`. A `RosterQueryStore` (signals) holds
 `{ page, pageSize, sort, filter }` and derives the visible slice from the
 RxDB query — RxDB itself does `.find().sort().skip().limit()` on the Dexie
 index, so the DB pages, not the component. Filters: species text, type,
-registered/unregistered, origin, level band, shiny, favorite; sort: level,
-name, recruited date, registered first. Favorites (a star set from a cell's
-menu at Chansey, roster schema v13, owner 2026-12-06) come first under every
-sort, the chosen sort ordering the starred and the rest, and have a
+registered/unregistered, origin, level band, shiny, favorite, duplicates (a
+checkbox at Chansey, with ×N on each cell while it is on); sort: level, name,
+recruited date, registered first. Favorites (a star set from a cell's menu at
+Chansey, roster schema v13, owner 2026-12-06) come first under every sort, the
+chosen sort ordering the starred and the rest, and have a
 Favorites tab beside All / Registered / Unregistered. The `duplicates` filter
 (#7371, `roster-duplicates.ts`) is the one RxDB cannot page: a group's size is
 counted over the whole roster, so `queryRoster` reads it all and pages it in
@@ -861,7 +882,7 @@ the same header text as the local roster.
 | Raid claim registration | same queue; the weekly prize is not lost — the server mints it on replay against the same week key |
 | Attestation for sparring | cached ≤ 24 h; otherwise solo only |
 | Wild recruit slots (§3.1, not built) | a slot is only ever granted online; a redemption queued after the grant has 48 h from the grant's server receipt, else the recruit stays caught and unsealed. A run that started offline gets no slots |
-| Set free | local delete now, server release queued |
+| Set free | local delete now, server release queued and sent in the background (§4) |
 | Cap | enforced locally from the roster count; the server re-checks on sync |
 | Paging | local roster pages need no network; server lists show the cached last page + the feature's authored line |
 

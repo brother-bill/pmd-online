@@ -67,6 +67,7 @@ import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
+import { countCopies, duplicateKey } from '../../../../../shared/lib/roster/roster-duplicates';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -408,7 +409,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
-                    <!-- The eight filters fold behind this one control, and
+                    <!-- The filters fold behind this one control, and
                          it counts them: a collapsed panel is the only way a
                          player can be looking at a filtered box without
                          seeing why. Gone while a sub-panel is open, because
@@ -730,6 +731,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         (change)="onShinyFilter($event)" />
                     <span class="filter-label">{{ t('story.register.filter.shiny') }}</span>
                 </label>
+                <label class="filter check">
+                    <input
+                        type="checkbox"
+                        data-testid="filter-duplicates"
+                        [checked]="store.filters().duplicates"
+                        (change)="onDuplicatesFilter($event)" />
+                    <span class="filter-label">{{ t('story.register.filter.duplicates') }}</span>
+                </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
                     <select class="filter-input" (change)="onSort($event)">
@@ -830,6 +839,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
+                                        [copies]="copiesOf(member)"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
                                         [selected]="isSelected(member.id)"
                                         [anchored]="selectMode() && isAnchor(member.id)" />
@@ -866,12 +876,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          the party's cells still stand: said under them, OUT of
                          the grid's flow, so it is neither a cell to arrow onto
                          nor a line the window has to be measured around. -->
-                    @if (boxEmpty()) {
-                    <p class="box-empty">{{
-                        t(tab() === 'favorites' ? 'story.register.empty_favorites' : 'story.register.empty')
-                    }}</p>
+                    @if (boxEmpty() && !nearDetail()) {
+                    <p class="box-empty">{{ emptyLine() }}</p>
                     }
                 </div>
+                <!-- In portrait the pane comes up under the party's row, onto
+                     the place that line floats over, so there it is a line of
+                     its own between the two, lifted with the pane. -->
+                @if (boxEmpty() && nearDetail()) {
+                <p class="box-empty" [style.--pmd-box-unused-rows]="unusedRows(grid)">{{ emptyLine() }}</p>
+                }
 
                 <!-- The cursor's Pokémon, and only the cursor's. role="note",
                      not a live region: the focused cell already announced
@@ -901,9 +915,20 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             @if (speciesLine(m); as line) {
                             <p class="detail-row" appAutoScrollLine data-testid="nickname-species">{{ line }}</p>
                             }
-                            <p class="detail-row" appAutoScrollLine>
-                                {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
-                            </p>
+                            <div class="detail-level">
+                                <p class="detail-row" appAutoScrollLine>
+                                    {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
+                                </p>
+                                @if (store.filters().duplicates) {
+                                <!-- On the level's line, so turning the filter on adds no
+                                     height: wide, the rows below have none to give (they
+                                     clip), and in portrait the box is measured against
+                                     this pane's. A party member with no copy says 1. -->
+                                <p class="detail-row copies-row" data-testid="copies">
+                                    <span class="detail-key">{{ t('story.register.detail.copies') }}</span>{{ copiesOf(m) }}
+                                </p>
+                                }
+                            </div>
                             @if (hasOriginMark(m)) {
                             <!-- From another game: words, the icon beside them decoration. -->
                             <app-register-origin-badge class="detail-origin" data-testid="origin-mark" [origin]="m.origin" />
@@ -1398,6 +1423,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 line-height: 1.3;
             }
 
+            /* Lifted exactly as the pane is, below. */
+            .box-area.portrait .box-empty {
+                position: relative;
+                flex: 0 0 auto;
+                top: calc(
+                    -1 * var(--pmd-box-unused-rows, 0) *
+                        (var(--pmd-icon-row, var(--pmd-icon-cell)) + var(--pmd-icon-gap))
+                );
+            }
+
             .box-area.portrait .detail {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) 0 0;
@@ -1451,6 +1486,21 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .detail-name {
+                min-width: 0;
+            }
+
+            .detail-level {
+                display: flex;
+                align-items: baseline;
+                gap: calc(10px * var(--ui-chrome, 1));
+            }
+
+            .copies-row {
+                flex: none;
+                white-space: nowrap;
+            }
+
+            .copies-row .detail-key {
                 min-width: 0;
             }
 
@@ -1774,9 +1824,12 @@ export class TeamManagementDialogComponent {
     /**
      * Rows of the measured window this page leaves empty (a roster shorter
      * than a page, or its last page): what the portrait detail pane is
-     * lifted by, so it follows the box's last row.
+     * lifted by, so it follows the box's last row. None while the filters are
+     * open: they leave the box less than the window it reports (no height at
+     * all at 360x640), and the lift put the pane over Sort and Clear.
      */
     protected unusedRows(grid: PmdIconGridDirective<BoxCell>): number {
+        if (this.filtersOpen()) return 0;
         return Math.max(0, grid.rowsPerPage() - grid.rows().length);
     }
 
@@ -1873,14 +1926,54 @@ export class TeamManagementDialogComponent {
      * still stand. Only then: an unfiltered box whose storage is simply
      * empty (a new save, everyone in the party) is not "no match" — the
      * party is right there on the page (owner review, 2026-11-04).
+     *
+     * Not "and nothing is loading": in portrait the line takes height, the
+     * grid measures a smaller window and reloads, and a line that left for the
+     * reload would give the height back and measure again, for ever.
      */
     protected readonly boxEmpty = computed(
         () =>
             this.partyCells().length > 0 &&
             this.rows().length === 0 &&
-            !this.store.loading() &&
-            this.filterCount() > 0,
+            this.filterCount() > 0 &&
+            // Which line to say is not known until the roster is counted.
+            (!this.store.filters().duplicates || this.rosterCopies() !== null),
     );
+
+    /**
+     * The whole roster counted, while the Duplicates filter is on: the
+     * party's own counts (`store.copies` covers only the storage page), and
+     * whether storage holds any duplicate at all. Null while it is off, and
+     * until the first count lands.
+     */
+    private readonly rosterCopies = signal<{
+        counts: ReadonlyMap<string, number>;
+        inStorage: boolean;
+    } | null>(null);
+
+    /**
+     * How many of this Pokémon the whole roster holds, itself included: the
+     * cell's ×N, its name and the pane's Copies row. Null with the filter off.
+     */
+    protected copiesOf(member: PmdRosterEntry): number | null {
+        if (!this.store.filters().duplicates) return null;
+        return (
+            this.store.copies().get(member.id) ??
+            this.rosterCopies()?.counts.get(duplicateKey(member)) ??
+            null
+        );
+    }
+
+    /** Why the storage page is empty, in the most particular words that are true. */
+    protected emptyLine(): string {
+        const duplicates = this.store.filters().duplicates;
+        if (duplicates && this.rosterCopies()?.inStorage === false) {
+            return this.t('story.register.empty_duplicates');
+        }
+        // "No favorites yet" would be false when there are some, none of them duplicates.
+        if (this.tab() === 'favorites' && !duplicates) return this.t('story.register.empty_favorites');
+        return this.t('story.register.empty');
+    }
 
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
@@ -2347,7 +2440,7 @@ export class TeamManagementDialogComponent {
 
     /**
      * The filter panel's disclosure state. Closed by default, and closed is
-     * the state the row budget is designed around: eight controls open is
+     * the state the row budget is designed around: every control open is
      * taller than the head's whole cap, which is why they live in the body.
      */
     protected readonly filtersOpen = signal(false);
@@ -2488,6 +2581,27 @@ export class TeamManagementDialogComponent {
             shiny: (event.target as HTMLInputElement).checked ? true : null,
         });
         this.announceResults();
+    }
+
+    protected async onDuplicatesFilter(event: Event): Promise<void> {
+        const duplicates = (event.target as HTMLInputElement).checked;
+        this.rosterCopies.set(null);
+        await Promise.all([
+            this.store.patchFilters({ duplicates }),
+            duplicates ? this.countRosterCopies() : undefined,
+        ]);
+        this.announceResults();
+    }
+
+    private async countRosterCopies(): Promise<void> {
+        const roster = await this.save.getRoster();
+        const counts = countCopies(roster);
+        this.rosterCopies.set({
+            counts,
+            inStorage: roster.some(
+                entry => entry.partySlot < 0 && (counts.get(duplicateKey(entry)) ?? 0) > 1,
+            ),
+        });
     }
 
     protected async onSort(event: Event): Promise<void> {
@@ -3164,6 +3278,8 @@ export class TeamManagementDialogComponent {
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
+        const copies = this.copiesOf(member) ?? 1;
+        if (copies > 1) parts.push(this.t('story.register.cell.copies', { count: copies }));
         if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
         if (this.townLook()?.id === member.id) parts.push(this.t('story.register.cell.town_look'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
@@ -3564,6 +3680,7 @@ export class TeamManagementDialogComponent {
                 filters: { ...defaultRosterFilters(), shelf: 'party' },
             }),
             this.store.reload(),
+            this.store.filters().duplicates ? this.countRosterCopies() : undefined,
         ]);
         this.party.set([...party.rows].sort((a, b) => a.partySlot - b.partySlot));
         const rows = this.onScreen();

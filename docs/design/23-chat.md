@@ -952,6 +952,17 @@ and gated on the Charter once T0 merges (say so in the PR).
 > T, Enter or SELECT into a composer, and no chat lines. Town and the
 > districts keep the Charter gate, so the induction still gives chat. A
 > party opens chat as before, so a party floor is never log-only.
+>
+> **As changed (2026-12-22):** alone on a floor, played by touch, the panel is
+> log-only too, with chat unlocked (player report: "Delete chat option in
+> single player, too often misclick"). Where the footer stood there is one
+> button, "Open the log", which folds and unfolds the log as the corner arrow
+> does. The composer is one step away: the dungeon Menu lists a Chat row under
+> Team (`FLOOR_CHAT`), which opens the whole widget until it is closed. Lines
+> from friends and the town still land in the log, and the row carries the
+> unread count. A key or a pad button on the same device brings the footer
+> back (`InputDeviceService`), and mouse, keyboard and pad players and party
+> runs are unchanged (`ChatWidgetComponent.soloLog`).
 
 **Touches (narrow, so it serializes only where it must):**
 `src/app/features/multiplayer/services/party-session.service.ts`,

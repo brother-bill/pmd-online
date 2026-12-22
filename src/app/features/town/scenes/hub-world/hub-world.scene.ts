@@ -1086,7 +1086,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Both are also SELF-LIMITING, and must stay that way — hub entry is
         // a doorway a player crosses dozens of times an hour, so "call it on
         // every entry" only works while the callee decides how much of that
-        // becomes HTTP. `syncPending()` spends a bounded, spaced write budget
+        // becomes HTTP. `syncPending()` spends bounded, spaced write budgets
         // and honours a 429 cooldown; `refreshAttestation()` serves the
         // cached attestation and backs off when one did not arrive. Gating
         // either of them from HERE would put that rule in the wrong place —

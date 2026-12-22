@@ -3378,6 +3378,7 @@
                 "level_min": "Nv. mín.",
                 "level_max": "Nv. máx.",
                 "shiny": "Solo variocolor",
+                "duplicates": "Repetidos",
                 "sort": "Ordenar",
                 "any": "Cualquiera",
                 "clear": "Quitar filtros",
@@ -3441,6 +3442,7 @@
             "cell": {
                 "name": "{{species}}, nivel {{level}}",
                 "shiny": "variocolor",
+                "copies": "{{count}} ejemplares",
                 "leader": "líder del equipo",
                 "party": "en el equipo",
                 "registered": "registrado",
@@ -3461,6 +3463,7 @@
                 "types": "Tipo",
                 "ability": "Habilidad",
                 "held": "Objeto",
+                "copies": "Ejemplares",
                 "nothing": "Nada",
                 "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
                 "art": "Arte",
@@ -3523,6 +3526,7 @@
                 "no": "Quedármelo"
             },
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
             "town_look": {
                 "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
             },
@@ -5410,6 +5414,7 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
+                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -5720,6 +5725,7 @@
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
             "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
             "hintTouch": "Toca el cuadro de chat de la parte inferior del registro cuando quieras.",
+            "hintTouchFloor": "A solas en una mazmorra, abre el chat desde el menú: elige Chat.",
             "solo": "Estás hablando solo. Forma un grupo para que te oigan.",
             "soloHint": "Estás hablando solo. Forma un grupo para que te oigan. Los demás se unen desde Jugar juntos: comparte tu código de grupo de 6 caracteres o introduce el de un amigo en «Unirse con código».",
             "openNoParty": "Abrir el chat: estás hablando solo",
@@ -20153,7 +20159,8 @@
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
-                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
+                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -20346,7 +20353,20 @@
                 "kept": "No sueltas {{item}}."
             },
             "fish": {
-                "no-water": "No hay agua a tu lado para pescar."
+                "no-water": "No hay agua a tu lado para pescar.",
+                "cast": "Lanzas el sedal al agua…",
+                "nothing": "No pica nada.",
+                "quiet": "El agua de aquí se ha quedado en calma.",
+                "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
+                "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
+                "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
+                "tickets": "Boletos del estanque ganados: {{n}}.",
+                "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
+                "ticket-cap-reached": "Esta vez no hay boleto del estanque: las capturas dan {{cap}} al día y ya los tienes todos. Mañana habrá más.",
+                "rod-unlocked": {
+                    "good": "¡Tus capturas te han valido la Caña Buena!",
+                    "super": "¡Tus capturas te han valido la Supercaña!"
+                }
             },
             "lookalike": {
                 "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
@@ -20463,6 +20483,7 @@
                 "give": "Dar",
                 "sell": "Vender",
                 "stairs": "Escaleras",
+                "fish": "Pescar",
                 "quick": "Ranura rápida…",
                 "quick_title": "Ranura rápida: {{item}}",
                 "quick_row": "Ranura {{slot}}: {{item}}",
@@ -20564,6 +20585,7 @@
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
+                "open": "Abrir el registro",
                 "panel_title": "Registro de mazmorra",
                 "title": "Registro"
             },

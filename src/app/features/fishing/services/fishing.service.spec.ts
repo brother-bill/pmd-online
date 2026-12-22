@@ -20,10 +20,11 @@ import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
+import type { PrizeToHold } from '../../../shared/lib/registry/registry-types';
 
 /** Reach the private landing-resolution seam directly — the lake machine
  *  phases are specced in fishing-machine-3d.spec.ts; this file pins SAVE
- *  effects (storage-full refusal, level-5 pond recruit, lines beat). */
+ *  effects (storage-full refusal, a shiny held instead, level-5 pond recruit, lines beat). */
 interface FishingSeams {
     resolvePokemon(caught: Extract<FishingCatch, { kind: 'pokemon' }>): Promise<void>;
     resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<unknown>;
@@ -58,6 +59,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         stored: [] as string[],
     }));
     const registryRelease = vi.fn(async () => undefined);
+    const holdPrize = vi.fn(async (prize: PrizeToHold) => ({ ...prize, id: 'held-1', wonAt: '' }));
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
     const grant = vi.fn(async () => 'bag' as const);
@@ -72,6 +74,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         addToRoster.mockClear();
         releaseFromRoster.mockClear();
         registryRelease.mockClear();
+        holdPrize.mockClear();
         markBeat.mockClear();
         earnMoney.mockClear();
         grant.mockClear();
@@ -137,7 +140,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 },
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
-                { provide: RegistryService, useValue: { release: registryRelease } },
+                { provide: RegistryService, useValue: { release: registryRelease, holdPrize } },
             ],
         });
         service = TestBed.inject(FishingService);
@@ -146,6 +149,8 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
 
     it('a catch lands in storage at level 5 with origin pond', async () => {
         await seams.resolvePokemon(pokemonCatch({ shiny: true }));
+        expect(holdPrize).not.toHaveBeenCalled();
+        expect(service.messages()).not.toContain('story.fishing.msg.shinyHeld');
         expect(addToRoster).toHaveBeenCalledTimes(1);
         const [species, level, opts] = addToRoster.mock.calls[0] as unknown as [
             string,
@@ -219,6 +224,71 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         expect(addToRoster).not.toHaveBeenCalled();
         expect(savedRecord).toBeNull();
         expect(service.messages()).toContain('story.fishing.msg.storageFull');
+        expect(holdPrize).not.toHaveBeenCalled();
+    });
+
+    describe('a shiny at the storage cap waits at the Guild Register (doc 93 §5.3)', () => {
+        const fillStorage = (stored: number, leaderLevel = 40) => {
+            rosterEntries = [
+                { partySlot: 0, level: leaderLevel },
+                ...Array.from({ length: stored }, () => ({ partySlot: -1 })),
+            ];
+        };
+
+        it('is held once, as an ordinary pond recruit and no prize', async () => {
+            fillStorage(BALANCE.rosterStorageCap);
+            await seams.resolvePokemon(pokemonCatch({ shiny: true }));
+            expect(addToRoster).not.toHaveBeenCalled();
+            expect(holdPrize).toHaveBeenCalledTimes(1);
+            const [held] = holdPrize.mock.calls[0];
+            expect(held).toEqual({
+                species: 'Magikarp',
+                level: BALANCE.fishCatchLevel,
+                moves: expect.any(Array),
+                shiny: true,
+                isBossRecruit: false,
+                origin: 'pond',
+                prizeSource: null,
+            });
+            expect(held.moves.length).toBeGreaterThan(0);
+        });
+
+        it('is held at the leader\'s level when that is lower', async () => {
+            fillStorage(BALANCE.rosterStorageCap, 3);
+            await seams.resolvePokemon(pokemonCatch({ shiny: true }));
+            expect(holdPrize.mock.calls[0][0].level).toBe(3);
+        });
+
+        it('counts as caught: the Log, the ticket and the contest bonus', async () => {
+            fillStorage(BALANCE.rosterStorageCap);
+            await seams.resolvePokemon(pokemonCatch({ shiny: true, isContest: true }));
+            expect(savedRecord?.totalCatches).toBe(1);
+            expect(savedRecord?.bySpecies['Magikarp']).toMatchObject({ best: 95, shiny: true });
+            expect(savedRecord?.tickets).toBe(BALANCE.fishTicketsPerCatch + BALANCE.fishContestBonus);
+            const messages = service.messages();
+            for (const line of ['landed', 'shiny', 'shinyHeld', 'tickets', 'contest']) {
+                expect(messages).toContain(`story.fishing.msg.${line}`);
+            }
+            expect(messages).not.toContain('story.fishing.msg.storageFull');
+        });
+
+        it('offers no Keep or Let it go on its card', async () => {
+            fillStorage(BALANCE.rosterStorageCap);
+            seams.pendingCatch = pokemonCatch({ shiny: true });
+            await seams.resolveLanding();
+            expect(holdPrize).toHaveBeenCalledTimes(1);
+            expect(service.lastCatch()).toMatchObject({ species: 'Magikarp', shiny: true });
+            expect(service.lastCatch()?.choice).toBeUndefined();
+            expect(service.keepCatch()).toBe(false);
+            expect(await service.releaseCatch()).toBe(false);
+        });
+
+        it('joins as before with one place left', async () => {
+            fillStorage(BALANCE.rosterStorageCap - 1);
+            await seams.resolvePokemon(pokemonCatch({ shiny: true }));
+            expect(addToRoster).toHaveBeenCalledTimes(1);
+            expect(holdPrize).not.toHaveBeenCalled();
+        });
     });
 
     it('party members do not count against the pond storage cap', async () => {

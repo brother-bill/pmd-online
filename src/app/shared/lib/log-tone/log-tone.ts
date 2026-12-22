@@ -133,6 +133,11 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     // A rare coat the register granted, revealed as the recruit joins: the
     // offer never showed it, so this line is how it is told in words.
     'recruit.sparkle': 'reward',
+    // A Pokémon out of the floor's water joins as a recruit does (doc 27 §2.3).
+    'fish.caught': 'reward',
+    'fish.shiny': 'reward',
+    'fish.rod-unlocked.good': 'reward',
+    'fish.rod-unlocked.super': 'reward',
     'floor.conquered': 'reward',
     'floor.reinforcement': 'danger',
     'floor.shiny-nearby': 'reward',
