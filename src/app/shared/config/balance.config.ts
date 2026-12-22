@@ -1798,6 +1798,37 @@ export const BALANCE = {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
         dayGlow: 0.1,
+        /**
+         * The wall's light (`LanternWallScenery`), at full night. The
+         * halo is added over the night, map px across. `pool` is the wall's
+         * one wide light in the square's light map (the frame and the ground
+         * in front of it), `core` each lantern's small one, near white so its
+         * paper keeps its own colors.
+         */
+        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
+        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
+        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
+        swayPeriodMs: 4200,
+        /**
+         * When its candles are lit and how they burn (`LampSchedule`): one
+         * after another early in the evening, while the sky is still bright
+         * and before most of the street lamps, then a slow, slight breath.
+         */
+        candles: {
+            onDusk: { from: 0.18, to: 0.42 },
+            offHysteresis: 0.06,
+            fadeOutMs: 600,
+            ignite: [] as { ms: number; level: number }[],
+            igniteJitter: 0.3,
+            igniteRampMs: 500,
+            igniteDelayMs: 900,
+            igniteReachFrom: 0.8,
+            flickerAmount: 0.06,
+            flickerHz: { low: 0.35, high: 0.6 },
+            flickerReach: 0,
+            colour: 0xffd27f,
+        },
     },
 
     /**

@@ -18,7 +18,9 @@ import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
  * Items are real: the bag goes in and comes out like any other run.
  * The RUN does persist: every floor's quicksave keeps the copies as they
  * stand (`pitParty`) with the bag, so a reload mid-Pit resumes the same
- * copies at the same levels, never fresh level-5 ones.
+ * copies at the same levels, never fresh level-5 ones. They are the run's
+ * own team whoever leads or partners in town by then, and the town's team
+ * is not touched (owner 2026-12-22, `pausedPitTeam`).
  */
 export const PIT_ID = 'the-pit';
 export const PIT_SEGMENT_FLOORS = 5;

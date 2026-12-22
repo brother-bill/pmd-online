@@ -48,13 +48,16 @@ import {
 } from '../../../shared/lib/save-repair/hero-nature';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
+    applyRosterQuery,
     buildRosterSelector,
     clampPage,
+    matchesRosterFilters,
     pageCountFor,
     rosterMangoSort,
 } from '../../../shared/lib/roster/roster-query';
-import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
-import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
+import type { RosterFilters, RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
+import { spareDuplicates } from '../../../shared/lib/roster/roster-duplicates';
+import { resolveSpeciesFilter, typeMembersFor } from '../../../shared/lib/roster/species-filter';
 import { nextRecruitedAt } from '../../../shared/lib/roster/recruit-order';
 import type { YardAward, YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import {
@@ -1744,8 +1747,15 @@ export class SaveService {
      * Species text and type narrow to an allow-list of species names FIRST
      * (the dex answers those, not the database), so skip/limit still cut a
      * full page and the page count is the truth.
+     *
+     * The `duplicates` filter is the exception: how many copies there are is
+     * a question about the whole roster, which no mango selector can ask, so
+     * it reads every entry and answers through `applyRosterQuery`.
      */
     async queryRoster(query: RosterQuery): Promise<RosterPage> {
+        if (query.filters.duplicates) {
+            return applyRosterQuery(await this.getRoster(), query, typeMembersFor(query.filters));
+        }
         const collections = await this.db.collections();
         const speciesIn = resolveSpeciesFilter(query.filters);
         const pageSize = Math.max(1, query.pageSize);
@@ -1775,6 +1785,20 @@ export class SaveService {
             pageCount: pageCountFor(total, pageSize),
             nextCursor: null,
         };
+    }
+
+    /**
+     * The spare copies a mass select may mark (`roster-duplicates.ts`), across
+     * every page of a view with these filters. Copies and keepers are decided
+     * over the whole roster first and the filters only narrow the answer, so
+     * the keeper is the same Pokémon whatever the view shows.
+     */
+    async spareDuplicates(filters: RosterFilters): Promise<PmdRosterEntry[]> {
+        const [profile, roster] = await Promise.all([this.findProfile(), this.getRoster()]);
+        const typeMembers = typeMembersFor(filters);
+        return spareDuplicates(roster, profile ?? {}).filter(entry =>
+            matchesRosterFilters(entry, filters, typeMembers),
+        );
     }
 
     // ─── town records (doc 19 / doc 28 §5) — THE owner of pmdTownRecords ───

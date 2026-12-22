@@ -10,6 +10,7 @@ import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
 import { LANTERN_WALL_ART, LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallPromptPoint } from './square-lantern-wall';
+import { LANTERN_WALL_SHEET, lanternWallFrameAt } from './square-lantern-wall-ring';
 import {
     GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, SQUARE_V5_GUILD_BANNER, SQUARE_V5_GUILD_HOLE, SQUARE_V5_GUILD_STAIRS, SQUARE_V5_GUILD_STEP,
     v5GuildStairsColliders, v5GuildStairsDrawn,
@@ -472,6 +473,17 @@ describe('square v5 (the live contract): the lantern wall keeps every road and s
         const overlaps = (a: { x: number; y: number; w: number; h: number }) =>
             a.x < foot.x + foot.w && foot.x < a.x + a.w && a.y < foot.y + foot.h && foot.y < a.y + a.h;
         expect(GROUND.colliders.filter(overlaps)).toEqual([]);
+    });
+
+    it('stands as the moon ring on the same foot: open ground between the ring and the grass, and off the road', () => {
+        const left = lanternWallFrameAt().x;
+        const { ring, feet } = LANTERN_WALL_SHEET;
+        // The sand begins at the plaza's west edge; the ring leaves some of it showing.
+        expect(left + ring.x0 - PLAZA.x0).toBeGreaterThanOrEqual(3);
+        expect(left + ring.x1).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
+        // The collider every walk below meets is the first wall's, and it holds both of the ring's feet.
+        expect(left + feet.x0).toBeGreaterThanOrEqual(foot.x);
+        expect(left + feet.x1 + 1).toBeLessThanOrEqual(foot.x + foot.w);
     });
 
     it('takes no station ground: every station is further than a prompt radius from its prompt', () => {

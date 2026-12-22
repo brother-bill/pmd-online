@@ -69,6 +69,7 @@ import {
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { heldBonuses } from './held-item-gate';
+import { xpTotal } from '../../../../shared/lib/xp-engine/xp-engine';
 import type { AbilityField, ApplyStatusOptions, CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
@@ -3055,7 +3056,7 @@ export class CombatResolver {
     private static earnFromHit(target: DungeonEntity, hpLost: number, messages: LogLine[], context: TurnEngineContext): void {
         const pay = exclusiveXpOnDamage(target.stats);
         if (!pay || hpLost <= 0 || target.stats.hp <= 0 || target.isRemotePeer || context.isXpDisabled?.()) return;
-        target.stats.xp = (target.stats.xp ?? 0) + pay.amount;
+        target.stats.xp = xpTotal(target.stats.level, target.stats.xp) + pay.amount;
         messages.push(logLine('dungeon.log.item.exclusive-exp', { name: who(target), item: pay.name, amount: pay.amount }));
     }
 
@@ -3762,7 +3763,7 @@ export class CombatResolver {
         const xpPerDamage = context.isXpDisabled?.() ? 0 : (heldBonuses(target)?.xpFromDamage ?? 0);
         const joyXp = finalDamage * xpPerDamage;
         if (joyXp > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
-            target.stats.xp = (target.stats.xp ?? 0) + joyXp;
+            target.stats.xp = xpTotal(target.stats.level, target.stats.xp) + joyXp;
             messages.push(logLine('dungeon.log.item.joy-ribbon', { name: who(target), amount: joyXp }));
         }
         this.earnFromHit(target, hpLost, messages, context);
