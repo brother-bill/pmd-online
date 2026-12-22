@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { PROMPT_LIFT_PX, type MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
 import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
@@ -23,8 +23,10 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * (`square-v5-reach.spec.ts` holds the road and the stations open with both
  * standing, and the wall's front standable).
  *
- * **What is drawn.** Code, no art asset, like the chalk star: two posts, a
- * beam and two strings, with up to `LANTERN_WALL_LOOK.slots` paper lanterns
+ * **What is drawn.** The moon ring (`square-lantern-wall-ring.ts`,
+ * `LanternWallScenery`; the owner's pick, 2026-12-22). While its sheet is
+ * not here (a failed load), this file's own drawing stands in at the same
+ * point on the same foot, in code: two posts, a beam and two strings, with up to `LANTERN_WALL_LOOK.slots` paper lanterns
  * hung on them. **No words on any lantern** (doc 92 §2.5): the panel reads
  * them. The player's own lantern is always the first and carries a tied
  * ribbon, so it is never marked by color alone (WCAG 1.4.1). A blank lantern
@@ -77,13 +79,19 @@ export function lanternWallPromptPoint(): MapPoint {
     return { x: LANTERN_WALL_POINT.x, y: LANTERN_WALL_POINT.y - 14 };
 }
 
-/** The wall as the interactable the scene registers. Its `[E]` is the scene's (`HubWorldScene.interactWith`). */
-export function lanternWallInteractable(): DistrictInteractable {
+/**
+ * The wall as the interactable the scene registers. Its `[E]` is the scene's
+ * (`HubWorldScene.interactWith`). Its label hangs clear over a frame `height`
+ * map px tall.
+ */
+export function lanternWallInteractable(height: number = LANTERN_WALL_ART.h): DistrictInteractable {
     const point = lanternWallPromptPoint();
+    const overFrame = height - (LANTERN_WALL_POINT.y - point.y);
     return {
         key: LANTERN_WALL_KEY,
         x: point.x,
         y: point.y,
+        labelLiftPx: Math.max(PROMPT_LIFT_PX.target, overFrame),
         label: { key: LANTERN_WALL_LABEL_KEY },
         response: { kind: 'talk', lines: LANTERN_WALL_LINES, faceSpeaker: false },
     };
