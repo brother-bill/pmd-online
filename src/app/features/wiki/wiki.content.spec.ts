@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
-    stallSlotsForTier, type BoardDifficulty, type RescueJob,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
@@ -1666,6 +1666,20 @@ describe('rank points by source (#6139 audit)', () => {
         expect(boardRpRange(5)).toEqual([128, 278]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
         expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
+    });
+
+    it('says what each special job on the board asks for', () => {
+        const words: Record<MissionVariant, string> = {
+            'bodyguard': 'A client to guard',
+            'treasure-hunt': `A client’s treasure is a ${getItemDef(TREASURE_HUNT_BOX_ID)!.name}`,
+            'thief': 'A thief runs',
+            'monster-house': 'An outlaw with a gang',
+            'impostor': 'An outlaw in disguise',
+        };
+        const bullets = section('rank').topics.find(t => t.title === 'The bulletin board')!.bullets!;
+        for (const [variant, start] of Object.entries(words)) {
+            expect(bullets.filter(line => String(line).startsWith(start)), variant).toHaveLength(1);
+        }
     });
 
     it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {

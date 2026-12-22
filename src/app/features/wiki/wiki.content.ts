@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -3166,6 +3166,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/town/lib/missions/board-recruit.ts',
             'src/app/features/town/services/mission-turn-in/board-recruit-offer.service.ts',
             'src/app/features/dungeon/lib/request-leave-offer.ts',
+            'src/app/features/dungeon/lib/missions/treasure-hunts.ts',
+            'src/app/features/dungeon/lib/missions/outlaw-room.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -3183,8 +3185,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
+                'Some jobs ask for more, and their notices say so: guard a client, bring out a treasure, or catch an outlaw that is a thief, leads a gang or wears a disguise. They pay the same as any other job at the same stars and floor.',
+                'A client to guard walks in with you like any escort. On the floor the job asks for, an attacker is after it: beat the attacker while the client is still on its feet. If the client falls, or you leave that floor first, the job fails for that run, but you keep it and can try again.',
+                `A client’s treasure is a ${itemName(TREASURE_HUNT_BOX_ID)} lying on the floor the job asks for. Pick it up and carry it off that floor. The box goes to the client, so you do not keep it. Leave the floor without it, or collapse with no rescue, and the job stays yours to try again. Rest (save & leave) on that floor, and the box is lying there again when you come back. A ${itemName(TREASURE_HUNT_BOX_ID)} of your own does not count.`,
+                'A thief runs from you while it sees you, and turns to fight when it is cornered. It never leaves its floor.',
+                'An outlaw with a gang waits in a room, and the gang drops in when you step inside, as in a Monster House. Only the outlaw has to fall. This can happen in any dungeon, even on a floor with a Kecleon shop.',
+                'An outlaw in disguise looks like one of the floor’s wild Pokémon until a hit hurts it.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
+                'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
