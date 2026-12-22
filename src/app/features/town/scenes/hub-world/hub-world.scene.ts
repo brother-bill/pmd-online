@@ -71,6 +71,7 @@ import type {
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
@@ -304,6 +305,7 @@ import { CampsService } from '../../../home/services/camps.service';
 import { friendAreaNameKey, friendAreaPrice } from '../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
+import { WorldMapHereService } from '../../services/world-map-here.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -562,6 +564,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly storyClock = inject(ServerClock);
     private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
+    private readonly worldMapHere = inject(WorldMapHereService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
     private galleryStage: HubGalleryStage | null = null;
@@ -6313,8 +6316,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * did, and the square went on reading its keepers under the pointer).
      * A handoff that never happened (another took the curtain, or Phaser
      * refused it) gives the square back.
+     *
+     * It is also where the world map's "You are here" follows the run
+     * (doc 41 §9 W4): a followed, rejoined or resumed run never passed the
+     * gate. By `floorProfileId`, not the dungeon's id: the Pit, a raid and a
+     * seeded run wear a borrowed dungeon's skin, and their own ids, like a
+     * story run's, stand on no region and leave the marker alone.
      */
     async changeScene(): Promise<void> {
+        const placedId = this.run.floorProfileId();
+        if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
         const visit = this.hubVisitId;
         this.departing = true;
         this.gatheringLine.clear();

@@ -418,7 +418,7 @@ export function worldMapFurthestRegion(
  * "You are here" (§5): `here`, the region the player is in or last set out
  * to, when it names a region the save has arrived in. A player replaying an
  * early region is marked there, not at the furthest one. When `here` is
- * unknown (null: nothing set out yet this session) or names no arrived
+ * unknown (null: nothing set out yet on this device) or names no arrived
  * region, it falls back to `worldMapFurthestRegion`.
  */
 export function worldMapCurrentRegion(
