@@ -1165,6 +1165,7 @@
                 "parked": {
                     "title": "¿Seguirlos a {{dungeon}}?",
                     "body": "Tienes una expedición en pausa allí (S{{floor}}). Si los sigues, primero se mandan al almacén los objetos que llevabas.",
+                    "money": "Los {{money}} Poké que encontró van a tu monedero.",
                     "confirm": "Mandar objetos al almacén y seguir",
                     "cancel": "Quedarse aquí"
                 },
@@ -3252,6 +3253,8 @@
                 "pending_retry": "Registro del Gremio: quedan {{count}} por tramitar; próximo intento a las {{time}}. Puedes seguir jugando con tus Pokémon.",
                 "rate_limited": "El Registro del Gremio nos ha pedido que vayamos más despacio. Los sellos y las liberaciones pendientes esperarán su turno; puedes seguir jugando con tus Pokémon.",
                 "already_filed": "El Registro del Gremio ya tiene a otro Pokémon en el lugar de este, así que su registro pendiente se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
+                "raid_account_banned": "Esta cuenta tiene prohibido el juego en línea, así que el Registro del Gremio no selló tu premio de la incursión. Ese Pokémon se queda contigo y puedes jugar con él sin sello.",
+                "raid_account_frozen": "Esta cuenta está en revisión, así que el Registro del Gremio no selló tu premio de la incursión. Ese Pokémon se queda contigo y puedes jugar con él sin sello.",
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
@@ -17715,6 +17718,8 @@
                 "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
                 "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
                 "role-unchanged": "Ya tiene ese rol.",
+                "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede hacer cambios en el Registro de Gremios.",
+                "account-frozen": "Esta cuenta está en revisión. No puede hacer cambios en el Registro de Gremios hasta que se resuelva.",
                 "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
                 "signed-out": "Inicia sesión para usar el Registro de Gremios.",
                 "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
@@ -21309,6 +21314,8 @@
             "inProgress": "{{species}} ya está en camino. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en la Oficina de Intercambio. Recupéralo de allí primero.",
             "registerClosed": "Su registro del Gremio está cerrado, así que no puede viajar.",
+            "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{species}} a brobot. No se ha movido nada.",
+            "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{species}} a brobot hasta que se resuelva. No se ha movido nada.",
             "awayElsewhere": "Está en PMD con otra cuenta. Vincula esa cuenta para moverlo.",
             "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo.",
             "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
@@ -21511,6 +21518,8 @@
             "inProgress": "{{name}} ya está en marcha. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en el Trade Post. Recupéralo del Post primero.",
             "registerClosed": "Su ficha del Registro del Gremio está cerrada, así que no puede viajar.",
+            "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
+            "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
             "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
             "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
         }
