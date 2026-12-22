@@ -5,14 +5,14 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 /**
  * The exclusive items the Dev tools hub grants (doc 88 §8 EX-1g, parent
  * #7091), for testing them before EX-2 to EX-5 give players a way to get
- * one. A small fixed set, not the 782 rows: one item per effect kind with
+ * one. A small fixed set, not the 817 rows: one item per effect kind with
  * rows (EX-1's ten and those EX-6 and EX-3 wire, `EXCLUSIVE_ROW_KINDS`), then one
  * whole type family and one species line, so a tester can see a family's
  * tiers and a line's items side by side.
  *
  * It is read from the registry rows that carry `exclusive`, so it never
- * names a row that does not exist: Strike Ruff (`thrownGuard`) has no row
- * yet, and joins the grant on its own when EX-6 builds it.
+ * names a row that does not exist: an item whose kind is not built yet has
+ * no row, and joins the grant on its own when its ticket builds it.
  */
 
 /** The type family granted whole: Grass Silk, Grass Dust, Grass Gem, Soothe Globe. */

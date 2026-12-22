@@ -5289,6 +5289,38 @@ export const BALANCE = {
          * `DungeonRandInt(100) < 30` in `src/overlay_29_0230BBAC.c`.
          */
         counterStatusChance: 0.3,
+        /**
+         * The reactions to a hit (§8 EX-6c): turning Invisible (Heart
+         * Brooch), speeding up (Eon Veil) and slowing the attacker (Slowpoke
+         * Hat, Spina-Scarf). EoS rolls the counter statuses' own constant,
+         * `ov10_022C45B4`, for them (the table `ov29_023535DC`).
+         */
+        hitReactionChance: 0.3,
+        /**
+         * The lake trio's Robes (§8 EX-6c, `lowHpWarp`): EoS's
+         * `ov10_022C45B0`, 50, while HP is under a quarter of the maximum
+         * (`HasLowHealth`, `src/dungeon_logic_4.c`).
+         */
+        lowHpWarpChance: 0.5,
+        lowHpWarpFraction: 0.25,
+        /**
+         * The three birds' Veils (§8 EX-6c, `endureChance`): the chance a
+         * fatal hit leaves 1 HP. EoS's `ov10_022C4834`, 50
+         * (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        endureChance: 0.5,
+        /**
+         * Rainbow Veil (§8 EX-6c, `statusReflect`): the chance a status move
+         * goes back at its user. EoS's `ov10_022C483C`, 60, rolled in
+         * `ExecuteMoveEffect` (`asm/overlay_29_0232E864.s`).
+         */
+        statusBounceChance: 0.6,
+        /**
+         * Chatot Scarf (§8 EX-6c, `moveReflect`): the chance a foe's move
+         * goes back at it. EoS's `CHATOT_SCARF_BOUNCE_CHANCE`, 20
+         * (`src/dungeon_parameters_1.c`).
+         */
+        moveBounceChance: 0.2,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

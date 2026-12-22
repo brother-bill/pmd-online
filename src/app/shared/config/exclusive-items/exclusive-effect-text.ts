@@ -90,7 +90,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'allyPassThrough': return 'moves and throws pass through teammates';
         case 'pickupUp': return 'Pickup works more often';
         case 'berryHeal': return 'Berries and Apples also heal';
-        case 'statusReflect': return 'a status taken goes back to the attacker';
+        case 'statusReflect': return 'status moves sometimes bounce back at their user';
         case 'invisibleWhenHit': return 'sometimes turns Invisible when hit';
         case 'speedUpWhenHit': return 'sometimes speed +1 when hit';
         case 'damageDealtScale': return `damage dealt ×${effect.scalar}`;

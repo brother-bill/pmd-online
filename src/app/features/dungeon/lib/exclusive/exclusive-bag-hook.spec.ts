@@ -31,12 +31,12 @@ describe('exclusiveGrants', () => {
     });
 
     it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Strike Ruff is `thrownGuard`, which EX-6c wires.
+        // Heal Pendant is `regenScale`, which EX-6d wires.
         const grants = exclusiveGrants(
-            [{ item: 'strike_ruff' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('scyther', 'Scyther')],
+            [{ item: 'heal_pendant' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('skitty', 'Skitty')],
         );
-        expect(grants.get('scyther')).toEqual({});
+        expect(grants.get('skitty')).toEqual({});
     });
 
     it('records the type families\' Gems and Globes for every body of their type, a dual type both families\'', () => {

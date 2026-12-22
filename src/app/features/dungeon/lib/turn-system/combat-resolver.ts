@@ -1,7 +1,14 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
 import { areHostile, isEnemy } from './entity-queries';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
-import { exclusiveCounter, exclusiveDamageScalar, type ExclusiveCounter } from '../exclusive/exclusive-mechanics';
+import {
+    exclusiveCounter,
+    exclusiveDamageScalar,
+    exclusiveItemOfKind,
+    exclusiveXpOnDamage,
+    type ExclusiveCounter,
+} from '../exclusive/exclusive-mechanics';
+import { answerStruckHolder } from '../exclusive/exclusive-on-hit';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
@@ -72,6 +79,8 @@ import {
     floatsOverGround,
     hasStatus,
     isCharged,
+    isInvisibleToEnemies,
+    losesTurnOutright,
     isEnduring,
     isHealBlocked,
     isHeldDown,
@@ -101,6 +110,7 @@ import {
     abilitySurvivesOHKO,
     abilityBlocksMoveFlag,
     abilityTurnsStatusMove,
+    isAimedStatusMove,
     abilityTurnsQuickMove,
     abilityBlocksSecondaries,
     abilityCritBonus,
@@ -572,14 +582,22 @@ export class CombatResolver {
         // A multi-hit use failed only if no strike of it worked. Recorded
         // after each strike, because the engine stops asking at a knockout.
         let worked = false;
-        // A body Emergency Exit warped away during this use (`pinchWarp`)
-        // is not struck again across the floor. One it could not move is.
+        // A body Emergency Exit or a bag item (doc 88 §8 EX-6c) warped away
+        // during this use (`pinchWarp`, `itemWarp`) is not struck again
+        // across the floor. One it could not move is.
+        const itemWarps = (target: DungeonEntity) => exclusiveItemOfKind(target.stats, 'lowHpWarp') !== undefined;
         const stood = new Map(
-            targets.filter(target => !target.stats.pinchWarped).map(target => [target, { ...target.position }]),
+            targets
+                .filter(target => !target.stats.pinchWarped || itemWarps(target))
+                .map(target => [target, { ...target.position }]),
         );
         const stillThere = (target: DungeonEntity) => {
             const at = stood.get(target);
-            return !at || !target.stats.pinchWarped || (at.x === target.position.x && at.y === target.position.y);
+            return (
+                !at ||
+                !(target.stats.pinchWarped || itemWarps(target)) ||
+                (at.x === target.position.x && at.y === target.position.y)
+            );
         };
         for (let strike = 0; strike < count; strike++) {
             const living = targets.filter(target => target.stats.hp > 0 && stillThere(target));
@@ -1132,6 +1150,7 @@ export class CombatResolver {
             heal?: number;
             cured?: string[];
             formeAfter?: string;
+            warp?: boolean;
         },
         real: boolean,
         context: TurnEngineContext,
@@ -1224,6 +1243,9 @@ export class CombatResolver {
                     // enemyHpSet / enemyDefeated / presence stream decide
                     target.stats.hp = 0;
                 }
+            } else if (real) {
+                // Our bag pays for our own hit (doc 88 §8 EX-6c).
+                this.earnFromHit(target, hit.damage, messages, context);
             }
         }
 
@@ -1250,6 +1272,10 @@ export class CombatResolver {
         }
 
         for (const msg of messages) context.addMessage(msg);
+        // The host rolled our bag's warp (doc 88 §8 EX-6c): the tile is ours
+        // to pick, on this board. Only for a body that has the item.
+        const exit = real && hit.warp && target.stats.hp > 0 ? exclusiveItemOfKind(target.stats, 'lowHpWarp') : undefined;
+        if (exit) this.itemWarp(target, exit, context);
         return {
             ...base,
             hit: true,
@@ -2805,6 +2831,8 @@ export class CombatResolver {
         // the suppression, because Mold Breaker does not stop them in the
         // main series either.
         if (result.hit && !result.targetDefeated) this.pinchWarp(target, hpBefore, context);
+        // The lake trio's Robes (doc 88 §8 EX-6c), once the strike is over too.
+        if (result.warpedBy) this.itemWarp(target, result.warpedBy, context);
         // Innards Out (#6486, part 9): read here for the same reason, and
         // because only here is the HP the knockout took known.
         if (result.hit && result.targetDefeated) this.innardsOut(target, attacker, hpBefore, context);
@@ -2869,6 +2897,94 @@ export class CombatResolver {
             name: who(target),
             ability,
         });
+    }
+
+    /**
+     * The lake trio's Robes (doc 88 §8 EX-6c, `lowHpWarp`): the roll is made
+     * (`answerStruckHolder`), so `target` leaves by the Warp Trap's path, as
+     * `pinchWarp` does, the leader included, as in EoS. A teammate's mirror
+     * stays: its owner picks the tile (`ReplicatedHit.warp`), and the line
+     * here is what every screen reads in the strike's log.
+     */
+    private static itemWarp(target: DungeonEntity, item: string, context: TurnEngineContext): void {
+        const warped = target.isRemotePeer === true || (context.warpEntity?.(target) ?? false);
+        context.addMessage(warped ? 'dungeon.log.ability.pinch-warp' : 'dungeon.log.ability.pinch-warp-held', {
+            name: who(target),
+            ability: item,
+        });
+    }
+
+    /**
+     * Free to answer a hit or to bounce a move (doc 88 §8 EX-6c), as EoS asks
+     * (`ov29_02300D50`): not one whose turn a status takes (asleep, frozen,
+     * petrified, cringing, paused), nor paralyzed, infatuated or midway
+     * through a two-turn move. A hold does not stop it: this game keeps
+     * EoS's Wrap, which does, and its Shadow Hold, which does not, as one
+     * status.
+     */
+    private static freeToReact(holder: DungeonEntity): boolean {
+        return (
+            !holder.stats.charging &&
+            !losesTurnOutright(holder) &&
+            !hasStatus(holder, 'paralysis') &&
+            !hasStatus(holder, 'infatuation')
+        );
+    }
+
+    /**
+     * The bag item that turns `moveName` back on `attacker` (doc 88 §8 EX-6c),
+     * by name, or undefined. Both answer only a user within one tile, as in
+     * EoS (`ExecuteMoveEffect`), and every test that needs no draw comes
+     * first, so nobody without one of the two items draws.
+     *  - Rainbow Veil (`statusReflect`): a status move the dex marks
+     *    `reflectable`, Magic Coat's list, whoever aimed it.
+     *  - Chatot Scarf (`moveReflect`): any move of a foe's but one that takes
+     *    two turns, while the holder is free to act.
+     */
+    private static itemTurnsMove(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        move: PMDMove,
+        context: TurnEngineContext,
+    ): string | undefined {
+        const veil = exclusiveItemOfKind(target.stats, 'statusReflect');
+        const scarf = exclusiveItemOfKind(target.stats, 'moveReflect');
+        if ((!veil && !scarf) || chebyshev(attacker.position, target.position) > 1) return undefined;
+        const dex = pmdGenerations.get(9).moves.get(moveName);
+        if (
+            veil &&
+            move.category === 'Status' &&
+            isAimedStatusMove(dex) &&
+            dex?.flags.reflectable &&
+            chance(BALANCE.exclusiveItems.statusBounceChance)
+        ) {
+            return veil;
+        }
+        const twoTurns = getMoveMechanics(moveName).charge && !weatherSkipsCharge(moveName, context.getWeather?.());
+        if (
+            scarf &&
+            areHostile(attacker, target) &&
+            !twoTurns &&
+            this.freeToReact(target) &&
+            chance(BALANCE.exclusiveItems.moveBounceChance)
+        ) {
+            return scarf;
+        }
+        return undefined;
+    }
+
+    /**
+     * Pep Sash and the five like it (doc 88 §8 EX-6c, `xpOnDamage`): Exp.
+     * Points for a hit that took HP and left the holder standing. Joy
+     * Ribbon's payment, but a flat amount a hit. A teammate's mirror is paid
+     * on its owner's game (`applyReplicatedHit`). No draw.
+     */
+    private static earnFromHit(target: DungeonEntity, hpLost: number, messages: LogLine[], context: TurnEngineContext): void {
+        const pay = exclusiveXpOnDamage(target.stats);
+        if (!pay || hpLost <= 0 || target.stats.hp <= 0 || target.isRemotePeer || context.isXpDisabled?.()) return;
+        target.stats.xp = (target.stats.xp ?? 0) + pay.amount;
+        messages.push(logLine('dungeon.log.item.exclusive-exp', { name: who(target), item: pay.name, amount: pay.amount }));
     }
 
     /**
@@ -3047,6 +3163,21 @@ export class CombatResolver {
                     ...use,
                     bounced: true,
                 });
+                return { ...back, messages: [bounced, ...back.messages] };
+            }
+        }
+
+        // Rainbow Veil and Chatot Scarf (doc 88 §8 EX-6c), beside Magic Bounce
+        // and by its rules. A status move goes back as Magic Bounce sends it.
+        // A damaging one lands on its user with the user's own numbers, as in
+        // EoS, which only changes whom the move hits.
+        if (!typeless && !use.bounced && move && target.id !== attacker.id) {
+            const item = this.itemTurnsMove(attacker, target, moveName, move, context);
+            if (item) {
+                const bounced = logLine('dungeon.log.ability.bounced', { name: who(target), ability: item, move: moveName });
+                context.addMessage(bounced);
+                const from = move.category === 'Status' ? target : attacker;
+                const back = this.resolveSingleTarget(from, attacker, moveName, context, false, 1, { ...use, bounced: true });
                 return { ...back, messages: [bounced, ...back.messages] };
             }
         }
@@ -3473,7 +3604,15 @@ export class CombatResolver {
             isEnduring(target) &&
             target.stats.hp > 1 &&
             finalDamage >= target.stats.hp;
-        if (sturdyGuard || endureGuard) finalDamage = target.stats.hp - 1;
+        // The three birds' Veils (doc 88 §8 EX-6c, `endureChance`): half the
+        // time, the same again, from 1 HP too, as in EoS. Drawn only for a
+        // hit that would knock a holder out.
+        const endureItem =
+            !sturdyGuard && !endureGuard && target.stats.hp > 0 && finalDamage >= target.stats.hp
+                ? exclusiveItemOfKind(target.stats, 'endureChance')
+                : undefined;
+        const itemGuard = endureItem !== undefined && chance(BALANCE.exclusiveItems.endureChance);
+        if (sturdyGuard || endureGuard || itemGuard) finalDamage = target.stats.hp - 1;
 
         // Mercy rule (doc 01): with BALANCE.minPlayerHpAfterFullHit >= 1 the
         // leader endures the first otherwise-lethal hit each floor at that
@@ -3482,6 +3621,7 @@ export class CombatResolver {
         const mercyGuard =
             !sturdyGuard &&
             !endureGuard &&
+            !itemGuard &&
             mercyHp >= 1 &&
             target.isPlayer &&
             finalDamage >= target.stats.hp &&
@@ -3511,6 +3651,9 @@ export class CombatResolver {
         }
         if (endureGuard) {
             messages.push(logLine('dungeon.log.status.enduring.endured', { name: who(target) }));
+        }
+        if (itemGuard) {
+            messages.push(logLine('dungeon.log.ability.endured', { name: who(target), ability: endureItem }));
         }
         if (mercyGuard) {
             messages.push(logLine('dungeon.log.combat.grit', { name: who(target) }));
@@ -3547,6 +3690,7 @@ export class CombatResolver {
             target.stats.xp = (target.stats.xp ?? 0) + joyXp;
             messages.push(logLine('dungeon.log.item.joy-ribbon', { name: who(target), amount: joyXp }));
         }
+        this.earnFromHit(target, hpLost, messages, context);
 
         // Check for defeat — Reviver Seed intercepts player-side faints first
         let targetDefeated = false;
@@ -3672,6 +3816,7 @@ export class CombatResolver {
             boostDeltas: {},
         };
         let spatForme: string | undefined;
+        let warpedBy: string | undefined;
         if (!targetDefeated) {
             // Anger Point: being crit slams the survivor's offenses to the top
             // of the 0–20 scale. Before the secondaries, so a stat DROP the
@@ -3703,6 +3848,9 @@ export class CombatResolver {
             }
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, effectType);
+            // Before the move's own effects, which EoS lays after its
+            // reactions: a hit that makes the holder cringe is still answered.
+            const freeToReact = this.freeToReact(target);
             // Secondaries and contact reactions run for this landed strike.
             const roll = this.applySecondaryEffects(attacker, target, moveName, context);
             secondaries.statusApplied.push(...roll.statusApplied);
@@ -3862,7 +4010,29 @@ export class CombatResolver {
                 counters: !skipReaction,
                 regular: typeless,
             });
-            if (!skipReaction) {
+            // The bag's other answers (doc 88 §8 EX-6c). A move bounced back
+            // hits its own user, which answers itself with nothing.
+            if (!skipReaction && freeToReact && attacker.id !== target.id && attacker.stats.hp > 0 && target.stats.hp > 0) {
+                answerStruckHolder(attacker, target, {
+                    rng: gameplayRng,
+                    isInvisible: isInvisibleToEnemies,
+                    turnInvisible: holder => {
+                        if (!onHitHooks.applyStatus(holder, 'invisible', holder)) return false;
+                        secondaries.statusApplied.push('invisible');
+                        return true;
+                    },
+                    changeSpeed: (body, step, source) => onHitHooks.changeStats(body, { spe: step }, source),
+                    ...(context.warpEntity
+                        ? {
+                              warpAway: (_holder: DungeonEntity, item: string) => {
+                                  warpedBy = item;
+                              },
+                          }
+                        : {}),
+                    addMessage: onHitHooks.addMessage,
+                });
+            }
+            if (!skipReaction && attacker.id !== target.id) {
                 resolveIqCounter(
                     target,
                     move?.category === 'Physical',
@@ -3900,6 +4070,7 @@ export class CombatResolver {
             statusApplied: secondaries.statusApplied,
             boostDeltas: secondaries.boostDeltas,
             ...(spatForme ? { abilityForme: spatForme } : {}),
+            ...(warpedBy ? { warpedBy } : {}),
             ...brokeScreens,
         };
     }

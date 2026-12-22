@@ -405,6 +405,16 @@ function computePMDDamage(
         const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
         retype(defender, t => (t === 'Ghost' ? neutral : t));
     }
+    // The bag's `typeMatchupUp` items (doc 88 §8 EX-6c), the same swap for
+    // the pair each names: Normal and Fighting into Ghost, or Psychic into
+    // Dark, which EoS's Miracle Eye reads as neutral too.
+    if (!context.typeless) {
+        for (const { moveTypes, targetType } of context.attackerMatchups ?? []) {
+            if (!moveTypes.includes(typeThisUse) || !defender.types.includes(targetType as TypeName)) continue;
+            const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
+            retype(defender, t => (t === targetType ? neutral : t));
+        }
+    }
 
     // The store's weather tokens are lowercase app words; @smogon/calc
     // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |

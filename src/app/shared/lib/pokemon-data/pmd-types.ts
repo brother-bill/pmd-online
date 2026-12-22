@@ -227,6 +227,12 @@ export interface PMDDamageContext {
      */
     defenderExposed?: boolean;
     /**
+     * The attacker's bag items that let a move type past a target type (doc
+     * 88 §8 EX-6c, `exclusiveTypeMatchups`): a move of `moveTypes` reads a
+     * `targetType` slot as neutral, as Scrappy reads a Ghost. Absent: none.
+     */
+    attackerMatchups?: readonly { readonly moveTypes: readonly string[]; readonly targetType: string }[];
+    /**
      * Attacker's current HP as a fraction of max (0-1). Drives the PMD
      * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-
      * type moves deal DOUBLE damage) and, for non-pinch abilities, flows

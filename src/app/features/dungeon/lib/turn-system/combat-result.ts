@@ -46,6 +46,13 @@ export interface CombatResult {
     abilityForme?: string;
     healed?: number;
     /**
+     * The bag item that sends the TARGET away once this strike is over (doc
+     * 88 §8 EX-6c, `lowHpWarp`), by name. The resolver warps a body this game
+     * moves; a teammate's mirror is only marked, and `ReplicatedHit.warp`
+     * tells its owner.
+     */
+    warpedBy?: string;
+    /**
      * Statuses this resolution took OFF the target (a Heal Bell, Refresh,
      * Healing Wish): `ReplicatedHit.cured` on the wire, removed on every copy
      * before `statusApplied` lands.

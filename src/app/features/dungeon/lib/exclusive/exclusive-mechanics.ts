@@ -48,6 +48,13 @@
  * and answered in `exclusive-counter-status.ts`, and with it Seal, so an
  * immunity to it (Shadow Veil) now holds: `exclusiveBlocksSeal`.
  *
+ * EX-6c (doc 88 §8) added eleven more, none of them an ability mechanic.
+ * Nine are read by kind (`exclusiveItemOfKind`): the hit reactions
+ * (`exclusive-on-hit.ts`), the throws turned away
+ * (`exclusive-throw-guard.ts`), and the fatal hit survived and the moves
+ * bounced (`CombatResolver`). `xpOnDamage` is `exclusiveXpOnDamage`, and
+ * `typeMatchupUp` is `exclusiveTypeMatchups`, for the damage calc.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type {
@@ -68,8 +75,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * two, EX-3a's two guards), `ppSaver` (EX-1d), which `iqPpSaver` reads
  * through `exclusivePpSaver`, EX-6a's four that have readers of their own
  * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`),
- * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`) and EX-6b's
- * `counterStatus` (`exclusiveCounterStatuses`).
+ * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`), EX-6b's
+ * `counterStatus` (`exclusiveCounterStatuses`) and EX-6c's eleven
+ * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -90,6 +98,17 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'weatherStatusGuard',
     'typeGuard',
     'counterStatus',
+    'typeMatchupUp',
+    'xpOnDamage',
+    'thrownBounce',
+    'thrownGuard',
+    'endureChance',
+    'lowHpWarp',
+    'attackerSlow',
+    'invisibleWhenHit',
+    'speedUpWhenHit',
+    'statusReflect',
+    'moveReflect',
 ]);
 
 /**
@@ -389,6 +408,58 @@ export function exclusiveCounterStatuses(
         effect.kind === 'counterStatus'
             ? [{ name, statuses: effect.statuses, ...(effect.gender ? { gender: effect.gender } : {}) }]
             : [],
+    );
+}
+
+/** The EX-6c kinds that carry no number of their own: having the item is all there is to read. */
+export type ExclusivePlainKind =
+    | 'thrownBounce'
+    | 'thrownGuard'
+    | 'endureChance'
+    | 'lowHpWarp'
+    | 'attackerSlow'
+    | 'invisibleWhenHit'
+    | 'speedUpWhenHit'
+    | 'statusReflect'
+    | 'moveReflect';
+
+/**
+ * The name of the bag item that gives this body `kind` (EX-6c), for the log
+ * line, or undefined. Two items of one kind are one question, as an ability
+ * and an item of one kind are (EX-1c); no Pokémon has two. Reads no RNG.
+ */
+export function exclusiveItemOfKind(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+    kind: ExclusivePlainKind,
+): string | undefined {
+    return exclusiveEffectsOf(stats).find(held => held.effect.kind === kind)?.name;
+}
+
+/** The Exp. Points the bag pays this body for a hit it took, and the item that pays (EX-6c, `xpOnDamage`), or null. */
+export function exclusiveXpOnDamage(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): { readonly name: string; readonly amount: number } | null {
+    for (const { name, effect } of exclusiveEffectsOf(stats)) {
+        if (effect.kind === 'xpOnDamage') return { name, amount: effect.amount };
+    }
+    return null;
+}
+
+/** A type this body's moves no longer lose power to (`PMDDamageContext.attackerMatchups`). */
+export type ExclusiveTypeMatchup = Pick<Extract<ExclusiveEffect, { kind: 'typeMatchupUp' }>, 'moveTypes' | 'targetType'>;
+
+/**
+ * The bag's `typeMatchupUp` items on an attacker (EX-6c): Normal and
+ * Fighting into Ghost (Scrappy's rule) or Psychic into Dark (Miracle Eye's).
+ * EoS gives no multiplier: the slot is read as neutral
+ * (`EXCLUSIVE_EFF_SCRAPPY`, `EXCLUSIVE_EFF_MIRACLE_EYE`), so the calc needs
+ * only the pair. Empty without one. Reads no RNG.
+ */
+export function exclusiveTypeMatchups(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): readonly ExclusiveTypeMatchup[] {
+    return exclusiveEffectsOf(stats).flatMap(({ effect }) =>
+        effect.kind === 'typeMatchupUp' ? [{ moveTypes: effect.moveTypes, targetType: effect.targetType }] : [],
     );
 }
 

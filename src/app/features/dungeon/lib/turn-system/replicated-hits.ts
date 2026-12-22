@@ -67,6 +67,8 @@ export function replicatedHitsFromResults(
         if (result.cured?.length) hit.cured = [...result.cured];
         // A spent shield or a spat catch (#6486, part 19): on every copy.
         if (result.abilityForme) hit.formeAfter = result.abilityForme;
+        // A teammate's bag item sends it away (doc 88 §8 EX-6c): its owner warps it.
+        if (result.warpedBy && target?.isRemotePeer) hit.warp = true;
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {

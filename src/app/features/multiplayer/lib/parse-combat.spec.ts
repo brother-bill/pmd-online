@@ -418,6 +418,16 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect(kept).toEqual(THROWN.hits![0]);
     });
 
+    it('carries the warp a player\'s own bag item rolled, for a player only and only as `true` (doc 88 §8 EX-6c)', () => {
+        const read = (over: Record<string, unknown>) => {
+            const body = event(thrownHit(over))?.body;
+            return body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;
+        };
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', warp: true })?.warp).toBe(true);
+        expect(read({ warp: true })).toEqual(THROWN.hits![0]);
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', warp: 'yes' })).not.toHaveProperty('warp');
+    });
+
     it('drops a hit field it does not know — how an older client reads a newer host’s hit', () => {
         const body = event(thrownHit({ fromTheFuture: ['x'] }))?.body;
         const hit = body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;

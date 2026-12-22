@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 128;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 93;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -48,6 +48,11 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 128;
  * `weatherSpeed`, 13 `weatherStatusGuard` and 18 `typeGuard`, so all 72 type
  * items are built. EX-6b (doc 88 §8 EX-6) wired `counterStatus`, with its
  * rows, at 128 unbuilt: 58 items that sometimes give an attacker a status.
+ * EX-6c (doc 88 §8 EX-6) wired the chances and reactions on a hit, with
+ * their rows, at 93 unbuilt: 35 items, 8 `typeMatchupUp`, 6 `xpOnDamage`, 5
+ * `thrownBounce`, 4 `thrownGuard`, 3 `endureChance`, 3 `lowHpWarp`, 2
+ * `attackerSlow`, and 1 each of `invisibleWhenHit`, `speedUpWhenHit`,
+ * `statusReflect` and `moveReflect`.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -70,6 +75,17 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'weatherStatusGuard',
     'typeGuard',
     'counterStatus',
+    'typeMatchupUp',
+    'xpOnDamage',
+    'thrownBounce',
+    'thrownGuard',
+    'endureChance',
+    'lowHpWarp',
+    'attackerSlow',
+    'invisibleWhenHit',
+    'speedUpWhenHit',
+    'statusReflect',
+    'moveReflect',
 ]);
 
 /**
@@ -141,4 +157,19 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Heart Tiara': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
     'Glameow Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
     'Shadow Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    // EX-6c: one item per kind (both matchups, and a bounce for a species
+    // item and an egg item), met by a real strike or a real throw.
+    'Emit Ring': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Metang Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Pep Sash': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Speed Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Egg Shard': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Strike Ruff': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Freeze Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Edify Robe': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Spina-Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Heart Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Eon Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Rainbow Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    'Chatot Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
 };

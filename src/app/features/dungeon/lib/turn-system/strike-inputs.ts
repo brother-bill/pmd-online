@@ -57,6 +57,7 @@ import {
     activeAbilities,
     activeAbility,
 } from './ability-engine';
+import { exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
 import { genderOf } from './gender';
 import { strikeMoveRank } from './body-move-ranks';
 import {
@@ -84,7 +85,10 @@ export interface StrikeUse {
     damageScale?: number;
     /** Another move called this one (`EntityAction.calledMove`): it fights at rank 1 (doc 87 §4). */
     calledMove?: boolean;
-    /** A Magic Bounce turned this status move back on its user, and it is not turned again. */
+    /**
+     * A Magic Bounce or a bag item (Rainbow Veil, Chatot Scarf: doc 88 §8
+     * EX-6c) turned this move back on its user, and it is not turned again.
+     */
     bounced?: boolean;
 }
 
@@ -479,6 +483,16 @@ export function strongWindsOf(
 }
 
 /**
+ * The attacker's `typeMatchupUp` items (doc 88 §8 EX-6c), written only when
+ * the bag gives one, so every other strike's context is what it always was.
+ * The enemy AI's estimate for a partner reads it too.
+ */
+export function bagMatchupsOf(attacker: DungeonEntity): Pick<PMDDamageContext, 'attackerMatchups'> {
+    const attackerMatchups = exclusiveTypeMatchups(attacker.stats);
+    return attackerMatchups.length > 0 ? { attackerMatchups } : {};
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -548,6 +562,7 @@ export function strikeDamageContext(
         // Foresight / Odor Sleuth: an Exposed Ghost takes Normal and
         // Fighting moves at the type chart's own value.
         ...(isExposed(target) ? { defenderExposed: true } : {}),
+        ...bagMatchupsOf(attacker),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/

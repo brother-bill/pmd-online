@@ -28,8 +28,8 @@ describe('exclusiveGrantSet: the Dev tools grant of exclusive items (doc 88 EX-1
             'scizor_wing', 'scizor_card', 'steel_charm', 'red_armlet',
         ];
         for (const id of wanted) expect(ids.includes(id), id).toBe(id in ITEM_REGISTRY);
-        // Today's rows: only Strike Ruff (EX-6c) has none.
-        expect(ids).toEqual(expect.arrayContaining(['grass_silk', 'grass_dust', 'grass_gem', 'soothe_globe', 'scizor_wing', 'red_armlet']));
+        // Every one of them has a row since EX-6c built Strike Ruff.
+        expect(ids).toEqual(expect.arrayContaining(wanted));
     });
 
     it('is small: the EX-1 kinds plus one family and one line, not the catalogue', () => {

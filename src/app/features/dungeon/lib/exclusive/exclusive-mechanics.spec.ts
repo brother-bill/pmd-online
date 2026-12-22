@@ -34,7 +34,13 @@ describe('exclusive item mechanics', () => {
     );
 
     /** The recorded kinds no ability mechanic runs: each has a reader of its own. */
-    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter', 'weatherSpeed', 'counterStatus']);
+    const EX_6A = new Set(['pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter']);
+    /** EX-6c's eleven, checked in `exclusive-on-hit.verified.spec.ts`. */
+    const EX_6C = new Set([
+        'typeMatchupUp', 'xpOnDamage', 'thrownBounce', 'thrownGuard', 'endureChance', 'lowHpWarp',
+        'attackerSlow', 'invisibleWhenHit', 'speedUpWhenHit', 'statusReflect', 'moveReflect',
+    ]);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', ...EX_6A, ...EX_6C]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -53,11 +59,14 @@ describe('exclusive item mechanics', () => {
     });
 
     it('records EX-6a\'s four reader kinds, which are no ability mechanic: 32 items', () => {
-        const read = rows.filter(([, item]) => {
-            const { kind } = item.exclusive!.effect;
-            return READ_ELSEWHERE.has(kind) && kind !== 'ppSaver' && kind !== 'weatherSpeed' && kind !== 'counterStatus';
-        });
+        const read = rows.filter(([, item]) => EX_6A.has(item.exclusive!.effect.kind));
         expect(read).toHaveLength(32);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+    });
+
+    it('records EX-6c\'s eleven kinds, which are no ability mechanic: 35 items', () => {
+        const read = rows.filter(([, item]) => EX_6C.has(item.exclusive!.effect.kind));
+        expect(read).toHaveLength(35);
         for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
     });
 

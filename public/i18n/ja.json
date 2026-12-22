@@ -19624,6 +19624,9 @@
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
                 "exclusive": "{{item}}は バッグに あるだけで はたらく。 つかったり もたせたり なげたり できない。",
                 "exclusive-counter": "{{source}}の {{item}}が はねかえした！ {{name}}に {{amount}}の ダメージ！",
+                "exclusive-exp": "{{name}}の {{item}}が ダメージを {{amount}}の けいけんちに かえた！",
+                "exclusive-throw-guard": "{{item}}は はずれた！ {{name}}の {{guard}}が そらした！",
+                "exclusive-throw-bounce": "{{item}}は {{name}}の {{guard}}に はねかえされた！",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"

@@ -1182,6 +1182,9 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // only one the battle-formes table names, in its spelling. Anything
         // else drops the field, never the hit.
         const formeAfter = battleFormeSpecies(entry['formeAfter']);
+        // The target's bag item sends it away (doc 88 §8 EX-6c): only `true`
+        // means anything, and only for a player. Anything else drops it.
+        const warp = entry['warp'] === true && typeof targetPeerId === 'string';
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1190,7 +1193,8 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp'> = {};
+        if (warp) outcome.warp = true;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;

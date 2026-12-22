@@ -53,10 +53,13 @@ describe('the item manifest', () => {
     });
 
     it('lists an exclusive item only once something hands it out (doc 88 §8 EX-1a)', () => {
-        // `grant-tables.ts` knows two ways so far: a hatch, for five egg items,
+        // `grant-tables.ts` knows two ways so far: a hatch, for the nine egg items with a row,
         // and a Treasure Box, for the 220 items the source table says are in one (EX-4a).
         const listed = manifest.filter(entry => entry.kind === 'item' && entry.group === 'exclusive');
-        const hatched = ['blue_jewel', 'guard_sand', 'red_jewel', 'thundershard', 'yellow_jewel'];
+        const hatched = [
+            'blue_jewel', 'chic_shard', 'egg_shard', 'guard_sand', 'heroic_medal',
+            'purple_jewel', 'red_jewel', 'thundershard', 'yellow_jewel',
+        ];
         const boxed = EXCLUSIVE_ITEMS_TABLE.filter(row => row.sources.some(source => source.kind === 'treasure-box')).map(row =>
             exclusiveItemId(row.name),
         );

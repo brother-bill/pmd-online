@@ -38,9 +38,10 @@ import {
 } from './iq-skills';
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
-import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { digTunnel } from './wall-dig';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
@@ -699,20 +700,15 @@ export class ItemUseHandler {
             thrownPierceFromHeldItem(entity);
         // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
         const gapProber = iqGapProber(entity);
-        const { path, targets, landing } = itemThrowPath(
+        const { path, targets: onLine, landing } = itemThrowPath(
             def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
         );
-        const rest = targets.length === 0 && this.dungeonState
-            ? thrownItemRest(path, pos =>
-                tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
-            )
-            : undefined;
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
         // NOT an entity on anybody's grid, so `targets` can never contain
         // one: the flight has to be asked about the shared downed list
         // separately, and the seed stops at the first body it reaches.
-        const body = this.downedTeammateOnPath(def, path, targets);
+        const body = this.downedTeammateOnPath(def, path, onLine);
         // A teammate CATCHES a throw that does nothing on hit (doc 06 §3.6,
         // owner 2026-09-25): the first one it reaches takes it, and the
         // flight ends there. Nothing earlier on a piercing line was touched
@@ -720,7 +716,13 @@ export class ItemUseHandler {
         // Catcher IQ catches the rest too, but only as the FIRST body the
         // flight reaches: a seed that already went off on a foe ahead of it
         // is not there to catch.
-        const catcher = body ? undefined : throwCatcher(def, targets);
+        const catcher = body ? undefined : throwCatcher(def, onLine);
+        // The bag's guards (doc 88 §8 EX-6c): a holder the throw does not
+        // touch, or that sends it back. After the catch, which is no hit.
+        const reach = body || catcher ? { reached: onLine, turned: [] } : throwReach(onLine);
+        const targets = reach.reached;
+        const rest = targets.length === 0 ? this.throwRest(def, path, reach) : undefined;
+        const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
 
         // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
         // the floor host owns is the host's to resolve. A body, a catch and a
@@ -735,7 +737,9 @@ export class ItemUseHandler {
             item: itemName,
         });
         const from = { ...entity.position };
-        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing;
+        // A bounced item flies to its holder first, and from there to `rest`.
+        const stop = bouncedOff?.position ?? rest ?? landing;
+        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : stop;
         // Before our own flight starts, not after it: the drop it ends in is
         // reported at the landing, and a teammate who heard of the item first
         // saw it appear on the floor with no throw (playtest 2026-10-06).
@@ -746,18 +750,25 @@ export class ItemUseHandler {
             hitDelayMs: ITEM_THROW_LAUNCH_MS,
         });
         // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
-        const animations: Promise<void>[] = [];
-        EventBus.emit(AppEvents.ITEM_THROWN, {
-            itemKey,
+        const fly = async (leg: { from: GridPosition; to: GridPosition; hits?: GridPosition[] }): Promise<void> => {
+            const animations: Promise<void>[] = [];
+            EventBus.emit(AppEvents.ITEM_THROWN, {
+                itemKey,
+                ...leg,
+                pierce,
+                animate: animation => { animations.push(animation); },
+            });
+            await Promise.all(animations);
+        };
+        await fly({
             from,
             to,
-            pierce,
             // Where it bursts on the way: every body it reaches, unless a
             // catch or a body ends it (those are not hits).
             hits: body || catcher ? undefined : targets.map(target => ({ ...target.position })),
-            animate: animation => { animations.push(animation); },
         });
-        await Promise.all(animations);
+        if (bouncedOff && rest && chebyshev(rest, bouncedOff.position) > 0) await fly({ from: to, to: rest });
+        this.sayTurned(def.name, reach, context);
         if (body) {
             // The seed breaks on the body rather than landing as loot: it is
             // spent here and the SCENE turns it into the host-ordered revive
@@ -947,19 +958,18 @@ export class ItemUseHandler {
         if (!def) return { flight: { from, to: from, pierce: false }, hits: [], defeats: [] };
         const pierce =
             (def.throwable?.pierce ?? false) || iqPierceHurler(thrower) || thrownPierceFromHeldItem(thrower);
-        const { path, targets, landing } = itemThrowPath(
+        const { path, targets: onLine, landing } = itemThrowPath(
             def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
         );
+        const reach = throwReach(onLine);
+        const targets = reach.reached;
         context.addMessage('dungeon.log.item.threw', { name: who(thrower), item: def.name });
+        this.sayTurned(def.name, reach, context);
         const flightTo = (to: GridPosition): PeerItemFlight => ({
             from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
         });
         if (targets.length === 0) {
-            const rest = this.dungeonState
-                ? thrownItemRest(path, pos =>
-                    tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
-                )
-                : undefined;
+            const rest = this.throwRest(def, path, reach);
             context.addMessage(rest
                 ? logLine('dungeon.log.item.throw-landed', { item: def.name })
                 : logLine('dungeon.log.item.throw-vanished'));
@@ -996,7 +1006,33 @@ export class ItemUseHandler {
             }
             hits.push(hitFrom(target, before, damage, fainted));
         }
-        return { flight: flightTo(landing), hits, defeats };
+        // A piercing throw a bag item sent back ends its flight on that holder.
+        const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
+        return { flight: flightTo(bouncedOff?.position ?? landing), hits, defeats };
+    }
+
+    /**
+     * Where a throw that hit nobody comes to rest: the nearest tile that can
+     * hold it, back from the end of its flight, or from where a bag's guard
+     * sent it (`turnedThrowPath`). Undefined when nothing can hold it.
+     */
+    private throwRest(def: ItemDef, path: readonly GridPosition[], reach: ThrowReach): GridPosition | undefined {
+        if (!this.dungeonState) return undefined;
+        const tiles = turnedThrowPath(path, reach, {
+            arc: def.throwable?.arc ?? false,
+            range: def.throwable?.range ?? BALANCE.throwRange,
+        });
+        return thrownItemRest(tiles, pos => tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)));
+    }
+
+    /** One line for each holder a bag item kept the throw off (doc 88 §8 EX-6c). */
+    private sayTurned(item: string, { turned }: ThrowReach, context: TurnEngineContext): void {
+        for (const { holder, item: guard, bounced } of turned) {
+            context.addMessage(
+                bounced ? 'dungeon.log.item.exclusive-throw-bounce' : 'dungeon.log.item.exclusive-throw-guard',
+                { name: who(holder), guard, item },
+            );
+        }
     }
 
     /**
