@@ -22,7 +22,7 @@ import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
-import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
@@ -44,7 +44,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
-import { MAX_LEVEL } from '../../shared/types/pokemon';
+import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -76,7 +76,7 @@ import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
-import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import { chanceText, commas, countOf, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
     BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID,
@@ -1529,6 +1529,17 @@ export const PIT_REST_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     ? [`Every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors the Pit has a rest floor: one small room with no wild Pokémon, items, traps, weather or wind. Which floor it is changes from run to run. The wild Pokémon it would have held wait on the next floor, which has ${BALANCE.pitRest.foesAfterRest} times as many as usual.`]
     : [];
 
+/** The relearner in the Pit's own topic: his price and his limit, short. `PIT_TUTOR_PARAGRAPHS` says the rest. */
+export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
+    : [];
+
+/** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
+export const PIT_PICKER_BULLETS: readonly string[] = [
+    `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
+    'Your picks are remembered on your device. In a party, each player picks for their own Pokémon, and your pick also counts when you follow a teammate in. A Pit run already under way keeps the moves it has.',
+];
+
 /** The Pit's relearner, or none while the rest floors are off. */
 export const PIT_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.pitRest.enabled
     ? [`On a rest floor of the ${PIT_NAME}, Electivire also teaches a level-up move back in the middle of a run, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. He sells status moves, and attacks of power ${BALANCE.pitRest.maxMovePower} or less with all their hits added up. Each player can buy ${BALANCE.pitRest.movesPerRun} in one run. The move lasts for that run only: your Pokémon at home does not learn it.`]
@@ -2521,11 +2532,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
+                ...PIT_KEEPER_BULLETS,
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
-            ] },
+            ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',

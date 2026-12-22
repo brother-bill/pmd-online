@@ -371,8 +371,15 @@ raised the Pit's EXP (`BALANCE.pitExp`):
 | before (×0.4) | 9 | 12 | 14 | 22 | 26 |
 | ×0.8, no catch-up | 10 | 14 | 17 | 28 | 33 |
 | after | 11 | 22 | 35 | 75 | 96 |
+| after, with rest floors (2026-12-22) | 11 | 22 | 35 to 36 | 75 | 96 |
 
 Two kills a floor or six move the after row by a level or two either way.
+The last row is the Pit since its rest floors (doc 97): one floor in every 20
+to 25 has no foes, and the next fighting floor holds twice as many
+(`BALANCE.pitRest.foesAfterRest`). It is the spread over 400 run seeds, in
+the same sim. The team is never more than two levels from the row above it,
+and never more than eight below the foes from floor 30 down, so
+`BALANCE.pitExp` did not change.
 `pit-exp.spec.ts` holds the entrant within eight levels of the floor's foes
 from floor 30 down, never more than four above them, and a team that fights
 more never lower. Seeded runs (doc 87) climb the same ramp and still pay
