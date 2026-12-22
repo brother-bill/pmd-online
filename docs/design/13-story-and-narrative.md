@@ -916,6 +916,7 @@ Implementation begins after that pass.
 
 - #5348 Translated name tables (§14 rule 5, decision 4): every speaker name
   is a `species.<slug>` key, with English values in all three languages.
+  Item names are not part of it: they have Spanish rows (#7288).
 - none (owned by doc 68, which superseded §6) The eight-act material: §4's
   arc spans, §5's budget, §6's beat maps, §8's ripple act numbers and vow
   placements, §10's event list and §16's budget. What of it the campaign

@@ -2,7 +2,7 @@
     "$comment": [
         "Files allowed to hold English string literals, with the count and why (scripts/english-literals.mjs, run by `pnpm run lint`).",
         "Categories: internal (never rendered: ids, diagnostics, logs, validators), dev-only (developer tools),",
-        "data-known (registry data kept in English for now: moves by owner decision 2026-12-03; items, species, abilities, IQ skills under #5348; the wiki; credits),",
+        "data-known (registry data kept in English for now: moves by owner decision 2026-12-03; species, abilities, IQ skills under #5348; item names are the English source of item_names.*, shown through item-name.ts, #7288; the wiki; credits),",
         "stays-english (shown but deliberately English: brands, key names, codes). Built from the 2026-12-03 line-by-line audit."
     ],
     "files": {
@@ -276,7 +276,7 @@
         },
         "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
             "count": 1,
-            "reason": "data-known 1: the item name Reviver Seed, passed as a param (#5348)"
+            "reason": "data-known 1: the item name Reviver Seed, passed as a param until it reads item-name.ts (#7288)"
         },
         "src/app/features/dungeon/scenes/dungeon.scene.ts": {
             "count": 3,
@@ -656,7 +656,7 @@
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
-            "reason": "data-known 8: item name (deposit boxes are items): #5348"
+            "reason": "data-known 8: item name (deposit boxes are items), the English source of item_names.id.* (#7288)"
         },
         "src/app/shared/config/dojo/dojo.config.ts": {
             "count": 17,
@@ -676,7 +676,7 @@
         },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
-            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): species, dungeon and episode names under #5348; exclusive item names have no item_names row yet and stay English (item-name.ts, #7288); nothing renders it yet"
         },
         "src/app/shared/config/exclusive-items/exclusive-effect-text.ts": {
             "count": 45,
@@ -688,7 +688,7 @@
         },
         "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
             "count": 14,
-            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): exclusive item names, which have no item_names row yet (item-name.ts, #7288), and the addition note; nothing renders it yet"
         },
         "src/app/shared/config/exclusive-items/exclusive-item-id.ts": {
             "count": 1,
@@ -712,7 +712,7 @@
         },
         "src/app/shared/config/item-registry.ts": {
             "count": 394,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -740,7 +740,7 @@
         },
         "src/app/shared/config/swatch-registry.ts": {
             "count": 8,
-            "reason": "data-known 8: themeName, the source of the bag item name (#5348); the UI shows story.home.swatch.*"
+            "reason": "data-known 8: themeName, the source of the English bag item name (item_names.wallpaper and .floor, #7288); the UI shows story.home.swatch.*"
         },
         "src/app/shared/config/town/townsfolk.config.ts": {
             "count": 3,

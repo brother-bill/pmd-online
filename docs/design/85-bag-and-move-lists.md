@@ -322,8 +322,10 @@ marks.
 - **Keyboard, pad and touch:** unchanged, because the lists are unchanged.
   The boxes follow the cursor and are never hover-only.
 - **Language:** every new word is a key in en, es and ja. Move names stay
-  English (owner); item names are #5348; until then both, and the effect
-  text, are registry English marked `lang="en"`.
+  English (owner). Item names have Spanish rows and one helper,
+  `shared/lib/items/item-name.ts` (#7288); in Japanese they stay English.
+  Until a list reads that helper its item names, like the move names and
+  the effect text, are registry English marked `lang="en"`.
 
 ## §8 Behavior (decided)
 
@@ -527,7 +529,7 @@ one of them.
 
 Out of scope: the battle move cards and wheel (already done, doc 69),
 the shops and storage (`appPmdItemTile`), and translating item names
-(#5348; move names stay English, by the owner's rule).
+(#7288, `item-name.ts`; move names stay English, by the owner's rule).
 
 ## §11 The mockups
 
