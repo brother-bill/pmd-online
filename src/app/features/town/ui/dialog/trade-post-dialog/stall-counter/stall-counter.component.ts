@@ -856,11 +856,11 @@ export class StallCounterComponent {
 
     /** An item tile's name is the item's (its stack is the badge); a Pokémon's is "Name Lv n". */
     protected listingName(listing: Listing): string {
-        return listing.kind === 'item' ? itemName(listing.itemId ?? '') : this.listingLabel(listing);
+        return listing.kind === 'item' ? itemName(this.store.labels, listing.itemId ?? '') : this.listingLabel(listing);
     }
 
     protected pickName(pick: VaultPick): string {
-        return pick.kind === 'item' ? itemName(pick.itemId) : this.pickLabel(pick);
+        return pick.kind === 'item' ? itemName(this.store.labels, pick.itemId) : this.pickLabel(pick);
     }
 
     private iconFor(itemId: string | null): string | null {
@@ -1067,7 +1067,7 @@ export class StallCounterComponent {
     /** The good as the confirmation names it: the quantity being listed, not the stack. */
     private listedGood(pick: VaultPick, qty: number): string {
         return pick.kind === 'item'
-            ? this.t('story.market.good.item', { name: itemName(pick.itemId), qty })
+            ? this.t('story.market.good.item', { name: itemName(this.store.labels, pick.itemId), qty })
             : this.pickLabel(pick);
     }
 

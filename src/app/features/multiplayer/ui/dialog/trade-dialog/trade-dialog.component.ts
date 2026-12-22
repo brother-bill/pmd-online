@@ -38,9 +38,10 @@ import type {
     TradeSummaryLine,
     TradeSummaryStatus,
 } from '../../../../../shared/components/trade-summary/trade-summary.component';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { describeItem } from '../../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
 import { clampQty, pickerMax, stepQty } from '../../../../../shared/lib/items/storage-quantity';
@@ -98,10 +99,6 @@ interface TradeLine {
 
 /** The phases before anything moves (the machine's `NEGOTIATING`). */
 const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
-
-function itemName(itemId: string): string {
-    return getItemDef(itemId)?.name ?? itemId;
-}
 
 function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
     return rows.map(([itemId, qty]) => ({ kind: 'item', itemId, qty }));
@@ -620,6 +617,11 @@ export class TradeDialogComponent {
         return this.trans.instant(key, params) as string;
     }
 
+    /** In the player's language; the offer on the wire is ids. */
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
     protected readonly title = computed(() =>
         this.t('story.trade.title', { name: this.view().peer.name }),
     );
@@ -628,7 +630,7 @@ export class TradeDialogComponent {
     private readonly offeredQty = computed(() => new Map(this.view().mine));
 
     protected readonly theirs = computed<TradeLine[]>(() =>
-        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: itemName(itemId), qty })),
+        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: this.itemName(itemId), qty })),
     );
 
     protected readonly cells = computed<TradeCell[]>(() => {
@@ -638,7 +640,7 @@ export class TradeDialogComponent {
             const blocked = !isTradeable(stack.itemId) ? 'untradeable' : loose <= 0 ? 'sticky' : null;
             return {
                 itemId: stack.itemId,
-                name: itemName(stack.itemId),
+                name: this.itemName(stack.itemId),
                 qty: stack.qty,
                 stickyQty: stack.stickyQty,
                 offerable: blocked === null ? loose : 0,
@@ -652,7 +654,7 @@ export class TradeDialogComponent {
         const inBag = new Set(cells.map(cell => cell.itemId));
         for (const [itemId, qty] of this.view().mine) {
             if (inBag.has(itemId)) continue;
-            cells.push({ itemId, name: itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
+            cells.push({ itemId, name: this.itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
         }
         return cells;
     });
@@ -708,7 +710,7 @@ export class TradeDialogComponent {
     private rowsText(rows: readonly TradeRow[]): string {
         if (rows.length === 0) return this.t('story.trade.readyLine.nothing');
         return rows
-            .map(([itemId, count]) => this.t('story.trade.readyLine.item', { count, item: itemName(itemId) }))
+            .map(([itemId, count]) => this.t('story.trade.readyLine.item', { count, item: this.itemName(itemId) }))
             .join(', ');
     }
 
@@ -911,7 +913,7 @@ export class TradeDialogComponent {
         switch (change.c) {
             case 'theirOffer': {
                 const lines = change.delta.map(d => {
-                    const item = itemName(d.itemId);
+                    const item = this.itemName(d.itemId);
                     if (d.from === 0) return this.t('story.trade.live.added', { name, count: d.to, item });
                     if (d.to === 0) return this.t('story.trade.live.removed', { name, item });
                     return this.t('story.trade.live.changed', { name, count: d.to, item });

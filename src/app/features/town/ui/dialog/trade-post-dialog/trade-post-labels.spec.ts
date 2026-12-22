@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import type { Listing } from '@singularity/pmd-contracts';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { transStub } from '../../../../../../testing/trade-post-harness';
 import {
+    itemName,
     listingLabel,
     parcelStatusLabel,
     pickLabel,
@@ -20,6 +22,9 @@ const labels: PostLabelContext = {
     t: (key, params) => transStub.instant(key, params),
     speciesName: species => species.toUpperCase(),
 };
+
+/** The same, for a player reading Spanish. */
+const spanish: PostLabelContext = { ...labels, t: esInstant };
 
 const listing = (over: Partial<Listing>): Listing => ({
     id: 1,
@@ -41,19 +46,19 @@ const listing = (over: Partial<Listing>): Listing => ({
 describe('Trade Post labels', () => {
     describe('resolveItemId', () => {
         it('keeps an exact id, and resolves a typed name to its id', () => {
-            expect(resolveItemId('reviver_seed')).toBe('reviver_seed');
-            expect(resolveItemId('  Reviver Seed ')).toBe('reviver_seed');
+            expect(resolveItemId(labels, 'reviver_seed')).toBe('reviver_seed');
+            expect(resolveItemId(labels, '  Reviver Seed ')).toBe('reviver_seed');
         });
 
         it('sends an unknown name as typed, so the empty answer is honest', () => {
-            expect(resolveItemId('Not An Item')).toBe('not an item');
+            expect(resolveItemId(labels, 'Not An Item')).toBe('not an item');
         });
 
         it('says whether the text names an item at all (the Everything search)', () => {
-            expect(matchItemId('Reviver Seed')).toBe('reviver_seed');
-            expect(matchItemId('reviver_seed')).toBe('reviver_seed');
-            expect(matchItemId('eevee')).toBeNull();
-            expect(matchItemId('   ')).toBeNull();
+            expect(matchItemId(labels, 'Reviver Seed')).toBe('reviver_seed');
+            expect(matchItemId(labels, 'reviver_seed')).toBe('reviver_seed');
+            expect(matchItemId(labels, 'eevee')).toBeNull();
+            expect(matchItemId(labels, '   ')).toBeNull();
         });
     });
 
@@ -133,5 +138,53 @@ describe('Trade Post labels', () => {
                 pokemon: { species: 'eevee', mirror: null },
             } as never),
         ).toBe(transStub.instant('story.market.good.species', { name: 'EEVEE' }));
+    });
+
+    describe('in Spanish', () => {
+        it('names the item in a listing, a pick, a parcel side and a withdrawal', () => {
+            expect(itemName(spanish, 'oran_berry')).toBe('Baya Aranja');
+            expect(listingLabel(spanish, listing({ itemId: 'oran_berry' }))).toBe('Baya Aranja ×2');
+            expect(pickLabel(spanish, { key: 'item:1', kind: 'item', itemId: 'oran_berry', qty: 4 })).toBe(
+                'Baya Aranja ×4',
+            );
+            const side = { items: [{ itemId: 'oran_berry', qty: 2 }], pokemonIds: [], poke: 0 };
+            expect(sideLabel(spanish, side)).toBe('Baya Aranja ×2');
+            expect(withdrawalLabel(spanish, { kind: 'item', itemId: 'oran_berry', qty: 1 })).toBe('Baya Aranja ×1');
+        });
+
+        it('keeps the id, not the name, on the lines the step header draws', () => {
+            const side = { items: [{ itemId: 'oran_berry', qty: 2 }], pokemonIds: [], poke: 0 };
+            expect(sideLines(spanish, side)).toEqual([{ kind: 'item', itemId: 'oran_berry', qty: 2 }]);
+        });
+
+        it.each(['Baya Aranja', 'baya aranja', '  BAYA  ARANJA ', 'Oran Berry', 'oran berry', 'oran_berry'])(
+            'finds the Oran Berry by "%s"',
+            text => {
+                expect(matchItemId(spanish, text)).toBe('oran_berry');
+                expect(resolveItemId(spanish, text)).toBe('oran_berry');
+            },
+        );
+
+        it('reads a name with or without its accents', () => {
+            expect(itemName(spanish, 'crystal_lamp')).toBe('Lámpara de cristal');
+            expect(matchItemId(spanish, 'Lámpara de cristal')).toBe('crystal_lamp');
+            expect(matchItemId(spanish, 'lampara de cristal')).toBe('crystal_lamp');
+        });
+
+        it('takes the name the shelf shows before an English one it replaced', () => {
+            expect(matchItemId(labels, 'Lucky Charm')).toBe('lucky_charm');
+            expect(itemName(spanish, 'lucky_charm')).toBe('Amuleto de la Suerte');
+            expect(matchItemId(spanish, 'Lucky Charm')).toBe('chansey_lucky_charm');
+        });
+
+        it('leaves text that names no item to the species search, and sends it as typed', () => {
+            expect(matchItemId(spanish, 'eevee')).toBeNull();
+            expect(matchItemId(spanish, 'Baya')).toBeNull();
+            expect(resolveItemId(spanish, 'Báya Nada')).toBe('báya nada');
+        });
+    });
+
+    it('does not know a Spanish name while the game is in English', () => {
+        expect(matchItemId(labels, 'Baya Aranja')).toBeNull();
     });
 });

@@ -508,7 +508,7 @@ export class VaultCounterComponent {
                 },
             ];
         }
-        const name = row.pick?.kind === 'item' ? itemName(row.pick.itemId) : '';
+        const name = row.pick?.kind === 'item' ? itemName(this.store.labels, row.pick.itemId) : '';
         const qty = this.pickQty();
         return [
             { kind: 'one', qty: 1, label: this.t(keys.one), aria: this.t(keys.oneAria, { name }) },
@@ -620,7 +620,7 @@ export class VaultCounterComponent {
     /** An item tile's name is the item's (its stack is the badge); the wallet's is "250 P". */
     protected tileName(row: VaultRow): string {
         if (row.pick === null) return this.t('story.market.vault.wallet.tile', { amount: this.store.wallet() });
-        return row.pick.kind === 'item' ? itemName(row.pick.itemId) : row.label;
+        return row.pick.kind === 'item' ? itemName(this.store.labels, row.pick.itemId) : row.label;
     }
 
     protected tileQty(row: VaultRow): number | null {
