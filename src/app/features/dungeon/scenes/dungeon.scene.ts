@@ -515,7 +515,8 @@ import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/me
 import { PeerMegaWatch } from '../lib/peer-mega-watch';
 import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '../lib/mega-look';
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
-import { pickMissionTile } from '../lib/missions/mission-tile';
+import { pickMissionTile, type MissionTileFloor } from '../lib/missions/mission-tile';
+import { outlawRoom, type OutlawRoom } from '../lib/missions/outlaw-room';
 import { missionObjectiveLabel } from '../lib/missions/mission-objective-label';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -9632,7 +9633,7 @@ export class DungeonScene extends BaseScene {
         }
         if (!room.length) return null;
 
-        this.dungeonState.debugMarkMonsterHouse(room);
+        this.dungeonState.markMonsterHouse(room);
         this.dungeonState.springMonsterHouse();
         this.dungeonTurnStore.addMessage('dungeon.log.tile.monster-house');
         EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: at.x, y: at.y });
@@ -14148,13 +14149,14 @@ export class DungeonScene extends BaseScene {
         // party. The escort above still comes along: it walks WITH you.
         if (this.secretRoom) return;
 
+        const outlawTiles = new Set<string>();
         for (const entry of this.activeMissions) {
             const { mission } = entry;
             if (this.missionFloor(mission) !== floor) continue;
             if (mission.type === 'escort') continue; // handled above
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
-                if (await this.spawnOutlaw(mission)) this.floorObjectiveIds.add(mission.id);
+                if (await this.spawnOutlaw(mission, outlawTiles)) this.floorObjectiveIds.add(mission.id);
             } else if (mission.type === 'rescue' && mission.target) {
                 if (await this.spawnMissionClient(mission, 'rescue', mission.target)) {
                     this.floorObjectiveIds.add(mission.id);
@@ -14218,11 +14220,35 @@ export class DungeonScene extends BaseScene {
         return stats;
     }
 
-    /** True when the outlaw is on the floor. */
-    private async spawnOutlaw(mission: Mission): Promise<boolean> {
+    /**
+     * The room a monster house outlaw waits in (`outlawRoom`), armed as this
+     * floor's Monster House unless the generator already built one; null for
+     * any other outlaw, and when no room fits. Marked before the outlaw's
+     * sprite loads, so a slow load never leaves this client's room unarmed.
+     */
+    private armOutlawRoom(mission: Mission, drawn: GridPosition, taken: ReadonlySet<string>): OutlawRoom | null {
+        if (missionVariantOf(mission) !== 'monster-house') return null;
+        const room = outlawRoom({
+            ...this.missionFloorTiles(),
+            drawn,
+            house: this.dungeonState.getMonsterHouseTiles(),
+            taken,
+        });
+        if (room && !this.dungeonState.hasMonsterHouse()) this.dungeonState.markMonsterHouse(room.tiles);
+        return room;
+    }
+
+    /**
+     * True when the outlaw is on the floor. `outlawTiles` holds where this
+     * floor's outlaws were staged so far, and takes this one's tile.
+     */
+    private async spawnOutlaw(mission: Mission, outlawTiles: Set<string>): Promise<boolean> {
         if (!this.entityGrid || !mission.target) return false;
-        const pos = this.findFreeMissionTile();
-        if (!pos) return false;
+        const drawn = this.findFreeMissionTile();
+        if (!drawn) return false;
+        const room = this.armOutlawRoom(mission, drawn, outlawTiles);
+        const pos = room ? { ...room.at } : drawn;
+        outlawTiles.add(`${pos.x},${pos.y}`);
         const sprite = getPMDSpriteInfo(mission.target);
 
         // Outlaws run a few levels over the floor, capped, with a slight stat edge (doc 05 §1)
@@ -14254,12 +14280,15 @@ export class DungeonScene extends BaseScene {
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
         // Names the wanted species, never the guise. An impostor with
-        // nobody to pass for is announced as the ordinary outlaw it is.
+        // nobody to pass for, or a gang with no room to wait in, is
+        // announced as the ordinary outlaw it is.
         const line = stats.runsFromFoes
             ? 'dungeon.log.mission.thief-here'
             : guise
               ? 'dungeon.log.mission.impostor-here'
-              : 'dungeon.log.mission.outlaw-here';
+              : room
+                ? 'dungeon.log.mission.gang-here'
+                : 'dungeon.log.mission.outlaw-here';
         this.dungeonTurnStore.addMessage(line, { target: mission.target });
         return true;
     }
@@ -14730,13 +14759,17 @@ export class DungeonScene extends BaseScene {
      */
     /** `pickMissionTile` on this floor: ground the team can walk to from the stairs. */
     private findFreeMissionTile(reserved?: ReadonlySet<string>): GridPosition | null {
-        return pickMissionTile({
+        return pickMissionTile({ ...this.missionFloorTiles(), reserved });
+    }
+
+    /** This floor as a job's staging reads it: the same on every client. */
+    private missionFloorTiles(): Omit<MissionTileFloor, 'reserved'> {
+        return {
             tiles: this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles,
             anchor: this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 },
             stairs: this.dungeonState.getStairLocations(),
             tileState: (x, y) => this.dungeonState.getTileStateAt(x, y),
-            reserved,
-        });
+        };
     }
 
     /**

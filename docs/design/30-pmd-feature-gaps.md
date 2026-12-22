@@ -509,7 +509,7 @@ the player or the browser:
 | HUD banner (`story.dungeon.monsterHouse.banner`) + the combat log line | nothing |
 
 **Reaching it from a probe.** `__pmdTestApi.forceMonsterHouse(radius)` →
-`DungeonScene.forceMonsterHouse` → `DungeonStateManager.debugMarkMonsterHouse`,
+`DungeonScene.forceMonsterHouse` → `DungeonStateManager.markMonsterHouse`,
 the counterpart of the existing `forceKecleonShop`. It marks the room around
 the leader and then raises the *real* `MONSTER_HOUSE_TRIGGERED` event, so
 everything after it is the shipped handler. It exists because the ambush was

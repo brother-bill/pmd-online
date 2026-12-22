@@ -22,7 +22,8 @@ import { DungeonScene } from './dungeon.scene';
  * follower's roster repair) and `redrawDroppedIllusion` stage them here over
  * a stand-in scene with a real `TurnEngine`, `EntityGrid` and store. What the
  * runner flag does is `runs-from-foes.spec.ts`; which species a guise can be
- * is `impostor-guise.spec.ts`.
+ * is `impostor-guise.spec.ts`. The third, the monster house outlaw, is
+ * `outlaw-house.spec.ts`.
  */
 
 const FLOOR_SEED = 0x7152_0001;
@@ -149,7 +150,6 @@ describe('staging an outlaw', () => {
     it.each<[Variant, string, boolean]>([
         [undefined, 'outlaw-here', false],
         ['thief', 'thief-here', true],
-        ['monster-house', 'outlaw-here', false],
     ])('%s: says %s, runs from the team: %s, drawn as itself', async (variant, line, runs) => {
         const c = client(job(variant));
         await c.stage();

@@ -778,16 +778,15 @@ export class DungeonStateManager {
     }
 
     /**
-     * Lay a Monster House on these tiles, re-arming it (`?debug` / e2e only).
+     * Lay a Monster House on these tiles, armed: the ordinary trigger path
+     * does the rest. For a floor the generator gave none, a monster house
+     * outlaw's room (`outlawRoom`) and `DungeonScene.forceMonsterHouse`.
      *
-     * The generator rolls one on a share of floors set by dungeon level
-     * (`BALANCE.floorHazardsByDL`) and only when the floor has no Kecleon
-     * shop. Until generator 18 it built none at all, so 35 floors of hunting
-     * for one is how this got written.
-     * The counterpart of `DungeonScene.forceKecleonShop`, and the same
-     * shape: mark the tiles, let the ordinary trigger path do the rest.
+     * It replaces any house the floor has and re-arms a sprung one, so a
+     * caller in play asks `hasMonsterHouse` first. The next floor build
+     * (`processGenerationResult`) clears it.
      */
-    debugMarkMonsterHouse(tiles: readonly { x: number; y: number }[]): number {
+    markMonsterHouse(tiles: readonly { x: number; y: number }[]): number {
         this.monsterHouseTiles.clear();
         for (const tile of tiles) this.monsterHouseTiles.add(`${tile.x},${tile.y}`);
         this.monsterHouseSprung = false;
