@@ -5,6 +5,8 @@ import type { SpriteVariantTraits } from '../../../../shared/lib/sprites/sprite-
 import type { Direction8 } from '../../../../shared/types/grid';
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { hasSprite } from '../../../../shared/config/sprite-coverage';
+import { SPOT_SEED_MAX, isSpotSeed } from '../../../../shared/lib/sprites/spot-seed';
+import type { SpottedStill } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
 
 /**
  * The sprite viewer's model (owner request 2026-11-14: "select any pokemon
@@ -228,6 +230,16 @@ export interface SpriteViewerStage {
     loadSpecies(id: string, variantId?: string): Promise<SpriteViewerLoadResult>;
     /** Switch the loaded species to another manifest variant. */
     switchVariant(variantId: string): Promise<boolean>;
+    /**
+     * Paint the loaded species from a spot seed, or go back to the stock
+     * spots (null): the same species, coat, animation and frame, on a
+     * manager of its own, as the game gives each Spinda. The last seed's
+     * painted textures are freed once the new ones are drawn. False when it
+     * did not land (a newer pick overtook it, or nothing is loaded).
+     */
+    setSpots(seed: number | null): Promise<boolean>;
+    /** The loaded coat's first standing frame, facing down, painted once per seed (the gallery). */
+    spotStills(seeds: readonly number[]): readonly SpottedStill[];
     /** Load (on demand) and play one animation through `PMDAnimationDriver`. */
     play(animation: string, direction: Direction8): Promise<boolean>;
     /** Load every animation of the current variant, for the sheet sweep. */
@@ -259,6 +271,36 @@ export interface SpriteViewerStageOptions {
 }
 
 export type SpriteViewerStageFactory = (options: SpriteViewerStageOptions) => Promise<SpriteViewerStage>;
+
+/** How many random seeds the spot gallery shows at once. */
+export const SPOT_GALLERY_SIZE = 24;
+
+/**
+ * A typed spot seed: decimal digits, or hex after `0x`. Null for anything
+ * else, and for a number outside 1 to `SPOT_SEED_MAX`.
+ */
+export function parseSpotSeed(text: string): number | null {
+    const trimmed = text.trim();
+    if (!/^(?:\d+|0x[0-9a-f]+)$/i.test(trimmed)) return null;
+    const seed = Number(trimmed);
+    return isSpotSeed(seed) ? seed : null;
+}
+
+/** A seed in hex, eight digits: each pair places one of the four face spots. */
+export function spotSeedHex(seed: number): string {
+    return `0x${seed.toString(16).toUpperCase().padStart(8, '0')}`;
+}
+
+/**
+ * The seed `delta` away, wrapping from one end of the range to the other.
+ * The stock spots (null) sit between the two ends: next is 1, previous is
+ * `SPOT_SEED_MAX`.
+ */
+export function stepSpotSeed(seed: number | null, delta: 1 | -1): number {
+    const next = (seed ?? 0) + delta;
+    if (next < 1) return SPOT_SEED_MAX;
+    return next > SPOT_SEED_MAX ? 1 : next;
+}
 
 /** Playback rates the viewer offers. */
 export const SPRITE_VIEWER_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2];

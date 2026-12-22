@@ -67,7 +67,7 @@ const OWN_RESOLVERS: Readonly<Record<string, string>> = {
     'features/town/ui/dialog/table-dialog/table-dialog.component.ts':
         'board pieces and memory cards: species art by dex number, no Pokémon behind them',
     'features/dev-tools/ui/dialog/sprite-viewer-dialog/sprite-viewer-extras.component.ts':
-        'the sprite viewer: the variant on the stage, chosen by hand, in stock spots',
+        'the sprite viewer: the variant on the stage, chosen by hand, in the spot seed picked there',
 };
 
 /** A hand-built portrait: reading a manifest's variants or building a file's URL. */

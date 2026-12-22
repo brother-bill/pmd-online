@@ -971,6 +971,14 @@ export class DungeonScene extends BaseScene {
      * the roster.
      */
     private leaderForme?: string;
+    /**
+     * The coat a Spinda leader the sprite viewer swapped in wears ("Use as
+     * leader", dev only): the variant and the spot seed picked there. It
+     * wins over the roster entry's own coat (`leaderSpriteVariant`) while the
+     * leader is that species, floor after floor. The next swap, a leader
+     * switch and a new visit drop it. Never saved, never sent.
+     */
+    private devLeaderCoat?: { pokemonId: string; coat: SpriteVariant };
     /** The Mega Evolution hints this run already gave (`megaFloorHint`; reset on a fresh run). */
     private readonly megaHintsShown = new Set<MegaHintKind>();
     /** Teammates' Megas as presence last showed them, so one that ends is told here too. */
@@ -1903,6 +1911,7 @@ export class DungeonScene extends BaseScene {
         // built in it (player report 2026-12-04).
         this.leaderMega = undefined;
         this.leaderForme = undefined;
+        this.devLeaderCoat = undefined;
         this.megaHintsShown.clear();
         this.peerMegaWatch.clear();
         this.rescueVisit = {};
@@ -6407,6 +6416,11 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.POKEMON_CHANGED, async data => {
+            if (data.spots !== undefined) {
+                await this.swapSpottedLeader(data.pokemonId, data.variantId, data.spots);
+                return;
+            }
+            this.devLeaderCoat = undefined;
             await this.switchPokemon(data.pokemonId);
             if (data.variantId) {
                 const mgr = this.pokemonManagers.get(data.pokemonId);
@@ -7677,6 +7691,18 @@ export class DungeonScene extends BaseScene {
      */
     private openSpriteViewerHere(): void {
         void openSpriteViewer(this.dialogService, this.debugTools);
+    }
+
+    /**
+     * The sprite viewer's swap for a species with a spot pattern: the seed is
+     * part of the coat, so it is loaded as one (`devLeaderCoat`) and the
+     * leader is rebuilt even when it already is that species.
+     */
+    private async swapSpottedLeader(pokemonId: string, variantId: string, seed: number | null): Promise<void> {
+        const coat: SpriteVariant = { variantId, ...(seed === null ? {} : { spots: seed }) };
+        if (pokemonId === this.currentPokemonId && spriteVariantKey(coat) === this.leaderCoatKey) return;
+        this.devLeaderCoat = { pokemonId, coat };
+        await this.rebuildLeaderSprite(pokemonId);
     }
 
     private async switchPokemon(pokemonId: string): Promise<void> {
@@ -10438,6 +10464,7 @@ export class DungeonScene extends BaseScene {
                 // leads in the forme it stood in (its carry, repointed to the
                 // leader's slot), and the old leader keeps its own as an ally.
                 this.leaderForme = this.carryOver?.formeSpecies;
+                this.devLeaderCoat = undefined;
                 // The save hands back the REAL entry; the run goes on under
                 // the cap it entered with (the carried stats already are).
                 this.leaderEntry = promoted
@@ -13356,9 +13383,11 @@ export class DungeonScene extends BaseScene {
      * (and arrival form), plus `resolveLeaderMega`'s forme, the same one
      * the body's stats, types and ability are built from, so the two
      * cannot disagree. A debug species swap (`pokemonId` no longer the
-     * roster leader's) wears the base coat.
+     * roster leader's) wears the base coat, or the one picked in the sprite
+     * viewer for a Spinda (`devLeaderCoat`).
      */
     private leaderSpriteVariant(pokemonId = this.currentPokemonId): SpriteVariant {
+        if (this.devLeaderCoat?.pokemonId === pokemonId) return this.devLeaderCoat.coat;
         const entry = this.leaderEntry;
         if (!entry || String(entry.dexNo).padStart(4, '0') !== pokemonId) return {};
         const mega = this.resolveLeaderMega();

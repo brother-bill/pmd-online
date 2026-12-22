@@ -4,6 +4,8 @@ import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-an
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { OffsetFrame } from '../../../../shared/lib/sprites/accessory-pose';
 import { provideSpriteFallback } from '../../../../shared/lib/pokemon-sprite/sprite-fallback';
+import { paintSpottedStills, spindaCoatOfVariant, stockAtlasKey } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
+import type { SpottedStill } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
 import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import type {
     SheetSize,
@@ -47,7 +49,8 @@ const OFFSET_COLORS: Record<string, number> = {
 const FRAME_BOX_COLOR = 0xffffff;
 const ANCHOR_COLOR = 0xffd76a;
 
-class SpriteViewerScene extends Phaser.Scene {
+/** Exported for its spec, which runs the stage over the fake scene. */
+export class SpriteViewerScene extends Phaser.Scene {
     private readyResolve!: () => void;
     readonly ready = new Promise<void>(resolve => (this.readyResolve = resolve));
     /** Called every frame, after the animations have advanced. */
@@ -67,8 +70,11 @@ class SpriteViewerScene extends Phaser.Scene {
     }
 }
 
-class PhaserSpriteViewerStage implements SpriteViewerStage {
+/** Exported for its spec; the dialog gets one from `createSpriteViewerStage`. */
+export class PhaserSpriteViewerStage implements SpriteViewerStage {
     private manager?: PokemonSpriteManager;
+    /** The species on the stage, once its manifest is in. */
+    private speciesId: string | null = null;
     private driver?: PMDAnimationDriver;
     private body?: Phaser.GameObjects.Sprite;
     private shadow?: Phaser.GameObjects.Sprite;
@@ -84,6 +90,8 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
     private paused = false;
     /** Bumped by each species load, so a slow one that lands late is dropped. */
     private generation = 0;
+    /** The same for a spot seed: the last one asked for is the one drawn. */
+    private spotsPick = 0;
     private destroyed = false;
     private lastReport = '';
 
@@ -132,10 +140,65 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
     async switchVariant(variantId: string): Promise<boolean> {
         const manager = this.manager;
         if (!manager || this.destroyed) return false;
+        const generation = this.generation;
         await manager.switchVariant(variantId).catch(() => undefined);
-        if (manager !== this.manager) return false;
+        // A new spot seed took this manager's place meanwhile: the coat was
+        // still asked for, so put it on the new one.
+        if (manager !== this.manager) return generation === this.generation && this.switchVariant(variantId);
         if (this.animation) await this.play(this.animation, this.direction);
         return manager.getCurrentVariantId() === variantId;
+    }
+
+    async setSpots(seed: number | null): Promise<boolean> {
+        const current = this.manager;
+        const id = this.speciesId;
+        if (!current || id === null || this.destroyed) return false;
+        const pick = ++this.spotsPick;
+        const generation = this.generation;
+        // A manager of its own per seed, as `PokemonLoaderService` gives the
+        // game: the seed is the coat's (`SpriteVariant.spots`). The old one
+        // keeps its holds until the new one is drawn, so the stock sheets
+        // both paint from are not downloaded again.
+        const next = new PokemonSpriteManager(this.scene, id, {
+            resolveUrl: this.options.resolveUrl,
+            animations: this.animation && this.animation !== 'Idle' ? ['Idle', this.animation] : ['Idle'],
+        });
+        const variantId = current.getCurrentVariantId();
+        try {
+            await next.loadStandalone({ variantId, ...(seed === null ? {} : { spots: seed }) });
+            // The coat or the animation may have been changed while this painted.
+            const wanted = this.manager?.getCurrentVariantId();
+            if (wanted && wanted !== variantId) await next.switchVariant(wanted);
+            if (this.animation) await next.loadAnimations([this.animation]);
+        } catch {
+            /* a file that failed is in `missing`; the sprite falls back as in the game */
+        }
+        if (pick !== this.spotsPick || generation !== this.generation || this.destroyed || !next.getManifest()) {
+            next.destroy();
+            return false;
+        }
+        const animation = this.animation;
+        const heldFrame = Math.max(0, this.frameIndex());
+        this.clearSprite();
+        this.manager = next;
+        this.buildSprite(next, id);
+        this.animation = animation;
+        this.restart();
+        if (this.paused) this.holdFrame(heldFrame);
+        return true;
+    }
+
+    spotStills(seeds: readonly number[]): readonly SpottedStill[] {
+        const manager = this.manager;
+        if (!manager || this.destroyed) return [];
+        const animation = ['Idle', 'Walk'].find(name => manager.hasAnimationLoaded(name));
+        if (!animation) return [];
+        const stock = stockAtlasKey(manager.getAnimTextureKey(animation));
+        return paintSpottedStills(this.scene.textures, stock, `${animation}-Anim_000_000.png`, {
+            animation,
+            coat: spindaCoatOfVariant(manager.getCurrentVariantId()),
+            offsets: manager.getFrameOffsetData(animation, stock),
+        }, seeds);
     }
 
     async play(animation: string, direction: Direction8): Promise<boolean> {
@@ -143,8 +206,13 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
         if (!manager || !this.driver || this.destroyed) return false;
         this.animation = animation;
         this.direction = direction;
+        const generation = this.generation;
         await manager.loadAnimations([animation]).catch(() => undefined);
-        if (manager !== this.manager || this.destroyed) return false;
+        if (this.destroyed) return false;
+        // As `switchVariant`: a new spot seed's manager still owes this animation.
+        if (manager !== this.manager) {
+            return generation === this.generation && this.animation === animation && this.play(animation, this.direction);
+        }
         this.paused = false;
         this.restart();
         this.fitCamera();
@@ -217,7 +285,8 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
     sheetSize(animation: string): SheetSize | null {
         const manager = this.manager;
         if (!manager || !manager.hasAnimationLoaded(animation)) return null;
-        const key = manager.getAnimTextureKey(animation);
+        // The sheet as it was downloaded: a painted copy is repacked (doc 94 §18).
+        const key = stockAtlasKey(manager.getAnimTextureKey(animation));
         if (!this.scene.textures.exists(key)) return null;
         const source = this.scene.textures.get(key).getSourceImage() as { width?: number; height?: number };
         if (!source?.width || !source.height) return null;
@@ -239,6 +308,7 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
     // ------------------------------------------------------------ internals
 
     private buildSprite(manager: PokemonSpriteManager, id: string): void {
+        this.speciesId = id;
         this.driver = new PMDAnimationDriver(this.scene, manager, id);
         const { sprite, shadow } = this.driver.initSprites(0, 0);
         this.body = sprite;
@@ -262,6 +332,7 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
         this.driver = undefined;
         this.manager?.destroy();
         this.manager = undefined;
+        this.speciesId = null;
         this.overlay.clear();
         this.report();
     }

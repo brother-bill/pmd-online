@@ -8,7 +8,7 @@ import { FIXTURE_DOT, FIXTURE_H, FIXTURE_W, fixturePixels } from '../sprites/spi
 import { REPACK_GUTTER, opaqueBox } from './atlas-repack';
 import { fakeFrame, installCanvasTextures } from './canvas-textures.fixture';
 import type { CanvasTextures, FakeAtlas, FakeCanvasTexture, FakeFrame } from './canvas-textures.fixture';
-import { paintSpottedAtlas, spottedAtlasKey } from './spotted-atlas';
+import { paintSpottedAtlas, paintSpottedStills, spottedAtlasKey } from './spotted-atlas';
 
 /**
  * A spotted Spinda's painted atlas is repacked to its frames' opaque boxes
@@ -257,5 +257,38 @@ describe('paintSpottedAtlas: the painted copy is repacked to its frames\' opaque
         }
         expect(bytes).toBeGreaterThanOrEqual(BOXES.trimmedBytes);
         expect(bytes).toBeLessThanOrEqual(BOXES.trimmedBytes * 1.2);
+    });
+});
+
+describe('paintSpottedStills: one frame per seed, for the sprite viewer gallery', () => {
+    const paint = { animation: 'Walk', coat: 'normal' as const, offsets: walkOffsets() };
+
+    it.each([false, true])('paints the frame as the painted atlas draws it, and leaves no texture (trimmed %s)', trimmed => {
+        const atlas = walkAtlas(trimmed);
+        const { textures } = registry({ [STOCK]: atlas });
+        const stills = paintSpottedStills(textures, STOCK, nameOf(0, 0), paint, [SEED, 9]);
+        expect(stills.map(s => s.seed)).toEqual([SEED, 9]);
+        expect(stills[0].pixels).not.toEqual(stills[1].pixels);
+
+        // The same frame painted on the whole sheet, cut out.
+        const frame = atlas.frames[0];
+        const sheet = new Uint8ClampedArray(atlas.pixels);
+        paintSpotFrames(sheet, atlas.width, [{
+            x: 0, y: 0, w: frame.cutWidth, h: frame.cutHeight, row: 0, index: 0, animation: 'Walk',
+            offsets: paint.offsets[0].frames[0], sourceX: trimmed ? frame.x : 0, sourceY: trimmed ? frame.y : 0,
+        }], SEED, 'normal');
+        const cut = new Uint8ClampedArray(frame.cutWidth * frame.cutHeight * 4);
+        for (let y = 0; y < frame.cutHeight; y++) {
+            const from = y * atlas.width * 4;
+            cut.set(sheet.subarray(from, from + frame.cutWidth * 4), y * frame.cutWidth * 4);
+        }
+        expect(stills[0].pixels).toEqual(cut);
+        expect(textures.exists(`${STOCK}:still`)).toBe(false);
+    });
+
+    it('is empty for an atlas or a frame that is not there', () => {
+        const { textures } = registry({ [STOCK]: walkAtlas(false) });
+        expect(paintSpottedStills(textures, 'nope', nameOf(0, 0), paint, [1])).toEqual([]);
+        expect(paintSpottedStills(textures, STOCK, 'nope.png', paint, [1])).toEqual([]);
     });
 });

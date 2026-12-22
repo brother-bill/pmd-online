@@ -136,7 +136,7 @@ export function paintedSpotPortraitUrl(
     }
     const cached = cache.get(key);
     if (cached) return cached;
-    const paint = paintOnce(seed, art, raster).catch(() => {
+    const paint = paintSpotPortraitUrl(seed, art, raster).catch(() => {
         cache.delete(key);
         return null;
     });
@@ -144,7 +144,13 @@ export function paintedSpotPortraitUrl(
     return paint;
 }
 
-async function paintOnce(seed: number, art: SpotPortraitArt, raster: SpotPortraitRaster): Promise<string | null> {
+/**
+ * One painted portrait's URL, uncached: null when there is nothing to paint,
+ * and a throw when a read or write fails. The CALLER owns the URL and revokes
+ * it (the sprite viewer, which paints a seed's every emotion and drops them
+ * at the next seed). Everything else asks `paintedSpotPortraitUrl`.
+ */
+export async function paintSpotPortraitUrl(seed: number, art: SpotPortraitArt, raster: SpotPortraitRaster): Promise<string | null> {
     const image = await raster.read(art.stockUrl);
     if (image.width !== PORTRAIT_SIZE || image.height !== PORTRAIT_SIZE) {
         throw new Error(`spot portrait: ${image.width}×${image.height}, not ${PORTRAIT_SIZE}×${PORTRAIT_SIZE}`);

@@ -12,7 +12,8 @@ anything is built. **Nothing under `src/` is changed.** The evidence is
 `spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`.
 The painter of §10.1 was built on 2026-12-21 (§12), and since then the
 prototype draws its sheets with it. The roster seed of §10.2 was built the
-same day (§13), and Phaser's painted copies of §10.3 the same day (§14)._
+same day (§13), and Phaser's painted copies of §10.3 the same day (§14). The
+sprite viewer shows any seed since 2026-12-22 (§19)._
 
 ## 1. The answer in short
 
@@ -637,7 +638,8 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
   page), because an `<img>` handed it may set it again; about 2 KB a
   Spinda and coat met in a session.
 - **Still stock:** a portrait built by hand outside the portrait library
-  (the emote bubble and preview, the story box, the sprite viewer;
+  (the emote bubble and preview, the story box; the sprite viewer paints
+  its own since §19;
   `portrait-subject.guard.spec.ts` says so per file), a `portraitOf` given
   only a species and coat (the dungeon HUD's leader portrait, the player
   card), and a register, vault or market row, which carries no seed until
@@ -730,6 +732,37 @@ opaque boxes, and a pass paints one atlas a task.
   2D crowd and its 3D mirror already read a frame's trim. three.js and the
   DOM never read this texture: they paint copies of their own (§16, §17).
 
+## 19. The sprite viewer (2026-12-22)
+
+The owner asked how to test the different Spinda: the viewer (Dev tools →
+Pokémon) listed Spinda in its stock spots only. It has a **Spots** tab now,
+there only while `hasSpotPattern` says so. What it does for the player of the
+tool is in `docs/debug-tools.md`; this is how.
+
+- **The stage** (`sprite-viewer-stage.ts`, `setSpots`) builds a
+  `PokemonSpriteManager` of its own per seed and hands it the seed as
+  `SpriteVariant.spots`, as the loader does for a body in the game. So every
+  animation, facing and coat is painted by §14's path, and a wrong pixel
+  there is a wrong pixel here. The last seed's manager is destroyed once the
+  new one is drawn, which frees its painted atlases and keeps the stock
+  sheets both paint from. Of several quick picks only the last is drawn. The
+  sheet check measures the stock sheet, since a painted copy is repacked
+  (§18).
+- **The gallery**: 24 random seeds, one frame each (Idle's first, facing
+  down), painted by `paintSpottedStills` from one read of that frame. No atlas
+  per tile, and nothing stays in the texture registry.
+- **The Portraits tab** paints every face with `paintSpotPortraitUrl`, §16's
+  painter without its cache. §16 never revokes a painted URL; a tool that
+  steps through seeds would pile up a few dozen per seed, so the tab owns its
+  URLs and revokes them when the next seed's faces are in, and on close.
+- **Use as leader** sends the seed with the swap (`POKEMON_CHANGED`'s
+  `spots`, null for the stock spots). `DungeonScene.devLeaderCoat` holds the
+  picked coat, so floor changes keep it; it also lets a leader that already is
+  a Spinda take another seed. Nothing is saved or sent to a party.
+- **Behavior (decided):** previous and next step the number by one and wrap,
+  with the stock spots between the two ends. Hex needs its `0x`, since
+  `12345678` alone could be either.
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
@@ -740,6 +773,7 @@ opaque boxes, and a pass paints one atlas a task.
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 done, build ticket 5, three.js and the DOM (§10.5): the static portraits (§16), the three.js sheets (§17) and the emote preview strip, built on 2026-12-21; the hand-built portraits remain
 - #7054 done, build ticket 5's emote preview strip: a seeded Spinda's row 0 is painted into an object URL per seed, coat and animation, freed with `EmotePreviewArtService`, the stock sheet on any failure (2026-12-21); three.js and the portraits remain under the bullet above
+- #7054 done, the sprite viewer paints any seed on its stage, portraits, gallery and the leader it swaps in: built on 2026-12-22 (§19)
 - #7054 a visited house's residents and the Colosseum crowd carry no seed, so they draw stock art in 2D and 3D (§17); a seed in the residents' snapshot, and wild-style seeds for the crowd, would need their own ticket
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)

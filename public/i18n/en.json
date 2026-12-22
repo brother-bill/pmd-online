@@ -22238,7 +22238,24 @@
             "playback": "Playback",
             "numbers": "Numbers",
             "portraits": "Portraits",
-            "floor": "Floor"
+            "floor": "Floor",
+            "spots": "Spots"
+        },
+        "spots": {
+            "title": "Spots",
+            "current": "Showing seed {{seed}} ({{hex}})",
+            "currentStock": "Showing the stock spots",
+            "stock": "Stock",
+            "prev": "Previous seed",
+            "next": "Next seed",
+            "random": "Random",
+            "field": "Spot seed",
+            "show": "Show",
+            "hint": "A whole number from 1 to {{max}}, or the same in hex after 0x.",
+            "bad": "Not a spot seed. Type a whole number from 1 to {{max}}, or hex such as 0x1F.",
+            "painting": "Painting the spots…",
+            "gallery": "Random seeds ({{count}})",
+            "reroll": "Roll new seeds"
         }
     },
     "devTools": {

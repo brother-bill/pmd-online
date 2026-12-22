@@ -22625,7 +22625,8 @@
             "playback": "Reproducción",
             "portraits": "Retratos",
             "species": "Especies",
-            "variants": "Variantes"
+            "variants": "Variantes",
+            "spots": "Manchas"
         },
         "title": "Visor de sprites",
         "trait": {
@@ -22649,6 +22650,22 @@
             "base": "Base",
             "none": "Esta especie solo tiene su pelaje base.",
             "title": "Variantes"
+        },
+        "spots": {
+            "title": "Manchas",
+            "current": "Mostrando la semilla {{seed}} ({{hex}})",
+            "currentStock": "Mostrando las manchas originales",
+            "stock": "Originales",
+            "prev": "Semilla anterior",
+            "next": "Semilla siguiente",
+            "random": "Al azar",
+            "field": "Semilla de manchas",
+            "show": "Mostrar",
+            "hint": "Un número entero de 1 a {{max}}, o el mismo en hexadecimal después de 0x.",
+            "bad": "No es una semilla de manchas. Escribe un número entero de 1 a {{max}}, o uno hexadecimal como 0x1F.",
+            "painting": "Pintando las manchas…",
+            "gallery": "Semillas al azar ({{count}})",
+            "reroll": "Sacar semillas nuevas"
         }
     },
     "menu_overlay": {

@@ -12,6 +12,7 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { megaFormeByName } from '../../../shared/lib/pokemon-data';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import type { FakePhaserScene, FakeSprite } from '../../../../testing/phaser-scene.fake';
+import { installCanvasTextures } from '../../../shared/lib/pokemon-sprite/canvas-textures.fixture';
 
 /**
  * The leader keeps its coat — and its controls — on every floor (owner
@@ -137,7 +138,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
             manager.preloadManifest();
             fake.scene.load.start();
             try {
-                await manager.initialize({ shiny: opts?.shiny, mega: opts?.mega });
+                await manager.initialize(opts);
             } catch {
                 return undefined;
             }
@@ -504,5 +505,45 @@ describe('a floor advance frees no sheet a live sprite still draws (PMD-ONLINE-B
         expect(watch.removed).toEqual(
             expect.arrayContaining([`Idle_Anim_${GROUDON}_0000`, `Idle_Shadow_${GROUDON}_0000`]),
         );
+    });
+});
+
+/** The sprite viewer's "Use as leader" for a Spinda (doc 94 §19): the seed is part of the coat it is loaded in. */
+describe('a Spinda leader picked in the sprite viewer', () => {
+    const SPINDA = '0327';
+    /** A floor on canvas textures, which the painted sheets are made of. */
+    const floor = () => {
+        const h = harness(makeSpriteManifest(['Idle', 'Walk', 'Attack'], { id: SPINDA, name: 'Spinda', variants: ['0000', SHINY] }));
+        installCanvasTextures(h.scene);
+        return h;
+    };
+    const swap = (h: Harness, variantId: string, seed: number | null) =>
+        method('swapSpottedLeader').call(h.scene, SPINDA, variantId, seed) as Promise<void>;
+    const coats = (h: Harness) => h.loadPokemon.mock.calls.map(call => {
+        const { variantId, spots } = call[3] as SpriteVariant;
+        return { variantId, spots };
+    });
+
+    it('is built from the seed, keeps it across the stairs, and takes another seed as the same species', async () => {
+        const h = floor();
+        await swap(h, SHINY, 77);
+        expect(h.priv['currentPokemonId']).toBe(SPINDA);
+        await method('advanceFloor').call(h.scene);
+        h.tick();
+        expect(h.body().played).toContain(`${SPINDA}_${SHINY}:spots:77_Idle_down`);
+
+        await swap(h, SHINY, 77);
+        expect(coats(h)).toEqual([{ variantId: SHINY, spots: 77 }]);
+        await swap(h, '0000', 78);
+        await swap(h, '0000', null);
+        expect(coats(h).slice(1)).toEqual([{ variantId: '0000', spots: 78 }, { variantId: '0000', spots: undefined }]);
+    });
+
+    it('another species swapped in afterwards wears its own coat', async () => {
+        const h = floor();
+        await swap(h, '0000', 77);
+        const variant = method('leaderSpriteVariant');
+        expect(variant.call(h.scene, SPINDA)).toEqual({ variantId: '0000', spots: 77 });
+        expect(variant.call(h.scene, '0025')).toEqual({});
     });
 });
