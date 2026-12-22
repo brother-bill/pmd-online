@@ -94,7 +94,8 @@ export function parkedReturnKey(reason: UnresumableReason | 'overwritten', state
 export interface ParkedReturnPort {
     /** `SaveService.returnLootToBag`: the home bag first, then storage, then the grant ledger. */
     returnLootToBag(rows: { itemId: string; qty: number; stickyQty: number }[], runKey: string): Promise<unknown>;
-    earnMoney(amount: number): Promise<unknown>;
+    /** `SaveService.creditParkedRunMoney`: the wallet, once per parked row. */
+    creditParkedRunMoney(state: PmdRunState): Promise<unknown>;
     clearRunState(dungeonId: string): Promise<void>;
 }
 
@@ -102,8 +103,10 @@ export interface ParkedReturnPort {
  * Hand a parked run's goods back and retire its row: the bag to the home bag
  * (stuck copies freed, as on every way out of a dungeon), its run-locked Poké
  * to the wallet, and only then the row cleared, so a failure in between
- * leaves the run where it was rather than its bag nowhere. What came back,
- * for the message that says so.
+ * leaves the run where it was rather than its bag nowhere. The Poké is
+ * credited with a receipt, so the retry after a failed clear pays none of it
+ * again. What came back, for the message that says so: on a retry too, whose
+ * first pass threw before it could say anything.
  */
 export async function returnParkedGoods(
     state: PmdRunState,
@@ -113,7 +116,7 @@ export async function returnParkedGoods(
     const rows = savedBagRows(state.inventory).map(row => ({ ...row, stickyQty: 0 }));
     const money = Math.max(0, state.money ?? 0);
     if (rows.length > 0) await port.returnLootToBag(rows, parkedReturnKey(reason, state));
-    if (money > 0) await port.earnMoney(money);
+    if (money > 0) await port.creditParkedRunMoney(state);
     await port.clearRunState(state.dungeonId);
     return { items: parkedItemCount(state), money };
 }

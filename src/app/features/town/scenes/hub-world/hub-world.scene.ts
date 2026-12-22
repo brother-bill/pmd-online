@@ -5345,7 +5345,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
         const { items, money } = await returnParkedGoods(state, reason, {
             returnLootToBag: (rows, runKey) => this.save.returnLootToBag(rows, runKey),
-            earnMoney: amount => this.save.earnMoney(amount),
+            creditParkedRunMoney: parked => this.save.creditParkedRunMoney(parked),
             clearRunState: id => this.db.clearRunState(id),
         });
         if (items === 0 && money === 0) return [];
@@ -5401,12 +5401,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited, THEN the park is cleared. The park holds the
-     * run's whole bag, so a clear without this loses every item in it.
+     * locked money is credited (once per park, `creditParkedRunMoney`), THEN
+     * the park is cleared. The park holds the run's whole bag, so a clear
+     * without this loses every item in it.
      */
     private async retireParkedRun(state: PmdRunState): Promise<void> {
         await this.bankLootToStorage(state.inventory);
-        if (state.money) await this.save.earnMoney(state.money);
+        await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
     }
 

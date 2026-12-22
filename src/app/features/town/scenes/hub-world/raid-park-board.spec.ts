@@ -66,7 +66,7 @@ function boardHub(states: PmdRunState[]) {
         },
         save: {
             bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
-            earnMoney: async (amount: number) => { earned.push(amount); },
+            creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
             returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
         },
         sayStory: vi.fn(async () => undefined),
@@ -154,7 +154,7 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
             db: { clearRunState: async (id: string) => { cleared.push(id); } },
             save: {
                 bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
-                earnMoney: async (amount: number) => { earned.push(amount); },
+                creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
             },
             session: { isActive: () => false },
             storyText: (key: string) => key,

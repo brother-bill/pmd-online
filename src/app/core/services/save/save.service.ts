@@ -146,7 +146,7 @@ import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/poke
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
-import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
+import { blobSuspendedRuns, mergeSuspendedRuns, parkedRunMoneyFlag, suspendedRunKey } from './suspended-runs';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
@@ -4368,6 +4368,24 @@ export class SaveService {
                     result: 'credited' as const,
                 };
             }));
+    }
+
+    /**
+     * Credit a parked run's locked Poké into carried Poké, once per parked
+     * row, when the run ends from town or is replaced. The amount and the
+     * receipt (`parkedRunMoneyFlag`) land in ONE profile commit, as a money
+     * gift's do, so a retry after the row's delete failed finds the receipt
+     * and adds nothing. Resolves to whether it credited now.
+     */
+    async creditParkedRunMoney(state: Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'money'>): Promise<boolean> {
+        const amount = Math.max(0, state.money ?? 0);
+        if (amount === 0) return false;
+        const flag = parkedRunMoneyFlag(state);
+        return this.mutateProfile(current =>
+            current.storyFlags[flag] === true
+                ? { patch: {}, result: false }
+                : { patch: { money: current.money + amount, storyFlags: { ...current.storyFlags, [flag]: true } }, result: true },
+        );
     }
 
     // ─── Trade Post withdrawal (doc 24 §5) ───

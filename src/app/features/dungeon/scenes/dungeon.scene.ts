@@ -13009,7 +13009,7 @@ export class DungeonScene extends BaseScene {
             }
             const { items } = await returnParkedGoods(saved, 'overwritten', {
                 returnLootToBag: (rows, runKey) => this.saveService.returnLootToBag(rows, runKey),
-                earnMoney: amount => this.saveService.earnMoney(amount),
+                creditParkedRunMoney: parked => this.saveService.creditParkedRunMoney(parked),
                 clearRunState: dungeonId => this.db.clearRunState(dungeonId),
             });
             return items > 0 ? { count: items } : null;
