@@ -110,7 +110,7 @@ describe('the Vow page in the story box', () => {
         expect(plain.pens()).toBe(0);
     });
 
-    it('writes the answer letter by letter, with one pen sound while it lasts, under the Team Log title', async () => {
+    it('writes the answer letter by letter, one pen stroke per letter, under the Team Log title', async () => {
         const box = render([prompt(vowChoice({}))]);
         await box.settle(1000);
         box.host.querySelector<HTMLButtonElement>('.choice-option')!.click();
@@ -128,27 +128,14 @@ describe('the Vow page in the story box', () => {
             strokes.push(box.written());
         }
         expect(strokes).toEqual(['I', 'I ', 'I w', 'I wi', 'I wil', 'I will']);
-        // Six letters take under a second: the one sound covers them, and none piles on it.
-        expect(box.pens()).toBe(1);
+        // A stroke for each letter, none for the space.
+        expect(box.pens()).toBe(5);
         for (const call of box.play.mock.calls.filter(([key]) => key === 'vowPen')) {
             expect(call[1]).toEqual({ volume: UI_SFX_VOLUME.vowPen });
         }
         // Written, the box waits for a press; still dimmed.
         expect(box.host.classList.contains('vow-dim')).toBe(true);
         expect(box.close).not.toHaveBeenCalled();
-    });
-
-    it('plays the pen again only once the last sound has ended', () => {
-        const stroke = vi.fn();
-        const pen = new VowPen({ text: 'a'.repeat(40), reduced: false, letterMs: 70, slideMs: 100, strokeMs: 1000, stroke, done: () => undefined });
-        pen.start();
-        vi.advanceTimersByTime(980);
-        expect(stroke).toHaveBeenCalledTimes(1);
-        vi.advanceTimersByTime(140);
-        expect(stroke).toHaveBeenCalledTimes(2);
-        vi.advanceTimersByTime(3000);
-        expect(pen.phase()).toBe('written');
-        expect(stroke).toHaveBeenCalledTimes(3);
     });
 
     it('finishes the writing on the first press and reads on with the next, after the slide', async () => {
@@ -274,7 +261,7 @@ describe('VowPen', () => {
 
     it('strokes once for a late tick that owes several letters', () => {
         const stroke = vi.fn();
-        const pen = new VowPen({ text: 'abcdef', reduced: false, letterMs: 10, slideMs: 50, strokeMs: 1000, stroke, done: vi.fn() });
+        const pen = new VowPen({ text: 'abcdef', reduced: false, letterMs: 10, slideMs: 50, stroke, done: vi.fn() });
         const now = vi.spyOn(performance, 'now').mockReturnValue(0);
         pen.start();
         // The tick lands late: the clock has moved 30ms by the time it runs.
@@ -291,7 +278,7 @@ describe('VowPen', () => {
 
     it('calls done once, and never after stop()', () => {
         const done = vi.fn();
-        const pen = new VowPen({ text: 'ab', reduced: false, letterMs: 10, slideMs: 50, strokeMs: 1000, stroke: vi.fn(), done });
+        const pen = new VowPen({ text: 'ab', reduced: false, letterMs: 10, slideMs: 50, stroke: vi.fn(), done });
         pen.start();
         pen.press();
         pen.press();
@@ -299,7 +286,7 @@ describe('VowPen', () => {
         vi.advanceTimersByTime(100);
         expect(done).not.toHaveBeenCalled();
 
-        const second = new VowPen({ text: 'ab', reduced: false, letterMs: 10, slideMs: 50, strokeMs: 1000, stroke: vi.fn(), done });
+        const second = new VowPen({ text: 'ab', reduced: false, letterMs: 10, slideMs: 50, stroke: vi.fn(), done });
         second.start();
         second.press();
         second.press();

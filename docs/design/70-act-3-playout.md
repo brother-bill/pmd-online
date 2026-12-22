@@ -2437,6 +2437,7 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   track as music, which would replace A3-7e's score), and the town's
   evening through the door of dusk (A3-2a) plays no loop mid-scene by
   design: Evensong's own beat holds that loop.
-- #7279 done **The Vow pen's sound** (item 13): one second of soft writing,
-  the owner's pick on 2026-12-22 (`vowPen`, `sound/menu/VowPen.mp3`), one at
-  a time and just under the text blip's level.
+- none (not one of #6495's 24 sounds; to be filed as its own ticket) **The
+  Vow pen's sound** (item 13): the Vow page's pen still plays the text
+  crawl's blip (`vowPen`, `sound/menu/Speak.mp3` in `ui-sfx.config.ts`)
+  as a stand-in, and no brief or generated file exists for it yet.

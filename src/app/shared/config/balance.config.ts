@@ -10281,8 +10281,6 @@ export const BALANCE = {
     vowPage: {
         /** One letter of the answer, with one pen stroke. */
         letterMs: 70,
-        /** One pen sound at a time: the file lasts a second. */
-        strokeMs: 1000,
         /** The written page sliding away into the Team Log. */
         slideMs: 600,
     },
