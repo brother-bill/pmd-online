@@ -233,6 +233,7 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
             rescueThanks: {
                 recoverSends: async () => {},
                 receivePending: async () => [{ fromName: 'Ash', teamName: 'Team Go', gift: { kind: 'poke', amount: 500 } }],
+                announceHeld: async () => undefined,
                 announce: async () => {
                     order.push('thanks');
                     // Nothing after the thank-you is this spec's business.

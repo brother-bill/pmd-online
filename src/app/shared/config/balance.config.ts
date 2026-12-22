@@ -10228,6 +10228,31 @@ export const BALANCE = {
     },
 
     /**
+     * Goods from other players (doc 100 §4.8, `received-goods.ts`): what a
+     * trade, a throw, a floor item a teammate dropped and a rescue's
+     * thank-you bring in, counted together.
+     */
+    partyGoods: {
+        /** The most items a day, all ways together. Copies count one each. */
+        itemsPerDay: 50,
+        /**
+         * Lines kept in the save's list of what came in; the oldest goes
+         * first. `received-goods.spec.ts` holds the fullest list to an
+         * eighth of the save contract's `townRecordsBytes`.
+         */
+        listMax: 150,
+        /** Longest player name a line keeps, UTF-16 units. */
+        nameMaxLength: 32,
+        /**
+         * The most one beaten foe can leave on a floor: the item it carried,
+         * a Pay Day pile, a Collector's box and a Treasure Box. A party
+         * believes no more of a floor's own drops than this for each foe
+         * beaten (`party-goods.ts`).
+         */
+        floorDropsPerFoe: 4,
+    },
+
+    /**
      * Save slots (`SaveSlotsService`). A switch backs the slot it is leaving
      * up before it reloads, and waits at most this long for that push: a slow
      * or silent server must not hold the switch, and the save it did not back

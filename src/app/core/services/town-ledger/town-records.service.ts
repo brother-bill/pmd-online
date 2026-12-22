@@ -39,6 +39,12 @@ import {
     type SeededResult,
     type SeededResultRecording,
 } from '../../../shared/lib/records/seeded-records';
+import {
+    receivedGoodsOf,
+    withReceived,
+    type ReceivedGoods,
+    type ReceivedGoodsRecord,
+} from '../../../shared/lib/records/received-goods';
 import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/garden/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../../shared/lib/camp-pickups/camp-pickups';
@@ -399,6 +405,24 @@ export class TownRecordsService {
             const before = seededRecordOf(daily.seeded);
             const { record, result } = apply(before);
             return { patch: record === before ? {} : { daily: { ...daily, seeded: record } }, result };
+        });
+    }
+
+    // ─── goods from other players (doc 100 §4.8) ───
+
+    /** What came from other players, as stored. Read `PartyGoodsService` for the room left today. */
+    async receivedGoods(): Promise<ReceivedGoodsRecord> {
+        return receivedGoodsOf((await this.daily()).received);
+    }
+
+    /** Count and list `goods` that arrived, and hand the new record back. */
+    async recordReceivedGoods(goods: readonly ReceivedGoods[]): Promise<ReceivedGoodsRecord> {
+        const now = this.clock.now();
+        return this.save.mutateTownRecords(current => {
+            const daily = { ...emptyDailyRecord(), ...(current.daily ?? {}) };
+            const before = receivedGoodsOf(daily.received);
+            const received = withReceived(before, goods, now);
+            return { patch: received === before ? {} : { daily: { ...daily, received } }, result: received };
         });
     }
 

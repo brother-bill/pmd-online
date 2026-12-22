@@ -6,6 +6,7 @@ import type { PmdMissionDoc } from '../../../../core/services/database/database.
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PartyGoodsService } from '../../../../core/services/party-goods/party-goods.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -63,6 +64,7 @@ export class MissionPayoutService {
     private readonly crafting = inject(CraftingService);
     private readonly taughtNotice = inject(TaughtRecipesNoticeService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly goods = inject(PartyGoodsService);
 
     /**
      * Pay a completed mission, or null when the ledger refused it (already
@@ -167,6 +169,13 @@ export class MissionPayoutService {
         const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure, extras.dust].filter((id): id is string => !!id);
         const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, itemIds, egg));
         if (!crossed) return null;
+        // The SOS offer is another player's item: counted and listed once,
+        // behind the claim that is won once (doc 100 §4.8).
+        if (extras.bonusItem) {
+            await this.goods
+                .record([{ how: 'thanks', item: extras.bonusItem, count: 1, from: mission.client }])
+                .catch(this.crashReports.reportRejection('MissionPayoutService.bonusItem'));
+        }
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
         const itemNames = itemIds.map(id => this.itemName(id));

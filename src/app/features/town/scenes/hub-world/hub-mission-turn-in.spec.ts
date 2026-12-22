@@ -98,7 +98,7 @@ describe('the square entry: where the turn-in step sits', () => {
                 if (options.leavesAtFrozenRun) running = true;
             }),
             rescueTurnIn: { turnInCompleted: async () => { order.push('rescues'); return []; } },
-            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; } },
+            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; }, announceHeld: async () => {} },
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },

@@ -7,6 +7,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
 import { FloorHost } from '../lib/floor-host';
 import { localItemKey, wireIntent } from '../lib/floor-item-wire';
+import { isPlayerGoods, liesOnFloor } from '../lib/party-goods';
 import { electHost } from '../lib/host-election';
 import {
     applyEvent,
@@ -98,6 +99,7 @@ import type { FloorRoundDiagnostics } from '../lib/connection-diagnostics';
 import type { EngineRoundDiagnostics } from '../../../shared/types/engine-round-diagnostics';
 import type { Outbox } from '../lib/intent-outbox';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { ReceivedGoods } from '../../../shared/lib/records/received-goods';
 import {
     allocate,
     createOutbox,
@@ -981,8 +983,13 @@ export class FloorSyncService {
      */
     private readonly pendingClaims = new Map<
         string,
-        { at: GridPos; itemKey: string; count: number; missionId?: string }
+        { at: GridPos; itemKey: string; count: number; missionId?: string; kept: boolean }
     >();
+    /**
+     * The name each dropper showed when their item landed: they may have left
+     * by the time somebody picks it up. This floor's only.
+     */
+    private readonly dropperNames = new Map<string, string>();
     /** Quest claims retained while the scene tears one floor down for the next. */
     private carriedMissionItemClaims: Record<string, MissionItemClaim> = {};
     /** Per-floor sender counter for ordered stairs on/off transitions. */
@@ -1206,6 +1213,12 @@ export class FloorSyncService {
      * is reported at the thrower's landing, which may be before ours.
      */
     onPeerItemDropped?: (at: GridPos, itemKey: string, count: number, catchIt: boolean, byPeerId: string) => void;
+    /**
+     * Goods out of another player's bag are ours now: our claim on them won
+     * (doc 100 §4.8). Once per pickup, and never for the floor's own loot,
+     * our own drop or an item nobody's bag took (`claimItem`'s `kept`).
+     */
+    onGoodsTaken?: (goods: ReceivedGoods) => void;
     /**
      * Somebody ELSE snatched the item on this tile — take it off our floor.
      *
@@ -2010,6 +2023,7 @@ export class FloorSyncService {
         this.host = null;
         this.publishHost();
         this.pendingClaims.clear();
+        this.dropperNames.clear();
         // A trap report belongs to the floor it was sprung on (doc 39 §2.7):
         // the seq space is per floor and the next floor's watermarks start
         // empty, so anything still in flight across the transition is
@@ -2501,7 +2515,11 @@ export class FloorSyncService {
         itemKey: string,
         count = 1,
         missionId?: string,
-        { consumed = false }: { consumed?: boolean } = {},
+        { consumed = false, kept = false }: {
+            consumed?: boolean;
+            /** It went into our bag or one of our team's hands, so a win counts as received. */
+            kept?: boolean;
+        } = {},
     ): void {
         // A tile we ALREADY know is claimed never reaches the host: we have
         // the authoritative answer in hand, so refuse it here rather than
@@ -2517,6 +2535,7 @@ export class FloorSyncService {
             itemKey,
             count,
             missionId,
+            kept,
         });
         this.submitIntent({
             kind: 'claimItem',
@@ -2524,6 +2543,43 @@ export class FloorSyncService {
             itemKey,
             missionId,
             consumed: consumed ? true : undefined,
+        });
+    }
+
+    /**
+     * What lies unclaimed on `at` and came out of a player's bag, ours
+     * included (`party-goods.ts`), or null for the floor's own loot, a quest
+     * item, a ware or an empty tile.
+     */
+    playerGoodsAt(at: GridPos): FloorItemInstance | null {
+        const item = this.state ? floorItemAt(this.state, at) : undefined;
+        return item && item.by === undefined && isPlayerGoods(item) ? item : null;
+    }
+
+    /** As `playerGoodsAt`, but only somebody else's: what would count as received from them. */
+    othersGoodsAt(at: GridPos): FloorItemInstance | null {
+        const item = this.playerGoodsAt(at);
+        return item && item.from !== this.session.selfId ? item : null;
+    }
+
+    /** Copies of other players' goods we have picked up and the host has not answered for yet. */
+    othersGoodsPending(): number {
+        let copies = 0;
+        for (const claim of this.pendingClaims.values()) {
+            if (claim.kept && this.othersGoodsAt(claim.at)) copies += claim.count;
+        }
+        return copies;
+    }
+
+    /** Our claim on `item` won: report it if it was another player's. */
+    private noteGoodsTaken(item: FloorItemInstance): void {
+        if (!isPlayerGoods(item) || item.from === this.session.selfId) return;
+        const from = item.from ?? '';
+        this.onGoodsTaken?.({
+            how: item.caughtBy === this.session.selfId ? 'throw' : 'floor',
+            item: item.itemKey,
+            count: item.count,
+            from: this.session.peers().find(peer => peer.peerId === from)?.name ?? this.dropperNames.get(from) ?? '',
         });
     }
 
@@ -2552,9 +2608,13 @@ export class FloorSyncService {
             this.pendingClaims.delete(key);
             if (item.by !== this.session.selfId) {
                 this.onClaimRejected?.({ ...pending.at }, pending.itemKey, pending.count);
+            } else if (pending.kept) {
+                this.noteGoodsTaken(item);
             }
         }
-        this.onFloorItemsSynced?.(floorItemLedger(this.state));
+        this.onFloorItemsSynced?.(
+            floorItemLedger(this.state).filter(({ item }) => item.by !== undefined || liesOnFloor(item)),
+        );
         if (this.state.missionItemClaims !== undefined) {
             for (const claim of Object.values(this.state.missionItemClaims)) {
                 this.notifyMissionItemClaim(claim);
@@ -2890,11 +2950,19 @@ export class FloorSyncService {
      * `catcher` is the teammate a thrown item was handed to, who picks it up.
      * `owed` puts it in the ledger `takeUnsentItems` reads until the host
      * has it: an item that is gone from our bag the moment we send this.
+     * `spawned` says the floor made it, not a bag (`party-goods.ts`).
      * False when it could not be queued (no floor, or a desync), the
      * contract of `reviveTeammate`; a report held behind a strike
      * (`holdStrikeReports`) counts as queued.
      */
-    reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string, owed = false): boolean {
+    reportItemDropped(
+        at: GridPos,
+        itemKey: string,
+        count = 1,
+        catcher?: string,
+        owed = false,
+        spawned = false,
+    ): boolean {
         if (!this.state || this._desync()) return false;
         const intent: FloorIntent = wireIntent({
             kind: 'dropItem',
@@ -2902,6 +2970,7 @@ export class FloorSyncService {
             itemKey,
             count,
             ...(catcher !== undefined ? { catcher } : {}),
+            ...(spawned ? { spawned: true as const } : {}),
         });
         this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count, at: { ...at } }) : undefined);
         return true;
@@ -3640,6 +3709,7 @@ export class FloorSyncService {
             const onTile = floorItemAt(before, event.body.at);
             const current = onTile === undefined || onTile.id === event.body.instanceId;
             this.pendingClaims.delete(key);
+            if (mine && pending?.kept && onTile !== undefined && current) this.noteGoodsTaken(onTile);
             if (!mine) {
                 if (pending !== undefined) {
                     this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
@@ -3950,13 +4020,23 @@ export class FloorSyncService {
         // Everyone EXCEPT the dropper materializes it (they already have it
         // on their own floor from the local trap/swap)
         if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
-            this.onPeerItemDropped?.(
-                { ...event.body.at },
-                localItemKey(event.body.itemKey, event.body.boxFoe),
-                event.body.count ?? 1,
-                event.body.catcherPeerId === this.session.selfId,
-                event.body.byPeerId,
-            );
+            const { byPeerId, at } = event.body;
+            const dropper = this.session.peers().find(peer => peer.peerId === byPeerId);
+            if (dropper) this.dropperNames.set(byPeerId, dropper.name);
+            // Our own check, whatever the host let through (doc 100 §4.8):
+            // an item a trade refuses is not laid here.
+            const laid = floorItemAt(this.state, at);
+            if (laid && liesOnFloor(laid)) {
+                this.onPeerItemDropped?.(
+                    { ...at },
+                    localItemKey(event.body.itemKey, event.body.boxFoe),
+                    event.body.count ?? 1,
+                    event.body.catcherPeerId === this.session.selfId,
+                    byPeerId,
+                );
+            } else {
+                mplog('event', `drop of ${event.body.itemKey} from ${sid(byPeerId)} not laid: it can't change hands`);
+            }
         }
         if (event.body.kind === 'itemUsed') {
             if (event.body.peerId === this.session.selfId) {

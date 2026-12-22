@@ -152,7 +152,7 @@ describe('a wild steps onto a floor item', () => {
         expect(keys()).toEqual(['dungeon.log.item.wild-picked-up']);
         expect(logged[0].params).toMatchObject({ item: expect.anything() });
         // `pickup`: the scene plays the sound and claims the tile, sound and all.
-        expect(consumed).toEqual([{ tiles: [{ x: 3, y: 5, itemKey: 'oran_berry', count: 1 }], cause: 'pickup' }]);
+        expect(consumed).toEqual([{ tiles: [{ x: 3, y: 5, itemKey: 'oran_berry', count: 1 }], byWild: true, cause: 'pickup' }]);
     });
 
     it('a held item works for it at once: a Power Band adds its Attack', async () => {
@@ -178,7 +178,7 @@ describe('a wild steps onto a floor item', () => {
         expect(wild.heldItem).toBe('oran_berry');
         expect(state.getItemLocations()).toEqual([]);
         expect(keys()).toEqual([]);
-        expect(consumed).toEqual([{ tiles: [{ x: far, y: 5, itemKey: 'oran_berry', count: 1 }], cause: 'unseen-pickup' }]);
+        expect(consumed).toEqual([{ tiles: [{ x: far, y: 5, itemKey: 'oran_berry', count: 1 }], byWild: true, cause: 'unseen-pickup' }]);
     });
 
     it('drops it where it faints, so the team can win it back', async () => {
@@ -191,8 +191,29 @@ describe('a wild steps onto a floor item', () => {
 
         expect(wild.heldItem).toBeNull();
         expect(state.getItemLocations()).toMatchObject([{ x: 3, y: 5, itemKey: 'oran_berry' }]);
-        expect(dropped).toMatchObject([{ x: 3, y: 5, itemKey: 'oran_berry' }]);
+        // The floor's own loot, back on the floor: nobody's goods (doc 100 §4.8).
+        expect(dropped).toEqual([{ x: 3, y: 5, itemKey: 'oran_berry', spawned: true }]);
         expect(keys()).toEqual(['dungeon.log.item.wild-picked-up', 'dungeon.log.item.dropped-carried']);
+    });
+
+    it('in a party, a teammate’s item it carried off comes back down as a player’s goods', async () => {
+        const wild = body('enemy-0', 3, 'foe');
+        const { engine, state, internals, land } = makeEngine([wild]);
+        engine.floorItemIsGoods = at => at.x === 3;
+        state.setItemAt(3, 5, 'oran_berry');
+        await land(wild);
+        internals.dropCarriedItem(wild, { x: 3, y: 5 });
+        expect(dropped).toEqual([{ x: 3, y: 5, itemKey: 'oran_berry' }]);
+    });
+
+    it('never takes an item that lies on this player’s floor alone', async () => {
+        const wild = body('enemy-0', 3, 'foe');
+        const { state, land } = makeEngine([wild]);
+        state.setItemAt(3, 5, 'oran_berry');
+        state.markOwnItem(3, 5);
+        await land(wild);
+        expect(wild.heldItem).toBeNull();
+        expect(consumed).toEqual([]);
     });
 
     it('full hands leave it on the floor', async () => {
