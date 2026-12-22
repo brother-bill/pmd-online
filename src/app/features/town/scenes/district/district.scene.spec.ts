@@ -722,6 +722,10 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(BALANCE.walkUpPromptRadiusPx).toBe(56);
     });
 
+    it('hangs a tall prop\'s label as high as the prop asks', () => {
+        expect(promptPosition({ x: 100, y: 200, labelLiftPx: 44 }, { x: 0, y: 0 })).toEqual({ x: 100, y: 156 });
+    });
+
     it('draws ONE label, over the thing it names', () => {
         const player = { x: 100, y: 400 };
         const persian = { x: 240, y: 300 };

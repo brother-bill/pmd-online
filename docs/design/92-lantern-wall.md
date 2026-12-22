@@ -97,6 +97,11 @@ prompt at `BALANCE.walkUpPromptRadiusPx` like every other square station.
 - **It goes up with the first festival.** Before `act2.jirachi-day-4` there
   is no wall. From that night it is in the square for good, lit at dusk and
   night and dark by day.
+- **Its look** (the owner's pick, 2026-12-22): a round timber moon ring with
+  a wishing star on top, two paper lanterns over three, which light the
+  ground around them and sway slightly (`square-lantern-wall-ring.ts`,
+  `docs/reference/lantern-wall/`). While its sheet is not on the CDN, the
+  frame first drawn in code stands on the same foot.
 - **It is not a Charter row** (decided). A Charter feature has a keeper, an
   unlock scene and a gray state; the wall has none of those. The festival
   beat is its only gate.
