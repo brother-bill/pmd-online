@@ -1164,6 +1164,7 @@
                 "parked": {
                     "title": "¿Seguirlos a {{dungeon}}?",
                     "body": "Tienes una expedición en pausa allí (S{{floor}}). Si los sigues, primero se mandan al almacén los objetos que llevabas.",
+                    "money": "Los {{money}} Poké que encontró van a tu monedero.",
                     "confirm": "Mandar objetos al almacén y seguir",
                     "cancel": "Quedarse aquí"
                 },

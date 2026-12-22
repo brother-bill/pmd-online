@@ -26,6 +26,8 @@ import { PendingGrantStore } from '../../../../core/services/grant/pending-grant
 import { SaveService } from '../../../../core/services/save/save.service';
 import { parkedRunItemsFlag, parkedRunMoneyFlag } from '../../../../core/services/save/suspended-runs';
 import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { HubWorldScene } from './hub-world.scene';
 
 /**
@@ -80,9 +82,15 @@ async function harness() {
         });
         return (await db.getRunState(DUNGEON.id))!;
     };
+    const confirm = vi.fn(async (_prompt: { note?: string }) => true);
+    const partyRun: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 4242, runId: 'party-run' };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         db,
         save,
+        run: TestBed.inject(DungeonRunService),
+        dialogService: { confirm },
+        closeGateUi: vi.fn(),
+        changeScene: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
         storyText: (key: string) => key,
     });
@@ -123,6 +131,9 @@ async function harness() {
         failNextDelete: () => vi.spyOn(db, 'clearRunState').mockRejectedValueOnce(DELETE_FAILED),
         /** Abandon on the expedition board, and a raid from a past week. */
         retire: (state: PmdRunState) => call(HubWorldScene.prototype, hub, 'retireParkedRun', state),
+        /** Following the party's run in the same dungeon, over the row on disk. */
+        follow: (_state?: PmdRunState) => call(HubWorldScene.prototype, hub, 'followPartyRun', partyRun),
+        confirm,
         /** A row that cannot be resumed. */
         returnUnresumable: (state: PmdRunState) =>
             call(HubWorldScene.prototype, hub, 'returnUnresumableRun', state, 'unknown-dungeon'),
@@ -141,6 +152,7 @@ describe("a parked run's Poké comes home once", () => {
     const ENDINGS = [
         ['abandoned from the board', 'retire'],
         ['that cannot be resumed', 'returnUnresumable'],
+        ['left to follow the party', 'follow'],
     ] as const;
 
     it.each(ENDINGS)('a run %s is credited once, with its receipt, and its row goes', async (_name, end) => {
@@ -209,6 +221,28 @@ describe("a parked run's Poké comes home once", () => {
         expect(await h.money()).toBe(WALLET + FOUND + 30);
     });
 
+    it('the follow prompt mentions the Poké, and only when there is some', async () => {
+        const h = await harness();
+        await h.park();
+        await h.follow();
+        expect(h.confirm.mock.lastCall![0].note).toBe('story.hub.party.parked.money');
+
+        await h.park(8, 0);
+        await h.follow();
+        expect(h.confirm).toHaveBeenCalledTimes(2);
+        expect(h.confirm.mock.lastCall![0]).not.toHaveProperty('note');
+    });
+
+    it('staying behind credits nothing and keeps the row', async () => {
+        const h = await harness();
+        await h.park();
+        h.confirm.mockResolvedValueOnce(false);
+
+        expect(await h.follow()).toBe('stayed');
+        expect(await h.money()).toBe(WALLET);
+        expect(await h.parked()).not.toBeNull();
+    });
+
     it('a run that found no Poké leaves the profile alone', async () => {
         const h = await harness();
         const before = await h.save.getProfile();
@@ -229,6 +263,7 @@ describe("a parked run's bag comes home once", () => {
     const ENDINGS = [
         ['abandoned from the board', 'retire', { bag: {}, storage: ALL }],
         ['that cannot be resumed', 'returnUnresumable', { bag: ALL, storage: {} }],
+        ['left to follow the party', 'follow', { bag: {}, storage: ALL }],
     ] as const;
 
     it.each(ENDINGS)('a run %s brings every item home, stuck copies free, and its row goes', async (_name, end, home) => {
@@ -289,7 +324,7 @@ describe("a parked run's bag comes home once", () => {
         const state = await h.park(7, FOUND, BAG);
         const stopped = new Error('write refused');
         const { pmdBag, pmdStorage } = await h.db.collections();
-        const target = end === 'retire' ? pmdStorage : pmdBag;
+        const target = end === 'returnUnresumable' ? pmdBag : pmdStorage;
         const insert = target.insert.bind(target);
         const refuse = vi.spyOn(target, 'insert').mockImplementation(async row => {
             if ('itemId' in row && row.itemId === 'reviver_seed') throw stopped;
