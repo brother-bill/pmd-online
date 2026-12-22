@@ -273,6 +273,10 @@ describe('SetOutDialogComponent', () => {
                 { provide: SEEDED_BUILD_GENERATOR, useFactory: () => seededGenerator },
             ],
         });
+        // The daily board is drawn from the game day, so today's real board would
+        // leak into the request counts (2026-12-22's posts a Tiny Woods job).
+        // This day's board has none there; a test about another day calls `onServerDay`.
+        vi.spyOn(TestBed.inject(ServerClock), 'gameDay').mockReturnValue('2026-11-04');
         service = TestBed.inject(DialogService);
     });
 
