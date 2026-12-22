@@ -248,6 +248,8 @@ import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
 import { resolveHostedStrike, type StrikeIntent } from './host-strike';
 import { deliverPrompt } from './deliver-prompt';
+import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing';
+import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
 import {
@@ -282,6 +284,7 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
 import { DungeonActionService } from '../services/dungeon-action.service';
+import { DungeonFishingSpotService } from '../services/dungeon-fishing-spot.service';
 import { UnstuckService } from '../services/unstuck.service';
 import { MpEventLogService } from '../../multiplayer/services/mp-event-log.service';
 import {
@@ -765,6 +768,8 @@ export class DungeonScene extends BaseScene {
     private beamRenderer = inject(BeamRenderer);
     private readonly dungeonTurnStore = inject(DungeonTurnStore);
     private readonly dungeonActionService = inject(DungeonActionService);
+    private readonly dungeonFishing = inject(DUNGEON_FISHING);
+    private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
@@ -1301,6 +1306,38 @@ export class DungeonScene extends BaseScene {
             store: scene.dungeonTurnStore,
             party: () => (scene.session.isActive() ? scene.floorSync : null),
             boardVerdicts: () => scene.floorWeatherBoardVerdicts(),
+        };
+    }
+
+    /** Built on first use: see `floorFishing`. */
+    private floorFishingController?: FloorFishing;
+
+    /**
+     * Fishing in the floor's water (`dungeon-fishing.ts`, doc 27 §2.3): lazy
+     * for the same reason as `bossFloor`.
+     */
+    private get floorFishing(): FloorFishing {
+        return (this.floorFishingController ??= new FloorFishing(DungeonScene.floorFishingHost(this)));
+    }
+
+    /** What fishing borrows: live reads, as `bossFloorHost`. */
+    private static floorFishingHost(scene: DungeonScene): FloorFishingHost {
+        return {
+            fishing: scene.dungeonFishing,
+            run: {
+                isPit: () => scene.run.isPit(),
+                isDojo: () => scene.run.isDojo(),
+                isTutorial: () => scene.run.isTutorial?.() === true,
+                isSeeded: () => scene.run.isSeeded?.() === true,
+                dungeonId: () => scene.run.dungeon()?.id ?? '',
+                floorSeed: floor => scene.run.floorSeed(floor),
+            },
+            selfId: scene.session.selfId,
+            floorNumber: () => scene.dungeonTurnStore.floorNumber(),
+            turnNumber: () => scene.dungeonTurnStore.turnNumber(),
+            waterBeside: () => scene.turnEngine?.fishWaterBeside() === true,
+            say: (key, params) => scene.dungeonTurnStore.addMessage(key, params),
+            report: (where, error) => scene.crashReports.reportRejection(where)(error),
         };
     }
 
@@ -2333,6 +2370,11 @@ export class DungeonScene extends BaseScene {
             // the round as a plain wait, as a take does. The transform itself
             // goes out beside it as the `megaEvolve` cue (`megaEvolveLeader`),
             // which spends nothing: without this a peer got a free turn.
+            this.floorSync.submitIntent({ kind: 'wait', spd });
+        } else if (action.type === 'fish') {
+            // A cast spends the turn as a plain wait too. The catch is this
+            // player's own roster, so there is nothing for peers to replay
+            // (doc 27 §2.3).
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'takeItem') {
             // A take spends the turn the same way, and goes out as the same
@@ -4458,6 +4500,10 @@ export class DungeonScene extends BaseScene {
                 : async recruit => this.offerWildRecruit(recruit);
         // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
         if (this.run.isSeeded?.()) this.turnEngine.onWildRecruit = undefined;
+        // Fish, beside water (doc 27 §2.3), on the runs that recruit. Not
+        // awaited: the row waits for the rod's read, the floor does not.
+        void this.floorFishing.beginFloor(continuesFloor);
+        this.turnEngine.onFish = () => this.floorFishing.cast();
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
@@ -7914,7 +7960,8 @@ export class DungeonScene extends BaseScene {
      * The staircase under the leader is a spot too (#5511 part 2): `[E] Use
      * the stairs` asks its question again. The same frame keeps the ground
      * menu's Stairs row in step (`DungeonActionService.stairsHere`), and the
-     * row reaches `offerStairsHere` through the service.
+     * row reaches `offerStairsHere` through the service. Its Fish row is kept
+     * the same way (`DungeonFishingSpotService.here`).
      */
     private installTalkPrompt(reducedMotion: boolean): void {
         this.talkPrompt?.destroy();
@@ -7942,6 +7989,7 @@ export class DungeonScene extends BaseScene {
             const pos = this.player?.currentGridPosition;
             const stairsHere = this.stairsAskable();
             this.dungeonActionService.setStairsHere(stairsHere);
+            this.fishingSpot.setHere(this.floorFishing.hereNow());
             const hidden = !this.player || !this.run.isActive() || !!this.bossFloor.bossScene ||
                 this.isDungeonInputCaptured();
             const label = (species: string) => this.trans.instant('story.town.talkTo', { name: species }) as string;
@@ -16808,6 +16856,7 @@ export class DungeonScene extends BaseScene {
         this.withdrawRequestLeave();
         this.dungeonActionService.setInputGate(null);
         this.dungeonActionService.setStairsOffer(null);
+        this.fishingSpot.setHere(false);
         // A run left another way (a Rest, a reload's teardown) keeps the
         // Egg's steps too.
         void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));

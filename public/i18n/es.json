@@ -20347,7 +20347,20 @@
                 "kept": "No sueltas {{item}}."
             },
             "fish": {
-                "no-water": "No hay agua a tu lado para pescar."
+                "no-water": "No hay agua a tu lado para pescar.",
+                "cast": "Lanzas el sedal al agua…",
+                "nothing": "No pica nada.",
+                "quiet": "El agua de aquí se ha quedado en calma.",
+                "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
+                "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
+                "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
+                "tickets": "Boletos del estanque ganados: {{n}}.",
+                "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
+                "ticket-cap-reached": "Esta vez no hay boleto del estanque: las capturas dan {{cap}} al día y ya los tienes todos. Mañana habrá más.",
+                "rod-unlocked": {
+                    "good": "¡Tus capturas te han valido la Caña Buena!",
+                    "super": "¡Tus capturas te han valido la Supercaña!"
+                }
             },
             "lookalike": {
                 "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
@@ -20464,6 +20477,7 @@
                 "give": "Dar",
                 "sell": "Vender",
                 "stairs": "Escaleras",
+                "fish": "Pescar",
                 "quick": "Ranura rápida…",
                 "quick_title": "Ranura rápida: {{item}}",
                 "quick_row": "Ranura {{slot}}: {{item}}",
