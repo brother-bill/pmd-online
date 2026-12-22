@@ -837,8 +837,9 @@ const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id 
 
 /**
  * The first dungeon, in story order, whose floors can hold a Monster House
- * (`buildsMonsterHouses`: the floor profile's own chance), so the line below
- * says where they start from the same number the generator reads.
+ * (`buildsMonsterHouses`: the floor profiles' own chances), so the line below
+ * says where they start from the same numbers the generator reads. Not every
+ * later dungeon has them: some have none in Explorers of Sky, so none here.
  */
 const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
     .sort((a, b) => a.index - b.index)
@@ -846,7 +847,7 @@ const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
 
 /** What a Monster House is, where they start, and how to spot one (Discord 2026-12-11). */
 const MONSTER_HOUSE_LINE =
-    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
+    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, in many dungeons from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
     'one room strewn with items, the bait, with traps among them where the floor lays traps. ' +
     'Step in and its Pokémon drop in from above, and they are there before you act again. ' +
     'A floor with a Kecleon shop never has one.';

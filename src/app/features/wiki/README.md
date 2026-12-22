@@ -163,14 +163,16 @@ generator's own draw, and `lib/floor-generation.spec.ts` builds sixty floors
 per band and holds every stated range to them, both ends reached. The same
 spec fails when the generator reads a field the profile lacks. A Monster
 House shows the chance a floor really gets (`monsterHouseChance`), not the
-setting alone: today every floor is built as a fixed floor, which never
-gets one, and the page says so.
+setting alone. A dungeon Explorers of Sky has too brings its own chance on
+each floor (`EOS_MONSTER_HOUSE_CHANCES`), which no level's profile shows, so a
+band adds a line with the range its dungeons' own chances cover.
 
 Unlike the rest of the page its words are keys, `story.wiki.floorGeneration.*`
 in all three packs, shown in the player's language on a `lang` of their
 own. The static section page and each static dungeon page
 (`scripts/site-pages`) draw the same rows in English; a dungeon's page shows
-its own band.
+its own band, and its own Monster House chances floor by floor
+(`dungeonFloorCell`).
 
 ## Loot on dungeon floors
 

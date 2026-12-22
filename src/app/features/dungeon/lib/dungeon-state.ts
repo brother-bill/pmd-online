@@ -316,7 +316,7 @@ export class DungeonStateManager {
                 }
 
                 // Kecleon shop carpet (doc 30 §1.3). The generator has
-                // always marked the room (`kecleon_shop_chance: 20`,
+                // always marked the room (`kecleon_shop_chance`,
                 // dungeon.ts:2202) and the runtime read four flags and not
                 // this one: shops generated, and nothing on the floor knew.
                 if (tile.terrain_flags.f_in_kecleon_shop) {
@@ -850,7 +850,7 @@ export class DungeonStateManager {
 
     /**
      * Mark a rectangle as shop carpet (`__pmdTestApi.forceKecleonShop`, doc
-     * 11): a probe needs a stall on floor 1 rather than 20% of floors. The
+     * 11): a probe needs a stall on floor 1 rather than 10% of floors. The
      * door ring is derived the same way the generator's own room is.
      */
     markShopRoom(tiles: { x: number; y: number }[], listTiles: Tile[][]): void {

@@ -1371,7 +1371,7 @@ them (`EXCLUSIVE_ITEM_EFFECT_DATA`, effects 73, 94, 95 and 97).
 | Kind | EoS | Where | Here |
 |---|---|---|---|
 | `regenScale` | 100 off a recovery interval of 200: twice as fast | `TickStatusAndHealthRegen` (`asm/overlay_29_02311088.s`), `ov10_022C4674` | the source row's `scalar` |
-| `kecleonShopUp` | The floor's chance × 0x133 / 0x100 (about 1.2), rounded down | `GetFinalKecleonShopSpawnChance`, `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER` | `kecleonShopChanceScale`: 20% is 23% |
+| `kecleonShopUp` | The floor's chance × 0x133 / 0x100 (about 1.2), rounded down | `GetFinalKecleonShopSpawnChance`, `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER` | `kecleonShopChanceScale`: 10% is 11% |
 | `hiddenStairsUp` | The same multiplier | `GetHiddenStairsType`, `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER` | `hiddenStairsChanceScale`: 5% is 6% |
 | `pickupUp` | 25% a floor becomes 33% (× 0x159 / 0x100) | `InitTeamMember`, `ov10_022C4520`, `ov10_022C4858` | no chance here to raise: `pickupFullHandsChance`, below |
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DungeonGenerator } from '../../dungeon/lib/dungeon-generator/dungeon-generator';
-import { floorGenerationProfile } from '../../dungeon/lib/dungeon-generator/floor-generation-profile';
+import { floorGenerationProfile, monsterHouseChances } from '../../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { tutorialFloorProperties } from '../../dungeon/lib/tutorial/tutorial-floor';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../shared/config/dungeon-registry';
@@ -14,6 +14,8 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { WIKI_SECTIONS } from '../wiki.content';
 import {
     DUNGEON_FLOOR_ROWS,
+    dungeonFloorCell,
+    hasOwnMonsterHouseChances,
     FLOOR_GENERATION_ROWS,
     FLOOR_GENERATION_SECTION_ID,
     FLOOR_GENERATION_TEXT,
@@ -76,7 +78,8 @@ function everyText(): WikiText[] {
         ...floorGenerationNotes([{ ...BANDS[0], profile: { ...BANDS[0].profile, floor: { ...BANDS[0].profile.floor, fixed_room_id: 0 } } }]),
         copy.lineageHeading, copy.lineage, copy.lineageLink, copy.creditsLink, copy.dungeonHeading, copy.pageLink,
         ...BANDS.map(copy.bandHeading),
-        copy.dungeonIntro(dungeon, 3, BANDS[0]), copy.dungeonCaption(dungeon, 3),
+        copy.dungeonIntro(dungeon, 3, BANDS[0]), copy.dungeonCaption(dungeon, 3), copy.dungeonHouses,
+        ...DUNGEON_REGISTRY.flatMap(def => DUNGEON_FLOOR_ROWS.flatMap(row => row.dungeonCell?.(def) ?? [])),
     ];
 }
 
@@ -242,9 +245,10 @@ describe('the counts are the generator\'s draws', () => {
         for (const key of Object.keys(stated) as (keyof typeof seen)[]) {
             expect(seen[key], `${key} on DL ${band.minDl}`).toEqual(stated[key]);
         }
-        // A 20% roll over sixty floors: some, never most. Lakes only where the page says so.
-        // The page's Monster House chance is what the floors get: none while every floor skips them.
-        if (monsterHouseChance(props) > 0) expect(houses).toBeGreaterThan(0);
+        // A 10% and a 5% roll over sixty floors: some shops, few houses, never most.
+        // The page's Monster House chance is a ceiling here (a 5% roll can miss sixty times);
+        // floor-generation-profile.spec.ts measures the rate. None while every floor skips them.
+        if (monsterHouseChance(props) > 0) expect(houses).toBeLessThan(SEEDS.length / 5);
         else expect(houses, 'the page says no Monster House appears').toBe(0);
         if (props.kecleon_shop_chance > 0) expect(shops).toBeGreaterThan(0);
         expect(houses + shops).toBeLessThan(SEEDS.length / 2);
@@ -361,6 +365,54 @@ describe('the words', () => {
             BANDS.forEach((band, b) => expect(row[b + 1]).toBe(FLOOR_GENERATION_ROWS[r].cell(band).map(line => resolveWikiText(line, translate)).join(separator)));
         });
         expect(view.notes).toEqual(floorGenerationNotes(BANDS).map(note => resolveWikiText(note, translate)));
+    });
+
+    it("a dungeon page prints that dungeon's own Monster House chances, floor by floor", () => {
+        const en = packTranslate(PACKS.en);
+        const cell = (rowId: string, id: string) => {
+            const def = DUNGEON_REGISTRY.find(d => d.id === id)!;
+            const row = DUNGEON_FLOOR_ROWS.find(r => r.id === rowId)!;
+            return dungeonFloorCell(row, def, floorGenerationBandFor(dungeonLevel(def.index), BANDS)).map(line => resolveWikiText(line, en));
+        };
+        expect(cell('monsterHouse', 'surrounded-sea')).toEqual(['0% on floors 1–2', '5% on floors 3–10']);
+        expect(cell('monsterHouse', 'spacial-rift').at(-1)).toBe('40% on floor 23');
+        expect(cell('monsterHouse', 'temporal-tower')).toEqual(['5% chance']);
+        expect(cell('monsterHouse', 'foggy-forest')).toEqual(['Never']);
+        expect(cell('houseTraps', 'foggy-forest')).toEqual(['None']);
+        expect(cell('houseTraps', 'spacial-rift')).toEqual(['Up to 2']);
+        expect(cell('monsterHouse', 'sky-tower')).toEqual(['5% chance']);
+        expect(cell('monsterHouse', 'tiny-woods')).toEqual(['Never']);
+        expect(cell('shop', 'spacial-rift')).toEqual(['10% chance']);
+        // Every floor of every dungeon is on its page once, at the profile's number.
+        for (const def of DUNGEON_REGISTRY) {
+            const row = DUNGEON_FLOOR_ROWS.find(r => r.id === 'monsterHouse')!;
+            const lines = row.dungeonCell!(def);
+            const chances = monsterHouseChances(def);
+            if (lines.length === 1) expect(new Set(chances).size, def.id).toBe(1);
+            else {
+                const printed = lines.flatMap(({ params }) => {
+                    const from = Number(params!['floor'] ?? params!['min']);
+                    const to = Number(params!['floor'] ?? params!['max']);
+                    return Array.from({ length: to - from + 1 }, () => Number(params!['percent']));
+                });
+                expect(printed, def.id).toEqual(chances);
+            }
+        }
+    });
+
+    it("a band says how far its dungeons' own chances run, where it has any", () => {
+        const en = packTranslate(PACKS.en);
+        const row = FLOOR_GENERATION_ROWS.find(r => r.id === 'monsterHouse')!;
+        for (const band of BANDS) {
+            const lines = row.cell(band).map(line => resolveWikiText(line, en));
+            const own = band.dungeons.filter(hasOwnMonsterHouseChances);
+            expect(lines, `DL ${band.minDl}`).toHaveLength(own.length > 0 ? 2 : 1);
+            if (own.length === 0) continue;
+            const chances = own.flatMap(monsterHouseChances);
+            const [min, max] = [Math.min(...chances), Math.max(...chances)];
+            expect(lines[1]).toBe(`Own chances (${own.length} of these dungeons): ${min === max ? min : `${min}–${max}`}%`);
+        }
+        expect(floorGenerationNotes(BANDS).map(note => note.key)).toContain('story.wiki.floorGeneration.note.houseOwn');
     });
 
     it('a dungeon page shows every row but the band\'s dungeon list', () => {

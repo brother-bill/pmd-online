@@ -73,8 +73,9 @@ Big Apple and Huge Apple), **3.10 from Gummis**, 0.12 from Grimy Food.
 - Item tiles per floor: the generator takes `max(RandRange(d−2, d+2), 1) + 1`
   (`floor-generator/dungeon.ts:4825-4842`, top exclusive) from
   `floorItemDensityByDL` (DL ≤ 5: 2, ≤ 14: 3, ≤ 30: 4, beyond: 5), so 2.75,
-  3.5, 4.5 and 5.5 a floor. Add a Monster House (0% to 12% of floors by DL
-  since generator 20, `floorHazardsByDL`; up to 7 spawns, half items) and
+  3.5, 4.5 and 5.5 a floor. Add a Monster House (0% to 8% of floors
+  since generator 22, one 40% floor aside, `EOS_MONSTER_HOUSE_CHANCES` and
+  `floorHazardsByDL`; up to 7 spawns, half items) and
   the generator's own sample of 60 floors each, taken at the earlier 0% to
   20%, gave **2.93, 4.18, 4.93 and 6.18** item tiles.
 - Rarer extras, all drawn from the same pool: the treasure room (8 items,
@@ -175,7 +176,7 @@ Our Apples already cost more than EoS's.
 | Boss drop, DL < 25 (dungeons 1 to ~23) | 1 of 4: **Apple ×2**, Oran ×2, Blast Seed, Escape Orb | every boss defeat, every run | `rank-engine.ts` `BOSS_DROP_POOLS` |
 | Boss drop, DL 25 to 54 | 1 of 4: Big Apple, Sitrus, Max Elixir, Reviver Seed (seed on the FIRST defeat only, else 1 of 3) | every boss defeat | same, `bossDropSeedFirstDefeatOnly` |
 | Boss drop, DL ≥ 55 | Reviver Seed (first defeat only), Sitrus ×2, Max Elixir ×2, Joy Seed | every boss defeat | same |
-| In-dungeon Kecleon stall | same candidates and weights as the counter (Apple included, weight 10), 4 to 8 wares, ×(1 + 0.03·DL) | 20% of floors (none with a Monster House, rescue or boss floor) | `kecleon-shop.config.ts`, `floor-generation-profile.ts:111` |
+| In-dungeon Kecleon stall | same candidates and weights as the counter (Apple included, weight 10), 4 to 8 wares, ×(1 + 0.03·DL) | 10% of floors since generator 22, 20% before (none with a Monster House, rescue or boss floor) | `kecleon-shop.config.ts`, `floor-generation-profile.ts:111` |
 | Secret Bazaar | Ursaring sells 3 stall rows; Mime Jr. fills the belly for 120 × markup | ~2.5% of floors | `secret-bazaar.config.ts`, `secretBazaarPrices` |
 | Find-item mission target | Apple or Oran (1 of 5 targets), placed on the floor | per accepted find-item notice | `board-gen.ts:42`, `dungeon.scene.ts:12487` |
 | Grimy Trap | turns 1 to 3 food into Grimy Food (a sink, not a source) | trap weight 8/8/6 | `trap-effect-handler.ts:186` |

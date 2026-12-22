@@ -8739,6 +8739,7 @@ export class DungeonScene extends BaseScene {
                   ? {
                         dungeonLevel: this.run.dl(),
                         floorProfileId: this.run.floorProfileId(),
+                        floorNumber,
                         dungeon: this.run.dungeon(),
                     }
                   : {}),
@@ -9719,9 +9720,9 @@ export class DungeonScene extends BaseScene {
      * Force a Monster House around the leader (`?debug` / e2e), the exact
      * counterpart of `forceKecleonShop` above.
      *
-     * The generator rolls a house on a share of floors set by dungeon level
-     * (`BALANCE.floorHazardsByDL`, none before DL 6) and refuses one on any
-     * floor that already has a Kecleon shop. Until generator 18 it built
+     * The generator rolls a house on about one floor in twenty (the dungeon's
+     * own `EOS_MONSTER_HOUSE_CHANCES`, else `BALANCE.floorHazardsByDL`, and
+     * none at all in many dungeons) and refuses one on any floor that already has a Kecleon shop. Until generator 18 it built
      * none at all (every floor was a "fixed" one), which is why 35 floors
      * walked with a Trigger trap under the leader never met one. Nothing
      * here fakes the ambush — the tiles are marked and then the ORDINARY

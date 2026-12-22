@@ -273,11 +273,11 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.message).toMatch(/\b19\b/);
     });
 
-    it('refuses a v20 code on v21 by name: its Monster House may hold traps this one does not', () => {
+    it('refuses a v20 code by name: its Monster House may hold traps this one does not', () => {
         // v21 (player report 2026-12-19): a house lays at most two traps (one
         // at DL 12-14, none below), and DL 9-11 lays one trap a floor where
         // it laid none, so a v20 floor promised traps a v21 floor lacks.
-        expect(GENERATOR_VERSION).toBe(21);
+        expect(GENERATOR_VERSION).toBeGreaterThanOrEqual(21);
         const v20 = encodeRescueCode({ ...SAMPLE, generator: 20 });
         const result = decodeRescueCode(v20);
         expect(result.ok).toBe(false);
@@ -285,6 +285,18 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.error).toBe('generator');
         expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
         expect(result.message).toMatch(/\b20\b/);
+    });
+
+    it('refuses a v21 code on v22 by name: its floor may hold a shop or a Monster House this one does not', () => {
+        // v22 (owner 2026-12-22): a Kecleon Shop on 10% of floors, not 20, and
+        // Explorers of Sky's own Monster House chances.
+        expect(GENERATOR_VERSION).toBe(22);
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 21 }));
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b21\b/);
     });
 
     it('accepts the stale code when asked to read that generation', () => {

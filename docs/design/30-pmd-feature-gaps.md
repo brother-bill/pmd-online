@@ -516,7 +516,7 @@ the player or the browser:
 the counterpart of the existing `forceKecleonShop`. It marks the room around
 the leader and then raises the *real* `MONSTER_HOUSE_TRIGGERED` event, so
 everything after it is the shipped handler. It exists because the ambush was
-otherwise unreachable: the generator rolls a house on ~20% of floors and
+otherwise unreachable: the generator rolls a house on about 5% of floors (~20% then) and
 never on one with a Kecleon shop, and 35 floors were walked with a Trigger
 trap underfoot (which rings the alarm and springs any armed house) without
 meeting one. Measured through it, 2026-09-20: the floor track gives way to

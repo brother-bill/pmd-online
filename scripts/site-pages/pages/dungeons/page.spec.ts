@@ -5,6 +5,7 @@ import { DUNGEON_REGISTRY, dungeonLevel, rankBand, recommendedLevel } from '../.
 import {
     DUNGEON_FLOOR_ROWS,
     FLOOR_GENERATION_SECTION_ID,
+    dungeonFloorCell,
     floorGenerationBandFor,
     floorGenerationBands,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
@@ -109,7 +110,7 @@ test('a dungeon page shows the floor settings of the band its dungeon level fall
         assert.deepEqual(rows.map(tr => text(tr.children[0])), DUNGEON_FLOOR_ROWS.map(row => englishWords(row.label)));
         rows.forEach((tr, r) => {
             assert.equal(tr.children[0].getAttribute('scope'), 'row');
-            assert.equal(text(tr.children[1]), DUNGEON_FLOOR_ROWS[r].cell(band).map(englishWords).join(' '), `${dungeon.def.id} ${DUNGEON_FLOOR_ROWS[r].id}`);
+            assert.equal(text(tr.children[1]), dungeonFloorCell(DUNGEON_FLOOR_ROWS[r], dungeon.def, band).map(englishWords).join(' '), `${dungeon.def.id} ${DUNGEON_FLOOR_ROWS[r].id}`);
         });
         assert.ok(text(section).includes(`dungeon level ${dl}`), dungeon.path);
         assert.ok(section.querySelector(`a[href="${sectionPath(FLOOR_GENERATION_SECTION_ID)}"]`), `${dungeon.path} links the table`);

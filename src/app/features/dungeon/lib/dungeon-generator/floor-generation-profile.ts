@@ -10,8 +10,9 @@ import {
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
-import { buriedItemDensityFor, dungeonLevel } from '../../../../shared/config/dungeon-registry';
+import { buriedItemDensityFor, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
+import { eosMonsterHouseChance } from '../../../../shared/config/eos-monster-house-chances.config';
 
 /** What a floor's profile reads from its dungeon: only how much it buries. */
 export type FloorProfileDungeon = Pick<DungeonDef, 'buriedItemDensity'>;
@@ -44,8 +45,9 @@ export function floorGenerationProps(
     const secondary_terrain_density = getSecondaryTerrainDensity(dl);
     const secondary_terrain_river_attempts = getSecondaryTerrainRiverAttempts(dl);
     const buried_item_density = buriedItemDensityFor(dungeon);
-    // Traps and Monster Houses start at none in the first dungeons and reach
-    // the old flat values by DL 15 (BALANCE.floorHazardsByDL).
+    // Traps and Monster Houses start at none in the first dungeons
+    // (BALANCE.floorHazardsByDL). A dungeon Explorers of Sky has too brings
+    // its own house chance, by floor (`floorGenerationProfile`).
     const trap_density = getFloorTrapDensity(dl);
     const monster_house_chance = getMonsterHouseChance(dl);
     // A house's own traps, capped by band (generator 21, player report 2026-12-19).
@@ -94,6 +96,19 @@ function withOverride(floor: FloorProperties, profileId: string | undefined): Fl
 }
 
 /**
+ * The Monster House chance of a dungeon Explorers of Sky has too, on one of
+ * its floors (`EOS_MONSTER_HOUSE_CHANCES`), laid over its level's rule.
+ * Nothing for any other id (the Pit, a raid, a seeded run, a story run, a
+ * dungeon of our own) or with no floor named.
+ */
+function originalHouseChance(profileId: string | undefined, floorNumber: number | undefined): Partial<FloorProperties> {
+    if (profileId === undefined || floorNumber === undefined) return {};
+    const def = getDungeonById(profileId);
+    const chance = def && eosMonsterHouseChance(def.id, floorNumber, def.floors);
+    return chance === undefined ? {} : { monster_house_chance: chance };
+}
+
+/**
  * The settings every floor starts from: dungeon-mystery's Explorers of Sky
  * fields as this game sets them. Trap density and the Monster House chance
  * here are the free-roam figures; a dungeon level replaces both
@@ -112,7 +127,7 @@ function defaultFloorProperties(): FloorProperties {
         trap_density: 5,
         floor_connectivity: 15,
         num_extra_hallways: 10,
-        kecleon_shop_chance: 20,
+        kecleon_shop_chance: BALANCE.kecleonShopFloorChance,
         monster_house_chance: 20,
         // The deepest band's cap, the band whose trap density (5) this is.
         monster_house_trap_max: BALANCE.floorHazardsByDL[BALANCE.floorHazardsByDL.length - 1].houseTrapMax,
@@ -159,6 +174,8 @@ export interface FloorGenerationProfile {
      * id (`DungeonRunService.floorProfileId`); `undefined` is the curve alone.
      */
     readonly profileId: string | undefined;
+    /** The floor it was built for; `undefined` is no floor in particular. */
+    readonly floorNumber: number | undefined;
     /**
      * Every field the generator reads, exactly as `generateDungeonSync`
      * hands it to dungeon-mystery for an ordinary floor (no hidden stairs)
@@ -181,11 +198,18 @@ export interface FloorGenerationProfile {
 
 /**
  * The complete effective floor settings for a dungeon level: the defaults,
- * that level's own values laid over them, and then the dungeon's or mode's
- * own row of `BALANCE.floorPropertyOverrides` (`profileId`) over both. The
- * generator runs on this object (`DungeonGenerator.generateDungeonSync`,
- * given `dungeonLevel` and `floorProfileId`), and the wiki prints it, so the
- * two cannot disagree.
+ * that level's own values laid over them, then the Monster House chance
+ * Explorers of Sky gives this floor of this dungeon
+ * (`EOS_MONSTER_HOUSE_CHANCES`, by `profileId` and `floorNumber`), and last
+ * the dungeon's or mode's own row of `BALANCE.floorPropertyOverrides`
+ * (`profileId`) over all of it. The generator runs on this object
+ * (`DungeonGenerator.generateDungeonSync`, given `dungeonLevel`,
+ * `floorProfileId` and `floorNumber`), and the wiki prints it, so the two
+ * cannot disagree.
+ *
+ * Without `floorNumber` a dungeon with chances of its own gets its level's
+ * rule, so whoever builds or describes one of its floors names the floor
+ * (`monsterHouseChances` lists them all).
  *
  * `dungeon` is read for one field, the buried-item density (the two Buried
  * Relics bury more), laid in with the level's values and so under the
@@ -198,14 +222,16 @@ export function floorGenerationProfile(
     dl?: number,
     profileId?: string,
     dungeon?: FloorProfileDungeon | null,
+    floorNumber?: number,
 ): FloorGenerationProfile {
     const base = {
         ...defaultFloorProperties(),
-        ...(dl === undefined ? {} : floorGenerationProps(dl, dungeon)),
+        ...(dl === undefined ? {} : { ...floorGenerationProps(dl, dungeon), ...originalHouseChance(profileId, floorNumber) }),
     };
     return {
         dl,
         profileId,
+        floorNumber,
         floor: withOverride(base, profileId),
         hiddenStairsChance: BALANCE.hiddenStairsChance,
         bonusWonderTileChance: BALANCE.wonderTileFloorChance,
@@ -213,12 +239,20 @@ export function floorGenerationProfile(
 }
 
 /**
- * Whether a registry dungeon's floors can hold a Monster House: the chance
- * its own floor profile hands the generator (`BALANCE.floorHazardsByDL`,
- * then the dungeon's `floorPropertyOverrides` row). The Set Out chip and the
- * wiki's "from <dungeon>" both read it, so neither can promise a house the
- * generator will not build (Discord 2026-12-11).
+ * The Monster House chance (percent) of every regular floor of a registry
+ * dungeon, floor 1 first: what each floor's own profile hands the generator.
+ */
+export function monsterHouseChances(def: DungeonDef): number[] {
+    const dl = dungeonLevel(def.index);
+    return Array.from({ length: def.floors }, (_, i) => floorGenerationProfile(dl, def.id, def, i + 1).floor.monster_house_chance);
+}
+
+/**
+ * Whether any floor of a registry dungeon can hold a Monster House
+ * (`monsterHouseChances`). The Set Out chip and the wiki's "from <dungeon>"
+ * both read it, so neither can promise a house the generator will not build
+ * (Discord 2026-12-11).
  */
 export function buildsMonsterHouses(def: DungeonDef): boolean {
-    return floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance > 0;
+    return monsterHouseChances(def).some(chance => chance > 0);
 }

@@ -4159,7 +4159,7 @@ export class TestApiService implements TestApiHookSink {
             /**
              * Spring a Monster House around the leader (doc 30 §1.7), the
              * counterpart of `forceKecleonShop`. The generator rolls one on
-             * ~20% of floors and never on a floor with a shop, so the ambush
+             * about 5% of floors and never on a floor with a shop, so the ambush
              * was unreachable from a probe — 35 floors were walked with a
              * Trigger trap underfoot without meeting one. Marks the room and
              * raises the REAL trigger event, so what follows is the shipped

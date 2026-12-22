@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../../shared/config/dungeon-registry';
-import { buildsMonsterHouses, floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
+import { buildsMonsterHouses, monsterHouseChances } from '../../../../lib/dungeon-generator/floor-generation-profile';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
@@ -89,8 +89,10 @@ describe('gateDetail', () => {
         expect(dungeonLevel(firstWithHouses.index)).toBeGreaterThan(BALANCE.floorHazardsByDL[0].maxDL);
         expect(flagsOf(firstWithHouses).map(flag => flag.key)).toEqual(['monster-house']);
         expect(flagsOf(firstWithHouses)[0].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+        // Foggy Forest has none in Explorers of Sky, so none here and no chip.
+        expect(flagsOf(DUNGEON_REGISTRY.find(def => def.id === 'foggy-forest')!)).toEqual([]);
         for (const def of DUNGEON_REGISTRY) {
-            const chance = floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance;
+            const chance = Math.max(...monsterHouseChances(def));
             expect(flagsOf(def).some(flag => flag.key === 'monster-house'), def.id).toBe(chance > 0);
         }
     });

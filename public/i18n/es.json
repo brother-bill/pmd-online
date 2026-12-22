@@ -8596,6 +8596,7 @@
                 "note": {
                     "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
                     "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y algunas trampas propias donde su fila lo indica, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
+                    "houseOwn": "Las mazmorras que también están en Exploradores del Cielo usan la probabilidad de Casa Monstruo de ese juego en cada piso, así que algunas nunca tienen una. La página de cada mazmorra detalla sus pisos.",
                     "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
                     "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
                     "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",
@@ -8609,6 +8610,7 @@
                 "creditsLink": "Créditos y origen de los recursos",
                 "dungeonHeading": "Cómo se generan sus pisos",
                 "dungeonIntro": "{{name}} es de nivel {{dl}}, así que sus pisos usan los ajustes de los niveles {{min}}–{{max}}.",
+                "dungeonHouses": "Sus probabilidades de Casa Monstruo son propias, tomadas de Exploradores del Cielo.",
                 "dungeonCaption": "{{name}}: ajustes de los pisos en el nivel de mazmorra {{dl}} (cada cantidad es por piso)",
                 "pageLink": "Cómo se generan los pisos en cada nivel de mazmorra",
                 "row": {
@@ -8648,6 +8650,10 @@
                     "removed": "Eliminados",
                     "reinforcements": "Uno más cada {{turns}} turnos, hasta {{max}} a la vez",
                     "chance": "{{percent}}% de probabilidad",
+                    "houseOwnExact": "Con probabilidades propias ({{count}} de estas mazmorras): {{percent}}%",
+                    "houseOwnRange": "Con probabilidades propias ({{count}} de estas mazmorras): {{min}}–{{max}}%",
+                    "houseOnFloor": "{{percent}}% en el piso {{floor}}",
+                    "houseOnFloors": "{{percent}}% en los pisos {{min}}–{{max}}",
                     "never": "Nunca",
                     "none": "Ninguno",
                     "buried": "{{range}}, dentro de las paredes",

@@ -20,10 +20,12 @@
  */
 import {
     floorGenerationProfile,
+    monsterHouseChances,
     type FloorGenerationProfile,
 } from '../../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameKey, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { EOS_MONSTER_HOUSE_CHANCES } from '../../../shared/config/eos-monster-house-chances.config';
 import { FloorLayout } from '../../../shared/lib/floor-generator/enums';
 import type { FloorProperties } from '../../../shared/lib/floor-generator/key_types';
 import { GenerationConstants } from '../../../shared/lib/floor-generator/settings';
@@ -219,6 +221,8 @@ export interface FloorGenerationRow {
     readonly id: string;
     readonly label: WikiText;
     readonly cell: (band: FloorGenerationBand) => readonly WikiText[];
+    /** What one dungeon's own page says instead, where the dungeon can differ from its band. */
+    readonly dungeonCell?: (def: DungeonDef) => readonly WikiText[];
 }
 
 const range = (r: CountRange): WikiText => (r.min === r.max ? t('story.wiki.floorGeneration.value.exact', { count: r.min }) : t('story.wiki.floorGeneration.value.range', { min: r.min, max: r.max }));
@@ -251,6 +255,52 @@ function monsterHouseWords(props: FloorProperties): WikiText {
         return t('story.wiki.floorGeneration.value.monsterHouseSkipped', { percent: props.monster_house_chance });
     }
     return chance(real);
+}
+
+/** Whether a dungeon's Monster House chances are its own, not its level's. */
+export function hasOwnMonsterHouseChances(def: DungeonDef): boolean {
+    return Object.hasOwn(EOS_MONSTER_HOUSE_CHANCES, def.id);
+}
+
+/**
+ * A band's Monster House cell: its level's rule, then the lowest and highest
+ * chance on any floor of the band's dungeons that have chances of their own.
+ */
+function monsterHouseBandLines(band: FloorGenerationBand): WikiText[] {
+    const own = band.dungeons.filter(hasOwnMonsterHouseChances);
+    const lines = [monsterHouseWords(band.profile.floor)];
+    if (own.length === 0) return lines;
+    const chances = own.flatMap(monsterHouseChances);
+    const params = { count: own.length, min: Math.min(...chances), max: Math.max(...chances) };
+    return [...lines, params.min === params.max
+        ? t('story.wiki.floorGeneration.value.houseOwnExact', { count: params.count, percent: params.min })
+        : t('story.wiki.floorGeneration.value.houseOwnRange', params)];
+}
+
+/** One dungeon's Monster House chance: one line when every floor has the same, else a line per run of floors. */
+function monsterHouseDungeonLines(def: DungeonDef): WikiText[] {
+    const chances = monsterHouseChances(def);
+    const runs: { from: number; to: number; percent: number }[] = [];
+    chances.forEach((percent, i) => {
+        const last = runs[runs.length - 1];
+        if (last?.percent === percent) last.to = i + 1;
+        else runs.push({ from: i + 1, to: i + 1, percent });
+    });
+    if (runs.length === 1) return [chance(runs[0].percent)];
+    return runs.map(({ from, to, percent }) => from === to
+        ? t('story.wiki.floorGeneration.value.houseOnFloor', { percent, floor: from })
+        : t('story.wiki.floorGeneration.value.houseOnFloors', { percent, min: from, max: to }));
+}
+
+/** The most traps one dungeon's Monster Houses lay: its band's, or none where no floor builds a house. */
+function houseTrapDungeonLines(def: DungeonDef): WikiText[] {
+    const { floor } = floorGenerationProfile(dungeonLevel(def.index), def.id, def);
+    return houseTrapLines({ ...floor, monster_house_chance: Math.max(...monsterHouseChances(def)) });
+}
+
+function houseTrapLines(props: FloorProperties): WikiText[] {
+    const max = monsterHouseTrapMax(props);
+    return [max > 0 ? t('story.wiki.floorGeneration.value.upTo', { count: max }) : t('story.wiki.floorGeneration.value.none')];
 }
 
 function riverLines(props: FloorProperties): WikiText[] {
@@ -286,12 +336,10 @@ export const FLOOR_GENERATION_ROWS: readonly FloorGenerationRow[] = [
     },
     { id: 'traps', label: t('story.wiki.floorGeneration.row.traps'), cell: band => [range(trapCount(band.profile.floor))] },
     { id: 'wonderTile', label: t('story.wiki.floorGeneration.row.wonderTile'), cell: band => [chance(roundPercent(band.profile.bonusWonderTileChance))] },
-    { id: 'monsterHouse', label: t('story.wiki.floorGeneration.row.monsterHouse'), cell: band => [monsterHouseWords(band.profile.floor)] },
+    { id: 'monsterHouse', label: t('story.wiki.floorGeneration.row.monsterHouse'), cell: monsterHouseBandLines, dungeonCell: monsterHouseDungeonLines },
     {
         id: 'houseTraps', label: t('story.wiki.floorGeneration.row.houseTraps'),
-        cell: band => [monsterHouseTrapMax(band.profile.floor) > 0
-            ? t('story.wiki.floorGeneration.value.upTo', { count: monsterHouseTrapMax(band.profile.floor) })
-            : t('story.wiki.floorGeneration.value.none')],
+        cell: band => houseTrapLines(band.profile.floor), dungeonCell: houseTrapDungeonLines,
     },
     { id: 'shop', label: t('story.wiki.floorGeneration.row.shop'), cell: band => [chance(band.profile.floor.kecleon_shop_chance)] },
     { id: 'items', label: t('story.wiki.floorGeneration.row.items'), cell: band => [range(floorItemCount(band.profile.floor))] },
@@ -308,6 +356,11 @@ export const FLOOR_GENERATION_ROWS: readonly FloorGenerationRow[] = [
 /** The rows for one dungeon's own page: every setting, without the band's list of dungeons. */
 export const DUNGEON_FLOOR_ROWS: readonly FloorGenerationRow[] = FLOOR_GENERATION_ROWS.filter(row => row.id !== 'dungeons');
 
+/** A row's cell on one dungeon's own page: the dungeon's where it can differ, else its band's. */
+export function dungeonFloorCell(row: FloorGenerationRow, def: DungeonDef, band: FloorGenerationBand): readonly WikiText[] {
+    return row.dungeonCell ? row.dungeonCell(def) : row.cell(band);
+}
+
 // ─── The words around the table ───
 
 /**
@@ -321,6 +374,7 @@ export function floorGenerationNotes(bands: readonly FloorGenerationBand[] = flo
     return [
         t('story.wiki.floorGeneration.note.ranges'),
         ...(built ? [t('story.wiki.floorGeneration.note.shopFirst')] : []),
+        ...(bands.some(band => band.dungeons.some(hasOwnMonsterHouseChances)) ? [t('story.wiki.floorGeneration.note.houseOwn')] : []),
         ...(skipped ? [t('story.wiki.floorGeneration.note.monsterHouseSkipped', { percent: skipped.profile.floor.monster_house_chance })] : []),
         t('story.wiki.floorGeneration.note.roomFeatures'),
         t('story.wiki.floorGeneration.note.money', { percent: roundPercent(BALANCE.moneyPileChance) }),
@@ -344,6 +398,8 @@ export const FLOOR_GENERATION_TEXT = {
     dungeonHeading: t('story.wiki.floorGeneration.dungeonHeading'),
     dungeonIntro: (name: WikiText, dl: number, band: FloorGenerationBand): WikiText =>
         t('story.wiki.floorGeneration.dungeonIntro', { name, dl, min: band.minDl, max: band.maxDl }),
+    /** Said on the page of a dungeon whose Monster House chances are its own. */
+    dungeonHouses: t('story.wiki.floorGeneration.dungeonHouses'),
     dungeonCaption: (name: WikiText, dl: number): WikiText => t('story.wiki.floorGeneration.dungeonCaption', { name, dl }),
     pageLink: t('story.wiki.floorGeneration.pageLink'),
 } as const;

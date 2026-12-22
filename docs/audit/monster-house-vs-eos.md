@@ -6,6 +6,10 @@ feel as much as how we have it". This is those numbers. It is research
 only: no game code, config or balance value changed with it, and #6899
 stays an idea. The recommendation for #7227's per-house trap cap is in §5.
 
+**Since generator 22 (2026-12-22) the house and shop chances are no longer
+the ones measured here.** The owner took the original's Monster House rates
+and a 10% Kecleon Shop. §6 has what is built now; §1 to §5 stand as measured.
+
 Measured on `main` at `b8f700b74` (generator 20, the Monster House chances
 5/8/10/12 by dungeon-level band from #3061). Paths are under `src/app/`
 unless they say otherwise.
@@ -407,13 +411,57 @@ Either change moves floor layouts, so whoever builds it bumps
 `GENERATOR_VERSION` (`generator-version.ts`, 20 when this was measured) and the pinned
 version in `floor-purity.spec.ts`.
 
+## 6. What generator 22 builds (owner, 2026-12-22)
+
+The owner's answer to point 2 of §4: Explorers of Sky's own Monster House
+rates, and a Kecleon Shop on 10% of floors.
+
+- **A dungeon Explorers of Sky has too** (46 of our 104) plays the original's
+  chance on each floor: `EOS_MONSTER_HOUSE_CHANCES`
+  (`shared/config/eos-monster-house-chances.config.ts`), read from the game's
+  floor data on 2026-12-22. That is the data §1.1 could only quote from
+  Bulbapedia, and the two agree on every dungeon that is in both.
+- **Where the lengths differ** a floor reads the original by relative depth:
+  first floor to first, last to last, the nearest between (`bandFloorFor`,
+  the rule the spawn bands use). The length is the registry's, so a story
+  descent and a rescue of it build the same floor. Spacial Rift's 40% floor
+  is our last one, B23F. World Abyss's two 10% floors come out as one, B22F:
+  its 29 floors are 24 here and the other falls between two of ours.
+- **Every other floor** is at 5% from DL 6 and 0 before it: our own dungeons,
+  the Pit, a raid and a seeded run (`BALANCE.floorHazardsByDL`, 5/8/10/12
+  before).
+- **21 dungeons never build a house**: the first three, as before, and 18
+  that have none in the original (Foggy Forest, Northern Desert, Dark Hill,
+  Mt. Horn, Dusk Forest and others). Their Set Out page no longer shows the
+  Monster House chip.
+- **Kecleon Shops** are at 10% on every dungeon floor
+  (`BALANCE.kecleonShopFloorChance`, 20 before). The exclusive-item boost
+  still multiplies it by EoS's 0x133 / 0x100 and rounds down, so 10 is 11.
+- **Unchanged:** the trap caps of §5, the trap density, what a house holds,
+  and the houses a job or a story floor forces.
+
+Measured on one run of every registry dungeon (3,411 floors, the same seeds
+each time, counting shop carpet and house tiles on the finished floor):
+
+| Floors | Shops before | Shops now | With the boost | Houses before | Houses now |
+|---|---|---|---|---|---|
+| All 104 dungeons | 18.6% | 9.5% | 10.4% | 9.0% | 3.3% |
+| The 46 with the original's chances | 17.7% | 9.7% | 10.6% | 9.4% | 2.2% |
+| The 55 others from DL 6 | 19.4% | 9.3% | 10.2% | 8.7% | 4.3% |
+
+The generator's `has_kecleon_shop` flag is not that count: it stays set when
+a layout with a shop is thrown away and rebuilt without one, so it reads
+about two points high. Count the carpet (`f_in_kecleon_shop`).
+
 ## Open items
 
 - none (built while this audit was open) #7227, the per-house trap cap:
   generator 21 (#3123) lays at most 2 traps in a house from DL 15, 1 at
   DL 12-14 and none below, and gives DL 9-11 one trap a floor. §5 records
   what was measured before it.
-- #6899: stays an idea (owner); nothing here builds it.
+- #6899 done: the original's Monster House chances by floor and a 10% Kecleon
+  Shop, generator 22 (§6). The trap lists and the itemless house were not part
+  of the owner's answer and stay as they are.
 
 ## Sources
 

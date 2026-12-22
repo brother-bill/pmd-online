@@ -10438,6 +10438,7 @@
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
                     "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and a few traps of its own where its row says so, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
+                    "houseOwn": "Dungeons that are also in Explorers of Sky use that game's Monster House chance on each floor, so some never have one. Each dungeon's own page lists its floors.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -10451,6 +10452,7 @@
                 "creditsLink": "Credits and asset sources",
                 "dungeonHeading": "How its floors are generated",
                 "dungeonIntro": "{{name}} is dungeon level {{dl}}, so its floors use the settings for levels {{min}}–{{max}}.",
+                "dungeonHouses": "Its Monster House chances are its own, taken from Explorers of Sky.",
                 "dungeonCaption": "{{name}}: floor settings at dungeon level {{dl}} (every count is per floor)",
                 "pageLink": "How floors are generated at every dungeon level",
                 "row": {
@@ -10490,6 +10492,10 @@
                     "removed": "Removed",
                     "reinforcements": "One more every {{turns}} turns, up to {{max}} at once",
                     "chance": "{{percent}}% chance",
+                    "houseOwnExact": "Own chances ({{count}} of these dungeons): {{percent}}%",
+                    "houseOwnRange": "Own chances ({{count}} of these dungeons): {{min}}–{{max}}%",
+                    "houseOnFloor": "{{percent}}% on floor {{floor}}",
+                    "houseOnFloors": "{{percent}}% on floors {{min}}–{{max}}",
                     "never": "Never",
                     "none": "None",
                     "buried": "{{range}}, inside the walls",

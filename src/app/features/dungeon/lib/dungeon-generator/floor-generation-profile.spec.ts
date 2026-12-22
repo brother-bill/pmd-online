@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { floorGenerationProfile, floorGenerationProps } from './floor-generation-profile';
+import { floorGenerationProfile, floorGenerationProps, monsterHouseChances } from './floor-generation-profile';
 import { DungeonGenerator } from './dungeon-generator';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { EOS_MONSTER_HOUSE_CHANCES } from '../../../../shared/config/eos-monster-house-chances.config';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
+import { SEEDED_RUN_ID } from '../seeded-run';
 import { STORY_RUNS } from '../../../story/config/story-runs.config';
 import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
 import { MinorGenerationType } from '../../../../shared/lib/floor-generator/enums';
@@ -19,7 +21,9 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 /**
  * The owner's table, by dungeon level, written out rather than read back from
  * BALANCE. The Monster House column was 0/5/10/15/20 until generator 20
- * (owner, Discord 2026-12-19: "swung a little too far on the later dungeons").
+ * (owner, Discord 2026-12-19: "swung a little too far on the later dungeons"),
+ * and 0/5/8/10/12 until generator 22 (owner, 2026-12-22): 5 wherever a floor
+ * has no Explorers of Sky chance of its own, and still none to DL 5.
  * DL 9-11's trap density was 1, which lays none, until generator 21 (owner
  * on #5508, 2026-12-06: density 2, one trap a floor), and a house laid traps
  * with no cap of its own until generator 21 too (`houseTrap`, player report
@@ -28,9 +32,9 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 const OWNER_CURVE = [
     { minDl: 1, maxDl: 5, trap: 0, house: 0, houseTrap: 0 },
     { minDl: 6, maxDl: 8, trap: 0, house: 5, houseTrap: 0 },
-    { minDl: 9, maxDl: 11, trap: 2, house: 8, houseTrap: 0 },
-    { minDl: 12, maxDl: 14, trap: 3, house: 10, houseTrap: 1 },
-    { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 12, houseTrap: 2 },
+    { minDl: 9, maxDl: 11, trap: 2, house: 5, houseTrap: 0 },
+    { minDl: 12, maxDl: 14, trap: 3, house: 5, houseTrap: 1 },
+    { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 5, houseTrap: 2 },
 ] as const;
 
 /** The owner named each band by its first and last dungeon. */
@@ -250,20 +254,23 @@ describe('the dungeon-level curve', () => {
         expect(houses, `DL ${dl}: ${houses} of ${HOUSE_FLOORS}`).toBeLessThan(HOUSE_FLOORS * p + 2.5 * sd);
     }, 60_000); // 200 floors a band; 5 s is too tight on a loaded CI runner (bump 50098342414)
 
-    it("hands every registry dungeon its band's numbers: no dungeon gets more houses or traps than its band (Discord 2026-12-19)", () => {
+    it("hands every registry dungeon its band's numbers, its Monster House chance aside where the original has one (Discord 2026-12-19)", () => {
         // The generator's only per-dungeon inputs are the dungeon level, the
-        // override row (`floorProfileId`) and the buried-item density, so a
-        // dungeon whose profile equals its level's, buried items aside, gets
-        // exactly the band's measured rate above. A dungeon that "has a lot
-        // more Monster Houses" can only be one whose floor profile says so.
+        // override row (`floorProfileId`), the floor's own Monster House
+        // chance and the buried-item density, so everything else on a
+        // dungeon's floor is exactly its level's.
         for (const def of DUNGEON_REGISTRY) {
             const dl = dungeonLevel(def.index);
             const band = OWNER_CURVE.find(b => dl >= b.minDl && dl <= b.maxDl)!;
-            const { floor } = floorGenerationProfile(dl, def.id, def);
-            expect(floor.monster_house_chance, def.id).toBe(band.house);
-            expect(floor.trap_density, def.id).toBe(band.trap);
-            expect(floor.monster_house_trap_max, def.id).toBe(band.houseTrap);
-            expect({ ...floor, buried_item_density: 0 }, def.id).toEqual({ ...floorGenerationProfile(dl).floor, buried_item_density: 0 });
+            const own = Object.hasOwn(EOS_MONSTER_HOUSE_CHANCES, def.id);
+            for (const floorNumber of [1, def.floors]) {
+                const { floor } = floorGenerationProfile(dl, def.id, def, floorNumber);
+                if (!own) expect(floor.monster_house_chance, def.id).toBe(band.house);
+                expect(floor.trap_density, def.id).toBe(band.trap);
+                expect(floor.monster_house_trap_max, def.id).toBe(band.houseTrap);
+                expect({ ...floor, buried_item_density: 0, monster_house_chance: 0 }, def.id)
+                    .toEqual({ ...floorGenerationProfile(dl).floor, buried_item_density: 0, monster_house_chance: 0 });
+            }
         }
     });
 
@@ -275,6 +282,90 @@ describe('the dungeon-level curve', () => {
             expect(props.monster_house_trap_max).toBe(floorGenerationProfile(dl).floor.monster_house_trap_max);
         }
     });
+});
+
+describe("Explorers of Sky's own Monster House chances (owner, 2026-12-22)", () => {
+    const chances = (id: string) => monsterHouseChances(getDungeonById(id)!);
+
+    it('reach each floor by relative depth: first floor to first, last to last', () => {
+        // Surrounded Sea: 20 floors there, none on the first three; 10 here.
+        expect(chances('surrounded-sea')).toEqual([0, 0, 5, 5, 5, 5, 5, 5, 5, 5]);
+        // Spacial Rift: 15 there, 23 here. The 40% floor stays the last one alone.
+        const rift = chances('spacial-rift');
+        expect(rift).toHaveLength(23);
+        expect(rift[0]).toBe(0);
+        expect(rift.at(-1)).toBe(40);
+        expect(rift.filter(chance => chance === 40)).toHaveLength(1);
+        expect(new Set(rift)).toEqual(new Set([0, 6, 40]));
+        // One floor there covers every floor here; none there is none here.
+        expect(new Set(chances('sky-peak-summit'))).toEqual(new Set([6]));
+        expect(new Set(chances('foggy-forest'))).toEqual(new Set([0]));
+    });
+
+    it('are for expeditions into those dungeons alone: the Pit, a raid, a seeded run and our own dungeons play 5%', () => {
+        for (const id of [PIT_ID, RAID_ID, SEEDED_RUN_ID, 'sky-tower']) {
+            for (const floorNumber of [1, 5, 20]) {
+                expect(floorGenerationProfile(28, id, null, floorNumber).floor.monster_house_chance, id).toBe(5);
+                expect(floorGenerationProfile(4, id, null, floorNumber).floor.monster_house_chance, id).toBe(0);
+            }
+        }
+    });
+
+    it('read the registry length, so a story descent that stops early builds the floors a rescue of it builds', () => {
+        const rift = getDungeonById('spacial-rift')!;
+        const shortened = { ...rift, floors: 12 };
+        for (let floorNumber = 1; floorNumber <= 12; floorNumber++) {
+            expect(floorGenerationProfile(28, rift.id, shortened, floorNumber).floor.monster_house_chance)
+                .toBe(floorGenerationProfile(28, rift.id, rift, floorNumber).floor.monster_house_chance);
+        }
+    });
+
+    it('stay under an override row and need a floor to be named', () => {
+        withRow('spacial-rift', { monster_house_chance: 50 });
+        expect(floorGenerationProfile(28, 'spacial-rift', null, 1).floor.monster_house_chance).toBe(50);
+        expect(floorGenerationProfile(27, 'temporal-tower').floor).toEqual(floorGenerationProfile(27).floor);
+    });
+
+    it('are what the generator rolls: no house on a 0% floor, one on about 40% of a 40% floor', () => {
+        const rift = getDungeonById('spacial-rift')!;
+        const houses = (floorNumber: number) => Array.from({ length: 80 }, (_, i) => 5000 + i * 7919).filter(seed => {
+            const steps = DungeonGenerator.generateDungeonSync({
+                storeAllSteps: false, seed, dungeonLevel: 28, floorProfileId: rift.id, dungeon: rift, floorNumber,
+            }).generationSteps;
+            return steps[steps.length - 1].floor_generation_status.has_monster_house;
+        }).length;
+        expect(houses(1)).toBe(0);
+        // 80 floors at 40% x the 90% with no shop: 29, give or take 2.5 deviations.
+        const last = houses(rift.floors);
+        expect(last).toBeGreaterThan(18);
+        expect(last).toBeLessThan(40);
+    }, 30_000);
+});
+
+describe('the Kecleon Shop chance (owner, 2026-12-22)', () => {
+    it('is 10 on every floor of every dungeon and mode', () => {
+        for (let dl = 1; dl <= MAX_LEVEL; dl++) expect(floorGenerationProfile(dl).floor.kecleon_shop_chance, `DL ${dl}`).toBe(10);
+        for (const def of DUNGEON_REGISTRY) {
+            expect(floorGenerationProfile(dungeonLevel(def.index), def.id, def, 1).floor.kecleon_shop_chance, def.id).toBe(10);
+        }
+        for (const id of [PIT_ID, RAID_ID, SEEDED_RUN_ID]) expect(floorGenerationProfile(40, id, null, 1).floor.kecleon_shop_chance, id).toBe(10);
+        expect(floorGenerationProfile().floor.kecleon_shop_chance).toBe(10);
+    });
+
+    it('is what the floors get: about one floor in ten has a shop, never more than intended', () => {
+        const FLOORS = 300;
+        let shops = 0;
+        for (let i = 0; i < FLOORS; i++) {
+            const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed: 9000 + i * 7919, dungeonLevel: 20 }).generationSteps;
+            // The carpet, not `has_kecleon_shop`: the generator keeps that flag
+            // from a layout it threw away, so it counts shops nobody meets.
+            const tiles = steps[steps.length - 1].dungeon_data.list_tiles.flat();
+            if (tiles.some(tile => tile.terrain_flags.f_in_kecleon_shop)) shops++;
+        }
+        // 30 expected, give or take 2.5 standard deviations (5.2). 20% would be 60.
+        expect(shops).toBeGreaterThan(17);
+        expect(shops).toBeLessThan(43);
+    }, 60_000);
 });
 
 describe('the override layer', () => {

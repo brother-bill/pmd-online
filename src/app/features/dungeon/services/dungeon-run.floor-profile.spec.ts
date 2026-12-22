@@ -8,14 +8,14 @@ import type { FloorPropertiesOverride } from '../../../shared/types/floor-proper
 
 /**
  * Which floor settings a run's floors are built from: the dungeon scene
- * hands the generator `run.dl()` and `run.floorProfileId()`
- * (`DungeonScene.buildDungeon`), so these two are the whole input. A job, a
+ * hands the generator `run.dl()`, `run.floorProfileId()` and the floor's
+ * number (`DungeonScene.buildDungeon`), so these are the whole input. A job, a
  * rescue and a party run start through `startRun` like an expedition does,
  * and the curve (owner, 2026-12-04) must not tell them apart.
  */
 describe('a run\'s floor profile', () => {
     let run: DungeonRunService;
-    const profile = () => floorGenerationProfile(run.dl(), run.floorProfileId());
+    const profile = (floorNumber = 1) => floorGenerationProfile(run.dl(), run.floorProfileId(), null, floorNumber);
 
     beforeEach(() => {
         TestBed.configureTestingModule({});
@@ -29,7 +29,10 @@ describe('a run\'s floor profile', () => {
         const expedition = profile();
         expect(expedition.dl).toBe(12);
         expect(expedition.floor.trap_density).toBe(3);
-        expect(expedition.floor.monster_house_chance).toBe(10);
+        // Explorers of Sky's own chances (owner, 2026-12-22): none on the first floors, then 5%.
+        expect(expedition.floor.monster_house_chance).toBe(0);
+        expect(profile(sea.floors).floor.monster_house_chance).toBe(5);
+        expect(expedition.floor.kecleon_shop_chance).toBe(10);
 
         // A job: the board's mission plan rides on the same run start.
         run.startRun(sea);
