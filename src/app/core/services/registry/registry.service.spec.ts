@@ -1305,6 +1305,54 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
     });
 
+    describe.each([
+        ['online_banned', 'story.register.sync.raid_account_banned'],
+        ['frozen', 'story.register.sync.raid_account_frozen'],
+    ])('a raid claim refused 403 %s', (code, key) => {
+        const held = { key, status: 403, held: true };
+        const refuse = () => serve(async () => ({ status: 403, body: { code, message: 'a sentence for the log' } }));
+
+        it('says so, keeps the prize and its claim, and forgets it once the claim lands', async () => {
+            refuse();
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry, save } = setup([raid]);
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+            expect(registry.failure()).toEqual(held);
+            await registry.syncPending();
+            expect(registry.failure()).toEqual(held);
+            expect(await save.getRoster()).toHaveLength(1);
+            expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+
+            fakeRegister().install();
+            await registry.syncPending();
+            expect(registry.failure()).toBeNull();
+            expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+        });
+
+        it('comes before another failure, and is not the next account\'s to read', async () => {
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry, changeAccount } = setup([raid]);
+            TestBed.tick();
+            serve(async () => ({ status: 404, body: {} }));
+            await registry.refreshAttestation();
+            refuse();
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+            expect(registry.failure()).toEqual(held);
+
+            changeAccount(43);
+            TestBed.tick();
+            expect(registry.failure()?.held).toBeUndefined();
+        });
+    });
+
+    it('a 403 with no hold code is still the plain HTTP line', async () => {
+        serve(async () => ({ status: 403, body: {} }));
+        const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+        const { registry } = setup([raid]);
+        await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+        expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 403 });
+    });
+
     // The KEY differs by operation because a write the server permanently
     // refused says something a read's 404 does not: this one has been taken
     // off the queue, so it is not coming back.

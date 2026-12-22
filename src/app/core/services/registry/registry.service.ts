@@ -77,6 +77,7 @@ import {
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
+import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { environment } from '../../../../environments/environment';
@@ -130,7 +131,22 @@ type HolderRefusal = Extract<SealRefusal, 'no-key' | 'legacy-attestation' | 'hol
 interface RegistryFailure {
     key: string;
     status?: number;
+    /**
+     * The account is banned or under review (`accountHoldIn`). The write stays
+     * queued, and the queue's own line promises the next sync files it, so the
+     * Register notice shows this one instead.
+     */
+    held?: true;
 }
+
+/** The raid claim's route: the one register write a held account is refused. */
+const RAID_CLAIM_PATH = '/pmd/raid/claim';
+
+/** Why a raid prize has no seal, for an account api-time holds. */
+const RAID_HOLD_KEYS: Readonly<Record<AccountHold, string>> = {
+    banned: 'story.register.sync.raid_account_banned',
+    frozen: 'story.register.sync.raid_account_frozen',
+};
 
 /**
  * What one attempt at a queued write means for the QUEUE it came from.
@@ -361,7 +377,10 @@ export class RegistryService {
     readonly hasAttestation = computed(() => this.attestation() !== null);
 
     private readonly failures = signal<Record<string, RegistryFailure>>({});
-    readonly failure = computed(() => Object.values(this.failures())[0] ?? null);
+    readonly failure = computed(() => {
+        const failures = Object.values(this.failures());
+        return failures.find(failure => failure.held) ?? failures[0] ?? null;
+    });
 
     private setFailure(path: string, failure: RegistryFailure | null): void {
         this.failures.update(current => {
@@ -465,6 +484,8 @@ export class RegistryService {
             this._attestationRejection.set(null);
             this._holderRefusal.set(null);
             this.attestationFreshAt = this.savePushes;
+            // A hold is one account's, never the next one's to read.
+            if (previous && next.userId !== previous.userId) this.setFailure(RAID_CLAIM_PATH, null);
             // A device key belongs to the account signed in NOW (doc 62 §3).
             // Signed out keeps it: a restoring or offline session reads as no
             // user too, and dropping there would re-key every boot.
@@ -726,7 +747,7 @@ export class RegistryService {
                 ? '/pmd/registry/starter'
                 : origin === 'partner'
                 ? '/pmd/registry/partner'
-                : '/pmd/raid/claim';
+                : RAID_CLAIM_PATH;
         // A second save slot mints its own starter and partner (api-time keys
         // them apart by slot); slot 1 sends what it always sent. The queue
         // lives in the slot's own save, so the slot sending is the one that
@@ -742,9 +763,11 @@ export class RegistryService {
                 : origin === 'partner'
                 ? pmdRouteSend(this.http, pmdRegister.pmdMintPartner, { body: { species, ...slotField } })
                 : pmdRouteSend(this.http, pmdRegister.pmdClaimRaid, { body: { weekKey: weekKey! } });
-        const res = await this.write<unknown>(path, send, { pacing });
+        const res = await this.write<unknown>(path, send, { pacing, readRefusal: origin === 'raid' });
         if (res.data === null) {
             const verdict = this.verdictFor(res);
+            const hold = origin === 'raid' ? accountHoldIn(res.refusal) : null;
+            if (hold) this.setFailure(path, { key: RAID_HOLD_KEYS[hold], status: res.status, held: true });
             if (verdict === 'drop') {
                 this.setFailure(path, {
                     key: 'story.register.sync.refused_mint',

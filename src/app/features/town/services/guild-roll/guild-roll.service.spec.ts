@@ -159,6 +159,8 @@ describe('GuildRollService (doc 87 §6)', () => {
     it.each<[string, { status: number; body?: unknown }, string]>([
         ['409 guild-full', { status: 409, body: { message: 'guild-full' } }, 'guild-full'],
         ['409 rejoin-wait', { status: 409, body: { message: 'rejoin-wait' } }, 'rejoin-wait'],
+        ['403 online_banned', { status: 403, body: { code: 'online_banned', message: 'online play is closed' } }, 'account-banned'],
+        ['403 frozen', { status: 403, body: { code: 'frozen', message: 'this account is under review' } }, 'account-frozen'],
         ['429 rate-limited', { status: 429, body: { message: 'rate-limited' } }, 'rate-limited'],
         ['401 the session could not renew', { status: 401 }, 'signed-out'],
         ['503', { status: 503 }, 'unavailable'],
