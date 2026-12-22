@@ -20,7 +20,7 @@ import { itemIconChain } from './item-icon';
 import { itemNameLine } from './item-name';
 import { stackCapFor } from './item-stacking';
 import { isTradeable } from './item-trade';
-import { staysWithItsFinder } from './rescue-gift';
+import { isRescueGiftItem } from './rescue-gift';
 import { storagePoolFor } from './storage-pools';
 import {
     TREASURE_BOX_ORDINARY_ITEMS,
@@ -195,7 +195,7 @@ describe('a box remembers the foe that left it, in its id (EX-4d)', () => {
         expect(storagePoolFor(BOX)).toBe(storagePoolFor(TREASURE_BOX.id));
         expect(stackCapFor(BOX)).toBe(1);
         expect(isTradeable(BOX)).toBe(false);
-        expect(staysWithItsFinder(BOX)).toBe(true);
+        expect(isRescueGiftItem(BOX)).toBe(false);
         expect(isDepositBox(BOX)).toBe(false);
         expect(getItemDef('treasure_box_')).toBeUndefined();
     });

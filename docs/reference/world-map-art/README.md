@@ -7,8 +7,10 @@ already asks for. Nothing in `src/` changed. The overlay and
 `WorldMapArtService` already swap each placeholder for its file once that
 file decodes, and they keep the CSS placeholder for any file that 404s.
 
-**Status: PUBLISHED.** All fourteen files have been on `assets.tahatime.com`
-since 2026-10-04 07:46 UTC. On 2026-10-13 each key answered 200 with these
+**Status: PUBLISHED.** `sea.png`, `sky.png` and `marker-party.png` have been on
+`assets.tahatime.com` since 2026-12-22, checked that day: each answers 200 with
+the bytes in this folder. The fourteen files of October have been there since
+2026-10-04 07:46 UTC. On 2026-10-13 each key answered 200 with these
 exact bytes. (Until then this line said "staged only".)
 
 ## Provenance
@@ -62,32 +64,31 @@ The prompts these files answer, the references and the revision log are in
 | `feature/world-map/emblem/the-worlds-edge.png` | 32×32 | 7 | binary | 227 |
 | `feature/world-map/emblem/pit.png` | 32×32 | 6 | binary | 251 |
 | `feature/world-map/emblem/raid.png` | 32×32 | 7 | binary | 217 |
+| `feature/world-map/sea.png` | 276×480 | 6 | binary | 13,409 |
+| `feature/world-map/sky.png` | 640×336 | 7 | binary | 2,708 |
+| `feature/world-map/marker-party.png` | 48×32 | 3 | binary | 247 |
 
-That is 14 files and 63,542 bytes, against doc 41 §4.6's ~106 KB budget for
-these three rows. `node-frame.png` frames run left to right: `locked-a`,
+The first fourteen are 63,542 bytes, against doc 41 §4.6's ~106 KB budget for
+those three rows. All seventeen are 79,906. `node-frame.png` frames run left to right: `locked-a`,
 `locked-b`, `open-a`, `open-b`, `cleared-a`, `cleared-b`. That matches the
 overlay's `--frame-row × -240px` with a 120 px idle step.
 
-Optional `sea.png`, `sky.png` and `marker-party.png` are **deliberately not
-made**. The backdrop paints its own sea and sky, the overlay mounts a strip
-only once it loads, and the brief excludes motion. (The owner ordered
-`marker-party.png` again on 2026-12-21, #7156, and on 2026-12-22 turned down
-the flag drawn for it, then three curved arrows, and approved a straight
-arrow. It is `feature/world-map/marker-party.png`, 48×32 and 247 bytes, not on
-the CDN yet. Its scripts, the two other arrows and the measured fit are in
-`motion/marker-party/`, and the order, with the upload steps, is
-`docs/art/orders/2026-12-22-world-map-party-marker.md`.)
+The last three rows are the map's motion and its "you are here" arrow. The
+October brief left them out, and the map stands without them: the backdrop
+paints its own sea and sky, and the arrow has a CSS stand-in. The owner ordered
+them on 2026-12-21 (#7156) and approved all three on 2026-12-22, when they were
+uploaded and switched on. Each has its own scripts and check, apart from
+`pipeline/`, and an order that records how it was made:
 
-_Since 2026-12-22 `sea.png` is made_
-(`docs/art/orders/2026-12-22-world-map-sea-strip.md`). Its guide tiles and its
-own build, check and preview scripts are in `motion/sea/`. The strip was drawn
-with PixelLab that day and the owner approved it as drawn. It is not on the
-CDN yet; the order file has the upload command.
-
-_`sky.png` is made too_, the same day
-(`docs/art/orders/2026-12-22-world-map-sky-strip.md`): the painting's own
-clouds, cut out so the map can drift them. Its scripts and check are in
-`motion/sky/`. The owner approved it, and it is not on the CDN yet.
+- **`sea.png`**: eight frames of the southern water. PixelLab drew frames 2 to
+  8 and frame 1 is the painting's own. `motion/sea/`,
+  `docs/art/orders/2026-12-22-world-map-sea-strip.md`.
+- **`sky.png`**: the painting's own clouds, cut out by script into still
+  layers that the map drifts. Nothing in it is generated. `motion/sky/`,
+  `docs/art/orders/2026-12-22-world-map-sky-strip.md`.
+- **`marker-party.png`**: a straight red arrow drawn with PixelLab, two frames.
+  A flag and three curved arrows were turned down first. `motion/marker-party/`,
+  `docs/art/orders/2026-12-22-world-map-party-marker.md`.
 
 ## Verification
 

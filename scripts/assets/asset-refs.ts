@@ -4,8 +4,9 @@
  *
  * Why. On 2026-11-28 the owner found four CDN keys answering 404 in
  * production (ticket 5066): `feature/world-map/sea.png`, `sky.png` and
- * `marker-party.png` (art never made) and `ui/type-icons.png` (art never
- * uploaded). A sweep then found more: six region paintings, twelve story
+ * `marker-party.png` (art not made then; on the CDN since 2026-12-22) and
+ * `ui/type-icons.png` (art never uploaded then; on the CDN since 2026-11-28).
+ * A sweep then found more: six region paintings, twelve story
  * props, the square's old well and cracked bell, the `BackLanes` tileset and
  * two home-editor icons. Each had a fallback in the app, so nothing but the
  * browser console said so, for weeks. This module is what lets a missing
@@ -32,9 +33,10 @@
  * Two kinds of reference are not held to the CDN key list:
  *
  * - a key in an object literal that also says `shipped: false` (the art
- *   rows of `exit-marker-art.config.ts`, `WORLD_MAP_STRIPS` and `WORLD_MAP_MARKER`): the code
- *   never asks for it until the row is flipped, and flipping it is what
- *   puts the key under the check;
+ *   rows of `exit-marker-art.config.ts`, and any world-map strip or marker
+ *   not uploaded yet; all three are live today): the code never asks for it
+ *   until the row is flipped, and flipping it is what puts the key under
+ *   the check;
  * - a key on `PENDING_UPLOAD`: asked for today, 404 today, and waiting on
  *   the owner's upload. The list only shrinks: a pending key the CDN key
  *   list holds fails this check, and one that answers 200, or that the

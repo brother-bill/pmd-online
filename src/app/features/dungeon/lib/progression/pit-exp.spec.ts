@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { pitEnemyLevel, pitFloorInBand, pitSegmentDef, PIT_ENTRY_LEVEL } from '../../../../shared/config/pit-config';
+import { isPitRestFloor, pitEnemyLevel, pitFloorInBand, pitFoeScale, pitSegmentDef, pitSegmentSlot, PIT_ENTRY_LEVEL, type PitRestRule } from '../../../../shared/config/pit-config';
 import {
     experienceCatchUp,
     levelForXp,
@@ -25,15 +25,22 @@ function pitLevels(
     lastFloor: number,
     scale: number,
     catchUp: ExperienceCatchUp | undefined,
+    rest?: { seed: number; rule: PitRestRule },
 ): number[] {
     let xp = xpForLevel(PIT_ENTRY_LEVEL);
     const levels = [PIT_ENTRY_LEVEL];
     for (let floor = 1; floor <= lastFloor; floor++) {
+        if (rest && isPitRestFloor(rest.seed, floor, rest.rule)) {
+            levels.push(levelForXp(xp));
+            continue;
+        }
         const def = pitSegmentDef(floor);
-        const table = DUNGEON_SPAWN_TABLES[def.id].filter(entry => pitFloorInBand(floor, entry.floors, def.floors));
+        const slot = rest ? pitSegmentSlot(rest.seed, floor, rest.rule) : undefined;
+        const table = DUNGEON_SPAWN_TABLES[def.id].filter(entry => pitFloorInBand(floor, entry.floors, def.floors, slot));
+        const fought = rest ? kills * pitFoeScale(rest.seed, floor, rest.rule) : kills;
         const weight = table.reduce((sum, entry) => sum + entry.weight, 0);
         const foeLevel = pitEnemyLevel(floor);
-        for (let kill = 0; kill < kills; kill++) {
+        for (let kill = 0; kill < fought; kill++) {
             const multiplier = catchUp ? experienceCatchUp(foeLevel, levelForXp(xp), catchUp) : 1;
             const gain = table.reduce(
                 (sum, entry) => sum + entry.weight * xpYield(entry.species, foeLevel, xp, scale * multiplier),
@@ -87,6 +94,22 @@ describe("the Pit's EXP (BALANCE.pitExp, owner 2026-12-19)", () => {
         const many = pitLevels(6, LAST_FLOOR, BALANCE.pitExp.scale, BALANCE.pitExp.catchUp);
         for (let floor = 1; floor <= LAST_FLOOR; floor++) expect(many[floor], `floor ${floor}`).toBeGreaterThanOrEqual(few[floor]);
         expect(many[49]).toBeGreaterThan(few[49]);
+    });
+
+    it('rest floors (doc 97) neither level a team up faster nor leave it behind for long', () => {
+        // Switched on here, whatever ships: the foes a rest floor skips are met on the next one
+        const rule = { ...BALANCE.pitRest, enabled: true };
+        const { scale, catchUp } = BALANCE.pitExp;
+        const today = pitLevels(KILLS_PER_FLOOR, LAST_FLOOR, scale, catchUp);
+        for (let seed = 1; seed <= 40; seed++) {
+            const levels = pitLevels(KILLS_PER_FLOOR, LAST_FLOOR, scale, catchUp, { seed, rule });
+            for (let floor = 1; floor <= LAST_FLOOR; floor++) {
+                const detail = JSON.stringify({ seed, floor, level: levels[floor], today: today[floor] });
+                expect(Math.abs(levels[floor] - today[floor]), detail).toBeLessThanOrEqual(1);
+                // On a rest floor itself there is no foe to be behind
+                if (floor >= 30 && !isPitRestFloor(seed, floor, rule)) expect(pitEnemyLevel(floor) - levels[floor], detail).toBeLessThanOrEqual(8);
+            }
+        }
     });
 });
 

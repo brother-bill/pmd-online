@@ -1,3 +1,4 @@
+import type { ReceivedGoodsRecord } from './received-goods';
 import type { PmdSeededRecord } from './seeded-records';
 
 /**
@@ -70,6 +71,11 @@ export interface PmdDailyRecord {
      * Opaque here and read through `seededRecordOf` (`seeded-records.ts`).
      */
     seeded?: PmdSeededRecord;
+    /**
+     * What came from other players (doc 100 §4.8): the day's count and the
+     * list. Read through `receivedGoodsOf` (`received-goods.ts`).
+     */
+    received?: ReceivedGoodsRecord;
 }
 
 /** A fresh record — every field absent, which reads as "never played". */

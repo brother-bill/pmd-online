@@ -68,6 +68,9 @@ export function wildMayPickUp(
 export function wildTakesFloorItem(item: TileState['hasItem'] | undefined): boolean {
     if (!item || item.pickedUp || item.count !== 1) return false;
     if (item.shopPrice !== undefined || item.missionId !== undefined) return false;
+    // On this player's floor alone: a party's wild would carry off, and drop
+    // for everyone, an item that cannot change hands.
+    if (item.own) return false;
     // Poké is a `throwable` row in the registry, so the category list alone
     // would let it through.
     if (item.itemKey === POKE_MONEY_ITEM_ID) return false;

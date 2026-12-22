@@ -26,7 +26,7 @@ const HOST = 'aaa-host';
 const PEER = 'bbb-peer';
 const AT = { x: 6, y: 5 };
 const BOX = treasureBoxIdFrom('pikachu');
-const DROP = { kind: 'dropItem', at: AT, itemKey: BOX, count: 1 } as const satisfies FloorIntent;
+const DROP = { kind: 'dropItem', at: AT, itemKey: BOX, count: 1, spawned: true } as const satisfies FloorIntent;
 
 /** What a data channel does to a message. */
 const wire = <T>(value: T): unknown => JSON.parse(JSON.stringify(value));
@@ -128,7 +128,7 @@ describe('FloorSyncService sends and hears it', () => {
     });
 
     it('our foe’s box goes out plain with the foe beside it', () => {
-        expect(sync.reportItemDropped(AT, BOX)).toBe(true);
+        expect(sync.reportItemDropped(AT, BOX, 1, undefined, false, true)).toBe(true);
         const event = session.sent.find(sent => sent.body.kind === 'itemDropped')!;
         expect(event.body).toMatchObject({ itemKey: TREASURE_BOX.id, boxFoe: 'pikachu' });
         expect(parseFloorEvent(wire(event))).not.toBeNull();

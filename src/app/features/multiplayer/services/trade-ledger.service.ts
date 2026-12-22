@@ -2,7 +2,9 @@ import { Injectable, inject, signal } from '@angular/core';
 import { DatabaseService, type PmdTrade } from '../../../core/services/database/database.service';
 import { localRows } from '../../../core/services/database/local-rows';
 import { SaveService } from '../../../core/services/save/save.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import {
     isExpiredTradeRow,
     isOpenEscrow,
@@ -78,6 +80,8 @@ export class TradeLedgerService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
+    private readonly goods = inject(PartyGoodsService);
+    private readonly crashReports = inject(CrashReportService);
 
     private readonly openEscrows = signal<readonly RequesterLedgerRow[]>([]);
 
@@ -315,6 +319,7 @@ export class TradeLedgerService {
         }
         await this.credit(row.in.map(([itemId, qty]) => ({ id: tradeGrantId(row.id, itemId), itemId, qty })), opts);
         await this.patch(row.id, { phase: 'committed' });
+        await this.noteReceived(row);
         return 'committed';
     }
 
@@ -360,9 +365,21 @@ export class TradeLedgerService {
                 : row.out.map(([itemId, qty]) => ({ id: tradeRefundGrantId(id, itemId), itemId, qty }));
             await this.credit(grants, opts);
             await this.patch(id, { phase: to, settledAt: now });
+            if (to === 'done') await this.noteReceived(row);
             await this.refresh();
             return true;
         });
+    }
+
+    /**
+     * The other side's rows are mine: count them against today's limit and
+     * list them (doc 100 §4.8). After the phase patch, which a row passes
+     * once, so a replayed `give` or `take` counts nothing twice. A failed
+     * write is reported and never undoes a trade that already happened.
+     */
+    private async noteReceived(row: TradeLedgerRow): Promise<void> {
+        const goods = row.in.map(([item, count]) => ({ how: 'trade' as const, item, count, from: row.peerName }));
+        await this.goods.record(goods).catch(this.crashReports.reportRejection('TradeLedgerService.noteReceived'));
     }
 
     private async credit(grants: readonly TradeGrant[], opts: TradeGrantOptions): Promise<void> {

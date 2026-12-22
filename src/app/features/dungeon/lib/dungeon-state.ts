@@ -49,6 +49,12 @@ export interface TileState {
          * purchase instead of owning it (tile-interaction-handler).
          */
         shopPrice?: number;
+        /**
+         * It lies on this player's floor alone: they put down an item that
+         * cannot change hands (doc 100 §4.8). The party's ledger has no entry
+         * for it, so nobody's claim and no snapshot may take it away.
+         */
+        own?: true;
     };
     /**
      * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
@@ -188,6 +194,7 @@ interface ItemTypeTest {
     y: number;
     itemKey: string;
     count: number;
+    own?: true;
 }
 /** Share of floor item spawns that are Poké piles instead of items. */
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
@@ -539,6 +546,8 @@ export class DungeonStateManager {
      * teammate took out of the rock. Returns whether anything went.
      */
     retireClaimedItem(x: number, y: number): boolean {
+        // The claim was about something else that lay here: ours alone is in no ledger.
+        if (this.ownItemAt(x, y)) return false;
         if (this.pickUpItem(x, y)) return true;
         return this.takeBuriedItem(x, y) !== null;
     }
@@ -651,6 +660,18 @@ export class DungeonStateManager {
             delete state.hasItem;
             this.changes.add(key);
         }
+    }
+
+    /** The item on this tile that only this player's floor holds (`TileState.hasItem.own`), or null. */
+    ownItemAt(x: number, y: number): { itemKey: string; count: number } | null {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        return item?.own && !item.pickedUp ? { itemKey: item.itemKey, count: item.count } : null;
+    }
+
+    /** What lies here stays on this player's floor alone. */
+    markOwnItem(x: number, y: number): void {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        if (item && !item.pickedUp) item.own = true;
     }
 
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
@@ -1082,6 +1103,7 @@ export class DungeonStateManager {
                     y,
                     itemKey: state.hasItem.itemKey,
                     count: state.hasItem.count,
+                    ...(state.hasItem.own ? { own: true as const } : {}),
                 });
             }
         });

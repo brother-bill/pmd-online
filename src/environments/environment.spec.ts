@@ -4,6 +4,8 @@ import { environment as prod } from './environment.prod';
 import { environment as e2e } from './environment.e2e';
 import { environment as community } from './environment.community';
 import { environment as communityE2e } from './environment.community-e2e';
+import { PMD_REGISTRY_PUBLIC_KEY } from '@singularity/pmd-contracts';
+import { registryPublicKeyFor } from '../app/shared/lib/registry/attestation';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -72,6 +74,22 @@ describe('environments', () => {
         expect(prod.serviceWorker).toBe(true);
         expect(dev.serviceWorker).toBe(false);
         expect(e2e.serviceWorker).toBe(false);
+    });
+
+    it('every build verifies the register under the published key; only a dev working copy names a local one', () => {
+        // A key committed here would be a key whose private half sits on one
+        // developer's machine. The e2e build hands its per-run key over through
+        // `__pmdTestApi.useRegistryKey` instead.
+        for (const env of [dev, e2e, prod, community, communityE2e]) {
+            expect(env.registryPublicKey).toBe('');
+            expect(registryPublicKeyFor(env)).toBe(PMD_REGISTRY_PUBLIC_KEY);
+        }
+        // The shipped and community builds are production builds, so even an
+        // edited environment file cannot point their seals at another key.
+        for (const env of [prod, community]) {
+            expect(env.production).toBe(true);
+            expect(registryPublicKeyFor({ ...env, registryPublicKey: 'A'.repeat(43) + '=' })).toBe(PMD_REGISTRY_PUBLIC_KEY);
+        }
     });
 
     it('the source link is empty or an https URL in every build', () => {
