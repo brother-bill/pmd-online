@@ -2,7 +2,7 @@ import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-clie
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import type { Mission } from '@singularity/pmd-contracts';
+import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getCraftRecipe } from '../../../../../shared/config/craft-recipes.config';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -34,9 +34,19 @@ const MISSION_CREDIT_KEYS: Partial<Record<Mission['type'], string>> = {
     escort: 'story.results.mission.escort',
 };
 
+/** Each special job's credit line (#7152), in place of its base type's. */
+const VARIANT_CREDIT_KEYS: Readonly<Record<MissionVariant, string>> = {
+    'bodyguard': 'story.results.mission.bodyguard',
+    'treasure-hunt': 'story.results.mission.treasure-hunt',
+    'thief': 'story.results.mission.thief',
+    'monster-house': 'story.results.mission.monster-house',
+    'impostor': 'story.results.mission.impostor',
+};
+
 export function missionResultLabel(mission: Mission): MissionCredit {
+    const variant = missionVariantOf(mission);
     return {
-        key: MISSION_CREDIT_KEYS[mission.type] ?? 'story.results.mission.other',
+        key: variant ? VARIANT_CREDIT_KEYS[variant] : (MISSION_CREDIT_KEYS[mission.type] ?? 'story.results.mission.other'),
         params: { target: mission.target ?? '', client: mission.client },
     };
 }

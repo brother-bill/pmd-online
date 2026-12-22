@@ -605,7 +605,12 @@
                 "outlaw": "Drive off the outlaw {{target}}",
                 "find": "Find a {{item}} for {{client}}",
                 "deliver": "Deliver a {{item}} to {{client}}",
-                "escort": "Escort {{client}}"
+                "escort": "Escort {{client}}",
+                "bodyguard": "Guard {{client}} from {{target}}",
+                "treasure-hunt": "Bring out {{client}}'s treasure, the {{item}}",
+                "thief": "Catch the thief {{target}}",
+                "monster-house": "Defeat {{target}} and its gang",
+                "impostor": "Defeat the disguised outlaw {{target}}"
             }
         },
         "event": {
@@ -12274,7 +12279,12 @@
                 "find-item": "Found {{client}}'s {{target}}",
                 "deliver-item": "Delivered a {{target}} to {{client}}",
                 "escort": "Escorted {{client}} safely",
-                "other": "Mission complete"
+                "other": "Mission complete",
+                "bodyguard": "Guarded {{client}} from {{target}}",
+                "treasure-hunt": "Brought out {{client}}'s treasure",
+                "thief": "Caught the thief {{target}}",
+                "monster-house": "Defeated {{target}} and its gang",
+                "impostor": "Defeated the disguised outlaw {{target}}"
             },
             "label": "Expedition results",
             "heading": {
@@ -18019,7 +18029,12 @@
                 "defeat-outlaw": "WANTED: {{target}}",
                 "find-item": "{{client}}: \"Find my {{item}}!\"",
                 "deliver-item": "{{client}}: \"Deliver a {{item}}!\"",
-                "escort": "{{client}}: \"Escort me, please!\""
+                "escort": "{{client}}: \"Escort me, please!\"",
+                "bodyguard": "{{client}}: \"Guard me from {{target}}!\"",
+                "treasure-hunt": "{{client}}: \"Bring out my treasure!\"",
+                "thief": "WANTED: {{target}}, a thief on the run",
+                "monster-house": "WANTED: {{target}} and gang",
+                "impostor": "WANTED: {{target}}, in disguise"
             },
             "seeded": {
                 "notice": "Daily Descent: today's seed is posted. 50 floors, the same for everyone, one attempt. {{status}}.",
@@ -19981,7 +19996,15 @@
                 "escort-arrived": "{{name}}: \"This is my stop. Thank you for guarding me!\"",
                 "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
                 "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\"",
-                "leaving": "Your team heads home with the request done."
+                "leaving": "Your team heads home with the request done.",
+                "thief-here": "A thief is on this floor, and it will run from you! (WANTED: {{target}})",
+                "gang-here": "An outlaw gang lurks on this floor... (WANTED: {{target}} and gang)",
+                "impostor-here": "Someone on this floor is not who they seem... (WANTED: {{target}})",
+                "attacker-here": "{{target}} is after {{name}}! Defeat it before you leave this floor.",
+                "attacker-defeated": "{{target}} was defeated! {{name}} is safe.",
+                "guard-failed": "{{name}} could not be kept safe… the mission failed for this run.",
+                "treasure-found": "You found the treasure, the {{item}}! Carry it off this floor.",
+                "treasure-out": "{{name}}'s treasure is safely out! Mission complete! Claim your reward at the bulletin board."
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -20793,7 +20816,12 @@
                     "find-item": "Find {{item}} on B{{floor}}F (keep it to the exit)",
                     "escort": "Escort {{name}} to B{{floor}}F",
                     "other": "A request on B{{floor}}F",
-                    "item-unknown": "the item"
+                    "item-unknown": "the item",
+                    "bodyguard": "Guard {{name}} and defeat {{target}} on B{{floor}}F",
+                    "treasure-hunt": "Carry the {{item}} off B{{floor}}F",
+                    "thief": "Catch the thief {{name}} on B{{floor}}F",
+                    "monster-house": "Defeat {{name}} and its gang on B{{floor}}F",
+                    "impostor": "Defeat the disguised outlaw {{name}} on B{{floor}}F"
                 }
             },
             "wheel": {

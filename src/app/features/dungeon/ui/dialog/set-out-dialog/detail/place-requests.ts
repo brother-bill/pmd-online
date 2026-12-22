@@ -1,7 +1,8 @@
 import { localizeMissionClient } from '../../../../lib/rescue-code/rescue-code-client';
-import type { Mission } from '@singularity/pmd-contracts';
+import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getDungeonById, missionFloorFor } from '../../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../../shared/lib/items/item-name';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 
 /**
@@ -61,8 +62,26 @@ function itemName(id: string | undefined): string {
     return (id && getItemDef(id)?.name) || id || '';
 }
 
+/** Each special job's row title (#7152), in place of its base type's. */
+const VARIANT_TITLE_KEYS: Readonly<Record<MissionVariant, string>> = {
+    'bodyguard': 'set_out.requests.type.bodyguard',
+    'treasure-hunt': 'set_out.requests.type.treasure-hunt',
+    'thief': 'set_out.requests.type.thief',
+    'monster-house': 'set_out.requests.type.monster-house',
+    'impostor': 'set_out.requests.type.impostor',
+};
+
 /** A request's one-line title, keyed (`set_out.requests.type.*`). */
 export function requestTitle(t: GateTranslate, mission: Mission): string {
+    const variant = missionVariantOf(mission);
+    if (variant) {
+        const client = localizeMissionClient(mission.client, t);
+        const target = mission.target ?? '';
+        // A treasure hunt's target is its box, every other one's a species.
+        const params: Record<string, string> =
+            variant === 'treasure-hunt' ? { client, item: itemNameText(target, t) } : { client, target };
+        return t(VARIANT_TITLE_KEYS[variant], params);
+    }
     switch (mission.type) {
         case 'rescue':
             return t('set_out.requests.type.rescue', { client: localizeMissionClient(mission.client, t), target: mission.target ?? '' });

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import type { Mission } from '@singularity/pmd-contracts';
 import {
     ExpeditionResultsDialogComponent,
+    missionResultLabel,
     type ExpeditionResultsData,
 } from './expedition-results-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -222,5 +224,36 @@ describe('ExpeditionResultsDialogComponent — a carried Egg on a collapse (doc 
     it('says nothing of an Egg when none was lost', () => {
         const { host } = render({ outcome: 'collapse', lootLostQty: 2 });
         expect(host.textContent).not.toMatch(/Egg/);
+    });
+});
+
+describe('ExpeditionResultsDialogComponent — mission credits', () => {
+    const mission = (over: Partial<Mission>): Mission => ({
+        id: 'daily-1',
+        kind: 'daily',
+        type: 'defeat-outlaw',
+        dungeonId: 'tiny-woods',
+        targetFloor: 3,
+        client: 'Pichu',
+        target: 'Zubat',
+        difficulty: 1,
+        reward: { money: 100, rp: 10 },
+        ...over,
+    });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Guarded Pichu from Zubat', { type: 'escort', variant: 'bodyguard' }],
+        ["Brought out Pichu's treasure", { type: 'find-item', variant: 'treasure-hunt', target: 'box_deluxe' }],
+        ['Caught the thief Zubat', { variant: 'thief' }],
+        ['Defeated Zubat and its gang', { variant: 'monster-house' }],
+        ['Defeated the disguised outlaw Zubat', { variant: 'impostor' }],
+        // The plain jobs beside them, in today's words.
+        ['Rescued Zubat for Pichu', { type: 'rescue' }],
+        ['Defeated the outlaw Zubat', { type: 'defeat-outlaw' }],
+        ['Escorted Pichu safely', { type: 'escort' }],
+    ])('credits "%s"', (text, over) => {
+        const { host } = render({ missionsCompleted: [missionResultLabel(mission(over))] });
+        const lines = [...host.querySelectorAll('li')].map(li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+        expect(lines.some(line => line.includes(text))).toBe(true);
     });
 });

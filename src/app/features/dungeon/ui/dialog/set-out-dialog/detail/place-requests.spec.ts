@@ -110,6 +110,28 @@ describe('place requests (G4)', () => {
         });
     });
 
+    it.each<[string, Partial<Mission>]>([
+        ['Guard Pidgey from Caterpie', { type: 'escort', variant: 'bodyguard' }],
+        [
+            "Bring out Pidgey's treasure, the Deluxe Box",
+            { type: 'find-item', variant: 'treasure-hunt', target: 'box_deluxe' },
+        ],
+        ['Catch the thief Caterpie', { type: 'defeat-outlaw', variant: 'thief' }],
+        ['Defeat Caterpie and its gang', { type: 'defeat-outlaw', variant: 'monster-house' }],
+        ['Defeat the disguised outlaw Caterpie', { type: 'defeat-outlaw', variant: 'impostor' }],
+    ])('a special job (#7152) reads %s', (text, over) => {
+        expect(requestTitle(t, { ...mission('x', TINY), ...over })).toBe(text);
+    });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Escort Pidgey', { type: 'escort' }],
+        ['Find a Oran Berry for Pidgey', { type: 'find-item', target: 'oran_berry' }],
+        ['Drive off the outlaw Caterpie', { type: 'defeat-outlaw' }],
+        ['Escort Pidgey', { type: 'escort', variant: 'thief' }],
+    ])('a job with no variant, or one that does not fit, still reads %s', (text, over) => {
+        expect(requestTitle(t, { ...mission('x', TINY), ...over })).toBe(text);
+    });
+
     it('an unknown mission type falls back to the client name', () => {
         expect(requestTitle(t, mission('x', TINY, 'mystery'))).toBe('Pidgey');
     });

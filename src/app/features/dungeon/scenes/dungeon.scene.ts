@@ -514,6 +514,7 @@ import { PeerMegaWatch } from '../lib/peer-mega-watch';
 import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '../lib/mega-look';
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { pickMissionTile } from '../lib/missions/mission-tile';
+import { missionObjectiveLabel } from '../lib/missions/mission-objective-label';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -14107,40 +14108,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private missionObjectiveLabel(m: Mission): string {
-        // Species and item names are registry names, params (English by
-        // design for now); the floor code is the pack's ("B3F", "S3").
-        const floor = this.missionFloor(m);
-        const itemName = (key?: string) =>
-            (key && ITEM_CONFIGS[key]?.name) ||
-            key ||
-            this.promptText('dungeon.hud.tracker.objective.item-unknown');
-        switch (m.type) {
-            case 'rescue':
-                return this.promptText('dungeon.hud.tracker.objective.rescue', {
-                    name: m.target ?? m.client,
-                    floor,
-                });
-            case 'defeat-outlaw':
-                return this.promptText('dungeon.hud.tracker.objective.defeat-outlaw', {
-                    name: m.target ?? '',
-                    floor,
-                });
-            case 'deliver-item':
-                return this.promptText('dungeon.hud.tracker.objective.deliver-item', {
-                    item: itemName(m.target),
-                    name: m.client,
-                    floor,
-                });
-            case 'find-item':
-                return this.promptText('dungeon.hud.tracker.objective.find-item', {
-                    item: itemName(m.target),
-                    floor,
-                });
-            case 'escort':
-                return this.promptText('dungeon.hud.tracker.objective.escort', { name: m.client, floor });
-            default:
-                return this.promptText('dungeon.hud.tracker.objective.other', { floor });
-        }
+        return missionObjectiveLabel(m, this.missionFloor(m), (key, params) => this.promptText(key, params));
     }
 
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */

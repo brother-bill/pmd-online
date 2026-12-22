@@ -10441,7 +10441,12 @@
                 "find-item": "Encontraste el objeto {{target}} de {{client}}",
                 "deliver-item": "Entregaste {{target}} a {{client}}",
                 "escort": "Escoltaste a {{client}} sano y salvo",
-                "other": "Misión cumplida"
+                "other": "Misión cumplida",
+                "bodyguard": "Protegiste a {{client}} de {{target}}",
+                "treasure-hunt": "Sacaste el tesoro de {{client}}",
+                "thief": "Atrapaste al ladrón {{target}}",
+                "monster-house": "Derrotaste a {{target}} y a su banda",
+                "impostor": "Derrotaste al forajido disfrazado {{target}}"
             },
             "label": "Resultados de la expedición",
             "heading": {
@@ -11659,7 +11664,12 @@
                 "deliver-item": "{{client}}: «¡Tráeme {{item}}!»",
                 "escort": "{{client}}: «¡Escóltame, por favor!»",
                 "find-item": "{{client}}: «¡Encuentra mi {{item}}!»",
-                "rescue": "{{client}}: «¡Por favor, rescata a {{target}}!»"
+                "rescue": "{{client}}: «¡Por favor, rescata a {{target}}!»",
+                "bodyguard": "{{client}}: «¡Protégeme de {{target}}!»",
+                "treasure-hunt": "{{client}}: «¡Saca mi tesoro de ahí!»",
+                "thief": "SE BUSCA: {{target}}, ladrón a la fuga",
+                "monster-house": "SE BUSCA: {{target}} y su banda",
+                "impostor": "SE BUSCA: {{target}}, bajo un disfraz"
             },
             "my-sos-title": "{{label}} · {{dungeon}}",
             "notice": {
@@ -19465,7 +19475,15 @@
                 "escort-arrived": "{{name}}: «Aquí me quedo. ¡Gracias por escoltarme!»",
                 "escort-complete": "¡Escolta completada! Recoge tu recompensa en el tablón de anuncios.",
                 "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»",
-                "leaving": "Tu equipo vuelve a casa con el encargo hecho."
+                "leaving": "Tu equipo vuelve a casa con el encargo hecho.",
+                "thief-here": "Hay un ladrón en este piso, ¡y huirá de ti! (SE BUSCA: {{target}})",
+                "gang-here": "Una banda de forajidos acecha en este piso... (SE BUSCA: {{target}} y su banda)",
+                "impostor-here": "Alguien en este piso no es quien parece... (SE BUSCA: {{target}})",
+                "attacker-here": "¡{{target}} va a por {{name}}! Derrótalo antes de salir de este piso.",
+                "attacker-defeated": "¡Derrotaste a {{target}}! {{name}} está a salvo.",
+                "guard-failed": "No pudiste proteger a {{name}}… la misión ha fracasado en esta expedición.",
+                "treasure-found": "¡Encontraste el tesoro: {{item}}! Sácalo de este piso.",
+                "treasure-out": "¡El tesoro de {{name}} ya está a salvo! ¡Misión cumplida! Recoge tu recompensa en el tablón de anuncios."
             },
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
@@ -20277,7 +20295,12 @@
                     "find-item": "Encontrar {{item}} en el piso S{{floor}} (y llevarlo hasta la salida)",
                     "escort": "Escoltar a {{name}} hasta el piso S{{floor}}",
                     "other": "Un encargo en el piso S{{floor}}",
-                    "item-unknown": "el objeto"
+                    "item-unknown": "el objeto",
+                    "bodyguard": "Proteger a {{name}} y derrotar a {{target}} en el piso S{{floor}}",
+                    "treasure-hunt": "Sacar {{item}} del piso S{{floor}}",
+                    "thief": "Atrapar al ladrón {{name}} en el piso S{{floor}}",
+                    "monster-house": "Derrotar a {{name}} y a su banda en el piso S{{floor}}",
+                    "impostor": "Derrotar al forajido disfrazado {{name}} en el piso S{{floor}}"
                 }
             },
             "wheel": {
@@ -21599,7 +21622,12 @@
                 "escort": "Escoltar a {{client}}",
                 "find": "Encontrar {{item}} para {{client}}",
                 "outlaw": "Ahuyentar al forajido {{target}}",
-                "rescue": "Rescatar a {{target}} por encargo de {{client}}"
+                "rescue": "Rescatar a {{target}} por encargo de {{client}}",
+                "bodyguard": "Proteger a {{client}} de {{target}}",
+                "treasure-hunt": "Sacar el tesoro de {{client}}: {{item}}",
+                "thief": "Atrapar al ladrón {{target}}",
+                "monster-house": "Derrotar a {{target}} y a su banda",
+                "impostor": "Derrotar al forajido disfrazado {{target}}"
             }
         },
         "row": {

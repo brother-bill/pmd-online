@@ -60,6 +60,27 @@ describe('toneOf', () => {
         expect(toneOf(logLine('dungeon.log.recruit.sparkle', { name: 'A' }))).toBe('reward');
     });
 
+    it.each([
+        ['thief-here', 'danger', 'A thief is on this floor, and it will run from you! (WANTED: Zubat)'],
+        ['gang-here', 'danger', 'An outlaw gang lurks on this floor... (WANTED: Zubat and gang)'],
+        ['impostor-here', 'danger', 'Someone on this floor is not who they seem... (WANTED: Zubat)'],
+        ['attacker-here', 'danger', 'Zubat is after Pichu! Defeat it before you leave this floor.'],
+        ['attacker-defeated', 'reward', 'Zubat was defeated! Pichu is safe.'],
+        ['guard-failed', 'danger', 'Pichu could not be kept safe… the mission failed for this run.'],
+        ['treasure-found', 'info', 'You found the treasure, the Deluxe Box! Carry it off this floor.'],
+        [
+            'treasure-out',
+            'reward',
+            "Pichu's treasure is safely out! Mission complete! Claim your reward at the bulletin board.",
+        ],
+    ])('a special job (#7152): mission.%s is %s', (key, tone, text) => {
+        // The params each line takes: `name` the client, `target` the outlaw
+        // or attacker, `item` the box.
+        const line = logLine(`dungeon.log.mission.${key}`, { name: 'Pichu', target: 'Zubat', item: 'Deluxe Box' });
+        expect(toneOf(line)).toBe(tone);
+        expect(translateLine(line, en)).toBe(text);
+    });
+
     it('reads damage as hurt for your side and hit for a foe', () => {
         const took = (ref: Parameters<typeof entityRef>[0]) =>
             toneOf(logLine('dungeon.log.combat.took-damage', { name: entityRef(ref, 'X'), damage: 3 }));

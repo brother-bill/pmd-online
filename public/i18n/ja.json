@@ -10441,7 +10441,12 @@
                 "find-item": "{{client}}の{{target}}を見つけた",
                 "deliver-item": "{{client}}に{{target}}を届けた",
                 "escort": "{{client}}を無事に送り届けた",
-                "other": "ミッション完了"
+                "other": "ミッション完了",
+                "bodyguard": "{{target}}から{{client}}を守った",
+                "treasure-hunt": "{{client}}のたからものを持ち出した",
+                "thief": "どろぼう{{target}}をつかまえた",
+                "monster-house": "{{target}}とそのいちみをたおした",
+                "impostor": "へんそうしたおたずねもの{{target}}をたおした"
             },
             "label": "探検の結果",
             "heading": {
@@ -11659,7 +11664,12 @@
                 "deliver-item": "{{client}}「{{item}}を とどけて！」",
                 "escort": "{{client}}「ごえいを おねがい！」",
                 "find-item": "{{client}}「{{item}}を 見つけて！」",
-                "rescue": "{{client}}「{{target}}を 助けて！」"
+                "rescue": "{{client}}「{{target}}を 助けて！」",
+                "bodyguard": "{{client}}「{{target}}から まもって！」",
+                "treasure-hunt": "{{client}}「たからものを もちだして！」",
+                "thief": "おたずねもの：{{target}}（にげる どろぼう）",
+                "monster-house": "おたずねもの：{{target}}と そのいちみ",
+                "impostor": "おたずねもの：{{target}}（へんそうちゅう）"
             },
             "my-sos-title": "{{label}} · {{dungeon}}",
             "notice": {
@@ -19465,7 +19475,15 @@
                 "escort-arrived": "{{name}}「ここで おりるね。まもってくれて ありがとう！」",
                 "escort-complete": "ごえい かんりょう！ けいじばんで ほうしゅうを うけとろう。",
                 "escort-start": "{{name}}「ちか{{floor}}かいまで つれていって！」",
-                "leaving": "いらいを はたして チームは かえっていく。"
+                "leaving": "いらいを はたして チームは かえっていく。",
+                "thief-here": "この フロアに どろぼうが いる！ きみから にげるぞ！（おたずねもの：{{target}}）",
+                "gang-here": "この フロアに おたずねものの いちみが ひそんでいる…（おたずねもの：{{target}}と そのいちみ）",
+                "impostor-here": "この フロアに しょうたいを かくした だれかが いる…（おたずねもの：{{target}}）",
+                "attacker-here": "{{target}}が {{name}}を ねらっている！ この フロアを でる まえに たおそう。",
+                "attacker-defeated": "{{target}}を たおした！ {{name}}は ぶじだ。",
+                "guard-failed": "{{name}}を まもれなかった… この たんけんでは しっぱいだ。",
+                "treasure-found": "たからものの {{item}}を みつけた！ この フロアから もちだそう。",
+                "treasure-out": "{{name}}の たからものを ぶじに もちだした！ しごと たっせい！ けいじばんで ほうしゅうを うけとろう。"
             },
             "combat": {
                 "multihit": "{{count}}かい あたった！",
@@ -20277,7 +20295,12 @@
                     "find-item": "B{{floor}}Fで {{item}}を みつける（でぐちまで もっていく）",
                     "escort": "{{name}}を B{{floor}}Fまで つれていく",
                     "other": "B{{floor}}Fの いらい",
-                    "item-unknown": "どうぐ"
+                    "item-unknown": "どうぐ",
+                    "bodyguard": "B{{floor}}Fで {{name}}を まもり {{target}}を たおす",
+                    "treasure-hunt": "{{item}}を B{{floor}}Fから もちだす",
+                    "thief": "B{{floor}}Fで どろぼう {{name}}を つかまえる",
+                    "monster-house": "B{{floor}}Fで {{name}}と そのいちみを たおす",
+                    "impostor": "B{{floor}}Fで へんそうした おたずねもの {{name}}を たおす"
                 }
             },
             "wheel": {
@@ -21599,7 +21622,12 @@
                 "escort": "{{client}}をごえいする",
                 "find": "{{client}}のために{{item}}をさがす",
                 "outlaw": "おたずねもの{{target}}をおいはらう",
-                "rescue": "{{client}}の依頼で{{target}}を助ける"
+                "rescue": "{{client}}の依頼で{{target}}を助ける",
+                "bodyguard": "{{target}}から{{client}}をまもる",
+                "treasure-hunt": "{{client}}のたからもの、{{item}}をもちだす",
+                "thief": "どろぼう{{target}}をつかまえる",
+                "monster-house": "{{target}}とそのいちみをたおす",
+                "impostor": "へんそうしたおたずねもの{{target}}をたおす"
             }
         },
         "row": {

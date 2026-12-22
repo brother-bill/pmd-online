@@ -112,6 +112,16 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'mission.escort-offline-only': 'info',
     'mission.escort-start': 'info',
     'mission.item-found': 'info',
+    // The special jobs (#7152): a bodyguard's attacker, the arrest jobs'
+    // targets and a treasure hunt's box.
+    'mission.thief-here': 'danger',
+    'mission.gang-here': 'danger',
+    'mission.impostor-here': 'danger',
+    'mission.attacker-here': 'danger',
+    'mission.attacker-defeated': 'reward',
+    'mission.guard-failed': 'danger',
+    'mission.treasure-found': 'info',
+    'mission.treasure-out': 'reward',
     'recruit.declined': 'info',
     'recruit.boss-declined': 'info',
     'recruit.boss-owned-party': 'info',
