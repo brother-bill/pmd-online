@@ -93,6 +93,7 @@ import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-lo
 import { provideBadgeSheets } from '../lib/badges/badge-sheets';
 import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { prepareFaintSpin, startFaintSpin } from '../../../shared/lib/pokemon-sprite/faint-spin';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { followRestCenter } from '../../../shared/lib/rendering/follow-handback';
@@ -11811,6 +11812,7 @@ export class DungeonScene extends BaseScene {
         if (!ghost) return;
         if (hit.damage > 0) {
             this.showDamageNumber(`peer-${peerId}`, hit.damage);
+            prepareFaintSpin(ghost.driver);
             ghost.blinking = !prefersReducedMotion();
             if (ghost.blinking) this.tweens.add({
                 targets: ghost.sprite,
@@ -11835,24 +11837,35 @@ export class DungeonScene extends BaseScene {
         ghost.swinging = true;
         ghost.fainting = faint;
         if (faint) {
-            // Match the local enemy's faint: hurt, collapse, then leave a
-            // dim body for the revive. No species-specific Faint sheet needed.
+            // Match the local enemy's faint: spin, hurt, collapse, then leave
+            // a dim body for the revive. No species-specific Faint sheet needed.
+            const alive = () => this.partyPresence.ghosts.get(peerId) === ghost;
             const { scaleX, scaleY } = ghost.sprite;
             ghost.sprite.setAlpha(0.55);
-            ghost.driver.playNamed('Hurt', ghost.direction);
-            this.tweens.add({
-                targets: ghost.sprite,
-                alpha: 0,
-                scaleX: prefersReducedMotion() ? scaleX : scaleX / 2,
-                scaleY: prefersReducedMotion() ? scaleY : scaleY / 2,
-                duration: BALANCE.statStageArrowMs,
-                onComplete: () => {
-                    if (this.partyPresence.ghosts.get(peerId) !== ghost) return;
-                    ghost.swinging = false;
-                    ghost.fainting = false;
-                    ghost.sprite.setScale(scaleX, scaleY).setAlpha(0.25);
-                },
+            const collapse = () => {
+                if (!alive()) return;
+                ghost.driver.playNamed('Hurt', ghost.direction);
+                this.tweens.add({
+                    targets: ghost.sprite,
+                    alpha: 0,
+                    scaleX: prefersReducedMotion() ? scaleX : scaleX / 2,
+                    scaleY: prefersReducedMotion() ? scaleY : scaleY / 2,
+                    duration: BALANCE.statStageArrowMs,
+                    onComplete: () => {
+                        if (!alive()) return;
+                        ghost.swinging = false;
+                        ghost.fainting = false;
+                        ghost.sprite.setScale(scaleX, scaleY).setAlpha(0.25);
+                    },
+                });
+            };
+            const spin = startFaintSpin(ghost.driver, {
+                facing: ghost.direction,
+                wait: ms => new Promise(resolve => this.time.delayedCall(ms, resolve)),
+                alive,
             });
+            if (spin) void spin.then(collapse);
+            else collapse();
             return;
         }
         ghost.driver.playNamed(pose, ghost.direction);

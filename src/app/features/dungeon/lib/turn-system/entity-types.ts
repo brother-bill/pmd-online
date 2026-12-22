@@ -735,6 +735,11 @@ export interface DungeonEntity {
      */
     warpTo?(pos: GridPosition, direction?: Direction8): void;
     playFaint?(): Promise<void>;
+    /**
+     * The leader's turn on the spot as it goes down (`faint-spin.ts`). Its
+     * body stays up, so it has no `playFaint`; nothing waits for this.
+     */
+    playFaintSpin?(): void;
     playDamageFlash?(): Promise<void>;
     /** Play the "Double" speed-up animation if available. */
     playSpeedUpAnim?(): Promise<void>;

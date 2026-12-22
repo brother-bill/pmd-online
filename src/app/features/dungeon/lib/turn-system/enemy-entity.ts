@@ -22,6 +22,7 @@ import { SpeciesNameplate, nameplateIfPlaceholder } from '../badges/species-name
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
+import { prepareFaintSpin, startFaintSpin } from '../../../../shared/lib/pokemon-sprite/faint-spin';
 import {
     playMonsterHouseDropIn,
     type MonsterHouseDropOptions,
@@ -29,6 +30,7 @@ import {
 
 const ATTACK_TIMEOUT_MS = 400;
 const ATTACK_TIMEOUT_FAST_MS = 150;
+/** The fade and shrink of a faint, and all of a faint the turn waits for. */
 const FAINT_DURATION_MS = 250;
 
 export class EnemyEntity implements DungeonEntity {
@@ -111,6 +113,14 @@ export class EnemyEntity implements DungeonEntity {
     private markedConfused = false;
     /** Mid Monster-House fall — see `playSpawnDropIn` / `finishDropIn`. */
     private droppingIn = false;
+    /**
+     * Spinning, then fading, after its faint (`playFaint`). The turn goes on
+     * meanwhile and takes the entity off the board, so `destroy` leaves the
+     * two sprites to the fall, which frees them when it ends.
+     */
+    private falling = false;
+    /** `destroy` came while the body was still `falling`. */
+    private leftWhileFalling = false;
 
     constructor(
         public readonly id: string,
@@ -704,6 +714,7 @@ export class EnemyEntity implements DungeonEntity {
 
     async playDamageFlash(): Promise<void> {
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+        if (!this.keepsOwnDefeat()) prepareFaintSpin(this.animationDriver);
 
         // Play Hurt animation if available
         if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
@@ -774,6 +785,13 @@ export class EnemyEntity implements DungeonEntity {
         this.shadow.setAlpha(1);
     }
 
+    /**
+     * The faint: one turn on the spot (`faint-spin.ts`), then the fade.
+     *
+     * Resolves after the fade's own length, as it did before there was a
+     * spin, because the turn (on a party floor, everyone's turn) waits on
+     * it. The body plays its spin and fade out behind the next action.
+     */
     async playFaint(): Promise<void> {
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) {
             this.sprite.setAlpha(0);
@@ -781,6 +799,30 @@ export class EnemyEntity implements DungeonEntity {
             return;
         }
 
+        const wait = (ms: number) => new Promise<void>(resolve => this.scene.time.delayedCall(ms, resolve));
+        const spin = this.keepsOwnDefeat()
+            ? null
+            : startFaintSpin(this.animationDriver, { facing: this.direction, wait, alive: () => !!this.sprite?.scene });
+        if (!spin) return this.fadeOut();
+
+        this.falling = true;
+        void this.finishFall(spin);
+        await wait(FAINT_DURATION_MS);
+    }
+
+    /** A boss falls in its own defeat scene (owner 2026-12-21), never with a spin. */
+    private keepsOwnDefeat(): boolean {
+        return this.isBoss || this.isRaidBoss;
+    }
+
+    private async finishFall(spin: Promise<void>): Promise<void> {
+        await spin;
+        if (this.sprite?.scene) await this.fadeOut();
+        this.falling = false;
+        if (this.leftWhileFalling) this.destroySprites();
+    }
+
+    private async fadeOut(): Promise<void> {
         await new Promise<void>(resolve => {
             this.scene.tweens.add({
                 targets: [this.sprite, this.shadow],
@@ -906,6 +948,11 @@ export class EnemyEntity implements DungeonEntity {
         this.badges = undefined;
         this.nameplate?.destroy();
         this.nameplate = null;
+        if (this.falling) this.leftWhileFalling = true;
+        else this.destroySprites();
+    }
+
+    private destroySprites(): void {
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

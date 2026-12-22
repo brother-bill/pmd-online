@@ -11664,6 +11664,7 @@ export class TurnEngine implements TurnEngineContext {
 
         this.leaderDownSettled = true;
         this.playerAdapter.stats.hp = 0;
+        this.playerAdapter.playFaintSpin?.();
         // Death leaves the board (owner report 2026-09-21). The combat
         // defeat pipeline already takes the body off the grid, but the
         // upkeep deaths — starvation, DoT, weather, a trap — reach here

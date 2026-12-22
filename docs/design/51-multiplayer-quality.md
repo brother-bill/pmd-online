@@ -185,7 +185,10 @@ _Built by ticket 7 (2026-09-30). Where it differs from the plan above:_
   number waits (`visualDelayMs`), and so does the faint: the KO'd enemy
   leaves the board at once (`removeEntity(…, { keepBody: true })`) and its
   body faints at the hit. A KO with no swing in progress faints on arrival.
-  Before, it vanished with no faint at all._
+  Before, it vanished with no faint at all._ A faint opens with one turn on
+  the spot (`faint-spin.ts`, 2026-12-22: the body's `Rotate`, else its Idle
+  through the eight facings; not a boss, not under Reduce motion). `playFaint`
+  still resolves after 250 ms, so no turn waits for the spin.
 - _**Movesets were not in presence.** Presence gained `mvs` (the leader's
   moves, comma-joined, party-only, never a world key).
   `ParticleLoaderService.preloadMoves` fetches through the same

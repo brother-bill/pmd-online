@@ -1858,6 +1858,19 @@ export const BALANCE = {
     },
 
     /**
+     * The turn on the spot a Pokémon makes as its HP reaches 0, before it
+     * faints (`faint-spin.ts`). A picture only: no turn waits for it.
+     *
+     * - `maxMs`: the longest its `Rotate` sheet is shown (the sheets run 300).
+     * - `stepMs`: how long each of the eight facings stays up when the body
+     *   has no `Rotate` to play (360 for the turn).
+     */
+    faintSpin: {
+        maxMs: 400,
+        stepMs: 45,
+    },
+
+    /**
      * The credits roll (doc 71 A4-6a, `CreditsRollDialogComponent`), which
      * Pecharunt's `{ credits }` opens. It scrolls at `scrollPxPerSec` (CSS
      * px of the roll) after a `startHoldMs` hold on the title; under Reduce

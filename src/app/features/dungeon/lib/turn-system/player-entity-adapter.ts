@@ -527,6 +527,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
         await this.player.playDamageFlash();
     }
 
+    playFaintSpin(): void {
+        this.player.playFaintSpin();
+    }
+
     async playSpeedUpAnim(): Promise<void> {
         await this.player.playSpeedUpAnim();
     }

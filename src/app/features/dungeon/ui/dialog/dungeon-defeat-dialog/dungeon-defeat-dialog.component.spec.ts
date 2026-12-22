@@ -8,6 +8,8 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { DungeonResultOverlayComponent } from '../../hud/dungeon-result-overlay.component';
 import { EventBus, AppEvents } from '../../../../../shared/events';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { setReducedMotionOverride } from '../../../../../shared/lib/motion/reduced-motion';
 import { enNode } from '../../../../../../testing/en-pack';
 
 vi.mock('phaser', async () =>
@@ -49,12 +51,15 @@ describe('defeat dialog', () => {
     });
 
     afterEach(() => {
+        setReducedMotionOverride(undefined);
         dialogs.closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         restoreVisibility();
     });
 
-    function open() {
+    /** A blow felled the leader, with no spin to wait for unless `spin`. */
+    function open(spin = false) {
+        setReducedMotionOverride(!spin);
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         for (let i = 1; i <= 12; i++) { store.advanceTurn(); store.addMessage(`Event ${i}`); }
@@ -83,6 +88,24 @@ describe('defeat dialog', () => {
         expect(pane().querySelector('#defeat-status')?.textContent).toContain('Paralysis');
         expect(named('Recent turns').getAttribute('aria-expanded')).toBe('false');
         expect(pane().querySelectorAll('li')).toHaveLength(0);
+    });
+
+    it('lets the leader’s faint spin play before it covers it, and never opens once the page has gone', () => {
+        vi.useFakeTimers();
+        try {
+            const gone = open(true);
+            expect(pane()).toBeNull();
+            gone.destroy();
+            vi.advanceTimersByTime(BALANCE.faintSpin.maxMs);
+            expect(pane()).toBeNull();
+
+            open(true);
+            vi.advanceTimersByTime(BALANCE.faintSpin.maxMs);
+            tick();
+            expect(pane().getAttribute('role')).toBe('dialog');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('opens with the keyboard and pages with the shared gamepad controls', () => {

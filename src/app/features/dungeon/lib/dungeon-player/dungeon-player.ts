@@ -31,6 +31,7 @@ import { followDungeonLeader } from '../../../../shared/lib/rendering/camera-pix
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
+import { prepareFaintSpin, startFaintSpin } from '../../../../shared/lib/pokemon-sprite/faint-spin';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
@@ -2358,6 +2359,7 @@ export class DungeonPlayer {
         // only thing that clears `isAttacking`: the leader then took no step
         // and no Space press again, while every menu still worked (co-op
         // ticket 2026-10-06). A hit landing mid-swing still blinks.
+        prepareFaintSpin(this.animationDriver);
         const dir = this.currentDirection as Direction8;
         const hurt = !this.isAttacking && !!this.animationDriver?.hasAnimation?.('Hurt', dir);
         if (hurt) this.animationDriver?.playNamed('Hurt', dir);
@@ -2369,6 +2371,21 @@ export class DungeonPlayer {
         // often while the last round's hits are still flashing): idling now
         // would replace it, and its lock would never clear.
         if (hurt && !this.isAttacking) this.animationDriver?.setIdle(dir);
+    }
+
+    /**
+     * The leader's HP reached 0: one turn on the spot (`faint-spin.ts`),
+     * then at rest, since its body stays up. Never over a swing, for the
+     * reason `playDamageFlash` gives. Nothing waits for it.
+     */
+    public playFaintSpin(): void {
+        const driver = this.animationDriver;
+        if (!driver || this.isAttacking || !this.sprite?.scene) return;
+        void startFaintSpin(driver, {
+            facing: this.currentDirection as Direction8,
+            wait: ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+            alive: () => !!this.sprite?.scene && this.animationDriver === driver,
+        });
     }
 
     /**
