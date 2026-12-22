@@ -1,4 +1,4 @@
-export { experienceCatchUp, xpYield, xpForLevel, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+export { experienceCatchUp, xpYield, xpForLevel, xpTotal, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 export type { ExperienceCatchUp } from '../../../../shared/lib/xp-engine/xp-engine';
 export { applyLevelUps } from './level-up';
 export { applyLevelUpsWithSummary, levelStatsOf, levelUpSummary, mergeLevelUps, queueLevelUp, statDelta } from './level-up-summary';
