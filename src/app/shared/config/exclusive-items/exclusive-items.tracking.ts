@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 93;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 88;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -52,7 +52,8 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 93;
  * their rows, at 93 unbuilt: 35 items, 8 `typeMatchupUp`, 6 `xpOnDamage`, 5
  * `thrownBounce`, 4 `thrownGuard`, 3 `endureChance`, 3 `lowHpWarp`, 2
  * `attackerSlow`, and 1 each of `invisibleWhenHit`, `speedUpWhenHit`,
- * `statusReflect` and `moveReflect`.
+ * `statusReflect` and `moveReflect`. EX-4c (doc 88 §8 EX-4) wired
+ * `boxDropUp`, with its rows, at 88 unbuilt: 5 egg items.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -86,6 +87,7 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'speedUpWhenHit',
     'statusReflect',
     'moveReflect',
+    'boxDropUp',
 ]);
 
 /**
@@ -172,4 +174,7 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Eon Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
     'Rainbow Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
     'Chatot Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-on-hit.verified.spec.ts',
+    // EX-4c: the bound Cleffa's knockouts, through a real turn engine's
+    // `defeatEntity` and its Treasure Box roll.
+    'Fallen Star': 'src/app/features/dungeon/lib/exclusive/exclusive-box-drop.verified.spec.ts',
 };

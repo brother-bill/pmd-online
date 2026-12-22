@@ -19,7 +19,7 @@ wording below is this audit's own.
 - Legendary items: **33**, one each, at a fixed floor behind a Key.
 - Egg items: **15**, for the one Pokémon that hatched with it.
 - By rarity: 1★ 256, 2★ 128, 3★ 526.
-- Status: **93** not started, **761** built, **56** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 93).
+- Status: **88** not started, **765** built, **57** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 88).
 
 ## How to read the status
 
@@ -68,7 +68,7 @@ What stays open is in doc 88 §11.
 | `xpScale` | 7 | new | Exp. award multiplier | no |
 | `berryHeal` | 6 | new | eat handler: an HP top-up on Berries and Apples | no |
 | `xpOnDamage` | 6 | adapt | beside the Joy Ribbon's `xpFromDamage`, a flat amount a hit: `CombatResolver.earnFromHit` (`exclusiveXpOnDamage`) | yes |
-| `boxDropUp` | 5 | adapt | `TurnEngine.rollTreasureBoxDrop` (EX-4b) | no |
+| `boxDropUp` | 5 | adapt | the Treasure Box roll's chance, multiplied for the Pokémon that made the knockout: `exclusiveBoxDropScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.rollTreasureBoxDrop` | yes |
 | `drainFull` | 5 | new | HP-drain heal share in the move resolver | no |
 | `hiddenStairsUp` | 5 | adapt | hidden staircase chance (doc 30 §1.3) | no |
 | `ppSaver` | 5 | exists | IQ skill PP Saver: `iqPpSaver` in `iq-skills.ts` also answers for the bag (`exclusivePpSaver`), one `PP_SAVER_CHANCE` roll with or without the skill | yes |
@@ -1077,17 +1077,17 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Family | Item | ROM id | ★ | Helps | Effect | Source | Status |
 |---|---|---|---|---|---|---|---|
 | Pichu | Thundershard | 456 | 3 | Pichu | moves sometimes use no PP | hatches with Pichu | verified |
-| Cleffa | Fallen Star | 457 | 3 | Cleffa | foes drop more Treasure Boxes | hatches with Cleffa | not-started |
-| Igglybuff | Fluff Dust | 458 | 3 | Igglybuff | foes drop more Treasure Boxes | hatches with Igglybuff | not-started |
+| Cleffa | Fallen Star | 457 | 3 | Cleffa | foes drop more Treasure Boxes | hatches with Cleffa | verified |
+| Igglybuff | Fluff Dust | 458 | 3 | Igglybuff | foes drop more Treasure Boxes | hatches with Igglybuff | built |
 | Togepi | Egg Shard | 459 | 3 | Togepi | thrown items bounce off | hatches with Togepi | verified |
 | Tyrogue | Heroic Medal | 460 | 3 | Tyrogue | Normal and Fighting moves hit Ghost harder | hatches with Tyrogue | built |
 | Smoochum | Chic Shard | 461 | 3 | Smoochum | Psychic moves hit Dark harder | hatches with Smoochum | built |
 | Elekid | Yellow Jewel | 462 | 3 | Elekid | max HP +10 | hatches with Elekid | verified |
 | Magby | Red Jewel | 463 | 3 | Magby | max HP +10 | hatches with Magby | built |
 | Azurill | Blue Jewel | 464 | 3 | Azurill | max HP +10 | hatches with Azurill | built |
-| Wynaut | Laugh Dust | 465 | 3 | Wynaut | foes drop more Treasure Boxes | hatches with Wynaut | not-started |
+| Wynaut | Laugh Dust | 465 | 3 | Wynaut | foes drop more Treasure Boxes | hatches with Wynaut | built |
 | Bonsly | Guard Sand | 466 | 3 | Bonsly | max HP +10 | hatches with Bonsly | built |
 | Mime Jr. | Purple Jewel | 467 | 3 | Mime Jr. | Psychic moves hit Dark harder | hatches with Mime Jr. | built |
-| Happiny | White Jewel | 468 | 3 | Happiny | foes drop more Treasure Boxes | hatches with Happiny | not-started |
-| Riolu | Brave Dust | 469 | 3 | Riolu | foes drop more Treasure Boxes | hatches with Riolu | not-started |
+| Happiny | White Jewel | 468 | 3 | Happiny | foes drop more Treasure Boxes | hatches with Happiny | built |
+| Riolu | Brave Dust | 469 | 3 | Riolu | foes drop more Treasure Boxes | hatches with Riolu | built |
 | Mantyke | Heal Dew | 470 | 3 | Mantyke | HP recovery ×2 while walking | hatches with Mantyke | not-started |

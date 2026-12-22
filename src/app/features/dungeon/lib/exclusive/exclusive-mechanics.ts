@@ -55,6 +55,10 @@
  * bounced (`CombatResolver`). `xpOnDamage` is `exclusiveXpOnDamage`, and
  * `typeMatchupUp` is `exclusiveTypeMatchups`, for the damage calc.
  *
+ * EX-4c (doc 88 §8) added `boxDropUp`, no ability mechanic either:
+ * `exclusiveBoxDropScalar`, which `TurnEngine.rollTreasureBoxDrop` reads off
+ * the Pokémon that knocked the foe out.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type {
@@ -76,8 +80,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * through `exclusivePpSaver`, EX-6a's four that have readers of their own
  * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`),
  * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`), EX-6b's
- * `counterStatus` (`exclusiveCounterStatuses`) and EX-6c's eleven
- * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`).
+ * `counterStatus` (`exclusiveCounterStatuses`), EX-6c's eleven
+ * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`)
+ * and EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -109,6 +114,7 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'speedUpWhenHit',
     'statusReflect',
     'moveReflect',
+    'boxDropUp',
 ]);
 
 /**
@@ -259,6 +265,20 @@ export function exclusivePpSaver(
 ): boolean {
     const ids = stats?.exclusiveGrant?.mechanics;
     return !!ids && ids.some(id => ITEM_REGISTRY[id]?.exclusive?.effect.kind === 'ppSaver');
+}
+
+/**
+ * What the bag multiplies the Treasure Box chance by for a foe this body
+ * knocks out (EX-4c, `boxDropUp`), read off its grant record:
+ * `BALANCE.exclusiveItems.treasureBoxDropUpScalar` with such an item, else 1.
+ * Two items of the kind would be one question, as `ppSaver` is; no Pokémon
+ * has two. `TurnEngine.rollTreasureBoxDrop` asks it. Reads no RNG.
+ */
+export function exclusiveBoxDropScalar(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): number {
+    const has = exclusiveEffectsOf(stats).some(held => held.effect.kind === 'boxDropUp');
+    return has ? BALANCE.exclusiveItems.treasureBoxDropUpScalar : 1;
 }
 
 /** The effects the bag gives a body, by item, read off its grant record. */

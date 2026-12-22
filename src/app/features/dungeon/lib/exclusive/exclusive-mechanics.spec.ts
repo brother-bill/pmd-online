@@ -13,6 +13,7 @@ import {
     exclusiveCounterStatuses,
     exclusiveDamageScalar,
     exclusivePiercesScreens,
+    exclusiveBoxDropScalar,
     exclusivePpSaver,
     exclusiveWeatherSpeeds,
     weatherHolds,
@@ -40,7 +41,7 @@ describe('exclusive item mechanics', () => {
         'typeMatchupUp', 'xpOnDamage', 'thrownBounce', 'thrownGuard', 'endureChance', 'lowHpWarp',
         'attackerSlow', 'invisibleWhenHit', 'speedUpWhenHit', 'statusReflect', 'moveReflect',
     ]);
-    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', ...EX_6A, ...EX_6C]);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -212,6 +213,22 @@ describe('exclusive item mechanics', () => {
         expect(exclusivePpSaver(undefined)).toBe(false);
         expect(exclusivePpSaver({ exclusiveGrant: { mechanics: ['red_armlet'] } })).toBe(false);
         expect(exclusivePpSaver({ exclusiveGrant: { mechanics: ['red_armlet', 'luck_brooch'] } })).toBe(true);
+    });
+
+    it('records the five egg items that raise the Treasure Box chance, and reads the raise off the record', () => {
+        const box = rows.filter(([, item]) => item.exclusive!.effect.kind === 'boxDropUp');
+        expect(box.map(([, item]) => item.name).sort()).toEqual(
+            ['Brave Dust', 'Fallen Star', 'Fluff Dust', 'Laugh Dust', 'White Jewel'],
+        );
+        for (const [id, item] of box) {
+            expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+            expect(exclusiveBoxDropScalar({ exclusiveGrant: { mechanics: ['red_armlet', id] } }), id).toBe(
+                BALANCE.exclusiveItems.treasureBoxDropUpScalar,
+            );
+        }
+        expect(exclusiveBoxDropScalar(undefined)).toBe(1);
+        expect(exclusiveBoxDropScalar({ exclusiveGrant: { mechanics: ['red_armlet'] } })).toBe(1);
+        expect(BALANCE.exclusiveItems.treasureBoxDropUpScalar).toBeGreaterThan(1);
     });
 
     it('absorbs a type with Volt Absorb\'s heal, and charges Pressure\'s extra PP', () => {

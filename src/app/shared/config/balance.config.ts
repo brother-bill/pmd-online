@@ -5282,6 +5282,12 @@ export const BALANCE = {
          */
         treasureBoxDropChance: 0.02,
         /**
+         * What `treasureBoxDropChance` is multiplied by when the Pokémon that
+         * made the knockout has a `boxDropUp` egg item (§8 EX-4c). The source
+         * says only "a higher chance", so this is a starting value to tune.
+         */
+        treasureBoxDropUpScalar: 2,
+        /**
          * What "sometimes" is for the 58 `counterStatus` items (§8 EX-6b):
          * the chance a hit sets one off. Explorers of Sky's own figure, one
          * constant every such item reads: `ov10_022C45B4`, 30 (pret/pmd-sky

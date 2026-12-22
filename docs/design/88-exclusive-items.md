@@ -44,9 +44,9 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 93 since EX-6c wired
-    the eleven kinds that answer a hit or a throw, after EX-6b's
-    `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 88 since EX-4c wired
+    `boxDropUp`, after EX-6c's eleven kinds that answer a hit or a throw,
+    EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
     `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
@@ -311,7 +311,7 @@ Four of these need more than a hook:
 |---|---|---|
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
-| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. `boxDropUp` will raise the Treasure Box's chance (§11.6) |
+| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c) |
 | Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
@@ -373,11 +373,11 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (93), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, and EX-6c's eleven, §8), `EXCLUSIVE_ITEMS_VERIFIED` (fifty-six: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) or a weather's speed (EX-3a, `exclusiveWeatherSpeeds`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (88), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, and EX-4c's `boxDropUp`, §8), `EXCLUSIVE_ITEMS_VERIFIED` (fifty-seven: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 817 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 822 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-4c's 5, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -417,7 +417,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
 | EX-2 | Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
 | EX-3 | The type families (72, Fairy included): chamber Silks where §5.1 puts them, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
-| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it (both built, below) | EX-2 |
+| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it, EX-4c the egg items that raise the chance (all built, below) | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
@@ -989,6 +989,42 @@ A starting value, the owner's to tune:
 |---|---|---|
 | How often a knockout leaves one | 2% | `BALANCE.exclusiveItems.treasureBoxDropChance` |
 
+### As built (EX-4c, 2026-12-22)
+
+EX-4c wires `boxDropUp` with its registry rows: five egg items, Fallen Star
+(Cleffa), Fluff Dust (Igglybuff), Laugh Dust (Wynaut), White Jewel (Happiny)
+and Brave Dust (Riolu). `EXCLUSIVE_ITEMS_NOT_BUILT` is 88, and the registry
+has 822 exclusive rows. An Egg can now hand each of the five over at its
+hatch (EX-8).
+
+- **The same record.** The hook records the item on the grant
+  (`EXCLUSIVE_MECHANIC_KINDS`), under the egg items' binding rule (doc 91
+  §6): only the Pokémon that hatched with it, while it is still the baby.
+- **The roll.** `rollTreasureBoxDrop` (EX-4b) multiplies its chance by
+  `exclusiveBoxDropScalar` of the Pokémon that made the knockout, held to 1.
+  It is still one draw per knockout. At a base chance of 0 nothing is drawn,
+  so both golden replays and every seeded run keep their stream.
+- **Behavior (decided).**
+  - Only its own Pokémon's knockouts count. A teammate's keeps the base
+    chance.
+  - Collector's 4% roll for a deposit box is untouched.
+  - A knockout that the floor host ordered back to us names the player, not
+    the Pokémon, so it counts as the leader's (`settleOwnOrderedKill`), as
+    Collector's does.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-box-drop.verified.spec.ts`): Fallen Star, through a real turn
+  engine's bag hook and its own knockout. A roll between the base chance and
+  twice it drops a box for the bound Cleffa. It drops none without the item,
+  for another Cleffa, for the bound one evolved, or for a teammate's
+  knockout.
+
+A starting value, the owner's to tune (the source says "a higher chance" and
+gives no number):
+
+| What | Value | Where |
+|---|---|---|
+| What the item multiplies the chance by (2% becomes 4%) | ×2 | `BALANCE.exclusiveItems.treasureBoxDropUpScalar` |
+
 ### As built (EX-6b, 2026-12-22, parent #7096)
 
 EX-6b wires `counterStatus` with its registry rows: 58 items that sometimes
@@ -1276,8 +1312,8 @@ sealed chambers (EX-3b, §5.1) and the Dusts on 5★ daily notices (EX-3c, §5).
 
 ### 11.6 The rest of EX-4
 
-The box and its appraisal (§8, EX-4a) and the foes that leave it (§8, EX-4b)
-are built.
+The box and its appraisal (§8, EX-4a), the foes that leave it (§8, EX-4b) and
+the egg items that raise the chance (§8, EX-4c) are built.
 
-- #7091 **`boxDropUp`** (5 items) raises the chance that a foe leaves a
-  Treasure Box (`TurnEngine.rollTreasureBoxDrop`). It is not wired yet.
+- #7091 done: **EX-4c**, `boxDropUp` (5 items), raises the chance that a foe
+  leaves a Treasure Box (§8, "As built (EX-4c)").

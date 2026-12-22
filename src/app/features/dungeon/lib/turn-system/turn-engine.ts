@@ -279,6 +279,7 @@ import type { PlayerInput } from './player-input';
 import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
+import { exclusiveBoxDropScalar } from '../exclusive/exclusive-mechanics';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 import {
     exclusiveSetFor,
@@ -5898,12 +5899,15 @@ export class TurnEngine implements TurnEngineContext {
      * The Treasure Box (doc 88 §5, EX-4b): any foe our side knocked out may
      * leave one, at the chance the scene set (`setTreasureBoxChance`).
      * Rolled by the same one client as `rollCollectorDrop`, for the reasons
-     * given there. Nothing is drawn at 0, or for a knockout that is not ours.
+     * given there. The KO'ing Pokémon's own `boxDropUp` item raises the
+     * chance (EX-4c, `exclusiveBoxDropScalar`), never the number of draws.
+     * Nothing is drawn at 0, or for a knockout that is not ours.
      */
     private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
         if (this.treasureBoxChance <= 0) return;
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return;
-        if (chance(this.treasureBoxChance)) this.leaveBox(TREASURE_BOX.id, at);
+        const dropChance = Math.min(1, this.treasureBoxChance * exclusiveBoxDropScalar(killer.stats));
+        if (chance(dropChance)) this.leaveBox(TREASURE_BOX.id, at);
     }
 
     /**

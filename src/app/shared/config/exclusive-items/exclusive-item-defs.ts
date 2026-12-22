@@ -18,8 +18,8 @@ import type { EosExclusiveItem } from './exclusive-item-source';
  * the `exists` kinds), then each `adapt` and `new` kind as its ticket wires
  * it, its items' rows landing with it (EX-6a: the six after the blank line;
  * EX-3a, the type families' Gems and Globes: the three after the next;
- * EX-6b: the one after; EX-6c, the chances and reactions on a hit: the last
- * eleven).
+ * EX-6b: the one after; EX-6c, the chances and reactions on a hit: the
+ * eleven after that; EX-4c, five egg items: the last).
  */
 export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -57,6 +57,8 @@ export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<Exc
     'speedUpWhenHit',
     'statusReflect',
     'moveReflect',
+
+    'boxDropUp',
 ]);
 
 /** An item's shape: the last word of its name. */
@@ -126,7 +128,8 @@ export function exclusiveItemDef(row: EosExclusiveItem): ExclusiveItemRow {
  * 667 since EX-6a, 2026-12-21, added its six kinds' 38; 724 since EX-3a,
  * 2026-12-22, added its three kinds' 57, the Fairy Gem and the Pixie Globe
  * among them; 782 since EX-6b, 2026-12-22, added the 58 `counterStatus`; 817
- * since EX-6c, 2026-12-22, added its eleven kinds' 35).
+ * since EX-6c, 2026-12-22, added its eleven kinds' 35; 822 since EX-4c,
+ * 2026-12-22, added the five `boxDropUp` egg items).
  */
 export const EXCLUSIVE_ITEM_DEFS: readonly ExclusiveItemRow[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
     EXCLUSIVE_ROW_KINDS.has(row.effect.kind),

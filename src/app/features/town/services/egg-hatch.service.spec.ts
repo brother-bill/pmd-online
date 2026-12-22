@@ -301,13 +301,13 @@ describe('the egg item (doc 91 §6)', () => {
     });
 
     it('binds an item with no registry row yet, and holds it until it has one', async () => {
-        // The Fallen Star's kind (`boxDropUp`) is not one of EX-1's, so it has no row.
-        const id = await eggWithItem('Cleffa');
-        const h = setup({ egg: { ...WAITING, id, species: 'Cleffa', gender: 'M', floor: 3 } });
+        // The Heal Dew's kind (`regenScale`) is EX-6d's, not built yet, so it has no row.
+        const id = await eggWithItem('Mantyke');
+        const h = setup({ egg: { ...WAITING, id, species: 'Mantyke', gender: 'M', floor: 3 } });
         const outcome = await h.hatch.hatch();
-        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'fallen_star', itemGiven: false });
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'heal_dew', itemGiven: false });
         const [binding] = h.stored().eggs;
-        expect(binding).toMatchObject({ id, state: 'hatched', itemId: 'fallen_star' });
+        expect(binding).toMatchObject({ id, state: 'hatched', itemId: 'heal_dew' });
         expect(binding.itemGiven).toBeUndefined();
         await h.hatch.deliverOwedItems();
         expect(h.grant).not.toHaveBeenCalled();

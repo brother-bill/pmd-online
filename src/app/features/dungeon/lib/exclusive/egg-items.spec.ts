@@ -12,7 +12,7 @@ import { exclusiveGrants, type ExclusiveTeamMember } from './exclusive-bag-hook'
  * The fifteen egg items through the bag hook (doc 91 §6, EG-7 part 2).
  *
  * Every egg item with a built registry row is swept the same way, so an
- * item EX-4 (#7094) or EX-6 (#7096) builds is held to the binding rule the
+ * item a later ticket builds is held to the binding rule the
  * day its kind is wired, with nothing added here: it helps the one Pokémon
  * that hatched with it while that Pokémon is still the baby, and nobody
  * else (the same species unbound, the same roster id evolved, an escort,
@@ -42,7 +42,7 @@ const member = (id: string, species: string, rosterId: string | null): Exclusive
 describe('the egg items in the bag hook (doc 91 §6)', () => {
     it('gives every built egg item a registry row, so a hatch hands it over', () => {
         // An egg item with no row waits in its Egg's record until it has one
-        // (`EggHatchService.deliverOwedItems`); the ten EX-4 and EX-6 build do.
+        // (`EggHatchService.deliverOwedItems`); Mantyke's Heal Dew (EX-6d) does today.
         expect(EGG_ROWS).toHaveLength(15);
         expect(BUILT.filter(row => !getItemDef(exclusiveItemId(row.name))).map(row => row.name)).toEqual([]);
     });

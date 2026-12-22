@@ -413,8 +413,9 @@ has both. A species with one gender, or none, keeps its own.
   registry row (`itemGiven` marks it), at the hatch or at a later hub
   entry (`deliverOwedItems`). An egg item gets its row, under
   `exclusiveItemId(name)` (`thundershard`, `fallen_star`), when its effect
-  kind is wired (`EXCLUSIVE_ROW_KINDS`): five have one since EX-1, the other
-  ten come with EX-4 and EX-6 (§6, "As built (EG-7 part 2)"). Until then
+  kind is wired (`EXCLUSIVE_ROW_KINDS`): fourteen have one (EX-1, EX-6c and
+  EX-4c), and Mantyke's Heal Dew comes with EX-6d (§6, "As built (EG-7 part
+  2)"). Until then
   the dialog says the item will reach the bag once it can be used.
 - **Where the player meets it.** Back in the square with a ready Egg, one
   notice a session per Egg (`noticeIfReady`, `ScreenNoticeService`) says it
@@ -551,9 +552,9 @@ plan does not change. §13 lists the difference for the owner.
 - **Effects.** Five have effect kinds the engine already has (`maxHpBoost`
   for Elekid, Magby, Azurill and Bonsly; `ppSaver` for Pichu) and can be
   built with EX-1. Five use `boxDropUp` (Cleffa, Igglybuff, Wynaut,
-  Happiny, Riolu) and wait on EX-4. Three use `typeMatchupUp` (Tyrogue,
-  Smoochum, Mime Jr.), one `thrownBounce` (Togepi) and one `regenScale`
-  (Mantyke), which wait on EX-6. Each lowers `EXCLUSIVE_ITEMS_NOT_BUILT`
+  Happiny, Riolu), built with EX-4c. Three use `typeMatchupUp` (Tyrogue,
+  Smoochum, Mime Jr.) and one `thrownBounce` (Togepi), built with EX-6c. One
+  uses `regenScale` (Mantyke) and waits on EX-6d. Each lowers `EXCLUSIVE_ITEMS_NOT_BUILT`
   as it lands.
 
 **As built (EG-7 part 1, #6573, 2026-12-16).** EX-1 has not landed: no
@@ -614,14 +615,18 @@ the engine:
   `exclusiveSetFor(own, others)` keeps a peer's egg entries out, so a
   peer's binding never reaches a Pokémon of this save.
 - **The rows.** An exclusive item gets its registry row when its effect
-  kind is wired (`EXCLUSIVE_ROW_KINDS`, `exclusive-item-defs.ts`), so five
-  egg items have one: Yellow Jewel, Red Jewel, Blue Jewel and Guard Sand
-  (`maxHpBoost`, EX-1b) and Thundershard (`ppSaver`, EX-1d). A hatch hands
-  those over at once. The other ten have no row, stay in
-  `EXCLUSIVE_ITEMS_NOT_BUILT` (281) and wait in their Egg's record
-  (`deliverOwedItems`, §4): five `boxDropUp` items wait on EX-4 (#7094),
-  and the three `typeMatchupUp` items, Togepi's `thrownBounce` and
-  Mantyke's `regenScale` wait on EX-6 (#7096).
+  kind is wired (`EXCLUSIVE_ROW_KINDS`, `exclusive-item-defs.ts`). Fourteen
+  egg items have one, and a hatch hands those over at once:
+  - Yellow Jewel, Red Jewel, Blue Jewel and Guard Sand (`maxHpBoost`, EX-1b)
+    and Thundershard (`ppSaver`, EX-1d);
+  - Heroic Medal, Chic Shard and Purple Jewel (`typeMatchupUp`) and Egg Shard
+    (`thrownBounce`), since EX-6c (2026-12-22);
+  - Fallen Star, Fluff Dust, Laugh Dust, White Jewel and Brave Dust
+    (`boxDropUp`), since EX-4c (2026-12-22).
+
+  Only Mantyke's Heal Dew (`regenScale`) has no row. It stays in
+  `EXCLUSIVE_ITEMS_NOT_BUILT` and waits in its Egg's record
+  (`deliverOwedItems`, §4) for EX-6d (#7096).
 - **Verified.** `features/dungeon/lib/exclusive/egg-items.spec.ts` sweeps
   every egg item with a built row through the hook. Each one helps the
   Pokémon it hatched with while that Pokémon is still the baby, and
@@ -835,13 +840,12 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   audit): the hook and the party channel read the bindings (EX-1b, EX-1e),
   the five egg items EX-1's kinds allow are built (Thundershard verified),
   and `egg-items.spec.ts` sweeps every built egg item.
-- #7094 EG-7's five `boxDropUp` egg items (Fallen Star, Fluff Dust, Laugh
-  Dust, White Jewel, Brave Dust), built with EX-4's foe-dropped Treasure
-  Boxes. `egg-items.spec.ts` holds each to the binding rule once built.
-- #7096 EG-7's five egg items on EX-6's kinds: Heroic Medal, Chic Shard and
-  Purple Jewel (`typeMatchupUp`), Egg Shard (`thrownBounce`) and Heal Dew
-  (`regenScale`). `egg-items.spec.ts` holds each to the binding rule once
-  built.
+- #7094 done: EG-7's five `boxDropUp` egg items (Fallen Star, Fluff Dust,
+  Laugh Dust, White Jewel, Brave Dust), built with EX-4c (doc 88 §8).
+- #7096 EG-7's last egg item, Heal Dew (`regenScale`), waits on EX-6d. The
+  other four on EX-6's kinds (Heroic Medal, Chic Shard, Purple Jewel, Egg
+  Shard) are built (EX-6c). `egg-items.spec.ts` holds each to the binding
+  rule once built.
 - #6574 done EG-8, the art: drawn, wired, published and attributed, and
   the registry `texture` is `Egg_Spotted.None`, so the dungeon floor draws
   it too (§4, "As built (EG-8)"; `docs/art/eggs/README.md`). The rest
