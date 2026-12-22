@@ -203,25 +203,47 @@ an open move decision.
   The moment the last open decision is answered or closed, the party goes,
   with no second countdown. If every decision closes before the countdown
   ends, the stairs work exactly as today.
-- **There is no time limit.** The countdown never overrules an open decision.
-  The wait ends when the player answers, closes the counter, leaves the run
-  or drops out of the party. Anyone who does not want to wait can still leave
-  the run by themselves, as today.
+- **A player who is there has no time limit.** The countdown never overrules
+  an open decision. The wait ends when the player answers, closes the counter,
+  leaves the run or drops out of the party. Anyone who does not want to wait
+  can still leave the run by themselves, as today.
+- **A player who is away does (owner, 2026-12-22).** After 2 minutes with no
+  input at all from them, their choice closes by itself. No Poké is spent and
+  the old moves stay. The 2 minutes count only while the party is waiting, and
+  any key, click, touch, mouse move or pad press starts them again. A second
+  question of the same level-up closes with the first.
 - **Backing out is always possible:** closing the counter or keeping the old
   moves is an answer, costs nothing and frees the party.
 
 ### §5.2 The chat line
 
 - **When:** as soon as the party is ready to leave and somebody's decision is
-  open, and again if somebody else opens one during the wait. Once per
-  player per wait, never repeated on a timer.
+  open, and again if somebody else opens one during the wait.
+- **Then every 30 seconds (owner, 2026-12-22),** so nobody is left wondering.
+  The owner asked for a timer everybody can see "when a decision starts taking
+  too long, maybe after 30 seconds", in the dungeon log, updated every 30
+  seconds, so that "players aren't confused". One line for each player waited
+  on:
+  - *nothing pressed since the last line:* who the party waits for and how
+    long is left before the choice closes (90, 60, then 30 seconds);
+  - *the player is there:* only that the party is waiting for them, since no
+    time is running. If a time left was the last thing shown, this line comes
+    the moment they press something, so a stopped count is never left standing;
+  - *the choice closed by itself:* one line on both sides that says so, and
+    that nothing was spent and no move changed.
 - **What it says:** the others read "Waiting for {{name}} to choose a move."
   Two or more are named in one line. The player being waited on reads "Your
   party is waiting for you to choose a move."
 - **Where:** in the chat panel, as a `dungeon.log.party.*` line, beside the
   stairs countdown's own lines. Each client writes it in its own language, so
   nothing is sent as chat text and it shows for a player who has Team Talk
-  off. A screen reader hears it as it hears the panel's other lines.
+  off.
+- **For the player who is choosing, in their dialog too**
+  (`app-move-wait-line`): the chat is behind it, and an open dialog hides the
+  rest of the page from a screen reader.
+- **Read aloud politely,** with each line and never each second: in the dialog
+  for the player choosing, and for the others by the log's own reader unless
+  "Read log aloud" is off.
 
 ### §5.3 How the clients agree
 
@@ -251,6 +273,10 @@ an open move decision.
   its place in the host's stream. They are left out of the state hash for the
   same reason, and they are sent and read beside the event queue, because an
   open prompt can hold that queue for as long as it is open.
+- **The time away is counted by the choosing player's own client**
+  (`MoveWaitClock`), the only one that sees their input. Each line is a short
+  note from it (`MoveWaitNote`: the seconds left, waiting, or closed) that the
+  host passes on, so every screen shows the same time.
 - **In code:** `PitPartyWait` (`scenes/pit-party-wait.ts`) is the scene's half,
   `FloorSyncService.partyExit` the shared half, `FloorHost.releaseLeave` the
   one place that says go.
@@ -267,6 +293,11 @@ an open move decision.
   players say (`PitGateWaitService`).
 - **Resuming a parked Pit run waits too:** the resumed copies ignore the
   picks, but a teammate who follows in fresh uses theirs.
+- **A player who is away is treated as on a floor:** the same lines every 30
+  seconds, in the town's chat and in the picker, and after 2 minutes the picker
+  closes by itself. A pick they had not saved is not saved. The run starts at
+  once and the town's chat goes with it, so the line that says the choice
+  closed is repeated in the dungeon log.
 - **Whoever set out can change their mind.** Opening the gate again, or
   leaving the square, gives the wait up and starts nothing.
 
@@ -389,15 +420,15 @@ recommendations as they were written.
 
 Four details the answer did not spell out are filled in here, each by the
 plainest reading of it: every possible floor in the range is as likely as the
-others (§1), an open decision holds the party with no time limit (§5.1), the
+others (§1), an open decision holds the party (§5.1; the owner added the limit
+for a player who is away the same day), the
 rule covers the "which move to forget" question on ordinary Pit floors too
 (§5.1), and it covers the picker at the gate (§5.4). Dungeons other than the
 Pit do not change.
 
 ## §8 Build tickets
 
-All three are built but for the party's wait, which PM-2 and PM-3 each hold a
-part of (Open items). Where a ticket's brief and this doc disagree, this doc
+All three are built. Where a ticket's brief and this doc disagree, this doc
 wins: a brief written before 2026-12-22 still says every 10th floor and that
 nobody waits.
 

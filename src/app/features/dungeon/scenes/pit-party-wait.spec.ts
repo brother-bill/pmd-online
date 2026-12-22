@@ -40,6 +40,12 @@ interface Player {
     /** Open the question of which move to forget; resolves with its answer. */
     ask(): Promise<string | null>;
     answer(move: string | null): void;
+    /** When this player last pressed anything (`Date.now()`); they are there by default. */
+    pressedAt: () => number;
+    /** What their own dialog says of the wait. */
+    dialogSays: string | null;
+    /** Wire the floor's callbacks, as the scene does once it has started. */
+    hook: () => void;
 }
 
 describe('the party waits for an open move decision', () => {
@@ -57,7 +63,7 @@ describe('the party waits for an open move decision', () => {
         vi.useRealTimers();
     });
 
-    function player(id: string, { old = false, pit = true, joining = false } = {}): Player {
+    function player(id: string, { old = false, pit = true } = {}): Player {
         const client = net.add(id, FLOOR, old);
         const log: string[] = [];
         const left: Player['left'] = [];
@@ -71,7 +77,7 @@ describe('the party waits for an open move decision', () => {
         const relay = (send: (to: typeof session) => void) => {
             for (const to of net.others(id)) queueMicrotask(() => to.here && send(to.session as typeof session));
         };
-        const self = { net: client, log, left, prompt: null } as unknown as Player;
+        const self = { net: client, log, left, prompt: null, pressedAt: () => Date.now(), dialogSays: null } as unknown as Player;
         const scene = Object.assign(Object.create(DungeonScene.prototype) as Player['scene'], {
             scene: { isActive: () => true },
             session,
@@ -88,6 +94,8 @@ describe('the party waits for an open move decision', () => {
                     return { closed, close: (value: string | null) => settle(value) };
                 },
             },
+            inputDevice: { idleMs: () => Date.now() - self.pressedAt() },
+            moveWaitNotice: { show: (line: LogLine | null) => void (self.dialogSays = line && translateLine(line, t)) },
             playerAdapter: { stats: { hp: 20 } },
             entityGrid: { remove: vi.fn() },
             stairsVote: null,
@@ -117,17 +125,19 @@ describe('the party waits for an open move decision', () => {
             answer: settle,
         });
         call(scene, 'wireStairsVote');
-        if (joining) net.start([client], true);
-        client.sync.onPartyExit = () => (call(scene, 'moveWait') as { review(): void }).review();
+        self.hook = () => {
+            const wait = () => call(scene, 'moveWait') as { review(): void; hear(peerId: string, note: number): void };
+            client.sync.onPartyExit = () => wait().review();
+            client.sync.onMoveWaitNote = (peerId, note) => wait().hear(peerId, note);
+        };
         return self;
     }
 
     /** Everybody on one floor, wired after `startFloor` as the scene does. */
     function party(...made: (() => Player)[]): Player[] {
         const players = made.map(make => make());
-        const hooks = players.map(p => p.net.sync.onPartyExit);
         net.start();
-        players.forEach((p, i) => (p.net.sync.onPartyExit = hooks[i]));
+        for (const p of players) p.hook();
         return players;
     }
     const three = () => party(() => player('aaa'), () => player('bbb'), () => player('ccc'));
@@ -145,7 +155,7 @@ describe('the party waits for an open move decision', () => {
         expect(all.flatMap(waits)).toEqual([]);
     });
 
-    it.each([['the host', 0], ['a guest', 2]] as const)('%s choosing holds the party past the countdown, with no limit, and the answer lets it go at once', async (_who, at) => {
+    it.each([['the host', 0], ['a guest', 2]] as const)('%s choosing holds the party past the countdown for as long as they are there, and the answer lets it go at once', async (_who, at) => {
         const all = three();
         const chooser = all[at];
         const others = all.filter(p => p !== chooser);
@@ -159,8 +169,13 @@ describe('the party waits for an open move decision', () => {
         await deliver();
         await vi.advanceTimersByTimeAsync(30 * 60_000);
         expect(all.map(p => p.left.length)).toEqual([0, 0, 0]);
-        for (const p of others) expect(waits(p)).toEqual([`Waiting for Team ${chooser.net.id} to choose a move.`]);
-        expect(waits(chooser)).toEqual(['Your party is waiting for you to choose a move.']);
+        // Every 30 seconds, and never a time left: nothing is running.
+        for (const p of others) {
+            expect(new Set(waits(p))).toEqual(new Set([`Waiting for Team ${chooser.net.id} to choose a move.`]));
+            expect(waits(p)).toHaveLength(1 + 60);
+        }
+        expect(new Set(waits(chooser))).toEqual(new Set(['Your party is waiting for you to choose a move.']));
+        expect(waits(chooser)).toHaveLength(1 + 60);
         expect(chooser.prompt, 'the countdown never takes the question away').not.toBeNull();
 
         const answered = Date.now();
@@ -207,9 +222,114 @@ describe('the party waits for an open move decision', () => {
         all[1].answer(null);
         await vi.advanceTimersByTimeAsync(SETTLE * 4);
         void all[1].ask();
-        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(20_000);
         expect(waits(all[0])).toHaveLength(2);
         expect(all.map(p => p.left.length)).toEqual([0, 0, 0, 0]);
+    });
+
+    describe('a player who is away', () => {
+        const LEFT = (s: number) => `Still waiting for Team ccc to choose a move. If they stay away, the choice closes in ${s}s.`;
+        const LEFT_SELF = (s: number) =>
+            `Your party is waiting for you to choose a move. With no input, the choice closes in ${s}s. Press or tap anything to keep it open.`;
+        const PLAIN = 'Waiting for Team ccc to choose a move.';
+        const PLAIN_SELF = 'Your party is waiting for you to choose a move.';
+        const wait = (p: Player) => p.log.filter(line => /choose a move|closed by itself/.test(line));
+
+        /** C is asked and has not pressed anything for an hour; the vote is over and the party waits. */
+        async function waiting(at: number | (() => number) = Date.now() - 3_600_000) {
+            const all = three();
+            all[2].pressedAt = typeof at === 'number' ? () => at : at;
+            const asked = all[2].ask();
+            await deliver();
+            all[0].stairs();
+            await vi.advanceTimersByTimeAsync(VOTE);
+            await deliver();
+            return { all, asked };
+        }
+
+        it('is counted from the wait, told to everybody every 30 seconds, and the choice closes for nothing at two minutes', async () => {
+            const { all, asked } = await waiting();
+            for (const p of all) expect(p.left).toEqual([]);
+            await vi.advanceTimersByTimeAsync(119_000);
+            await deliver();
+            expect(all[2].prompt).not.toBeNull();
+            for (const p of all.slice(0, 2)) expect(wait(p)).toEqual([PLAIN, LEFT(90), LEFT(60), LEFT(30)]);
+            expect(wait(all[2])).toEqual([PLAIN_SELF, LEFT_SELF(90), LEFT_SELF(60), LEFT_SELF(30)]);
+            expect(all[2].dialogSays).toBe(LEFT_SELF(30));
+
+            await vi.advanceTimersByTimeAsync(1_000 + SETTLE * 3);
+            await deliver();
+            expect(await asked, 'the old moves stay').toBeNull();
+            const closed = 'Team ccc was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.';
+            for (const p of all.slice(0, 2)) expect(wait(p).slice(4)).toEqual([closed]);
+            expect(wait(all[2]).slice(4)).toEqual([
+                'You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same.',
+            ]);
+            expect(all[2].dialogSays).toBeNull();
+            expect(all.map(p => p.left.length)).toEqual([1, 1, 1]);
+        });
+
+        it('is not counted before the party waits', async () => {
+            const all = three();
+            all[2].pressedAt = () => 0;
+            void all[2].ask();
+            await vi.advanceTimersByTimeAsync(20 * 60_000);
+            expect(all[2].prompt).not.toBeNull();
+            expect(all.flatMap(wait)).toEqual([]);
+        });
+
+        it('back at the keys: the time left is taken back at once, and the two minutes start again', async () => {
+            let pressed = 0;
+            const { all } = await waiting(() => pressed);
+            await vi.advanceTimersByTimeAsync(65_000);
+            pressed = Date.now();
+            await vi.advanceTimersByTimeAsync(1_000);
+            await deliver();
+            expect(wait(all[0])).toEqual([PLAIN, LEFT(90), LEFT(60), PLAIN]);
+            expect(wait(all[2]).at(-1)).toBe(PLAIN_SELF);
+            // Away again: counted from the press, whatever the beat of the lines is.
+            await vi.advanceTimersByTimeAsync(118_000);
+            await deliver();
+            expect(all[2].prompt).not.toBeNull();
+            expect(wait(all[0]).slice(4)).toEqual([LEFT(90), LEFT(60), LEFT(30)]);
+            await vi.advanceTimersByTimeAsync(2_000);
+            await deliver();
+            expect(all.map(p => p.left.length)).toEqual([1, 1, 1]);
+        });
+
+        it('the next question of the same level-up closes with the first, not two minutes later', async () => {
+            const { all, asked } = await waiting();
+            const chain = asked.then(() => all[2].ask());
+            await vi.advanceTimersByTimeAsync(121_000);
+            await deliver();
+            expect(await chain).toBeNull();
+            expect(all.map(p => p.left.length)).toEqual([1, 1, 1]);
+            expect(wait(all[0]).filter(line => /closed by itself/.test(line))).toHaveLength(1);
+        });
+
+        it('closes only the choice of the one who is away; the party goes on waiting for the other', async () => {
+            const { all } = await waiting();
+            void all[1].ask();
+            await vi.advanceTimersByTimeAsync(5 * 60_000);
+            await deliver();
+            expect(all[2].prompt).toBeNull();
+            expect(all[1].prompt).not.toBeNull();
+            expect(all.map(p => p.left.length)).toEqual([0, 0, 0]);
+            expect(wait(all[0]).at(-1)).toBe('Waiting for Team bbb to choose a move.');
+        });
+
+        it('works the same when the one who is away is the host', async () => {
+            const all = three();
+            all[0].pressedAt = () => 0;
+            holdQueue(all[0].net);
+            void all[0].ask();
+            await deliver();
+            all[1].stairs();
+            await vi.advanceTimersByTimeAsync(VOTE + 121_000);
+            await deliver();
+            expect(all.map(p => p.left.length)).toEqual([1, 1, 1]);
+            expect(wait(all[1]).filter(line => /closes in/.test(line))).toHaveLength(3);
+        });
     });
 
     it('two moves learned on one level-up are one decision: the party does not leave between them', async () => {

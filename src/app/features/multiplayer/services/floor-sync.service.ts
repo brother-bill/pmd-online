@@ -78,6 +78,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    MoveWaitNote,
     PartyLeave,
     PeerItemFlight,
     ReplicatedHit,
@@ -1828,7 +1829,10 @@ export class FloorSyncService {
             }
             this.enqueue(this.replayOf(event, fromPeerId));
             // Read off the queue: applying it may be waiting on a prompt.
-            if (isExitWord(event.body)) this.onPartyExit?.();
+            if (isExitWord(event.body)) {
+                this.hearNote(event);
+                this.onPartyExit?.();
+            }
         };
         this.session.onFloorHistoryRequest = (request, fromPeerId) => {
             if (!this.host || !this.state || this._desync() || request.floor !== this.state.floor) return;
@@ -2111,6 +2115,7 @@ export class FloorSyncService {
         if (this.leaveGraceTimer) clearTimeout(this.leaveGraceTimer);
         this.leaveGraceTimer = null;
         this.onPartyExit = undefined;
+        this.onMoveWaitNote = undefined;
         this.shopTransactionSeq = 0;
         this.lastActions.clear();
         this.sweepStrikes.clear();
@@ -2534,6 +2539,18 @@ export class FloorSyncService {
     /** Scene callback: who is deciding, or the party's word on leaving, changed (`partyExit`). */
     onPartyExit?: () => void;
 
+    /** Scene callback: what a teammate the party waits for wants the others to read (`MoveWaitNote`). */
+    onMoveWaitNote?: (peerId: string, note: MoveWaitNote) => void;
+    /** Events whose note is written already: one is heard on arrival and seen again as it is applied. */
+    private readonly notesHeard = new WeakSet<FloorEvent>();
+
+    private hearNote(event: FloorEvent): void {
+        const { body } = event;
+        if (body.kind !== 'peerAtStairs' || body.note === undefined || this.notesHeard.has(event)) return;
+        this.notesHeard.add(event);
+        if (body.peerId !== this.session.selfId) this.onMoveWaitNote?.(body.peerId, body.note);
+    }
+
     /** Who has a move decision open, and whether the party is waiting to leave or has left. */
     partyExit(): { deciding: string[]; leave: PartyLeave | null } {
         if (!this.state) return { deciding: [], leave: null };
@@ -2562,6 +2579,13 @@ export class FloorSyncService {
     setMoveDecision(open: boolean): void {
         this.moveDecision = open;
         this.restateExit();
+    }
+
+    /** Tell the waiting party about our open decision. Ours alone to say: only we see our input. */
+    noteMoveWait(note: MoveWaitNote): void {
+        if (!this.state || this.dropsActions() || !this.partyLeavesTogether()) return;
+        const waiting = isAtStairs(this.withQueued(this.state), this.session.selfId);
+        this.sendExitWord({ kind: 'stairsWait', waiting, floor: this.state.floor, deciding: true, note });
     }
 
     /** Our copy of the stairs vote is over: ask the host whether the party may leave. */
@@ -2630,6 +2654,7 @@ export class FloorSyncService {
         if (events.length === 0) return;
         for (const event of events) this.journal.record(event);
         this.session.broadcastFloorEvents(events);
+        for (const event of events) this.hearNote(event);
         const behind = this.pendingWork.reduce((last, work, at) => (this.eventWork.has(work) ? at : last), -1);
         if (behind < 0) {
             for (const event of events) this.applyIncoming(event);
@@ -4365,6 +4390,7 @@ export class FloorSyncService {
         // never have heard a flag the old one took with it.
         if (event.body.kind === 'peerLeftFloor' && this.host) this.releaseLeave();
         if (event.body.kind === 'hostChanged' && !this.host) this.restateExit();
+        this.hearNote(event);
         if (event.body.kind === 'peerLeftFloor' || isExitWord(event.body)) this.onPartyExit?.();
 
         this.refreshRoundSignals();

@@ -8,7 +8,6 @@ import type {
     FloorEvent,
     FloorEventBody,
     FloorIntent,
-    PartyExit,
     GridPos,
     PeerItemFlight,
     PeerSelfEffect,
@@ -276,11 +275,17 @@ export class FloorHost {
      * §5.3). Both are stated, never toggled, so a repeat orders nothing. The
      * vote's end is only recorded here; `releaseLeave` lets the party go.
      */
-    private orderExitWord(state: FloorSimState, from: string, deciding?: boolean, leave?: PartyExit): FloorEvent[] {
+    private orderExitWord(
+        state: FloorSimState,
+        from: string,
+        { deciding, note, leave }: Extract<FloorIntent, { kind: 'stairsWait' }>,
+    ): FloorEvent[] {
         const events: FloorEvent[] = [];
         const about = { kind: 'peerAtStairs', peerId: from, waiting: isAtStairs(state, from) } as const;
-        if (deciding !== undefined && deciding !== isDeciding(state, from)) {
-            events.push(this.emit({ ...about, deciding }));
+        // A note is news each time, but only from somebody the party waits for.
+        const said = deciding && state.partyLeave?.go === false ? note : undefined;
+        if (deciding !== undefined && (deciding !== isDeciding(state, from) || said !== undefined)) {
+            events.push(this.emit({ ...about, deciding, ...(said !== undefined ? { note: said } : {}) }));
         }
         if (leave !== undefined && state.partyLeave?.from !== leave.from) {
             events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
@@ -939,7 +944,7 @@ export class FloorHost {
                 if (!state.peers[from]) return [];
                 if (intent.floor !== undefined && intent.floor !== state.floor) return [];
                 if (intent.deciding !== undefined || intent.leave !== undefined) {
-                    return this.orderExitWord(state, from, intent.deciding, intent.leave);
+                    return this.orderExitWord(state, from, intent);
                 }
                 const seen = stairsTransitionWatermark(state, from);
                 if (

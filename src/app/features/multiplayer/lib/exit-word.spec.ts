@@ -62,6 +62,21 @@ describe('the host orders who is deciding', () => {
         expect(state.partyLeave).toEqual({ secret: 0, from: 1, go: false });
     });
 
+    it('passes a note on from a player the party waits for, each time, and from nobody else', () => {
+        const host = new FloorHost(FLOOR);
+        let state = play(floor(), host.validate(floor(), PEER, word({ deciding: true })));
+        expect(host.validate(state, PEER, word({ deciding: true, note: 90 })), 'nobody is waiting yet').toEqual([]);
+        state = play(state, host.validate(state, HOST, word({ leave: { secret: 0, from: 0 } })));
+        for (const note of [90, 0, 0, -1]) {
+            const events = host.validate(state, PEER, word({ deciding: true, note }));
+            expect(events.map(e => e.body)).toEqual([{ kind: 'peerAtStairs', peerId: PEER, waiting: false, deciding: true, note }]);
+            state = play(state, events);
+        }
+        expect(state.deciding).toEqual([PEER]);
+        expect(state).not.toHaveProperty('note');
+        expect(host.validate(state, PEER, word({ deciding: false, note: 30 }))[0].body).not.toHaveProperty('note');
+    });
+
     it('a player taken off the floor is not waited for', () => {
         const host = new FloorHost(FLOOR);
         let state = play(floor(), host.validate(floor(), PEER, word({ deciding: true })));
@@ -112,6 +127,20 @@ describe('the wire', () => {
         expect(parseFloorSnapshot(wire({ ...state, deciding: 'bbb' }))).toBeNull();
         expect(parseFloorSnapshot(wire({ ...state, partyLeave: { secret: 42, from: 0, go: true } }))).toBeNull();
         expect(parseFloorSnapshot(wire(floor()))).not.toHaveProperty('partyLeave');
+    });
+
+    it('bounds a note, on a floor and at the gate', () => {
+        for (const note of [-1, 0, 90, 600]) {
+            expect(intent({ deciding: true, note })?.intent).toMatchObject({ note });
+            expect(event({ deciding: true, note })?.body).toMatchObject({ note });
+        }
+        for (const note of [-2, 601, 1.5, '30', null, NaN]) {
+            expect(intent({ deciding: true, note }), String(note)).toBeNull();
+            expect(event({ deciding: true, note }), String(note)).toBeNull();
+        }
+        const presence = { name: 'Team', species: 'Pikachu', badge: '', floor: 0, hp: 1, maxHp: 1, x: 0, y: 0 };
+        expect(parsePresence({ ...presence, mn: 3, ml: -1 })).toMatchObject({ mn: 3, ml: -1 });
+        for (const bad of [{ mn: -1 }, { mn: 70_000 }, { ml: 601 }, { ml: 'x' }]) expect(parsePresence({ ...presence, ...bad })).toBeNull();
     });
 
     it('reads the gate’s flag, 0 to 2', () => {

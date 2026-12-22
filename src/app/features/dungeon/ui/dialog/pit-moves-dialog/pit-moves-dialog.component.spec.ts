@@ -59,7 +59,7 @@ describe('PitMovesDialogComponent', () => {
     const reported = vi.fn();
     /** The picker closed (`PitGateWaitService.choosing`'s answer). */
     const pickerClosed = vi.fn();
-    const choosing = vi.fn(() => pickerClosed);
+    const choosing = vi.fn((_close: () => void) => pickerClosed);
 
     beforeEach(() => {
         party = [PIKACHU, BULBASAUR];
@@ -105,6 +105,15 @@ describe('PitMovesDialogComponent', () => {
         expect(pickerClosed).not.toHaveBeenCalled();
         close();
         expect(pickerClosed).toHaveBeenCalledOnce();
+    });
+
+    it('closes, saving nothing, when the party has waited too long for a player who is away', async () => {
+        await open();
+        choosing.mock.lastCall![0]();
+        tick();
+        expect(document.querySelector('app-pit-moves-dialog')).toBeNull();
+        expect(pickerClosed).toHaveBeenCalledOnce();
+        expect(readPitMovePick(PIKACHU.id)).toBeNull();
     });
 
     const tick = () => TestBed.inject(ApplicationRef).tick();

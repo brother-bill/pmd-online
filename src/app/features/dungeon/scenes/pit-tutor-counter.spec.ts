@@ -117,6 +117,8 @@ describe("the Pit relearner's counter in the scene", () => {
                 setMoveDecision,
                 askToLeave: vi.fn(),
             },
+            inputDevice: { idleMs: () => 0 },
+            moveWaitNotice: { show: vi.fn() },
             snapshotPartyVitals: () => [],
             performFloorAdvance,
             leavingQuestion: null,

@@ -96,6 +96,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
                 cleanupTurnSystem: vi.fn(),
                 beginFloorEntry: vi.fn(),
                 announceFloorEntry: vi.fn(),
+                pitGate: { takeClosed: () => [] },
                 resolveMpSpawn: (x: number, y: number) => ({ x, y }),
                 spawnLeader: (x: number, y: number) => void spawned.push({ x, y }),
                 followLeader: vi.fn(),

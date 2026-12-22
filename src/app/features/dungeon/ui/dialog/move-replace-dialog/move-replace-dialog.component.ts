@@ -9,6 +9,7 @@ import {
     type MoveRowPp,
 } from '../../../../../shared/components/move-row/move-row-label';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MOVE_REPLACE_DIALOG } from '../../../../../core/dialogs/move-replace.dialog';
@@ -44,10 +45,11 @@ interface ForgetRow extends MoveRowFacts {
     selector: 'app-move-replace-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, MoveRowComponent, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, MoveRowComponent, MoveWaitLineComponent, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'story.moves.replace.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'story.moves.replace.title' | translate: { move: data.newMove } }}</h2>
+            <app-move-wait-line />
             <p class="body">
                 {{ (data.home ? 'story.moves.replace.body-home' : 'story.moves.replace.body') | translate: { species: data.speciesName, move: data.newMove } }}
             </p>

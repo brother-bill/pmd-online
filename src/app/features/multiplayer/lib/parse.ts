@@ -112,6 +112,8 @@ import type {
 } from './protocol';
 import {
     DECOY_CARRIER_KINDS,
+    MAX_NOTE_SECONDS,
+    NOTE_AWAY,
     FLOOR_WEATHERS,
     MAX_SEAL_ATTESTATION_B64,
     MAX_WIRE_SEATS,
@@ -831,6 +833,8 @@ const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
 const detourCode = (value: unknown): number | null =>
     typeof value === 'number' && DETOUR_CODES.includes(value) ? value : null;
 
+const moveWaitNote = (value: unknown): number | null => int(value, NOTE_AWAY, MAX_NOTE_SECONDS);
+
 /** The party's word on leaving (doc 97 §5.3): a room we can build, and whether it goes. */
 function partyLeave(value: unknown): PartyLeave | null {
     const exit = partyExit(value);
@@ -996,6 +1000,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             );
             const deciding = optional(raw['deciding'], flag);
             const leave = optional(raw['leave'], partyExit);
+            const note = optional(raw['note'], moveWaitNote);
+            if (bad(note)) return null;
             if (waiting === null || bad(floor) || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'stairsWait',
@@ -1003,6 +1009,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 floor: floor ?? undefined,
                 transitionId: transitionId ?? undefined,
                 ...(deciding !== undefined ? { deciding } : {}),
+                ...(note !== undefined ? { note } : {}),
                 ...(leave !== undefined ? { leave } : {}),
             };
         }
@@ -1531,6 +1538,8 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             );
             const deciding = optional(raw['deciding'], flag);
             const leave = optional(raw['leave'], partyLeave);
+            const note = optional(raw['note'], moveWaitNote);
+            if (bad(note)) return null;
             if (!peerId || waiting === null || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'peerAtStairs',
@@ -1538,6 +1547,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 waiting,
                 transitionId: transitionId ?? undefined,
                 ...(deciding !== undefined ? { deciding } : {}),
+                ...(note !== undefined ? { note } : {}),
                 ...(leave !== undefined ? { leave } : {}),
             };
         }
@@ -3084,6 +3094,8 @@ const PRESENCE_OPTIONAL: {
     hsv: v => int(v, 1, 1),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
+    mn: v => int(v, 0, 0xffff),
+    ml: moveWaitNote,
     fs: v => int(v, 0, 2),
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).

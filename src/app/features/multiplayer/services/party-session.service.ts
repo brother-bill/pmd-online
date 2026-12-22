@@ -628,6 +628,13 @@ export interface PeerPresence {
      * (`FloorSyncService.partyLeavesTogether`). Party-only.
      */
     md?: number;
+    /**
+     * The picker's word to a party waiting at the gate (`MoveWaitNote` in
+     * `protocol.ts`), and its number: a new `mn` is a new note, whatever
+     * `ml` says. 0 and 0 before any. Party-only.
+     */
+    mn?: number;
+    ml?: number;
 
     /**
      * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
@@ -771,6 +778,9 @@ interface PresencePayload {
     hsv: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
+    /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
+    mn: number;
+    ml: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
@@ -1180,6 +1190,8 @@ export class PartySessionService {
         ssv: 1,
         hsv: 1,
         md: 0,
+        mn: 0,
+        ml: 0,
         fs: 0,
         wid: '',
         wld: '',
@@ -3688,6 +3700,8 @@ export class PartySessionService {
                 | 'fs'
                 | 'cs'
                 | 'md'
+                | 'mn'
+                | 'ml'
             >
         >,
     ): void {

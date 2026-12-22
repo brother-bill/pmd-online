@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
@@ -28,6 +29,7 @@ import { AutoScrollOverflowDirective } from '../../../../../shared/directives/au
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { MAX_MOVES } from '../../../../../shared/types/pokemon';
+import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import { PitGateWaitService } from '../../../../multiplayer/services/pit-gate-wait.service';
 import { clearPitMovePick, readPitMovePick, writePitMovePick } from '../../../lib/progression/pit-move-picks';
 import {
@@ -71,7 +73,8 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
  * show what the copy enters with, for their details only, with no Save.
  *
  * While it is open a teammate who sets out for the Pit waits for it (doc 97
- * §5.4, `PitGateWaitService`).
+ * §5.4, `PitGateWaitService`), and it closes by itself, saving nothing, on a
+ * player who is away.
  *
  * Nothing is asked at the door: the run reads the pick off this device when
  * it starts (`pitCopyOf`), a follower's too.
@@ -96,10 +99,12 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
         AutoScrollOverflowDirective,
         MoveRowComponent,
         MoveDetailsComponent,
+        MoveWaitLineComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t('set_out.pit_moves.title')" scroll="none" fillBody="rest">
             <h2 class="title" pmdDialogHeader>{{ t('set_out.pit_moves.title') }}</h2>
+            <app-move-wait-line pmdDialogHeader />
             <p class="lede" pmdDialogHeader>{{ t('set_out.pit_moves.lede', { level, max }) }}</p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -364,7 +369,8 @@ export class PitMovesDialogComponent {
     private readonly language = inject(PAGE_LANGUAGE);
 
     constructor() {
-        inject(DestroyRef).onDestroy(inject(PitGateWaitService).choosing());
+        const dialogRef = inject<DialogRef<void>>(DialogRef);
+        inject(DestroyRef).onDestroy(inject(PitGateWaitService).choosing(() => dialogRef.close()));
     }
 
     private static seq = 0;

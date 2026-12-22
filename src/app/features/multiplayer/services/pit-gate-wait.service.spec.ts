@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { MoveWaitNoticeService } from './move-wait-notice.service';
 import { PartySessionService } from './party-session.service';
 import { PitGateWaitService } from './pit-gate-wait.service';
 
@@ -7,24 +9,27 @@ import { PitGateWaitService } from './pit-gate-wait.service';
  * Nobody sets out for the Pit while a teammate has the move picker open
  * (doc 97 §5.4): the flag on presence, both ways, and the town chat's lines.
  */
-interface Peer { peerId: string; name: string; md?: number }
+interface Peer { peerId: string; name: string; md?: number; mn?: number; ml?: number }
 
 function setup(...first: Peer[]) {
     const peers = signal<Peer[]>(first);
     const active = signal(true);
-    const updateLocalStatus = vi.fn<(patch: { md: number }) => void>();
+    const idle = { ms: () => 0 };
+    const updateLocalStatus = vi.fn<(patch: { md?: number; mn?: number; ml?: number }) => void>();
     TestBed.configureTestingModule({
-        providers: [{
-            provide: PartySessionService,
-            useValue: { selfId: 'me', peers, isActive: active, updateLocalStatus },
-        }],
+        providers: [
+            { provide: PartySessionService, useValue: { selfId: 'me', peers, isActive: active, updateLocalStatus } },
+            { provide: InputDeviceService, useValue: { idleMs: () => idle.ms() } },
+        ],
     });
     const gate = TestBed.inject(PitGateWaitService);
     TestBed.tick();
     return {
         gate,
         active,
-        md: () => updateLocalStatus.mock.lastCall?.[0].md,
+        idle,
+        sent: () => updateLocalStatus.mock.calls.map(([patch]) => patch),
+        md: () => updateLocalStatus.mock.calls.map(([patch]) => patch.md).filter(md => md !== undefined).at(-1),
         see: (...now: Peer[]) => { peers.set(now); TestBed.tick(); },
         said: () => gate.lines().map(({ key, params }) => ({ key: key.replace('dungeon.log.party.', ''), ...(params ? { params } : {}) })),
     };
@@ -70,7 +75,7 @@ describe('the wait at the Pit’s gate', () => {
 
     it('the one choosing hears it, and so does everybody else in the party', () => {
         const h = setup(ana(0), ben(1));
-        const close = h.gate.choosing();
+        const close = h.gate.choosing(() => undefined);
         expect(h.md()).toBe(1);
         expect(h.said(), 'nobody has set out').toEqual([]);
         h.see(ana(2), ben(1));
@@ -85,6 +90,58 @@ describe('the wait at the Pit’s gate', () => {
         h.see(ana(0), ben(0));
         h.see(ana(2), ben(1));
         expect(h.said()).toHaveLength(3);
+    });
+
+    describe('the one choosing is away', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('is told every 30 seconds, tells the party, and the picker closes by itself at two minutes', () => {
+            const h = setup(ana(0));
+            h.idle.ms = () => Infinity;
+            const picker: { close?: () => void } = {};
+            const close = vi.fn(() => picker.close?.());
+            picker.close = h.gate.choosing(close);
+            vi.advanceTimersByTime(10 * 60_000);
+            expect(close, 'nobody is waiting').not.toHaveBeenCalled();
+
+            h.see(ana(2));
+            vi.advanceTimersByTime(119_000);
+            expect(close).not.toHaveBeenCalled();
+            expect(h.said()).toEqual([
+                { key: 'move-wait-self' },
+                ...[90, 60, 30].map(seconds => ({ key: 'move-wait-left-self', params: { seconds } })),
+            ]);
+            expect(TestBed.inject(MoveWaitNoticeService).line()?.params).toEqual({ seconds: 30 });
+            vi.advanceTimersByTime(1_000);
+            expect(close).toHaveBeenCalledOnce();
+            expect(h.md()).toBe(0);
+            expect(h.sent().filter(patch => patch.mn !== undefined)).toEqual([
+                { mn: 1, ml: 90 }, { mn: 2, ml: 60 }, { mn: 3, ml: 30 }, { mn: 4, ml: -1 },
+            ]);
+            expect(h.said().at(-1)).toEqual({ key: 'move-wait-closed-self' });
+            expect(TestBed.inject(MoveWaitNoticeService).line()).toBeNull();
+            // Their run begins at once, and the town's chat is gone with it.
+            expect(h.gate.takeClosed().map(line => line.key)).toEqual(['dungeon.log.party.move-wait-closed-self']);
+            expect(h.gate.takeClosed()).toEqual([]);
+        });
+
+        it('the others read each note once, and who was away as the party sets out', async () => {
+            const h = setup(ana(1));
+            const wait = h.gate.whenReady();
+            h.see({ ...ana(1), mn: 1, ml: 90 });
+            h.see({ ...ana(1), mn: 1, ml: 90 });
+            h.see({ ...ana(1), mn: 2, ml: 0 });
+            h.see({ ...ana(0), mn: 3, ml: -1 });
+            expect(h.said()).toEqual([
+                { key: 'move-wait', params: { name: 'Ana' } },
+                { key: 'move-wait-left', params: { name: 'Ana', seconds: 90 } },
+                { key: 'move-wait', params: { name: 'Ana' } },
+                { key: 'move-wait-closed', params: { name: 'Ana' } },
+            ]);
+            expect(await wait).toBe(true);
+            expect(h.gate.takeClosed()).toHaveLength(1);
+        });
     });
 
     it('whoever set out can change their mind', async () => {

@@ -385,6 +385,8 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/material-haul/material-haul';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { MoveWaitNoticeService } from '../../multiplayer/services/move-wait-notice.service';
+import { PitGateWaitService } from '../../multiplayer/services/pit-gate-wait.service';
 import { PartyVoteService } from '../../multiplayer/services/party-vote.service';
 import { PartySceneWaitService } from '../../multiplayer/services/party-scene-wait.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -875,6 +877,8 @@ export class DungeonScene extends BaseScene {
     private readonly chat = inject(ChatService);
     private readonly heldInput = inject(HeldInputService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly moveWaitNotice = inject(MoveWaitNoticeService);
+    private readonly pitGate = inject(PitGateWaitService);
     private readonly inputBindings = inject(InputBindingsService);
     private readonly talkAnnouncer = inject(LiveAnnouncer);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
@@ -2190,6 +2194,9 @@ export class DungeonScene extends BaseScene {
         stillThisVisit();
 
         this.announceFloorEntry();
+        // A choice the gate closed for somebody who was away: they, and the
+        // party that left at once, read it here, the town's chat being gone.
+        for (const line of this.run.isPit?.() ? this.pitGate.takeClosed() : []) this.dungeonTurnStore.addMessage(line);
 
         this.setupEventHandlers();
 
@@ -3690,6 +3697,7 @@ export class DungeonScene extends BaseScene {
         // actually standing on, not the one the seed alone would build.
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
         this.floorSync.onPartyExit = () => this.moveWait().review();
+        this.floorSync.onMoveWaitNote = (peerId, note) => this.moveWait().hear(peerId, note);
         this.pitWait?.floorStarted();
         // The party's story scene, as the floor host orders it (scene-sync.ts).
         this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
@@ -6197,6 +6205,8 @@ export class DungeonScene extends BaseScene {
             selfId: () => this.session.selfId,
             nameOf: peerId => this.session.peers().find(peer => peer.peerId === peerId)?.name ?? A_TEAMMATE,
             say: line => this.dungeonTurnStore.addMessage(line),
+            showChooser: line => this.moveWaitNotice.show(line),
+            idleMs: () => this.inputDevice.idleMs(),
             // Not inside the floor event that said so: leaving tears its queue down.
             leave: secret => queueMicrotask(() => {
                 this.detourPending = detourFromWireCode(secret);

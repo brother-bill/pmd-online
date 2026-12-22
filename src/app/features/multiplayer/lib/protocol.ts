@@ -645,6 +645,17 @@ export interface PartyLeave extends PartyExit {
     go: boolean;
 }
 
+/**
+ * What a choosing player's client tells a waiting party (doc 97 §5.2): the
+ * seconds left before the choice closes by itself, `NOTE_WAITING` while they
+ * are there and no time is running, or `NOTE_AWAY` as it closes.
+ */
+export type MoveWaitNote = number;
+export const NOTE_WAITING = 0;
+export const NOTE_AWAY = -1;
+/** The longest time left a note may claim. A bound for the parser, not a rule. */
+export const MAX_NOTE_SECONDS = 600;
+
 /** One way out of a place: both halves are 0 or a `DETOUR_WIRE_CODE`. */
 export interface PartyExit {
     /** The stairs taken: 0 the exit, else the detour they lead to. */
@@ -897,6 +908,8 @@ export type FloorIntent =
            * same message as a real stairs report, or as `leave`.
            */
           deciding?: boolean;
+          /** With `deciding: true`, while the party waits for it. */
+          note?: MoveWaitNote;
           /**
            * "My stairs vote is over: may the party leave?" (doc 97 §5.3),
            * with the stairs it was for. Carried like `deciding`.
@@ -1426,6 +1439,8 @@ export type FloorEventBody =
            * either field applies it as no change and sees no gap.
            */
           deciding?: boolean;
+          /** What the others read about it (never kept in the floor's state). */
+          note?: MoveWaitNote;
           /** The party's word on leaving this floor (`PartyLeave`). */
           leave?: PartyLeave;
       }
