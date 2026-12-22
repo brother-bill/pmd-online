@@ -20962,6 +20962,14 @@
             "offlineBody": "El servidor no respondió, así que no se pudo comprobar tu partida en la nube. Inténtalo de nuevo o juega sin conexión: una partida nueva empezada ahora se queda en este dispositivo y nunca sustituye a tu partida en la nube.",
             "playOffline": "Jugar sin conexión",
             "tryAgain": "Reintentar"
+        },
+        "play": {
+            "loading": "Abriendo el juego…",
+            "failedTitle": "El juego no se abrió",
+            "failedBody": "No se pudo cargar algo que necesita. Tu partida está a salvo. Comprueba tu conexión e inténtalo de nuevo.",
+            "close": "Cerrar",
+            "settingsFailedTitle": "Los ajustes no se abrieron",
+            "settingsFailedBody": "No se pudo cargar algo que necesitan. Comprueba tu conexión e inténtalo de nuevo."
         }
     },
     "population": {

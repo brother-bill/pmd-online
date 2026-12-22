@@ -34,6 +34,42 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { isPmdDexLoaded, loadPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import { openIssueReport } from '../../../core/dialogs/issue-report.dialog';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { isCodeDownloadFailure } from '../../../shared/lib/util/code-download-failure';
+import { MenuWait } from './menu-wait';
+
+/** What Play is on when it runs past `BALANCE.mainMenuPlay.limitMs`: named in the report. */
+type PlayStep = 'dex' | 'recovery' | 'save-read' | 'scene';
+
+/** Is the save, account and session the reads came from still the one here? */
+type SaveWatch = () => boolean;
+
+/** How one pass of Play ended. A pass only reads: `changeScene` acts on this. */
+type PlayOutcome =
+    /** The menu is gone, or a question about the save took over. */
+    | { readonly kind: 'stop' }
+    /** Go to this scene, while `owned` still holds. */
+    | { readonly kind: 'enter'; readonly scene: string; readonly owned: () => boolean }
+    /** No answer about the cloud save, and a new save here: ask. `late` is the wait, if it still runs. */
+    | { readonly kind: 'offline'; readonly late: Promise<PlaySaveState> | null }
+    /** The tutorial skip could not be settled: say so. */
+    | { readonly kind: 'unrecovered'; readonly unchanged: SaveWatch }
+    /** The save, account or session moved under the reads. */
+    | { readonly kind: 'moved' }
+    /** Something did not load, or threw. Reported already. `download`: a code file (`isCodeDownloadFailure`). */
+    | { readonly kind: 'failed'; readonly download: boolean }
+    /** The player picked Try again. */
+    | { readonly kind: 'again' }
+    /** …after a code file failed to download, which only a reload fetches again. */
+    | { readonly kind: 'reload' };
+
+const STOP: PlayOutcome = { kind: 'stop' };
+const MOVED: PlayOutcome = { kind: 'moved' };
+const FAILED: PlayOutcome = { kind: 'failed', download: false };
+const DOWNLOAD_FAILED: PlayOutcome = { kind: 'failed', download: true };
+const AGAIN: PlayOutcome = { kind: 'again' };
+const RELOAD: PlayOutcome = { kind: 'reload' };
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -57,8 +93,12 @@ export class MainMenuScene extends BaseScene {
     private readonly recoveryInjector = inject(Injector);
     /** The cloud save Play waits for on a signed-in device (`readyForPlay`). */
     private readonly cloudSave = inject(SyncService);
+    /** Try again's way past a code file that failed to download. Only ever on that press. */
+    private readonly reloadPage = inject(PAGE_RELOAD);
     private releaseRecoveryFailure?: () => void;
     private playAttempt?: object;
+    /** Settings is waiting for the dex: gives that press up. */
+    private dropSettingsWait?: () => void;
 
     constructor() {
         super(Scenes.MainMenu);
@@ -87,7 +127,7 @@ export class MainMenuScene extends BaseScene {
                 description: this.trans.instant('title.menu.play_hint'),
                 action: () => {
                     this.playSfx('menuClick');
-                    this.changeScene();
+                    this.changeScene().catch(this.crashReports.reportRejection('main-menu/play'));
                 },
             },
             {
@@ -105,8 +145,7 @@ export class MainMenuScene extends BaseScene {
                 description: this.trans.instant('title.menu.settings_hint'),
                 action: () => {
                     this.playSfx('menuClick');
-                    // The account tab's player card shows the leader's portrait.
-                    this.afterDex('main-menu/settings', () => this.dialogService.open(SettingsDialogComponent));
+                    this.openSettings().catch(this.crashReports.reportRejection('main-menu/settings'));
                 },
             },
         ];
@@ -173,23 +212,74 @@ export class MainMenuScene extends BaseScene {
     /**
      * Run `action` once the Pokémon dex is in: at once when it is, which is
      * the usual case (PMD-04: a chunk off the boot path that the preloader
-     * started fetching while the title was up, `warmPmdDex`). Every row that
-     * leaves the front door for code that reads the dex goes through here.
-     * A late one is skipped when the menu has gone meanwhile; a failed fetch
-     * is reported, and the next press fetches again.
+     * started fetching while the title was up, `warmPmdDex`). For what the
+     * player did not press: it waits and fails without a word. A late one is
+     * skipped when the menu has gone meanwhile; a failed fetch is reported.
      */
     private afterDex(where: string, action: () => void): void {
-        if (isPmdDexLoaded()) {
+        if (this.dexLoaded()) {
             action();
             return;
         }
         const visit = this.debugLifecycleVisit;
-        loadPmdDex().then(
+        this.loadDex().then(
             () => {
                 if (this.debugLifecycleVisit === visit && this.scene.isActive()) action();
             },
             (error: unknown) => this.crashReports.reportRejection(where)(error),
         );
+    }
+
+    /** The dex, behind methods so a spec can hold or fail its fetch (Node has it at once). */
+    private dexLoaded(): boolean { return isPmdDexLoaded(); }
+    private loadDex(): Promise<void> { return loadPmdDex(); }
+
+    /**
+     * The Settings row, which needs the dex too: the account tab's player
+     * card shows the leader's portrait. The press is answered while the dex
+     * is on its way (the waiting line) and when it does not come (Try again,
+     * which reloads the page when the dex's file failed to download, as Play's).
+     *
+     * One row waits at a time, since there is one line: pressed while Play
+     * is waiting it starts nothing, and Play pressed meanwhile replaces it.
+     */
+    private async openSettings(): Promise<void> {
+        if (this.dexLoaded()) {
+            this.dialogService.open(SettingsDialogComponent);
+            return;
+        }
+        if (this.playAttempt || this.dropSettingsWait) return;
+        const visit = this.debugLifecycleVisit, events = this.events, wait = this.menuWait();
+        const end = () => {
+            events.off('shutdown', end); events.off('destroy', end);
+            if (this.dropSettingsWait === end) this.dropSettingsWait = undefined;
+            wait.end();
+        };
+        this.dropSettingsWait = end;
+        events.once('shutdown', end); events.once('destroy', end);
+        const live = () => this.dropSettingsWait === end && this.debugLifecycleVisit === visit && this.scene.isActive();
+        try {
+            while (live()) {
+                wait.begin();
+                let loaded = true, download = false;
+                try { await this.loadDex(); } catch (error) {
+                    this.crashReports.reportRejection('main-menu/settings')(error);
+                    loaded = false;
+                    download = isCodeDownloadFailure(error);
+                }
+                if (!live()) return;
+                wait.end();
+                if (loaded) {
+                    this.dialogService.open(SettingsDialogComponent);
+                    return;
+                }
+                if (!(await this.askOnMenu(this.tryAgainQuestion('title.play.settingsFailedTitle', 'title.play.settingsFailedBody')))) return;
+                if (download && live()) {
+                    this.reloadPage();
+                    return;
+                }
+            }
+        } finally { end(); }
     }
 
     // shutdown is not guaranteed. onDestroy isnt either
@@ -204,158 +294,292 @@ export class MainMenuScene extends BaseScene {
         this.uiSfx.play(key, { volume: UI_SFX_VOLUME.menuNav }, this);
     }
 
+    /** The waiting line for one press of a row (`MenuWait`). */
+    private menuWait(): MenuWait {
+        return new MenuWait(
+            text => this.menuController.setBusy(text),
+            () => String(this.trans.instant('title.play.loading')),
+            BALANCE.mainMenuPlay.waitLineDelayMs,
+        );
+    }
+
+    /**
+     * Play. Every press is answered (report #7220, "i put the button and
+     * nothing happen"): the game opens, or a line says it is on its way, or
+     * a question says it did not open. Only leaving the menu ends it quietly.
+     *
+     * `playPass` reads the save and says where to go; this acts on it.
+     *
+     * - The save, account or session moved under the reads (a cloud restore
+     *   landing late): nothing is routed from them. Play starts again from
+     *   the top, cloud-save wait included, `restarts` times at most.
+     * - A fetch or a read failed, the handoff was refused, or the restarts
+     *   ran out: Try again (the same Play, from the top) or Close. After a
+     *   code file that failed to download, Try again reloads the page
+     *   instead: the browser would not ask for the file again. Nothing
+     *   reloads without that press.
+     * - Slow (`boundedPass`): the same question, with the work going on.
+     */
     private async changeScene(): Promise<void> {
         if (this.playAttempt) return;
         this.releaseRecoveryFailure?.();
-        const visit = this.debugLifecycleVisit;
-        const attempt = {};
+        this.dropSettingsWait?.();
+        const attempt = {}, visit = this.debugLifecycleVisit, events = this.events, wait = this.menuWait();
         this.playAttempt = attempt;
-        const events = this.events;
-        let retired = false;
-        const retire = () => { retired = true; if (this.playAttempt === attempt) this.playAttempt = undefined; };
-        events.once('shutdown', retire); events.once('destroy', retire);
-        const onMenu = () => !retired && this.debugLifecycleVisit === visit && this.scene.isActive();
-        const live = () => onMenu() && this.playAttempt === attempt;
-        let again = false;
+        let leave!: (outcome: PlayOutcome) => void;
+        const left = new Promise<PlayOutcome>(resolve => { leave = resolve; });
+        const end = () => {
+            events.off('shutdown', end); events.off('destroy', end);
+            if (this.playAttempt === attempt) this.playAttempt = undefined;
+            wait.end();
+            leave(STOP);
+        };
+        events.once('shutdown', end); events.once('destroy', end);
+        const live = () => this.playAttempt === attempt && this.debugLifecycleVisit === visit && this.scene.isActive();
+        try {
+            let from: 'top' | 'save' = 'top', restarts = 0, pass = 0;
+            while (live()) {
+                wait.begin();
+                const mine = ++pass;
+                let outcome = await this.boundedPass(from, () => live() && mine === pass, wait, left);
+                from = 'top';
+                if (outcome.kind === 'enter') outcome = this.enter(outcome.scene, outcome.owned);
+                if (outcome.kind === 'moved') {
+                    if (++restarts <= BALANCE.mainMenuPlay.restarts) continue;
+                    outcome = FAILED;
+                }
+                wait.end();
+                if (!live()) return;
+                if (outcome.kind === 'offline') {
+                    const answer = await this.askPlayOffline(outcome.late);
+                    if (answer === 'stop') return;
+                    if (answer === 'route') from = 'save';
+                    else restarts = 0;
+                    continue;
+                }
+                if (outcome.kind === 'failed') {
+                    if (!(await this.askOnMenu(this.playFailedQuestion())) || !live()) return;
+                    outcome = outcome.download ? RELOAD : AGAIN;
+                }
+                if (outcome.kind === 'reload') this.reloadPage();
+                if (outcome.kind === 'unrecovered') this.showRecoveryFailed(outcome.unchanged);
+                if (outcome.kind !== 'again') return;
+                restarts = 0;
+            }
+        } finally { end(); }
+    }
+
+    /**
+     * One pass, under the time limit. The clock starts at the first step
+     * after the cloud-save wait (which has its own, `SAVE_SYNC.playWaitMs`)
+     * and no pass holds a question, so a player reading one is not on it.
+     *
+     * Past the limit the player is asked, and the pass goes on behind the
+     * question: if it gets somewhere first, the question is taken down and
+     * Play goes on from there. One that then fails leaves the question up.
+     */
+    private async boundedPass(
+        from: 'top' | 'save',
+        live: () => boolean,
+        wait: MenuWait,
+        left: Promise<PlayOutcome>,
+    ): Promise<PlayOutcome> {
+        const { limitMs } = BALANCE.mainMenuPlay;
+        let at: PlayStep | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+        let expire!: (slow: 'slow') => void;
+        const slow = new Promise<'slow'>(resolve => { expire = resolve; });
+        const work = this.playPass(from, live, wait, step => {
+            at = step;
+            timer ??= setTimeout(() => expire('slow'), limitMs);
+        });
+        const first = await Promise.race([work, slow, left]);
+        clearTimeout(timer);
+        if (first !== 'slow') return first;
+        this.crashReports.captureDegradation('main-menu/play-slow', `Play still waiting after ${limitMs / 1000} s: ${at}`, { 'play.step': String(at) });
+        wait.end();
+        let again = AGAIN;
+        const late = work.then(outcome => {
+            if (outcome.kind !== 'failed') return outcome;
+            if (outcome.download) again = RELOAD;
+            return null;
+        });
+        const pick = await this.askOnMenu(this.playFailedQuestion(), late);
+        if (typeof pick !== 'boolean') return pick;
+        return pick ? again : STOP;
+    }
+
+    /**
+     * Read where Play goes. It opens nothing and routes nothing itself, so a
+     * pass the player gave up on ends unseen at its next step. Never rejects.
+     */
+    private async playPass(
+        from: 'top' | 'save',
+        live: () => boolean,
+        wait: MenuWait,
+        onStep: (step: PlayStep) => void,
+    ): Promise<PlayOutcome> {
+        let unchanged: SaveWatch = () => true;
+        const owned = () => live() && unchanged();
+        /** What a pass that no longer owns the save, or that broke, ends as. */
+        const cut = () => (live() ? MOVED : STOP);
+        const fail = (where: string, error: unknown) => {
+            this.crashReports.reportRejection(where)(error);
+            if (!owned()) return cut();
+            return isCodeDownloadFailure(error) ? DOWNLOAD_FAILED : FAILED;
+        };
         try {
             // A signed-in device routes from its account's save, never from
             // the empty one a second device starts with (Discord #feedback,
             // 2026-12-04: the quiz instead of the player's save).
-            const save = await this.waitForCloudSave(live);
-            if (save === 'retry') again = true;
-            if (save !== 'route' || !live()) return;
+            if (from === 'top') {
+                const { state, late } = await this.waitForCloudSave(wait);
+                if (!live() || state === 'asking') return STOP;
+                if (state === 'unanswered') {
+                    onStep('save-read');
+                    if (await this.isNewSave()) return live() ? { kind: 'offline', late } : STOP;
+                    if (!live()) return STOP;
+                }
+            }
             // Read after the wait: the restore it waited on is a new save,
             // and it is the one this Play routes from.
-            const generation = this.recoveryDb.saveGeneration, account = this.recoveryAuth.accountVersion;
-            const signedIn = this.recoveryAuth.isSignedIn();
-            const owned = () => live() &&
-                generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
-                signedIn === this.recoveryAuth.isSignedIn();
+            unchanged = this.watchSave();
             // Every scene Play leads to reads the Pokémon dex (PMD-04: a chunk
             // the preloader started fetching while the title was up).
-            if (!isPmdDexLoaded()) {
-                try { await loadPmdDex(); } catch (error) {
-                    this.crashReports.reportRejection('main-menu/play-dex')(error);
-                    return;
-                }
-                if (!owned()) return;
+            if (!this.dexLoaded()) {
+                onStep('dex');
+                try { await this.loadDex(); } catch (error) { return fail('main-menu/play-dex', error); }
+                if (!owned()) return cut();
             }
+            onStep('recovery');
             let recovered = false;
             try { recovered = await this.skipRecovery.recoverPending(); } catch { /* Retry through Play. */ }
-            if (!owned()) return;
-            if (!recovered) {
-                const notice = this.dialogService.open(StoryTextDialogComponent, {
-                    data: { lines: [String(this.trans.instant('story.tutorial.skip.recoveryFailed'))] },
-                    restoreFocus: false,
-                });
-                const lifetime: { watcher?: EffectRef } = {};
-                const close = () => { lifetime.watcher?.destroy(); notice.close(); };
-                this.releaseRecoveryFailure = close;
-                events.once('shutdown', close); events.once('destroy', close);
-                // The error outlives the Play attempt, but never its menu/account/save.
-                lifetime.watcher = effect(() => {
-                    if (retired || this.debugLifecycleVisit !== visit || !this.scene.isActive() ||
-                        generation !== this.recoveryDb.saveGeneration || account !== this.recoveryAuth.accountVersion ||
-                        signedIn !== this.recoveryAuth.isSignedIn()) close();
-                }, { injector: this.recoveryInjector, manualCleanup: true });
-                notice.closed.subscribe(() => {
-                    lifetime.watcher?.destroy();
-                    events.off('shutdown', close); events.off('destroy', close);
-                    if (this.releaseRecoveryFailure === close) this.releaseRecoveryFailure = undefined;
-                });
-                return;
-            }
+            if (!owned()) return cut();
+            if (!recovered) return { kind: 'unrecovered', unchanged };
+            onStep('save-read');
             // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
             let quizDone = await this.saveService.isQuizCompleted();
-            if (!owned()) return;
+            if (!owned()) return cut();
             // …but not while the quiz still owes the starter or the Partner:
             // a reload on the reveal or the partner pick, or a save already
             // left in the square without a Partner by one, goes back to the
             // quiz scene, which resumes there (`onboarding-owed.ts`).
             if (quizDone && (await this.saveService.onboardingOwed()) !== null) quizDone = false;
-            if (!owned()) return;
+            if (!owned()) return cut();
             const owesIntro = quizDone ? (await beachOwed(this.storyState, this.saveService)) !== null : false;
-            if (!owned()) return;
+            if (!owned()) return cut();
             const atHome = !owesIntro && quizDone ? await this.homeArrival.coldStartAtHome() : false;
-            if (!owned()) return;
+            if (!owned()) return cut();
             // Every scene Play leads to is in the world chunk, which the
             // preloader started fetching while the title was up
             // (`warmWorldScenes`): normally in by now. A failed fetch is
-            // reported like the dex's, and the next press fetches again.
-            let nextSceneKey: string;
+            // reported like the dex's, and Try again reloads the page for it.
+            onStep('scene');
+            let scene: string;
             try {
                 if (!quizDone) {
-                    nextSceneKey = await this.ensureScene(Scenes.PersonalityQuiz);
+                    scene = await this.ensureScene(Scenes.PersonalityQuiz);
                 } else if (owesIntro) {
                     // Quiz done, the beach not: a first run that closed the tab on
                     // the beach (the cold open or the plea), or a save from the old
                     // order that met the plea in the square, goes back to the beach,
                     // not past it.
-                    nextSceneKey = await this.ensureScene(Scenes.BeachIntro);
+                    scene = await this.ensureScene(Scenes.BeachIntro);
                 } else if (atHome) {
-                    nextSceneKey = await this.ensureCampScene();
+                    scene = await this.ensureCampScene();
                 } else {
-                    nextSceneKey = await this.ensureScene(Scenes.HubWorld);
+                    scene = await this.ensureScene(Scenes.HubWorld);
                 }
-            } catch (error) {
-                this.crashReports.reportRejection('main-menu/play-scene')(error);
-                return;
-            }
-
-            if (!owned()) return;
-            this.transitionToKey(nextSceneKey, nextSceneKey === Scenes.HubWorld ? { from: 'plaza' } : {});
-        } finally {
-            events.off('shutdown', retire); events.off('destroy', retire);
-            if (this.playAttempt === attempt) this.playAttempt = undefined;
-            // Try again: the same Play, from the top, on the same menu.
-            if (again && onMenu()) await this.changeScene();
+            } catch (error) { return fail('main-menu/play-scene', error); }
+            return { kind: 'enter', scene, owned };
+        } catch (error) {
+            return fail('main-menu/play', error);
         }
+    }
+
+    /** Hand the menu over to `scene`: `stop` once the handoff is made. */
+    private enter(scene: string, owned: () => boolean): PlayOutcome {
+        if (!owned()) return MOVED;
+        // Something else is already taking the player off the menu.
+        if (this.handingOff) return STOP;
+        try {
+            const started = this.transitionToKey(scene, scene === Scenes.HubWorld ? { from: 'plaza' } : {});
+            // Refused, and reported there: the player is still on the menu.
+            return started === false ? FAILED : STOP;
+        } catch (error) {
+            this.crashReports.reportRejection('main-menu/play')(error);
+            return FAILED;
+        }
+    }
+
+    /** Whether the save, the account and the session are still the ones of this moment. */
+    private watchSave(): SaveWatch {
+        const generation = this.recoveryDb.saveGeneration, account = this.recoveryAuth.accountVersion;
+        const signedIn = this.recoveryAuth.isSignedIn();
+        return () => generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
+            signedIn === this.recoveryAuth.isSignedIn();
+    }
+
+    /** The tutorial skip could not be settled. The next Play closes this and tries again. */
+    private showRecoveryFailed(unchanged: SaveWatch): void {
+        const visit = this.debugLifecycleVisit, events = this.events;
+        const notice = this.dialogService.open(StoryTextDialogComponent, {
+            data: { lines: [String(this.trans.instant('story.tutorial.skip.recoveryFailed'))] },
+            restoreFocus: false,
+        });
+        const lifetime: { watcher?: EffectRef } = {};
+        const close = () => { lifetime.watcher?.destroy(); notice.close(); };
+        this.releaseRecoveryFailure = close;
+        events.once('shutdown', close); events.once('destroy', close);
+        // The error outlives the Play attempt, but never its menu/account/save.
+        lifetime.watcher = effect(() => {
+            if (this.debugLifecycleVisit !== visit || !this.scene.isActive() || !unchanged()) close();
+        }, { injector: this.recoveryInjector, manualCleanup: true });
+        notice.closed.subscribe(() => {
+            lifetime.watcher?.destroy();
+            events.off('shutdown', close); events.off('destroy', close);
+            if (this.releaseRecoveryFailure === close) this.releaseRecoveryFailure = undefined;
+        });
     }
 
     /**
      * Play's wait for the cloud save, before anything reads the local one.
      *
-     * - A guest, or a session whose reconcile has had the server's answer
-     *   (a restore included): `route`, from the save as it now reads.
-     * - A question about the save went up (restore or keep, another
-     *   account's save): `stop`. The prompt is on screen; Play is pressed
-     *   again after the answer.
-     * - No answer from the server, or none within `SAVE_SYNC.playWaitMs`: a
-     *   device with a game of its own plays it (`route`), as before; nothing
-     *   pushes it until a reconcile answers. A device with a new save is
-     *   asked (`askPlayOffline`), because routing it starts the quiz.
+     * - `guest`, or `ready` (the session's reconcile has had the server's
+     *   answer, a restore included): Play routes from the save as it now
+     *   reads.
+     * - `asking`: a question about the save went up (restore or keep, another
+     *   account's save). The prompt is on screen; Play is pressed again after
+     *   the answer.
+     * - `unanswered`: no answer from the server, or none within
+     *   `SAVE_SYNC.playWaitMs` (then `late` is the wait, which goes on). A
+     *   device with a game of its own plays it, as before; nothing pushes it
+     *   until a reconcile answers. A device with a new save is asked
+     *   (`askPlayOffline`), because routing it starts the quiz.
      *
      * "Loading your save…" shows, with a spinner, only while there is
      * something to wait for (`playMayWait`), so a guest's Play does not
      * flash it.
      */
-    private async waitForCloudSave(live: () => boolean): Promise<'route' | 'stop' | 'retry'> {
+    private async waitForCloudSave(wait: MenuWait): Promise<{ state: PlaySaveState; late: Promise<PlaySaveState> | null }> {
         const gate = this.cloudSave.readyForPlay().catch((): PlaySaveState => 'unanswered');
-        const busy = this.cloudSave.playMayWait();
-        if (busy) this.menuController.setBusy(String(this.trans.instant('title.save.loading')));
+        if (this.cloudSave.playMayWait()) wait.say(String(this.trans.instant('title.save.loading')));
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timedOut = new Promise<'timeout'>(resolve => {
             timer = setTimeout(() => resolve('timeout'), SAVE_SYNC.playWaitMs);
         });
-        let state: PlaySaveState | 'timeout';
+        const state = await Promise.race([gate, timedOut]);
+        clearTimeout(timer);
+        wait.say(null);
+        return state === 'timeout' ? { state: 'unanswered', late: gate } : { state, late: null };
+    }
+
+    /** A save with no game in it, or one that cannot be read. */
+    private async isNewSave(): Promise<boolean> {
         try {
-            state = await Promise.race([gate, timedOut]);
-        } finally {
-            clearTimeout(timer);
-            if (busy) this.menuController.setBusy(null);
-        }
-        if (!live()) return 'stop';
-        if (state === 'guest' || state === 'ready') return 'route';
-        if (state === 'asking') return 'stop';
-        let fresh: boolean;
-        try {
-            fresh = await this.saveService.isFreshInstall();
+            return await this.saveService.isFreshInstall();
         } catch {
-            fresh = true;
+            return true;
         }
-        if (!live()) return 'stop';
-        if (!fresh) return 'route';
-        return this.askPlayOffline(state === 'timeout' ? gate : null, live);
     }
 
     /**
@@ -366,31 +590,45 @@ export class MainMenuScene extends BaseScene {
      * with an answer while the question is up, the question is taken down
      * and Play goes on from the save as it then reads.
      */
-    private async askPlayOffline(
-        late: Promise<PlaySaveState> | null,
-        live: () => boolean,
-    ): Promise<'route' | 'stop' | 'retry'> {
+    private async askPlayOffline(late: Promise<PlaySaveState> | null): Promise<'route' | 'stop' | 'retry'> {
         const t = (key: string) => String(this.trans.instant(key));
-        const { ref, answer } = this.dialogService.ask({
+        const pick = await this.askOnMenu({
             title: t('title.save.offlineTitle'),
             body: t('title.save.offlineBody'),
             confirmLabel: t('title.save.playOffline'),
             cancelLabel: t('title.save.tryAgain'),
-        });
-        const leave = () => ref.close();
-        this.events.once('shutdown', leave); this.events.once('destroy', leave);
+        // `unanswered`: the cut-short wait gave up too, and the question stands.
+        }, late?.then(state => (state === 'unanswered' ? null : state)));
+        if (pick === 'asking') return 'stop';
+        return pick === false ? 'retry' : 'route';
+    }
+
+    private playFailedQuestion(): ConfirmData {
+        return this.tryAgainQuestion('title.play.failedTitle', 'title.play.failedBody');
+    }
+
+    /** Something did not open: Try again (true) or Close. */
+    private tryAgainQuestion(title: string, body: string): ConfirmData {
+        const t = (key: string) => String(this.trans.instant(key));
+        return { title: t(title), body: t(body), confirmLabel: t('title.save.tryAgain'), cancelLabel: t('title.play.close') };
+    }
+
+    /**
+     * A yes/no over the menu, taken down (as No) when the menu goes. If
+     * `late` settles with a value first, the question is taken down and that
+     * is the answer; with null, the question stands.
+     */
+    private async askOnMenu<T extends object | string = never>(data: ConfirmData, late?: Promise<T | null>): Promise<boolean | T> {
+        const { ref, answer } = this.dialogService.ask(data);
+        const events = this.events, leave = () => ref.close();
+        events.once('shutdown', leave); events.once('destroy', leave);
         try {
-            type Pick = 'offline' | 'retry' | PlaySaveState;
-            const picked = answer.then((offline): Pick => (offline ? 'offline' : 'retry'));
-            let pick: Pick = await (late ? Promise.race([picked, late]) : picked);
-            // The cut-short wait gave up too: the question stands.
-            if (pick === 'unanswered') pick = await picked;
-            if (pick !== 'offline' && pick !== 'retry') ref.close();
-            if (!live()) return 'stop';
-            if (pick === 'asking') return 'stop';
-            return pick === 'retry' ? 'retry' : 'route';
+            const first = await (late ? Promise.race([answer, late]) : answer);
+            if (first === null) return await answer;
+            if (typeof first !== 'boolean') ref.close();
+            return first;
         } finally {
-            this.events.off('shutdown', leave); this.events.off('destroy', leave);
+            events.off('shutdown', leave); events.off('destroy', leave);
         }
     }
 }

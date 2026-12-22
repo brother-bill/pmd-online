@@ -37,6 +37,7 @@ function menu(opts: SaveOpts & { quizDone: boolean; atHome?: boolean }) {
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         events: new TestEventEmitter(), scene: { isActive: () => true },
         recoveryDb: { saveGeneration: 0 }, recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
+        menuController: { setBusy: vi.fn() }, trans: { instant: (key: string) => key },
         cloudSave: { readyForPlay: async () => 'guest', playMayWait: () => false },
         skipRecovery: { recoverPending: async () => true },
         saveService: {

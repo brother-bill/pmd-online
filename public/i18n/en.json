@@ -21372,6 +21372,14 @@
             "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
             "playOffline": "Play offline",
             "tryAgain": "Try again"
+        },
+        "play": {
+            "loading": "Opening the game…",
+            "failedTitle": "The game didn't open",
+            "failedBody": "Something it needs didn't load. Your save is safe. Check your connection, then try again.",
+            "close": "Close",
+            "settingsFailedTitle": "Settings didn't open",
+            "settingsFailedBody": "Something it needs didn't load. Check your connection, then try again."
         }
     },
     "population": {

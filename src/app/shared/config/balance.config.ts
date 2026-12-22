@@ -2346,6 +2346,23 @@ export const BALANCE = {
     },
 
     /**
+     * The main menu's Play, and its Settings row's wait for the dex (report
+     * #7220): how a press is answered while the game is on its way.
+     */
+    mainMenuPlay: {
+        /** "Opening the game…" shows once a press has waited this long, so a fast Play does not flash it. */
+        waitLineDelayMs: 300,
+        /** How often one press starts over because the save, account or session moved under it, before it asks. */
+        restarts: 3,
+        /**
+         * How long the steps after the cloud-save wait (`SAVE_SYNC.playWaitMs`)
+         * may take before Play asks Try again or Close. They go on behind the
+         * question, and enter the game if they finish first.
+         */
+        limitMs: 30_000,
+    },
+
+    /**
      * The boot's watchdog (2026-10-28). An edge that took 5-20s per file left
      * players on the loading screen for good, told nothing, and the owner
      * thought the server was down. Times are from navigation start, or from
