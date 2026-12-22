@@ -1216,7 +1216,11 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   asserts every key has a row in all three packs;
   `validate:story-keys` scans `dungeon.log.*` alongside `story.*`.
   Still English inside those sentences, by design for now: the PARAM
-  values — species, move, item and trap names come from the registries.
+  values — species, move and trap names come from the registries. An ITEM's
+  name is written, and sent to the party, in English too, and `log-line.ts`
+  translates it as the line is drawn. It goes by the param's NAME
+  (`ITEM_PARAMS`: `item`, `held`, `dropped`, ...), never by the value, so a
+  new param that carries an item's name is added there.
 - **A key with no English row fails `src/app/i18n-keys.spec.ts`** — the
   unit suite's gate (CI never runs `validate:story-keys`). It reads every
   en.json namespace, not just `story.*`. A key BUILT by a template literal

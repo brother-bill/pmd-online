@@ -2,8 +2,7 @@ import { ingredientName, isKitchenIngredient } from '../../config/cafe/recipes.c
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { ITEM_REGISTRY, getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
-// Types only: `log-line.ts` resolves item names through this file.
-import type { LogLine, Translate } from '../log-line/log-line';
+import type { LogLine, Translate } from '../log-line/log-line-model';
 
 /**
  * An item's name in the player's language (owner 2026-12-21, #7288): THE way

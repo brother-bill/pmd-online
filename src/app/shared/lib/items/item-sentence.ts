@@ -1,4 +1,4 @@
-import type { Translate } from '../log-line/log-line';
+import type { Translate } from '../log-line/log-line-model';
 
 /** Stands in for the item while the sentence is translated; no pack holds it. */
 const ITEM_SLOT = '\u0000';

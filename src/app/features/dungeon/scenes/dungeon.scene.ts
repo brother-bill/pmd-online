@@ -218,7 +218,7 @@ import { canZoomDungeon, getItemDef, isEggItem, POKE_MONEY_ITEM_ID, SEALED_KEY_I
 import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
-import { itemNameLine } from '../../../shared/lib/items/item-name';
+import { itemNameLine, itemNameText } from '../../../shared/lib/items/item-name';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
@@ -4641,7 +4641,6 @@ export class DungeonScene extends BaseScene {
                 .map((i, index) => ({
                     index,
                     itemKey: i.itemKey,
-                    name: ITEM_CONFIGS[i.itemKey]?.name ?? i.itemKey,
                     count: i.count,
                     sticky: i.sticky === true,
                 }))
@@ -4652,7 +4651,7 @@ export class DungeonScene extends BaseScene {
                 number | null
             >(ItemSwapDialogComponent, {
                 data: {
-                    newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                    newItemKey: itemKey,
                     newItem: indefiniteItem(itemKey),
                     trawled: source === 'trawl',
                     bag,
@@ -5742,16 +5741,18 @@ export class DungeonScene extends BaseScene {
         // proved a Key is in the bag, so this is the spend prompt and
         // nothing more. The engine takes the Key on a yes, never here —
         // one owner for the one irreversible step.
-        // The Key's name is a registry name, a param (English by design for now).
-        const sealedKey = { item: getItemDef(SEALED_KEY_ITEM_ID)?.name ?? 'Key' };
-        engine.onSealedStairs = async () =>
-            this.askAboutLeaving({
+        engine.onSealedStairs = async () => {
+            const sealedKey = {
+                item: itemNameText(SEALED_KEY_ITEM_ID, (key, params) => this.promptText(key, params)),
+            };
+            return this.askAboutLeaving({
                 title: this.promptText('story.dungeon.sealedStairs.title'),
                 body: this.promptText('story.dungeon.sealedStairs.body', sealedKey),
                 confirmLabel: this.promptText('story.dungeon.sealedStairs.confirm', sealedKey),
                 cancelLabel: this.promptText('story.dungeon.sealedStairs.cancel', sealedKey),
                 defaultTo: 'cancel',
             });
+        };
 
         // A job on this floor still open (owner 2026-10-05): every way off
         // the floor — the exit, and the two detours after their own offer —

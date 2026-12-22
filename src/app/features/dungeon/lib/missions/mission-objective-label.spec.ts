@@ -1,6 +1,6 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
-import { enInstant } from '../../../../../testing/en-pack';
+import { enInstant, esInstant } from '../../../../../testing/en-pack';
 import { missionObjectiveLabel } from './mission-objective-label';
 
 /** The HUD tracker's line: the five special jobs (#7152), and the plain ones beside them. */
@@ -44,6 +44,12 @@ describe('missionObjectiveLabel', () => {
         ['A request on B3F', { type: 'mystery' as Mission['type'] }],
     ])('a job with no variant still reads %s', (text, over) => {
         expect(label(over)).toBe(text);
+    });
+
+    it("names a job's item in the player's language", () => {
+        const es = (over: Partial<Mission>) => missionObjectiveLabel(job(over), 3, esInstant);
+        expect(es({ type: 'deliver-item', target: 'oran_berry' })).toContain('Baya Aranja');
+        expect(es({ type: 'find-item', target: 'oran_berry' })).toContain('Baya Aranja');
     });
 
     it('a variant without the target it needs reads as the base job', () => {

@@ -1,6 +1,5 @@
 import { missionVariantOf, type Mission } from '@singularity/pmd-contracts';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 
 /** A translation lookup: the key's text with `params` filled in. */
 type ObjectiveText = (key: string, params?: Record<string, string | number>) => string;
@@ -35,7 +34,7 @@ export function missionObjectiveLabel(mission: Mission, floor: number, t: Object
 /** The line of a job with no variant, by its type. */
 function baseObjectiveLabel(mission: Mission, floor: number, t: ObjectiveText): string {
     const itemName = (key?: string): string =>
-        (key && ITEM_CONFIGS[key]?.name) || key || t('dungeon.hud.tracker.objective.item-unknown');
+        key ? itemNameText(key, t) : t('dungeon.hud.tracker.objective.item-unknown');
     switch (mission.type) {
         case 'rescue':
             return t('dungeon.hud.tracker.objective.rescue', { name: mission.target ?? mission.client, floor });

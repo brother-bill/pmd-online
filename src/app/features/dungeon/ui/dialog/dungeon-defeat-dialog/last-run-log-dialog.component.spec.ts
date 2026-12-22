@@ -13,6 +13,8 @@ import {
     LAST_RUN_LOG_KEY,
     LAST_RUN_LOG_PAGE_SIZE,
 } from '../../../services/dungeon-run.service';
+import { indefiniteItem } from '../../../../../shared/lib/items/indefinite-item';
+import { entityRef } from '../../../../../shared/lib/log-line/log-line';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { provideLastRunLogDialog } from './last-run-log-dialog.component';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
@@ -230,6 +232,25 @@ describe('the hub "Last Expedition" log', () => {
         expect(pane().querySelector('h2')?.textContent?.trim()).toBe('Última expedición');
         expect(pane().textContent).toContain('Huida desde el piso S3.');
         expect(named('Anteriores')).toBeTruthy();
+    });
+
+    it('re-translates the item in a line with the line, and leaves a nickname that equals one alone', () => {
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon('Tiny Woods');
+        store.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem('oran_berry') });
+        store.addMessage('dungeon.log.item.heal-hp', { name: entityRef('self', 'Apple'), item: 'Oran Berry', amount: 40 });
+        store.endDungeon();
+        open();
+        expect(items()).toEqual([
+            'Turn 0: You picked up an Oran Berry!',
+            'Turn 0: Apple ate the Oran Berry! Restored 40 HP.',
+        ]);
+        lang.use('es');
+        tick();
+        expect(items()).toEqual([
+            'Turno 0: ¡Recogiste Baya Aranja!',
+            'Turno 0: ¡Apple se comió Baya Aranja! Recuperó 40 PS.',
+        ]);
     });
 
     it('pages with the pad, the keyboard and a tap', () => {

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logText } from '../../../../testing/log-text';
+import { packText } from '../../../../testing/switchable-pack';
+import { indefiniteItem } from '../items/indefinite-item';
 import { entityRef, logLine, LOG_TONE_NAMES, translateLine, type Translate } from '../log-line/log-line';
 import { LOG_TONE_OVERRIDES, LOG_TONES, segmentLine, toneOf } from './log-tone';
 
@@ -161,6 +163,31 @@ describe('segmentLine (doc 69 §5.2)', () => {
                 .map(s => s.text)
                 .join('');
             expect(joined).toBe(translateLine(line, en));
+        }
+    });
+
+    it("translates an item's name as the plain line does, still as a term", () => {
+        const es: Translate = (key, params) => packText('es', key, params);
+        const heal = logLine('dungeon.log.item.heal-hp', { name: entityRef('self', 'Apple'), item: 'Oran Berry', amount: 40 });
+        expect(segmentLine(heal, es)).toEqual([
+            { kind: 'text', text: '¡' },
+            { kind: 'entity', text: 'Apple', side: 'self' },
+            { kind: 'text', text: ' se comió ' },
+            { kind: 'term', text: 'Baya Aranja' },
+            { kind: 'text', text: '! Recuperó ' },
+            { kind: 'number', text: '40' },
+            { kind: 'text', text: ' PS.' },
+        ]);
+        const lines = [
+            heal,
+            logLine('dungeon.log.tile.item-picked-up', { item: indefiniteItem('oran_berry') }),
+            logLine('dungeon.log.bag.swapped', { dropped: 'Apple', item: 'Oran Berry' }),
+            logLine('dungeon.log.shop.checkout', { items: 'Oran Berry ×2, Apple', amount: 90 }),
+        ];
+        for (const line of lines) {
+            const plain = translateLine(line, es);
+            expect(segmentLine(line, es).map(s => s.text).join('')).toBe(plain);
+            expect(plain).toContain('Baya Aranja');
         }
     });
 
