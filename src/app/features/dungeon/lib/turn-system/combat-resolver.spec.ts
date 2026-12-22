@@ -10,6 +10,7 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from './combat-resolver';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
+import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../../../shared/lib/pokemon-data';
@@ -265,6 +266,25 @@ describe('CombatResolver Joy Ribbon (doc 06 §2)', () => {
         expect(result.damage).toBeGreaterThan(0);
         expect(player.stats.xp).toBe(200 + result.damage);
         expect(messages).toContain(`Pikachu's Joy Ribbon turned the pain into ${result.damage} EXP!`);
+    });
+
+    it('adds to the start of the level for a recruit that has earned nothing yet (player report 2026-12-22)', () => {
+        const enemy = makeEntity({ id: 'enemy-1', speciesName: 'Rattata', position: { x: 1, y: 1 } });
+        const noibat = makeEntity({
+            id: 'noibat',
+            speciesName: 'Noibat',
+            position: { x: 2, y: 1 },
+            isAlly: true,
+            heldItem: 'joy_ribbon',
+            stats: createEntityStats('Noibat', 30),
+        });
+        expect(noibat.stats.xp).toBeUndefined();
+        const { context } = makeContext([enemy, noibat]);
+
+        const [result] = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+
+        expect(result.damage).toBeGreaterThan(0);
+        expect(noibat.stats.xp).toBe(xpForLevel(30) + result.damage);
     });
 });
 
