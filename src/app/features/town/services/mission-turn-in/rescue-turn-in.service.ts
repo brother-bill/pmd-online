@@ -19,6 +19,7 @@ import {
 } from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { MissionPayoutService } from './mission-payout.service';
+import { postCreditLine } from './mission-turn-in.service';
 
 /** One rescue the square turned in by itself. */
 export interface RescueTurnedIn {
@@ -50,6 +51,11 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  * `reward: 'points-only'`: it pays the rank points alone
  * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why. One
  * past the pair caps (`rpWon: false`, #6390) pays no rank points at all.
+ *
+ * After its scene, a board rescue says what it paid into the Post Vault, or
+ * why it paid nothing (doc 100 §6), in a box of its own: the credit is the
+ * Post's, so the Pokémon who gives the thanks does not say it. An older
+ * server that sends no `postCredit` gets no such box.
  *
  * A rescue whose offered item has no room left in today's limit on goods
  * from other players (doc 100 §4.8) waits, finished, for a later visit:
@@ -85,14 +91,16 @@ export class RescueTurnInService {
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
         const paid: {
             doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rpWithheld: boolean;
-            crossed: RankUp[];
+            crossed: RankUp[]; credit: string;
         }[] = [];
+        const text = (key: string, params?: Record<string, string | number>): string => String(this.trans.instant(key, params));
         for (const doc of docs) {
             if (!alive()) break;
             let mission = doc.missionJson as unknown as Mission;
             let bonusItem: string | null = null;
             let pointsOnly = false;
             let rpWithheld = false;
+            let credit = '';
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
                 const result = await this.confirmer.confirm(jobId);
@@ -109,23 +117,28 @@ export class RescueTurnInService {
                 // Past the pair caps (#6390): the rescue counts, the rank points do not.
                 rpWithheld = rescuePointsWithheld(result.job);
                 mission = rescueMissionAsPaid(mission, rpWithheld);
+                credit = postCreditLine(result.job.postCredit, text);
             }
             const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival' });
-            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed });
+            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed, credit });
         }
         if (paid.length === 0) return [];
         // Make room BEFORE the scenes, as the board does: a reward handed
         // over inside a scene the player cannot skip must not find the bag full.
         if (alive()) await this.grants.drain({ interactive: true });
-        for (const { mission, bonusItem, pointsOnly, rpWithheld } of paid) {
+        for (const { mission, bonusItem, pointsOnly, rpWithheld, credit } of paid) {
             if (!alive()) break;
             const scene = claimRewardScene(
                 { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
                 undefined,
-                itemId => itemNameText(itemId, (key, params) => String(this.trans.instant(key, params))),
+                itemId => itemNameText(itemId, text),
                 { pointsOnly, rpWithheld },
             );
             await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
+            if (!credit || !alive()) continue;
+            await this.rewardScene
+                .play({ thankers: [], narration: [credit], rewards: [] })
+                .catch(this.crashReports.reportRejection('hub/rescue-post-credit'));
         }
         if (alive()) await this.payout.showRankUps(paid.flatMap(entry => entry.crossed));
         return paid.map(({ doc }) => ({ missionId: doc.id, byCode: rescueCodeFrom(doc.id) !== null }));

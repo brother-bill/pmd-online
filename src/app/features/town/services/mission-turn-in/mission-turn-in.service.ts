@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { MARKET_CONFIG, boardEgg } from '@singularity/pmd-contracts';
-import type { Mission } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg, isPostCreditReason } from '@singularity/pmd-contracts';
+import type { Mission, PostCredit, PostCreditReason } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
@@ -18,6 +18,7 @@ import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
 import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruitOffer, type BoardRecruitOffer } from '../../lib/missions/board-recruit';
+import type { MissionTitleText } from '../../lib/missions/mission-title';
 import { MissionPayoutService } from './mission-payout.service';
 import type { MissionPayment, TurnInVia } from './mission-payout.service';
 
@@ -31,6 +32,25 @@ export type { TurnInVia } from './mission-payout.service';
  */
 export function postCreditPoke(mission: Pick<Mission, 'reward'>): number {
     return Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
+}
+
+/** Why a claim paid no Post credit, in words (`POST_CREDIT_REASONS`). */
+const POST_CREDIT_REASON_KEYS: Readonly<Record<PostCreditReason, string>> = {
+    'no-run': 'story.board.no-credit.no-run',
+    'daily-cap': 'story.board.no-credit.daily-cap',
+    'pair-cap': 'story.board.no-credit.pair-cap',
+    'reward-taken': 'story.board.no-credit.reward-taken',
+};
+
+/**
+ * What a claim paid into the Post Vault, or why it paid nothing (doc 100 §6),
+ * from the server's own `postCredit`. '' when there is nothing to say: an
+ * older server sent none, or it gave no reason this build has words for.
+ */
+export function postCreditLine(credit: PostCredit | undefined, t: MissionTitleText): string {
+    if (!credit) return '';
+    if (credit.paid > 0) return t('story.board.vault-credit', { poke: credit.paid });
+    return credit.reason !== null && isPostCreditReason(credit.reason) ? t(POST_CREDIT_REASON_KEYS[credit.reason]) : '';
 }
 
 /**

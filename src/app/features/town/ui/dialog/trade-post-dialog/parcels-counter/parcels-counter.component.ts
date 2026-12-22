@@ -52,7 +52,16 @@ import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, TradePostSummary, VaultPick } from '../trade-post-store';
-import { itemName, parcelStatusLabel, pickLabel, sideLabel, sideLines } from '../trade-post-labels';
+import {
+    itemName,
+    offerAsDelivered,
+    parcelFeeLine,
+    parcelFeePercent,
+    parcelStatusLabel,
+    pickLabel,
+    sideLabel,
+    sideLines,
+} from '../trade-post-labels';
 
 /** What the counter shows: parcels sent to the team, parcels it sent, or the send flow. */
 export type ParcelsMode = 'inbox' | 'sent' | 'send';
@@ -172,8 +181,16 @@ export class ParcelsCounterState {
  *      a tile a friend with the team name and the leader's portrait, and
  *      "Someone else" last, whose pane takes a typed Player ID. The player's
  *      OWN Player ID is said above the shelf, so a friend can be told it.
- *   3. Review: give the good, get "Nothing (a gift)", with the team; Send
- *      asks first and lodges the parcel.
+ *   3. Review: give the good, get "Nothing (a gift)", with the team, and
+ *      what the Post's fee is; Send asks first and lodges the parcel.
+ *
+ * ## The fee (doc 100 §4.7)
+ *
+ * Plain Poké in a parcel's offer pays a fee, out of what is sent. This
+ * client's own parcels carry goods and Pokémon only, which travel free, and
+ * Review says both. A parcel that does carry Poké says what arrives: its
+ * receiver reads the amount after the fee in the pane and the Accept
+ * confirmation, and its sender reads the fee beside Take back.
  *
  * ## Keys
  *
@@ -534,6 +551,7 @@ export class ParcelsCounterState {
             @if (draft(); as d) {
             <p class="review-line">{{ t('story.market.parcels.review.line', { good: d.good, who: d.who }) }}</p>
             <p class="review-line hold">{{ t('story.market.parcels.review.hold', { expires: expiryLabel() }) }}</p>
+            <p class="review-line fee" [id]="feeNoteId">{{ feeNote() }}</p>
             @if (frozen()) {
             <p class="short" role="note">{{ t('story.market.detail.frozen') }}</p>
             }
@@ -543,6 +561,7 @@ export class ParcelsCounterState {
                     libGameBtn class="action send"
                     [disabled]="frozen()"
                     [attr.aria-label]="t('story.market.parcels.sendAria', { good: d.good, who: d.who })"
+                    [attr.aria-describedby]="feeNoteId"
                     (click)="send()">
                     {{ t('story.market.parcels.send') }}
                 </button>
@@ -728,7 +747,8 @@ export class ParcelsCounterState {
                 line-height: 1.2;
             }
 
-            .review-line.hold {
+            .review-line.hold,
+            .review-line.fee {
                 color: var(--pmd-info);
             }
 
@@ -766,6 +786,7 @@ export class ParcelsCounterComponent {
     protected readonly typedHintId = `pmd-parcel-player-hint-${this.instance}`;
     protected readonly typedErrorId = `pmd-parcel-player-error-${this.instance}`;
     protected readonly reviewHeadingId = `pmd-parcel-review-${this.instance}`;
+    protected readonly feeNoteId = `pmd-parcel-fee-${this.instance}`;
 
     protected readonly signedIn = this.store.signedIn;
     protected readonly frozen = this.store.frozen;
@@ -916,7 +937,8 @@ export class ParcelsCounterComponent {
                 : this.t('story.market.parcels.detail.sub.closed', { status, sent }),
         ];
         if (incoming && parcel.status === 'pending' && this.frozen()) sub.push(this.t('story.market.detail.frozen'));
-        const offer = this.sideText(parcel.offer);
+        // The receiver reads what arrives; the sender, what comes back whole.
+        const offer = this.sideText(incoming ? offerAsDelivered(parcel.offer) : parcel.offer);
         const ask = this.sideText(parcel.ask);
         const about = [
             parcel.status !== 'pending'
@@ -927,6 +949,8 @@ export class ParcelsCounterComponent {
                       : this.t('story.market.parcels.detail.incoming.ask', { offer, ask })
                   : this.t('story.market.parcels.detail.outgoing', { who, offer }),
         ];
+        const fee = parcel.status === 'pending' ? parcelFeeLine(this.store.labels, parcel.offer, !incoming) : '';
+        if (fee) about.push(fee);
         if (parcel.offer.pokemonIds.length + parcel.ask.pokemonIds.length > 0) {
             about.push(this.t('story.market.parcels.detail.pokemon'));
         }
@@ -947,13 +971,15 @@ export class ParcelsCounterComponent {
     /**
      * The cursor's parcel, both sides, from the player's side: an incoming
      * parcel's ASK is what they would give and its offer what they would
-     * get; an outgoing one the other way round. An empty ask is a gift.
+     * get, less the Post's fee on its Poké; an outgoing one the other way
+     * round. An empty ask is a gift.
      */
     protected readonly viewSummary = computed<TradePostSummary | null>(() => {
         const view = this.selectedView();
         if (!view) return null;
         const { parcel } = view;
-        const offer = sideLines(this.store.labels, parcel.offer);
+        const incoming = view.direction === 'incoming';
+        const offer = sideLines(this.store.labels, incoming ? offerAsDelivered(parcel.offer) : parcel.offer);
         const ask = sideLines(this.store.labels, parcel.ask);
         const gift = this.t('story.market.parcels.gift');
         const none = this.t('story.market.parcels.none');
@@ -962,7 +988,7 @@ export class ParcelsCounterComponent {
             tone: STATUS_TONES[parcel.status] ?? 'idle',
         };
         const who = this.whoName(view.counterparty);
-        return view.direction === 'incoming'
+        return incoming
             ? { give: ask, get: offer, with: who, status, emptyGive: gift, emptyGet: none }
             : { give: offer, get: ask, with: who, status, emptyGive: none, emptyGet: gift };
     });
@@ -1203,6 +1229,11 @@ export class ParcelsCounterComponent {
         return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString();
     }
 
+    /** What a parcel sent from here pays the Post: nothing, and what would pay. */
+    protected feeNote(): string {
+        return this.t('story.market.parcels.fee.note', { percent: parcelFeePercent() });
+    }
+
     /** The day a parcel lodged now would expire. */
     protected expiryLabel(): string {
         return new Date(Date.now() + MARKET_CONFIG.parcelExpiryDays * 86_400_000).toLocaleDateString();
@@ -1408,10 +1439,12 @@ export class ParcelsCounterComponent {
         const { parcel } = view;
         if (this.frozen()) return;
         const who = this.whoName(view.counterparty);
-        const offer = this.sideText(parcel.offer);
-        const body = this.isEmpty(parcel.ask)
+        // What lands in the vault, after the Post's fee on its Poké.
+        const offer = this.sideText(offerAsDelivered(parcel.offer));
+        const terms = this.isEmpty(parcel.ask)
             ? this.t('story.market.parcels.accepting.gift', { who, offer })
             : this.t('story.market.parcels.accepting.body', { who, offer, ask: this.sideText(parcel.ask) });
+        const body = [terms, parcelFeeLine(this.store.labels, parcel.offer, false)].filter(Boolean).join(' ');
         await this.answer(
             {
                 title: this.t('story.market.parcels.accepting.title'),
