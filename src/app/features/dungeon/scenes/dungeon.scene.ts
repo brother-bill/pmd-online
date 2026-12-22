@@ -427,8 +427,10 @@ import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-d
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
-import type { BazaarServiceKind } from '../config/secret-bazaar.config';
+import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
+import { PitTutorCounter } from './pit-tutor-counter';
+import type { TutorMember } from '../lib/progression/pit-tutor';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
@@ -1238,7 +1240,9 @@ export class DungeonScene extends BaseScene {
      * whose Rest uploads its bag all the same. Null before the first floor.
      */
     private carriedInLoadout: RunLoadout | null = null;
-    /** The bazaar's keepers while one is the detour (doc 30 §1.3.2). */
+    /** The Pit relearner's counter on a rest floor (doc 97 §3), built on the first walk up to him. */
+    private pitTutor?: PitTutorCounter;
+    /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one. */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
     private bazaarStallSprites: { destroy(): void }[] = [];
@@ -6113,6 +6117,8 @@ export class DungeonScene extends BaseScene {
         // moot, and its answer would land on the next floor (ticket
         // stairs-prompt-party).
         this.withdrawLeavingQuestion();
+        // So is the Pit's counter: an order not yet paid for is dropped.
+        this.pitTutor?.withdraw();
         // A vote that outlived the scene (left the run, a disconnect back
         // to town) has no floor to leave: the camera, the board and the
         // party wiring went with the shutdown (PMD-ONLINE 7878969271,
@@ -6128,12 +6134,13 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The floor (or this build of it) is going: whatever question about
-     * leaving it was asked on it is withdrawn, and any answer still on its
-     * way is dropped.
+     * leaving it was asked on it is withdrawn, the Pit's counter closed, and
+     * any answer still on its way is dropped.
      */
     private retireLeavingQuestion(): void {
         this.leavingQuestionBuild++;
         this.withdrawLeavingQuestion();
+        this.pitTutor?.withdraw();
     }
 
     private clearStairsVote(): void {
@@ -9202,26 +9209,32 @@ export class DungeonScene extends BaseScene {
             );
         }
 
-        // The keepers stand in tile state BEFORE the item render, so nothing
-        // is drawn under one of them.
+        this.standKeepers();
+        await this.dressHandBuiltRoom(mapName);
+    }
+
+    /** The keepers stand in tile state BEFORE the item render, so nothing is drawn under one of them. */
+    private standKeepers(): void {
         for (const stall of this.bazaarStalls) {
             this.dungeonState.setBazaarStall(stall.x, stall.y, {
                 kind: stall.kind,
                 species: stall.species,
             });
         }
-
-        await this.dressHandBuiltRoom(mapName);
     }
 
     /**
      * Build a Pit rest floor (doc 97 §2, `rest-floor-builder.ts`): a detour's
-     * room on a floor number of its own, with nothing lying in it. The keeper
-     * is not in it yet, so `BALANCE.pitRest` ships switched off.
+     * room on a floor number of its own, with nothing lying in it and
+     * Electivire at his counter, a bazaar keeper in all but his sheet
+     * (`openPitTutor`).
      */
     private async buildRestFloor(mapName: string, floorNumber: number): Promise<void> {
-        this.secretRoom = buildRestFloor(this.run.floorSeed(floorNumber));
-        this.layHandBuiltRoom(mapName, floorNumber, this.secretRoom);
+        const room = buildRestFloor(this.run.floorSeed(floorNumber));
+        this.secretRoom = room;
+        this.bazaarStalls = [room.keeper];
+        this.layHandBuiltRoom(mapName, floorNumber, room);
+        this.standKeepers();
         await this.dressHandBuiltRoom(mapName);
     }
 
@@ -9346,7 +9359,8 @@ export class DungeonScene extends BaseScene {
      * shelf every peer sees comes from the floor's contents seed either way
      * (the floor seed, unless a rescue visit or a resume restocked it).
      */
-    private async openBazaarStall(kind: BazaarServiceKind): Promise<string | null | undefined> {
+    private async openBazaarStall(kind: KeeperKind): Promise<string | null | undefined> {
+        if (kind === 'tutor') return this.openPitTutor();
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return undefined;
         // The wallet as the save holds it now, as Kecleon's sheet reads it
@@ -9410,6 +9424,29 @@ export class DungeonScene extends BaseScene {
         // callers doing that would be two owners of a run's last step.
         if (result.escaped) this.dungeonTurnStore.setEndReason('escape');
         return chosen;
+    }
+
+    /**
+     * The Pit relearner's counter on a rest floor (doc 97 §3,
+     * `PitTutorCounter`). The run is parked at once, so a reload never brings
+     * back the Poké without the move or the move without the Poké, and the
+     * roster is never written: the move is the run copy's.
+     */
+    private openPitTutor(): Promise<string | null | undefined> {
+        this.pitTutor ??= new PitTutorCounter({
+            store: this.dungeonTurnStore,
+            run: this.run,
+            dialogs: this.dialogService,
+            engine: () => this.turnEngine,
+            // The bodies a park snapshots (`snapshotPitParty`): never a teammate's or an escort
+            members: () => [this.playerAdapter, ...(this.entityGrid?.getAllAllies() ?? []).filter(ally => this.allyRoster.has(ally.id))]
+                .filter((body): body is TutorMember => !!body && body.stats.hp > 0),
+            bought: () => {
+                this.quicksaveRun().catch(this.crashReports.reportRejection('dungeon/pit-tutor'));
+                if (this.session.isActive()) this.partyPresence.publishSoon();
+            },
+        });
+        return this.pitTutor.open();
     }
 
     /**
@@ -13214,7 +13251,13 @@ export class DungeonScene extends BaseScene {
      * next resume would have rebuilt everyone at level 5 again.
      */
     private pitPartyToSave(entrySave: boolean): { pitParty?: PmdPitPartyMember[] } {
-        if (!entrySave) return { pitParty: this.snapshotPitParty() };
+        if (!entrySave) {
+            const pitParty = this.snapshotPitParty();
+            // What the run has bought of the relearner, on the leader's row
+            const tutorMoves = this.run.tutorMovesBought?.() ?? 0;
+            if (pitParty[0] && tutorMoves > 0) pitParty[0].tutorMoves = tutorMoves;
+            return { pitParty };
+        }
         return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }
 
@@ -16018,6 +16061,9 @@ export class DungeonScene extends BaseScene {
         // then what the leader can do on it. Not on a scripted tutorial
         // floor, whose every line is the lesson's.
         if (this.playerAdapter && !this.run.isTutorial?.()) this.giveMegaHint(this.playerAdapter);
+        // A rest floor says so over the field too (doc 97 §2.1): the log's
+        // line is a strip a player walking in may not read.
+        if (this.onRestFloor()) this.dungeonTurnStore.showFloorBanner('story.dungeon.rest-floor.banner');
     }
 
     /**

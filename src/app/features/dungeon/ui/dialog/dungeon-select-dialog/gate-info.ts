@@ -303,6 +303,15 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
             t('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.picked'),
             t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+            // The range, never the floor (doc 97 §1)
+            ...(BALANCE.pitRest.enabled
+                ? [t('dungeon_select.info.pit_rule.rest', {
+                      min: BALANCE.pitRest.minGapFloors,
+                      max: BALANCE.pitRest.maxGapFloors,
+                      cost: BALANCE.pitRest.relearnCost,
+                      moves: BALANCE.pitRest.movesPerRun,
+                  })]
+                : []),
             t('dungeon_select.info.pit_rule.items'),
         ],
         storyQuests: [],

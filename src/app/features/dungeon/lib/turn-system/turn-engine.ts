@@ -211,7 +211,7 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
-import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
@@ -869,7 +869,7 @@ export class TurnEngine implements TurnEngineContext {
      * purchase is a command the player made, and a seeded attempt's input
      * log would otherwise show the step onto the counter and nothing bought.
      */
-    onBazaarStall?: (kind: BazaarServiceKind) => Promise<string | null | undefined>;
+    onBazaarStall?: (kind: KeeperKind) => Promise<string | null | undefined>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -11238,9 +11238,13 @@ export class TurnEngine implements TurnEngineContext {
      * ending a run by walking out with unpaid wares is theft, which the
      * Escape Orb's own branch already spells out. One rule, one place.
      */
-    private async visitBazaarStall(kind: BazaarServiceKind): Promise<boolean> {
+    private async visitBazaarStall(kind: KeeperKind): Promise<boolean> {
         const offer = await this.onBazaarStall?.(kind);
-        if (offer !== undefined) this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
+        // The floor was torn down while the counter was open (a party's stairs
+        // vote resolved, the run ended): nothing of it is synced onto the next.
+        if (this.halted) return true;
+        // The input log is a seeded run's, which has no rest floor (doc 97 §1).
+        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));

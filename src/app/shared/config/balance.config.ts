@@ -1394,8 +1394,7 @@ export const BALANCE = {
      * The Pit's rest floors (doc 97 §1 and §2; `isPitRestFloor`): a numbered
      * floor with one small safe room, no enemies, items, weather or wind.
      *
-     * - `enabled`: OFF until the keeper stands in the room (doc 97 PM-2). Off,
-     *   every Pit floor is built exactly as before.
+     * - `enabled`: off, every Pit floor is built as if there were none.
      * - `minGapFloors` / `maxGapFloors`: the first rest floor is this many
      *   floors down and each later one this many below the one before it, the
      *   run's seed picking which (owner 2026-12-22: "every 20 to 25 floors, a
@@ -1406,18 +1405,26 @@ export const BALANCE = {
      *   would have held wait below it.
      * - `relearnCost`: the keeper's price a move, the town's `relearnCost`
      *   (`pit-config.spec.ts` holds the two equal).
+     * - `movesPerRun`: how many moves he sells one player in a run, whichever
+     *   of their Pokémon learn them.
+     * - `maxMovePower`: the strongest attack he sells, every strike of a use
+     *   added up (`tutorMovePower`); a status move is always for sale.
      * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
      *
      * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
      * same teams and seeds with and without these floors: run it again before
-     * changing a number here or turning the switch on.
+     * changing a number here. The two limits on the keeper come from it (doc 97
+     * §6): without them a player who never picks a move got 4 to 10 floors
+     * deeper with him, and at power 60 still 2 to 3.
      */
     pitRest: {
-        enabled: false,
+        enabled: true,
         minGapFloors: 20,
         maxGapFloors: 25,
         foesAfterRest: 2,
         relearnCost: 500,
+        movesPerRun: 1,
+        maxMovePower: 50,
         roomWidth: 11,
         roomHeight: 7,
     },
