@@ -1,3 +1,5 @@
+import { ExclusiveMarkPreviewService } from '../../shared/components/item-icon/exclusive-mark-preview.service';
+import type { ExclusiveMarkStyle } from '../../shared/components/item-icon/exclusive-mark-preview.service';
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { cameraShade } from '../../features/home/scenes/camera-shade';
 import { WorldMapService } from '../../features/town/services/world-map.service';
@@ -393,6 +395,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
     private readonly hubMenu = inject(HubMenuService);
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
     private readonly camps = inject(CampsService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
@@ -4880,6 +4883,16 @@ export class TestApiService implements TestApiHookSink {
              *   __pmdTestApi.useWorldRelay('ws://localhost:44647')
              */
             useWorldRelay: (url: string) => this.worldConfig.useTestRelay(url),
+
+            /**
+             * Draw whom an exclusive item is for in every item list, one of
+             * the owner's three preview options or `off`
+             * (`ExclusiveMarkPreviewService`). Refused unless dev or
+             * `environment.debugHooks`.
+             *
+             *   __pmdTestApi.useExclusiveMarkPreview('portrait')
+             */
+            useExclusiveMarkPreview: (style: ExclusiveMarkStyle) => this.exclusiveMarks.use(style),
 
             /**
              * Open every party room after this with these ICE servers in

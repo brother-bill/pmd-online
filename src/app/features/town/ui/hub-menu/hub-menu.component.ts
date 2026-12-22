@@ -63,6 +63,7 @@ import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgre
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { ExclusiveMarkPreviewService } from '../../../../shared/components/item-icon/exclusive-mark-preview.service';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
 import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
@@ -999,6 +1000,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     ],
 })
 export class HubMenuComponent {
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
     protected readonly hubMenu = inject(HubMenuService);
@@ -1416,7 +1418,7 @@ export class HubMenuComponent {
      * for an exclusive item (doc 88 §6), a TM's type, then "usable in town".
      */
     protected bagRowLabel(entry: MenuEntry): string {
-        const base = `${entry.label}, ${entry.count ?? 0}`;
+        const base = `${entry.label}${this.exclusiveMarks.labelSuffix(entry.key, (key, params) => this.t(key, params))}, ${entry.count ?? 0}`;
         return bagRowAriaLabel(
             entry.exclusive ? `${base}, ${this.t(this.exclusiveMarkKey)}` : base,
             { tmType: bagTmFacts(entry.key)?.type ?? null, townUse: entry.townUse },

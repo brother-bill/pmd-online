@@ -112,6 +112,7 @@ import type {
     MoveRowPp,
 } from '../../../../shared/components/move-row/move-row-label';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { ExclusiveMarkPreviewService } from '../../../../shared/components/item-icon/exclusive-mark-preview.service';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
@@ -740,6 +741,7 @@ function groundRow(
     ],
 })
 export class DungeonGroundMenuComponent {
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
     protected readonly tutorialSkip = inject(TutorialSkipState);
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
@@ -3767,7 +3769,7 @@ export class DungeonGroundMenuComponent {
      * in quick slot 2").
      */
     protected itemAriaLabel(item: InventoryItem): string {
-        const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
+        const base = `${this.getItemName(item.itemKey)}${this.exclusiveMarks.labelSuffix(item.itemKey, (key, params) => this.t(key, params))}, ${item.count}`;
         const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
         const marked = this.isExclusive(item.itemKey) ? `${stuck}, ${this.exclusiveMark()}` : stuck;
         const slot = this.quickSlotOf(item.itemKey);

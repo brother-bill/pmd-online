@@ -5,6 +5,8 @@ import { moveRowPower } from '../move-row/move-row-label';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
+import { ExclusiveMarkPreviewService } from '../item-icon/exclusive-mark-preview.service';
+import { ExclusiveMarkComponent } from '../item-icon/exclusive-mark.component';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
 
@@ -55,16 +57,19 @@ export const ITEM_BOX_LINES = 5;
     selector: 'app-item-box',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, TypeChipComponent],
+    imports: [ItemIconComponent, ExclusiveMarkComponent, TypeChipComponent],
     host: {
         '[attr.data-item]': 'itemId()',
         '[style.--item-box-art]': 'artSize',
     },
     template: `
-        <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
+        <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" />@if (marks.style() !== 'off') {<app-exclusive-mark [itemId]="itemId()" place="corner" />}</span>
         <span class="body">
             <span class="line head"
                 ><span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
+                @if (marks.style() !== 'off') {
+                <app-exclusive-mark class="beside" [itemId]="itemId()" place="beside" />
+                }
                 @if (categoryKey(); as key) {
                 <span class="category">{{ t(key) }}</span>
                 }</span
@@ -107,6 +112,8 @@ export const ITEM_BOX_LINES = 5;
 
             /* The sprite down the box's left edge, beside every line */
             .art {
+                position: relative;
+                --exclusive-mark-size: calc(var(--item-box-art) * 0.5);
                 display: inline-flex;
                 flex: none;
                 width: var(--item-box-art);
@@ -138,6 +145,14 @@ export const ITEM_BOX_LINES = 5;
 
             .name {
                 color: white;
+            }
+
+            /* Preview: hung over the line's edges, so the box keeps its lines. */
+            .beside {
+                --exclusive-mark-size: 1.2em;
+                margin-block: -0.4em;
+                margin-left: 0.3em;
+                vertical-align: middle;
             }
 
             .category {
@@ -192,6 +207,8 @@ export class ItemBoxComponent {
     /** The town cue, translated, or '' outside town and for an item town cannot use. */
     readonly townHint = input('');
 
+    /** The exclusive items' marks (a preview, off for players). */
+    protected readonly marks = inject(ExclusiveMarkPreviewService);
     private readonly trans = inject(TranslationService);
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */

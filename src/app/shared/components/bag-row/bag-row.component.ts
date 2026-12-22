@@ -6,6 +6,8 @@ import { EXCLUSIVE_BAG_GLYPH, EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusi
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
+import { ExclusiveMarkPreviewService } from '../item-icon/exclusive-mark-preview.service';
+import { ExclusiveMarkComponent } from '../item-icon/exclusive-mark.component';
 import { TypeIconComponent } from '../type-icon/type-icon.component';
 import { BagMarkIconComponent } from './bag-mark-icon.component';
 import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
@@ -63,10 +65,11 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
     selector: 'app-bag-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, TypeIconComponent, BagMarkIconComponent],
+    imports: [ItemIconComponent, ExclusiveMarkComponent, TypeIconComponent, BagMarkIconComponent],
     host: {
         class: 'bag-row',
         '[attr.data-item]': 'itemId()',
+        '[class.tight]': 'besideMark() && artPx() !== null',
         '[style.--bag-row-art]': 'artSize()',
     },
     template: `
@@ -74,8 +77,14 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
             @if (showArt()) {
             <app-item-icon [itemId]="itemId()" (failed)="artFailed.set(true)" />
             }
+            @if (cornerMark()) {
+            <app-exclusive-mark [itemId]="itemId()" place="corner" />
+            }
         </span>
         <span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
+        @if (besideMark()) {
+        <app-exclusive-mark class="beside" [itemId]="itemId()" place="beside" />
+        }
         @if (tm(); as tm) {
         <app-type-icon class="tm-type" [type]="tm.type" />
         }
@@ -109,6 +118,10 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
             }
 
             .art {
+                position: relative;
+                /* Preview: two thirds of the sprite's box, on its corner. */
+                --exclusive-mark-size: calc(var(--bag-row-art, 1em) * 0.68);
+                --exclusive-mark-inset: calc(var(--bag-row-art, 1em) * -0.2);
                 display: inline-flex;
                 flex: none;
                 width: var(--bag-row-art, 1em);
@@ -118,6 +131,18 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
             .art app-item-icon {
                 width: 100%;
                 height: 100%;
+            }
+
+            /* Preview: hung over its line's edges, so no row grows. The
+               dungeon's rows (a fixed art box) stand closer than the text is
+               high, so its mark is smaller, or it would cover its neighbors'. */
+            .beside {
+                --exclusive-mark-size: 1.15em;
+                margin-block: -0.3em;
+            }
+
+            :host(.tight) .beside {
+                --exclusive-mark-size: 0.85em;
             }
 
             /* The one part that gives way when a row is tight: it ends in
@@ -202,6 +227,11 @@ export class BagRowComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
+    /** Preview: an exclusive item's mark is on the sprite's corner. */
+    protected readonly cornerMark = computed(() => this.exclusiveMarks.markAt(this.itemId(), 'corner') !== null);
+    /** Preview: an exclusive item's mark stands beside its name. */
+    protected readonly besideMark = computed(() => this.exclusiveMarks.markAt(this.itemId(), 'beside') !== null);
     protected readonly keys = BAG_ROW_KEYS;
     protected readonly artSize = computed(() => {
         const px = this.artPx();

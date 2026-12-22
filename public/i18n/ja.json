@@ -6980,7 +6980,10 @@
             "exclusive": {
                 "marker": "バッグで ききめ",
                 "helps": "ききめがある：{{names}}。",
-                "helps_nobody": "この チームには ききめがない。"
+                "helps_nobody": "この チームには ききめがない。",
+                "for_species": "{{species}} むけ",
+                "for_line": "{{species}}の しんかの なかま むけ",
+                "for_type": "{{type}}タイプ むけ"
             },
             "target": {
                 "title": "{{item}}をだれに つかう？",

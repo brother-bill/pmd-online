@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ExclusiveMarkComponent } from './exclusive-mark.component';
+import { ExclusiveMarkPreviewService } from './exclusive-mark-preview.service';
 import { ItemIconComponent } from './item-icon.component';
 
 /** What the tile's line under the name is: a price in gold, or a plain note. */
@@ -55,7 +57,7 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
     selector: 'button[appPmdItemTile], li[appPmdItemTile]',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent],
+    imports: [ItemIconComponent, ExclusiveMarkComponent],
     host: {
         class: 'pmd-item-tile',
         '[class.pmd-cursor-active]': 'active()',
@@ -63,13 +65,16 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
         '[class.locked]': "tone() === 'locked'",
     },
     template: `
-        <span class="art-box">
+        <span class="art-box" [class.marked]="cornerMarked()">
             @if (iconId(); as id) {
             <app-item-icon class="art" [itemId]="id" (failed)="iconFailed.emit(id)" />
             } @else if (glyph(); as text) {
             <span class="art glyph" aria-hidden="true">{{ text }}</span>
             } @else {
             <ng-content />
+            }
+            @if (cornerMarked()) {
+            <app-exclusive-mark [itemId]="iconId()" place="corner" />
             }
             @if (qty() !== null) {
             <span class="qty" aria-hidden="true">×{{ qty() }}</span>
@@ -84,6 +89,9 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
             <span class="detail" [class.price]="detailTone() === 'price'">{{ detail() }}</span>
             }
         </span>
+        @if (besideMarked()) {
+        <app-exclusive-mark class="beside" [itemId]="iconId()" place="beside" />
+        }
         @if (mark()) {
         <span class="mark" aria-hidden="true">{{ mark() }}</span>
         }
@@ -157,6 +165,7 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 width: 32px;
                 height: 32px;
                 image-rendering: pixelated;
+                --exclusive-mark-size: 17px;
             }
 
             /* Projected art is styled by its host (emulated encapsulation
@@ -191,6 +200,14 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 line-height: 1.1;
             }
 
+            /* Preview (owner 2026-12-22): whom an exclusive item is for has
+               the art's bottom right corner, so the count goes to the bottom
+               left. The lock keeps the top left, the check the top right. */
+            .art-box.marked .qty {
+                right: auto;
+                left: -4px;
+            }
+
             /* The good-news marker, on the art's other corner from the
                quantity (the purple Kecleon's check on a disc one of your
                Pokémon can learn). A fallback-face glyph: its own box. Its
@@ -213,6 +230,13 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 gap: 2px;
                 flex: 1 1 auto;
                 min-width: 0;
+            }
+
+            /* Preview: at the tile's end, beside both lines, so it is as
+               large as they are high and stands in a column down the list. */
+            .beside {
+                --exclusive-mark-size: 24px;
+                align-self: center;
             }
 
             /* One line, then an ellipsis: the whole name is in the label
@@ -276,6 +300,13 @@ export class PmdItemTileComponent {
     readonly tone = input<ItemTileTone>('plain');
     /** The grid's cursor is on this tile. */
     readonly active = input(false);
+
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
+    /** Preview: the art's bottom right corner holds an exclusive item's mark. */
+    protected readonly cornerMarked = computed(() => this.exclusiveMarks.markAt(this.iconId(), 'corner') !== null);
+
+    /** Preview: it stands beside the name instead. */
+    protected readonly besideMarked = computed(() => this.exclusiveMarks.markAt(this.iconId(), 'beside') !== null);
 
     /** Every link of `iconId`'s icon failed: the host draws a stand-in. */
     readonly iconFailed = output<string>();

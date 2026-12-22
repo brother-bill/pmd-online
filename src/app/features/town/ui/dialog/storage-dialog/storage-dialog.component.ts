@@ -30,6 +30,7 @@ import type {
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
+import { ExclusiveMarkPreviewService } from '../../../../../shared/components/item-icon/exclusive-mark-preview.service';
 import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -1186,6 +1187,7 @@ export class StorageDialogComponent {
     static readonly dialogKey = STORAGE_DIALOG;
 
     private readonly data = injectDialogData(STORAGE_DIALOG);
+    private readonly exclusiveMarks = inject(ExclusiveMarkPreviewService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
@@ -1633,6 +1635,7 @@ export class StorageDialogComponent {
             sub: this.cellDetail(cell),
             description: describeItem(cell.itemId),
             descriptionLang: 'en',
+            markItem: cell.itemId,
         };
     });
 
@@ -1804,7 +1807,7 @@ export class StorageDialogComponent {
 
     /** The whole cell in words — what a screen reader hears on focus. */
     protected cellLabel(cell: StorageCell): string {
-        return `${cell.name}, ${this.cellDetail(cell)}`;
+        return `${cell.name}${this.exclusiveMarks.labelSuffix(cell.itemId, (key, params) => this.t(key, params))}, ${this.cellDetail(cell)}`;
     }
 
     protected panelLabel(cell: StorageCell): string {

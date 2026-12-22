@@ -8812,7 +8812,10 @@
             "exclusive": {
                 "marker": "Works from bag",
                 "helps": "Helps: {{names}}.",
-                "helps_nobody": "Helps nobody on this team."
+                "helps_nobody": "Helps nobody on this team.",
+                "for_species": "for {{species}}",
+                "for_line": "for the {{species}} line",
+                "for_type": "for {{type}} types"
             },
             "target": {
                 "title": "Use the {{item}} on…",

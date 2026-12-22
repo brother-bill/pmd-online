@@ -6980,7 +6980,10 @@
             "exclusive": {
                 "marker": "Funciona en la bolsa",
                 "helps": "Ayuda a: {{names}}.",
-                "helps_nobody": "No ayuda a nadie de este equipo."
+                "helps_nobody": "No ayuda a nadie de este equipo.",
+                "for_species": "para {{species}}",
+                "for_line": "para la línea evolutiva de {{species}}",
+                "for_type": "para Pokémon de tipo {{type}}"
             },
             "target": {
                 "title": "Usar {{item}} en…",

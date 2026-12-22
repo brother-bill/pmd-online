@@ -6,6 +6,8 @@ import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component
 import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
 import { PmdPointerMediaService } from '../hover-detail/pmd-pointer-media.service';
+import { ExclusiveMarkPreviewService } from './exclusive-mark-preview.service';
+import { ExclusiveMarkComponent } from './exclusive-mark.component';
 import { mintId } from '../../lib/util/mint-id';
 
 /** The words of the detail pane: the cursor's pile, as the shelf shows it. */
@@ -34,6 +36,8 @@ export interface ItemShelfDetail {
      * Absent draws nothing.
      */
     readonly note?: string;
+    /** Preview: the exclusive item whose mark the pane draws, on its icon or beside its name. */
+    readonly markItem?: string;
 }
 
 /**
@@ -91,7 +95,7 @@ export interface ItemShelfDetail {
     selector: 'app-pmd-item-shelf',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdScrollShellComponent, PmdDialogScrollDirective, AutoScrollOverflowDirective],
+    imports: [ExclusiveMarkComponent, PmdScrollShellComponent, PmdDialogScrollDirective, AutoScrollOverflowDirective],
     host: {
         class: 'pmd-item-shelf',
         '[class.stacked]': 'stacked()',
@@ -122,12 +126,15 @@ export interface ItemShelfDetail {
                 <div class="panel-head">
                     <span class="thumb large" aria-hidden="true">
                         <ng-content select="[pmdShelfArt]" />
+                        @if (row.markItem && marks.style() !== 'off') {
+                        <app-exclusive-mark [itemId]="row.markItem" place="corner" />
+                        }
                     </span>
                     <div class="panel-lines">
                         @if (row.kind) {
                         <p class="panel-kind">{{ row.kind }}</p>
                         }
-                        <h3 class="panel-title">{{ row.title }}</h3>
+                        <h3 class="panel-title">{{ row.title }}@if (row.markItem && marks.style() !== 'off') {<app-exclusive-mark class="beside" [itemId]="row.markItem" place="beside" />}</h3>
                         <p class="panel-sub">{{ row.sub }}</p>
                     </div>
                 </div>
@@ -302,7 +309,15 @@ export interface ItemShelfDetail {
                 gap: var(--ui-space-4);
             }
 
+            .beside {
+                --exclusive-mark-size: calc(24px * var(--ui-font-scale, 1));
+                margin-inline-start: calc(6px * var(--ui-font-scale, 1));
+                vertical-align: middle;
+            }
+
             .thumb.large {
+                position: relative;
+                --exclusive-mark-size: calc(20px * var(--ui-font-scale, 1));
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -396,6 +411,8 @@ export interface ItemShelfDetail {
     ],
 })
 export class PmdItemShelfComponent {
+    /** The exclusive items' marks (a preview, off for players). */
+    protected readonly marks = inject(ExclusiveMarkPreviewService);
     private readonly media = inject(PmdPointerMediaService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslateService);
