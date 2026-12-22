@@ -714,6 +714,14 @@ export class TurnEngine implements TurnEngineContext {
     }) => Promise<'party' | 'storage' | null>;
 
     /**
+     * Whether the local roster can take one more, asked once a wild would
+     * join (doc 93 §5.3). At the cap it does not ask, so the "wants to join"
+     * line is not logged; `onWildRecruit` still hears of it and says what
+     * became of it. Unset means there is room.
+     */
+    hasRecruitRoom?: () => Promise<boolean>;
+
+    /**
      * The team-rank recruit bonus (doc 04), set by the scene when the floor
      * starts. Rank cannot change mid-floor, so a stored value is safe. The
      * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
@@ -11820,15 +11828,18 @@ export class TurnEngine implements TurnEngineContext {
         const roll = gameplayRng();
         if (!candidate.shiny && roll >= chance) return;
 
-        this.addMessage(
-            logLine(
-                candidate.shiny
-                    ? 'dungeon.log.recruit.offer-shiny'
-                    : 'dungeon.log.recruit.offer',
-                // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
-                { name: entityRef('neutral', candidate.species) },
-            ),
-        );
+        // After the draw, so a full roster spends exactly what one with room does.
+        if ((await this.hasRecruitRoom?.()) ?? true) {
+            this.addMessage(
+                logLine(
+                    candidate.shiny
+                        ? 'dungeon.log.recruit.offer-shiny'
+                        : 'dungeon.log.recruit.offer',
+                    // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
+                    { name: entityRef('neutral', candidate.species) },
+                ),
+            );
+        }
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage('dungeon.log.recruit.joined', { name: entityRef('ally', candidate.species) });

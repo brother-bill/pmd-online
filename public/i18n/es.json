@@ -3356,7 +3356,7 @@
                     "near": "Tu lista tiene {{used}} de {{cap}} Pokémon. Libera a algunos en el mostrador de Chansey para hacer sitio a nuevos reclutas.",
                     "dismiss": "Vale"
                 },
-                "wild": "{{species}} se habría unido, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon en el mostrador del equipo.",
+                "wild": "{{species}} quería unirse, pero tu lista está llena ({{cap}}). Libera a algunos en el mostrador de Chansey.",
                 "boss": "{{species}} se ofreció a unirse, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon y puede que vuelva a pedirlo.",
                 "raid_held": "Tu lista está llena ({{cap}}), así que el {{species}} variocolor te espera en el Registro del Gremio. Haz sitio y reclámalo allí.",
                 "prize_held": "Tu lista está llena ({{cap}}). El {{species}} variocolor te espera en el Registro del Gremio. Libera a algunos Pokémon y reclámalo allí."

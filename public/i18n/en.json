@@ -5188,7 +5188,7 @@
                     "near": "Your roster holds {{used}} of {{cap}} Pokémon. Set some free at Chansey's desk to make room for new recruits.",
                     "dismiss": "OK"
                 },
-                "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
+                "wild": "{{species}} wanted to join, but your roster is full ({{cap}}). Set some free at Chansey's desk.",
                 "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
                 "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
                 "prize_held": "Your roster is full ({{cap}}). The shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there."
