@@ -1,6 +1,7 @@
 import type { FloorEvent, GridPos, ReplicatedHit, SharedFloorWeather } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import { localItemKey } from './floor-item-wire';
+import { isFloorsOwnDrop } from './party-goods';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
@@ -75,6 +76,15 @@ export interface FloorItemInstance {
      * `floorStateHash`: an older build drops it, and would hash otherwise.
      */
     boxFoe?: string;
+    /**
+     * The peer whose bag it left (`party-goods.ts`). Like the two below it
+     * is out of `floorStateHash`, for `boxFoe`'s reason.
+     */
+    from?: string;
+    /** The peer it was thrown to and caught by. */
+    caughtBy?: string;
+    /** The floor made it: what a beaten foe left. */
+    spawned?: true;
 }
 
 export interface MissionFloorItem {
@@ -267,6 +277,11 @@ export interface FloorSimState {
      * exact answer a late joiner needs on top of its seeded floor.
      */
     items: Record<string, FloorItemInstance>;
+    /**
+     * Drops this floor has made by itself and been believed (`party-goods.ts`,
+     * `isFloorsOwnDrop`). Out of `floorStateHash`: an older build has none.
+     */
+    spawnedDrops?: number;
     /** Find-item claims survive tile replacement and carry into later floors. */
     missionItemClaims?: Record<string, MissionItemClaim>;
     /** Once true, every outstanding ware is theft and the shelf is free loot. */
@@ -1548,6 +1563,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         ownerPeerIds: prev?.ownerPeerIds,
                         recipientPeerId: body.recipientPeerId,
                         shopPrice: prev?.shopPrice ?? body.shopPrice,
+                        ...(prev?.from !== undefined ? { from: prev.from } : {}),
+                        ...(prev?.caughtBy !== undefined ? { caughtBy: prev.caughtBy } : {}),
+                        ...(prev?.spawned ? { spawned: true as const } : {}),
                     },
                 },
             };
@@ -1611,8 +1629,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'shopTurnedHostile': {
             const items: Record<string, FloorItemInstance> = {};
             for (const [key, item] of Object.entries(next.items)) {
-                const { shopPrice: _shopPrice, ...loot } = item;
-                items[key] = loot;
+                const { shopPrice, ...loot } = item;
+                // A ware nobody is left to sell is the floor's loot.
+                items[key] = shopPrice === undefined ? loot : { ...loot, spawned: true };
             }
             return { ...next, items, shopHostile: true, shopDebts: {} };
         }
@@ -1622,9 +1641,11 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // snatchable in its own right, and why the claim that retired
             // whatever was there before cannot block it.
             const key = tileKey(body.at);
+            const floorsOwn = isFloorsOwnDrop(next, body);
             return {
                 ...next,
                 shopDebts: shopDebtsOf(next),
+                ...(floorsOwn ? { spawnedDrops: (next.spawnedDrops ?? 0) + 1 } : {}),
                 items: {
                     ...next.items,
                     [key]: {
@@ -1632,6 +1653,8 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         itemKey: body.itemKey,
                         count: body.count ?? 1,
                         ...(body.boxFoe !== undefined ? { boxFoe: body.boxFoe } : {}),
+                        ...(floorsOwn ? { spawned: true as const } : { from: body.byPeerId }),
+                        ...(body.catcherPeerId !== undefined ? { caughtBy: body.catcherPeerId } : {}),
                     },
                 },
             };

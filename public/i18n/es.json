@@ -541,7 +541,8 @@
                 "offer-sent": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Si quieres, puedes añadir un regalo más.",
                 "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
                 "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
-                "nothing-ok": "Aceptar"
+                "nothing-ok": "Aceptar",
+                "held": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Regalos de agradecimiento que te esperan: {{count}}. Llegarán otro día."
             },
             "sos": {
                 "title": "¿Enviar un SOS?",
@@ -10513,6 +10514,12 @@
                 "notReady": "No listo",
                 "theirReady": "{{name}} está listo. Pulsa Listo cuando lo estés tú",
                 "waiting": "Estás listo, esperando a {{name}}"
+            },
+            "limit": {
+                "mine": "Demasiados por hoy. Esto te daría {{items}} y hoy aún puedes recibir {{room}} de otros jugadores, de un total de {{max}} al día. {{name}} tiene que ofrecer menos para que puedas pulsar Listo.",
+                "mineNone": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Aún puedes dar objetos: {{name}} tiene que quitar antes los suyos de la mesa.",
+                "theirs": "Demasiados para {{name}} por hoy. Esto le daría {{items}} y hoy aún puede recibir {{room}} de otros jugadores, de un total de {{max}} al día. Ofrece menos antes de pulsar Listo.",
+                "theirsNone": "{{name}} ya ha recibido hoy {{max}} objetos de otros jugadores, el máximo diario. Quita los tuyos de la mesa antes de pulsar Listo."
             }
         },
         "results": {
@@ -11772,7 +11779,8 @@
                 "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
                 "claimed-items-only": "¡Has reclamado {{items}}!",
                 "rescue-confirmed": "¡Rescate confirmado!",
-                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Este rescate incluye {{item}}, así que entrégalo otro día. El trabajo te espera."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -20275,7 +20283,10 @@
                     "intent-unreconciled": "el anfitrión no llegó a confirmar tus últimas acciones",
                     "round-gap": "se perdió una ronda",
                     "handover": "el anfitrión del piso no traspasó el piso"
-                }
+                },
+                "own-floor": "Solo tú ves {{item}} aquí. No se puede entregar a un compañero.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, así que {{item}} se queda en el suelo.",
+                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores."
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",

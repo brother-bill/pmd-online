@@ -52,6 +52,7 @@ function view(over: Partial<TradeView> = {}): TradeView {
         canCancel: true,
         handingOver: false,
         readyDeadline: null,
+        overLimit: null,
         lastChange: null,
         ...over,
     };
@@ -442,7 +443,8 @@ describe('TradeDialogComponent', () => {
 
     it('describes Ready with the whole trade in one sentence', async () => {
         const ready = el.querySelector<HTMLButtonElement>('.ready')!;
-        const id = ready.getAttribute('aria-describedby')!;
+        // The day's limit (empty here), then the sentence.
+        const [, id] = ready.getAttribute('aria-describedby')!.split(' ');
         const description = (): string => text(el.querySelector(`[id="${id}"]`));
         expect(description()).toBe(
             'story.trade.readyLine.sentence {"give":"story.trade.readyLine.item {\\"count\\":4,\\"item\\":\\"Oran Berry\\"}",' +
@@ -451,6 +453,37 @@ describe('TradeDialogComponent', () => {
         tradeView.set(view({ mine: [] }));
         await settle();
         expect(description()).toContain('"give":"story.trade.readyLine.nothing"');
+    });
+
+    it('says beside Ready, before a press, why the day’s limit holds it back, and which side has to offer fewer', async () => {
+        const ready = el.querySelector<HTMLButtonElement>('.ready')!;
+        const limit = el.querySelector<HTMLElement>('.limit')!;
+        expect(limit.getAttribute('role')).toBe('status');
+        expect(text(limit)).toBe('');
+        expect(ready.getAttribute('aria-disabled')).toBeNull();
+        expect(ready.getAttribute('aria-describedby')!.split(' ')).toContain(limit.id);
+
+        const cases = [
+            [{ side: 'mine', items: 9, room: 4 }, 'story.trade.limit.mine '],
+            [{ side: 'mine', items: 9, room: 0 }, 'story.trade.limit.mineNone '],
+            [{ side: 'theirs', items: 9, room: 4 }, 'story.trade.limit.theirs '],
+            [{ side: 'theirs', items: 9, room: 0 }, 'story.trade.limit.theirsNone '],
+        ] as const;
+        for (const [overLimit, key] of cases) {
+            tradeView.set(view({ overLimit }));
+            await settle();
+            expect(text(limit).startsWith(key), key).toBe(true);
+            expect(text(limit)).toContain('"max":50');
+            expect(ready.getAttribute('aria-disabled')).toBe('true');
+            ready.click();
+        }
+        expect(actions.toggleReady).not.toHaveBeenCalled();
+
+        tradeView.set(view());
+        await settle();
+        expect(text(limit)).toBe('');
+        ready.click();
+        expect(actions.toggleReady).toHaveBeenCalledOnce();
     });
 
     it('draws their side as read-only named tiles', async () => {
@@ -562,7 +595,7 @@ describe('TradeDialogComponent', () => {
         await settle();
         expect(tiles()[0].textContent).toContain('Baya Aranja');
         expect(text(el.querySelector('app-pmd-trade-summary [data-field="get"]'))).toContain('Baya Aranja ×2');
-        const ready = el.querySelector('.ready')!.getAttribute('aria-describedby')!;
+        const ready = el.querySelector('.ready')!.getAttribute('aria-describedby')!.split(' ')[1];
         expect(text(el.querySelector(`[id="${ready}"]`))).toContain('4 Baya Aranja');
         expect(liveText()).toContain('Baya Aranja');
         expect(el.textContent).not.toContain('Oran Berry');

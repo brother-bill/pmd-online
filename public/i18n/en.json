@@ -1794,7 +1794,8 @@
                 "offer-sent": "Your SOS offer, {{item}}, already went to your rescuer with the rescue. You can add one more gift if you like.",
                 "nothing": "You have nothing to give right now, and that's all right. Your rescuer still earns the board's rescue reward.",
                 "nothing-offered": "Your SOS offer, {{item}}, already went to your rescuer. There's nothing else to give right now, and that's all right.",
-                "nothing-ok": "OK"
+                "nothing-ok": "OK",
+                "held": "You've already taken {{max}} items from other players today, the most in one day. Thank-you gifts still waiting for you: {{count}}. They'll arrive on a later day."
             },
             "sos": {
                 "title": "Send an SOS?",
@@ -12362,6 +12363,12 @@
                 "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
                 "item": "{{count}} {{item}}",
                 "nothing": "nothing"
+            },
+            "limit": {
+                "mine": "Too many for today. This brings you {{items}}, and you can still take {{room}} from other players today, out of {{max}} a day. {{name}} has to offer fewer before you can press Ready.",
+                "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
+                "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
+                "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
             }
         },
         "tradeSummary": {
@@ -18128,7 +18135,8 @@
                 "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
-                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
+                "goods-limit": "You've already taken {{max}} items from other players today, the most in one day. This rescue comes with {{item}}, so turn it in on a later day. The job waits for you."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",
@@ -20826,7 +20834,10 @@
                     "intent-unreconciled": "the host never confirmed your last actions",
                     "round-gap": "a round went missing",
                     "handover": "the floor host did not hand the floor over"
-                }
+                },
+                "own-floor": "Only you can see the {{item}} here. It can't be handed to a teammate.",
+                "goods-limit": "You've already taken {{max}} items from other players today, so the {{item}} stays on the floor.",
+                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players."
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",

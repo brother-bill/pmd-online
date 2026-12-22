@@ -220,6 +220,7 @@ import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate'
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { itemNameLine, itemNameText } from '../../../shared/lib/items/item-name';
+import { isTradeable } from '../../../shared/lib/items/item-trade';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
@@ -375,6 +376,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../story/services/progression.service';
+import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { CraftingService } from '../../../core/services/craft-bench/crafting.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
@@ -775,6 +777,7 @@ export class DungeonScene extends BaseScene {
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
+    private readonly partyGoods = inject(PartyGoodsService);
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
@@ -3145,6 +3148,17 @@ export class DungeonScene extends BaseScene {
     private onItemDropped(data: EventMap[typeof AppEvents.ITEM_DROPPED]): void {
         this.redrawFloorItems();
         if (!this.session.isActive() || data.replicated || data.shopReturn) return;
+        // What a trade refuses cannot change hands on the floor either (doc
+        // 100 §4.8): it stays on ours, and no other game hears of it.
+        if (!data.spawned && !isTradeable(data.itemKey)) {
+            this.dungeonState.markOwnItem(data.x, data.y);
+            if (this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0) {
+                this.dungeonTurnStore.addMessage('dungeon.log.mp.own-floor', {
+                    item: getItemDef(data.itemKey)?.name ?? data.itemKey,
+                });
+            }
+            return;
+        }
         const catcher = data.catcherEntityId?.replace(/^peer-/, '');
         const count = data.count ?? 1;
         const queued = this.floorSync.reportItemDropped(
@@ -3153,6 +3167,7 @@ export class DungeonScene extends BaseScene {
             count,
             catcher,
             data.fromBag === true,
+            data.spawned === true,
         );
         if (!queued) {
             if (data.fromBag) this.refundUnqueuedDrop({ x: data.x, y: data.y }, data.itemKey, count);
@@ -3162,6 +3177,37 @@ export class DungeonScene extends BaseScene {
         if (catcher) {
             this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
         }
+    }
+
+    /**
+     * Why we may not take what lies on `at` (doc 100 §4.8): it is another
+     * player's goods and today's limit has no room for the whole stack. Null
+     * for everything else: the floor's loot, our own drop, a quest item.
+     */
+    private floorItemRefusal(at: GridPosition): LogLine | null {
+        if (!this.session.isActive() || this.dungeonState.ownItemAt(at.x, at.y)) return null;
+        const goods = this.floorSync.othersGoodsAt(at);
+        if (!goods) return null;
+        const room = Math.max(0, this.partyGoods.room() - this.floorSync.othersGoodsPending());
+        if (goods.count <= room) return null;
+        const item = getItemDef(goods.itemKey)?.name ?? goods.itemKey;
+        return room === 0
+            ? logLine('dungeon.log.mp.goods-limit', { item, max: BALANCE.partyGoods.itemsPerDay })
+            : logLine('dungeon.log.mp.goods-limit-room', { item, count: goods.count, room });
+    }
+
+    /**
+     * Put a party item on `at`. An item only our floor holds may lie there,
+     * which no other game can know: it moves to the nearest free tile (or
+     * back into the bag) rather than vanish under the newcomer.
+     */
+    private layPartyItem(at: GridPosition, lay: () => void): void {
+        const own = this.dungeonState.ownItemAt(at.x, at.y);
+        lay();
+        if (!own) return;
+        const moved = this.turnEngine?.layHostedItem(own.itemKey, at, own.count);
+        if (moved) this.dungeonState.markOwnItem(moved.x, moved.y);
+        else this.dungeonTurnStore.addToInventory(own.itemKey, own.count);
     }
 
     /**
@@ -5038,6 +5084,14 @@ export class DungeonScene extends BaseScene {
             // was a symptom of the claim never arriving, not of the drop.
             this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt, byPeerId) =>
                 this.landPeerDrop(at, itemKey, count, catchIt, byPeerId);
+            // Goods from other players: the day's limit is asked before a
+            // pickup, and the pickup is counted once the host has granted it
+            // (doc 100 §4.8).
+            this.turnEngine.floorItemRefusal = at => this.floorItemRefusal(at);
+            this.turnEngine.floorItemIsGoods = at => this.floorSync.playerGoodsAt(at) !== null;
+            this.floorSync.onGoodsTaken = goods =>
+                void this.partyGoods.record([goods]).catch(this.crashReports.reportRejection('dungeon/received-goods'));
+            void this.partyGoods.refresh().catch(this.crashReports.reportRejection('dungeon/received-goods-read'));
             // Somebody else got there first (SNATCH, owner ruling
             // 2026-09-21). Take the item off our floor whether or not we
             // were racing for it — `onClaimRejected` above handles the bag
@@ -6727,8 +6781,11 @@ export class DungeonScene extends BaseScene {
             if (!consumed && data.tiles[0]) this.pickupSfx.pickedUp(data.tiles[0].itemKey);
             if (this.session.isActive()) {
                 for (const tile of data.tiles) {
+                    if (tile.own) continue;
                     this.floorSync.claimItem({ x: tile.x, y: tile.y }, tile.itemKey, tile.count, undefined, {
                         consumed,
+                        // An ally of ours holds it now, so it was received
+                        kept: data.cause === 'pickup' && !data.byWild,
                     });
                 }
             }
@@ -12324,7 +12381,7 @@ export class DungeonScene extends BaseScene {
      */
     private landPeerDrop(at: GridPosition, itemKey: string, count: number, catchIt: boolean, byPeerId: string): void {
         const land = () => {
-            this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
+            this.layPartyItem(at, () => this.dungeonState.setItemAt(at.x, at.y, itemKey, count));
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: at.x,
                 y: at.y,
@@ -12554,23 +12611,13 @@ export class DungeonScene extends BaseScene {
             ) {
                 continue;
             }
-            if (item.shopPrice !== undefined) {
-                this.dungeonState.setShopItemAt(
-                    at.x,
-                    at.y,
-                    item.itemKey,
-                    item.count,
-                    item.shopPrice,
-                );
-            } else {
-                this.dungeonState.setItemAt(
-                    at.x,
-                    at.y,
-                    item.itemKey,
-                    item.count,
-                    item.missionId,
-                );
-            }
+            this.layPartyItem(at, () => {
+                if (item.shopPrice !== undefined) {
+                    this.dungeonState.setShopItemAt(at.x, at.y, item.itemKey, item.count, item.shopPrice);
+                } else {
+                    this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count, item.missionId);
+                }
+            });
         }
         this.redrawFloorItems();
     }
@@ -14057,12 +14104,13 @@ export class DungeonScene extends BaseScene {
         // Before the claim, which a tile already spent refuses on the spot
         if (treasure) DungeonScene.treasures(this).received(tagged.mission.id, data.itemKey);
         // MP first-claim arbitration (doc 10 §2): optimistic + rollback
-        if (this.session.isActive()) {
+        if (this.session.isActive() && !data.own) {
             this.floorSync.claimItem(
                 { x: data.x, y: data.y },
                 data.itemKey,
                 data.count,
                 ownTag ? undefined : data.missionId,
+                { kept: true },
             );
         }
         // Owner-routed plan items settle only after the host confirms

@@ -3646,6 +3646,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             if (!alive()) return;
             const received = await this.rescueThanks.receivePending();
             if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
+            if (alive()) await this.rescueThanks.announceHeld();
         } catch (error) {
             this.crashReports.reportRejection('hub/rescue-thanks-delivery')(error);
         }

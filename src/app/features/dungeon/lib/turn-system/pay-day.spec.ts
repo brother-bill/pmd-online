@@ -153,8 +153,9 @@ describe('Pay Day in the faint handler (TurnEngine.defeatEntity)', () => {
         await h.defeat(foe, h.leader, 'Pay Day', true);
         expect(h.placed).toEqual([{ ...FALLEN_AT, itemKey: POKE_MONEY_ITEM_ID, count: 37 }]);
         expect(h.rollMoneyPile).toHaveBeenCalledTimes(1);
-        // The party hears the amount; the pile was never in our bag.
-        expect(h.drops).toEqual([{ ...FALLEN_AT, itemKey: POKE_MONEY_ITEM_ID, count: 37 }]);
+        // The party hears the amount; the pile was never in our bag, and the
+        // floor made it, so every teammate's game lays it (doc 100 §4.8).
+        expect(h.drops).toEqual([{ ...FALLEN_AT, itemKey: POKE_MONEY_ITEM_ID, count: 37, spawned: true }]);
         expect(h.keys.filter(k => k === 'dungeon.log.item.pay-day-dropped')).toHaveLength(1);
         expect(h.messages).toContain('Rattata dropped 37 Poké!');
     });

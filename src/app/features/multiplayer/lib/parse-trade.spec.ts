@@ -55,6 +55,18 @@ describe('parseTradeMessage', () => {
         }
     });
 
+    it('carries the sender’s room for goods, and drops a bad one without refusing the message', () => {
+        const carriers = messages.filter(m => m.k === 'ask' || m.k === 'ans' || m.k === 'offer');
+        for (const message of carriers) {
+            for (const room of [0, 7, BALANCE.partyGoods.itemsPerDay]) {
+                expect(parseTradeMessage({ ...message, room })).toEqual({ ...message, room });
+            }
+            for (const room of [-1, 1.5, BALANCE.partyGoods.itemsPerDay + 1, NaN, '7', null]) {
+                expect(parseTradeMessage({ ...message, room })).toEqual(message);
+            }
+        }
+    });
+
     it('requires every field', () => {
         for (const message of messages) {
             for (const field of Object.keys(message)) {
