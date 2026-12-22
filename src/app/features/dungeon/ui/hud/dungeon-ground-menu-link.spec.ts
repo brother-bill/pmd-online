@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -16,6 +16,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { HudAnnouncerService } from './hud-announcer.service';
 
@@ -59,7 +60,7 @@ function leader(moves: string[], links: boolean[]) {
 
 const FOUR = ['Ember', 'Scratch', 'Growl', 'Smokescreen'];
 
-function render(moves: string[], links: boolean[], linkBoxes: number) {
+function render(moves: string[], links: boolean[], linkBoxes: number, extra: Provider[] = [], movesLabel = 'dungeon.hud.menu.moves') {
     const pad = new Subject<{ type: string; action: string }>();
     const addMessage = vi.fn();
     const bag = linkBoxes > 0 ? [{ itemKey: LINK_BOX_ITEM_ID, count: linkBoxes }] : [];
@@ -92,6 +93,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
             // UI asked for rather than a sentence en.json could reword.
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            ...extra,
         ],
     });
     const announce = vi.spyOn(TestBed.inject(HudAnnouncerService), 'announce');
@@ -122,7 +124,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
     const rows = () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')];
     // Tab opens the ground menu; Moves, then the Link moves row.
     key('Escape');
-    click('dungeon.hud.menu.moves');
+    click(movesLabel);
     return {
         fixture,
         addMessage,
@@ -145,6 +147,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         cursor: () => rows().findIndex(row => row.classList.contains('active')),
         title: () => host().querySelector('.menu-title')?.textContent?.trim() ?? '',
         info: () => host().querySelector('.menu-info')?.textContent?.trim() ?? '',
+        settle,
     };
 }
 
@@ -248,7 +251,23 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         view.fixture.detectChanges();
         expect(emitted).toEqual([]);
         expect(view.title()).toBe('story.moves.link.title');
-        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', { item: 'Link Box' });
+        expect(view.addMessage).toHaveBeenCalledWith('story.moves.link.no-box', {
+            item: { key: `item_names.id.${LINK_BOX_ITEM_ID}` },
+        });
+    });
+
+    it('names the Link Box in the language on screen, through a switch with the page open', () => {
+        const pack = switchablePack('es');
+        const view = render(FOUR, [false, false, false], 0, pack.providers, pack.instant('dungeon.hud.menu.moves'));
+        view.click(pack.instant('story.moves.link.open'));
+        const state = () => view.rows()[0].querySelector('app-move-row .state')?.textContent?.trim();
+        expect(state()).toBe('Necesita una Caja Enlace');
+        expect(view.rows()[0].getAttribute('aria-label')).toContain('necesita una Caja Enlace');
+
+        pack.language.set('en');
+        view.settle();
+        expect(state()).toBe('Needs a Link Box');
+        expect(view.rows()[0].getAttribute('aria-label')).toContain('Link Box');
     });
 
     it('links all FOUR moves: the cap is the whole moveset', () => {

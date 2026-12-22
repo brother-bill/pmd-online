@@ -1,5 +1,5 @@
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
@@ -10,6 +10,7 @@ import { moveDetails } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
@@ -123,6 +124,8 @@ function harness(options: {
     itemBindings?: EggItemBinding[];
     /** What the leader's roster row holds beside `PARTY`'s (its moves, links, PP). */
     leader?: { moves?: string[]; moveLinks?: boolean[]; pp?: number[] };
+    /** Providers that win over the ones above (a pack that can switch language). */
+    extra?: Provider[];
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -192,6 +195,7 @@ function harness(options: {
                 itemBindings: async () => options.itemBindings,
             } }]
             : []),
+        ...(options.extra ?? []),
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -694,6 +698,56 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             await openBag();
             (root.querySelectorAll('.item-entry')[1] as HTMLButtonElement).click();
             expect(openDialog).toHaveBeenCalledTimes(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('names every item in the language on screen, and follows a switch with the Bag open (#7288)', async () => {
+        const pack = switchablePack('es');
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 3 },
+                { itemId: tmItemId('Energy Ball'), qty: 1 },
+            ],
+            extra: pack.providers,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const rows = () => [...root.querySelectorAll<HTMLElement>('.item-entry')];
+        const names = () => rows().map(row => row.querySelector('app-bag-row .name')!.textContent!.trim());
+        const langs = () => rows().map(row => row.querySelector('app-bag-row .name')!.getAttribute('lang'));
+        const labels = () => rows().map(row => row.getAttribute('aria-label'));
+        const box = () => root.querySelector('app-item-box .name')!;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bolsa')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+
+            expect(names()).toEqual(['Baya Aranja', 'MT Energy Ball']);
+            expect(langs()).toEqual([null, null]);
+            expect(labels()[0]).toBe('Baya Aranja, 3');
+            expect(labels()[1]).toMatch(/^MT Energy Ball, 1, Grass/);
+            expect(box().textContent!.trim()).toBe('Baya Aranja');
+            expect(box().hasAttribute('lang')).toBe(false);
+
+            // Down to the TM: the switch keeps the cursor where it was.
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+            pack.language.set('ja');
+            fixture.detectChanges();
+            expect(names()).toEqual(['Oran Berry', 'TM Energy Ball']);
+            expect(langs()).toEqual(['en', 'en']);
+            expect(labels()[0]).toBe('Oran Berry, 3');
+            expect(box().textContent!.trim()).toBe('TM Energy Ball');
+            expect(box().getAttribute('lang')).toBe('en');
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

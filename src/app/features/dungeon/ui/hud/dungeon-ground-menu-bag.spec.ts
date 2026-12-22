@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -15,6 +16,8 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
+import { switchablePack } from '../../../../../testing/switchable-pack';
+import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { enNode } from '../../../../../testing/en-pack';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
@@ -41,7 +44,7 @@ function lookup(key: string): string {
     return typeof node === 'string' ? node : key;
 }
 
-function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
+function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void, extra: Provider[] = []) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
     TestBed.resetTestingModule();
@@ -59,6 +62,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
                     ),
             } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            ...extra,
         ],
     });
     // The real store, in the state the dungeon scene leaves it in on the
@@ -231,6 +235,60 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         view.fixture.detectChanges();
         expect(view.buttons().some(b => /^use$/i.test(b.textContent?.trim() ?? ''))).toBe(true);
         expect(box().dataset['item']).toBe(tm);
+    });
+
+    it('names every item in the language on screen, and follows a switch with the bag open (#7288)', () => {
+        const pack = switchablePack('es');
+        const tm = tmItemId('Flamethrower');
+        const view = render(store => {
+            store.addToInventory('oran_berry', 3);
+            store.addToInventory(tm, 1);
+        }, pack.providers);
+        view.key('Escape');
+        view.click(pack.instant('dungeon.hud.menu.items'));
+        const host = view.fixture.nativeElement as HTMLElement;
+        const rows = () => [...host.querySelectorAll<HTMLElement>('.item-entry')];
+        const names = () => rows().map(row => row.querySelector('app-bag-row .name')!.textContent!.trim());
+        const langs = () => rows().map(row => row.querySelector('app-bag-row .name')!.getAttribute('lang'));
+        const box = () => host.querySelector('app-item-box .name')!;
+
+        expect(names()).toEqual(['Baya Aranja', 'MT Flamethrower']);
+        expect(langs()).toEqual([null, null]);
+        expect(rows()[0].getAttribute('aria-label')).toBe('Baya Aranja, 3');
+        expect(rows()[1].getAttribute('aria-label')).toBe('MT Flamethrower, 1, Fire');
+        expect(box().textContent!.trim()).toBe('Baya Aranja');
+        expect(box().hasAttribute('lang')).toBe(false);
+
+        // Down to the TM: the switch keeps the cursor where it was.
+        view.key('ArrowDown');
+        pack.language.set('ja');
+        view.fixture.detectChanges();
+        expect(names()).toEqual(['Oran Berry', 'TM Flamethrower']);
+        expect(langs()).toEqual(['en', 'en']);
+        expect(rows()[0].getAttribute('aria-label')).toBe('Oran Berry, 3');
+        expect(box().textContent!.trim()).toBe('TM Flamethrower');
+        expect(box().getAttribute('lang')).toBe('en');
+
+        pack.language.set('es');
+        view.fixture.detectChanges();
+        expect(names()).toEqual(['Baya Aranja', 'MT Flamethrower']);
+        expect(box().textContent!.trim()).toBe('MT Flamethrower');
+    });
+
+    it('logs a stuck pile by a name the log can translate later', () => {
+        const pack = switchablePack('es');
+        const view = render(store => {
+            store.addToInventory('oran_berry', 1);
+            store.makeRandomItemSticky();
+        }, pack.providers);
+        view.key('Escape');
+        view.click(pack.instant('dungeon.hud.menu.items'));
+        const before = view.store.messages().length;
+        view.rowsNamed(/baya aranja/i)[0].click();
+        const [line] = view.store.messages().slice(before);
+        expect(translateLine(line, pack.instant)).toBe('¡Baya Aranja se ha pegado a tu bolsa! No se despega.');
+        pack.language.set('en');
+        expect(translateLine(line, pack.instant)).toContain('Oran Berry');
     });
 
     it('points the cursor row of every item submenu at the item box (doc 85 §4)', () => {

@@ -274,10 +274,6 @@
             "count": 1,
             "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
         },
-        "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
-            "count": 1,
-            "reason": "data-known 1: the item name Reviver Seed, passed as a param until it reads item-name.ts (#7288)"
-        },
         "src/app/features/dungeon/scenes/dungeon.scene.ts": {
             "count": 3,
             "reason": "internal 9: mplog"
@@ -305,10 +301,6 @@
         "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
-        "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
-            "count": 1,
-            "reason": "data-known 1: Link Box item name fallback (registry)"
         },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
@@ -461,10 +453,6 @@
         "src/app/features/rhythm/lib/rhythm-chart.ts": {
             "count": 17,
             "reason": "internal 17: chart validator messages (rhythm:validate)"
-        },
-        "src/app/features/rhythm/scenes/club.scene.ts": {
-            "count": 1,
-            "reason": "data-known 1: item-name fallback (registry item name)"
         },
         "src/app/features/story/config/story-runs.config.ts": {
             "count": 3,

@@ -1,10 +1,12 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LIB_GAME_MENU_ACTIONS, LibGamepadInputDevice, LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { enText } from '../../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../../testing/fake-gamepad';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { TrawlPickDialogComponent, type TrawlPickData } from './trawl-pick-dialog.component';
 
@@ -15,7 +17,7 @@ const ITEMS: TrawlPickData['items'] = [
     { itemKey: 'gravelerock', count: 4 },
 ];
 
-function render() {
+function render(extra: Provider[] = []) {
     const close = vi.fn();
     const pad = new Subject<unknown>();
     TestBed.configureTestingModule({
@@ -25,6 +27,7 @@ function render() {
             { provide: DialogRef, useValue: { close, disableClose: true, config: { disableClose: true } } },
             { provide: TranslationService, useValue: { instant: (key: string) => enText(key) } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            ...extra,
         ],
     });
     const fixture = TestBed.createComponent(TrawlPickDialogComponent);
@@ -58,6 +61,23 @@ describe('TrawlPickDialogComponent', () => {
         expect(rows()[1].textContent).toContain('×4');
         expect(rows()[2].textContent?.trim()).toBe('Keep none');
         expect(root.querySelector('[data-pmd-frame-close]')).toBeNull();
+    });
+
+    it('names the items in the language on screen, through a switch while it is open (#7288)', async () => {
+        const pack = switchablePack('es');
+        const { root, rows, settle } = render(pack.providers);
+        await settle();
+        const name = () => rows()[0].querySelector('.name')!;
+        expect(name().textContent!.trim()).toBe('Baya Aranja');
+        expect(name().hasAttribute('lang')).toBe(false);
+        expect(rows()[0].getAttribute('aria-label')).toBe('Baya Aranja, 1');
+        expect(root.querySelector('app-item-box .name')!.textContent!.trim()).toBe('Baya Aranja');
+
+        pack.language.set('ja');
+        await settle();
+        expect(name().textContent!.trim()).toBe('Oran Berry');
+        expect(name().getAttribute('lang')).toBe('en');
+        expect(rows()[0].getAttribute('aria-label')).toBe('Oran Berry, 1');
     });
 
     it('a tap or a click keeps that row: its index, or null for Keep none', () => {

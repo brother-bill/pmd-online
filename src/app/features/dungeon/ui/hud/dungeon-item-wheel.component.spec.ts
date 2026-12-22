@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -10,6 +10,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { logText } from '../../../../../testing/log-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
@@ -61,9 +62,10 @@ describe('the item wheel on its own (fakes around it)', () => {
         touch?: boolean;
         family?: PadFamily;
         device?: 'keyboard' | 'gamepad' | 'touch';
+        extra?: Provider[];
     }
 
-    function setup({ slots = [], bag = [], touch = false, family = 'xbox', device = 'gamepad' }: Options = {}) {
+    function setup({ slots = [], bag = [], touch = false, family = 'xbox', device = 'gamepad', extra = [] }: Options = {}) {
         const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
         const flag = signal(false);
         const groundMenuOpen = signal(false);
@@ -120,6 +122,7 @@ describe('the item wheel on its own (fakes around it)', () => {
                         analog: () => new Subject(),
                     },
                 },
+                ...extra,
             ],
         });
         const items = TestBed.createComponent(DungeonItemWheelComponent);
@@ -148,6 +151,20 @@ describe('the item wheel on its own (fakes around it)', () => {
         const spoke = (slot: number) => itemHost.querySelector<HTMLButtonElement>(`.spoke[data-quick-slot="${slot}"]`)!;
         return { send, actionFor, registered, pressed, flag, groundMenuOpen, pagerFocused, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
     }
+
+    it('names a spoke in the language on screen, through a switch with the wheel open (#7288)', () => {
+        const pack = switchablePack('es');
+        const view = setup({ slots: [BERRY], bag: [{ itemKey: BERRY, count: 3 }], extra: pack.providers });
+        view.send('itemWheelHold', 'down');
+        const shown = () => view.spoke(1).querySelector('.name')!.textContent!.trim();
+        expect(shown()).toBe('Baya Aranja');
+        expect(view.spoke(1).getAttribute('aria-label')).toMatch(/^Baya Aranja, 3/);
+
+        pack.language.set('en');
+        view.render();
+        expect(shown()).toBe('Oran Berry');
+        expect(view.spoke(1).getAttribute('aria-label')).toMatch(/^Oran Berry, 3/);
+    });
 
     describe('RT opens it, LT the move wheel, never both', () => {
         it('binds its hold to RT alone, and the move wheel to LT alone', () => {

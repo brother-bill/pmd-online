@@ -36,6 +36,7 @@ import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
 import { provideFigureSnapshot } from './shell/phaser-game/figure-snapshot.provider';
+import { providePageLanguage } from './core/services/i18n/page-language';
 import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
@@ -207,6 +208,8 @@ export const appConfig: ApplicationConfig = {
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
+        // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).
+        providePageLanguage(),
         // Arrivals from outside the game get a moveset the dungeon allows (`ARRIVAL_MOVES`).
         provideArrivalMoves(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).

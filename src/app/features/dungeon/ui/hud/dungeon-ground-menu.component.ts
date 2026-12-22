@@ -85,7 +85,6 @@ import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dial
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { PEER_MEMBER_PREFIX, peerMemberId } from './party-member-id';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
     describeItem,
@@ -98,6 +97,8 @@ import {
     exclusiveHelpsLine,
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
+import { itemNameLine, itemNameText } from '../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
@@ -771,12 +772,15 @@ export class DungeonGroundMenuComponent {
      * translates a log line.
      */
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly doc = inject(DOCUMENT);
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -1210,7 +1214,7 @@ export class DungeonGroundMenuComponent {
             stuck: m.stuck && !!m.held,
             heldKey: m.held ?? null,
             holding: m.held
-                ? `holds ${ITEM_CONFIGS[m.held]?.name ?? m.held}${
+                ? `holds ${this.getItemName(m.held)}${
                       m.stuck ? ` 🔒 ${this.stickyMark()}` : ''
                   }`
                 : 'holds nothing',
@@ -2440,8 +2444,8 @@ export class DungeonGroundMenuComponent {
      */
     protected readonly linkBoxes = computed(() => this.store.looseCount(LINK_BOX_ITEM_ID));
 
-    /** The item that buys a link, by its registry name ("Link Box"). */
-    private readonly linkBoxName = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
+    /** The item that buys a link, by name ("Link Box"), in the player's language. */
+    private readonly linkBoxName = computed(() => this.getItemName(LINK_BOX_ITEM_ID));
 
     /**
      * The info line under the Link Moves page (and under the row that opens
@@ -2462,7 +2466,7 @@ export class DungeonGroundMenuComponent {
      */
     private linkCostLine(): string {
         if (!linkBoxRequiredAt('dungeon')) return '';
-        return this.t('story.moves.link.cost', { item: this.linkBoxName, count: this.linkBoxes() });
+        return this.t('story.moves.link.cost', { item: this.linkBoxName(), count: this.linkBoxes() });
     }
 
     /** The arranged member's move names and link flags, off the entity sync. */
@@ -2518,12 +2522,12 @@ export class DungeonGroundMenuComponent {
                 fact: refusal === 'full'
                     ? this.t('story.moves.link.full')
                     : refusal === 'no-box'
-                      ? this.t('story.moves.link.needs-box', { item: this.linkBoxName })
+                      ? this.t('story.moves.link.needs-box', { item: this.linkBoxName() })
                       : this.t('story.moves.link.pick'),
                 aria: refusal === 'full'
                     ? this.t('story.moves.link.aria.full', { move: name, max: BALANCE.maxLinkedMoves })
                     : refusal === 'no-box'
-                      ? this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName })
+                      ? this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName() })
                       : this.t('story.moves.link.aria.pick', { move: name }),
             };
         });
@@ -2580,7 +2584,7 @@ export class DungeonGroundMenuComponent {
             // A partner inside a chain brings the chain from its head, so
             // the line names the head rather than saying "right under".
             const head = moves[chainBlockAt(moves, links, index).start] ?? name;
-            const params = { first, second: name, slot: slotNo, item: this.linkBoxName, head };
+            const params = { first, second: name, slot: slotNo, item: this.linkBoxName(), head };
             const info = this.t(
                 head !== name
                     ? 'story.moves.link.partner.info-chain'
@@ -2592,9 +2596,9 @@ export class DungeonGroundMenuComponent {
             if (this.linkUnaffordable()) {
                 return {
                     ...base, plan: null,
-                    fact: this.t('story.moves.link.needs-box', { item: this.linkBoxName }),
+                    fact: this.t('story.moves.link.needs-box', { item: this.linkBoxName() }),
                     aria: this.t('story.moves.link.partner.aria.needs-box', params),
-                    info: `${info} ${this.t('story.moves.link.no-box', { item: this.linkBoxName })}`,
+                    info: `${info} ${this.t('story.moves.link.no-box', { item: this.linkBoxName() })}`,
                 };
             }
             return {
@@ -2733,7 +2737,7 @@ export class DungeonGroundMenuComponent {
             return;
         }
         if (row.refusal === 'no-box') {
-            this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
+            this.store.addMessage('story.moves.link.no-box', { item: itemNameLine(LINK_BOX_ITEM_ID) });
             this.playSound('menuCancel');
             return;
         }
@@ -2769,7 +2773,7 @@ export class DungeonGroundMenuComponent {
             } else if (row.refusal) {
                 this.store.addMessage('story.moves.link.same-chain', { first, second: row.name });
             } else {
-                this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
+                this.store.addMessage('story.moves.link.no-box', { item: itemNameLine(LINK_BOX_ITEM_ID) });
             }
             this.playSound('menuCancel');
             return;
@@ -3808,13 +3812,13 @@ export class DungeonGroundMenuComponent {
     }
 
     private stickyRefusal(itemKey: string): LogLine {
-        return logLine('story.bag.sticky.blocked', { item: this.getItemName(itemKey) });
+        return logLine('story.bag.sticky.blocked', { item: itemNameLine(itemKey) });
     }
 
     /** Why a HELD item won't come off — the other half of doc 30 §1.4. */
     private stuckHeldRefusal(pokemon: string, itemKey: string): LogLine {
         return logLine('story.bag.sticky.heldBlocked', {
-            item: this.getItemName(itemKey),
+            item: itemNameLine(itemKey),
             pokemon,
         });
     }
@@ -3846,7 +3850,7 @@ export class DungeonGroundMenuComponent {
     }
 
     protected getItemName(itemKey: string): string {
-        return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        return itemNameText(itemKey, (key, params) => this.t(key, params));
     }
 
     private navigateUp(): void {

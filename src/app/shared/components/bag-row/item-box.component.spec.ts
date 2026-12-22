@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
+import { switchablePack } from '../../../../testing/switchable-pack';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
 
@@ -28,13 +30,14 @@ interface BoxInputs {
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
-    function render(inputs: BoxInputs) {
+    function render(inputs: BoxInputs, extra: Provider[] = []) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 { provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
                 { provide: TypeIconSheetService, useValue: { ready: () => false, url: '' } },
+                ...extra,
             ],
         });
         const fixture = TestBed.createComponent(ItemBoxComponent);
@@ -66,12 +69,28 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(text('.name')).toBe('Oran Berry');
         expect(text('.category')).toBe('Berry');
         expect(text('.desc')).toBe(describeItem('oran_berry'));
-        // Registry English, said as English until #5348.
-        expect(box.querySelector('.name')!.getAttribute('lang')).toBe('en');
+        // The name is in the page's language; the description is always registry English.
+        expect(box.querySelector('.name')!.hasAttribute('lang')).toBe(false);
         expect(box.querySelector('.desc')!.getAttribute('lang')).toBe('en');
         // No TM facts, no town cue.
         expect(box.querySelector('.tm')).toBeNull();
         expect(box.querySelector('.town')).toBeNull();
+    });
+
+    it('says its name is English only where it is; the description always is (WCAG 3.1.2)', () => {
+        const pack = switchablePack('es');
+        const { fixture, box, text } = render({ itemId: 'oran_berry', name: 'Baya Aranja' }, pack.providers);
+        const lang = (selector: string) => box.querySelector(selector)!.getAttribute('lang');
+        expect(text('.name')).toBe('Baya Aranja');
+        expect(lang('.name')).toBeNull();
+        expect(lang('.desc')).toBe('en');
+        expect(text('.category')).toBe(pack.instant('story.bag.category.berry'));
+
+        pack.language.set('ja');
+        fixture.detectChanges();
+        expect(lang('.name')).toBe('en');
+        expect(lang('.desc')).toBe('en');
+        expect(text('.category')).toBe(pack.instant('story.bag.category.berry'));
     });
 
     it('draws its sprite at ITEM_BOX_ART_PX (48 design px)', () => {

@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { switchablePack } from '../../../../testing/switchable-pack';
 import { AssetService } from '../../../core/services/asset.service';
 import { getItemDef, tmItemId } from '../../config/item-registry';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
@@ -35,13 +36,14 @@ const WORDS: Record<string, string> = {
 };
 
 describe('BagRowComponent (doc 85 §4)', () => {
-    function render(set: (host: HostComponent) => void = () => undefined) {
+    function render(set: (host: HostComponent) => void = () => undefined, extra: Provider[] = []) {
         TestBed.configureTestingModule({
             imports: [HostComponent],
             providers: [
                 { provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
                 { provide: TypeIconSheetService, useValue: { ready: () => false, url: '' } },
+                ...extra,
             ],
         });
         const fixture = TestBed.createComponent(HostComponent);
@@ -59,10 +61,37 @@ describe('BagRowComponent (doc 85 §4)', () => {
         expect(row.querySelector('.art app-item-icon')).not.toBeNull();
         expect(row.querySelector('.art')!.getAttribute('aria-hidden')).toBe('true');
         expect(row.querySelector('.name')!.textContent!.trim()).toBe('Oran Berry');
-        // Item names stay registry English until #5348.
-        expect(row.querySelector('.name')!.getAttribute('lang')).toBe('en');
+        // English on an English page: the page's own language, so no `lang`.
+        expect(row.querySelector('.name')!.hasAttribute('lang')).toBe(false);
         expect(row.querySelector('.count')!.textContent!.trim()).toBe('×3');
         expect(row.querySelector('.marks .host-mark')!.textContent).toBe('Slot 2');
+    });
+
+    it('says its name is English only where it is, and follows a language switch (WCAG 3.1.2)', () => {
+        const pack = switchablePack('es');
+        const { fixture, row } = render(host => {
+            host.name.set('Baya Aranja');
+            host.sticky.set(true);
+        }, pack.providers);
+        const name = row.querySelector('.name')!;
+        const sticky = () => row.querySelector('.mark.sticky')!.textContent!.trim();
+        expect(name.textContent!.trim()).toBe('Baya Aranja');
+        expect(name.hasAttribute('lang')).toBe(false);
+        expect(sticky()).toBe(pack.instant('story.bag.sticky.marker'));
+
+        // Japanese has no item names: the English one, said as English.
+        const spanish = sticky();
+        pack.language.set('ja');
+        fixture.detectChanges();
+        expect(name.getAttribute('lang')).toBe('en');
+        expect(sticky()).toBe(pack.instant('story.bag.sticky.marker'));
+        expect(sticky()).not.toBe(spanish);
+
+        // An exclusive item has no Spanish name yet (doc 88).
+        pack.language.set('es');
+        fixture.componentInstance.itemId.set('grass_silk');
+        fixture.detectChanges();
+        expect(name.getAttribute('lang')).toBe('en');
     });
 
     it('sizes the sprite to the text by default (the town Bag), with no inline size', () => {

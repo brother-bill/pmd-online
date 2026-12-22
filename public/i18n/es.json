@@ -5796,7 +5796,7 @@
                 "holds_nothing": "no lleva nada",
                 "tactics": "Tácticas",
                 "moves": "Movimientos",
-                "take": "Quitar el {{item}}",
+                "take": "Quitar {{item}}",
                 "take_none": "Quitar un objeto",
                 "take_hint": "De vuelta a la mochila.",
                 "hint": "Decide cómo lucha un compañero, cédele el mando o recupera un objeto equipado."
@@ -6902,8 +6902,8 @@
         "bag": {
             "sticky": {
                 "marker": "Pegado",
-                "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
-                "heldBlocked": "¡La {{item}} está pegada a {{pokemon}}! No se despega. Busca un Orbe Limpieza.",
+                "blocked": "¡{{item}} se ha pegado a tu bolsa! No se despega.",
+                "heldBlocked": "¡{{item}} se ha pegado a {{pokemon}}! No se despega. Busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «Mm. Ese está bien pegado a tu bolsa. Entonces, un Orbe Limpieza.»"
             },
             "exclusive": {
@@ -8015,15 +8015,15 @@
                 "hint": "Elige un movimiento y luego el movimiento con el que enlazarlo. Si están separados, el segundo se coloca justo debajo del primero. Los movimientos enlazados se ejecutan en el mismo turno, de arriba abajo, cada uno gastando sus propios PP, y todos son un poco menos precisos.",
                 "linked": "Enlazado",
                 "too-long": "Una cadena puede tener como máximo {{max}} movimientos.",
-                "cost": "Cada nuevo enlace gasta un {{item}}. Tienes {{count}}. Romper un enlace es gratis.",
-                "needs-box": "Necesita un {{item}}",
-                "no-box": "No hay ningún {{item}} en la bolsa para enlazar.",
+                "cost": "Cada nuevo enlace gasta una {{item}}. Tienes {{count}}. Romper un enlace es gratis.",
+                "needs-box": "Necesita una {{item}}",
+                "no-box": "No hay ninguna {{item}} en la bolsa para enlazar.",
                 "aria": {
                     "break": "Romper el enlace entre {{first}} y {{second}}",
                     "in-chain": "forma parte de una cadena enlazada",
                     "sealed": "sellado",
                     "pick": "Enlazar {{move}} con otro movimiento",
-                    "pick-needs-box": "Enlazar {{move}} con otro movimiento, necesita un {{item}}",
+                    "pick-needs-box": "Enlazar {{move}} con otro movimiento, necesita una {{item}}",
                     "full": "{{move}}, su cadena está llena con {{max}} movimientos"
                 },
                 "pick": "Enlazar…",
@@ -8049,7 +8049,7 @@
                         "too-long": "{{move}}, la cadena pasaría de {{max}} movimientos",
                         "next": "Enlazar {{first}} con {{second}}",
                         "move": "Enlazar {{first}} con {{second}}, {{second}} pasa a la casilla {{slot}}",
-                        "needs-box": "Enlazar {{first}} con {{second}}, necesita un {{item}}"
+                        "needs-box": "Enlazar {{first}} con {{second}}, necesita una {{item}}"
                     }
                 }
             },

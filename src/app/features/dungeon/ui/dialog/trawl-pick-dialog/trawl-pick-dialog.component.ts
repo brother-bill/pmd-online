@@ -11,8 +11,10 @@ import { bagRowAriaLabel, bagTmFacts } from '../../../../../shared/components/ba
 import { BagRowComponent } from '../../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../../shared/components/bag-row/item-box.component';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { describeItem } from '../../../../../shared/config/item-registry';
 import { BAG_ROW_ART_PX } from '../../../../../shared/config/list-rows.config';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 
 export interface TrawlPickData {
     /** What came to the leader, in the floor's scan order (`DungeonStateManager.takeLyingItems`). */
@@ -134,36 +136,41 @@ export class TrawlPickDialogComponent {
     private readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     private readonly data = inject<TrawlPickData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly artPx = BAG_ROW_ART_PX;
     protected readonly boxId = `trawl-item-box-${nextBoxId++}`;
     protected readonly describe = describeItem;
     protected readonly cursor = signal(0);
 
-    protected readonly rows: readonly TrawlRow[] = this.data.items.map(({ itemKey, count }) => ({
-        itemKey,
-        count,
-        name: getItemDef(itemKey)?.name ?? itemKey,
-    }));
+    protected readonly rows = computed<readonly TrawlRow[]>(() =>
+        this.data.items.map(({ itemKey, count }) => ({
+            itemKey,
+            count,
+            name: itemNameText(itemKey, (key, params) => this.t(key, params)),
+        })),
+    );
 
     /** The item under the cursor, or undefined on "Keep none". */
-    protected readonly current = computed<TrawlRow | undefined>(() => this.rows[this.cursor()]);
+    protected readonly current = computed<TrawlRow | undefined>(() => this.rows()[this.cursor()]);
 
     protected readonly options = computed<LibGameMenuOption<TrawlRow>[]>(() => [
-        ...this.rows.map(row => ({
+        ...this.rows().map(row => ({
             label: row.name,
             value: row,
             ariaLabel: bagRowAriaLabel(
                 `${row.name}, ${row.count}`,
                 { tmType: bagTmFacts(row.itemKey)?.type ?? null },
-                (key, params) => String(this.trans.instant(key, params)),
+                (key, params) => this.t(key, params),
             ),
         })),
         { label: this.t('dungeon.trawl.none') },
     ]);
 
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
+    protected t(key: string, params?: object): string {
+        this.language();
+        return String(this.trans.instant(key, params));
     }
 
     protected pick(event: LibGameMenuSelectEvent<TrawlRow>): void {

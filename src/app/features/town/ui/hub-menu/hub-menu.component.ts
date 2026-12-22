@@ -48,7 +48,6 @@ import { worldRoomCounts } from '../../../multiplayer/lib/world-room-population'
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { describeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
 import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
@@ -57,6 +56,8 @@ import {
     exclusiveHelpsLine,
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
@@ -1035,8 +1036,11 @@ export class HubMenuComponent {
      * params.
      */
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -1960,7 +1964,7 @@ export class HubMenuComponent {
     }
 
     protected getItemName(itemId: string): string {
-        return ITEM_CONFIGS[itemId]?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /**

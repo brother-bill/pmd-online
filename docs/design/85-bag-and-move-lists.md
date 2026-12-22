@@ -324,8 +324,11 @@ marks.
 - **Language:** every new word is a key in en, es and ja. Move names stay
   English (owner). Item names have Spanish rows and one helper,
   `shared/lib/items/item-name.ts` (#7288); in Japanese they stay English.
-  Until a list reads that helper its item names, like the move names and
-  the effect text, are registry English marked `lang="en"`.
+  The bag row and the item box mark a name `lang="en"` only where it is
+  English on a page that is not (`itemNameLang`), and every bag menu, the
+  quick items and the item wheel follow a language switch while open
+  (`PAGE_LANGUAGE`, `core/services/i18n/page-language.ts`). The move names
+  and the effect text are registry English marked `lang="en"`.
 
 ## §8 Behavior (decided)
 
