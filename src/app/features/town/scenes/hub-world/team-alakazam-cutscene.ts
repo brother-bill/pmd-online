@@ -63,17 +63,14 @@ const TEAM = {
  * the move survivable in the first place, and it is what will hold if a
  * later district takes one of these counters away again.
  *
- * Each witness names the team in its own voice (doc 60 §7 R8). "That's
- * Team Alakazam!" was a clerk's line anyone could take until the cast had
- * tics; a gushing fan is wrong for Kangaskhan, whose whole vocabulary is
- * "Mm." and a shelf, and for Persian, who only admires himself. So the
- * fallbacks say it as they would: `.storage` and `.bank` beside Chansey's
- * `react.1`. (The guest-book line went to the Partner, 2026-11-03.)
+ * Her line survives the swap by design: "that's Team Alakazam" is a
+ * clerk's line, not hers. (The guest-book line went to the Partner,
+ * 2026-11-03.)
  */
 const WITNESSES = [
-    { station: 'team', species: 'Chansey', dexNo: 113, react: 'story.act1.alakazam.react.1' },
-    { station: 'storage', species: 'Kangaskhan', dexNo: 115, react: 'story.act1.alakazam.react.storage' },
-    { station: 'bank', species: 'Persian', dexNo: 53, react: 'story.act1.alakazam.react.bank' },
+    { station: 'team', species: 'Chansey', dexNo: 113 },
+    { station: 'storage', species: 'Kangaskhan', dexNo: 115 },
+    { station: 'bank', species: 'Persian', dexNo: 53 },
 ] as const;
 
 /**
@@ -190,7 +187,7 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
         .filter((point): point is StagePoint => point !== null)
         .slice(0, 2);
     for (const point of reacting) void director.emote(point, '!');
-    await ctx.say([clerk(witness.react, 'Surprised')]);
+    await ctx.say([clerk('story.act1.alakazam.react.1', 'Surprised')]);
 
     // The team walks into the square — flankers keep pace while the
     // walk-and-talk lands (talking over un-awaited walks)

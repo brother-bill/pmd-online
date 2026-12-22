@@ -428,13 +428,13 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         id: 'sudowoodo-tree',
         speakers: ['wareshop'],
         keyBase: 'story.chatter.sudowoodo-tree',
-        lines: 3,
+        lines: 2,
     },
     {
         id: 'kecleon-stones',
         speakers: ['megashop'],
         keyBase: 'story.chatter.kecleon-stones',
-        lines: 3,
+        lines: 2,
     },
     {
         id: 'persian-chansey-filing',
@@ -582,14 +582,6 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         speakers: ['yard'],
         keyBase: 'story.chatter.munchlax-tell',
         lines: 2,
-    },
-    // Munchlax's grudge stand-in (doc 60 §4): nobody, so the fence, which
-    // "cheats". Doc 20 §4.1 is the joke of having no real grudge at all.
-    {
-        id: 'munchlax-fence',
-        speakers: ['yard'],
-        keyBase: 'story.chatter.munchlax-fence',
-        lines: 1,
     },
     // Chimecho's grudge (doc 20 §4.4): Persian files everything twice and
     // still cannot tell you where anybody is. She has one slip of paper.

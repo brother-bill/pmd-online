@@ -60,7 +60,7 @@ import {
     ZAPDOS_FIRST,
 } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
-import { BIDOOF_GUARDIAN_VOICE, GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
+import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
 import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
@@ -978,14 +978,12 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'bidoof',
             title: 'Bidoof at Tiny Woods',
-            where:
-                'Tiny Woods boss floor, first win: the guardian template played straight, three boxes of dots, ' +
-                "with three of the intro's boss lines in Bidoof's own voice (BIDOOF_FIRST, BIDOOF_GUARDIAN_VOICE).",
+            where: 'Tiny Woods boss floor, first win: the guardian template played straight, three boxes of dots (BIDOOF_FIRST).',
             beatId: 'act1.bidoof',
             dungeonId: 'tiny-woods',
             params: { species: 'Bidoof' },
             entries: [
-                ...guardianIntro('Bidoof', 3, BIDOOF_GUARDIAN_VOICE),
+                ...guardianIntro('Bidoof', 3),
                 ...guardianOutroOpening('Bidoof', 3),
                 choice('bidoof-savings', 'story.act1.bidoof.savings', {
                     take: [...GUARDIAN_CHEST, hero('story.act1.bidoof.outro.take.1')],
@@ -1000,15 +998,7 @@ const ACT1_OPENING: ScriptSection = {
             beatId: 'act1.alakazam-sighting',
             entries: [
                 stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
-                when(
-                    'Chansey is standing at the register, or none of the three is',
-                    [as('Chansey')('story.act1.alakazam.react.1')],
-                    [
-                        when('Kangaskhan is standing at storage', [as('Kangaskhan')('story.act1.alakazam.react.storage')], [
-                            as('Persian')('story.act1.alakazam.react.bank'),
-                        ]),
-                    ],
-                ),
+                as('Chansey')('story.act1.alakazam.react.1'),
                 stage('The team walks into the square, talking.'),
                 as('Alakazam')('story.act1.alakazam.walk.1'),
                 as('Charizard')('story.act1.alakazam.walk.2'),

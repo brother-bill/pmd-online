@@ -550,7 +550,7 @@ says why:
 |---|---|---|
 | `story.square.charter.badge.1` | Ampharos | "…The badge. Right. It does one thing. Lampkeepers talk to each other. That's the whole trick." |
 | `story.square.charter.badge.2` | Ampharos | "Persian says it's a 'communication asset'. It's a badge, Persian. You pin it on." |
-| `story.square.charter.badge.3` | Partner | "Can I have one?" *(species variants via `_species_<slug>`)* |
+| `story.square.charter.badge.3` | Partner | "Can I have one?" *(species variants via `.species_<slug>`)* |
 | `story.chat.locked.1` | — | "The badge would let you talk to your team. You don't have one yet." |
 | `story.chat.nopartner.1` | — | "Nobody's on the badge right now." |
 | `story.chatter.pelipper-badge.1` | Pelipper | "A badge is not a *stamp*. People keep assuming." |
