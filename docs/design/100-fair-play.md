@@ -1,10 +1,10 @@
 # 100. Fair play online: every way one player's edited save reaches another player, and the smallest root fixes
 
-_Provenance: **a proposal, waiting for the owner's yes or no on §7.** First
-written as doc 97 by fleet job 11102 on 2026-12-22 (ticket #7153). The owner
-answered "not yet" the same day and asked for a fuller study, and job 11130
-rewrote it under this number (97, 98 and 99 are taken). Nothing here is
-built. Every server fact was read in the code: api-time `5e46d57f`, pmd-contracts `ed9e6ee`, pmd-online
+_Provenance: **approved by the owner on 2026-12-22, all 11 steps in §7's
+order (§7.1).** First written as doc 97 by fleet job 11102 on 2026-12-22 (ticket #7153). The owner
+answered "not yet" the same day and asked for a fuller study, job 11130
+rewrote it under this number (97, 98 and 99 are taken), and job 11158 recorded
+the approval and added §1.10. Nothing here is built. Every server fact was read in the code: api-time `5e46d57f`, pmd-contracts `ed9e6ee`, pmd-online
 `e491c950f`, brobot `46abe8b`, and the Minecraft server's `minecraft-monday`
 `master`. Line numbers are from those commits and will drift. A bare file
 name in a server citation is under api-time's `src/app-modules/pmd/`. **This repository is public**, so this document says
@@ -238,6 +238,45 @@ at accounts, one at a time, when somebody opens it (doc 24 §5 item 12,
 **What we cannot do:** stop one source of payments, or take back Poké that
 was paid by mistake. The ledger knows every payment, so both are small
 additions (§7, steps 1 and 4).
+
+### §1.10 What our own unusual-activity list says
+
+The owner asked, with the approval, to look at the unusual activity already
+flagged in production, "like someone who has 1 billion poke dollars". An
+admin sees it as a chip on each player and as a review queue of save scans.
+**Every flag asks a person to look, and none of them does anything by
+itself.** This table says what can set each one off. The counts from
+production go into the private review (§7, step 1), never here and never with
+a player's name.
+
+| What is flagged | An honest cause | A bug of ours | A path that explains it |
+|---|---|---|---|
+| Far more money than the rank suggests, or a sudden jump (`wealth-above-rank-ceiling.ts`, `wealth-jump.ts`, and the scan's money and bank gains) | A long casino night, a big sale, a withdrawal from the vault | A reward paid twice | An edited save; goods or Poké handed over in a party (P14, P15, P18, P20) |
+| A level, EXP, unlocks or a roster that grew too fast (`level-implausible.ts`, `roster-growth.ts`, the scan's gains) | A long time offline and one sync; many Pokémon arriving from the vault, Twitch or Minecraft | A merge of two devices that counts something twice | An edited save; a false or an overleveled host (P18) |
+| An item stack over the limit, an item few others hold that many of, or an item the game does not have (`item-over-cap.ts`, `item-unknown.ts`, the scan) | A save from before the limits | **Our item list is older than the game**, which has happened twice; duplicate rows | An edited save; hand-overs (P14 to P16) |
+| A bag carried into a dungeon that the last save does not explain (`loadout-unexplained.ts`) | A trade or a purchase just before setting out; a save that failed to sync | A save that is pushed late | An edited save; a trade seconds earlier (P15) |
+| A Pokémon marked registered with no record, a raid prize with no claim, a shiny with no record (`registered-without-register-row.ts`, `raid-prize-unclaimed.ts`, `shiny-unverified.ts`) | Pokémon from before the register; a raid prize sent in after its week had ended, which the server then never registers | A seal that stays after a withdrawal or a move between accounts | An edited save; P24. None of these can leave the save |
+| A record with no Pokémon in the save (`register-row-not-in-roster.ts`) | A save not synced yet, or a release on another device | – | None |
+| Impossible values, or a stamp that does not verify (the scan) | Hard to find one | A save written by two builds | An edited save |
+| Unlocks out of order (`unlock-ledger-flagged.ts`) | A wrong clock, or an offline queue sent late | – | An edited save |
+| Market flags, or a wallet that does not match its ledger (`market-flags.ts`, `vault-wallet-delta.ts`) | Friends who trade a lot. A wallet mismatch has none | **A wallet mismatch is always ours** | P10 to P12, for the first only |
+| A seeded run reported by others (`seeded-run-reported.ts`) | A good player, and a sore loser | – | P25; false reports (P31) |
+
+The rule files are under `admin-signals/rules/`, and the scan's reasons are in
+pmd-contracts `save-scan.ts`.
+
+**The player with a billion Poké.** At the fastest rate the save check allows
+anybody (330,356 Poké an hour, pmd-contracts `save-plausibility.ts`), a billion
+takes about 3,000 hours without a break. The dearest thing a shop buys sells
+for 1,500, one at a time, so it would take over 660,000 sales. The casino's
+largest bet is 50,000, so it would take 20,000 more wins than losses. **So it is
+an edited save or a bug of ours, not a good player.** The saved history tells
+the two apart: one jump, or a gain that repeats in the same amount.
+
+**Does it hurt anybody?** Not by itself. That money cannot reach the market
+(P8), and no shop's price moves with it (§1.9). It can become goods from a shop
+that are then handed to a party (P14, P15). It also makes honest rank and
+wealth look small.
 
 ## §2 What the server checks today
 
@@ -643,7 +682,7 @@ flag history, and flags have innocent causes: P20 is one of them.
 
 | Step | What | Closes | Who | Depends on |
 |---|---|---|---|---|
-| **1. See it** | The daily economy figures and an alert (§1.9). And one read-only query: how many recent claims already match a run (private record, §7) | Gap 5 | api-time; an operator for the query | — |
+| **1. See it** | The daily economy figures and an alert (§1.9). **A review of what production already flags** (§1.10; added by the owner with the approval): each kind counted, then explained by a path, an honest cause or a bug of ours. And one read-only query: how many recent claims already match a run (private record, §7) | Gap 5 | api-time; an operator supplies the read-only figures | — |
 | **2. The doors out** | Moves, level and daily limit to Minecraft and Twitch (§4.5) | P1, P2 | pmd-contracts, then api-time | — |
 | **3. Rewards that take from nobody** | Rescue pay, and the party raid prize (§4.4) | P23, P24 | api-time; pmd-online | — |
 | **4. One standing check** | A ban or a freeze counts everywhere, and vault Poké can be taken back (§4.4) | Gap 6 | api-time | — |
@@ -679,39 +718,47 @@ cannot be undone.** Steps 1 to 5 can be built at the same time.
   Minecraft server's mod must understand first. The mod is in its own
   repository, `minecraft-monday`.
 
-**The build tickets it becomes, once approved:**
+**The build tickets.** The board takes at most ten tickets from one run, so
+steps 1 to 5 are filed one by one, and the tenth is a planning ticket that
+files steps 6 to 11 from briefs already written. Every brief, with its files,
+its tests and what it waits for, is in the private
+`records/pmd-online/audit/2026-12-fair-play-tickets.md`.
 
-| Step | Key | Where | What |
-|---|---|---|---|
-| 2, 5, 6, 7, 9 | `fair-contracts` | pmd-contracts | The travel check, the trade list both halves read, the stall and parcel limits, the received log, the board answer's reason, the raid's "no run" refusal, the badge ids |
-| 1 | `fair-economy-watch` | api-time | The daily figures, a graph and an alert |
-| 2 | `fair-travel` | api-time | The check on both doors, and the daily limit |
-| 3 | `fair-rescue-pay` | api-time | Rescue pay |
-| 3 | `fair-raid-prize` | pmd-online | Each clearer claims their own |
-| 4 | `fair-standing` | api-time | The one check, and the correction tool |
-| 5 | `fair-party-rules` | pmd-online | §4.8 |
-| 5 | `fair-thanks-rules` | api-time | Thank-yous and SOS items follow the trade list |
-| 6 | `fair-run-record` | api-time | With the switch for each source, off. A migration is required |
-| 7 | `fair-market-limits` | api-time | §4.7 |
-| 8 | `fair-names` | api-time | §1.7 |
-| 9 | `fair-badges` | api-time | The three badges, from matched claims |
-| 7, 9 | `fair-client` | pmd-online | What a claim paid and why, the badges, the stall's limit and the parcel fee in words |
-| 4, 9 | `fair-admin` | client-time | A claim's run, the match rates, the received log, the correction, the economy graph |
-| 11 | `fair-seal-limit` | api-time | One daily limit for all sources |
-
-**The alternative** is steps 1 to 4 only: seven of the fifteen tickets. It
-closes the harm that cannot be undone and shows us the rest. It leaves party
-play, the unrecorded claims and the market's limits as they are. **Easier
-registering is still safe after it**, once `fair-seal-limit` is added.
+| Step | Key | Where | What | Waits for | Migration |
+|---|---|---|---|---|---|
+| 1 | `fair-signal-review` | docs and records | The review of §1.10, with the operator's figures | the figures | No |
+| 1 | `fair-economy-watch` | api-time | The daily figures, the flags counted by kind, a graph and an alert | — | No |
+| 2, 4 | `fair-contracts` | pmd-contracts | The travel check, and the correction's ledger kind | — | No |
+| 2 | `fair-travel` | api-time | The check on both doors, and the daily limit | `fair-contracts` | No |
+| 3 | `fair-rescue-pay` | api-time | Rescue pay | — | No |
+| 3 | `fair-raid-prize` | pmd-online | Everyone who cleared claims their own | — | No |
+| 4 | `fair-standing` | api-time | The one check, and the correction | `fair-contracts`, `fair-rescue-pay` | No |
+| 5 | `fair-party-goods` | pmd-online | What can be handed over or sent as thanks, how much, and the received log | — | No |
+| 5 | `fair-party-results` | pmd-online | A job your own game saw done, distance, and foes that fit the floor | `fair-party-goods`, `fair-raid-prize` | No |
+| 6 to 11 | `fair-later-steps` | planning | Files the tickets below | — | No |
+| 6 | `fair-run-record` | api-time | The run record and each claim's verdict, watching only, with a switch for each source, off | `fair-rescue-pay`, `fair-standing` | **Yes, one** |
+| 7, 9, 11 | `fair-contracts-2` | pmd-contracts | The stall and parcel limits, why a claim paid nothing, the raid's "no run" refusal, the badge ids, the daily limit's refusal, the server's thank-you list | `fair-contracts` | No |
+| 7 | `fair-market-limits` | api-time | §4.7 | `fair-contracts-2` | No |
+| 8 | `fair-names` | api-time | The filter on names, the guild list and requests, votes | — | No |
+| 9 | `fair-badges` | api-time | The three badges, from matched claims | `fair-run-record`, `fair-contracts-2` | No |
+| 7, 9 | `fair-client` | pmd-online | What a claim paid and why, the badges, the stall's limit and the parcel fee in words | `fair-market-limits`, `fair-run-record` | No |
+| 4, 9 | `fair-admin` | client-time | A claim's run, the match rates, the received log, the correction, the flags by kind, the economy graph | `fair-run-record`, `fair-economy-watch`, `fair-standing` | No |
+| 10 | `fair-switch-on` | an operator | One source at a time, on §4.3's rule | `fair-run-record`, `fair-client`, `fair-admin`, 14 days | No |
+| 11 | `fair-seal-limit` | api-time | One daily limit for all sources. **Last** | `fair-travel`, `fair-contracts-2`, `fair-switch-on` | No |
 
 ### §7.1 Owner decision
 
 - **2026-12-22, on the first draft (doc 97): not yet.** "We need this to be
   more thorough" (quoted in full at the top). Answered by §1, §1.9, §4.5 to
   §4.8 and the new order.
-- **On this version: waiting.** The question is whether to approve steps 1 to
-  11 in this order. The answer will be recorded here, and no build ticket is
-  filed before a yes.
+- **2026-12-22, on this version: YES, all 11 steps in this order.** Easier
+  registering stays last. The owner added: "While we work on this system, it
+  would be a good idea to look at the unusual activity flagged in production
+  for our players. We can figure out other issues people come up with, like
+  someone who has 1 billion poke dollars." That review is part of step 1
+  (§1.10). The operator supplies read-only figures, and no player is named in
+  this public repository.
+- The alternative that was not chosen: steps 1 to 4 only.
 
 ## §8 Behavior (decided)
 
@@ -733,8 +780,10 @@ These are this job's calls within the plan. The owner can overrule any.
 
 ## Open items
 
-- #7153 The owner's yes or no on §7. The build tickets of §7 are filed after
-  a yes, and each writes its id here.
+- #7153 The build tickets of §7, approved 2026-12-22 and filed under #7153 by
+  job 11158. Each writes its id here when it starts.
+- #7153 Step 1's review of what production flags waits for the operator's
+  read-only figures (private record, §11). §1.10 has the causes, not the counts.
 - #7153 Step 1's query: how many honest claims already match a run. It
   decides nothing alone, but a low number means step 6 fixes the miss before
   anything else.

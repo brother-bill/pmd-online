@@ -149,9 +149,9 @@ run. Doc 100 §5 says why the hash would not match even between two honest
 players, and why a token made from the seed proves nothing for the board. Doc
 100 §4 weighs what can replace both: matching each paid claim to the run
 record the server already keeps for wild recruits, and changing the rescue
-reward so that a false claim takes it from nobody. That plan waits for the
-owner. Until it is built, the audit in §5 item 12 is what watches these two
-sources.
+reward so that a false claim takes it from nobody. The owner approved that
+plan on 2026-12-22. Until it is built, the audit in §5 item 12 is what
+watches these two sources.
 
 ### 2.4 Withdrawal: the one-way door
 
@@ -967,7 +967,7 @@ Playwright (automated job); every string an i18n key in en/es/ja; report
 - #7153 §2.3's verification upgrade, both halves. The floor-state proof it
   named cannot work, because no poster's run is recorded.
   [Doc 100](100-fair-play.md) §5 says why, and its §7 is the plan that replaces
-  it, waiting for the owner.
+  it, approved by the owner on 2026-12-22.
 - none (owner parked it 2026-09-28, stability first; doc 19 §4 owns it)
   `PlayerCardService` and the player card and friends half of the routes
   row (Definition of done). A player card has since shipped
