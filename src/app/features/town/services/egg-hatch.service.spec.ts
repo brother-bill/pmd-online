@@ -12,7 +12,7 @@ import { RegistryService, type EggMint } from '../../../core/services/registry/r
 import { SaveService } from '../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
 import { hatchRosterId } from '../lib/eggs/egg-hatch';
 import { EggHatchService, eggMissionId } from './egg-hatch.service';
@@ -301,7 +301,13 @@ describe('the egg item (doc 91 §6)', () => {
     });
 
     it('binds an item with no registry row yet, and holds it until it has one', async () => {
-        // The Heal Dew's kind (`regenScale`) is EX-6d's, not built yet, so it has no row.
+        // Every egg item has its row since EX-6d, so this one's is taken out for the test.
+        const row = ITEM_REGISTRY['heal_dew'];
+        expect(row).toBeDefined();
+        delete ITEM_REGISTRY['heal_dew'];
+        onTestFinished(() => {
+            ITEM_REGISTRY['heal_dew'] = row;
+        });
         const id = await eggWithItem('Mantyke');
         const h = setup({ egg: { ...WAITING, id, species: 'Mantyke', gender: 'M', floor: 3 } });
         const outcome = await h.hatch.hatch();
@@ -311,6 +317,11 @@ describe('the egg item (doc 91 §6)', () => {
         expect(binding.itemGiven).toBeUndefined();
         await h.hatch.deliverOwedItems();
         expect(h.grant).not.toHaveBeenCalled();
+        // The row exists: the held item is handed over at the next hub entry.
+        ITEM_REGISTRY['heal_dew'] = row;
+        await h.hatch.deliverOwedItems();
+        expect(h.grant).toHaveBeenCalledTimes(1);
+        expect(h.grant).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'heal_dew', qty: 1, source: 'egg' }));
     });
 });
 
