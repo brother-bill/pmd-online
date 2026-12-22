@@ -175,8 +175,8 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
  * The boss revisit roll (doc 03 §2), in [0, 1): a hash of the run seed and
  * the dungeon, so every member of a party draws the SAME number with no
  * message sent — the run seed is what the run-start broadcast already
- * carried, the pattern `pickRaidRecruit` set for the raid prize. The boss
- * offers itself when the roll is under `bossRecruitChance`.
+ * carried. The boss offers itself when the roll is under
+ * `bossRecruitChance`.
  *
  * Not `gameplayRng`: by the clear every client has spent a different number
  * of draws from it (doc 55 §1.2). Not `Math.random`: two peers disagreed

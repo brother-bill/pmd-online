@@ -334,7 +334,7 @@ export function raidEntryInfo(ctx: GateInfoContext): EntryInfo {
             ...matchupFacts(fact, boss),
         ],
         rules: [
-            t(claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim', { boss }),
+            t(claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim_each', { boss }),
             t('dungeon_select.info.raid_rule.hp'),
             t('dungeon_select.info.raid_rule.enrage', {
                 percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),

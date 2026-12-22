@@ -373,6 +373,7 @@
             },
             "raid_rule": {
                 "claim": "Si ganáis, un compañero que no lo haya reclamado esta semana se lleva a {{boss}}.",
+                "claim_each": "Si ganáis, todos los que hayan completado la incursión se llevan a {{boss}}, una vez por semana cada uno.",
                 "claimed": "Ya reclamaste a {{boss}} esta semana. Aún puedes entrar para ayudar a tu equipo.",
                 "hp": "Los PS del jefe crecen con cada compañero en el piso.",
                 "enrage": "Por debajo del {{percent}}% de PS el jefe se enfurece y pega más fuerte."
@@ -20172,8 +20173,7 @@
                 "sparkle": "✨ Al unirse {{name}}, su pelaje brilló con la luz: ¡es VARIOCOLOR!",
                 "stored": "{{name}} fue enviado al almacén de Kangaskhan.",
                 "declined": "Rechazaste a {{name}}...",
-                "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
-                "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
+                "raid-already-yours": "{{name}} hace una reverencia al equipo. Ya tienes el de esta semana.",
                 "boss-declined": "{{name}} te vio marchar...",
                 "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
@@ -21671,6 +21671,7 @@
                 "next": "La semana que viene: {{name}}",
                 "offline": "Sin conexión: estas horas salen del reloj de tu dispositivo hasta que responda el servidor.",
                 "reward": "Si ganáis, un miembro del equipo que no haya reclamado la incursión de esta semana se lleva a casa el {{boss}} variocolor. Cada jugador puede reclamarlo una vez por semana, y puede volver a entrar para ayudar a sus amigos.",
+                "reward_each": "Si ganáis, todos los que hayan completado la incursión se llevan a casa su propio {{boss}} variocolor. Cada jugador puede reclamarlo una vez por semana, y puede volver a entrar para ayudar a sus amigos.",
                 "rotates": "La incursión cambia en",
                 "status": "Esta semana: {{name}}",
                 "week": "Cada incursión dura una semana, del lunes a las 2:00 de la madrugada al lunes siguiente a la misma hora, hora de Nueva York. Todos los jugadores tienen el mismo jefe esa semana, así que un grupo siempre se enfrenta a él junto. Después, otro legendario toma el relevo.",

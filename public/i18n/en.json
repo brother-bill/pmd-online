@@ -375,6 +375,7 @@
             },
             "raid_rule": {
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
+                "claim_each": "Win, and everyone who cleared the raid takes {{boss}} home, once a week each.",
                 "claimed": "You already claimed this week's {{boss}}. You can still go in to help your team.",
                 "hp": "The boss's HP grows with every teammate on the floor.",
                 "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
@@ -655,6 +656,7 @@
                 "what": "A raid is a {{floors}}-floor dungeon that looks like {{dungeon}}, with a shiny {{boss}} waiting at the bottom. Raid bosses are much tougher than story bosses, so bring a strong team or friends.",
                 "week": "Each raid lasts one week, from Monday 2:00 AM to the next Monday 2:00 AM New York time. Every player has the same boss that week, so a party always faces it together. Then a new legendary takes over.",
                 "reward": "Win, and one member of the team who has not claimed this week's raid takes the shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
+                "reward_each": "Win, and everyone who cleared the raid takes their own shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
                 "claimed": "You have claimed this week's {{boss}}. You can still go in to help a friend claim theirs.",
                 "offline": "Offline: these times come from your device's clock until the server answers."
             }
@@ -20722,8 +20724,7 @@
                 "sparkle": "✨ As {{name}} joined, its coat caught the light: it's a SHINY!",
                 "stored": "{{name}} was sent to Kangaskhan Storage.",
                 "declined": "You turned {{name}} away...",
-                "raid-all-claimed": "{{name}} bows to the team, but everyone here has already earned its trust this week.",
-                "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
+                "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
                 "boss-declined": "{{name}} watched you go...",
                 "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't.",
                 "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"

@@ -574,11 +574,10 @@ export interface PeerPresence {
      */
     wab?: string;
     /**
-     * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
-     * Drives raid reward priority (pickRaidRecruit): every client needs the
-     * same claimed/unclaimed picture to agree on who takes the prize home,
-     * and there is no server to ask. Absent (older peers) reads as unclaimed,
-     * which is the generous direction — worst case an extra candidate.
+     * 1 once this peer has claimed the live weekly raid's legendary this
+     * session. Nothing in this build reads it: everyone who clears the raid
+     * claims their own (#7153, `raid-config.ts`). It stays on the wire
+     * because older clients still read it. Never decide a reward from it.
      */
     rc?: number;
     /**
