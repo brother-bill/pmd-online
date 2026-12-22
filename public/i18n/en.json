@@ -21490,7 +21490,8 @@
         },
         "banner": {
             "dismiss": "Dismiss",
-            "signIn": "Sign in"
+            "signIn": "Sign in",
+            "contactSupport": "Contact support"
         },
         "sync": {
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
@@ -21515,7 +21516,9 @@
             "signedOutGuest": "Signed out. Your account's save is kept on this device for when you sign in again, and your guest save is back.",
             "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
-            "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it."
+            "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
+            "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
+            "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
         }
     },
     "minecraftLink": {

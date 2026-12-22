@@ -21080,7 +21080,8 @@
         },
         "banner": {
             "dismiss": "Cerrar",
-            "signIn": "Iniciar sesión"
+            "signIn": "Iniciar sesión",
+            "contactSupport": "Contactar con soporte"
         },
         "sync": {
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
@@ -21105,7 +21106,9 @@
             "signedOutGuest": "Sesión cerrada. La partida de tu cuenta se guarda en este dispositivo para cuando vuelvas a iniciar sesión, y tu partida de invitado ha vuelto.",
             "signedOutNew": "Sesión cerrada. La partida de tu cuenta se guarda en este dispositivo para cuando vuelvas a iniciar sesión, y aquí empieza una partida nueva de invitado.",
             "signedOutNotMoved": "Sesión cerrada, pero este dispositivo no tiene espacio para guardar una copia de la partida de tu cuenta, así que por ahora se queda aquí. Vuelve a iniciar sesión para guardarla en la nube.",
-            "changedElsewhereReload": "La cuenta cambió en otra pestaña, así que el juego se reinició para abrir la partida que le corresponde."
+            "changedElsewhereReload": "La cuenta cambió en otra pestaña, así que el juego se reinició para abrir la partida que le corresponde.",
+            "registeredElsewhereOne": "1 Pokémon está registrado en otra cuenta, así que tu partida en la nube no lo incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlo a esta cuenta.",
+            "registeredElsewhereMany": "{{count}} Pokémon están registrados en otra cuenta, así que tu partida en la nube no los incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlos a esta cuenta."
         }
     },
     "minecraftLink": {

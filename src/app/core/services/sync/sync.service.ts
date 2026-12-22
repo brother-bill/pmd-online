@@ -136,6 +136,12 @@ const AWAY_NOTICES = {
     },
 } as const;
 
+/** The banner lines for Pokémon a PUT left out because another account holds them. */
+const REGISTERED_ELSEWHERE_NOTICES = {
+    one: 'transfer.sync.registeredElsewhereOne',
+    many: 'transfer.sync.registeredElsewhereMany',
+} as const;
+
 /**
  * Two saves that disagree, put to the player rather than silently merged.
  *
@@ -594,6 +600,12 @@ export class SyncService {
      * so a save that grows past the ceiling again is announced again.
      */
     private tooLargeAnnounced = false;
+
+    /**
+     * The `registeredToAnotherAccount` counts this session has told the
+     * player, as `<account>:<count>`: every push repeats the count.
+     */
+    private readonly registeredElsewhereTold = new Set<string>();
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
@@ -1580,6 +1592,9 @@ export class SyncService {
                 // Stored clamped: the server's copy is the save from now on.
                 // The clamps' paths index the save as pushed, before any drop.
                 await this.adoptAdjusted(blob, body, account);
+                // Last: a line one of the steps above raised is said once,
+                // and this one comes back with the next push.
+                this.tellRegisteredElsewhere(body, account);
             }
             if (stored) return 'pushed';
             // No answer, or the server's own trouble: worth sending again.
@@ -1734,6 +1749,40 @@ export class SyncService {
         } catch (error) {
             this.crashReports.reportRejection(where)(error);
         }
+    }
+
+    /**
+     * Tell the player that Pokémon on this roster are registered to another
+     * account (owner, 2026-12-19): the PUT answers how many
+     * (`registeredToAnotherAccount`), and the stored save is without them.
+     * Only told, with the way to reach support, who can move them: the
+     * roster here is never touched.
+     *
+     * Every push repeats the count, so each count is told once a session per
+     * account. It never takes another line's place (those are said once): it
+     * waits, untold, for a push that finds the banner free. A push that
+     * reports none takes its own line down.
+     */
+    private tellRegisteredElsewhere(body: unknown, account: number): void {
+        if (account !== this.userId()) return;
+        const parsed = SaveResponseSchema.pick({ registeredToAnotherAccount: true }).safeParse(body);
+        // An answer this build cannot read says nothing either way.
+        if (!parsed.success) return;
+        const count = parsed.data.registeredToAnotherAccount;
+        const { one, many } = REGISTERED_ELSEWHERE_NOTICES;
+        if (count === undefined) {
+            this.notices.dismiss(one);
+            this.notices.dismiss(many);
+            return;
+        }
+        const up = this.notices.notice();
+        const ownLineUp = up?.key === one || up?.key === many;
+        if (up && !ownLineUp) return;
+        const told = `${account}:${count}`;
+        // Its own line, still up, keeps its count true.
+        if (!ownLineUp && this.registeredElsewhereTold.has(told)) return;
+        this.registeredElsewhereTold.add(told);
+        this.notices.show(count === 1 ? one : many, { count }, 'contact-support');
     }
 
     /**
