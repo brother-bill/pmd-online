@@ -4460,7 +4460,7 @@
             "vault": {
                 "locked": "Committed: listed or parceled",
                 "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
-                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids can pay Post credit into the wallet. Your bag never goes in.",
                 "wallet": {
                     "tile": "{{amount}} P",
                     "detail": "Post wallet",
