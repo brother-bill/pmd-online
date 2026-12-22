@@ -1,6 +1,8 @@
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PIT_ENTRY_LEVEL } from '../../../../shared/config/pit-config';
+import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import { normalizeMoveLinks } from './move-links';
+import { readPitMovePick } from './pit-move-picks';
 
 /**
  * Run-scoped copies of a roster member, and the move links they carry
@@ -12,9 +14,9 @@ import { normalizeMoveLinks } from './move-links';
  * a moveset, so they only mean something against the moves they were made
  * on. That decides what a copy may carry:
  *
- * - A copy whose moveset differs from the roster's (the Pit rebuilds it from
- *   the species learnset at its entry level when the player's own moves are
- *   not all learnable by then) starts with NO links. The
+ * - A copy whose moveset differs from the roster's (the moves picked for it
+ *   at the Pit's gate, or the species learnset at the entry level when the
+ *   player's own moves are not all learnable by then) starts with NO links. The
  *   roster's flags would chain moves the player never linked.
  * - A copy that keeps the player's own moves (the dojo's level sync, the
  *   first-clear cap, a Pit copy whose moves are all learnable by its level)
@@ -82,16 +84,38 @@ export async function keptPitMoves(
 }
 
 /**
+ * The moves picked at the gate (doc 97 §4), in the slots they were picked
+ * for, when the pick may be used: one to four moves, none twice, every one
+ * of them in `learnable` (what the species could know by the copy's level).
+ * `null` otherwise. All or nothing, like `keptPitMoves`: a Pokémon that
+ * evolved past one picked move enters as if nothing was picked, never with
+ * the rest of the pick topped up from somewhere else.
+ */
+export function pickedPitMoves(pick: readonly string[] | null, learnable: readonly string[]): string[] | null {
+    if (!pick || pick.length === 0 || pick.length > MAX_MOVES) return null;
+    const ids = pick.map(moveId);
+    if (new Set(ids).size !== ids.length) return null;
+    const known = new Set(learnable.map(moveId));
+    return ids.every(id => known.has(id)) ? [...pick] : null;
+}
+
+/**
  * The Pit's copy of a roster entry (pit-config): level `PIT_ENTRY_LEVEL`,
- * no XP and full PP. Its moves are the player's own when the species could
- * know them all at that level (`keptPitMoves`, when `learnableBy` is given),
- * and the level's default moveset otherwise; links per `runCopyMoveLinks`,
+ * no XP and full PP. When `learnableBy` is given, its moves are the ones the
+ * player picked at the gate (`pickedPitMoves`), else the player's own when
+ * the species could know them all at that level (`keptPitMoves`). Failing
+ * both, they are the level's default moveset. Links per `runCopyMoveLinks`,
  * so kept moves keep their links. The held item rides along (items are real
  * in the Pit). The copy shares the roster id so faint-cascade bookkeeping
  * works, but nothing ever writes it back (a TM's move aside, above).
  *
- * A seeded run's copy (`seededCopyOf`) passes no `learnableBy`: its daily
- * starts every player's team on that level's learnset (doc 87 §4.1).
+ * A seeded run's copy (`seededCopyOf`) passes no `learnableBy`, so no pick
+ * is even read: its daily starts every player's team on that level's
+ * learnset (doc 87 §4.1).
+ *
+ * The pick is read here, not handed over by the gate, because a teammate
+ * following a leader into the Pit never passes the gate: their own client
+ * builds their copy here, from the pick on their own device.
  *
  * A parked Pit run (`parked`, the quicksave's snapshot of this member)
  * resumes its copy where it left off: its level, XP, moves and the links
@@ -107,6 +131,8 @@ export async function pitCopyOf(
     level = PIT_ENTRY_LEVEL,
     /** What the species could know by `level`; absent, the copy always takes the default. */
     learnableBy?: (species: string, level: number) => Promise<string[]>,
+    /** The moves picked for this roster id at the gate, unchecked; asked only with `learnableBy`. */
+    pickOf: (rosterId: string) => readonly string[] | null = rosterId => readPitMovePick(rosterId),
 ): Promise<PmdRosterEntry> {
     if (parked) {
         const moves = [...parked.moves];
@@ -120,8 +146,10 @@ export async function pitCopyOf(
             heldItem: parked.heldItem ?? null,
         };
     }
-    const kept = learnableBy ? await keptPitMoves(entry, level, learnableBy) : null;
-    const moves = kept ?? (await defaultMoveset(entry.species, level));
+    const pick = learnableBy ? pickOf(entry.id) : null;
+    const picked = learnableBy && pick ? pickedPitMoves(pick, await learnableBy(entry.species, level)) : null;
+    const kept = learnableBy && !picked ? await keptPitMoves(entry, level, learnableBy) : null;
+    const moves = picked ?? kept ?? (await defaultMoveset(entry.species, level));
     return {
         ...entry,
         level,
