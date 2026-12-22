@@ -444,7 +444,9 @@ export type AnimationAwaitLabel =
     | 'player-attack'
     | 'mp-player-move'
     | 'puppet-player-move'
+    | 'puppet-enemy-walk'
     | 'puppet-enemy-attack'
+    | 'puppet-damage-flash'
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
@@ -867,6 +869,15 @@ export class TurnEngine implements TurnEngineContext {
      * callback, not a boolean, so host migration flips behavior live.
      */
     puppetEnemyPhase?: () => boolean;
+    /**
+     * MP, off the floor host: is this client several world rounds behind the
+     * host's stream (`FloorSyncService.isFarBehind`)? The replay then waits
+     * for no animation and stands bodies on their tiles. Every round it waits
+     * on is a round the host is further ahead, and the player's turn opens
+     * only once the backlog is gone (doc 51 §3.2). Only what is drawn
+     * changes: the same ticks run, in the same order.
+     */
+    replayFarBehind?: () => boolean;
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
@@ -1856,6 +1867,7 @@ export class TurnEngine implements TurnEngineContext {
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
         this.replicatedMoveAnims.clear();
+        this.replicatedMoveSnaps.clear();
 
         // Init PP tracking for all enemies
         for (const enemy of enemies) {
@@ -3392,16 +3404,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(entity, keeper);
         this.shopkeeperSwapped = true;
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(from.x - to.x, from.y - to.y),
-                    targetPosition: { ...from },
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(from.x - to.x, from.y - to.y), to: { ...from } });
         return { from: { ...to }, to: { ...from } };
     }
 
@@ -6463,6 +6466,8 @@ export class TurnEngine implements TurnEngineContext {
      * Hitting the bound is silent to the player by design — that is the
      * point of the bound — so it is counted here instead. `getPacingReport()`
      * is how the pacing probe sees the freeze the bound just absorbed.
+     *
+     * A replay far behind the host waits for none of them (`replayFarBehind`).
      */
     private async awaitAnimation(
         p: Promise<unknown> | undefined,
@@ -6470,6 +6475,11 @@ export class TurnEngine implements TurnEngineContext {
         timeoutMs = ANIMATION_BOUND_MS,
     ): Promise<void> {
         if (!p) return;
+        if (this.replayFarBehind?.()) {
+            // Nobody waits, so nobody hears it fail either (as past the bound).
+            p.catch(() => undefined);
+            return;
+        }
         this.animationAwaits++;
         const stalled = Symbol('stalled');
         const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
@@ -9292,9 +9302,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.displaceWalkTo(to);
             return;
         }
-        this.queueReplicatedMoveAnim(entity.id, () =>
-            entity.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-        );
+        this.queueReplicatedMoveAnim(entity, { direction, to: { ...to } });
         this.announceEscortMove(entity, to, direction);
         if (isEnemy(entity) && !this.isPuppet()) {
             this.onEnemyActed?.(entity, { type: 'move', direction, targetPosition: { ...to } });
@@ -9371,6 +9379,8 @@ export class TurnEngine implements TurnEngineContext {
      * `applyReplicatedEnemyMove` for why they are NOT awaited by the caller.
      */
     private readonly replicatedMoveAnims = new Map<string, Promise<void>>();
+    /** Times each body was stood on its tile instead of walked there (`replayFarBehind`). */
+    private readonly replicatedMoveSnaps = new Map<string, number>();
 
     /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy step.
@@ -9424,19 +9434,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // Volt Switch between two wild Pokémon (`swapTeammates`): the host
@@ -9458,19 +9457,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // `claimStep`, not `moveEntity`: a stale teammate mirror standing on
@@ -9485,9 +9473,7 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(enemyId, () =>
-            enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(enemy, { direction, to });
     }
 
     /**
@@ -9514,9 +9500,7 @@ export class TurnEngine implements TurnEngineContext {
         const oldPos = { ...escort.position };
         if (!this.entityGrid.claimStep(escort, oldPos, to)) return;
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(escortId, () =>
-            escort.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(escort, { direction, to });
     }
 
     /**
@@ -9583,7 +9567,23 @@ export class TurnEngine implements TurnEngineContext {
      * and the queued tween is reached through `replicatedMoveAnims`, never a
      * returned promise. The chain swallows its own rejection.
      */
-    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): void {
+    private queueReplicatedMoveAnim(body: DungeonEntity, step: { direction: Direction8; to: GridPosition }): void {
+        const enemyId = body.id;
+        // Far behind the host, nobody watches this walk: stand the body on its
+        // tile. A chain of old walks played out after the catch-up would have
+        // it trail its own grid tile for seconds.
+        if (body.warpTo && this.replayFarBehind?.()) {
+            this.replicatedMoveAnims.delete(enemyId);
+            this.replicatedMoveSnaps.set(enemyId, (this.replicatedMoveSnaps.get(enemyId) ?? 0) + 1);
+            body.warpTo({ ...step.to }, step.direction);
+            return;
+        }
+        const snaps = this.replicatedMoveSnaps.get(enemyId);
+        const run = (): Promise<void> =>
+            // A walk still waiting its turn when the body was snapped past it is not walked.
+            this.replicatedMoveSnaps.get(enemyId) === snaps
+                ? body.executeAction({ type: 'move', direction: step.direction, targetPosition: step.to }, this)
+                : Promise.resolve();
         const prev = this.replicatedMoveAnims.get(enemyId);
         let started: Promise<void>;
         if (prev) {
@@ -9675,11 +9675,11 @@ export class TurnEngine implements TurnEngineContext {
         // arrive while this enemy is still sliding into the tile it struck
         // from. Let the step land first — same order the host used (its
         // mover batch is awaited before any attacker swings).
-        await this.replicatedMoveAnims.get(enemyId);
+        await this.awaitAnimation(this.replicatedMoveAnims.get(enemyId), 'puppet-enemy-walk');
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) await this.delayMs(hitDelay);
+        if (hitDelay > 0 && !this.replayFarBehind?.()) await this.delayMs(hitDelay);
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
@@ -9707,7 +9707,10 @@ export class TurnEngine implements TurnEngineContext {
             results = CombatResolver.resolve(enemy, action, this);
         }
         this.emitParticleForCombat(results, resolvedMove, direction);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+        await this.tracked(
+            'damage-flash',
+            this.awaitAnimation(this.playDamageFlashes(results, landed), 'puppet-damage-flash'),
+        );
         // The host's strike, as the host's own enemy phase tells it
         // (`playCombatStrikes`): after its flashes, before its faints. The
         // results are the host's hits, so a story crew's tell (`crew-tells.ts`)
@@ -9966,7 +9969,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         const results = [result];
         const landed = this.areaHits.endStrike(results);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed, leadMs));
+        await this.tracked(
+            'damage-flash',
+            // The lead is a wait for the attacker's swing, not a stall: a later
+            // swing of a multi-hit can be seconds out.
+            this.awaitAnimation(
+                this.playDamageFlashes(results, landed, leadMs), 'puppet-damage-flash', leadMs + ANIMATION_BOUND_MS,
+            ),
+        );
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
@@ -10077,16 +10087,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(this.playerAdapter, keeper);
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(back.x - at.x, back.y - at.y),
-                    targetPosition: back,
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(back.x - at.x, back.y - at.y), to: back });
         return true;
     }
 
