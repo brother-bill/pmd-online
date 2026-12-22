@@ -217,7 +217,16 @@ export class FloorHost {
      */
     private swapOffers = new Map<string, SwapOffer>();
 
-    constructor(private readonly floor: number, startSeq = 0) {
+    /**
+     * `dropReach` is the furthest a player's dropped item may land from them,
+     * asked as a drop arrives: a throw's range, or a Long Toss's while the
+     * party has one (doc 88 §8 EX-6f, `PartySessionService.throwReach`).
+     */
+    constructor(
+        private readonly floor: number,
+        startSeq = 0,
+        private readonly dropReach: () => number = () => BALANCE.throwRange,
+    ) {
         this.nextSeq = startSeq + 1;
     }
 
@@ -782,7 +791,8 @@ export class FloorHost {
                 //   happened at the dropper's own tile: a full-bag swap lands
                 //   on it, a Trip-trap scatter one step off it, and a thrown
                 //   item that nobody caught backtracks along its flight, so
-                //   `BALANCE.throwRange` is the furthest honest drop there is.
+                //   a throw's range is the furthest honest drop there is
+                //   (`dropReach`: longer while the party has a Long Toss).
                 //   This is what stops a peer planting loot under your feet,
                 //   or on the stairs, from across the floor.
                 //
@@ -793,7 +803,7 @@ export class FloorHost {
                 // (`parse.ts`'s `itemKey`), so a peer can no longer invent one.
                 const dropper = state.peers[from];
                 if (!dropper) return [];
-                if (chebyshev(dropper.pos, intent.at) > BALANCE.throwRange) return [];
+                if (chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
                 // A caught throw (doc 06 §3.6) names who takes it. A catcher
                 // who is not on this floor — gone, or never was — or is the
                 // thrower is dropped from the event and the item simply lies

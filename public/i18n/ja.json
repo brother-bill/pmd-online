@@ -19664,6 +19664,9 @@
                 "exclusive-throw-bounce": "{{item}}は {{name}}の {{guard}}に はねかえされた！",
                 "exclusive-pickup": "{{name}}は {{item}}を ひろって バッグに いれた！",
                 "exclusive-floor-pp": "{{name}}の {{item}}で すべての わざの PPが {{amount}} かいふくした！",
+                "exclusive-explosion": "{{name}}の {{item}}が ばくはつから まもった！",
+                "exclusive-pp": "{{name}}の {{item}}で {{move}}の PPが {{amount}} かいふくした！",
+                "exclusive-absorb-poison": "{{name}}の {{item}}が {{target}}の どくを すいとった！",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"

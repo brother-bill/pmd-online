@@ -73,6 +73,15 @@
  * (`applyWaterItems`) and for the PP maximum (`syncExclusiveGrants`), and
  * the item handler once something is eaten (`eatingHeals`).
  *
+ * EX-6f (doc 88 §8) added seven on the combat path, none of them an ability
+ * mechanic. `explosionGuard` is `exclusiveExplosionGuard`, which every
+ * explosion reads (the moves, the traps, Aftermath). The rest are
+ * `exclusiveItemOfKind` and, for `absorbTeamPoison`, `exclusiveAmountOfKind`:
+ * `ppOnDamage` (`TurnEngine.restorePpFromDamage`), `drainFull` and
+ * `statMovesShareParty` (`CombatResolver`), `longToss` and `allyPassThrough`
+ * (`itemThrowPath`; `RangeResolver` for a line move) and `absorbTeamPoison`
+ * (`TurnEngine.absorbTeamPoison`).
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type {
@@ -83,7 +92,7 @@ import type {
 } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
-import type { PMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
+import type { ExplosionGuard, PMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
 import type { StatusType } from '../../../../shared/types/status';
 
 /**
@@ -97,8 +106,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * `counterStatus` (`exclusiveCounterStatuses`), EX-6c's eleven
  * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`),
  * EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`), EX-6d's `regenScale`
- * (`exclusiveRegenIntervalScalar`) and `pickupUp`, and EX-6e's six
- * (`exclusiveItemOfKind`, `exclusiveAmountOfKind`).
+ * (`exclusiveRegenIntervalScalar`) and `pickupUp`, EX-6e's six
+ * (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), and EX-6f's seven (those
+ * two and `exclusiveExplosionGuard`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -139,6 +149,13 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'waterRegen',
     'floorPpRestore',
     'waterCure',
+    'explosionGuard',
+    'ppOnDamage',
+    'drainFull',
+    'longToss',
+    'allyPassThrough',
+    'absorbTeamPoison',
+    'statMovesShareParty',
 ]);
 
 /**
@@ -455,7 +472,7 @@ export function exclusiveCounterStatuses(
     );
 }
 
-/** The EX-6c kinds, EX-6d's `pickupUp` and three of EX-6e's that carry no number of their own: having the item is all there is to read. */
+/** The EX-6c kinds, EX-6d's `pickupUp`, three of EX-6e's and five of EX-6f's that carry no number of their own: having the item is all there is to read. */
 export type ExclusivePlainKind =
     | 'thrownBounce'
     | 'thrownGuard'
@@ -469,7 +486,12 @@ export type ExclusivePlainKind =
     | 'pickupUp'
     | 'berryHeal'
     | 'floorFullHeal'
-    | 'waterCure';
+    | 'waterCure'
+    | 'ppOnDamage'
+    | 'drainFull'
+    | 'longToss'
+    | 'allyPassThrough'
+    | 'statMovesShareParty';
 
 /**
  * The name of the bag item that gives this body `kind` (EX-6c), for the log
@@ -490,8 +512,8 @@ export function exclusiveXpOnDamage(
     return exclusiveAmountOfKind(stats, 'xpOnDamage');
 }
 
-/** The kinds whose source row carries one amount: EX-6c's `xpOnDamage` and three of EX-6e's. */
-export type ExclusiveAmountKind = 'xpOnDamage' | 'ppBoost' | 'floorPpRestore' | 'waterRegen';
+/** The kinds whose source row carries one amount: EX-6c's `xpOnDamage`, three of EX-6e's and EX-6f's `absorbTeamPoison`. */
+export type ExclusiveAmountKind = 'xpOnDamage' | 'ppBoost' | 'floorPpRestore' | 'waterRegen' | 'absorbTeamPoison';
 
 /** An amount the bag gives, and the item that gives it. */
 export interface ExclusiveHeldAmount {
@@ -509,7 +531,30 @@ export function exclusiveAmountOfKind(
     kind: ExclusiveAmountKind,
 ): ExclusiveHeldAmount | null {
     for (const { name, effect } of exclusiveEffectsOf(stats)) {
-        if (effect.kind === kind) return { name, amount: effect.amount };
+        if (effect.kind !== kind) continue;
+        return { name, amount: effect.kind === 'absorbTeamPoison' ? effect.heal : effect.amount };
+    }
+    return null;
+}
+
+/** A bag item's guard against explosions, and the item that gives it. */
+export interface ExclusiveExplosionGuard {
+    readonly name: string;
+    readonly guard: ExplosionGuard;
+}
+
+/**
+ * The bag item that shields this body from explosions (EX-6f,
+ * `explosionGuard`), or null: they do 1 damage, or half. Explorers of Sky
+ * gives the items that also name the holder's own Selfdestruct the same effect
+ * as those that do not, and asks it of every body in the blast, the user in
+ * its center included, so `selfDestruct` changes nothing here. Reads no RNG.
+ */
+export function exclusiveExplosionGuard(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): ExclusiveExplosionGuard | null {
+    for (const { name, effect } of exclusiveEffectsOf(stats)) {
+        if (effect.kind === 'explosionGuard') return { name, guard: effect.mode };
     }
     return null;
 }

@@ -57,7 +57,7 @@ import {
     activeAbilities,
     activeAbility,
 } from './ability-engine';
-import { exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
+import { exclusiveExplosionGuard, exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
 import { genderOf } from './gender';
 import { strikeMoveRank } from './body-move-ranks';
 import {
@@ -437,6 +437,12 @@ export function onPlayerTeam(body: DungeonEntity): boolean {
     return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
 }
 
+/** A bag item's guard against explosions (doc 88 §8 EX-6f), written only for a body with one. */
+function explosionGuardOf(target: DungeonEntity): Pick<PMDDamageContext, 'defenderExplosionGuard'> {
+    const held = exclusiveExplosionGuard(target.stats);
+    return held ? { defenderExplosionGuard: held.guard } : {};
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -531,6 +537,7 @@ export function strikeDamageContext(
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
         defenderTypes: target.stats.types,
+        ...explosionGuardOf(target),
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,

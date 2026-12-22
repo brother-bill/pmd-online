@@ -176,6 +176,8 @@ export interface PMDDamageContext {
      * the defender is taken to be the attacker's foe (`!isTeamMember`).
      */
     defenderOnTeam?: boolean;
+    /** The defender's bag item against explosions (doc 88 §8 EX-6f); written only when it has one. */
+    defenderExplosionGuard?: 'one' | 'half';
     /** Psywave's share of the user's level in 256ths, rolled once per use (`rollPsywave`). */
     psywaveRatio?: number;
     /** Present's gift power for this use (`rollPresent`); the heal never reaches the calc. */

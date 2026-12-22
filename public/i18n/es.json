@@ -19664,6 +19664,9 @@
                 "exclusive-throw-bounce": "¡{{item}} rebotó en {{guard}} de {{name}}!",
                 "exclusive-pickup": "¡{{name}} recogió {{item}} para la bolsa!",
                 "exclusive-floor-pp": "¡{{item}} de {{name}} devolvió {{amount}} PP a cada movimiento!",
+                "exclusive-explosion": "¡{{item}} de {{name}} lo protegió de la explosión!",
+                "exclusive-pp": "¡{{item}} de {{name}} devolvió {{amount}} PP a {{move}}!",
+                "exclusive-absorb-poison": "¡{{item}} de {{name}} absorbió el veneno de {{target}}!",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"

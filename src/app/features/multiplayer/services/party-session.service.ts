@@ -260,6 +260,7 @@ import {
     type PeerConnectionView,
 } from '../lib/party-status';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
@@ -3822,6 +3823,17 @@ export class PartySessionService {
             out.push({ peerId: peer.peerId, ...set });
         }
         return out;
+    }
+
+    /**
+     * The furthest a thrown item can land from its thrower on this run: Long
+     * Toss's range while any player's bag has such an item (doc 88 §8 EX-6f),
+     * since a bag helps the whole party, else a throw's own.
+     */
+    throwReach(): number {
+        const sets = [this.ownExclusiveSet.set, ...this.runExclusiveSets().map(player => player.set)];
+        const longToss = sets.some(set => set.some(entry => ITEM_REGISTRY[entry.item]?.exclusive?.effect.kind === 'longToss'));
+        return longToss ? BALANCE.exclusiveItems.longTossRange : BALANCE.throwRange;
     }
 
     /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */

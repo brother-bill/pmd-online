@@ -19,7 +19,7 @@ wording below is this audit's own.
 - Legendary items: **33**, one each, at a fixed floor behind a Key.
 - Egg items: **15**, for the one Pokémon that hatched with it.
 - By rarity: 1★ 256, 2★ 128, 3★ 526.
-- Status: **45** not started, **796** built, **69** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 45).
+- Status: **11** not started, **820** built, **79** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 11).
 
 ## How to read the status
 
@@ -55,13 +55,13 @@ What stays open is in doc 88 §11.
 | `statusImmunity` | 19 | exists | ability kind `statusImmunity`, given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`; `all` is every affliction a body does not lay on itself, and Seal, no `StatusType`, is `exclusiveBlocksSeal`, read by `seal-move.ts` | yes |
 | `typeGuard` | 18 | adapt | ability kind `typeAbsorb` with no heal and no boost, given by the bag (`exclusive-mechanics.ts`) through `abilityAbsorbs` in `ability-engine.ts`; a bag `typeAbsorb` of the same type answers first | yes |
 | `weatherEvasion` | 18 | exists | ability kind `weatherEvasion` (Sand Veil), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`; `clear` holds with no floor weather (`weatherHolds`) | yes |
-| `explosionGuard` | 13 | new | explosion resolution (ability kind `suppressExplosions` stops them outright) | no |
+| `explosionGuard` | 13 | new | `guardExplosion` (`move-rules/explosion.ts`), the last step of an explosion's damage: on a move through `strikeDamageContext`, on its user in `CombatResolver.catchUserInBlast`, and on a trap's blast and Aftermath through `shieldedBlast` (`explosion-blast.ts`) | yes |
 | `pierceScreens` | 13 | adapt | Infiltrator's Reflect and Light Screen half only: `exclusivePiercesScreens` (`exclusive-mechanics.ts`), read by `screenScalarFor` in `status-engine.ts`; Safeguard and Mist still hold | yes |
 | `weatherStatusGuard` | 13 | adapt | ability kind `statusImmunity` over `all` with the item's weather, given by the bag (`exclusive-mechanics.ts`), as `weatherStatusImmunity`; `abilityBlocksStatus` reads a `clear` row through `weatherHolds` | yes |
 | `critImmunity` | 11 | exists | ability kind `critImmunity` (Battle Armor), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts` | yes |
 | `ppBoost` | 11 | new | every PP slot's maximum, raised and lowered with the bag: `PPTracker.setItemPpBonus`, told by `TurnEngine.syncExclusiveGrants` (`exclusiveAmountOfKind`) | yes |
 | `physicalCounter` | 10 | adapt | the `counter` status (Counter) as a permanent share: `exclusiveCounter` (`exclusive-mechanics.ts`), answered in `CombatResolver.reflectDamage` when no reactive state answers | yes |
-| `ppOnDamage` | 9 | new | a PP restore on the damage-taken path | no |
+| `ppOnDamage` | 9 | new | 1 PP to one move that is missing some, on a chance, when damage leaves the holder standing: `TurnEngine.restorePpFromDamage` | yes |
 | `regenScale` | 9 | adapt | a scalar on the natural recovery interval, as Rain Dish's: `exclusiveRegenIntervalScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.applyNaturalRegen` | yes |
 | `damageTakenScale` | 8 | adapt | the `reflect` / `lightScreen` halving, as a permanent source: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`, which Brick Break and a pierce do not pass | yes |
 | `typeMatchupUp` | 8 | adapt | Scrappy's and Miracle Eye's neutral slot (EoS gives no multiplier): `exclusiveTypeMatchups` (`exclusive-mechanics.ts`), handed to `pmd-damage.ts` as `attackerMatchups` by `bagMatchupsOf` in `strike-inputs.ts` | yes |
@@ -69,7 +69,7 @@ What stays open is in doc 88 §11.
 | `berryHeal` | 6 | new | a flat heal beside Cheek Pouch's, on Berries and Apples: `eatingHeals` in `item-use-handler.ts` | yes |
 | `xpOnDamage` | 6 | adapt | beside the Joy Ribbon's `xpFromDamage`, a flat amount a hit: `CombatResolver.earnFromHit` (`exclusiveXpOnDamage`) | yes |
 | `boxDropUp` | 5 | adapt | the Treasure Box roll's chance, multiplied for the Pokémon that made the knockout: `exclusiveBoxDropScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.rollTreasureBoxDrop` | yes |
-| `drainFull` | 5 | new | HP-drain heal share in the move resolver | no |
+| `drainFull` | 5 | new | the draining move's heal in `CombatResolver`: all the damage dealt in place of the move's share; Liquid Ooze still takes the share | yes |
 | `hiddenStairsUp` | 5 | adapt | the hidden staircase's seeded hash against a higher chance: `floorHasHiddenStairs`, told by the run's `FloorBoosts` (`exclusive-floor-boosts.ts`) | yes |
 | `ppSaver` | 5 | exists | IQ skill PP Saver: `iqPpSaver` in `iq-skills.ts` also answers for the bag (`exclusivePpSaver`), one `PP_SAVER_CHANCE` roll with or without the skill | yes |
 | `thrownBounce` | 5 | adapt | `throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the item goes back towards its thrower | yes |
@@ -79,22 +79,22 @@ What stays open is in doc 88 §11.
 | `kecleonShopUp` | 4 | adapt | a higher `kecleon_shop_chance` in `dungeon-generator.ts` (`kecleonShopBoost`), told by the run's `FloorBoosts` (`exclusive-floor-boosts.ts`) | yes |
 | `thrownGuard` | 4 | adapt | `throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the throw misses | yes |
 | `endureChance` | 3 | adapt | the Endure status's 1 HP, on a chance and from any HP, where `CombatResolver` settles a fatal hit | yes |
-| `longToss` | 3 | new | a Long Toss status (no status for it yet) | no |
+| `longToss` | 3 | new | the flight's range (`throwRangeOf` in `item-throw-path.ts`), as EoS reads the item beside its Long Toss status; this game has no other source of it, so no `StatusType` | yes |
 | `lowHpWarp` | 3 | adapt | Emergency Exit's warp (`warpEntity`), on a chance at low HP: `answerStruckHolder` (`exclusive-on-hit.ts`), made by `CombatResolver.itemWarp` once the strike is over | yes |
 | `pokeDropUp` | 3 | new | foes drop no Poké today; a drop roll is new | no |
-| `allyPassThrough` | 2 | new | friendly-fire filter on moves and throws | no |
+| `allyPassThrough` | 2 | new | a line move's walk (`RangeResolver`) and a throw's flight (`itemThrowPath`, beside Gap Prober) step past teammates | yes |
 | `attackerSlow` | 2 | adapt | a timed travel level off the attacker, on a chance: `answerStruckHolder` (`exclusive-on-hit.ts`) | yes |
 | `floorFullHeal` | 2 | new | full HP as a floor begins, not on a resumed one: `TurnEngine.applyFloorEntryItems` | yes |
 | `pickupUp` | 2 | adapt | Pickup (`floorEntryPickup`) with full hands, on a chance, into the Treasure Bag: `TurnEngine.applyFullHandsPickup` | yes |
 | `waterRegen` | 2 | new | HP at the end of each turn on a water tile: `TurnEngine.applyWaterItems` | yes |
-| `absorbTeamPoison` | 1 | new | team status transfer | no |
+| `absorbTeamPoison` | 1 | new | the team's poison off and the holder's HP back at the end of a turn: `TurnEngine.absorbTeamPoison` | yes |
 | `damageDealtScale` | 1 | adapt | a damage multiplier: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage` | yes |
 | `floorPpRestore` | 1 | new | PP to each move as a floor begins, after Deep Breather: `TurnEngine.applyFloorEntryItems` | yes |
 | `invisibleWhenHit` | 1 | adapt | the `invisible` status, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`) | yes |
 | `moveReflect` | 1 | adapt | EoS's Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user | yes |
 | `speedUpWhenHit` | 1 | adapt | a timed travel level, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`) | yes |
 | `statDropImmunity` | 1 | exists | ability kind `statDropImmunity` (Clear Body), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts` | yes |
-| `statMovesShareParty` | 1 | new | stat-move targeting | no |
+| `statMovesShareParty` | 1 | new | a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove` | yes |
 | `statusReflect` | 1 | adapt | Magic Bounce's bounce of a `reflectable` status move, on a chance: `CombatResolver.itemTurnsMove` (EoS bounces the move, not a status already taken) | yes |
 | `typeShiftResist` | 1 | new | the damage path types from the species (why Color Change is declined), so this needs that wall moved | no |
 | `waterCure` | 1 | new | every affliction off at the end of each turn on a water tile: `TurnEngine.applyWaterItems` | yes |
@@ -141,7 +141,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Searing Ring | Fire | Zero Isle West B25F | fire | Golden Chamber B25F | lies there |
 | Ancient Ring | Normal | Concealed Ruins B29F | meadow | Side Path B29F | lies there |
 | Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F | lies there |
-| Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F | waits for its effect |
+| Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F | lies there |
 | Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F | lies there |
 | White Silk | Normal | Zero Isle East B40F | meadow | Side Path B40F | lies there |
 | Red Silk | Fire | Midnight Forest B15F | fire | Golden Chamber B15F | lies there |
@@ -274,7 +274,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Heatran | Searing Ring | 500 | 3 | Heatran | full HP on each new floor | Zero Isle West B25F, locked chamber (Key) | built |
 | Regigigas | Ancient Ring | 501 | 3 | Regigigas | immune to every status | Concealed Ruins B29F, locked chamber (Key) | built |
 | Giratina | Nether Veil | 502 | 3 | Giratina | an attacker sometimes gets Constriction | Zero Isle West B25F, locked chamber (Key) | verified |
-| Cresselia | Lunar Veil | 503 | 3 | Cresselia | stat-raising moves reach the whole party | Spacial Rift Deep Spacial Rift 9, locked chamber (Key) | not-started |
+| Cresselia | Lunar Veil | 503 | 3 | Cresselia | stat-raising moves reach the whole party | Spacial Rift Deep Spacial Rift 9, locked chamber (Key) | verified |
 | Darkrai | Eclipse Robe | 505 | 3 | Darkrai | an attacker sometimes gets Nightmare | Zero Isle North B22F, locked chamber (Key) | built |
 
 ## Species items
@@ -302,7 +302,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Ivysaur | Ivy-Claw | 578 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | built |
 | Ivysaur | Ivy-Fang | 579 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | built |
 | Ivysaur | Ivy-Crest | 580 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Ivy-Claw + Ivy-Fang | built |
-| Ivysaur | Plant Torc | 581 | 3 | Bulbasaur, Ivysaur, Venusaur | draining moves restore all damage dealt | swap: Ivy-Claw + Ivy-Fang + Ivy-Crest | not-started |
+| Ivysaur | Plant Torc | 581 | 3 | Bulbasaur, Ivysaur, Venusaur | draining moves restore all damage dealt | swap: Ivy-Claw + Ivy-Fang + Ivy-Crest | verified |
 | Venusaur | Venus-Claw | 582 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | built |
 | Venusaur | Venus-Fang | 583 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | built |
 | Venusaur | Venus-Seal | 584 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Venus-Claw + Venus-Fang | built |
@@ -326,7 +326,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Wartortle | Wartor-Claw | 602 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | built |
 | Wartortle | Wartor-Fang | 603 | 1 | Blastoise, Squirtle, Wartortle | Sp. Atk +5 | Treasure Box | built |
 | Wartortle | Wartor-Crest | 604 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Atk +5 | swap: Wartor-Claw + Wartor-Fang | built |
-| Wartortle | BubbleBangle | 605 | 3 | Blastoise, Squirtle, Wartortle | explosions do half damage | swap: Wartor-Claw + Wartor-Fang + Wartor-Crest | not-started |
+| Wartortle | BubbleBangle | 605 | 3 | Blastoise, Squirtle, Wartortle | explosions do half damage, its own too | swap: Wartor-Claw + Wartor-Fang + Wartor-Crest | verified |
 | Blastoise | Blasto-Claw | 606 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | built |
 | Blastoise | Blasto-Card | 607 | 1 | Blastoise, Squirtle, Wartortle | Sp. Def +3 | Treasure Box | built |
 | Blastoise | Blasto-Seal | 608 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Def +3 | swap: Blasto-Claw + Blasto-Card | built |
@@ -358,7 +358,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Bayleef | Bayleef Claw | 634 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | built |
 | Bayleef | Bayleef Card | 635 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | built |
 | Bayleef | Bayleef Seal | 636 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Bayleef Claw + Bayleef Card | built |
-| Bayleef | Spice Bow | 637 | 3 | Bayleef, Chikorita, Meganium | draining moves restore all damage dealt | swap: Bayleef Claw + Bayleef Card + Bayleef Seal | not-started |
+| Bayleef | Spice Bow | 637 | 3 | Bayleef, Chikorita, Meganium | draining moves restore all damage dealt | swap: Bayleef Claw + Bayleef Card + Bayleef Seal | built |
 | Meganium | Megani-Claw | 638 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | built |
 | Meganium | Megani-Card | 639 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | built |
 | Meganium | Shiny Charm | 640 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Megani-Claw + Megani-Card | built |
@@ -438,7 +438,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Grotle | Grotle Twig | 714 | 1 | Grotle, Torterra, Turtwig | Def +3 | Treasure Box | built |
 | Grotle | Grotle Claw | 715 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | built |
 | Grotle | Grotle Crest | 716 | 2 | Grotle, Torterra, Turtwig | Atk +5, Def +3 | swap: Grotle Twig + Grotle Claw | built |
-| Grotle | Woody Scarf | 717 | 3 | Grotle, Torterra, Turtwig | draining moves restore all damage dealt | swap: Grotle Twig + Grotle Claw + Grotle Crest | not-started |
+| Grotle | Woody Scarf | 717 | 3 | Grotle, Torterra, Turtwig | draining moves restore all damage dealt | swap: Grotle Twig + Grotle Claw + Grotle Crest | built |
 | Torterra | Tort-Claw | 718 | 1 | Grotle, Torterra, Turtwig | Sp. Atk +5 | Treasure Box | built |
 | Torterra | Tort-Horn | 719 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | built |
 | Torterra | Tort-Seal | 720 | 2 | Grotle, Torterra, Turtwig | Atk +5, Sp. Atk +5 | swap: Tort-Claw + Tort-Horn | built |
@@ -485,7 +485,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Scizor | Red Armlet | 761 | 3 | Scizor, Scyther | Flying damage heals instead | swap: Scizor Wing + Scizor Card + Steel Charm | verified |
 | Lapras | Lapras Song | 762 | 1 | Lapras | Sp. Atk +5 | Treasure Box | built |
 | Lapras | Lapras Card | 763 | 1 | Lapras | Sp. Def +3 | Treasure Box | built |
-| Lapras | Wavy Charm | 764 | 2 | Lapras | explosions do half damage | swap: Lapras Song + Lapras Card | not-started |
+| Lapras | Wavy Charm | 764 | 2 | Lapras | explosions do half damage, its own too | swap: Lapras Song + Lapras Card | built |
 | Lapras | Mystic Scarf | 765 | 3 | Lapras | Fire damage heals instead | swap: Lapras Song + Lapras Card + Wavy Charm | built |
 | Eevee | Eevee Tail | 766 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Def +3 | Treasure Box | built |
 | Eevee | Eevee Card | 767 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Sp. Def +3 | Treasure Box | built |
@@ -544,7 +544,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Ursaring | Hiber Scarf | 821 | 3 | Teddiursa, Ursaring | Fighting damage heals instead | swap: Ursa-Claw + Ursa-Fang + Calming Rock | built |
 | Tyrogue | Tyro-Sweat | 822 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Atk +5 | Treasure Box | built |
 | Tyrogue | Tyro-Card | 823 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Sp. Atk +5 | Treasure Box | built |
-| Tyrogue | Muscle Charm | 824 | 2 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Long Toss | swap: Tyro-Sweat + Tyro-Card | not-started |
+| Tyrogue | Muscle Charm | 824 | 2 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Long Toss: thrown items fly until something stops them | swap: Tyro-Sweat + Tyro-Card | built |
 | Smoochum | Smooch-Song | 826 | 1 | Jynx, Smoochum | Sp. Atk +5 | Treasure Box | built |
 | Smoochum | Smooch-Card | 827 | 1 | Jynx, Smoochum | Sp. Def +3 | Treasure Box | built |
 | Smoochum | Kiss Charm | 828 | 2 | Jynx, Smoochum | Sp. Atk +5, Sp. Def +3 | swap: Smooch-Song + Smooch-Card | built |
@@ -592,14 +592,14 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Plusle | Plusle Tail | 870 | 1 | Plusle | Def +3 | Treasure Box | built |
 | Plusle | Plusle Card | 871 | 1 | Plusle | Sp. Def +3 | Treasure Box | built |
 | Plusle | Cheer Rock | 872 | 2 | Plusle | Exp. Points ×1.1 | swap: Plusle Tail + Plusle Card | not-started |
-| Plusle | Pulse Bow | 873 | 3 | Plusle | sometimes PP back to one move when hit | swap: Plusle Tail + Plusle Card + Cheer Rock | not-started |
+| Plusle | Pulse Bow | 873 | 3 | Plusle | damage sometimes gives 1 PP back to one move | swap: Plusle Tail + Plusle Card + Cheer Rock | verified |
 | Minun | Minun Tail | 874 | 1 | Minun | Def +3 | Treasure Box | built |
 | Minun | Minun Card | 875 | 1 | Minun | Sp. Def +3 | Treasure Box | built |
 | Minun | Volt Heart | 876 | 2 | Minun | Exp. Points ×1.1 | swap: Minun Tail + Minun Card | not-started |
-| Minun | Spark Tie | 877 | 3 | Minun | sometimes PP back to one move when hit | swap: Minun Tail + Minun Card + Volt Heart | not-started |
+| Minun | Spark Tie | 877 | 3 | Minun | damage sometimes gives 1 PP back to one move | swap: Minun Tail + Minun Card + Volt Heart | built |
 | Castform | Cast-Dew | 878 | 1 | Castform | Def +3 | Treasure Box | built |
 | Castform | Cast-Card | 879 | 1 | Castform | Sp. Def +3 | Treasure Box | built |
-| Castform | Cloud Rock | 880 | 2 | Castform | explosions do 1 damage | swap: Cast-Dew + Cast-Card | not-started |
+| Castform | Cloud Rock | 880 | 2 | Castform | explosions do 1 damage, its own too | swap: Cast-Dew + Cast-Card | built |
 | Castform | Weather Cape | 881 | 3 | Castform | immune to status in Clear | swap: Cast-Dew + Cast-Card + Cloud Rock | verified |
 | Wynaut | Wynaut Tail | 882 | 1 | Wobbuffet, Wynaut | Def +3 | Treasure Box | built |
 | Wynaut | Wynaut Card | 883 | 1 | Wobbuffet, Wynaut | Sp. Def +3 | Treasure Box | built |
@@ -680,7 +680,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Chansey | Chansey Song | 958 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | built |
 | Chansey | Chansey Card | 959 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | built |
 | Chansey | Lucky Charm | 960 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Chansey Song + Chansey Card | built |
-| Chansey | Lucky Scarf | 961 | 3 | Blissey, Chansey, Happiny | sometimes PP back when hit | swap: Chansey Song + Chansey Card + Lucky Charm | not-started |
+| Chansey | Lucky Scarf | 961 | 3 | Blissey, Chansey, Happiny | damage sometimes gives 1 PP back to one move | swap: Chansey Song + Chansey Card + Lucky Charm | verified |
 | Blissey | Blissey Song | 962 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | built |
 | Blissey | Blissey Card | 963 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | built |
 | Blissey | Amity Rock | 964 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Blissey Song + Blissey Card | built |
@@ -754,12 +754,12 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Nidorina | Return Scarf | 1032 | 3 | Nidoqueen, Nidoran♀, Nidorina | 5 Exp. Points when hit | swap: any 5 exclusive items | built |
 | Nidoqueen | Impact Torc | 1033 | 3 | Nidoqueen, Nidoran♀, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Nidoran♂ | Halve Scarf | 1034 | 3 | Nidoking, Nidoran♂, Nidorino | max HP +10 | swap: any 5 exclusive items | built |
-| Nidorino | Thorny Scarf | 1035 | 3 | Nidoking, Nidoran♂, Nidorino | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Nidorino | Thorny Scarf | 1035 | 3 | Nidoking, Nidoran♂, Nidorino | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Nidoking | King Sash | 1036 | 3 | Nidoking, Nidoran♂, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Zubat | Dodge Bow | 1037 | 3 | Crobat, Golbat, Zubat | evasion +2 in Cloudy | swap: any 5 exclusive items | built |
-| Golbat | Absorb Scarf | 1038 | 3 | Crobat, Golbat, Zubat | draining moves restore all damage dealt | swap: any 5 exclusive items | not-started |
+| Golbat | Absorb Scarf | 1038 | 3 | Crobat, Golbat, Zubat | draining moves restore all damage dealt | swap: any 5 exclusive items | built |
 | Oddish | Odd Bow | 1039 | 3 | Bellossom, Gloom, Oddish, Vileplume | an attacker sometimes gets confusion | swap: any 5 exclusive items | built |
-| Gloom | Guard Hat | 1040 | 3 | Bellossom, Gloom, Oddish, Vileplume | draining moves restore all damage dealt | swap: any 5 exclusive items | not-started |
+| Gloom | Guard Hat | 1040 | 3 | Bellossom, Gloom, Oddish, Vileplume | draining moves restore all damage dealt | swap: any 5 exclusive items | built |
 | Vileplume | Aroma Scarf | 1041 | 3 | Bellossom, Gloom, Oddish, Vileplume | Fire damage heals instead | swap: any 5 exclusive items | built |
 | Paras | Moving Scarf | 1042 | 3 | Paras, Parasect | immune to paralysis | swap: any 5 exclusive items | built |
 | Parasect | Firm Hat | 1043 | 3 | Paras, Parasect | Fire damage heals instead | swap: any 5 exclusive items | built |
@@ -782,13 +782,13 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Machop | Impish Band | 1060 | 3 | Machamp, Machoke, Machop | no critical hits taken | swap: any 5 exclusive items | verified |
 | Machoke | Strong Belt | 1061 | 3 | Machamp, Machoke, Machop | moves pass Reflect and Light Screen | swap: any 5 exclusive items | built |
 | Machamp | Machamp Belt | 1062 | 3 | Machamp, Machoke, Machop | Psychic damage heals instead | swap: any 5 exclusive items | built |
-| Bellsprout | Bell-Bow | 1063 | 3 | Bellsprout, Victreebel, Weepinbell | explosions do half damage, own Selfdestruct too | swap: any 5 exclusive items | not-started |
+| Bellsprout | Bell-Bow | 1063 | 3 | Bellsprout, Victreebel, Weepinbell | explosions do half damage, its own too | swap: any 5 exclusive items | built |
 | Weepinbell | Digest Scarf | 1064 | 3 | Bellsprout, Victreebel, Weepinbell | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
 | Victreebel | Victree-Torc | 1065 | 3 | Bellsprout, Victreebel, Weepinbell | Fire damage heals instead | swap: any 5 exclusive items | built |
 | Tentacool | Tangle Bow | 1066 | 3 | Tentacool, Tentacruel | an attacker sometimes gets Shadow Hold | swap: any 5 exclusive items | built |
 | Tentacruel | Tenta-Cape | 1067 | 3 | Tentacool, Tentacruel | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Geodude | Geodude Torc | 1068 | 3 | Geodude, Golem, Graveler | natural HP recovery ×2 | swap: any 5 exclusive items | built |
-| Graveler | Rocky Torc | 1069 | 3 | Geodude, Golem, Graveler | explosions do 1 damage | swap: any 5 exclusive items | not-started |
+| Graveler | Rocky Torc | 1069 | 3 | Geodude, Golem, Graveler | explosions do 1 damage, its own too | swap: any 5 exclusive items | verified |
 | Golem | Rugged Sash | 1070 | 3 | Geodude, Golem, Graveler | Grass damage heals instead | swap: any 5 exclusive items | built |
 | Ponyta | Heated Bow | 1071 | 3 | Ponyta, Rapidash | speed +1 level in Sunny | swap: any 5 exclusive items | built |
 | Rapidash | Sunlight Bow | 1072 | 3 | Ponyta, Rapidash | Water damage heals instead | swap: any 5 exclusive items | built |
@@ -799,30 +799,30 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Farfetch'd | Bullseye Bow | 1077 | 3 | Farfetch'd | Normal and Fighting moves hit Ghost harder | swap: any 5 exclusive items | built |
 | Doduo | Buddy Torc | 1078 | 3 | Dodrio, Doduo | more Hidden Stairs | swap: any 5 exclusive items | built |
 | Dodrio | Fight Torc | 1079 | 3 | Dodrio, Doduo | Rock damage heals instead | swap: any 5 exclusive items | built |
-| Seel | Gentle Bow | 1080 | 3 | Dewgong, Seel | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Seel | Gentle Bow | 1080 | 3 | Dewgong, Seel | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Dewgong | North Torc | 1081 | 3 | Dewgong, Seel | Rock damage heals instead | swap: any 5 exclusive items | built |
 | Grimer | Grimy Scarf | 1082 | 3 | Grimer, Muk | an attacker sometimes gets Blinker | swap: any 5 exclusive items | built |
 | Muk | Slimy Bow | 1083 | 3 | Grimer, Muk | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Shellder | Shell-Torc | 1084 | 3 | Cloyster, Shellder | evasion +2 in Rain | swap: any 5 exclusive items | built |
 | Cloyster | Cover Armor | 1085 | 3 | Cloyster, Shellder | Rock damage heals instead | swap: any 5 exclusive items | built |
 | Gastly | Gastly Veil | 1086 | 3 | Gastly, Gengar, Haunter | evasion +2 in Fog | swap: any 5 exclusive items | built |
-| Haunter | Slip Scarf | 1087 | 3 | Gastly, Gengar, Haunter | moves and throws pass through teammates | swap: any 5 exclusive items | not-started |
+| Haunter | Slip Scarf | 1087 | 3 | Gastly, Gengar, Haunter | moves that fly in a line, and harmful throws, pass through teammates | swap: any 5 exclusive items | verified |
 | Gengar | Sunglasses | 1088 | 3 | Gastly, Gengar, Haunter | Ghost damage heals instead | swap: any 5 exclusive items | built |
-| Onix | Trust Brooch | 1089 | 3 | Onix, Steelix | explosions do half damage, own Selfdestruct too | swap: any 5 exclusive items | not-started |
+| Onix | Trust Brooch | 1089 | 3 | Onix, Steelix | explosions do half damage, its own too | swap: any 5 exclusive items | built |
 | Drowzee | Drowzee Tie | 1090 | 3 | Drowzee, Hypno | an attacker sometimes gets sleep | swap: any 5 exclusive items | built |
 | Hypno | Dream Coin | 1091 | 3 | Drowzee, Hypno | Dark damage heals instead | swap: any 5 exclusive items | built |
 | Krabby | Krabby Bow | 1092 | 3 | Kingler, Krabby | natural HP recovery ×2 | swap: any 5 exclusive items | built |
 | Kingler | Super Sash | 1093 | 3 | Kingler, Krabby | Electric damage heals instead | swap: any 5 exclusive items | built |
-| Voltorb | Ball Scarf | 1094 | 3 | Electrode, Voltorb | explosions do half damage, own Selfdestruct too | swap: any 5 exclusive items | not-started |
+| Voltorb | Ball Scarf | 1094 | 3 | Electrode, Voltorb | explosions do half damage, its own too | swap: any 5 exclusive items | verified |
 | Electrode | Electro-Bow | 1095 | 3 | Electrode, Voltorb | Ground damage heals instead | swap: any 5 exclusive items | built |
 | Exeggcute | Repel Scarf | 1096 | 3 | Exeggcute, Exeggutor | immune to Disable | swap: any 5 exclusive items | built |
 | Exeggutor | Exeggu-Sash | 1097 | 3 | Exeggcute, Exeggutor | Bug damage heals instead | swap: any 5 exclusive items | built |
-| Cubone | Cubone Scarf | 1098 | 3 | Cubone, Marowak | Long Toss | swap: any 5 exclusive items | not-started |
+| Cubone | Cubone Scarf | 1098 | 3 | Cubone, Marowak | Long Toss: thrown items fly until something stops them | swap: any 5 exclusive items | verified |
 | Marowak | Marowak Torc | 1099 | 3 | Cubone, Marowak | Grass damage heals instead | swap: any 5 exclusive items | built |
 | Lickitung | Licky Scarf | 1100 | 3 | Lickilicky, Lickitung | more Kecleon Shops | swap: any 5 exclusive items | built |
 | Koffing | Koffing Bow | 1101 | 3 | Koffing, Weezing | an attacker sometimes gets Blinker | swap: any 5 exclusive items | built |
 | Weezing | Weez-Scarf | 1102 | 3 | Koffing, Weezing | Psychic damage heals instead | swap: any 5 exclusive items | built |
-| Rhyhorn | Solid Shield | 1103 | 3 | Rhydon, Rhyhorn, Rhyperior | explosions do 1 damage | swap: any 5 exclusive items | not-started |
+| Rhyhorn | Solid Shield | 1103 | 3 | Rhydon, Rhyhorn, Rhyperior | explosions do 1 damage, its own too | swap: any 5 exclusive items | built |
 | Rhydon | Pierce Drill | 1104 | 3 | Rhydon, Rhyhorn, Rhyperior | moves pass Reflect and Light Screen | swap: any 5 exclusive items | built |
 | Tangela | Sticky Bow | 1105 | 3 | Tangela, Tangrowth | an attacker sometimes gets Shadow Hold | swap: any 5 exclusive items | built |
 | Kangaskhan | Kang-Apron | 1106 | 3 | Kangaskhan | more Hidden Stairs | swap: any 5 exclusive items | built |
@@ -893,19 +893,19 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Swinub | Frigid Bow | 1171 | 3 | Mamoswine, Piloswine, Swinub | Exp. Points ×1.1 | swap: any 5 exclusive items | not-started |
 | Piloswine | Frost Torc | 1172 | 3 | Mamoswine, Piloswine, Swinub | an attacker sometimes gets freeze | swap: any 5 exclusive items | built |
 | Corsola | Eager Brooch | 1173 | 3 | Corsola | no weather damage | swap: any 5 exclusive items | built |
-| Remoraid | Reach Bow | 1174 | 3 | Octillery, Remoraid | Long Toss | swap: any 5 exclusive items | not-started |
+| Remoraid | Reach Bow | 1174 | 3 | Octillery, Remoraid | Long Toss: thrown items fly until something stops them | swap: any 5 exclusive items | built |
 | Octillery | Psy Bow | 1175 | 3 | Octillery, Remoraid | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Delibird | Snow Brooch | 1176 | 3 | Delibird | attacks twice in Hail | swap: any 5 exclusive items | verified |
 | Skarmory | Skar-Cape | 1177 | 3 | Skarmory | all of physical damage returned | swap: any 5 exclusive items | built |
 | Houndour | Dark Choker | 1178 | 3 | Houndoom, Houndour | an attacker sometimes gets cringe | swap: any 5 exclusive items | built |
 | Houndoom | Pit Fang | 1179 | 3 | Houndoom, Houndour | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Kingdra | Tornado Bow | 1180 | 3 | Horsea, Kingdra, Seadra | Dragon damage heals instead | swap: any 5 exclusive items | built |
-| Porygon2 | Virtual Bow | 1181 | 3 | Porygon, Porygon2, Porygon-Z | moves and throws pass through teammates | swap: any 5 exclusive items | not-started |
+| Porygon2 | Virtual Bow | 1181 | 3 | Porygon, Porygon2, Porygon-Z | moves that fly in a line, and harmful throws, pass through teammates | swap: any 5 exclusive items | built |
 | Stantler | Delusion Bow | 1182 | 3 | Stantler | an attacker sometimes gets confusion | swap: any 5 exclusive items | built |
 | Smeargle | Paint Scarf | 1183 | 3 | Smeargle | more Hidden Stairs | swap: any 5 exclusive items | built |
 | Miltank | Milky Scarf | 1184 | 3 | Miltank | natural HP recovery ×2 | swap: any 5 exclusive items | built |
 | Larvitar | Larvitar Bow | 1185 | 3 | Larvitar, Pupitar, Tyranitar | an attacker sometimes gets cringe | swap: any 5 exclusive items | built |
-| Pupitar | Pupita-Scarf | 1186 | 3 | Larvitar, Pupitar, Tyranitar | explosions do half damage, own Selfdestruct too | swap: any 5 exclusive items | not-started |
+| Pupitar | Pupita-Scarf | 1186 | 3 | Larvitar, Pupitar, Tyranitar | explosions do half damage, its own too | swap: any 5 exclusive items | built |
 | Tyranitar | Crash Claw | 1187 | 3 | Larvitar, Pupitar, Tyranitar | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Poochyena | Pooch-Collar | 1188 | 3 | Mightyena, Poochyena | speed +1 level in Cloudy | swap: any 5 exclusive items | built |
 | Mightyena | Dark Fang | 1189 | 3 | Mightyena, Poochyena | Fighting damage heals instead | swap: any 5 exclusive items | built |
@@ -924,7 +924,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Shiftry | Shiftry Belt | 1202 | 3 | Nuzleaf, Seedot, Shiftry | Bug damage heals instead | swap: any 5 exclusive items | built |
 | Taillow | Taillow Bow | 1203 | 3 | Swellow, Taillow | 5 Exp. Points when hit | swap: any 5 exclusive items | built |
 | Swellow | Midair Scarf | 1204 | 3 | Swellow, Taillow | Rock damage heals instead | swap: any 5 exclusive items | built |
-| Wingull | Wingull Bow | 1205 | 3 | Pelipper, Wingull | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Wingull | Wingull Bow | 1205 | 3 | Pelipper, Wingull | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Pelipper | Stock Scarf | 1206 | 3 | Pelipper, Wingull | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Ralts | Sensing Hat | 1207 | 3 | Gallade, Gardevoir, Kirlia, Ralts | +2 PP on every move | swap: any 5 exclusive items | built |
 | Kirlia | Magical Bow | 1208 | 3 | Gallade, Gardevoir, Kirlia, Ralts | Psychic moves hit Dark harder | swap: any 5 exclusive items | built |
@@ -948,7 +948,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Sableye | Sable-Scope | 1226 | 3 | Sableye | an attacker sometimes gets Blinker | swap: any 5 exclusive items | built |
 | Mawile | Deceit Mask | 1227 | 3 | Mawile | an attacker sometimes gets Seal | swap: any 5 exclusive items | built |
 | Aron | Iron Torc | 1228 | 3 | Aggron, Aron, Lairon | no critical hits taken | swap: any 5 exclusive items | built |
-| Lairon | Metal Bangle | 1229 | 3 | Aggron, Aron, Lairon | explosions do 1 damage | swap: any 5 exclusive items | not-started |
+| Lairon | Metal Bangle | 1229 | 3 | Aggron, Aron, Lairon | explosions do 1 damage, its own too | swap: any 5 exclusive items | built |
 | Aggron | Iron Helmet | 1230 | 3 | Aggron, Aron, Lairon | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Meditite | Intuit Bow | 1231 | 3 | Medicham, Meditite | evasion +2 in Clear | swap: any 5 exclusive items | verified |
 | Medicham | Ponder Sash | 1232 | 3 | Medicham, Meditite | Ghost damage heals instead | swap: any 5 exclusive items | built |
@@ -961,7 +961,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Swalot | Swalot Belt | 1239 | 3 | Gulpin, Swalot | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Carvanha | Carva-Sash | 1240 | 3 | Carvanha, Sharpedo | speed +1 level in Rain | swap: any 5 exclusive items | built |
 | Sharpedo | Vicious Bow | 1241 | 3 | Carvanha, Sharpedo | Bug damage heals instead | swap: any 5 exclusive items | built |
-| Wailmer | Spout Scarf | 1242 | 3 | Wailmer, Wailord | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Wailmer | Spout Scarf | 1242 | 3 | Wailmer, Wailord | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Wailord | Huge Bow | 1243 | 3 | Wailmer, Wailord | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Numel | Numel Bow | 1244 | 3 | Camerupt, Numel | max HP +10 | swap: any 5 exclusive items | built |
 | Camerupt | Erupt Scarf | 1245 | 3 | Camerupt, Numel | Water damage heals instead | swap: any 5 exclusive items | built |
@@ -978,7 +978,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Altaria | Cloud Ruff | 1256 | 3 | Altaria, Swablu | Ice damage heals instead | swap: any 5 exclusive items | built |
 | Zangoose | Strong Sash | 1257 | 3 | Zangoose | all of physical damage returned | swap: any 5 exclusive items | built |
 | Seviper | Seviper Bow | 1258 | 3 | Seviper | an attacker sometimes gets cringe | swap: any 5 exclusive items | built |
-| Lunatone | Lunaton-Torc | 1259 | 3 | Lunatone | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Lunatone | Lunaton-Torc | 1259 | 3 | Lunatone | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Solrock | Solrock Bow | 1260 | 3 | Solrock | moves sometimes use no PP | swap: any 5 exclusive items | built |
 | Barboach | Soak Scarf | 1261 | 3 | Barboach, Whiscash | evasion +2 in Rain | swap: any 5 exclusive items | built |
 | Whiscash | Whiscash Bow | 1262 | 3 | Barboach, Whiscash | Grass damage heals instead | swap: any 5 exclusive items | built |
@@ -1005,15 +1005,15 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Spheal | Sleet Bow | 1283 | 3 | Sealeo, Spheal, Walrein | an attacker sometimes gets freeze | swap: any 5 exclusive items | built |
 | Sealeo | Safe Scarf | 1284 | 3 | Sealeo, Spheal, Walrein | speed +1 level in Hail | swap: any 5 exclusive items | built |
 | Walrein | Walrein Torc | 1285 | 3 | Sealeo, Spheal, Walrein | Electric damage heals instead | swap: any 5 exclusive items | built |
-| Clamperl | Clam-Brooch | 1286 | 3 | Clamperl, Gorebyss, Huntail | explosions do half damage, own Selfdestruct too | swap: any 5 exclusive items | not-started |
+| Clamperl | Clam-Brooch | 1286 | 3 | Clamperl, Gorebyss, Huntail | explosions do half damage, its own too | swap: any 5 exclusive items | built |
 | Huntail | Deep Torc | 1287 | 3 | Clamperl, Gorebyss, Huntail | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Gorebyss | Gore-Scarf | 1288 | 3 | Clamperl, Gorebyss, Huntail | Grass damage heals instead | swap: any 5 exclusive items | built |
 | Relicanth | Reli-Torc | 1289 | 3 | Relicanth | immune to Disable | swap: any 5 exclusive items | built |
 | Luvdisc | Luvdisc Torc | 1290 | 3 | Luvdisc | an attacker of the other gender sometimes gets infatuation | swap: any 5 exclusive items | built |
 | Bagon | Crag Helmet | 1291 | 3 | Bagon, Salamence, Shelgon | no critical hits taken | swap: any 5 exclusive items | built |
-| Shelgon | Outlast Bow | 1292 | 3 | Bagon, Salamence, Shelgon | explosions do 1 damage | swap: any 5 exclusive items | not-started |
+| Shelgon | Outlast Bow | 1292 | 3 | Bagon, Salamence, Shelgon | explosions do 1 damage, its own too | swap: any 5 exclusive items | built |
 | Salamence | Sala-Cape | 1293 | 3 | Bagon, Salamence, Shelgon | Ice damage heals instead | swap: any 5 exclusive items | built |
-| Beldum | Beldum Torc | 1294 | 3 | Beldum, Metagross, Metang | explosions do 1 damage | swap: any 5 exclusive items | not-started |
+| Beldum | Beldum Torc | 1294 | 3 | Beldum, Metagross, Metang | explosions do 1 damage, its own too | swap: any 5 exclusive items | built |
 | Metang | Metang Scarf | 1295 | 3 | Beldum, Metagross, Metang | Psychic moves hit Dark harder | swap: any 5 exclusive items | verified |
 | Metagross | Meta-Torc | 1296 | 3 | Beldum, Metagross, Metang | Ground damage heals instead | swap: any 5 exclusive items | built |
 | Starly | Starly Bow | 1297 | 3 | Staraptor, Staravia, Starly | an attacker sometimes gets confusion | swap: any 5 exclusive items | built |
@@ -1021,7 +1021,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Staraptor | Guts Sash | 1299 | 3 | Staraptor, Staravia, Starly | Rock damage heals instead | swap: any 5 exclusive items | built |
 | Kricketot | Still Bow | 1300 | 3 | Kricketot, Kricketune | max HP +10 | swap: any 5 exclusive items | built |
 | Kricketune | Kricke-Torc | 1301 | 3 | Kricketot, Kricketune | Flying damage heals instead | swap: any 5 exclusive items | built |
-| Budew | Budew Scarf | 1302 | 3 | Budew, Roselia, Roserade | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
+| Budew | Budew Scarf | 1302 | 3 | Budew, Roselia, Roserade | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Roserade | Bouquet Cape | 1303 | 3 | Budew, Roselia, Roserade | Fire damage heals instead | swap: any 5 exclusive items | built |
 | Cranidos | Hard Helmet | 1304 | 3 | Cranidos, Rampardos | moves pass Reflect and Light Screen | swap: any 5 exclusive items | built |
 | Rampardos | Skull Helmet | 1305 | 3 | Cranidos, Rampardos | Ground damage heals instead | swap: any 5 exclusive items | built |
@@ -1070,7 +1070,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Probopass | Probo-Hat | 1348 | 3 | Nosepass, Probopass | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Dusknoir | Unlucky Sash | 1349 | 3 | Dusclops, Dusknoir, Duskull | Ghost damage heals instead | swap: any 5 exclusive items | built |
 | Froslass | Froslass Bow | 1350 | 3 | Froslass, Glalie, Snorunt | Dark damage heals instead | swap: any 5 exclusive items | built |
-| Shaymin | Purify Veil | 1351 | 3 | Shaymin | takes teammates' poison, heals 10 | swap: any 5 exclusive items | not-started |
+| Shaymin | Purify Veil | 1351 | 3 | Shaymin | takes teammates' poison, heals 10 | swap: any 5 exclusive items | verified |
 
 ## Egg items
 

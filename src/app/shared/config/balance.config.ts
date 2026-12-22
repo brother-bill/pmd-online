@@ -5371,6 +5371,21 @@ export const BALANCE = {
          * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
          */
         berryHealHp: 10,
+        /**
+         * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
+         * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
+         * (`asm/overlay_10_rodata_022C4584.s`), rolled in `ApplyDamage`
+         * (`src/overlay_29_02308FBC.c`).
+         */
+        ppOnDamageChance: 0.3,
+        /** The PP that comes back, to one move that is missing some: the 1 of `RestoreRandomMovePP(defender, defender, 1, 0)` there. */
+        ppOnDamageAmount: 1,
+        /**
+         * How far a straight throw flies under Long Toss (§8 EX-6f): EoS's 99
+         * tiles, in place of its 10 (`UseThrowableItem`,
+         * `asm/overlay_29_022F52CC.s`). A wall or a body stops it first.
+         */
+        longTossRange: 99,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

@@ -1,5 +1,6 @@
-import { getMoveMechanics, type MoveExplosion } from '../../../../shared/lib/pokemon-data';
-import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { getMoveMechanics, guardExplosion, type MoveExplosion } from '../../../../shared/lib/pokemon-data';
+import { logLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { exclusiveExplosionGuard } from '../exclusive/exclusive-mechanics';
 import { abilityNamed, abilitySuppressesExplosions } from './ability-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { who } from './log-ref';
@@ -61,6 +62,24 @@ export function explosionStopped(attacker: DungeonEntity, context: TurnEngineCon
  */
 export function explosionFizzles(entity: DungeonEntity, moveName: string, context: TurnEngineContext): boolean {
     return getMoveMechanics(moveName).explosion !== null && explosionStopped(entity, context) !== null;
+}
+
+/** The line of a bag item that shields `body` from an explosion (doc 88 §8 EX-6f), or `null` without one. */
+export function blastShieldLine(body: DungeonEntity): LogLine | null {
+    const held = exclusiveExplosionGuard(body.stats);
+    return held ? logLine('dungeon.log.item.exclusive-explosion', { name: who(body), item: held.name }) : null;
+}
+
+/**
+ * What `body` takes from a blast of `damage` that no move's formula worked
+ * out: an explosion trap's, or Aftermath's. Explorers of Sky asks the same
+ * bag items there as on the move (`CalcExplosionDamage`,
+ * `CalcAftermathExplosionDamage`). Says so when an item shielded it.
+ */
+export function shieldedBlast(body: DungeonEntity, damage: number, say: (key: string, params?: LogParams) => void): number {
+    const line = blastShieldLine(body);
+    if (line) say(line.key, line.params);
+    return guardExplosion(damage, exclusiveExplosionGuard(body.stats)?.guard);
 }
 
 /**

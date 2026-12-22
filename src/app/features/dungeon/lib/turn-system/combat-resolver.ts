@@ -4,6 +4,7 @@ import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import {
     exclusiveCounter,
     exclusiveDamageScalar,
+    exclusiveExplosionGuard,
     exclusiveItemOfKind,
     exclusiveXpOnDamage,
     type ExclusiveCounter,
@@ -193,6 +194,7 @@ import {
     isCallableMove,
     metronomeMoves,
     MOVE_BOOSTS,
+    raisesStats,
     MOVE_CALLERS,
     MOVE_HEALS,
     weatherScaledBoosts,
@@ -224,7 +226,7 @@ import {
 } from './move-support';
 import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
-import { blastFloor, explosionStopped } from './explosion-blast';
+import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
 
 
@@ -907,7 +909,10 @@ export class CombatResolver {
             const paid = this.payUpFront(attacker, mechanics.hpCost, context);
             if (paid === null) return [this.failedOnUser(attacker, moveData, context)];
             const result = this.resolveStatusEffect(attacker, attacker, moveName, moveData, context);
-            return [paid ? { ...result, messages: [paid, ...result.messages] } : result];
+            return [
+                paid ? { ...result, messages: [paid, ...result.messages] } : result,
+                ...this.shareStatMove(attacker, moveName, moveData, context),
+            ];
         }
 
         // An explosion (doc 83 §3.16): Damp anywhere on the floor, or rain,
@@ -1273,6 +1278,9 @@ export class CombatResolver {
         }
 
         for (const msg of messages) context.addMessage(msg);
+        // The PP our bag gives back is ours to roll, as PP Saver is: the host
+        // has no PP of ours (doc 88 §8 EX-6f).
+        if (real && hit.damage > 0) context.restorePpFromDamage?.(target);
         // The host rolled our bag's warp (doc 88 §8 EX-6c): the tile is ours
         // to pick, on this board. Only for a body that has the item.
         const exit = real && hit.warp && target.stats.hp > 0 ? exclusiveItemOfKind(target.stats, 'lowHpWarp') : undefined;
@@ -1546,6 +1554,35 @@ export class CombatResolver {
     }
 
     /**
+     * Lunar Veil (doc 88 §8 EX-6f, `statMovesShareParty`): a self move that
+     * raises the holder's stats lands on every teammate on the floor as well,
+     * the whole move, as Explorers of Sky widens it
+     * (`GetEntityMoveTargetAndRange`: the user becomes the party on the
+     * floor). A price in HP is the user's alone. One result per teammate, so
+     * another player's Pokémon gets its stages as from any team move.
+     */
+    private static shareStatMove(
+        attacker: DungeonEntity,
+        moveName: string,
+        moveData: PMDMove,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        if (exclusiveItemOfKind(attacker.stats, 'statMovesShareParty') === undefined) return [];
+        if (!raisesStats(moveName)) return [];
+        return RangeResolver.teammatesOnFloor(attacker, moveName, context).map((mate, i) => {
+            // The user's own result is the strike's first.
+            const hitIndex = i + 1;
+            context.beginTargetHit?.(hitIndex, mate);
+            const result: CombatResult = {
+                ...this.resolveStatusEffect(attacker, mate, moveName, moveData, context),
+                hitIndex,
+            };
+            context.endTargetHit?.(hitIndex, mate, result);
+            return result;
+        });
+    }
+
+    /**
      * Healing Wish (EoS, HEALING_WISH_MOVE): every teammate in the room is
      * restored to full HP and cured, then the user drops to 1 HP. The canon
      * range is the team INCLUDING the user, and the user is exactly the one
@@ -1728,10 +1765,13 @@ export class CombatResolver {
                 hp: attacker.stats.hp,
                 onTeam: onPlayerTeam(attacker),
                 types: attacker.stats.types,
+                guard: exclusiveExplosionGuard(attacker.stats)?.guard,
             }),
         );
         emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
         context.addMessage('dungeon.log.combat.blew-up', { name: who(attacker) });
+        const shield = blastShieldLine(attacker);
+        if (shield) context.addMessage(shield);
         if (damage >= attacker.stats.hp) {
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage });
         }
@@ -1743,6 +1783,7 @@ export class CombatResolver {
             remainingHp: attacker.stats.hp,
             visualDelayMs: 0,
         });
+        context.restorePpFromDamage?.(attacker);
         if (attacker.stats.hp > 0) return;
         context.addMessage(fainted(attacker));
         emitCombat(context, AppEvents.ENTITY_DEFEATED, {
@@ -3592,6 +3633,9 @@ export class CombatResolver {
             messages.push(logLine('dungeon.log.combat.critical'));
         }
 
+        const blastShield = !typeless && mechanics.explosion ? blastShieldLine(target) : null;
+        if (blastShield) messages.push(blastShield);
+
         if (screenScalar !== 1) {
             messages.push(
                 logLine('dungeon.log.combat.screen-softened', {
@@ -3725,6 +3769,9 @@ export class CombatResolver {
             context.addMessage(msg);
         }
 
+        // The bag's PP from damage (doc 88 §8 EX-6f), for a hit that took HP.
+        if (hpLost > 0) context.restorePpFromDamage?.(target);
+
         // Counter / Mirror Coat / Metal Burst (EoS reactive states): a hit
         // the holder SURVIVES goes back at whoever dealt it.
         if (!targetDefeated) {
@@ -3773,7 +3820,12 @@ export class CombatResolver {
             } else if (isHealBlocked(attacker)) {
                 context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(attacker) });
             } else {
-                const drained = Math.min(share, attacker.stats.maxHp - attacker.stats.hp);
+                // Plant Torc and the four like it (doc 88 §8 EX-6f,
+                // `drainFull`): all the damage dealt, not the move's share.
+                // Liquid Ooze above still takes the share, as in EoS.
+                const full = exclusiveItemOfKind(attacker.stats, 'drainFull') !== undefined;
+                const gain = full ? Math.max(share, finalDamage) : share;
+                const drained = Math.min(gain, attacker.stats.maxHp - attacker.stats.hp);
                 if (drained > 0) {
                     attacker.stats.hp += drained;
                     context.addMessage('dungeon.log.combat.drained', {
@@ -5374,6 +5426,7 @@ export class CombatResolver {
         const shared: LogLine[] = [];
         this.shareDestinyBond(target, damage, context, shared, attacker);
         for (const line of shared) context.addMessage(line);
+        if (damage > 0) context.restorePpFromDamage?.(target);
         let targetDefeated = false;
         if (
             target.stats.hp <= 0 &&

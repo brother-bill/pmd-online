@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 45;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 11;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -59,7 +59,10 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 45;
  * `hiddenStairsUp`, 4 `kecleonShopUp` and 2 `pickupUp`. EX-6e (doc 88 §8
  * EX-6) wired the first six `new` kinds, with their rows, at 45 unbuilt: 23
  * items, 11 `ppBoost`, 6 `berryHeal`, 2 `floorFullHeal`, 2 `waterRegen`, 1
- * `floorPpRestore` and 1 `waterCure`.
+ * `floorPpRestore` and 1 `waterCure`. EX-6f (doc 88 §8 EX-6) wired the seven
+ * `new` kinds on the combat path, with their rows, at 11 unbuilt: 34 items, 13
+ * `explosionGuard`, 9 `ppOnDamage`, 5 `drainFull`, 3 `longToss`, 2
+ * `allyPassThrough`, 1 `absorbTeamPoison` and 1 `statMovesShareParty`.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -104,6 +107,13 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'waterRegen',
     'floorPpRestore',
     'waterCure',
+    'explosionGuard',
+    'ppOnDamage',
+    'drainFull',
+    'longToss',
+    'allyPassThrough',
+    'absorbTeamPoison',
+    'statMovesShareParty',
 ]);
 
 /**
@@ -210,4 +220,17 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Tidal Cape': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
     'Chrono Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
     'Marine Cache': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    // EX-6f: one item per kind (both explosion guards, the holder's own
+    // Selfdestruct, and both wordings of the PP items), met by a real strike,
+    // throw, trap or turn end.
+    'Rocky Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'BubbleBangle': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Ball Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Lucky Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Pulse Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Plant Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Cubone Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Slip Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Purify Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    'Lunar Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
 };

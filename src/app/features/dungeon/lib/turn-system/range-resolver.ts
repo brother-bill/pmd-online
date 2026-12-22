@@ -4,6 +4,7 @@ import { getMoveMechanics, getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesH
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
+import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { isEnemy, isNeutralToAi } from './entity-queries';
 import { reachFor } from './movement-corners';
 import { floorMoveReach } from './floor-conditions';
@@ -384,9 +385,20 @@ export class RangeResolver {
         // is not in the way, so the line flies past it to the body behind
         // (deferred-moves.spec.ts, "a projectile passes the hidden body").
         const stopsAtFirstBody = !piercing && SINGLE_TARGET_RANGES.has(move.range);
+        // Slip Scarf and Virtual Bow (doc 88 §8 EX-6f, `allyPassThrough`): a
+        // teammate is not in the way of the holder's line either, and takes
+        // nothing from it, a confused one included. The lines only, as in
+        // Explorers of Sky: its projectile walk is the one place that asks.
+        // A line meant for a teammate still reaches it.
+        const passesTeam =
+            LINE_RANGES.has(move.range) &&
+            (move.target === 'enemy' || move.target === 'all') &&
+            !eitherSide &&
+            exclusiveItemOfKind(attacker.stats, 'allyPassThrough') !== undefined;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (!entity || entity.id === attacker.id || hiddenFromMove(entity, moveName)) continue;
+            if (passesTeam && isEnemy(entity) === isEnemy(attacker)) continue;
             if (
                 (this.matchesTarget(attacker, entity, move.target, confused) ||
                     (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
@@ -422,6 +434,23 @@ export class RangeResolver {
         }
 
         return targets;
+    }
+
+    /**
+     * Everybody on `attacker`'s side on the floor but itself, the other
+     * players' Pokémon included: whom a self move reaches when a bag item
+     * shares it (doc 88 §8 EX-6f), which is EoS's party on the floor.
+     */
+    static teammatesOnFloor(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): DungeonEntity[] {
+        return (context.getFloorBodies?.() ?? context.getAllCombatants?.() ?? []).filter(
+            body =>
+                body.id !== attacker.id &&
+                body.stats.hp > 0 &&
+                !body.isDecoy &&
+                !isNeutralToAi(body) &&
+                this.matchesTarget(attacker, body, 'party') &&
+                !hiddenFromMove(body, moveName),
+        );
     }
 
     private static getFrontTiles(

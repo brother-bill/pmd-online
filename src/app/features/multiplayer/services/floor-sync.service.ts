@@ -1713,7 +1713,7 @@ export class FloorSyncService {
         // legacy outcome reports on a floor without it.
         this.stampHostCombat();
         if (hostId === this.session.selfId) {
-            this.host = new FloorHost(floor);
+            this.host = new FloorHost(floor, 0, () => this.session.throwReach());
         }
         this.publishHost();
 
@@ -4235,7 +4235,7 @@ export class FloorSyncService {
             // A floor adopted from an older host had no `combat`: stamp it
             // for the builds that still read it.
             this.stampHostCombat();
-            this.host = new FloorHost(this.state.floor, this.state.seq);
+            this.host = new FloorHost(this.state.floor, this.state.seq, () => this.session.throwReach());
             this.intentSeen = { ...(this.state.intentSeen ?? {}) };
             this.intentAhead = {};
             this.bufferedIntents.clear();

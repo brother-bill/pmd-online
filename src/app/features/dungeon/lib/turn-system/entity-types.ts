@@ -401,7 +401,8 @@ export interface EntityStats {
      * level in a weather), and EX-6b's statuses laid on an attacker
      * (`exclusiveCounterStatuses`), and EX-4c's better Treasure Box chance
      * (`exclusiveBoxDropScalar`), and EX-6e's PP, floor-entry, water and
-     * eating kinds (`exclusiveItemOfKind`, `exclusiveAmountOfKind`).
+     * eating kinds (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), and
+     * EX-6f's combat-path kinds (those two and `exclusiveExplosionGuard`).
      * Nothing in the stats moves for those; `mechanicsOf` in
      * `ability-engine.ts` reads them off here, after the body's abilities,
      * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers
@@ -1182,6 +1183,13 @@ export interface TurnEngineContext {
      * past empty is a no-op, not a negative.
      */
     spendExtraPp?(entity: DungeonEntity, moveName: string, amount: number): void;
+    /**
+     * `body` lost HP to damage: its `ppOnDamage` bag item may give one of its
+     * moves a PP back (doc 88 §8 EX-6f). Does nothing, and draws nothing, for
+     * a body without the item, one that fell, or one whose PP this client does
+     * not keep.
+     */
+    restorePpFromDamage?(body: DungeonEntity): void;
     /**
      * Trump Card: the PP `entity` has left of `moveName` as a fraction of
      * its max, read after this use paid. Undefined when nothing tracks that

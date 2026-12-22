@@ -244,6 +244,12 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
     'Magnetic Flux': { def: 2, spd: 2 },
 };
 
+/** Whether a status move raises a stage of whoever it lands on, by the dex's own boosts or its MOVE_BOOSTS row. */
+export function raisesStats(moveName: string): boolean {
+    const stages = getMoveMechanics(moveName).boosts ?? MOVE_BOOSTS[moveName] ?? {};
+    return Object.values(stages).some(stage => (stage ?? 0) > 0);
+}
+
 /**
  * The self stat boosts a PARTNER may spend a turn on (#5608), and which
  * attacking stages each one raises on its user: `atk` feeds a Physical

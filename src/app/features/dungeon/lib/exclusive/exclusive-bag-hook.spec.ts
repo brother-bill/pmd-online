@@ -31,12 +31,12 @@ describe('exclusiveGrants', () => {
     });
 
     it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Lunar Veil is `statMovesShareParty`, which EX-6f wires.
+        // Evolve Charm is `xpScale`, which EX-6g wires.
         const grants = exclusiveGrants(
-            [{ item: 'lunar_veil' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('cress', 'Cresselia')],
+            [{ item: 'evolve_charm' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('eevee', 'Eevee')],
         );
-        expect(grants.get('cress')).toEqual({});
+        expect(grants.get('eevee')).toEqual({});
     });
 
     it('records EX-6d\'s recovery and Pickup items on a body, and never its two floor kinds, which are the run\'s', () => {

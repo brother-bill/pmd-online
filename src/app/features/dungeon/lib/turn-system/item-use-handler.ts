@@ -30,7 +30,6 @@ import {
     iqSurvivalist,
     iqThrowDamageMultiplier,
     iqPierceHurler,
-    iqGapProber,
     iqItemCatcher,
     iqItemMaster,
     iqNatureGifter,
@@ -40,7 +39,14 @@ import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { digTunnel } from './wall-dig';
-import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import {
+    isCatchableThrow,
+    isSupportiveEffect,
+    itemThrowPath,
+    thrownItemRest,
+    throwerFlight,
+    throwRangeOf,
+} from './item-throw-path';
 import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
@@ -196,30 +202,6 @@ function scheduleCudChew(def: ItemDef, eater: DungeonEntity): void {
  */
 export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
     return heldBonuses(entity)?.thrownPierce === true;
-}
-
-/**
- * The effects a thrown item may apply to the TEAMMATE it hits, on that
- * teammate's own client. Food is deliberately absent (`heal-belly`): an
- * Apple thrown to a friend is CAUGHT and goes in their bag, and eating it
- * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
- */
-export function isSupportiveEffect(kind: string): boolean {
-    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
-    // hurts, so a teammate's client is never handed one to apply as help.
-    return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
-}
-
-/**
- * Does a teammate this item hits CATCH it? True for everything a throw does
- * nothing with — no damage, no effect on hit: Apples, Gummis, orbs, TMs,
- * held items. Those are handed over rather than spent (PMD's own rule for
- * an item thrown at an ally), where they used to bounce off a teammate and
- * vanish. Ammunition, and the berries and seeds that go off on whoever they
- * hit, keep their hit semantics.
- */
-export function isCatchableThrow(def: ItemDef): boolean {
-    return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
 }
 
 /** A Pokémon on the thrower's side: the leader, an ally, a teammate's mirror. */
@@ -733,10 +715,11 @@ export class ItemUseHandler {
             (def.throwable?.pierce ?? false) ||
             iqPierceHurler(entity) ||
             thrownPierceFromHeldItem(entity);
-        // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
-        const gapProber = iqGapProber(entity);
+        // Gap Prober IQ lets a thrown item fly over allies to reach a foe, and
+        // the bag's Long Toss and Slip Scarf change a flight too (EX-6f).
+        const gifts = throwerFlight(entity);
         const { path, targets: onLine, landing } = itemThrowPath(
-            def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
+            def, entity.position, entity.direction, entity.id, context, pierce, gifts,
         );
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
@@ -756,7 +739,7 @@ export class ItemUseHandler {
         // touch, or that sends it back. After the catch, which is no hit.
         const reach = body || catcher ? { reached: onLine, turned: [] } : throwReach(onLine);
         const targets = reach.reached;
-        const rest = targets.length === 0 ? this.throwRest(def, path, reach) : undefined;
+        const rest = targets.length === 0 ? this.throwRest(def, path, reach, throwRangeOf(def, gifts)) : undefined;
         const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
 
         // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
@@ -974,7 +957,7 @@ export class ItemUseHandler {
      * ticket 8) — on a mirror its `CombatSheet` was folded onto, standing on
      * its ordered tile and facing the way it threw. The flight is this
      * board's: the same `itemThrowPath` the thrower's own screen walks, with
-     * the sheet's pierce and Gap Prober. Each body the host owns on it (an
+     * the sheet's pierce and the thrower's flight (`throwerFlight`). Each body the host owns on it (an
      * enemy, an escort) takes the hit for real: the item's damage (Power
      * Pitcher read off the sheet) and its on-hit effect, through the same
      * executors a local throw uses. A player-side body is skipped — its
@@ -993,8 +976,9 @@ export class ItemUseHandler {
         if (!def) return { flight: { from, to: from, pierce: false }, hits: [], defeats: [] };
         const pierce =
             (def.throwable?.pierce ?? false) || iqPierceHurler(thrower) || thrownPierceFromHeldItem(thrower);
+        const gifts = throwerFlight(thrower);
         const { path, targets: onLine, landing } = itemThrowPath(
-            def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
+            def, from, thrower.direction, thrower.id, context, pierce, gifts,
         );
         const reach = throwReach(onLine);
         const targets = reach.reached;
@@ -1004,7 +988,7 @@ export class ItemUseHandler {
             from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
         });
         if (targets.length === 0) {
-            const rest = this.throwRest(def, path, reach);
+            const rest = this.throwRest(def, path, reach, throwRangeOf(def, gifts));
             context.addMessage(rest
                 ? logLine('dungeon.log.item.throw-landed', { item: def.name })
                 : logLine('dungeon.log.item.throw-vanished'));
@@ -1051,11 +1035,16 @@ export class ItemUseHandler {
      * hold it, back from the end of its flight, or from where a bag's guard
      * sent it (`turnedThrowPath`). Undefined when nothing can hold it.
      */
-    private throwRest(def: ItemDef, path: readonly GridPosition[], reach: ThrowReach): GridPosition | undefined {
+    private throwRest(
+        def: ItemDef,
+        path: readonly GridPosition[],
+        reach: ThrowReach,
+        range: number,
+    ): GridPosition | undefined {
         if (!this.dungeonState) return undefined;
         const tiles = turnedThrowPath(path, reach, {
             arc: def.throwable?.arc ?? false,
-            range: def.throwable?.range ?? BALANCE.throwRange,
+            range,
         });
         return thrownItemRest(tiles, pos => tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)));
     }

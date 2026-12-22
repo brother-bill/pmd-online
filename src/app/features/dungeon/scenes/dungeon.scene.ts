@@ -22,6 +22,7 @@ import { combatSheetOf } from '../lib/turn-system/combat-sheet';
 import { applyCombatSheet } from '../lib/turn-system/remote-peer-entity';
 import { hitLogGroups } from '../lib/turn-system/replicated-hits';
 import { DecoyEntity } from '../lib/turn-system/decoy-entity';
+import { shieldedBlast } from '../lib/turn-system/explosion-blast';
 import { reconcileDecoys, standingDecoys } from './decoy-sync';
 import type { DecoyState } from '../../multiplayer/lib/protocol';
 import {
@@ -10967,7 +10968,8 @@ export class DungeonScene extends BaseScene {
             // The attacker is a mirror, which the blast passes over: its
             // share is its owner's to take, through `self`.
             if (blast > 0 && mirror && chebyshev(mirror.position, enemy.position) === 1) {
-                outcome.self = { ...outcome.self, damage: (outcome.self?.damage ?? 0) + blast };
+                const taken = shieldedBlast(mirror, blast, (key, params) => outcome.log.push(logLine(key, params)));
+                outcome.self = { ...outcome.self, damage: (outcome.self?.damage ?? 0) + taken };
                 if (!said) outcome.log.push(logLine('dungeon.log.ability.aftermath', { name: enemy.speciesName }));
             }
         }

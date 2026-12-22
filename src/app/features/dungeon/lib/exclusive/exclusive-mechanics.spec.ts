@@ -14,6 +14,7 @@ import {
     exclusiveDamageScalar,
     exclusivePiercesScreens,
     exclusiveAmountOfKind,
+    exclusiveExplosionGuard,
     exclusiveBoxDropScalar,
     exclusiveItemOfKind,
     exclusivePpSaver,
@@ -48,7 +49,11 @@ describe('exclusive item mechanics', () => {
     const EX_6D = new Set(['regenScale', 'pickupUp']);
     /** EX-6e's six, checked in `exclusive-entry-kinds.verified.spec.ts`. */
     const EX_6E = new Set(['ppBoost', 'berryHeal', 'floorFullHeal', 'waterRegen', 'floorPpRestore', 'waterCure']);
-    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D, ...EX_6E]);
+    /** EX-6f's seven, checked in `exclusive-combat-kinds.verified.spec.ts`. */
+    const EX_6F = new Set([
+        'explosionGuard', 'ppOnDamage', 'drainFull', 'longToss', 'allyPassThrough', 'absorbTeamPoison', 'statMovesShareParty',
+    ]);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D, ...EX_6E, ...EX_6F]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -85,6 +90,19 @@ describe('exclusive item mechanics', () => {
         expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['heal_pendant'] } })).toBe(0.5);
         expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['merry_scarf'] } })).toBe(1);
         expect(exclusiveRegenIntervalScalar(undefined)).toBe(1);
+    });
+
+    it('records EX-6f\'s seven kinds, which are no ability mechanic: 34 items', () => {
+        const read = rows.filter(([, item]) => EX_6F.has(item.exclusive!.effect.kind));
+        expect(read).toHaveLength(34);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+        const given = (id: string) => ({ exclusiveGrant: { mechanics: [id] } });
+        expect(exclusiveExplosionGuard(given('rocky_torc'))).toEqual({ name: 'Rocky Torc', guard: 'one' });
+        expect(exclusiveExplosionGuard(given('ball_scarf'))).toEqual({ name: 'Ball Scarf', guard: 'half' });
+        expect(exclusiveExplosionGuard(given('plant_torc'))).toBeNull();
+        expect(exclusiveExplosionGuard(undefined)).toBeNull();
+        expect(exclusiveAmountOfKind(given('purify_veil'), 'absorbTeamPoison')).toEqual({ name: 'Purify Veil', amount: 10 });
+        expect(exclusiveItemOfKind(given('plant_torc'), 'drainFull')).toBe('Plant Torc');
     });
 
     it('records EX-6e\'s six kinds, which are no ability mechanic: 23 items', () => {

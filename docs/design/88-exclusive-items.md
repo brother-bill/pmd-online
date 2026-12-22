@@ -44,8 +44,8 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 45 since EX-6e wired
-    six `new` kinds, after EX-4c's `boxDropUp`, EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 11 since EX-6f wired
+    the seven `new` kinds on the combat path, after EX-6e's six, EX-4c's `boxDropUp`, EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
     throw, EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
     `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
@@ -373,12 +373,12 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (45), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four and EX-6e's six, §8), `EXCLUSIVE_ITEMS_VERIFIED` (sixty-nine: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (11), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six and EX-6f's seven, §8), `EXCLUSIVE_ITEMS_VERIFIED` (seventy-nine: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
 | `shared/lib/items/exclusive-floor-boosts.ts` | what a run's bags raise on its floors (§8, EX-6d): which items, whom they must help, and the raised chances |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 865 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, EX-6e's 23, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 899 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, EX-6e's 23, EX-6f's 34, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -764,7 +764,7 @@ its As built goes below this plan:
 | EX-6c | `typeMatchupUp` 8, `xpOnDamage` 6, `thrownBounce` 5, `thrownGuard` 4, `endureChance` 3, `lowHpWarp` 3, `attackerSlow` 2, `invisibleWhenHit` 1, `speedUpWhenHit` 1, `statusReflect` 1, `moveReflect` 1 | 35 | EoS's chance for each "sometimes" and the matchup multiplier (§4). Four egg items among them (three `typeMatchupUp`, Togepi's `thrownBounce`) |
 | EX-6d | `regenScale` 9, `hiddenStairsUp` 5, `kecleonShopUp` 4, `pickupUp` 2 | 20 | EoS's rates for the floor ones, and what Heal Dew's "while walking" (Mantyke's egg item) means in a turn |
 | EX-6e | `ppBoost` 11, `berryHeal` 6, `floorFullHeal` 2, `waterRegen` 2, `floorPpRestore` 1, `waterCure` 1 | 23 | `new`: floor-entry, tile and eat-path hooks |
-| EX-6f | `explosionGuard` 13, `ppOnDamage` 9, `drainFull` 5, `longToss` 3, `allyPassThrough` 2, `absorbTeamPoison` 1, `statMovesShareParty` 1 | 34 | `new`: combat-path hooks, and a Long Toss status |
+| EX-6f | `explosionGuard` 13, `ppOnDamage` 9, `drainFull` 5, `longToss` 3, `allyPassThrough` 2, `absorbTeamPoison` 1, `statMovesShareParty` 1 | 34 | `new`: combat-path hooks, and a Long Toss status (built below as a longer flight) |
 | EX-6g | `xpScale` 7, `pokeDropUp` 3, `typeShiftResist` 1 | 11 | `new`, each with a wall to move first: Evolve Charm's number (§11.2), a foe Poké drop roll, and the damage path typing bodies from the species |
 
 ### As built (EX-6a, 2026-12-21)
@@ -1330,6 +1330,86 @@ Two items follow the source table's words where EoS's code is wider:
   stand there. Here it is water only, as the owner's call on water and burns
   was (#7048).
 
+### As built (EX-6f, 2026-12-22, parent #7096)
+
+EX-6f wires the seven `new` kinds on the combat path, with their registry rows:
+34 items, 13 `explosionGuard`, 9 `ppOnDamage`, 5 `drainFull`, 3 `longToss`, 2
+`allyPassThrough`, 1 `absorbTeamPoison` and 1 `statMovesShareParty`.
+`EXCLUSIVE_ITEMS_NOT_BUILT` is 11, and the registry has 899 exclusive rows.
+Lunar Veil now lies in its sealed chamber, so all 33 legend items do (EX-5).
+
+**No number here is ours.** The source table gives the shares and Purify Veil's
+10 HP. The rest was read off the decompilation EX-6b used (pret/pmd-sky at
+`0952645`). All 34 items carry the effect there that the source table gives
+them (`EXCLUSIVE_ITEM_EFFECT_DATA`, effects 6, 7, 36, 81, 85, 87, 92 and 96),
+and no other item does.
+
+| Kind | EoS | Where | Here |
+|---|---|---|---|
+| `explosionGuard` | 1 damage, or half, after every other rule | `CalcExplosionDamage`, `CalcAftermathExplosionDamage` (`src/overlay_29_02320764.c`) | the source row's `mode` |
+| `ppOnDamage` | 30%: 1 PP to one random move that is missing some | `ov10_022C45C4`, `ApplyDamage` (`src/overlay_29_02308FBC.c`), `RestoreRandomMovePP` | `BALANCE.exclusiveItems.ppOnDamageChance`, `ppOnDamageAmount` |
+| `drainFull` | The half that comes back is doubled | `DoMoveDamageDrain` (`asm/overlay_29_02326EB8.s`) | all the damage dealt |
+| `longToss` | A straight throw flies 99 tiles, not 10 | `UseThrowableItem` (`asm/overlay_29_022F52CC.s`) | `BALANCE.exclusiveItems.longTossRange` |
+| `allyPassThrough` | A line move and a thrown item step past teammates, as Gap Prober's do | `ov29_023230FC` (`asm/overlay_29_02322DDC.s`), `asm/overlay_29_02346834.s` | no number |
+| `absorbTeamPoison` | At the end of the holder's turn the team's poison goes, and 10 HP come back once | `ov10_022C464C`, `ActivateEndOfTurnEffects` (`src/overlay_29_02311010.c`) | the source row's `heal` |
+| `statMovesShareParty` | A move on the user reaches the party on the floor | `GetEntityMoveTargetAndRange` (`src/overlay_29_0231ACAC.c`) | no number |
+
+- **The same record.** The hook records the seven kinds' items on the grant
+  (`EXCLUSIVE_MECHANIC_KINDS`), so they ride the same carries and a teammate's
+  mirror. None is an ability: Gastro Acid, Mold Breaker and Neutralizing Gas
+  leave them working.
+- **Explosions** are Explosion, Self-Destruct and Misty Explosion, the two
+  explosion traps and Aftermath. EoS gives the items that name the holder's own
+  Selfdestruct the same effect as those that do not, and its user stands in the
+  blast like anyone else, so every guard covers the holder's own blast.
+- **PP from damage** answers a hit, the holder's own explosion, a trap,
+  Aftermath, a status, the weather and hunger. The seven items whose text says
+  "PP" and the two that say "to one of their moves" do the same thing.
+- **Long Toss** is a longer flight and no `StatusType`: EoS reads the item
+  beside its Long Toss status, and nothing else here would give that status. A
+  wall or the first body still stops the throw. A lob (a Gravelerock) flies as
+  before, and ammunition still turns only towards a foe within its own range.
+- **Stat moves.** Lunar Veil's holder keeps paying a move's HP price alone.
+- **In a party** the floor host works out the explosions, drains, lines, throws
+  and shared stat moves from the mirror's grant. Each player's own game rolls
+  its PP and cures its own Pokémon. The host takes a drop from as far as a Long
+  Toss flies while any bag on the run has one (`PartySessionService.throwReach`).
+- **Log lines.** Three are new, in all three packs: `exclusive-explosion`,
+  `exclusive-pp` and `exclusive-absorb-poison`.
+- **No new draw without an item**, so both golden replays are unchanged. With
+  one, only `ppOnDamage` draws, and only when a move is missing PP.
+- **Behavior (decided).**
+  - **Half an explosion is at least 1 damage.** EoS lets it reach 0. A blast
+    always costs a teammate at least 1 HP here (doc 83 §3.16).
+  - **`drainFull` gives back exactly the damage dealt**, which is the source
+    sentence. EoS's doubled half is 1 HP less on an odd number. A move that
+    drains three quarters gives all of it too. Liquid Ooze takes the move's own
+    share, as in EoS.
+  - **A teammate still gets what helps it.** A thrown Oran Berry or Apple stops
+    at a teammate, as in EoS, whose throw asks whether the item is one for
+    friends. Pollen Puff still heals.
+  - **Recoil, a crash and a Counter's answer give no PP.** In EoS any damage
+    can. In a party the same goes for what the floor host's copy of a player's
+    own strike did to that player: its own explosion, or an Aftermath it set off.
+  - **Another player's poison** is cured, but the holder gets HP only for its
+    own player's Pokémon, since a mirror's poison is told late and would pay
+    twice.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-combat-kinds.verified.spec.ts`): a real turn engine's bag hook
+  gives the item, then a real strike, throw, trap or turn end meets it, each
+  against the same floor without it. Rocky Torc, BubbleBangle, Ball Scarf, Lucky
+  Scarf, Pulse Bow, Plant Torc, Cubone Scarf, Slip Scarf, Purify Veil and Lunar
+  Veil.
+
+**For the owner.** No starting value was picked, so there is none to confirm.
+Two items follow the source table's words where EoS's code differs:
+
+- **Lunar Veil** shares moves that raise a stat. EoS shares every move on the
+  user, Recover and Substitute included.
+- **Slip Scarf and Virtual Bow** pass a line and a throw, as EoS's code does.
+  An area move (Earthquake) still hits a teammate, though the wiki says "the
+  moves".
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1432,7 +1512,7 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6e are built.
+The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6f are built.
 
 - #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
   Veil's immunity (§8, "As built (EX-6b)").
@@ -1454,11 +1534,15 @@ The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6e are built.
 - #7096 **What `berryHeal` and the two water kinds count** follows the source
   table's words where EoS's code is wider, for the owner to confirm (§8, "As
   built (EX-6e)", "For the owner").
-- #7091 **EX-6f** and **EX-6g**, the rest of the `new` kinds (45 items), in the
-  plan's two groups.
-- #7096 **The 1 legend item not in its chamber yet** (§8, "As built
-  (EX-5)"): Lunar Veil. It appears on its floor when EX-6f wires
-  `statMovesShareParty`.
+- #7096 done: **EX-6f**, the combat path and Long Toss (34 items), with EoS's
+  numbers (§8, "As built (EX-6f)").
+- #7096 **What Lunar Veil, Slip Scarf and Virtual Bow reach** is for the owner
+  to confirm (§8, "As built (EX-6f)", "For the owner").
+- #7096 **PP from recoil, a crash or a Counter's answer.** EoS gives it for any
+  damage (§8, "As built (EX-6f)").
+- #7091 **EX-6g**, the last of the `new` kinds (11 items), in the plan's group.
+- #7096 done: **every legend item is in its chamber** (§8, "As built (EX-5)").
+  Lunar Veil was the last, and EX-6f wired it.
 
 ### 11.5 The rest of EX-3
 

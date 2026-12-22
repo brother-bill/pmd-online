@@ -16,7 +16,9 @@ export {
     EOS_EXPLOSIONS,
     explosionDamage,
     explosionOf,
+    guardExplosion,
     type ExplosionBody,
+    type ExplosionGuard,
 } from './explosion';
 
 /**

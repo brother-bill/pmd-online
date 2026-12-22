@@ -20185,6 +20185,9 @@
                 "exclusive-throw-bounce": "The {{item}} bounced off {{name}}'s {{guard}}!",
                 "exclusive-pickup": "{{name}} picked up {{item}} and put it in the bag!",
                 "exclusive-floor-pp": "{{name}}'s {{item}} gave each move {{amount}} PP back!",
+                "exclusive-explosion": "{{name}}'s {{item}} shielded it from the blast!",
+                "exclusive-pp": "{{name}}'s {{item}} gave {{move}} {{amount}} PP back!",
+                "exclusive-absorb-poison": "{{name}}'s {{item}} drew the poison out of {{target}}!",
                 "dropped-carried": "{{name}} dropped {{item}}!",
                 "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
                 "wild-picked-up": "{{name}} picked up {{item}}!"

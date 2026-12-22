@@ -200,6 +200,7 @@ import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
 import { EnemyAI } from './enemy-ai';
+import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -3593,11 +3594,15 @@ export class TurnEngine implements TurnEngineContext {
             this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage });
             this.playerAdapter.stats.hp -= damage;
             this.addMessage('dungeon.log.belly.starving', { amount: damage });
+            this.restorePpFromDamage(this.playerAdapter);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
         }
+
+        // Before the poison bites, as in Explorers of Sky.
+        this.absorbTeamPoison();
 
         // Tick status conditions on every entity (DoT, duration expiry).
         // A downed spectator has no statuses (cleared on the faint) and
@@ -3618,6 +3623,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: playerTick.damage,
                 remainingHp: Math.max(0, this.playerAdapter.stats.hp),
             });
+            this.restorePpFromDamage(this.playerAdapter);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3715,6 +3721,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: chip,
                 remainingHp: Math.max(0, leader.stats.hp),
             });
+            this.restorePpFromDamage(leader);
             if (leader.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
@@ -3736,6 +3743,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: chip,
                 remainingHp: Math.max(0, ally.stats.hp),
             });
+            this.restorePpFromDamage(ally);
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
                 this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
@@ -3788,6 +3796,7 @@ export class TurnEngine implements TurnEngineContext {
                     damage,
                     remainingHp: Math.max(0, ally.stats.hp),
                 });
+                this.restorePpFromDamage(ally);
             }
             // Cud Chew, on the same personal clock as the statuses.
             if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
@@ -5080,6 +5089,64 @@ export class TurnEngine implements TurnEngineContext {
         if (changed) this.store.syncEntities(this.snapshotEntities());
     }
 
+    /**
+     * Shaymin's Purify Veil (doc 88 §8 EX-6f, `absorbTeamPoison`): at the end
+     * of a turn it draws the poison, badly or not, out of everybody on the
+     * team who has it, itself included, and then gives its holder its HP back
+     * once, however many there were (Explorers of Sky,
+     * `ActivateEndOfTurnEffects`). Heal Block stops the HP, never the cure.
+     *
+     * Each client cures its own bodies, whoever on the floor has the Veil, so
+     * another player's Pokémon is cured on its own screen. The HP is for a
+     * poison this client cured: a mirror's is told by presence, late, and
+     * would be paid for twice. No draws.
+     */
+    private absorbTeamPoison(): void {
+        const veiled = (body: DungeonEntity) => exclusiveAmountOfKind(body.stats, 'absorbTeamPoison');
+        const own = this.ownTeamStanding();
+        const holder =
+            own.find(body => veiled(body) !== null) ??
+            this.getFloorBodies().find(body => body.isRemotePeer && body.isAlly && body.stats.hp > 0 && veiled(body) !== null);
+        const veil = holder && veiled(holder);
+        if (!holder || !veil) return;
+        let drawn = false;
+        for (const body of own) {
+            for (const poison of ['poison', 'badPoison'] as const) {
+                if (!this.statusEngine.cure(body, poison)) continue;
+                drawn = true;
+                this.addMessage('dungeon.log.item.exclusive-absorb-poison', {
+                    name: who(holder),
+                    item: veil.name,
+                    target: who(body),
+                });
+            }
+        }
+        if (!drawn) return;
+        if (!holder.isRemotePeer) this.healByItem(holder, veil.name, veil.amount);
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * TurnEngineContext: the nine `ppOnDamage` items (doc 88 §8 EX-6f). Damage
+     * the holder survived sometimes gives 1 PP back to one of its moves that
+     * is missing some, each as likely as the others: Explorers of Sky's
+     * `RestoreRandomMovePP`, for the items whose text says "one of their
+     * moves" and those whose text does not. Whoever keeps the body's PP rolls,
+     * as PP Saver's roll is; nothing is drawn without the item, or with every
+     * move full.
+     */
+    restorePpFromDamage(body: DungeonEntity): void {
+        if (body.stats.hp <= 0 || body.isRemotePeer || body.isDecoy) return;
+        const item = exclusiveItemOfKind(body.stats, 'ppOnDamage');
+        if (item === undefined) return;
+        const missing = (this.ppTracker.getMoveSlotsForEntity(body.id) ?? []).filter(slot => slot.currentPp < slot.maxPp);
+        if (missing.length === 0 || !chance(BALANCE.exclusiveItems.ppOnDamageChance)) return;
+        const { name: move } = pick(missing);
+        const amount = BALANCE.exclusiveItems.ppOnDamageAmount;
+        this.ppTracker.restorePP(body.id, move, amount);
+        this.addMessage('dungeon.log.item.exclusive-pp', { name: who(body), item, move, amount });
+    }
+
     /** The leader and the local allies on their feet: the bodies whose HP and PP are this client's. */
     private ownTeamStanding(): DungeonEntity[] {
         const team: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
@@ -5200,6 +5267,7 @@ export class TurnEngine implements TurnEngineContext {
             damage: STRUGGLE_POWER,
             remainingHp: Math.max(0, target.stats.hp),
         });
+        this.restorePpFromDamage(target);
 
         // A KO here is a combat blow's KO: the leader's seed first, then the
         // faint line and report, and the caller runs the defeat pipeline
@@ -6804,6 +6872,7 @@ export class TurnEngine implements TurnEngineContext {
             damage,
             remainingHp: target.stats.hp,
         });
+        this.restorePpFromDamage(target);
         await target.playDamageFlash?.();
         if (target.stats.hp > 0) return false;
 
@@ -6834,7 +6903,11 @@ export class TurnEngine implements TurnEngineContext {
         for (const victim of caught) {
             // A share of the victim's OWN max HP: the same blast has to mean
             // something to a level-5 starter and to a level-60 one.
-            const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            const share = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            // A mirror's hit is its owner's, so nothing is said of it here.
+            const damage = victim.isRemotePeer
+                ? share
+                : shieldedBlast(victim, share, (key, params) => this.addMessage(key, params));
             if (await this.applyTrapDamage(victim, damage, trapName)) return true;
         }
         return false;
@@ -8196,7 +8269,8 @@ export class TurnEngine implements TurnEngineContext {
      * runs it for a teammate's KO (doc 55 ticket 6) with `say` writing into
      * that strike's outcome log and `spares` keeping player-side bodies out:
      * those are their owners' to hurt, and the attacker's share rides the
-     * outcome's `self`.
+     * outcome's `self`. The number returned is the blast's own, before a
+     * body's bag item shields it (`shieldedBlast`).
      */
     applyAftermath(
         defeated: DungeonEntity,
@@ -8226,15 +8300,17 @@ export class TurnEngine implements TurnEngineContext {
             const e = this.getEntityAt({ x: defeated.position.x + d.x, y: defeated.position.y + d.y });
             if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
             if (opts.spares?.(e)) continue;
-            this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
-            e.stats.hp = Math.max(0, e.stats.hp - dmg);
+            const taken = shieldedBlast(e, dmg, say);
+            this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: taken });
+            e.stats.hp = Math.max(0, e.stats.hp - taken);
             if (e.stats.hp <= 0) opts.felled?.push(e);
             hit = true;
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: e.id,
-                damage: dmg,
+                damage: taken,
                 remainingHp: e.stats.hp,
             });
+            this.restorePpFromDamage(e);
             // An enemy the blast felled faints through `defeatEntity`'s blast
             // settle with no killer, which reports nothing: the defeat goes
             // out here, so a party removes it through the ordered
@@ -11233,6 +11309,7 @@ export class TurnEngine implements TurnEngineContext {
             payBelly: (entity, keep) => this.payBelly(entity, keep),
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
+            restorePpFromDamage: body => this.restorePpFromDamage(body),
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
             getFloorBodies: () => this.getFloorBodies(),
