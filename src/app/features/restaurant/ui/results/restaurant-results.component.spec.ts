@@ -47,7 +47,7 @@ describe('RestaurantResultsComponent pay lines', () => {
                 takings: 120,
                 stars: 1,
                 chefs: 1,
-                run: { day: 2, titleKey: 'story.restaurant.day.title.2', limit: 3, status, tomorrow: null },
+                run: { day: 2, titleKey: 'story.restaurant.day.2.title', limit: 3, status, tomorrow: null },
             },
         };
         TestBed.configureTestingModule({
