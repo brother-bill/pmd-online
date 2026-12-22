@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { vi } from 'vitest';
 import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -201,6 +202,19 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toContain(`story.board.vault-credit {"poke":${vaultPoke(target)}}`);
             expect(abandonMission).not.toHaveBeenCalled();
+        });
+
+        it("names what it paid in Spanish in the payout notice, and saves the item's id", async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const base = job(TODAY);
+            const mission: Mission = { ...(base.missionJson as unknown as Mission), reward: { money: 10, rp: 5, item: 'oran_berry' } };
+            const notice = await turnIn({ ...base, missionJson: mission as unknown as Record<string, unknown> });
+
+            expect(notice).toContain('Baya Aranja');
+            expect(notice).not.toContain('Oran Berry');
+            const record = setMissionStatus.mock.calls[0][2] as { rewardItemIds: string[] };
+            expect(record.rewardItemIds[0]).toBe('oran_berry');
+            expect(JSON.stringify(record)).not.toContain('Baya');
         });
 
         it("yesterday's job is the day of grace: it pays, and a high-difficulty one names the item", async () => {
@@ -557,6 +571,29 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             await instance['readEggs']();
             expect(instance['rows']().find(row => row.id === target.id)!.rewardNote).toBe('story.board.egg.one-only');
             expect(instance['rows']().find(row => row.id === plain.id)!.rewardNote).toBeUndefined();
+        });
+
+        it('gives nothing away in Spanish either: no picture, and no name but "???"', async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const base = missionOf(eggJob(true));
+            const mission: Mission = { ...base, reward: { money: base.reward.money, rp: base.reward.rp } };
+            const egg = noticeEgg(mission, DUNGEON_SPAWN_TABLES)!;
+            const fixture = TestBed.createComponent(BulletinBoardDialogComponent);
+            const instance = fixture.componentInstance;
+            await new Promise(resolve => setTimeout(resolve, 0));
+            instance['missions'].set([mission]);
+            await instance['readEggs']();
+            fixture.detectChanges();
+
+            const row = instance['rows']()[0];
+            expect(row.mystery).toBeDefined();
+            expect(JSON.stringify(row)).not.toContain(egg.species);
+            const li = (fixture.nativeElement as HTMLElement).querySelector('li.mission')!;
+            expect(li.querySelectorAll('app-item-icon')).toHaveLength(row.bonus.length);
+            expect(li.querySelector('.bonus:last-of-type')!.querySelector('app-item-icon')).toBeNull();
+            expect(li.textContent).toContain('???');
+            expect(li.textContent).not.toContain(egg.species);
+            expect(li.textContent).not.toContain(esInstant('item_names.id.egg'));
         });
 
         it('shows no "???" until the floor tables are in, and fetches none for a board without an Egg', async () => {

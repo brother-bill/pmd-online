@@ -7,7 +7,9 @@ import type { DialogService } from '../../../../../core/services/dialog/dialog.s
 import { GiftService, isMessageOnly, type GiftItemLanding } from '../../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../../core/services/grant/gift-rules';
 import { StoryStateService } from '../../../../story/services/story-state.service';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -95,7 +97,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
     selector: 'app-gifts-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -132,7 +134,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     <p class="detail">{{ t('story.gift.moves', { moves: mon.moves.join(', ') }) }}</p>
                     }
                     @if (heldItemName(gift); as item) {
-                    <p class="detail">{{ t('story.gift.holding', { item: item }) }}</p>
+                    <p class="detail">@if (mon.heldItem; as id) {@if (showsIcon(id)) {<app-item-icon class="item-art" [itemId]="id" (failed)="iconFailed(id)" />}}{{ t('story.gift.holding', { item: item }) }}</p>
                     }
                     } @else if (gift.money !== null) {
                     <p class="name" [id]="'gift-name-' + gift.id">
@@ -150,7 +152,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     </p>
                     <ul class="item-rows">
                         @for (row of rows; track row.itemId) {
-                        <li class="detail">{{ rowText(row.itemId, row.qty) }}</li>
+                        <li class="detail">@if (showsIcon(row.itemId)) {<app-item-icon class="item-art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />}{{ rowText(row.itemId, row.qty) }}</li>
                         }
                     </ul>
                     } @else {
@@ -361,6 +363,14 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 max-height: calc(26dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            .item-art {
+                display: inline-flex;
+                width: 1.4em;
+                height: 1.4em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
             .item-rows {
                 list-style: none;
                 margin: 0 0 4px;
@@ -488,6 +498,17 @@ export class GiftsDialogComponent {
     /** The gift a reply is in flight for. */
     protected readonly sending = signal<string | null>(null);
 
+    /** Items whose picture would not load: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+    }
+
     constructor() {
         if (this.data.mode === 'mailbox') void this.load();
     }
@@ -600,9 +621,9 @@ export class GiftsDialogComponent {
         return this.t('story.gift.declineAria', { name: this.name(gift) });
     }
 
-    /** One row of an item gift: "Oran Berry ×3" (names are the registry's, as every bag row's). */
+    /** One row of an item gift: "Oran Berry ×3", in the player's language. */
     protected rowText(itemId: string, qty: number): string {
-        return this.t('story.gift.items.row', { item: getItemDef(itemId)?.name ?? itemId, qty });
+        return this.t('story.gift.items.row', { item: this.itemName(itemId), qty });
     }
 
     /** What an accepted card says: who joined, the Poké added, where the items went, or thanks for reading. */
@@ -677,7 +698,11 @@ export class GiftsDialogComponent {
     protected heldItemName(gift: PlayerGift): string | null {
         const id = gift.pokemon?.heldItem;
         if (!id) return null;
-        return getItemDef(id)?.name ?? id;
+        return this.itemName(id);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected t(key: string, params?: object): string {

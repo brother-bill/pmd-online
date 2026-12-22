@@ -81,7 +81,7 @@ describe('MissionTurnInService', () => {
 
     beforeEach(() => {
         completion = { kind: 'recorded', credited: false };
-        payment = { itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
+        payment = { itemIds: ['max_elixir'], itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
         loadTables = async () => DUNGEON_SPAWN_TABLES;
         for (const spy of [completeBoardMission, abandonMission, pay, recordClaim, reported]) spy.mockClear();
     });
@@ -203,7 +203,7 @@ describe('MissionTurnInService', () => {
             payment = null;
             const turnIns = service();
             expect(await turnIns.turnIn(docOf(mission, TODAY), { via: 'board' })).toEqual({ kind: 'already-turned-in' });
-            payment = { itemNames: [], crossed: [], egg: null };
+            payment = { itemIds: [], itemNames: [], crossed: [], egg: null };
             let plain: Mission = { ...base, type: 'find-item' };
             for (let i = 0; boardEgg(plain); i++) plain = { ...plain, id: `daily-${TODAY}-p${i}` };
             expect(await turnIns.turnIn(docOf(plain, TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', recruit: null });

@@ -21,6 +21,7 @@ import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes
 import { placeTrackAt, placeTrackChange, placeTrackFollowsHour } from '../../../../core/scenes/district-kit/place-music';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
@@ -4477,9 +4478,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /** One story key to prose (a missing key renders AS the key, doc 14 §3). */
-    protected storyText(key: string, params?: Record<string, string>): string {
+    protected storyText(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** An item's name in the player's language. */
+    protected itemText(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.storyText(key, params));
     }
 
     /**

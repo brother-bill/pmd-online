@@ -1,6 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../testing/en-pack';
+import { esInstant } from '../../../../../testing/es-pack';
 import { missionTitle } from './mission-title';
 
 /** A board job's title: the five special jobs (#7152), and the plain ones beside them. */
@@ -41,6 +42,13 @@ describe('missionTitle', () => {
         ['Pichu: "Escort me, please!"', { type: 'escort' }],
     ])('a job with no variant still reads %s', (text, over) => {
         expect(title(over)).toBe(text);
+    });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Pichu: «¡Encuentra mi Baya Aranja!»', { type: 'find-item', target: 'oran_berry' }],
+        ['Pichu: «¡Tráeme Baya Aranja!»', { type: 'deliver-item', target: 'oran_berry' }],
+    ])('in Spanish the item is named in Spanish: %s', (text, over) => {
+        expect(missionTitle(job(over), esInstant)).toBe(text);
     });
 
     it('a variant that does not fit its type, or lacks its target, reads as the base job', () => {

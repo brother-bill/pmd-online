@@ -142,6 +142,12 @@ describe('town item use — an evolution item says what it does (player reports 
         ]);
     });
 
+    it("lists those items by the caller's names, so the dialog can give them in Spanish", () => {
+        expect(evolutionNotes(def('luminous_ribbon'), gligar, id => `<${id}>`)).toEqual([
+            logLine('story.town_use.fact.not_its_item', { items: '<razor_fang>' }),
+        ]);
+    });
+
     it('a Ribbon row tells an Eevee what it opens now and the IQ the rest want', () => {
         expect(evolutionNotes(def('luminous_ribbon'), eevee)).toEqual([
             logLine('story.town_use.fact.evolves', { into: 'Sylveon' }),

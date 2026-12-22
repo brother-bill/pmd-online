@@ -376,7 +376,6 @@ import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -5442,7 +5441,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // offered item that came back says where it went.
         const withdrawn = job?.status === 'cancelled';
         const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
-        const offered = state.rescueRewardItem ? getItemDef(state.rescueRewardItem)?.name ?? state.rescueRewardItem : null;
+        const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
         await this.dialogService.confirm({
             title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
             body: say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body') +

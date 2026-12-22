@@ -24,7 +24,9 @@ import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
@@ -162,8 +164,8 @@ interface BoardRow {
     id: string;
     title: string;
     detail: string;
-    /** The reward item chip, gold, appended after the detail line. */
-    bonus: string;
+    /** The reward item chips, gold, after the detail line: each names one item and shows its picture. */
+    bonus: readonly { itemId: string; text: string }[];
     /**
      * A line about the reward in place of the chip, in the info color: a
      * shared SOS whose reward a first rescue already took says "Reward
@@ -289,7 +291,9 @@ interface BoardRow {
     selector: 'app-bulletin-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective,
+    imports: [
+        ItemIconComponent,
+        LibGameButtonDirective,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -376,8 +380,8 @@ interface BoardRow {
                                      (board-rewards.ts) — it is half of what makes
                                      one row worth taking over another, so it is
                                      ON the row. -->
-                                @if (row.bonus) {
-                                <span class="bonus">{{ row.bonus }}</span>
+                                @if (row.bonus.length > 0) {
+                                <span class="bonus">@for (chip of row.bonus; track $index) {@if (!$first) {&ngsp;}{{ chip.text }}@if (showsIcon(chip.itemId)) {<app-item-icon class="item-art" [itemId]="chip.itemId" (failed)="iconFailed(chip.itemId)" />}}</span>
                                 }
                                 <!-- A daily notice's Egg (doc 91 §3.1) is
                                      shown as EoS shows it, "???", and named
@@ -847,6 +851,16 @@ interface BoardRow {
                 color: var(--pmd-gold-bright);
             }
 
+            /* Exactly the line's own height, so a row with a picture is as
+               tall as one without and the measured window stays true. */
+            .item-art {
+                display: inline-flex;
+                width: 1em;
+                height: 1em;
+                margin-inline-start: 0.3em;
+                vertical-align: top;
+            }
+
             .reward-note {
                 color: var(--pmd-info);
             }
@@ -1054,7 +1068,7 @@ export class BulletinBoardDialogComponent {
             id: `release-sos-${job.id}`,
             title,
             detail,
-            bonus: '',
+            bonus: [],
             action: this.t('story.rescue.release'),
             // A locked button is aria-disabled and still focusable, so its
             // name carries when it opens rather than leaving that to the row.
@@ -1184,7 +1198,7 @@ export class BulletinBoardDialogComponent {
                 floor: job.floor,
                 rp: rescueRewardRp(rescueTargetFloor(job.dungeonId, job.dungeonIndex, job.floor)),
             }) + onTheWay + this.expiryDetail(job),
-            bonus: pointsOnly ? '' : this.bonusLabel(rescueOfferPaid(job)),
+            bonus: pointsOnly ? [] : this.bonusLabel(rescueOfferPaid(job)),
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
                 : count > 0 ? this.t('story.board.rescue-job.first-finisher-wins') : '',
             action: this.t('story.board.action.claim'),
@@ -1232,15 +1246,27 @@ export class BulletinBoardDialogComponent {
 
     /** Display name for the SOS thank-you item on rescue rows. */
     protected itemLabel(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose picture would not load: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     // ─── The one row shape, per tab (doc 29 §7b) ───
 
-    /** `+ 🎁 Oran Berry + 🎁 Reviver Seed`, or '' when a posting pays none. */
-    private bonusLabel(...itemIds: (string | null | undefined)[]): string {
-        const names = itemIds.filter((id): id is string => !!id).map(id => this.itemLabel(id));
-        return names.map(name => this.t('story.board.bonus', { item: name })).join(' ');
+    /** `+ 🎁 Oran Berry` and `+ 🎁 Reviver Seed`, or none when a posting pays none. */
+    private bonusLabel(...itemIds: (string | null | undefined)[]): BoardRow['bonus'] {
+        return itemIds
+            .filter((id): id is string => !!id)
+            .map(itemId => ({ itemId, text: this.t('story.board.bonus', { item: this.itemLabel(itemId) }) }));
     }
 
     /**
@@ -1447,7 +1473,7 @@ export class BulletinBoardDialogComponent {
                             belly: state.belly,
                             money: state.money ?? 0,
                         }),
-                        bonus: '',
+                        bonus: [],
                         action: this.t('story.board.action.review'),
                         actionAria: this.t('story.board.aria.review-expedition', { name }),
                         claim: false,
@@ -1479,7 +1505,7 @@ export class BulletinBoardDialogComponent {
                                 ? this.signedIn() || !this.online ? 'story.board.codes.detail-mine' : 'story.board.codes.detail-mine-signed-out'
                                 : this.signedIn() || !this.online ? 'story.board.codes.detail-friend' : 'story.board.codes.detail-friend-signed-out',
                         ),
-                        bonus: '',
+                        bonus: [],
                         action: this.t('story.board.action.open'),
                         actionAria: this.t('story.board.aria.open-codes'),
                         claim: false,

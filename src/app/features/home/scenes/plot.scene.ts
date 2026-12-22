@@ -1544,7 +1544,7 @@ export class PlotScene extends DistrictScene {
                         speaker: species => ({
                             species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
                         }),
-                        itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+                        itemName: itemId => this.itemText(itemId),
                         reducedMotion: this.ambienceSettings.reduceMotion(),
                         chime: last => {
                             const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
@@ -4205,7 +4205,7 @@ export class PlotScene extends DistrictScene {
             const sound = pickupSfxFor(result.node.itemId);
             void this.battleSfx.play(sound.key, { volume: sound.volume });
             void this.sayTexts([this.storyText(CAMP_PICKUP_KEYS.taken, {
-                item: getItemDef(result.node.itemId)?.name ?? result.node.itemId,
+                item: this.itemText(result.node.itemId),
                 qty: String(result.node.qty),
             })]);
             return result;

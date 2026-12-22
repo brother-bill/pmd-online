@@ -9,6 +9,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import type { EggReceipt } from '../egg.service';
 import { EggService } from '../egg.service';
+import { esInstant } from '../../../../../testing/es-pack';
 import { MissionPayoutService } from './mission-payout.service';
 
 const mission = {
@@ -20,12 +21,14 @@ const mission = {
 describe('MissionPayoutService', () => {
     let order: string[];
     let statusTaken: boolean;
+    /** The claim record the status flip wrote. */
+    let saved: unknown;
     /** What `claimMissionReward` answers: a fresh claim, a replay, or the ledger's refusal. */
     let claimAnswer: { claimed: boolean; crossed: typeof RANK_TIERS[number][] } | null;
     let eggAnswer: EggReceipt;
     const open = vi.fn(() => ({ closed: of(undefined) }));
 
-    function setup(): MissionPayoutService {
+    function setup(instant: (key: string, params?: Record<string, unknown>) => string = key => key): MissionPayoutService {
         order = [];
         statusTaken = true;
         claimAnswer = { claimed: true, crossed: [RANK_TIERS[1]] };
@@ -41,13 +44,13 @@ describe('MissionPayoutService', () => {
                             order.push(`pay ${id} money ${paid.money} rp ${paid.rp}${paid.flags?.length ? ` flags ${paid.flags.join(',')}` : ''}`);
                             return claimAnswer;
                         },
-                        setMissionStatus: async () => { order.push('claimed'); return statusTaken; },
+                        setMissionStatus: async (_id: string, _status: string, record: unknown) => { order.push('claimed'); saved = record; return statusTaken; },
                         clearMissionClaimReceipts: async (id: string) => { order.push(`clear ${id}`); },
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: () => order.push('dirty') } },
                 { provide: DialogService, useValue: { open } },
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant } },
                 {
                     provide: EggService,
                     useValue: { receive: async (egg: { id: string }) => { order.push(`egg ${egg.id}`); return eggAnswer; } },
@@ -70,8 +73,17 @@ describe('MissionPayoutService', () => {
             `clear ${mission.id}`,
             'dirty',
         ]);
+        expect(payment?.itemIds).toEqual(['max_elixir', 'oran_berry']);
         expect(payment?.itemNames).toEqual(['Max Elixir', 'Oran Berry']);
         expect(payment?.crossed).toEqual([RANK_TIERS[1]]);
+    });
+
+    it("names what it paid in the player's language, and saves the ids alone", async () => {
+        const payout = setup(esInstant);
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null, via: 'board' });
+        expect(payment?.itemNames).toEqual(['Elixir Máximo', 'Baya Aranja']);
+        expect(saved).toEqual(expect.objectContaining({ rewardItemIds: ['max_elixir', 'oran_berry'] }));
+        expect(JSON.stringify(saved)).not.toContain('Baya');
     });
 
     it("writes a story quest's flags in the same commit as the money, before the flip (doc 82 §6)", async () => {
@@ -114,7 +126,7 @@ describe('MissionPayoutService', () => {
         const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', dust: 'grass_dust', pointsOnly: true, via: 'board' });
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`, 'claimed', `clear ${mission.id}`, 'dirty']);
         expect(order.some(step => step.startsWith('grant'))).toBe(false);
-        expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
+        expect(payment).toEqual({ itemIds: [], itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
     });
 
     it('pays a points-only rescue nothing at all once the ledger has it', async () => {

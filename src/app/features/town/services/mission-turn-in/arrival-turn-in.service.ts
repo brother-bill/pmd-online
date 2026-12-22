@@ -5,7 +5,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { claimRewardScene } from '../../../dungeon/lib/missions/claim-reward-scene';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { rewardSceneSkip, type RewardSceneSkip } from '../../../story/lib/reward-scene';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
@@ -114,7 +114,7 @@ export class ArrivalTurnInService {
         const scene = claimRewardScene(
             { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
             outro,
-            itemId => getItemDef(itemId)?.name ?? itemId,
+            itemId => itemNameText(itemId, (key, params) => this.t(key, params)),
             { pointsOnly, rpWithheld, treasure, dust },
         );
         await this.rewardScene.play({ ...scene, skip }).catch(this.crashReports.reportRejection('hub/turn-in-scene'));

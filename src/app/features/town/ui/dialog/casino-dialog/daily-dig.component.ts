@@ -16,7 +16,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { DAILY_DIG, DAILY_DIG_UI } from '../../../../../shared/config/daily-dig.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -735,7 +735,7 @@ export class DailyDigComponent {
     }
 
     private itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */

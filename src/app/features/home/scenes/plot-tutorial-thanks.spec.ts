@@ -52,6 +52,7 @@ function setup(options: { beats?: string[]; found?: boolean } = {}) {
             markBeat: vi.fn(async (id: string) => void beats.add(id)),
             speciesName: (species: string) => species,
         },
+        trans: { instant: (key: string) => key },
         buildStoryScript: vi.fn(async () => script),
         scene: { isActive: () => true },
         exitRects: new Map([['hub', { x: 180, y: 30, w: 8, h: 32 }]]),

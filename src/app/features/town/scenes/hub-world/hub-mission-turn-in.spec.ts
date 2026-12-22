@@ -249,7 +249,8 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             paidIds.push(doc.id);
             order.push(`pay:${doc.id}`);
             afterPay(doc.id);
-            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null };
+            const itemIds = mission.reward.item ? [mission.reward.item] : [];
+            return { itemIds, itemNames: itemIds, crossed: options.crossed ?? [], egg: null };
         });
         const showRankUps = vi.fn(async (crossed: readonly RankTier[]) => { order.push(`rank-ups:${crossed.length}`); });
         const askRecruit = vi.fn(async (offer: { species: string }) => {
@@ -391,7 +392,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         ]);
         expect(h.asked).toEqual([fresh.id]);
         expect(rows.map(row => row.id)).toEqual([fresh.id]);
-        expect(h.summaries[0].rows.map(row => [row.lines, row.paid])).toEqual([
+        expect(h.summaries[0].rows.map(row => [row.lines.map(line => line.text), row.paid])).toEqual([
             [['story.turn-in-summary.expired'], false],
             [expect.arrayContaining([expect.stringContaining('story.turn-in-summary.paid')]), true],
         ]);
@@ -406,7 +407,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.asked).toEqual([plain.id]);
         expect(h.paidIds).toEqual([plain.id]);
         expect(rows.find(row => row.id === eggJob.id)?.status).toBe('completed');
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.egg-unreadable'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.egg-unreadable' }], paid: false }));
         expect(h.crashReports.wheres()).toEqual(['board/egg-tables']);
     });
 
@@ -556,6 +557,6 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         const results = await h.run();
         expect(results.map(result => result.outcome.kind)).toEqual(['failed', 'paid']);
         expect(h.crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.failed'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.failed' }], paid: false }));
     });
 });

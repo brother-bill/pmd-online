@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../../core/services/grant/gift.service';
@@ -66,7 +67,7 @@ function settle(): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gifts?: PlayerGift[] } = {}) {
+async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gifts?: PlayerGift[]; instant?: typeof esInstant } = {}) {
     const close = vi.fn();
     const gifts = signal<readonly PlayerGift[]>(mailbox.gifts ?? []);
     const service = {
@@ -87,8 +88,8 @@ async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gif
             {
                 provide: TranslationService,
                 useValue: {
-                    instant: (key: string, params?: Record<string, unknown>) =>
-                        params ? `${key} ${JSON.stringify(params)}` : key,
+                    instant: mailbox.instant ?? ((key: string, params?: Record<string, unknown>) =>
+                        params ? `${key} ${JSON.stringify(params)}` : key),
                 },
             },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
@@ -274,6 +275,22 @@ describe('GiftsDialogComponent', () => {
                 expect(bar.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             });
         }
+    });
+
+    it('names the items in Spanish, each beside its own picture, the held one too', async () => {
+        const { root, button } = await setup(
+            { mode: 'arrival', gifts: [parcel(), gift({ id: 'mon', pokemon: { ...gift().pokemon!, heldItem: 'oran_berry' } })] },
+            { instant: esInstant },
+        );
+        const rows = [...root.querySelectorAll('.item-rows li')];
+        expect(rows.map(row => row.textContent!.trim())).toEqual([
+            'Baya Aranja ×3',
+            `${esInstant('item_names.id.reviver_seed')} ×1`,
+        ]);
+        expect(rows.map(row => row.querySelector('app-item-icon img')!.getAttribute('alt'))).toEqual(['', '']);
+        expect(button('button.accept')!.getAttribute('aria-label')).toContain('Baya Aranja ×3');
+        const held = [...root.querySelectorAll('p.detail')].find(line => line.textContent!.includes('Baya Aranja'))!;
+        expect(held.querySelector('app-item-icon')).not.toBeNull();
     });
 
     describe('an item gift (doc 81 §5)', () => {

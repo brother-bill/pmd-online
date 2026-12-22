@@ -7,7 +7,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService, type EggReceipt } from '../egg.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
@@ -24,7 +24,9 @@ export type TurnInVia = PmdMissionClaim['via'];
 
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
-    /** Item names, in the order paid: the job's own, the SOS offer, a treasure, a Dust. */
+    /** Item ids, in the order paid: the job's own, the SOS offer, a treasure, a Dust. */
+    itemIds: string[];
+    /** The same items' names in the player's language, to print and never to store. */
     itemNames: string[];
     /** Rank tiers the RP crossed; their ceremony is `showRankUps`. */
     crossed: RankUp[];
@@ -106,7 +108,7 @@ export class MissionPayoutService {
             const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, [], null));
             if (!crossed) return null;
             this.sync.markDirty();
-            return { itemNames: [], crossed, egg: null };
+            return { itemIds: [], itemNames: [], crossed, egg: null };
         }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
@@ -159,8 +161,8 @@ export class MissionPayoutService {
         if (!crossed) return null;
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
-        const itemNames = itemIds.map(id => getItemDef(id)?.name ?? id);
-        return { itemNames, crossed, egg };
+        const itemNames = itemIds.map(id => this.itemName(id));
+        return { itemIds, itemNames, crossed, egg };
     }
 
     /**
@@ -209,7 +211,7 @@ export class MissionPayoutService {
                 // A tier climbed back into pays its prize once per save
                 // (owner 2026-12-19); the line names the small item instead.
                 tier.repeat
-                    ? this.t('story.board.rank-up.repeat', { item: getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? BALANCE.rankRepeatReward.itemId, slots: tier.bagSlots })
+                    ? this.t('story.board.rank-up.repeat', { item: this.itemName(BALANCE.rankRepeatReward.itemId), slots: tier.bagSlots })
                     : tier.rewardMoney > 0
                         ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
                         : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
@@ -221,6 +223,10 @@ export class MissionPayoutService {
             return ref?.closed ? firstValueFrom(ref.closed, { defaultValue: undefined }) : Promise.resolve(undefined);
         });
         await Promise.all(closings);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     private t(key: string, params?: Record<string, string | number>): string {

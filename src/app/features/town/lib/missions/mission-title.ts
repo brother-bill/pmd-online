@@ -1,5 +1,5 @@
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { localizeMissionClient } from '../../../dungeon/lib/rescue-code/rescue-code-client';
 
 /** A translation lookup: the key's text with `params` filled in. */
@@ -22,14 +22,14 @@ export function missionClientName(mission: Mission, t: MissionTitleText): string
 /**
  * A board job's title as the bulletin board shows it ("Help Pichu find an
  * Oran Berry"), and as the square's turn-in summary names the job
- * (doc 82 §8). Item names come from the registry (English, by design).
+ * (doc 82 §8), its item named in the player's language.
  */
 export function missionTitle(mission: Mission, t: MissionTitleText): string {
     const variant = missionVariantOf(mission);
     if (variant) {
         return t(VARIANT_TITLE_KEYS[variant], { client: missionClientName(mission, t), target: mission.target ?? '' });
     }
-    const item = (itemId?: string): string => (itemId && getItemDef(itemId)?.name) || itemId || '';
+    const item = (itemId?: string): string => (itemId ? itemNameText(itemId, t) : '');
     switch (mission.type) {
         case 'rescue':
             return t('story.board.mission-title.rescue', { client: missionClientName(mission, t), target: mission.target ?? '' });
