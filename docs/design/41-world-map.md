@@ -547,10 +547,10 @@ change.
 
 Rendered as a `<div>` at the region rect with `background-image` and
 `background-position-y` stepped by `animation: … steps(frames) infinite` —
-no per-frame JavaScript, and `@media (prefers-reduced-motion: reduce)` drops
-the animation, leaving frame 0. `prefersReducedMotion()`
-(`shared/lib/motion/reduced-motion.ts`) is the hook if the in-game toggle
-(doc 30 G7) needs to reach it too.
+no per-frame JavaScript. Reduced motion drops the animation, leaving frame 0.
+Since 2026-12-22 (#7470) that is `prefersReducedMotion()`
+(`shared/lib/motion/reduced-motion.ts`), not a media query, so the in-game
+setting reaches it too (§8).
 
 A missing strip is not a hole: the backdrop already paints sea and sky under
 it, so the overlay checks the image loaded and simply does not mount the
