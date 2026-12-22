@@ -20,6 +20,7 @@ import { replicatedHitsFromResults } from '../turn-system/replicated-hits';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
+import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
@@ -175,41 +176,53 @@ describe('the EX-6c items in play (doc 88 §8 EX-6)', () => {
     });
 
     describe('Pep Sash (xpOnDamage)', () => {
+        /** What the holder has earned: its Lv 40 floor (`body`) and 100 on top. */
+        const HELD = xpForLevel(40) + 100;
+
         const paid = (items: string[], over: Partial<TurnEngineContext> = {}, hp = 900) => {
             pinned(0.5);
             const leader = teamLeader('Tyrogue', items);
             leader.stats.hp = hp;
-            leader.stats.xp = 100;
+            leader.stats.xp = HELD;
             return { log: strike(foe(), leader, 'Tackle', over).log, xp: leader.stats.xp };
         };
 
         it('pays 5 Exp. Points for a hit it survives, and draws nothing', () => {
-            expect(paid(['Pep Sash']).xp).toBe(105);
+            expect(paid(['Pep Sash']).xp).toBe(HELD + 5);
             expect(paid(['Pep Sash']).log).toContain("Tyrogue's Pep Sash");
-            expect(paid([]).xp).toBe(100);
+            expect(paid([]).xp).toBe(HELD);
             expect(extraDraws(items => void strike(foe(), teamLeader('Tyrogue', items)), 'Pep Sash', 0.5)).toBe(0);
         });
 
+        it('pays a holder that has earned nothing yet from the start of its level', () => {
+            pinned(0.5);
+            const leader = teamLeader('Tyrogue', ['Pep Sash']);
+            leader.stats.hp = 900;
+            leader.stats.xp = undefined;
+            strike(foe(), leader, 'Tackle');
+            expect(leader.stats.xp).toBe(xpForLevel(leader.stats.level) + 5);
+        });
+
         it('pays nothing for a knockout, or where nobody earns Exp. Points', () => {
-            expect(paid(['Pep Sash'], {}, 1).xp).toBe(100);
-            expect(paid(['Pep Sash'], { isXpDisabled: () => true }).xp).toBe(100);
+            expect(paid(['Pep Sash'], {}, 1).xp).toBe(HELD);
+            expect(paid(['Pep Sash'], { isXpDisabled: () => true }).xp).toBe(HELD);
         });
 
         it('leaves a teammate\'s mirror to its owner, whose own copy of the hit pays', () => {
             pinned(0.5);
             const mirror = teamLeader('Tyrogue', ['Pep Sash']);
             Object.assign(mirror, { isPlayer: false, isAlly: true, isRemotePeer: true });
-            mirror.stats.xp = 100;
+            mirror.stats.xp = HELD;
             strike(foe(), mirror);
-            expect(mirror.stats.xp).toBe(100);
+            expect(mirror.stats.xp).toBe(HELD);
 
             const owner = teamLeader('Tyrogue', ['Pep Sash']);
-            owner.stats.xp = 100;
+            owner.stats.xp = HELD;
             const quiet = { addMessage: () => undefined } as unknown as TurnEngineContext;
             CombatResolver.applyReplicatedHit(foe(), owner, 'Tackle', { damage: 7 }, true, quiet);
-            expect(owner.stats.xp).toBe(105);
+            expect(owner.stats.xp).toBe(HELD + 5);
             CombatResolver.applyReplicatedHit(foe(), owner, 'Tackle', { damage: 7 }, false, quiet);
-            expect(owner.stats.xp).toBe(105);
+            expect(owner.stats.xp).toBe(HELD + 5);
         });
     });
 

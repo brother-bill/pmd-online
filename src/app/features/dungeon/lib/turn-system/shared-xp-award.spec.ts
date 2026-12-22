@@ -154,6 +154,18 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(xpOf(ally)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
     });
 
+    it('puts a total below its level right and pays on top of it (player report 2026-12-22)', async () => {
+        const { engine, playerAdapter, grid } = makeEngine();
+        const ally = makeAlly(grid);
+        // What a save holds from a Joy Ribbon hit on a new recruit before the fix.
+        ally.stats.xp = 7;
+
+        await engine.awardSharedExperience(QUARRY, 1);
+
+        expect(ally.stats.xp).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
+        expect(ally.stats.xp).toBe(playerAdapter.stats.xp);
+    });
+
     it("pays the floor's EXP share (setExperienceLadderScale), the main quest's when none is set (owner 2026-12-09)", async () => {
         const opening = makeEngine();
         const openingAlly = makeAlly(opening.grid);

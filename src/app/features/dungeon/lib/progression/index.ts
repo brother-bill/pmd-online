@@ -1,4 +1,4 @@
-export { experienceCatchUp, xpYield, xpForLevel, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+export { experienceCatchUp, xpYield, xpForLevel, xpTotal, levelForXp, xpToNextLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 export type { ExperienceCatchUp } from '../../../../shared/lib/xp-engine/xp-engine';
 export { applyLevelUps } from './level-up';
 export { applyLevelUpsWithSummary, levelStatsOf, levelUpSummary, mergeLevelUps, queueLevelUp, statDelta } from './level-up-summary';
@@ -43,7 +43,7 @@ export {
     toggleMoveLink,
 } from './move-links';
 export type { JoinedSlots, JoinRefusal, LinkSite, MovedSlots, MoveLinks, MoveStep, StoredMoveset } from './move-links';
-export { pitCopyOf, runCopyMoveLinks } from './run-copy';
+export { pausedPitTeam, pitCopyOf, runCopyMoveLinks } from './run-copy';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance, bossRecruitRoll, bossOfferOpen } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {
