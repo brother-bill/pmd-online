@@ -70,10 +70,6 @@ export const CDN_ROOTS: readonly string[] = [
     'video',
 ];
 
-/** Why the lookalike icons wait (`ItemDef.lookalike.icon`). */
-const LOOKALIKE_ICONS =
-    "painnodanna's lookalike item icons (doc 06 §3.12), staged under docs/art/lookalikes/cdn/; the bag and the floor show the counterpart's sprite until the upload";
-
 /**
  * Keys the client asks for that the CDN does not carry yet, each waiting on
  * an upload only the owner can run (a production write). Emptied on
@@ -83,17 +79,14 @@ const LOOKALIKE_ICONS =
  * (`feature/story/vast-ice-summit.png`). The hideout set's painting
  * (`feature/set/hideout.png`, doc 70 §14 item 7) answers 200 since
  * 2026-12-14 and left the list on 2026-12-16. The two throw sounds went on
- * on 2026-12-20: the game plays them from the build that adds them, and
- * until the upload a throw is silent as before (`BattleSfxService`
- * negative-caches the 404). So did Sentry Duty's 42 footprint prints the
+ * on 2026-12-20 and left it on 2026-12-22, uploaded. So did Sentry Duty's 42 footprint prints the
  * same day; they answer 200 since that day and left the list with it.
  * The nine lookalike icons (painnodanna's, doc 06 §3.12) went on on
- * 2026-12-19, staged under `docs/art/lookalikes/cdn/` in the CDN's layout
- * for the owner to upload.
+ * 2026-12-19 and left it on 2026-12-22, uploaded; their files stay under
+ * `docs/art/lookalikes/cdn/`.
  *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload (the throw sounds, the
- * lookalike icons); or it is art the owner is sourcing, named here so the
+ * the file is made and staged, waiting on the upload; or it is art the owner is sourcing, named here so the
  * code that asks for it can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
  * "owner procuring, #7097"; the files are listed in
  * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
@@ -103,7 +96,6 @@ const LOOKALIKE_ICONS =
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Belt_Purple.None.png': 'owner procuring, #7097',
     'item/Belt_Red.None.png': 'owner procuring, #7097',
-    'item/Berry_Oren.None.png': LOOKALIKE_ICONS,
     'item/Bottle_Blue.None.png': 'owner procuring, #7097',
     'item/Brooch_Gold.None.png': 'owner procuring, #7097',
     'item/Cape_White.None.png': 'owner procuring, #7097',
@@ -112,7 +104,6 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Charm_Yellow.None.png': 'owner procuring, #7097',
     'item/Crystal_Pink.None.png': 'owner procuring, #7097',
     'item/Fang_Gray.None.png': 'owner procuring, #7097',
-    'item/Gummi_Wander.None.png': LOOKALIKE_ICONS,
     'item/Hair_Brown.None.png': 'owner procuring, #7097',
     'item/Hat_Blue.None.png': 'owner procuring, #7097',
     'item/Hat_Gold.None.png': 'owner procuring, #7097',
@@ -124,7 +115,6 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Key_LightBlue.None.png': 'owner procuring, #7097',
     'item/Leaf_Green.None.png': 'owner procuring, #7097',
     'item/Medal_Gray.None.png': 'owner procuring, #7097',
-    'item/Medicine_Mix.None.png': LOOKALIKE_ICONS,
     'item/Orb_LightPurple.None.png': 'owner procuring, #7097',
     'item/Rock_2_Blue.None.png': 'owner procuring, #7097',
     'item/Rock_2_Gold.None.png': 'owner procuring, #7097',
@@ -132,14 +122,8 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Rock_2_Red.None.png': 'owner procuring, #7097',
     'item/Rock_2_White.None.png': 'owner procuring, #7097',
     'item/Rock_2_Yellow.None.png': 'owner procuring, #7097',
-    'item/Rock_Gone.None.png': LOOKALIKE_ICONS,
-    'item/Rock_Gravely.None.png': LOOKALIKE_ICONS,
     'item/Scarf_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Seed_Dough.None.png': LOOKALIKE_ICONS,
     'item/Seed_Pink.None.png': 'owner procuring, #7097',
-    'item/Seed_Reviser.None.png': LOOKALIKE_ICONS,
-    'item/Seed_Slip.None.png': LOOKALIKE_ICONS,
-    'item/Seed_Via.None.png': LOOKALIKE_ICONS,
     'item/Silk_Clear.None.png': 'owner procuring, #7097',
     'item/Silk_Magenta.None.png': 'owner procuring, #7097',
     'item/Silk_Violet.None.png': 'owner procuring, #7097',
@@ -156,10 +140,6 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Torc_Red.None.png': 'owner procuring, #7097',
     'item/Torc_Silver.None.png': 'owner procuring, #7097',
     'item/Wing_LightBlue.None.png': 'owner procuring, #7097',
-    'sound/battle/DUN_Throw_Arc.mp3':
-        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
-    'sound/battle/DUN_Throw_Spike.mp3':
-        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
 };
 
 /**
@@ -168,11 +148,13 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
  * is itself relative (the square's contract names its sheets this way).
  */
 export const RELATIVE_BASES: Readonly<Record<string, string>> = {
-    'src/app/features/town/scenes/hub-world/square-v5-station-lights.ts': 'feature/hub-world/square-v5',
+    'src/app/features/town/scenes/hub-world/square-v5-station-lights.ts':
+        'feature/hub-world/square-v5',
 };
 
 /** The file types the client loads as assets. */
-const ASSET_EXTENSION = /\.(?:png|jpe?g|webp|gif|json|ogg|mp3|m4a|wav|mp4|webm|glb|gltf|bin|ktx2)$/i;
+const ASSET_EXTENSION =
+    /\.(?:png|jpe?g|webp|gif|json|ogg|mp3|m4a|wav|mp4|webm|glb|gltf|bin|ktx2)$/i;
 
 /** A path in full: a root folder, at least one more segment, no placeholder, query or space. */
 const PATH_SHAPE = /^[a-z0-9][a-z0-9_-]*\/[^\s?#<>*{}$\\]+$/i;
@@ -196,7 +178,10 @@ export interface AssetRefScan {
 }
 
 /** Classify a string: a reference to the CDN, to `public/`, or not a reference at all. */
-export function classifyPath(path: string, siteRoots: ReadonlySet<string>): AssetRef['where'] | null {
+export function classifyPath(
+    path: string,
+    siteRoots: ReadonlySet<string>,
+): AssetRef['where'] | null {
     if (!PATH_SHAPE.test(path) || !ASSET_EXTENSION.test(path)) return null;
     const root = path.slice(0, path.indexOf('/'));
     if (CDN_ROOTS.includes(root)) return 'cdn';
@@ -231,18 +216,28 @@ type StringExpr = ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.Templ
 
 function unwrap(node: ts.Expression): ts.Expression {
     let at = node;
-    while (ts.isAsExpression(at) || ts.isSatisfiesExpression(at) || ts.isParenthesizedExpression(at)) at = at.expression;
+    while (
+        ts.isAsExpression(at) ||
+        ts.isSatisfiesExpression(at) ||
+        ts.isParenthesizedExpression(at)
+    )
+        at = at.expression;
     return at;
 }
 
 function isStringExpr(node: ts.Expression): node is StringExpr {
-    return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node);
+    return (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateExpression(node)
+    );
 }
 
 /** True when `node` is a property value in an object literal that says `shipped: false`. */
 function inUnshippedRow(node: ts.Node): boolean {
     const property = node.parent;
-    if (!property || !ts.isPropertyAssignment(property) || property.initializer !== node) return false;
+    if (!property || !ts.isPropertyAssignment(property) || property.initializer !== node)
+        return false;
     const row = property.parent;
     if (!ts.isObjectLiteralExpression(row)) return false;
     return row.properties.some(
@@ -276,10 +271,20 @@ function topLevelStringConsts(file: ts.SourceFile): Map<string, StringExpr> {
  * @param appRoot the app root, for the `at` of each reference
  * @param siteRoots the top-level folders of `public/`
  */
-export function scanAssetRefs(files: readonly string[], appRoot: string, siteRoots: ReadonlySet<string>): AssetRefScan {
+export function scanAssetRefs(
+    files: readonly string[],
+    appRoot: string,
+    siteRoots: ReadonlySet<string>,
+): AssetRefScan {
     const parsed = files.map(path => ({
         path,
-        source: ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
+        source: ts.createSourceFile(
+            path,
+            readFileSync(path, 'utf8'),
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TS,
+        ),
     }));
     const locals = new Map<ts.SourceFile, Map<string, StringExpr>>();
     // A name declared in more than one file resolves only where it is local.
@@ -287,7 +292,8 @@ export function scanAssetRefs(files: readonly string[], appRoot: string, siteRoo
     for (const { source } of parsed) {
         const consts = topLevelStringConsts(source);
         locals.set(source, consts);
-        for (const [name, expr] of consts) global.set(name, global.has(name) ? null : { file: source, expr });
+        for (const [name, expr] of consts)
+            global.set(name, global.has(name) ? null : { file: source, expr });
     }
 
     const resolving = new Set<StringExpr>();
@@ -325,7 +331,11 @@ export function scanAssetRefs(files: readonly string[], appRoot: string, siteRoo
         const file = relative(appRoot, path).split(sep).join('/');
         const base = RELATIVE_BASES[file];
         const visit = (node: ts.Node): void => {
-            if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
+            if (
+                ts.isStringLiteral(node) ||
+                ts.isNoSubstitutionTemplateLiteral(node) ||
+                ts.isTemplateExpression(node)
+            ) {
                 const value = resolve(node, source);
                 if (value === null) {
                     // An unresolved template under a known root: counted, not checked.
@@ -334,9 +344,17 @@ export function scanAssetRefs(files: readonly string[], appRoot: string, siteRoo
                 } else {
                     const where = classifyPath(value, siteRoots);
                     if (where) {
-                        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-                        const key = base && where === 'cdn' && !value.startsWith(`${base}/`) ? `${base}/${value}` : value;
-                        (inUnshippedRow(node) ? unshipped : refs).push({ key, at: `${file}:${line}`, where });
+                        const line =
+                            source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+                        const key =
+                            base && where === 'cdn' && !value.startsWith(`${base}/`)
+                                ? `${base}/${value}`
+                                : value;
+                        (inUnshippedRow(node) ? unshipped : refs).push({
+                            key,
+                            at: `${file}:${line}`,
+                            where,
+                        });
                     }
                 }
                 if (ts.isTemplateExpression(node)) ts.forEachChild(node, visit);
@@ -361,7 +379,11 @@ export function readCdnKeyList(path: string): CdnKeyList {
     const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (typeof raw !== 'object' || raw === null) throw new Error(`${path}: not an object`);
     const list = raw as Record<string, unknown>;
-    if (typeof list['checkedOn'] !== 'string' || typeof list['base'] !== 'string' || !Array.isArray(list['keys'])) {
+    if (
+        typeof list['checkedOn'] !== 'string' ||
+        typeof list['base'] !== 'string' ||
+        !Array.isArray(list['keys'])
+    ) {
         throw new Error(`${path}: expected { checkedOn, base, keys[] }`);
     }
     const keys = list['keys'].filter((key): key is string => typeof key === 'string');
@@ -396,7 +418,8 @@ export function findAssetRefProblems(
     pendingUpload: Readonly<Record<string, string>> = PENDING_UPLOAD,
 ): AssetRefProblems {
     const cdnReferenced = new Set(refs.filter(ref => ref.where === 'cdn').map(ref => ref.key));
-    const isPending = (key: string): boolean => Object.hasOwn(pendingUpload, key) && !cdnKeys.has(key);
+    const isPending = (key: string): boolean =>
+        Object.hasOwn(pendingUpload, key) && !cdnKeys.has(key);
     const siteFile = (key: string): boolean => {
         const path = join(publicDir, ...key.split('/'));
         return existsSync(path) && statSync(path).isFile();
@@ -414,14 +437,23 @@ export function findAssetRefProblems(
 }
 
 /** Every problem as a line a person can act on; empty when the tree passes. */
-export function describeAssetRefProblems(problems: AssetRefProblems, keyListPath: string): string[] {
+export function describeAssetRefProblems(
+    problems: AssetRefProblems,
+    keyListPath: string,
+): string[] {
     return [
         ...problems.missingOnCdn.map(
-            ref => `${ref.at}: ${ref.key} is not in ${keyListPath} (upload it, then \`pnpm run audit:asset-refs -- --write\`; or mark its row \`shipped: false\`)`,
+            ref =>
+                `${ref.at}: ${ref.key} is not in ${keyListPath} (upload it, then \`pnpm run audit:asset-refs -- --write\`; or mark its row \`shipped: false\`)`,
         ),
         ...problems.missingOnSite.map(ref => `${ref.at}: ${ref.key} is not a file under public/`),
-        ...problems.unreferenced.map(key => `${keyListPath}: ${key} is referenced nowhere (\`pnpm run audit:asset-refs -- --write\` drops it)`),
-        ...problems.stalePending.map(key => `PENDING_UPLOAD: ${key} is on the CDN key list now; remove it`),
+        ...problems.unreferenced.map(
+            key =>
+                `${keyListPath}: ${key} is referenced nowhere (\`pnpm run audit:asset-refs -- --write\` drops it)`,
+        ),
+        ...problems.stalePending.map(
+            key => `PENDING_UPLOAD: ${key} is on the CDN key list now; remove it`,
+        ),
     ];
 }
 

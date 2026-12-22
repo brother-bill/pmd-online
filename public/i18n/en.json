@@ -7519,7 +7519,7 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Team and Town chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
+            "sessionNotice": "Team and Town chat is never saved on our servers: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
             "reported": "Reported",
             "reportedLabel": "You reported {{name}}'s line",
@@ -7528,7 +7528,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, except your messages with friends. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
+            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved on our servers, except your messages with friends. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
