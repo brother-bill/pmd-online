@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -2424,6 +2424,9 @@ export const ACCOUNT_TABLE: WikiTable = {
     ],
 };
 
+/** The parcel the fee row works through, in Poké. */
+const PARCEL_FEE_EXAMPLE = 1_000;
+
 /** The Trade Post's rules, each read from `MARKET_CONFIG` (the server's own numbers). */
 export const POST_TABLE: WikiTable = {
     wholeWords: true,
@@ -2439,6 +2442,8 @@ export const POST_TABLE: WikiTable = {
         ['Pokémon prices', `1 to ${commas(MARKET_CONFIG.maxPrice)} Poké`],
         ['New listings', `${MARKET_CONFIG.listingsPerDay} a day, up to ${MARKET_CONFIG.maxListingQty} of one item each`],
         ['Parcels', `Sent to a friend or any Player ID: ${MARKET_CONFIG.parcelsPerDay} a day, ${MARKET_CONFIG.pendingParcelsPerPlayer} waiting at once, back to you after ${MARKET_CONFIG.parcelExpiryDays} days unaccepted`],
+        ['Parcel fee', `${percent(MARKET_CONFIG.parcelPokeFeeRate)} of the Poké you send, rounded down and taken out of what arrives: a friend sent ${commas(PARCEL_FEE_EXAMPLE)} Poké gets ${commas(PARCEL_FEE_EXAMPLE - parcelPokeFeeFor(PARCEL_FEE_EXAMPLE))}. Items and Pokémon travel free, so a swap of goods costs nothing.`],
+        ['Import stall limit', `The stall sells you at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day, whatever your rank`],
     ],
 };
 
