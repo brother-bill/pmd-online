@@ -1192,6 +1192,13 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(shownMove()).toBe('Bite');
     });
 
+    it('reads the EXP of a recruit saved with 0 from the start of its level', async () => {
+        // Lv 13 with xp 0, as every new recruit is saved: 13³ of 14³, never
+        // "0 · 2744 to Lv 14".
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(pane().querySelector('.panel')!.textContent).toContain('2197 · 547 to Lv 14');
+    });
+
     it('keeps each move\'s rank meter in its row and its rank detail line under it (doc 87 §7)', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         const item = (move: string) => moveButton(move).closest('li')!;

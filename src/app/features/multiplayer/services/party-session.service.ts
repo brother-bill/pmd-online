@@ -1119,6 +1119,8 @@ export class PartySessionService {
      * everywhere else. Null until the identity is first read off the save.
      */
     private presenceLooks: PresenceLooks | null = null;
+    /** The body a run fields when its leader is not the town's (`setRunLeader`), or null. */
+    private runLook: PresenceLook | null = null;
     private localStatus: PresencePayload = {
         partyVoteVersion: 1,
         accessories: '',
@@ -3702,7 +3704,7 @@ export class PartySessionService {
         }
         // Crossing the dungeon door swaps the body too: a Town look is
         // cosmetic, and a run shows the leader that actually fights.
-        applyPresenceLook(next, this.presenceLooks);
+        applyPresenceLook(next, this.presenceLooks, this.runLook);
         // The scenes push every tick; only a CHANGE is news, and the pacer
         // sends the latest change at most once per gap. The heartbeat keeps
         // an unchanged record alive.
@@ -3723,6 +3725,19 @@ export class PartySessionService {
     connectionFor(peerId: string): PeerConnectionView {
         this._statusClock();
         return deriveConnection(this._peerConnections().get(peerId), Date.now(), this._unavailable());
+    }
+
+    /**
+     * Who leads the run being entered, when it is not the save's leader: a
+     * resumed Pit run plays its paused team, whoever leads in town now, and
+     * teammates have to see that body. Null for every other run. The dungeon
+     * says one or the other on each entry, and it is only ever drawn
+     * underground, so town needs no reset.
+     */
+    setRunLeader(entry: PmdRosterEntry | null): void {
+        this.runLook = entry ? presenceLookOf(entry) : null;
+        // Through the usual path, which sends only what changed.
+        this.updateLocalStatus({});
     }
 
     /**
@@ -4688,7 +4703,7 @@ export class PartySessionService {
             // teammate's ghost of us through the same re-push) and the forme
             // its own held stone shows in town. The Town look's in town, the
             // leader's in a dungeon; level, seal and HP stay the leader's.
-            applyPresenceLook(this.localStatus, this.presenceLooks);
+            applyPresenceLook(this.localStatus, this.presenceLooks, this.runLook);
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
             if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
@@ -4711,11 +4726,16 @@ interface PresenceLooks {
 
 /**
  * Write the species and coat fields `status.location` calls for. A no-op
- * until the identity has been read off the save (`looks` null).
+ * until the identity has been read off the save (`looks` null). `run` is the
+ * run's own leader when it is not the save's (`setRunLeader`).
  */
-function applyPresenceLook(status: PresencePayload, looks: PresenceLooks | null | undefined): void {
+function applyPresenceLook(
+    status: PresencePayload,
+    looks: PresenceLooks | null | undefined,
+    run: PresenceLook | null,
+): void {
     if (!looks) return;
-    Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
+    Object.assign(status, status.location === 'dungeon' ? (run ?? looks.dungeon) : looks.town);
 }
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
