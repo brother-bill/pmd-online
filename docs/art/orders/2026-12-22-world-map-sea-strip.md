@@ -6,10 +6,11 @@ PixelLab. The strip is wired already (`WORLD_MAP_STRIPS.sea` in
 `world-map.config.ts`) with `shipped: false`, so the game does not ask for
 the file and nothing waits on a 404._
 
-**Status (2026-12-22): drawn, waiting for the owner's approval.** The strip
-passes its check. It is not on the CDN. What to look at:
-`docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`. How it was
-made is under "What was drawn" at the end.
+**Status (2026-12-22): drawn, and approved by the owner as drawn.** The strip
+passes its check. It is not on the CDN yet: the upload is a `cdn.upload` card
+the owner approves (step 3 of "After the check passes"). The approved
+animation is `docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`.
+How it was made is under "What was drawn" at the end.
 
 ## The piece
 
@@ -162,12 +163,29 @@ gate for this file.
    file, and `WORLD_MAP_STRIPS.sea` at `shipped: true` on that machine only.
    Never commit that change here.
 2. The owner approves the picture, from
-   `docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`. If they
-   want changes, draw again and ask again.
+   `docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`. **Done
+   2026-12-22: approved as drawn**, with the fading foam and the two glints
+   described under "What was drawn".
 3. The operator uploads the committed file to `feature/world-map/sea.png`
-   (`image/png`, a one-day cache, like the map's other pictures). The key
-   answered 404 before, so purge that URL if the edge still does. Then
-   compare the bytes, from `docs/reference/world-map-art/`:
+   (`image/png`, a one-day cache, like the map's other pictures). On the
+   operator's machine, from `apps/pmd-online/`:
+
+   ```bash
+   mkdir -p ~/pokemon-assets/pipeline/staging/feature/world-map
+   cp docs/reference/world-map-art/feature/world-map/sea.png ~/pokemon-assets/pipeline/staging/feature/world-map/
+   fleet run cdn.plan --param dir=feature/world-map
+   ```
+
+   The plan should list this one file as new. Its upload command is then:
+
+   ```bash
+   fleet run cdn.upload --machine temple-of-taha-wsl --param dir=feature/world-map --param 'objects=new feature/world-map/sea.png 13409B image/png'
+   ```
+
+   If the plan prints something else, find out why before queueing it: any
+   other file it lists was not part of this approval. The key answered 404
+   before (still so on 2026-12-22), so purge that URL if the edge keeps the
+   404. Then compare the bytes, from `docs/reference/world-map-art/`:
 
    ```bash
    curl -s https://assets.tahatime.com/feature/world-map/sea.png | cmp - feature/world-map/sea.png && echo same

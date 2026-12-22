@@ -72,11 +72,11 @@ Optional `sea.png`, `sky.png` and `marker-party.png` are **deliberately not
 made**. The backdrop paints its own sea and sky, the overlay mounts a strip
 only once it loads, and the brief excludes motion.
 
-_Since 2026-12-22 `sea.png` is on order_
+_Since 2026-12-22 `sea.png` is made_
 (`docs/art/orders/2026-12-22-world-map-sea-strip.md`). Its guide tiles and its
 own build, check and preview scripts are in `motion/sea/`. The strip was drawn
-with PixelLab that day and waits for the owner's approval. It is not on the
-CDN yet.
+with PixelLab that day and the owner approved it as drawn. It is not on the
+CDN yet; the order file has the upload command.
 
 ## Verification
 
