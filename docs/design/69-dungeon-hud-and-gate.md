@@ -1620,6 +1620,12 @@ R1 any time.
   `GATE_THUMBS_PUBLISHED = true` in `features/dungeon/lib/gate/gate-thumb.ts`
   (still `false` on 2026-12-20). Until then the gate's rows fall back to the
   boss portrait, the region icon or the row glyph.
+  Previews for the owner (2026-12-22, all 104 cut, nothing uploaded) are in
+  `docs/design/previews/gate-thumbs/`: five contact sheets and the gate list
+  today and with them on. 37 of the 104 have a one-color wall band, because
+  the cut takes wall variant 0; each of those tilesets has a textured variant
+  1 or 2. Five have a black square for the secondary terrain (Spacial Rift,
+  The Nightmare, Chasm Cave, Chasm Cave Depths, Mystery Jungle Depths).
 - none (proposed as a fleet ticket by job 10667) D12's recruit half (§10.2):
   a per-dungeon `recruit?: 'yes' | 'boss' | 'no'` on `DungeonDef`, read by
   the gate's flag chips, which still show the global recruit rule. The
