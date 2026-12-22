@@ -258,6 +258,14 @@ describe('MinecraftTransferService', () => {
             expect(await save.getRosterCount()).toBe(1);
         });
 
+        it("keeps the entry when the day's sends are used up", async () => {
+            await db.collections.pmdRoster.insert({ ...rosterEntry() });
+            answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.dailySendLimit }));
+            expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason: 'daily-limit' });
+            expect(await save.getRosterCount()).toBe(1);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
         it('keeps the entry when the server refuses', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
             answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.refused, refusal: 'unknown-species' }));
@@ -419,6 +427,7 @@ describe('MinecraftTransferService', () => {
             expect(minecraftRefusalFromBody('<html>')).toBe('failed');
             expect(minecraftRefusalKey('holding')).toBe('minecraftTravel.refusal.holding');
             expect(minecraftRefusalKey('claimed')).toBe('minecraftTravel.refusal.claimed');
+            expect(minecraftRefusalKey('daily-limit')).toBe('minecraftTravel.refusal.dailyLimit');
         });
 
         it('maps register origins onto the nearest roster origin', () => {

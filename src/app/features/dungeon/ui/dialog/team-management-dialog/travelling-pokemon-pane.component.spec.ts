@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import { TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -413,6 +414,20 @@ describe('TravellingPokemonPaneComponent', () => {
             expect(notice(el)).toContain('transfer.done.brought');
         });
 
+        it("names the day's limit when brobot's sends are used up, and the Pokémon stays", async () => {
+            const here = { ...BROBOT_HOME, state: 'here' as const };
+            brobot.list.mockResolvedValue(brobotLinked([here]));
+            brobot.sendBack.mockResolvedValue({ ok: false, reason: 'daily-limit' });
+            const el = await render(null);
+            rowButtons(el)[0].click();
+            await settle();
+            expect(brobot.sendBack).toHaveBeenCalledWith(here);
+            expect(notice(el)).toBe(
+                `transfer.refusal.dailyLimit {"species":"Bulbasaur","count":${TRAVEL_RULES.sendsPerDay}}`,
+            );
+            expect(rowButtons(el)[0].textContent!.trim()).toBe('transfer.action.sendBack');
+        });
+
         it('says signed out in brobot’s own words', async () => {
             const el = await render(null);
             expect(el.textContent).toContain('transfer.pane.signedOut');
@@ -771,6 +786,18 @@ describe('TravellingPokemonPaneComponent', () => {
                 await settle();
                 expect(notice(el)).toContain('minecraftTravel.refusal.unknownSpecies');
                 expect(el.textContent).toContain('minecraftTravel.picker.intro');
+            });
+
+            it("names the day's limit from the shared rule, and keeps the Pokémon", async () => {
+                minecraft.send.mockResolvedValue({ ok: false, reason: 'daily-limit' });
+                const el = await render(linked([]));
+                await openPicker(el);
+                rowButtons(el)[0].click();
+                await settle();
+                expect(notice(el)).toBe(
+                    `minecraftTravel.refusal.dailyLimit {"name":"Gible","count":${TRAVEL_RULES.sendsPerDay}}`,
+                );
+                expect(names(el)).toContain('Gible');
             });
         });
     });

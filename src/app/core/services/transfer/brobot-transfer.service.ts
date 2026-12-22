@@ -82,6 +82,7 @@ export type TransferRefusal =
     | 'register-closed'
     | 'away-elsewhere'
     | 'in-minecraft'
+    | 'daily-limit'
     | 'failed';
 
 export type TransferOutcome =
@@ -327,6 +328,8 @@ export function refusalFromBody(body: unknown): TransferRefusal {
             return 'refused';
         case TRANSFER_ERRORS.inProgress:
             return 'in-progress';
+        case TRANSFER_ERRORS.dailySendLimit:
+            return 'daily-limit';
         case TRANSFER_ERRORS.brobotUnavailable:
         case TRANSFER_ERRORS.brobotNotConfigured:
             return 'unavailable';
@@ -375,6 +378,8 @@ export function refusalKey(reason: TransferRefusal): string {
             return 'transfer.refusal.awayElsewhere';
         case 'in-minecraft':
             return 'transfer.refusal.inMinecraft';
+        case 'daily-limit':
+            return 'transfer.refusal.dailyLimit';
         default:
             return 'transfer.refusal.failed';
     }
