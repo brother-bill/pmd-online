@@ -1120,6 +1120,7 @@
         "dungeon.log.party.awaiting-return": ["d5d3370141b2fc28","d5d3370141b2fc28"],
         "dungeon.log.party.carried-out": ["91ba342b2838b675","91ba342b2838b675"],
         "dungeon.log.party.caught-up": ["a3ddc0e30071a455","a3ddc0e30071a455"],
+        "dungeon.log.party.claim-out-of-reach": ["272fdbde2dfe1408","272fdbde2dfe1408"],
         "dungeon.log.party.detour-vote": ["819c0aaf9719116c","819c0aaf9719116c"],
         "dungeon.log.party.leader-defeated": ["4472d109b87516d6","4472d109b87516d6"],
         "dungeon.log.party.leader-down": ["f2c45e14a9549e2b","f2c45e14a9549e2b"],

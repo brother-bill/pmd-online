@@ -10303,6 +10303,17 @@ export const BALANCE = {
         tombstoneDays: 90,
     },
 
+    /** A job of ours the party says is done (doc 100 §4.8, `job-evidence.ts`). */
+    partyJobs: {
+        /**
+         * How near a client the shared floor has to have a member for our
+         * game to believe they reached it, in tiles. Reaching a client means
+         * standing beside it (1); the rest is a lagging player's last steps,
+         * which the host may have refused after their own game took them.
+         */
+        clientReachTiles: 3,
+    },
+
     /**
      * Goods from other players (doc 100 §4.8, `received-goods.ts`): what a
      * trade, a throw, a floor item a teammate dropped and a rescue's

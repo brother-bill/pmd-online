@@ -289,8 +289,11 @@ function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
     return pool[weightedIndex(weights)];
 }
 
+/** The debug range with no spawn options: levels 2 to 6. */
+const LEGACY_LEVELS = { min: 2, count: 5 } as const;
+
 function rollLevel(options?: SpawnOptions): number {
-    if (!options) return 2 + randInt(5); // legacy debug range 2-6
+    if (!options) return LEGACY_LEVELS.min + randInt(LEGACY_LEVELS.count);
     const span = options.levelMax - options.levelMin + 1;
     return options.levelMin + randInt(span);
 }
@@ -313,6 +316,15 @@ export function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): n
         options.floorNumber,
         options.totalFloors,
     );
+}
+
+/**
+ * The highest level `spawnLevelFor` can give this pool entry. Draws nothing:
+ * an entry with a level of its own is fitted without a roll.
+ */
+export function topSpawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
+    if ((species as { level?: number }).level !== undefined) return spawnLevelFor(species, options);
+    return options ? options.levelMax : LEGACY_LEVELS.min + LEGACY_LEVELS.count - 1;
 }
 
 export class EnemySpawner {

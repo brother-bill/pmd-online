@@ -1655,8 +1655,15 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!peerId || !at || !key) return null;
-            return { kind: 'itemClaimRejected', peerId, at, itemKey: key };
+            const outOfReach = optional(raw['outOfReach'], flag);
+            if (!peerId || !at || !key || bad(outOfReach)) return null;
+            return {
+                kind: 'itemClaimRejected',
+                peerId,
+                at,
+                itemKey: key,
+                ...(outOfReach ? { outOfReach: true as const } : {}),
+            };
         }
         case 'shopTurnedHostile': {
             const byPeerId = id(raw['byPeerId']);

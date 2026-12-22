@@ -1932,6 +1932,23 @@ export class BossFloor {
         return crewHpScales(crew, id => kind.has(id), BALANCE.loyalMercyHpScale);
     }
 
+    /** The species this arena's fight can stand up, its formes and a crew's later waves included. */
+    fightSpecies(): string[] {
+        const def = this.host.run.dungeon();
+        if (!def) return [];
+        const crew = this.host.run.storyRun?.()?.crew ?? this.host.run.descent?.()?.crew;
+        return [
+            def.boss.species,
+            ...(crew?.map(member => member.species) ?? []),
+            ...(bossFloorPhases(def.boss, !!crew) ?? []),
+        ];
+    }
+
+    /** Does this arena's boss call the dungeon's wild Pokémon for help (`runBossScript`)? */
+    callsForHelp(): boolean {
+        return this.host.run.dungeon()?.boss.script === 'add-waves';
+    }
+
     /**
      * Gimmick bossScript (doc 03 §1): arm HP-threshold triggers, checked at
      * the end of every world phase. Stat-weak mythicals fight with tricks —

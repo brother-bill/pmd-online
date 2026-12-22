@@ -1158,6 +1158,16 @@ export class DungeonStateManager {
         return false;
     }
 
+    /** Undo `pickUpItem`: the item taken off this tile lies on it again. False when none was. */
+    putItemBack(x: number, y: number): boolean {
+        const key = `${x},${y}`;
+        const item = this.tileStates.get(key)?.hasItem;
+        if (!item?.pickedUp) return false;
+        item.pickedUp = false;
+        this.changes.add(key);
+        return true;
+    }
+
     // Stair-related methods
     getStairLocations(): StairLocation[] {
         const locations: StairLocation[] = [];
