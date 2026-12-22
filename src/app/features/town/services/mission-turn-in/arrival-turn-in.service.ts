@@ -109,13 +109,13 @@ export class ArrivalTurnInService {
 
     /** One paid job's reward scene at the arrival: the thanks, a quest's outro, the handout (doc 82 §3). */
     private async playScene(turnIn: TurnInPaid, skip: RewardSceneSkip): Promise<void> {
-        const { quest, mission, bonusItem, treasure, pointsOnly, rpWithheld } = turnIn;
+        const { quest, mission, bonusItem, treasure, dust, pointsOnly, rpWithheld } = turnIn;
         const outro = quest ? this.storyQuests.lines(quest.outro, await this.storyQuests.lineParams()) : undefined;
         const scene = claimRewardScene(
             { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
             outro,
             itemId => getItemDef(itemId)?.name ?? itemId,
-            { pointsOnly, rpWithheld, treasure },
+            { pointsOnly, rpWithheld, treasure, dust },
         );
         await this.rewardScene.play({ ...scene, skip }).catch(this.crashReports.reportRejection('hub/turn-in-scene'));
     }

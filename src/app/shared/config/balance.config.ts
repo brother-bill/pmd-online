@@ -5257,6 +5257,17 @@ export const BALANCE = {
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
     },
+    /** Explorers of Sky's exclusive items (doc 88), where the source gives no number. */
+    exclusiveItems: {
+        /**
+         * The share of eligible daily notices that also pay a type Dust
+         * (`town/lib/missions/board-dust.ts`, which says who is eligible).
+         * Doc 88 gives no rate, so this is a starting value to tune. The
+         * real boards of 2026 to 2031 then offer 195 to 212 Dusts a year,
+         * about one every two days.
+         */
+        boardDustChance: 0.5,
+    },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level
      * Up Stats FAQ (v1.01a), #352: 330 HP and 255 in every combat stat,

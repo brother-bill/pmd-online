@@ -28,6 +28,7 @@ import { RewardSceneService } from '../../../story/services/reward-scene.service
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import { BoardRecruitOfferService } from '../../services/mission-turn-in/board-recruit-offer.service';
+import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruit } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from '../../services/mission-turn-in/mission-payout.service';
 import type { TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
@@ -397,6 +398,19 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.scenes[0].rewards.length).toBeGreaterThan(0);
         expect(h.showRankUps).toHaveBeenCalledExactlyOnceWith([RANK_TIERS[1], RANK_TIERS[1]]);
         expect(h.walker.held).toBe(false);
+    });
+
+    it("a top-rank job's scene hands over the type Dust it paid (doc 88 §5)", async () => {
+        const base = dailyDoc(TODAY, 1);
+        let mission = base.missionJson as unknown as Mission;
+        const carrier: Mission = { ...mission, type: 'find-item', client: 'Wooper', difficulty: 5 };
+        for (let i = 0; boardDust(mission) === null; i++) mission = { ...carrier, id: `daily-${TODAY}-1-d${i}` };
+        const dust = boardDust(mission)!;
+        const h = arrival([{ ...base, id: mission.id, missionJson: mission as unknown as Record<string, unknown> }]);
+        await h.run();
+        expect(h.pay).toHaveBeenCalledExactlyOnceWith(expect.anything(), mission, expect.objectContaining({ dust }));
+        expect(h.scenes[0].rewards).toEqual(claimRewardScene(mission, undefined, undefined, { dust }).rewards);
+        expect(h.scenes[0].rewards).toContainEqual({ kind: 'item', itemId: dust });
     });
 
     it('two daily jobs and a story quest: three scenes, oldest first, each its own client and rewards, then the summary (owner 2026-12-19)', async () => {

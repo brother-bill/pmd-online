@@ -49,6 +49,7 @@ function paid(mission: Mission, extra: Partial<TurnInPaid> = {}, itemNames: stri
         vaultCredited: false,
         bonusItem: null,
         treasure: null,
+        dust: null,
         quest: null,
         recruit: null,
         pointsOnly: false,

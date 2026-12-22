@@ -15,6 +15,7 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
 import type { Mission } from '@singularity/pmd-contracts';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { EggService } from '../../../services/egg.service';
@@ -412,14 +413,17 @@ describe('BulletinBoardDialogComponent', () => {
         });
     });
 
-    it("names a top-rank notice's treasure on its daily row and, once taken, on its Accepted row", async () => {
-        // The first game day of the year whose board carries a treasure:
+    it.each([
+        ['treasure', boardTreasure],
+        ['type Dust (doc 88 §5)', boardDust],
+    ])("names a top-rank notice's %s on its daily row and, once taken, on its Accepted row", async (_name, extraOf) => {
+        // The first game day of the year whose board carries one:
         // the roll is the notice id's, so this is the same day every run.
         let day = '';
         let carrier: Mission | undefined;
         for (let d = 0; !carrier; d++) {
             day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
-            carrier = generateDailyBoard(day).find(m => boardTreasure(m) !== null);
+            carrier = generateDailyBoard(day).find(m => extraOf(m) !== null);
         }
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(`${day}T16:00:00Z`));
@@ -427,7 +431,7 @@ describe('BulletinBoardDialogComponent', () => {
             vi.useRealTimers();
         });
         expect(gameDayKey(new Date())).toBe(day);
-        const treasure = getItemDef(boardTreasure(carrier)!)!.name;
+        const extra = getItemDef(extraOf(carrier)!)!.name;
         missionDocs = [{
             id: carrier.id,
             boardDate: day,
@@ -440,11 +444,11 @@ describe('BulletinBoardDialogComponent', () => {
         const el = await render();
         const row = (): { id: string; bonus: string } =>
             fixture.componentInstance['rows']().find((r: { id: string }) => r.id === carrier.id)!;
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
+        expect(row().bonus).toContain(`🎁 ${extra}`);
 
         clickTab(el, 'Accepted');
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
-        expect(el.querySelector('.missions')!.textContent).toContain(treasure);
+        expect(row().bonus).toContain(`🎁 ${extra}`);
+        expect(el.querySelector('.missions')!.textContent).toContain(extra);
     });
 
     it("opened for one posting (the gate's request row, doc 69 G4) starts on its tab with the cursor on it", async () => {

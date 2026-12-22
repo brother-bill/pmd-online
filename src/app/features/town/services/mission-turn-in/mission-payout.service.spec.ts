@@ -109,9 +109,9 @@ describe('MissionPayoutService', () => {
         expect(order.slice(-3)).toEqual(['claimed', `clear ${mission.id}`, 'dirty']);
     });
 
-    it('pays a points-only rescue its RP alone: no reward item, offer, treasure or money', async () => {
+    it('pays a points-only rescue its RP alone: no reward item, offer, treasure, Dust or money', async () => {
         const payout = setup();
-        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true, via: 'board' });
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', dust: 'grass_dust', pointsOnly: true, via: 'board' });
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`, 'claimed', `clear ${mission.id}`, 'dirty']);
         expect(order.some(step => step.startsWith('grant'))).toBe(false);
         expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
@@ -122,6 +122,23 @@ describe('MissionPayoutService', () => {
         claimAnswer = null;
         expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, pointsOnly: true, via: 'board' })).toBeNull();
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`]);
+    });
+
+    it("owes a notice's type Dust under its own fixed grant id, before the flip, and names it last (doc 88 §5)", async () => {
+        const payout = setup();
+        const grant = vi.spyOn(TestBed.inject(ItemGrantService), 'grant');
+        const daily = { ...mission, id: 'daily-2026-12-15-3', kind: 'daily' } as Mission;
+        const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, dust: 'grass_dust', via: 'board' });
+        expect(order).toEqual([
+            `grant mission:${daily.id}:reward`,
+            `grant mission:${daily.id}:exclusive`,
+            `pay ${daily.id} money 40 rp 30`,
+            'claimed',
+            `clear ${daily.id}`,
+            'dirty',
+        ]);
+        expect(grant).toHaveBeenCalledWith({ id: `mission:${daily.id}:exclusive`, itemId: 'grass_dust', source: 'mission' });
+        expect(payment?.itemNames).toEqual(['Max Elixir', 'Grass Dust']);
     });
 
     describe("a daily notice's Egg (doc 91 §3)", () => {

@@ -1,6 +1,7 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
 import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { boardDust } from '../../../lib/missions/board-dust';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
     afterRenderEffect,
@@ -1359,7 +1360,7 @@ export class BulletinBoardDialogComponent {
                             money: mission.reward.money,
                             rp: mission.reward.rp,
                         }),
-                        bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission)),
+                        bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission), boardDust(mission)),
                         ...this.eggLabel(mission, !claimed),
                         ...(record ? { rewardNote: this.claimLine(record) } : {}),
                         action: this.t(claimed
@@ -1418,7 +1419,7 @@ export class BulletinBoardDialogComponent {
                                     rp: mission.reward.rp,
                                 }) +
                                 this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
-                            bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
+                            bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission), boardDust(mission)),
                             ...this.eggLabel(mission, !pending),
                             action: pending
                                 ? this.t('story.board.turn-in.pending-action')
@@ -2365,7 +2366,7 @@ export class BulletinBoardDialogComponent {
             { ...paid.mission, reward: { ...paid.mission.reward, bonusItem: paid.bonusItem ?? undefined } },
             outro,
             itemId => this.itemLabel(itemId),
-            { pointsOnly, rpWithheld, treasure: paid.treasure },
+            { pointsOnly, rpWithheld, treasure: paid.treasure, dust: paid.dust },
         );
         this.dialogRef.close();
         await this.rewardScene

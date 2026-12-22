@@ -24,7 +24,7 @@ export type TurnInVia = PmdMissionClaim['via'];
 
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
-    /** Item names, in the order paid: the job's own, the SOS offer, a treasure. */
+    /** Item names, in the order paid: the job's own, the SOS offer, a treasure, a Dust. */
     itemNames: string[];
     /** Rank tiers the RP crossed; their ceremony is `showRankUps`. */
     crossed: RankUp[];
@@ -63,9 +63,10 @@ export class MissionPayoutService {
      *
      * `pointsOnly` is a shared SOS another rescuer reached first (the
      * completion's `rewardWon: false`): the reward went to them, so this
-     * pays the rank points alone, with no reward item, offer, treasure or
-     * money. The grant ids stay keyed by the mission id, which carries the
-     * SOS id, so a retry, a second tab or a refresh adds no grant either way.
+     * pays the rank points alone, with no reward item, offer, treasure,
+     * Dust or money. The grant ids stay keyed by the mission id, which
+     * carries the SOS id, so a retry, a second tab or a refresh adds no
+     * grant either way.
      *
      * `egg` is a daily notice's "???" Egg (doc 91 §3), handed over like the
      * reward items: before the status flip, keyed by its grant id
@@ -90,6 +91,8 @@ export class MissionPayoutService {
         extras: {
             bonusItem: string | null;
             treasure: string | null;
+            /** A top-rank daily notice's type Dust (`boardDust`). */
+            dust?: string | null;
             egg?: NewEgg | null;
             pointsOnly?: boolean;
             flags?: readonly string[];
@@ -139,11 +142,19 @@ export class MissionPayoutService {
                 source: 'mission',
             });
         }
+        // A top-rank daily notice's type Dust (doc 88 §5), owed the same way.
+        if (extras.dust) {
+            await this.grants.grant({
+                id: `mission:${doc.id}:exclusive`,
+                itemId: extras.dust,
+                source: 'mission',
+            });
+        }
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
         const reward = { money: mission.reward.money, rp: mission.reward.rp, flags };
-        const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure].filter((id): id is string => !!id);
+        const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure, extras.dust].filter((id): id is string => !!id);
         const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, itemIds, egg));
         if (!crossed) return null;
         // A hub checkpoint for the save snapshot

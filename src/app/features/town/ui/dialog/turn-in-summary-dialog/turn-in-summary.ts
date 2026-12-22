@@ -26,7 +26,7 @@ export interface TurnInSummaryData {
  * taken (`already-turned-in`, which pays nothing here and needs no word).
  *
  * - A paid job: its money and rank points, its items (the job's own, a
- *   top-rank notice's treasure), the Egg's outcome and the vault credit.
+ *   top-rank notice's treasure or Dust), the Egg's outcome and the vault credit.
  *   A rescued Pokémon who asks to join (`board-recruit.ts`) is not here:
  *   it asks after this summary and the rank-ups.
  * - An expired daily job: that it expired and paid nothing.
