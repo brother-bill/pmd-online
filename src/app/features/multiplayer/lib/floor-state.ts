@@ -1,5 +1,6 @@
 import type { FloorEvent, GridPos, ReplicatedHit, SharedFloorWeather } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
+import { localItemKey } from './floor-item-wire';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
@@ -69,6 +70,11 @@ export interface FloorItemInstance {
     recipientPeerId?: string;
     /** Kecleon's price while this instance is still unpaid. */
     shopPrice?: number;
+    /**
+     * The species that left a Treasure Box (`floor-item-wire.ts`). Not in
+     * `floorStateHash`: an older build drops it, and would hash otherwise.
+     */
+    boxFoe?: string;
 }
 
 export interface MissionFloorItem {
@@ -1169,7 +1175,8 @@ export function floorItemLedger(
 ): { at: GridPos; item: FloorItemInstance }[] {
     return Object.entries(state.items ?? {}).map(([key, item]) => {
         const [x, y] = key.split(',').map(Number);
-        return { at: { x, y }, item };
+        const itemKey = localItemKey(item.itemKey, item.boxFoe);
+        return { at: { x, y }, item: itemKey === item.itemKey ? item : { ...item, itemKey } };
     });
 }
 
@@ -1624,6 +1631,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         id: body.instanceId,
                         itemKey: body.itemKey,
                         count: body.count ?? 1,
+                        ...(body.boxFoe !== undefined ? { boxFoe: body.boxFoe } : {}),
                     },
                 },
             };

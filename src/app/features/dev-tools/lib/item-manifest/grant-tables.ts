@@ -23,7 +23,7 @@ import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
 import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
 import { evolutionItemsInBand } from '../../../../shared/lib/items/evolution-bands';
-import { TREASURE_BOX_PRIZES } from '../../../../shared/lib/items/treasure-box';
+import { TREASURE_BOX_ORDINARY_ITEMS, TREASURE_BOX_PRIZES } from '../../../../shared/lib/items/treasure-box';
 import { BOSS_DROP_POOLS, firstClearItem } from '../../../../shared/lib/rank/rank-engine';
 import { MEW_GIFT } from '../../../dungeon/scenes/mew-encounter';
 import { MILESTONES, QUEST_POOL } from '../../../restaurant/config/restaurant-quests.config';
@@ -318,7 +318,7 @@ function swapShop(): GrantTableSource[] {
 function treasureBox(): GrantTableSource[] {
     return [
         { key: itemKey(TREASURE_BOX.id), kind: 'loot', via: 'dropped by a defeated foe' },
-        ...TREASURE_BOX_PRIZES.map(({ itemId }) => ({
+        ...[...TREASURE_BOX_PRIZES.map(({ itemId }) => itemId), ...TREASURE_BOX_ORDINARY_ITEMS].map(itemId => ({
             key: itemKey(itemId),
             kind: 'loot' as const,
             via: `${TREASURE_BOX.name}, opened by Xatu (dropped by a defeated foe)`,

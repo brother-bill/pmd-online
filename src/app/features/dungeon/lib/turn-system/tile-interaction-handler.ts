@@ -1,5 +1,5 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
@@ -444,7 +444,7 @@ export class TileInteractionHandler {
         price: number,
         context: TurnEngineContext,
     ): TileInteractionResult {
-        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
             context.addMessage('dungeon.log.shop.bag-full');
             return { type: 'none' };
@@ -801,5 +801,5 @@ export class TileInteractionHandler {
 
 /** An item's registry name — a log PARAM, never the raw key (doc 30 §1.7). */
 function itemDisplayName(itemKey: string): string {
-    return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+    return itemConfigOf(itemKey)?.name ?? itemKey;
 }

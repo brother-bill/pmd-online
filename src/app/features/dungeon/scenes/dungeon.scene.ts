@@ -87,7 +87,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { DungeonLoaderService, TILESET_STAND_IN } from '../lib/dungeon-renderer/dungeon-loader.service';
-import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
+import { ITEM_CONFIGS, itemConfigOf } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
@@ -3069,7 +3069,7 @@ export class DungeonScene extends BaseScene {
     private putSeedBack(peerId: string, seedKey: string, why: 'refused' | 'unanswered' = 'refused'): void {
         const name =
             this.session.peers().find(p => p.peerId === peerId)?.name ?? A_TEAMMATE;
-        const item = ITEM_CONFIGS[seedKey]?.name ?? seedKey;
+        const item = itemConfigOf(seedKey)?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
         const back = this.dungeonTurnStore.addToInventory(seedKey, 1);
@@ -3137,7 +3137,7 @@ export class DungeonScene extends BaseScene {
      * and one that arrives late would make this refund a duplicate.
      */
     private refundOwedItem(itemKey: string, count: number): boolean {
-        const item = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const item = itemConfigOf(itemKey)?.name ?? itemKey;
         const back = this.dungeonTurnStore.addToInventory(itemKey, count);
         this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
         return back;
@@ -4885,7 +4885,7 @@ export class DungeonScene extends BaseScene {
             // Thrown supportive items (doc 06 §3.6): the target owner
             // applies the real effect; everyone else just narrates
             this.floorSync.onPeerItemApplied = (targetPeerId, byPeerId, itemKey) => {
-                const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+                const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
                 const by =
                     this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
                 if (targetPeerId === this.session.selfId) {

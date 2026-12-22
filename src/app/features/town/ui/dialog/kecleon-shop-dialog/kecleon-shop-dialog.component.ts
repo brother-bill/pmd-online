@@ -81,11 +81,11 @@ import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
     GARDEN_CAN_IDS,
-    ITEM_REGISTRY,
     WATERING_CAN_ID,
     describeItem,
     getItemDef,
 } from '../../../../../shared/config/item-registry';
+import { registryItemId } from '../../../../../shared/config/treasure-box.config';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
@@ -2672,7 +2672,7 @@ export class KecleonShopDialogComponent {
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
-        const item = ITEM_REGISTRY[itemId];
+        const item = getItemDef(itemId);
         if (this.kind === 'megas') return item?.megaStone === true;
         if (this.kind === 'tms') return item?.category === 'tm';
         if (this.kind === 'wares') return item?.category === 'furniture';
@@ -2794,7 +2794,7 @@ export class KecleonShopDialogComponent {
                 .map(entry => ({
                     itemId: entry.itemId,
                     qty: entry.qty,
-                    sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                    sellPrice: SHOP_PRICING[registryItemId(entry.itemId)]?.sellPrice ?? 10,
                     stickyQty: entry.stickyQty,
                 })),
         );

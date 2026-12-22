@@ -1,4 +1,4 @@
-import { ITEM_CONFIGS, ItemCategory } from '../../../../shared/types/dungeon-item-types';
+import { ItemCategory, itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
@@ -29,7 +29,7 @@ const GRIMY_FOOD_ITEM = 'grimy_food';
  * this a +5 belly berry became +30 belly Grimy Food, a trap that paid.
  */
 export function grimyCanSpoil(itemKey: string): boolean {
-    return ITEM_CONFIGS[itemKey]?.category === ItemCategory.Food;
+    return itemConfigOf(itemKey)?.category === ItemCategory.Food;
 }
 
 export interface TrapEffectResult {
@@ -198,7 +198,7 @@ export class TrapEffectHandler {
             const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM, grimyCanSpoil);
             if (!spoiled) break;
             spoiledAny = true;
-            const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
+            const name = itemConfigOf(spoiled)?.name ?? spoiled;
             context.addMessage('dungeon.log.trap.grimy', { item: name });
         }
         if (!spoiledAny) context.addMessage('dungeon.log.trap.nothing-to-spoil');
@@ -260,7 +260,7 @@ export class TrapEffectHandler {
             const stuck = this.store.makeInventorySlotSticky(bagSlots[roll]);
             if (stuck) {
                 context.addMessage('dungeon.log.trap.sticky-bag', {
-                    item: ITEM_CONFIGS[stuck]?.name ?? stuck,
+                    item: itemConfigOf(stuck)?.name ?? stuck,
                 });
             }
             return {};
@@ -272,7 +272,7 @@ export class TrapEffectHandler {
         // ends in a collapse still comes home with the item stuck on.
         EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: entity.id, sticky: true });
         context.addMessage('dungeon.log.trap.sticky-held', {
-            item: ITEM_CONFIGS[held]?.name ?? held,
+            item: itemConfigOf(held)?.name ?? held,
             name: who(entity),
         });
         return {};

@@ -5,6 +5,7 @@
 // new code should read the registry directly.
 import { ITEM_REGISTRY } from '../config/item-registry';
 import type { ItemCategoryId } from '../config/item-registry';
+import { registryItemId } from '../config/treasure-box.config';
 
 export enum ItemCategory {
     Berry = 'berry',
@@ -72,3 +73,8 @@ export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(
         },
     ]),
 );
+
+/** An item's config by any id a bag or a floor can hold: a Treasure Box that remembers its foe reads the box's. */
+export function itemConfigOf(itemKey: string): ItemConfig | undefined {
+    return ITEM_CONFIGS[registryItemId(itemKey)];
+}

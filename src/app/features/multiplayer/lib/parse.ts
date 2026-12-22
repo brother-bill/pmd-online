@@ -35,6 +35,7 @@ import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { treasureBoxFoe } from '../../../shared/config/treasure-box.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
@@ -60,6 +61,7 @@ import type {
     FloorSimState,
 } from './floor-state';
 import { tileKey } from './floor-state';
+import { parseBoxFoe } from './floor-item-wire';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
@@ -272,10 +274,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
  * An item key THIS build knows. Same rule `sanitizePlaced` uses for
  * furniture: a peer cannot make us look up art we do not have, and — the
  * point here — cannot mint a key that is not an item into a bag.
+ *
+ * A Treasure Box's own id with its foe in it is this device's alone, never
+ * a message's (`floor-item-wire.ts`), so it is refused.
  */
 function itemKey(value: unknown): string | null {
     const key = id(value);
-    return key !== null && getItemDef(key) !== undefined ? key : null;
+    return key !== null && treasureBoxFoe(key) === null && getItemDef(key) !== undefined ? key : null;
 }
 
 /**
@@ -890,6 +895,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 itemKey: key,
                 count: count ?? undefined,
                 catcher: catcher ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
             };
         }
         case 'throwItem': {
@@ -1416,6 +1422,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 count: count ?? undefined,
                 instanceId,
                 catcherPeerId: catcherPeerId ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
             };
         }
         case 'peerThrew': {
@@ -2010,6 +2017,7 @@ function floorItem(value: unknown): FloorItemInstance | null {
         ownerPeerIds: ownerPeerIds ? [...new Set(ownerPeerIds)].sort() : undefined,
         recipientPeerId: recipientPeerId ?? undefined,
         shopPrice: shopPrice ?? undefined,
+        ...parseBoxFoe(value['boxFoe']),
     };
 }
 

@@ -4,10 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BagRow } from '../../../../../core/services/save/save.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { getItemDef } from '../../../../../shared/config/item-registry';
-import { TREASURE_BOX } from '../../../../../shared/config/treasure-box.config';
+import { TREASURE_BOX, treasureBoxIdFrom } from '../../../../../shared/config/treasure-box.config';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { depositBoxPrizesFor } from '../../../../../shared/lib/items/deposit-box';
-import { TREASURE_BOX_PRIZES, treasureBoxPrizesFor } from '../../../../../shared/lib/items/treasure-box';
+import {
+    TREASURE_BOX_ORDINARY_ITEMS,
+    TREASURE_BOX_PRIZES,
+    treasureBoxPrizesFor,
+} from '../../../../../shared/lib/items/treasure-box';
 import { packText, switchablePack } from '../../../../../../testing/switchable-pack';
 import { AppraisalDialogComponent } from './appraisal-dialog.component';
 
@@ -108,6 +112,53 @@ describe('AppraisalDialogComponent', () => {
         const { open } = await render(save);
         await open('Treasure Box');
         expect(save.writes[1]).toBe(`+${TREASURE_BOX_PRIZES[TREASURE_BOX_PRIZES.length - 1].itemId}`);
+    });
+
+    describe('a box that remembers its foe (EX-4d)', () => {
+        const BULBASAUR_BOX = treasureBoxIdFrom('bulbasaur');
+        /** The appraisal's three rolls, in order: the letdown, the foe, the item. */
+        const roll = (...values: number[]) => {
+            const random = vi.spyOn(Math, 'random');
+            for (const value of values) random.mockReturnValueOnce(value);
+        };
+
+        it('says who left each box, so two boxes are told apart, and an old one says nothing', async () => {
+            const save = fakeSave([row(BULBASAUR_BOX), row(treasureBoxIdFrom('mrmime')), row(TREASURE_BOX.id)]);
+            const { labels } = await render(save);
+            expect(labels()).toEqual([
+                'story.square.appraisal.open Treasure Box story.square.appraisal.left-by Bulbasaur',
+                'story.square.appraisal.open Treasure Box story.square.appraisal.left-by Mr. Mime',
+                'story.square.appraisal.open Treasure Box',
+            ]);
+        });
+
+        it('holds an item for the foe, whoever is on the team', async () => {
+            roll(0.999, 0, 0);
+            const save = fakeSave([row(BULBASAUR_BOX), row(TREASURE_BOX.id)], { team: ['Pikachu'] });
+            const { open, note } = await render(save);
+            await open('Bulbasaur');
+            const prize = treasureBoxPrizesFor(['Bulbasaur'])[0].itemId;
+            expect(save.writes).toEqual([`-${BULBASAUR_BOX}`, `+${prize}`]);
+            expect(note()).toBe(`story.square.appraisal.opened Treasure Box | ${getItemDef(prize)!.name}`);
+            expect(save.getParty).not.toHaveBeenCalled();
+        });
+
+        it('can be a letdown', async () => {
+            roll(0, 0, 0);
+            const save = fakeSave([row(BULBASAUR_BOX)]);
+            const { open } = await render(save);
+            await open('Bulbasaur');
+            expect(save.writes).toEqual([`-${BULBASAUR_BOX}`, `+${TREASURE_BOX_ORDINARY_ITEMS[0]}`]);
+        });
+
+        it('says it in each language', async () => {
+            const pack = switchablePack('es');
+            const { labels, settle } = await render(fakeSave([row(BULBASAUR_BOX)]), pack);
+            expect(labels()).toEqual(['Abrir Cofre del Tesoro Lo dejó Bulbasaur']);
+            pack.language.set('en');
+            await settle();
+            expect(labels()).toEqual(['Open the Treasure Box Left by Bulbasaur']);
+        });
     });
 
     it('draws one decorative picture a row, and the prize beside what he found', async () => {

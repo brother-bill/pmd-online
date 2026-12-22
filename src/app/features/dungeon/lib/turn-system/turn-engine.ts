@@ -212,7 +212,7 @@ import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
+import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
     felledByRegularOnly,
     MIXED_DAMAGE,
@@ -6182,14 +6182,16 @@ export class TurnEngine implements TurnEngineContext {
      * given there. The KO'ing Pokémon's own `boxDropUp` item raises the
      * chance (EX-4c, `exclusiveBoxDropScalar`), never the number of draws.
      * Nothing is drawn at 0, or for a knockout that is not ours. Returns
-     * whether the roll was won, as `rollCollectorDrop` does.
+     * whether the roll was won, as `rollCollectorDrop` does. The box
+     * remembers `foe`, the species that fell, in its item id (EX-4d); that
+     * takes no draw.
      */
-    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition): boolean {
+    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition, foe: string): boolean {
         if (this.treasureBoxChance <= 0) return false;
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return false;
         const dropChance = Math.min(1, this.treasureBoxChance * exclusiveBoxDropScalar(killer.stats));
         if (!chance(dropChance)) return false;
-        this.leaveBox(TREASURE_BOX.id, at);
+        this.leaveBox(treasureBoxLeftBy(foe), at);
         return true;
     }
 
@@ -6217,9 +6219,9 @@ export class TurnEngine implements TurnEngineContext {
      * ones it always took; when both boxes land, `scatterItem` puts the
      * second on the next free tile.
      */
-    private rollFoeDrops(killer: DungeonEntity | undefined, at: GridPosition): void {
+    private rollFoeDrops(killer: DungeonEntity | undefined, at: GridPosition, foe: string): void {
         const collected = this.rollCollectorDrop(killer, at);
-        const boxed = this.rollTreasureBoxDrop(killer, at);
+        const boxed = this.rollTreasureBoxDrop(killer, at, foe);
         if (!collected && !boxed) this.rollPokeDrop(killer, at);
     }
 
@@ -11739,7 +11741,7 @@ export class TurnEngine implements TurnEngineContext {
         // draws exactly what it always did. A boss already pays its own drop
         // at the clear.
         if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
-            this.rollFoeDrops(killer, recruitCandidate.position);
+            this.rollFoeDrops(killer, recruitCandidate.position, recruitCandidate.species);
         }
     }
 
@@ -11771,7 +11773,7 @@ export class TurnEngine implements TurnEngineContext {
     }): Promise<void> {
         if (candidate.isBoss) return;
         await this.tracked('recruit', this.tryWildRecruit(candidate));
-        if (this.running) this.rollFoeDrops(this.playerAdapter, candidate.position);
+        if (this.running) this.rollFoeDrops(this.playerAdapter, candidate.position, candidate.species);
     }
 
     /** The local leader's recruit bonuses as they stand right now. */

@@ -846,6 +846,7 @@ export class FloorHost {
                         at: intent.at,
                         itemKey: intent.itemKey,
                         count: intent.count ?? 1,
+                        ...(intent.boxFoe !== undefined ? { boxFoe: intent.boxFoe } : {}),
                         // A NEW instance, so the drop is snatchable on its own
                         // terms and is not shadowed by the claim that retired
                         // whatever used to lie there — which is the common

@@ -348,7 +348,7 @@ Four of these needed more than a hook:
 |---|---|---|
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Built (§8, EX-3b and EX-5): each lies in the sealed chamber (doc 30 §1.3.3) of one fixed floor, and that floor always has a sealed staircase on an expedition. None of the ten EoS dungeons can hold its items here, so the floor is §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts, the Fairy Dust | Built (§8, EX-3c): half of the 5★ daily notices that can carry one also pay a Dust, `boardDust`. Client-side like `boardTreasure`, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
-| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c) |
+| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c). Half of the exclusive items inside fit the foe that left the box, and 2 boxes in 10 hold an ordinary item (built, §8 EX-4d) |
 | Croagunk's Swap Shop, named inputs | 264 | Built (§8, EX-2): a Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4). The Fairy Gem's and Pixie Globe's swaps make 266 |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | Built: a hatchling can bring its item (EX-8, [doc 91](91-eggs.md) §6) |
@@ -462,7 +462,7 @@ and its spec holds each of the 72 type items to a source (§8, EX-3d).
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
 | EX-2 | **Done** (as built below). Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
 | EX-3 | **Done** (as built below). The type families (72, Fairy included): `weatherSpeed`, `weatherStatusGuard` and `typeGuard` (EX-3a), chamber Silks where §5.1 puts them (EX-3b), Dusts on 5★ notices (EX-3c), and the item manifest and the wiki (EX-3d) | EX-2 |
-| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it, EX-4c the egg items that raise the chance (all built, below) | EX-2 |
+| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it, EX-4c the egg items that raise the chance, EX-4d what a box holds by the foe that left it (all built, below) | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
@@ -1149,6 +1149,61 @@ gives no number):
 | What | Value | Where |
 |---|---|---|
 | What the item multiplies the chance by (2% becomes 4%) | ×2 | `BALANCE.exclusiveItems.treasureBoxDropUpScalar` |
+
+### As built (EX-4d, 2026-12-22)
+
+EX-4d is the owner's answer to page row w66-boxes (2026-12-22): "I like the
+hunting option, otherwise we can keep the rest, or maybe add a 2/10 chance
+for a regular item so a letdown can still happen." It wires no effect, so
+`EXCLUSIVE_ITEMS_NOT_BUILT` does not move. The 2% drop, Xatu's free
+appraisal, the prices and the trade rules are as EX-4a and EX-4b left them.
+
+- **The draw** (`openFoeTreasureBox`), in this order:
+  1. 20% of boxes are a letdown: an ordinary item a job pays. It comes from
+     pmd-contracts' `BOARD_REWARD_POOLS`, by the bands of a 2★ notice (two
+     common to one uncommon), so it is food, a berry, a seed, an orb and the
+     like, never a deposit box. Explorers of Sky's share is about 4 in 10.
+  2. Of the rest, half hold an item that helps the foe that left the box.
+  3. The others, and every box whose foe has no item (a Pokémon of
+     generation 5 or later), hold any of the 220.
+
+  So a box is 20% ordinary, 40% for the foe and 40% any of the 220. Who is
+  in the party does not count, alone or with friends.
+- **How the box remembers its foe: in its item id.** A box is
+  `treasure_box_<species>`, the base species' dex id
+  (`treasure_box_mrmime`). A bag row, a storage row, a run's bag, a parked
+  run and a floor tile each hold an item id and little else, so the foe goes
+  wherever the box goes. A field beside the id would have needed a new
+  version of three save schemas and of pmd-contracts' save blob, with the
+  backend deployed first, or the server would have dropped it from every
+  cloud save. `getItemDef`, `itemConfigOf` and `registryItemId`
+  (`treasure-box.config.ts`) read such an id as the Treasure Box's own row,
+  so its name, art, space, prices and trade rules are the same.
+- **Co-op** (`floor-item-wire.ts`). A build refuses a message that holds an
+  item id it does not know, a whole floor snapshot included. So that id
+  never goes on the wire: every message says `treasure_box`, and a drop, its
+  event and the floor ledger's entry carry the species beside it as
+  `boxFoe`. An older build ignores the field and sees the box it always had.
+  The field is not in `floorStateHash`, so a mixed party still agrees on the
+  floor. When the floor host is the older build, a teammate's box reaches
+  the others as a plain one.
+- **An old box** (the plain `treasure_box` id) opens as it did: the team
+  share, no letdown (`openTreasureBox`, unchanged).
+- **A save on an older client.** The row is kept and synced back as it is.
+  That client does not know the item, so it cannot open the box until it
+  updates.
+- **At Xatu's counter** each box says who left it ("Left by Pikachu"), a new
+  line under the button's own, so two boxes can be told apart. An old box
+  has no such line.
+
+The numbers:
+
+| What | Value | Where |
+|---|---|---|
+| How often a box is a letdown (owner) | 20% | `BALANCE.exclusiveItems.treasureBoxOrdinaryShare` |
+| How often the item in the rest is one for the foe (owner) | 50% | `BALANCE.exclusiveItems.treasureBoxFoeShare` |
+| Whose reward bands the letdown draws from (a starting value) | 2★ | `BALANCE.exclusiveItems.treasureBoxOrdinaryStars` |
+| The team share, for an old box only | 50% | `BALANCE.exclusiveItems.treasureBoxTeamShare` |
 
 ### As built (EX-6b, 2026-12-22, parent #7096)
 
@@ -1899,5 +1954,12 @@ the egg items that raise the chance (§8, EX-4c) are built.
   leaves out the species items Croagunk swaps for, by name and for any five,
   and the wiki's item tables and `/wiki/items/` leave out every exclusive
   item. The 1★ items those swaps take do come out of Treasure Boxes now.
+- #7091 done: **EX-4d**, a Treasure Box remembers the foe that left it, and 2
+  in 10 hold an ordinary item (§8, "As built (EX-4d)").
+- none (advisory only, the backend's to take when it next regenerates its
+  item list) **The save checks do not know a box's id.** pmd-contracts'
+  `checkSavePlausibility` flags `treasure_box` as an unknown item today, and
+  will flag `treasure_box_<species>` too. A flag is for a person to read and
+  refuses nothing.
 - #7091 done: **EX-4c**, `boxDropUp` (5 items), raises the chance that a foe
   leaves a Treasure Box (§8, "As built (EX-4c)").

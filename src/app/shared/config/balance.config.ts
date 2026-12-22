@@ -5293,6 +5293,8 @@ export const BALANCE = {
          */
         boardDustChance: 0.5,
         /**
+         * Only a box from before 2026-12-22 (the plain `treasure_box` id): a
+         * box that knows its foe reads the three numbers after this one.
          * The chance that a Treasure Box holds an item for the team
          * (`shared/lib/items/treasure-box.ts`): one that helps a species in
          * the party when Xatu opens it. The rest of the time it is any of
@@ -5300,6 +5302,27 @@ export const BALANCE = {
          * starting value to tune.
          */
         treasureBoxTeamShare: 0.5,
+        /**
+         * Hunting (owner, 2026-12-22): when a Treasure Box holds an exclusive
+         * item, the chance it is one that helps the foe that left the box.
+         * The rest of the time it is any of the box's 220 items.
+         */
+        treasureBoxFoeShare: 0.5,
+        /**
+         * The letdown (owner, 2026-12-22, "2/10"): the chance that a
+         * Treasure Box holds an ordinary item a job pays instead of an
+         * exclusive one. Explorers of Sky's is about 4 in 10. Rolled before
+         * `treasureBoxFoeShare`, so 20% of boxes are ordinary, 40% fit the
+         * foe and 40% are any of the 220.
+         */
+        treasureBoxOrdinaryShare: 0.2,
+        /**
+         * Whose reward list the ordinary item is from: a board notice of
+         * this many stars (pmd-contracts' `BOARD_REWARD_TUNING.itemBands`).
+         * Two stars pay common and uncommon items (food, berries, seeds,
+         * orbs), never a deposit box or a band. A starting value to tune.
+         */
+        treasureBoxOrdinaryStars: 2,
         /**
          * The chance that a foe the team knocks out on an expedition leaves
          * a Treasure Box (`TurnEngine.setTreasureBoxChance`). Bosses leave

@@ -3,7 +3,7 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
-import { TREASURE_BOX } from './treasure-box.config';
+import { TREASURE_BOX, registryItemId } from './treasure-box.config';
 import type { EvolutionBand } from './evolution-band.config';
 import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { describeExclusiveItem } from './exclusive-items/exclusive-effect-text';
@@ -2103,8 +2103,21 @@ export const FLOOR_LOOT_POOL: readonly string[] = Object.freeze(
         ),
 );
 
+/** The rows of the boxes that remember their foe, one object an id, so a template binding stays stable. */
+const FOE_BOX_DEFS = new Map<string, ItemDef>();
+
+/**
+ * An item's row. A Treasure Box that remembers its foe (`treasureBoxFoe`) has
+ * no row of its own: it is the Treasure Box's, under the id it was asked by.
+ */
 export function getItemDef(id: string): ItemDef | undefined {
-    return ITEM_REGISTRY[id];
+    const row = ITEM_REGISTRY[id];
+    if (row) return row;
+    const base = registryItemId(id);
+    if (base === id) return undefined;
+    let def = FOE_BOX_DEFS.get(id);
+    if (!def) FOE_BOX_DEFS.set(id, (def = { ...ITEM_REGISTRY[base], id }));
+    return def;
 }
 
 /**

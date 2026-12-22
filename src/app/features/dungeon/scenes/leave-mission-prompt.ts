@@ -1,7 +1,7 @@
 import { missionVariantOf, type Mission } from '@singularity/pmd-contracts';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { itemNameText } from '../../../shared/lib/items/item-name';
-import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
+import { itemConfigOf } from '../../../shared/types/dungeon-item-types';
 
 /**
  * "Your mission here isn't done. Leave anyway?" — asked on the way off a
@@ -43,7 +43,7 @@ function objectiveName(mission: Mission, t: (key: string, params?: Record<string
         case 'defeat-outlaw':
             return mission.target ?? mission.client;
         case 'find-item':
-            return (mission.target && ITEM_CONFIGS[mission.target]?.name) || mission.target || mission.client;
+            return (mission.target && itemConfigOf(mission.target)?.name) || mission.target || mission.client;
         default:
             return mission.client;
     }

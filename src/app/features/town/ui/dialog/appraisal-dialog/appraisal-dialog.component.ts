@@ -7,11 +7,15 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { isDepositBox } from '../../../../../shared/config/deposit-box.config';
-import { isTreasureBox } from '../../../../../shared/config/treasure-box.config';
+import { isTreasureBox, treasureBoxFoe } from '../../../../../shared/config/treasure-box.config';
 import { openDepositBox } from '../../../../../shared/lib/items/deposit-box';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { openTreasureBox } from '../../../../../shared/lib/items/treasure-box';
+import {
+    openFoeTreasureBox,
+    openTreasureBox,
+    treasureBoxFoeSpecies,
+} from '../../../../../shared/lib/items/treasure-box';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -87,6 +91,8 @@ const APPRAISAL_STYLES = `
 interface BoxRow {
     itemId: string;
     qty: number;
+    /** The species that left a Treasure Box, when the box remembers it: two such boxes share a name. */
+    foe: string | null;
 }
 
 /** What the last press came to: the box and what was in it, or no room in the bag. */
@@ -115,6 +121,7 @@ type Outcome = { boxId: string; prizeId: string } | 'nobag';
                             }
                         </span>
                         {{ t('story.square.appraisal.open', { item: itemName(row.itemId) }) }}
+                        @if (row.foe) { <small>{{ t('story.square.appraisal.left-by', { species: row.foe }) }}</small> }
                         @if (row.qty > 1) { <small>×{{ row.qty }}</small> }
                     </button>
                     } @if (boxes().length === 0) {
@@ -177,6 +184,7 @@ export class AppraisalDialogComponent {
                 .map(row => ({
                     itemId: row.itemId,
                     qty: row.qty - (row.stickyQty ?? 0),
+                    foe: treasureBoxFoeSpecies(row.itemId),
                 }))
                 .filter(row => row.qty > 0),
         );
@@ -203,9 +211,20 @@ export class AppraisalDialogComponent {
         }
     }
 
-    /** What is inside one box. A Treasure Box leans toward the team as it stands now. */
+    /**
+     * What is inside one box. A Treasure Box leans toward the foe that left
+     * it; one from before boxes remembered that leans toward the team as it
+     * stands now.
+     */
     private async draw(boxId: string): Promise<string | null> {
         if (!isTreasureBox(boxId)) return openDepositBox(boxId, Math.random());
+        if (treasureBoxFoe(boxId) !== null) {
+            return openFoeTreasureBox(treasureBoxFoeSpecies(boxId), {
+                ordinary: Math.random(),
+                foe: Math.random(),
+                item: Math.random(),
+            });
+        }
         const team = await this.save.getParty();
         return openTreasureBox(
             team.map(member => member.species),

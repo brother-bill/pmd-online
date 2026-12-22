@@ -17,8 +17,8 @@ import {
     BOX_GALLERY, BOX_TABLE, CHAMBER_BOX_TABLE, EEVEE_CHART, EVOLUTION_CHAMBER_TABLE, EVOLUTION_ITEM_TABLE,
     TRADE_FRIENDSHIP_EVOLUTIONS, TRADE_FRIENDSHIP_EXAMPLES, TRADE_FRIENDSHIP_TABLE,
     EVOLUTION_KIND_EXAMPLES, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, EVOLUTION_STALL_TABLE, KEY_IMPORT_ODDS,
-    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
-    TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
+    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT,
+    TREASURE_SECTION, TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
 } from './wiki-treasure.content';
 
 const dex = () => pmdGenerations.get(9);
@@ -250,6 +250,15 @@ describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
         const items = WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!;
         expect(topicText(items)).toContain(TREASURE_BOX_TEXT);
         expect(items.table!.rows.map(row => row[0])).toContain('Treasure Box');
+    });
+
+    it('says what a box that remembers its foe holds, from the tuned numbers, beside the older rule', () => {
+        const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
+        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of these boxes hold an ordinary item`);
+        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxFoeShare)} of the time the item is one that helps the Pokémon that left the box`);
+        for (const paragraphs of [topic('Deposit boxes').paragraphs!, WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!.paragraphs!]) {
+            expect(paragraphs.indexOf(TREASURE_BOX_FOE_TEXT)).toBe(paragraphs.indexOf(TREASURE_BOX_TEXT) + 1);
+        }
     });
 
     it('is in none of the deposit boxes’ tables, which are tiers and chamber odds', () => {

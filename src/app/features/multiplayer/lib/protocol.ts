@@ -789,8 +789,10 @@ export type FloorIntent =
      * `catcher`: the peer a thrown item was handed to (doc 06 §3.6) — their
      * client picks it up on arrival. The item is on the floor either way,
      * so a catcher who is gone, full or never hears of it loses nothing.
+     *
+     * `boxFoe`: a Treasure Box's foe (`floor-item-wire.ts`).
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string }
+    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string; boxFoe?: string }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -1224,6 +1226,8 @@ export type FloorEventBody =
           /** The peer who catches it (see the `dropItem` intent). The host
            *  only names one who is on this floor and is not the thrower. */
           catcherPeerId?: string;
+          /** A Treasure Box's foe (see the `dropItem` intent). */
+          boxFoe?: string;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the

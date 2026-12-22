@@ -2,6 +2,7 @@ import { ingredientName, isKitchenIngredient } from '../../config/cafe/recipes.c
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { ITEM_REGISTRY, getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
+import { registryItemId } from '../../config/treasure-box.config';
 import type { LogLine, Translate } from '../log-line/log-line-model';
 
 /**
@@ -48,7 +49,7 @@ export function itemNameLine(id: string): ItemNameLine | string {
         };
     }
     const furniture = getFurnitureDef(id);
-    return { key: furniture ? furniture.nameKey : `item_names.id.${id}` };
+    return { key: furniture ? furniture.nameKey : `item_names.id.${registryItemId(id)}` };
 }
 
 /** The line as text, or null when `t` hands back a key: the pack has no such row. */

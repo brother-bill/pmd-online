@@ -78,7 +78,7 @@ import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-s
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
-    BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
+    BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { EXCLUSIVE_SECTION, EXCLUSIVE_SECTION_ID } from './wiki-exclusive.content';
@@ -2938,6 +2938,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
                 'Carry a box out of the dungeon and Xatu in the square opens it for free. He will not open it if your bag is full. A deposit box holds one item from its tier, from a Max Reviver Seed up to a Mega stone.',
                 TREASURE_BOX_TEXT,
+                TREASURE_BOX_FOE_TEXT,
             ], table: KEY_BOX_TABLE,
             difference: BOX_DIFFERENCE,
             links: [

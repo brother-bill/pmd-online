@@ -6,6 +6,7 @@ import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
 import { FloorHost } from '../lib/floor-host';
+import { localItemKey, wireIntent } from '../lib/floor-item-wire';
 import { electHost } from '../lib/host-election';
 import {
     applyEvent,
@@ -2068,7 +2069,7 @@ export class FloorSyncService {
 
     /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
-        this.submitNumbered(intent);
+        this.submitNumbered(wireIntent(intent));
     }
 
     /**
@@ -2102,7 +2103,7 @@ export class FloorSyncService {
     submitItem(intent: Extract<FloorIntent, { kind: 'useItem' }>): boolean {
         if (!this.hostResolvesCombat() && !this.strikesViaHost()) return false;
         let sent = false;
-        this.submitNumbered(intent, seq => {
+        this.submitNumbered(wireIntent(intent), seq => {
             sent = true;
             this.ownItems.set(seq, intent.itemKey);
         });
@@ -2124,10 +2125,13 @@ export class FloorSyncService {
     ): number | null {
         if (!this.hostResolvesCombat() && !this.strikesViaHost()) return null;
         const seqs: number[] = [];
-        this.submitNumbered(intent, seq => {
+        // The debt is keyed by the intent that is queued, and pays back the
+        // item as our bag had it.
+        const wire = wireIntent(intent);
+        this.submitNumbered(wire, seq => {
             seqs.push(seq);
             this.ownThrows.add(seq);
-            this.oweItem(intent, { itemKey: intent.itemKey, count: 1 });
+            this.oweItem(wire, { itemKey: intent.itemKey, count: 1 });
             numbered?.(seq);
         });
         return seqs[0] ?? null;
@@ -2345,7 +2349,7 @@ export class FloorSyncService {
      */
     reportItemHitPeer(targetPeerId: string, itemKey: string, owed = false): boolean {
         if (!this.state || this._desync()) return false;
-        const intent: FloorIntent = { kind: 'itemHitPeer', targetPeerId, itemKey };
+        const intent: FloorIntent = wireIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
         this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count: 1 }) : undefined);
         return true;
     }
@@ -2892,13 +2896,13 @@ export class FloorSyncService {
      */
     reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string, owed = false): boolean {
         if (!this.state || this._desync()) return false;
-        const intent: FloorIntent = {
+        const intent: FloorIntent = wireIntent({
             kind: 'dropItem',
             at: { ...at },
             itemKey,
             count,
             ...(catcher !== undefined ? { catcher } : {}),
-        };
+        });
         this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count, at: { ...at } }) : undefined);
         return true;
     }
@@ -3948,7 +3952,7 @@ export class FloorSyncService {
         if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
             this.onPeerItemDropped?.(
                 { ...event.body.at },
-                event.body.itemKey,
+                localItemKey(event.body.itemKey, event.body.boxFoe),
                 event.body.count ?? 1,
                 event.body.catcherPeerId === this.session.selfId,
                 event.body.byPeerId,

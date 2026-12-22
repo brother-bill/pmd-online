@@ -11,7 +11,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
-import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
+import { treasureBoxIdFrom } from '../../../../shared/config/treasure-box.config';
 import type { LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import { toLogLine } from '../../../../shared/lib/log-line/log-line';
 import { PMD_IMMUNE, PMD_NOT_EFFECTIVE, PMD_SUPER_EFFECTIVE } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -196,7 +196,7 @@ describe('pokeDropUp: Poké from a foe the holder knocks out', () => {
 
     it('leaves none beside a box, and none off an expedition', async () => {
         const boxed = await down({ leader: 'Spoink', items: ['Spring Bow'], roll: 0.01 });
-        expect(boxed.placed.map(item => item.itemKey)).toEqual([TREASURE_BOX.id]);
+        expect(boxed.placed.map(item => item.itemKey)).toEqual([treasureBoxIdFrom('rattata')]);
         const elsewhere = await down({ leader: 'Spoink', items: ['Spring Bow'], roll: WINS, boxes: 0 });
         expect(elsewhere.placed).toEqual([]);
         expect(elsewhere.stream.draws).toBe(0);

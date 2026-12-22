@@ -15,7 +15,7 @@ import type { DungeonEntity } from '../turn-system/entity-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
-import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
+import { treasureBoxIdFrom } from '../../../../shared/config/treasure-box.config';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { COLLECTOR_BOXES, COLLECTOR_BOX_DROP_CHANCE } from '../turn-system/iq-skills';
 
@@ -113,7 +113,7 @@ function pinned(value: number): { draws: number } {
     return stream;
 }
 
-const BOX = [{ ...FELL_AT, itemKey: TREASURE_BOX.id }];
+const BOX = [{ ...FELL_AT, itemKey: treasureBoxIdFrom('rattata') }];
 
 describe('Fallen Star (boxDropUp, an egg item)', () => {
     it('raises the chance for the Cleffa it hatched with: a roll the base chance loses drops a box', async () => {

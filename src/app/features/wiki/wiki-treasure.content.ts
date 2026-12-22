@@ -368,6 +368,14 @@ export const CHAMBER_BOX_TABLE: WikiTable = {
 export const TREASURE_BOX_TEXT =
     `A ${TREASURE_BOX.name} has no tier. On an expedition, a foe your team knocks out sometimes leaves one (a ${percent(BALANCE.exclusiveItems.treasureBoxDropChance)} chance). A boss never does. It holds one of ${TREASURE_BOX_PRIZES.length} exclusive items, each of which helps one family of Pokémon just by being in your bag. ${percent(BALANCE.exclusiveItems.treasureBoxTeamShare)} of the time Xatu finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`;
 
+/**
+ * How a box that remembers its foe is opened, every box since 2026-12-22 (doc 88 §8 EX-4d). Beside
+ * `TREASURE_BOX_TEXT` wherever that stands: its last two sentences are the
+ * older box's rule.
+ */
+export const TREASURE_BOX_FOE_TEXT =
+    `A ${TREASURE_BOX.name} that names the Pokémon that left it at Xatu’s counter is opened by that Pokémon, not by your team. Every one you find now does; only an older box does not. ${percent(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of these boxes hold an ordinary item, the kind a ${BALANCE.exclusiveItems.treasureBoxOrdinaryStars}-star job pays. In the rest, ${percent(BALANCE.exclusiveItems.treasureBoxFoeShare)} of the time the item is one that helps the Pokémon that left the box, if there is any. Otherwise it can be any of the ${TREASURE_BOX_PRIZES.length}. So to get an item for one Pokémon, knock out that Pokémon.`;
+
 /** How boxes here differ from Explorers of Sky's. */
 export const BOX_DIFFERENCE =
     `Only the ${TREASURE_BOX.name} holds exclusive items, as the boxes in Explorers of Sky do. A deposit box holds items you cannot find on a floor.`;
@@ -612,6 +620,7 @@ export const TREASURE_SECTION: WikiSection = {
             'You cannot open a box yourself. Carry it out of the dungeon, and Xatu in the square opens it for free. He will not open one while your bag is full.',
             'Inside is one item, drawn evenly from what that box can hold.',
             TREASURE_BOX_TEXT,
+            TREASURE_BOX_FOE_TEXT,
         ], table: BOX_TABLE,
         more: { bullets: [
             `A tier-1 box holds one of: ${listAnd(TIER1_PRIZES)}.`,

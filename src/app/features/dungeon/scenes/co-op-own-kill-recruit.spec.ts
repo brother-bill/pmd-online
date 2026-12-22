@@ -7,7 +7,7 @@ import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { DEFAULT_ALLY_TACTIC } from '../lib/turn-system/ally-tactics';
 import { COLLECTOR_BOXES } from '../lib/turn-system/iq-skills';
-import { TREASURE_BOX } from '../../../shared/config/treasure-box.config';
+import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { EventBus } from '../../../shared/events';
@@ -315,7 +315,7 @@ describe("a non-host's own ordered KO settles the recruit roll and the Collector
         call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
         await settle(clock);
         expect(draws).toHaveBeenCalledOnce();
-        expect(placed).toEqual([{ x: 2, y: 1, itemKey: TREASURE_BOX.id }]);
+        expect(placed).toEqual([{ x: 2, y: 1, itemKey: treasureBoxIdFrom('rattata') }]);
     });
 
     it.each([

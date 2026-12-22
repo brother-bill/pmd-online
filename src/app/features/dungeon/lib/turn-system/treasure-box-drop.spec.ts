@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
+import { TREASURE_BOX, treasureBoxIdFrom } from '../../../../shared/config/treasure-box.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import type { EventMap } from '../../../../shared/events/event-types';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -31,6 +31,8 @@ type Drop = EventMap[typeof AppEvents.ITEM_DROPPED];
 const CHANCE = BALANCE.exclusiveItems.treasureBoxDropChance;
 const FELL_AT = { x: 3, y: 1 };
 const LANDED = 'dungeon.log.item.throw-landed';
+/** The box the floor's Rattata leaves: it remembers who left it (EX-4d). */
+const RATTATA_BOX = treasureBoxIdFrom('rattata');
 /** Under any chance above 0. */
 const WIN = 0;
 
@@ -123,11 +125,11 @@ describe('a foe may leave a Treasure Box: the roll', () => {
         const f = floor({ chance: CHANCE });
         const rolled = draws(WIN);
         await f.engine.defeatEntity(f.foe, f.leader);
-        expect(f.placed).toEqual([{ ...FELL_AT, itemKey: TREASURE_BOX.id }]);
+        expect(f.placed).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX }]);
         expect(f.landed()).toEqual([{ item: TREASURE_BOX.name }]);
         // The party hears of it as any floor drop; no `fromBag`, so no co-op
         // refund ever pays it back (#6482).
-        expect(f.drops).toEqual([{ ...FELL_AT, itemKey: TREASURE_BOX.id }]);
+        expect(f.drops).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX }]);
         expect(rolled.count()).toBe(1);
     });
 
@@ -155,12 +157,30 @@ describe('a foe may leave a Treasure Box: the roll', () => {
     });
 });
 
+describe('a foe may leave a Treasure Box: the foe it remembers', () => {
+    it.each([
+        ['Pikachu', 'pikachu'],
+        ['Mr. Mime', 'mrmime'],
+        // A forme leaves its species' box, as an item for one helps every forme.
+        ['Rattata-Alola', 'rattata'],
+        // No item is made for a Pokémon this new: the box still says who left it.
+        ['Snivy', 'snivy'],
+    ])('%s leaves the box of %s, for the same one draw', async (speciesName, foe) => {
+        const f = floor({ chance: CHANCE, fallen: { speciesName } });
+        const rolled = draws(WIN);
+        await f.engine.defeatEntity(f.foe, f.leader);
+        expect(f.placed).toEqual([{ ...FELL_AT, itemKey: treasureBoxIdFrom(foe) }]);
+        expect(f.landed()).toEqual([{ item: TREASURE_BOX.name }]);
+        expect(rolled.count()).toBe(1);
+    });
+});
+
 describe('a foe may leave a Treasure Box: whose knockout', () => {
     it("a partner's counts", async () => {
         const f = floor({ chance: 1 });
         draws(WIN);
         await f.engine.defeatEntity(f.foe, f.partner);
-        expect(f.placed).toEqual([{ ...FELL_AT, itemKey: TREASURE_BOX.id }]);
+        expect(f.placed).toEqual([{ ...FELL_AT, itemKey: RATTATA_BOX }]);
     });
 
     it.each<[string, DungeonEntity | undefined]>([
@@ -206,7 +226,7 @@ describe('a foe may leave a Treasure Box: beside Collector', () => {
         const rolled = draws(WIN, WIN, WIN);
         await f.engine.defeatEntity(f.foe, f.leader);
         expect(rolled.count()).toBe(3);
-        expect(f.placed.map(item => item.itemKey)).toEqual([COLLECTOR_BOXES[0], TREASURE_BOX.id]);
+        expect(f.placed.map(item => item.itemKey)).toEqual([COLLECTOR_BOXES[0], RATTATA_BOX]);
         expect(f.placed[0]).toMatchObject(FELL_AT);
         expect(f.placed[1]).not.toMatchObject(FELL_AT);
         expect(f.landed()).toHaveLength(2);

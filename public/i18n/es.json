@@ -2099,6 +2099,7 @@
                 "open": "Abrir {{item}}",
                 "opened": "Has abierto {{item}}: ¡dentro había {{prize}}!",
                 "nobag": "No hay sitio en tu bolsa para lo que hay dentro.",
+                "left-by": "Lo dejó {{species}}",
                 "close": "Eso es todo"
             },
             "station": {

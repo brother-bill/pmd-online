@@ -3929,6 +3929,7 @@
                 "open": "Open the {{item}}",
                 "opened": "{{item}} opened: a {{prize}} was inside!",
                 "nobag": "There is no room in your bag for what is inside.",
+                "left-by": "Left by {{species}}",
                 "close": "That is all"
             },
             "station": {
