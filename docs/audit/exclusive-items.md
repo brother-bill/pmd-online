@@ -132,7 +132,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Wish Mantle | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F | waits for its effect |
 | Revive Robe | Psychic | Zero Isle North B22F | space | Future Temporal Tower B22F | lies there |
 | Shadow Veil | Ghost | Zero Isle North B22F | spooky | Silent Chasm B22F | lies there |
-| Plasma Veil | Electric | Spacial Rift (Deep Spacial Rift 9) | electric | Sealed Ruin B9F | waits for its effect |
+| Plasma Veil | Electric | Spacial Rift (Deep Spacial Rift 9) | electric | Sealed Ruin B9F | lies there |
 | Edify Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
 | Charity Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
 | Hope Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
@@ -140,9 +140,9 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Air Blade | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F | lies there |
 | Searing Ring | Fire | Zero Isle West B25F | fire | Golden Chamber B25F | waits for its effect |
 | Ancient Ring | Normal | Concealed Ruins B29F | meadow | Side Path B29F | lies there |
-| Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F | waits for its effect |
+| Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F | lies there |
 | Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F | waits for its effect |
-| Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F | waits for its effect |
+| Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F | lies there |
 | White Silk | Normal | Zero Isle East B40F | meadow | Side Path B40F | lies there |
 | Red Silk | Fire | Midnight Forest B15F | fire | Golden Chamber B15F | lies there |
 | Blue Silk | Water | Lake Afar B15F | water | Water Maze B15F | lies there |
