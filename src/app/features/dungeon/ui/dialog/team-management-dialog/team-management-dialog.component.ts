@@ -50,7 +50,7 @@ import { arrivedAsLine } from '../../../../../shared/components/species-art-note
 import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
-import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpToNextLevel, xpTotal } from '../../../lib/progression';
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -2989,15 +2989,13 @@ export class TeamManagementDialogComponent {
             return desc ? `${name} — ${desc}` : name;
         });
 
-        const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
-        const xp =
-            nextXp === null
-                ? this.t('story.register.detail.xp-max', { xp: member.xp })
-                : this.t('story.register.detail.xp-next', {
-                      xp: member.xp,
-                      remaining: Math.max(0, nextXp - member.xp),
-                      level: member.level + 1,
-                  });
+        // The battle log's reading: a recruit saved with 0 stands at its
+        // level's floor, not a whole curve away from the next level.
+        const total = xpTotal(member.level, member.xp);
+        const next = xpToNextLevel(member.level, member.xp);
+        const xp = next
+            ? this.t('story.register.detail.xp-next', { xp: total, remaining: next.remaining, level: next.next })
+            : this.t('story.register.detail.xp-max', { xp: total });
 
         // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
         const weak: MemberTypeWords[] = [];

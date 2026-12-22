@@ -206,6 +206,7 @@ import {
     firstClearLevelCap,
     firstClearRp,
     normalizeMoveLinks,
+    pausedPitTeam,
     pitCopyOf as makePitCopy,
     ppAfterTm,
     rankForRp,
@@ -1736,7 +1737,7 @@ export class DungeonScene extends BaseScene {
                 // frozen RxDB doc) — real progression is never touched;
                 // persistLeader is gated off in pit mode, and the quicksave
                 // keeps the copies' own levels (`pitPartyToSave`)
-                const copy = await this.pitCopyOf(this.leaderEntry);
+                const copy = await this.pitLeaderOf(this.leaderEntry);
                 if (this.sceneVisit !== visit) return;
                 this.leaderEntry = copy;
             }
@@ -1765,6 +1766,9 @@ export class DungeonScene extends BaseScene {
                 // (`initTurnSystem`'s fresh entry sets the same value).
                 this.leaderForme = townEntryForme(this.leaderEntry);
             }
+            // Teammates draw our body from presence, which reads the town's
+            // leader off the save: a resumed Pit run's may be another.
+            this.session.setRunLeader?.(this.run.isPit() && this.pitResumeParty ? (this.leaderEntry ?? null) : null);
         } catch {
             /* fresh install without a roster — keep the debug default */
         }
@@ -9938,12 +9942,11 @@ export class DungeonScene extends BaseScene {
         if (this.run.isPit()) {
             // Everyone descends as a level-5 copy (pit-config); the real
             // entries are never written mid-pit (persistLeader gated).
-            // A resumed pit run only brings back copies in its snapshot —
-            // allies who fainted before the Rest stay out.
+            // A resumed pit run brings back the copies in its snapshot and
+            // no others, whoever partners in town now — allies who fainted
+            // before the Rest stay out.
             if (this.pitResumeParty) {
-                party = party.filter(m =>
-                    this.pitResumeParty!.some(p => p.rosterId === m.id),
-                );
+                party = pausedPitTeam(this.pitResumeParty, await this.saveService.getRoster()).slice(1);
             }
             party = await Promise.all(party.map(m => this.pitCopyOf(m)));
         }
@@ -15133,6 +15136,17 @@ export class DungeonScene extends BaseScene {
     private pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty?.find(m => m.rosterId === entry.id);
         return makePitCopy(entry, parked, getDefaultMoveset, PIT_ENTRY_LEVEL, relearnableMoves);
+    }
+
+    /**
+     * The Pit's leader: a resumed run's own, first in its snapshot, even
+     * when another leads in town now (`pausedPitTeam`); on a fresh run a
+     * copy of `entry`, the town's leader.
+     */
+    private async pitLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+        const parked = this.pitResumeParty;
+        const own = parked?.length ? pausedPitTeam(parked, await this.saveService.getRoster())[0] : entry;
+        return this.pitCopyOf(own);
     }
 
     /**
