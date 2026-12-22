@@ -21255,7 +21255,8 @@
             "registerClosed": "Su registro del Gremio está cerrado, así que no puede viajar.",
             "awayElsewhere": "Está en PMD con otra cuenta. Vincula esa cuenta para moverlo.",
             "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo.",
-            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero."
+            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
+            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -21454,7 +21455,8 @@
             "inProgress": "{{name}} ya está en marcha. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en el Trade Post. Recupéralo del Post primero.",
             "registerClosed": "Su ficha del Registro del Gremio está cerrada, así que no puede viajar.",
-            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo."
+            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {

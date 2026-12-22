@@ -21700,7 +21700,8 @@
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
             "failed": "Something went wrong and nothing moved. Try again.",
-            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first."
+            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow."
         },
         "link": {
             "button": "Link Twitch account",
@@ -21998,7 +21999,8 @@
             "inProgress": "{{name}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
-            "failed": "Something went wrong and nothing moved. Try again."
+            "failed": "Something went wrong and nothing moved. Try again.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
         }
     },
     "capacity": {
