@@ -9,6 +9,8 @@ import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../.
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
@@ -78,6 +80,11 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  * reply box once accepted; the reply goes once, and then reads back on the
  * card, as does a reply written before.
  *
+ * A message runs to 1,000 characters, so past `max-height` its text scrolls
+ * inside the card, line breaks kept, and the card's buttons stay on screen
+ * under it. Its scrollbar is a stop before Accept: the arrows, the d-pad and
+ * the triggers move it, and Left/Right or Tab goes on to the buttons.
+ *
  * Opened unasked, so first focus is the title, never Accept: a button press
  * that reaches it unread (a held A from walking in) must not take a final
  * action, and A or Enter on a heading does nothing (`openGiftsDialog`). The
@@ -88,7 +95,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
     selector: 'app-gifts-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -114,7 +121,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 @let result = results().get(gift.id);
                 <li class="gift" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null" [class.items]="gift.items !== null">
                     @if (gift.pokemon; as mon) {
-                    <p class="name" [attr.aria-label]="nameAria(gift)">
+                    <p class="name" [id]="'gift-name-' + gift.id" [attr.aria-label]="nameAria(gift)">
                         <span aria-hidden="true">{{ name(gift) }}@if (mon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
                         <span class="level" aria-hidden="true">{{ t('story.gift.level', { level: mon.level }) }}</span>
                         @if (gift.status === 'declined' && !result) {
@@ -127,21 +134,15 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     @if (heldItemName(gift); as item) {
                     <p class="detail">{{ t('story.gift.holding', { item: item }) }}</p>
                     }
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
-                    }
                     } @else if (gift.money !== null) {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span class="poke">{{ name(gift) }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
                         }
                     </p>
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
-                    }
                     } @else if (gift.items; as rows) {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span>{{ name(gift) }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
@@ -152,19 +153,22 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                         <li class="detail">{{ rowText(row.itemId, row.qty) }}</li>
                         }
                     </ul>
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
-                    }
                     } @else {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span>{{ t('story.gift.letter.from') }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
                         }
                     </p>
-                    @if (gift.message) {
-                    <p class="letter-body">{{ gift.message }}</p>
                     }
+                    @if (gift.message; as message) {
+                    <app-pmd-scroll-shell thin class="message-shell">
+                        <p
+                            appPmdDialogScroll
+                            role="group"
+                            [class]="isLetter(gift) ? 'letter-body' : 'message'"
+                            [attr.aria-labelledby]="'gift-name-' + gift.id">{{ isLetter(gift) ? message : t('story.gift.note', { message }) }}</p>
+                    </app-pmd-scroll-shell>
                     }
                     @if (!result?.settled) {
                     <div class="actions">
@@ -329,6 +333,32 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
 
             .message {
                 font-style: italic;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+
+            /* The admin's text scrolls in the card once it is this tall, so
+               the buttons under it stay on screen. A share of the screen, x
+               the pane zoom's inverse like every viewport length in a pane. */
+            .message-shell {
+                margin: 0 0 4px;
+                /* The bar stays inside the card. On a phone the frame's body
+                   is no scroll region, so its bleed would reach this shell. */
+                --pmd-scroll-shell-bleed: 0px;
+            }
+
+            .message-shell > .message,
+            .message-shell > .letter-body {
+                margin: 0;
+                max-height: calc(34dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow-y: auto;
+            }
+
+            /* A note shares its card with what the gift is (a Pokémon has
+               three lines of it), and Accept still has to fit under both on
+               a phone held sideways (390px of height). */
+            .message-shell > .message {
+                max-height: calc(26dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .item-rows {

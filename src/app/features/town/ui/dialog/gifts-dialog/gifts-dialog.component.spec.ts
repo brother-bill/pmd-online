@@ -15,6 +15,7 @@ import type {
     MailboxState,
 } from '../../../../../core/services/grant/gift.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
 
 /**
@@ -226,6 +227,53 @@ describe('GiftsDialogComponent', () => {
         const down = await setup({ mode: 'mailbox' }, { state: 'offline' });
         expect(down.root.textContent).toContain('story.gift.offline');
         expect(down.button('button.retry')).not.toBeNull();
+    });
+
+    describe('a message of 1,000 characters', () => {
+        const LONG = `${'Sorry about the lost save. '.repeat(36)}\n\nThe developer`.padEnd(1000, '!');
+
+        /** jsdom has no layout: state the text's box, then let the directive read it. */
+        function overflow(fixture: Awaited<ReturnType<typeof setup>>['fixture'], text: HTMLElement): void {
+            Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 600 });
+            Object.defineProperty(text, 'clientHeight', { configurable: true, value: 200 });
+            fixture.debugElement
+                .query(node => node.nativeElement === text)
+                .injector.get(PmdDialogScrollDirective)
+                .remeasure();
+            fixture.detectChanges();
+        }
+
+        for (const [kind, build, selector] of [
+            ['a letter', note, '.letter-body'],
+            ['a Pokémon gift', gift, '.message'],
+            ['a money gift', poke, '.message'],
+            ['an item gift', parcel, '.message'],
+        ] as const) {
+            it(`${kind}: shown whole, scrolling inside the card, with the buttons after it and outside it`, async () => {
+                const { fixture, root, button } = await setup({ mode: 'arrival', gifts: [build({ message: LONG })] });
+                const text = root.querySelector<HTMLElement>(selector)!;
+                expect(text.textContent).toContain(selector === '.message' ? JSON.stringify(LONG) : LONG);
+                const style = getComputedStyle(text);
+                expect(style.whiteSpace).toBe('pre-line');
+                expect(style.overflowY).toBe('auto');
+                // It fits: no bar, no extra stop.
+                expect(root.querySelector('.gift [role="scrollbar"]')).toBeNull();
+
+                overflow(fixture, text);
+                const bar = root.querySelector<HTMLElement>('.gift [role="scrollbar"]')!;
+                expect(bar.tabIndex).toBe(0);
+                expect(bar.getAttribute('aria-controls')).toBe(text.id);
+                // Both are named by the card, not by the dialog: a mailbox has several.
+                expect(text.getAttribute('role')).toBe('group');
+                const name = root.querySelector('.name')!;
+                expect(text.getAttribute('aria-labelledby')).toBe(name.id);
+                expect(bar.getAttribute('aria-label')).toBe(name.textContent!.trim());
+
+                const accept = button('button.accept')!;
+                expect(text.contains(accept)).toBe(false);
+                expect(bar.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            });
+        }
     });
 
     describe('an item gift (doc 81 §5)', () => {
