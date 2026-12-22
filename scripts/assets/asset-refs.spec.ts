@@ -59,9 +59,12 @@ test('the CDN key list is written as the audit writes it', async () => {
 test('none of the keys reported missing on 2026-11-28 is named as a live asset again unnoticed', () => {
     const paths = appPaths(APP);
     const keys = new Set(scanAssetRefs(clientSourceFiles(paths.src), APP, siteRootsOf(paths.publicDir)).refs.map(ref => ref.key));
-    // Never made: the world map's strips and party flag are unshipped rows.
-    for (const key of ['feature/world-map/marker-party.png', 'feature/world-map/sea.png', 'feature/world-map/sky.png']) {
-        assert.equal(keys.has(key), false, key);
+    // Not uploaded yet: the world map's party marker is an unshipped row.
+    assert.equal(keys.has('feature/world-map/marker-party.png'), false);
+    // Uploaded on 2026-12-22 (#7474, #7475): asked for, and on the key list.
+    for (const key of ['feature/world-map/sea.png', 'feature/world-map/sky.png']) {
+        assert.ok(keys.has(key), key);
+        assert.ok(readCdnKeyList(paths.keyList).keys.includes(key), key);
     }
     // Never uploaded, so the editor draws ngx-ui glyphs instead.
     for (const key of ['icon/Editor_Done.None.png', 'icon/Editor_Bag.None.png']) assert.equal(keys.has(key), false, key);

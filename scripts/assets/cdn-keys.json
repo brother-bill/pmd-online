@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-12-21",
+  "checkedOn": "2026-12-22",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -99,6 +99,8 @@
     "feature/ui/wordmark@2x.png",
     "feature/world-map/backdrop.png",
     "feature/world-map/node-frame.png",
+    "feature/world-map/sea.png",
+    "feature/world-map/sky.png",
     "feature/zone/aged-chamber-an.png",
     "feature/zone/aged-chamber-o.png",
     "feature/zone/ancient-ruins.png",
@@ -782,6 +784,7 @@
     "sound/menu/Confirm.mp3",
     "sound/menu/Select.mp3",
     "sound/menu/Speak.mp3",
+    "sound/menu/VowPen.mp3",
     "sound/original/night-town.mp3",
     "sound/original/sacred-shrine.mp3",
     "sprites/0000/manifest.json",

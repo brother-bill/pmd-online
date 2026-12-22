@@ -1051,12 +1051,11 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the motion's code is in. Left are two uploads, the
+State on 2026-12-22: the motion is in, sea and clouds included. Left are the
 marker's picture and its word.
 
-- The `sea.png` strip and the drifting `sky.png` (§4.4). **Waits on the
-  upload**: wired in `WORLD_MAP_STRIPS`, `shipped: false`. The owner approved
-  both on 2026-12-22 (#7474, #7475).
+- The `sea.png` strip and the drifting `sky.png` (§4.4). **Shipped**
+  2026-12-22 (#7474, #7475): the owner approved both, and both are on the CDN.
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
 - `marker-party.png` on the current node. **Waits on art**: wired in
@@ -1266,8 +1265,8 @@ the one picture to make first.
 W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 69's Set Out dialog first, with this map one press inside it (doc 69 G1).
 
-- #7474 W3's `sea.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sea` with `shipped: false`. The owner approved the drawing on 2026-12-22. Left: the upload, and flipping the row.
-- #7475 W3's `sky.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sky` with `shipped: false`. The owner approved the drifting clouds on 2026-12-22: still clouds that move sideways and loop, no puffing. Left: the upload, and flipping the row.
+- #7474 done W3's `sea.png` strip (§4.4): approved, uploaded and switched on, 2026-12-22.
+- #7475 done W3's drifting `sky.png` (§4.4): approved, uploaded and switched on, 2026-12-22.
 - #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`; the CSS flag stands in until it ships. This bullet used to call the file dropped, because the marker is drawn in CSS; the owner's decision of 2026-12-21 (#7156) supersedes that. Being redrawn: a curved arrow, no flag, with YOU in bold red as translated text the game draws, never baked into the picture. Left: the new drawing, the owner's approval, the upload, the text, and flipping the row.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
 - none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.

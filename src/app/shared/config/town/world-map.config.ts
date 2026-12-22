@@ -316,19 +316,18 @@ export interface WorldMapDrift extends WorldMapOverlay {
 
 /**
  * The moving pictures (§4.4). Mounted only once the file has loaded — the
- * backdrop already paints sea and sky under them. Neither is on the CDN, so
- * neither is shipped and the map asks for neither: until 2026-11-28 both
- * 404'd on every session that opened the map.
+ * backdrop already paints sea and sky under them. Both have been on the CDN
+ * since 2026-12-22, when the owner approved them.
  */
 export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapDrift } = {
     /** 276x480: 8-frame vertical stack over the southern sea. */
-    sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: false, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
+    sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: true, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
     /**
      * 640x336: the sky band, then its far, middle and near clouds. The owner
      * wants them slow and never changing shape (2026-12-22). The art's own
      * check holds the same numbers (`world-map-art/motion/sky/sky.mjs`).
      */
-    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, loopSeconds: 240, periods: [560, 640, 720] },
+    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: true, x: 0, y: 0, w: 640, h: 84, loopSeconds: 240, periods: [560, 640, 720] },
 };
 
 /** The "you are here" flag's sheet (§4.3): frames side by side. */
