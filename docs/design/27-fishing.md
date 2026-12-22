@@ -180,9 +180,10 @@ upgrade gate; this document owns what happens when you cast.
 > **Status 2026-12-22: approved by the owner as written.** The design below is
 > design (A) of the #7155 planning run: a one-turn cast, a 30% bite, 2 catches
 > per floor, the result in the combat log. Built so far: the contract
-> (`core/services/fishing/dungeon-fishing.ts`), the two `BALANCE` numbers and
-> the pools (`dungeonFishingPools`) and the engine's `fish` action
-> (`TurnEngine.onFish`, `fishable-water.ts`).
+> (`core/services/fishing/dungeon-fishing.ts`), the two `BALANCE` numbers,
+> the pools (`dungeonFishingPools`), the engine's `fish` action
+> (`TurnEngine.onFish`, `fishable-water.ts`) and the real provider
+> (`DungeonFishingService`), which nothing calls yet.
 > No player can fish in a dungeon until the other #7155 tickets land. Two
 > other designs were weighed and not proposed: opening the pond's 3D lake over
 > the floor (it pauses the turn loop, which stalls a co-op party), and a line
@@ -969,7 +970,7 @@ pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
-- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract, the two `BALANCE` numbers, the pools (`dungeonFishingPools`) and the engine's `fish` action are in; the real provider, the scene's `onFish` and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
+- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract, the two `BALANCE` numbers, the pools (`dungeonFishingPools`), the engine's `fish` action and the real provider (`DungeonFishingService`) are in; the scene's `onFish` and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and

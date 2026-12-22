@@ -65,6 +65,7 @@ import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/sc
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
+import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
@@ -219,6 +220,8 @@ export const appConfig: ApplicationConfig = {
         provideRunRest(),
         // The Egg a run walks in its bag (`CARRIED_EGG`, doc 91 §2.2).
         provideCarriedEgg(),
+        // A cast into a floor's water: the player's rod, the roll and the catch's save (`DUNGEON_FISHING`, doc 27 §2.3).
+        provideDungeonFishing(),
         // The save's played beats (`PLAYED_BEATS`): a story descent's dark band, a story emote.
         providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
