@@ -111,6 +111,15 @@ describe('pitCopyOf', () => {
         expect(copy.moveLinks).toEqual([false, false, false]);
     });
 
+    it('resumes a parked copy as the species it was, after its member evolved in town', async () => {
+        const parked: PmdPitPartyMember = {
+            rosterId: 'charmander-1', species: 'Charmander', dexNo: 4, level: 9, xp: 300, moves: ['Scratch'],
+        };
+        const evolved = rosterEntry({ species: 'Charmeleon', dexNo: 5 });
+        expect(await pitCopyOf(evolved, parked, levelFiveMoveset)).toMatchObject({ species: 'Charmander', dexNo: 4, level: 9 });
+        expect(evolved).toMatchObject({ species: 'Charmeleon', dexNo: 5 });
+    });
+
     it('never touches the roster entry, so its links are what they were after the run', async () => {
         const entry = rosterEntry();
         const before = structuredClone(entry);

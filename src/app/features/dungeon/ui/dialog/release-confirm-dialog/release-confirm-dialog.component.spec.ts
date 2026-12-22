@@ -20,12 +20,16 @@ const transStub = {
         ),
 };
 
-function render(members: ReleaseConfirmMember[], trans: { instant: typeof esInstant } = transStub) {
+function render(
+    members: ReleaseConfirmMember[],
+    trans: { instant: typeof esInstant } = transStub,
+    oneOfEachStays = false,
+) {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [ReleaseConfirmDialogComponent],
         providers: [
-            { provide: DIALOG_DATA, useValue: { members } },
+            { provide: DIALOG_DATA, useValue: { members, oneOfEachStays } },
             { provide: DialogRef, useValue: { close, config: { disableClose: false } } },
             { provide: TranslationService, useValue: trans },
         ],
@@ -44,8 +48,9 @@ const PIKACHU: ReleaseConfirmMember = {
     heldItemId: 'oran_berry',
     heldItemName: 'Oran Berry',
     registered: true,
+    shiny: false,
 };
-const EEVEE: ReleaseConfirmMember = { species: 'Eevee', level: 5, heldItemId: null, heldItemName: null, registered: false };
+const EEVEE: ReleaseConfirmMember = { species: 'Eevee', level: 5, heldItemId: null, heldItemName: null, registered: false, shiny: false };
 
 afterEach(() => TestBed.resetTestingModule());
 
@@ -98,6 +103,36 @@ describe('ReleaseConfirmDialogComponent', () => {
         const { host } = render([EEVEE]);
         expect(host.querySelector('.sealed')).toBeNull();
         expect(host.querySelector('.warning')).toBeNull();
+    });
+
+    it('says which ones are shiny, in words beside the ✨', () => {
+        const { host, text } = render([PIKACHU, { ...EEVEE, shiny: true }]);
+        const [pikachu, eevee] = [...host.querySelectorAll<HTMLElement>('.member')];
+        expect(pikachu.querySelector('.shiny')).toBeNull();
+        expect(eevee.querySelector('.shiny')!.textContent!.trim()).toBe('✨ Shiny');
+        // The words are read out; the glyph is not.
+        expect(eevee.querySelector('.shiny [aria-hidden="true"]')!.textContent!.trim()).toBe('✨');
+        expect(text('.member .name')).toEqual(['Pikachu · Lv 12', 'Eevee · Lv 5']);
+    });
+
+    it('says one of each stays only when every one is a spare', () => {
+        expect(render([PIKACHU, EEVEE]).host.querySelector('.one-of-each')).toBeNull();
+        TestBed.resetTestingModule();
+        const { text } = render([PIKACHU, EEVEE], transStub, true);
+        expect(text('.one-of-each')).toEqual(['These are all spare duplicates: one of each stays with you.']);
+    });
+
+    it('names several hundred, in a scroller of its own with the buttons outside it', () => {
+        const { host } = render(Array.from({ length: 400 }, () => EEVEE));
+        const scroller = host.querySelector<HTMLElement>('[data-pmd-scroll-region].release')!;
+        expect(scroller.querySelectorAll('.member')).toHaveLength(400);
+        expect(scroller.querySelector('button')).toBeNull();
+        expect(host.querySelector('.frame-foot .actions')).not.toBeNull();
+        // The frame gives the list what is left, so on a phone's screen too
+        // the footer is not scrolled away under it.
+        const frame = host.querySelector('app-pmd-dialog-frame')!;
+        expect(frame.classList.contains('scroll-child')).toBe(true);
+        expect(frame.classList.contains('fill-body-rest')).toBe(true);
     });
 
     it('opens on Keep, and only Set free answers yes', () => {

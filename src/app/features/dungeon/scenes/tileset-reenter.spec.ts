@@ -62,6 +62,7 @@ function harness() {
         // What the shutdown tears down.
         session: { updateLocalStatus: vi.fn() },
         dungeonActionService: stub,
+        fishingSpot: stub,
         storySay: stub,
         bossFloorController: stub,
         floorEntry: stub,

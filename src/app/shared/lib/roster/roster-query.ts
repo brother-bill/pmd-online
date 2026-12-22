@@ -1,10 +1,12 @@
 import type { PmdRosterEntry, RosterOrigin } from '../../../core/services/database/database.service';
+import { countCopies, duplicateKey } from './roster-duplicates';
 
 /**
  * Roster paging + filtering (doc 28 §7). Pure and Angular-free: this module
  * owns the FILTER SEMANTICS exactly once, and both consumers read them from
  * here — `RosterQueryStore`'s in-memory source and `SaveService.queryRoster`,
- * which compiles the same query into an RxDB `.find().sort().skip().limit()`.
+ * which compiles the same query into an RxDB `.find().sort().skip().limit()`
+ * (or, for `duplicates`, reads the roster and calls `applyRosterQuery`).
  *
  * Why no virtual scroll (doc 28 §7): a thousand-entry list has to be a
  * PLACE, not a scroll position. "Page 7 of 20" is announceable, resumable,
@@ -53,6 +55,12 @@ export interface RosterFilters {
     shiny: boolean | null;
     /** Starred at Chansey: true = favorites only, false = the rest, null = both. */
     favorite: boolean | null;
+    /**
+     * Only Pokémon there are two or more of (`duplicateKey`), counted over the
+     * whole roster before any other filter: a storage copy of a party member
+     * is one of two even on the storage shelf.
+     */
+    duplicates: boolean;
     shelf: RosterShelf;
 }
 
@@ -78,6 +86,11 @@ export interface RosterPage {
     /** The page actually served (clamped into range). */
     page: number;
     pageCount: number;
+    /**
+     * Row id → how many copies the whole roster holds, for this page's rows.
+     * Set only while the `duplicates` filter is on.
+     */
+    copies?: ReadonlyMap<string, number>;
     /** Set only by cursor-paged sources; null for the local roster. */
     nextCursor?: string | null;
 }
@@ -95,6 +108,7 @@ export function defaultRosterFilters(): RosterFilters {
         levelMax: null,
         shiny: null,
         favorite: null,
+        duplicates: false,
         shelf: 'all',
     };
 }
@@ -139,6 +153,9 @@ export function clampPage(page: number, total: number, pageSize: number): number
  * names of the requested type, resolved by the caller (the dex lives in
  * pokemon-data, which this module deliberately does not import) — pass
  * null when no type filter is active.
+ *
+ * `duplicates` is not answered here: it is a question about the roster, not
+ * about one entry (`applyRosterQuery`).
  */
 export function matchesRosterFilters(
     entry: PmdRosterEntry,
@@ -179,6 +196,26 @@ export function rosterComparator(
     const within = sortWithinGroup(sort);
     const star = (e: PmdRosterEntry) => (e.favorite === true ? 1 : 0);
     return (a, b) => star(b) - star(a) || within(a, b);
+}
+
+/**
+ * The order while the `duplicates` filter is on: favorites first, as under
+ * every sort, then the most copies, then species, coat and arrived form so
+ * that copies sit together, then the chosen sort (which ends on the id).
+ */
+function duplicatesComparator(
+    sort: RosterSort,
+    copiesOf: (entry: PmdRosterEntry) => number,
+): (a: PmdRosterEntry, b: PmdRosterEntry) => number {
+    const chosen = rosterComparator(sort);
+    const flag = (value: boolean | undefined) => (value === true ? 1 : 0);
+    return (a, b) =>
+        flag(b.favorite) - flag(a.favorite) ||
+        copiesOf(b) - copiesOf(a) ||
+        a.species.localeCompare(b.species) ||
+        flag(a.shiny) - flag(b.shiny) ||
+        (a.arrivedAs?.id ?? '').localeCompare(b.arrivedAs?.id ?? '') ||
+        chosen(a, b);
 }
 
 /** The chosen sort, inside the favorites and inside everyone else. */
@@ -248,6 +285,9 @@ function mangoSortWithinGroup(sort: RosterSort): Record<string, 'asc' | 'desc'>[
  * dex answers them without touching the database). `null` means "no species
  * narrowing"; an EMPTY array is a real answer — nothing matches — and is
  * compiled as such rather than dropped.
+ *
+ * `duplicates` has no selector (mango cannot ask for a group's size), so a
+ * query with it on goes through `applyRosterQuery` instead.
  */
 export function buildRosterSelector(
     filters: RosterFilters,
@@ -283,21 +323,34 @@ export function buildRosterSelector(
  * Filter → sort → page an in-memory set. This is the reference
  * implementation of the query semantics (and the local fallback when a
  * derived filter can't be pushed into the database).
+ *
+ * `entries` is the whole roster, never a pre-filtered part of it: the
+ * `duplicates` filter counts its groups over everything passed in.
  */
 export function applyRosterQuery(
     entries: readonly PmdRosterEntry[],
     query: RosterQuery,
     typeMembers: ReadonlySet<string> | null = null,
 ): RosterPage {
-    const matched = entries.filter(e => matchesRosterFilters(e, query.filters, typeMembers));
-    matched.sort(rosterComparator(query.sort));
+    const counts = query.filters.duplicates ? countCopies(entries) : null;
+    const copiesOf = (entry: PmdRosterEntry) => counts?.get(duplicateKey(entry)) ?? 1;
+    const matched = entries.filter(
+        e =>
+            (counts === null || copiesOf(e) > 1) &&
+            matchesRosterFilters(e, query.filters, typeMembers),
+    );
+    matched.sort(
+        counts ? duplicatesComparator(query.sort, copiesOf) : rosterComparator(query.sort),
+    );
     const pageSize = Math.max(1, query.pageSize);
     const page = clampPage(query.page, matched.length, pageSize);
+    const rows = matched.slice(page * pageSize, page * pageSize + pageSize);
     return {
-        rows: matched.slice(page * pageSize, page * pageSize + pageSize),
+        rows,
         total: matched.length,
         page,
         pageCount: pageCountFor(matched.length, pageSize),
+        ...(counts ? { copies: new Map(rows.map(row => [row.id, copiesOf(row)])) } : {}),
         nextCursor: null,
     };
 }

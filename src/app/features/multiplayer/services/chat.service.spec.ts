@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from './chat.service';
+import { FLOOR_CHAT, provideFloorChat } from './floor-chat';
 import { FriendMessagesService } from './friend-messages.service';
 import { FriendsService } from './friends.service';
 import { PartySessionService } from './party-session.service';
@@ -1637,6 +1638,20 @@ describe('ChatService — the Friends channel', () => {
             expect(ui.chat.friend(), 'the picked friend stays picked offline').toEqual({ userId: 42, name: 'Team Ana' });
             ui.friendsList.set([]);
             expect(ui.chat.friend(), 'and not off the list').toBeNull();
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('the dungeon Menu\'s Chat row reads this service, and opens the channel as it was left', async () => {
+        const ui = await setup();
+        try {
+            let asked = 0;
+            ui.chat.openRequested.subscribe(() => asked++);
+            expect(provideFloorChat()).toEqual({ provide: FLOOR_CHAT, useExisting: ChatService });
+            const channel = ui.chat.channel();
+            ui.chat.openComposer();
+            expect([asked, ui.chat.channel()]).toEqual([1, channel]);
         } finally {
             ui.release();
         }

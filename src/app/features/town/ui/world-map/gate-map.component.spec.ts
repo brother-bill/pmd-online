@@ -255,6 +255,15 @@ describe('GateMapComponent: motion and the party marker', () => {
         expect(arrows.map(arrow => arrow.closest('.here')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
     });
 
+    it('draws the whole map without the strips and the marker when their files are missing', async () => {
+        const missing = [WORLD_MAP_STRIPS.sea.file, WORLD_MAP_STRIPS.sky.file, WORLD_MAP_MARKER.file];
+        const { root } = await paint({ art: { ...PAINTED, ...Object.fromEntries(missing.map(file => [file, null])) } });
+        expect(root.querySelectorAll('.strip, .sky, .party-marker')).toHaveLength(0);
+        expect(root.querySelector('img.backdrop')).not.toBeNull();
+        expect(root.querySelectorAll('.marker.framed').length).toBeGreaterThan(0);
+        expect(root.querySelectorAll('.here .arrow')).toHaveLength(1);
+    });
+
     it('says YOU upright at the arrow, as text a screen reader skips: the node already says "You are here"', async () => {
         for (const art of [PAINTED, WITH_MARKER]) {
             const { root } = await paint({ art });

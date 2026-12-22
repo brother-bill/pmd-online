@@ -2396,6 +2396,72 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "The world map's moving sea (2026-12-22): seven of the strip's eight frames; the first is the map painting's own water"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, animated from the map's own painting, then cut to the water and put back on the painting's colors by a script"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/world-map/sea.png"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The world map's \"you are here\" arrow (2026-12-22)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, with its light rim and its second frame added by a script"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/world-map/marker-party.png"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "The tab icon's Psyduck image, which every tab and app icon is cut from"
                                 }
                             ],

@@ -7,6 +7,7 @@ import { RESCUE_THANKS_KEEP_DAYS } from '@singularity/pmd-contracts';
 import type { RescueThanks, RescueThanksGift } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../testing/en-pack';
 import { esInstant } from '../../../../testing/es-pack';
+import { FakePartyGoods } from '../../../../testing/fake-party-goods';
 import { servePmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -175,6 +176,7 @@ describe('RescueThanksService', () => {
     let save: FakeSave;
     let grants: FakeGrants;
     let server: FakeServer;
+    let goods: FakePartyGoods;
     let service: RescueThanksService;
     let http: HttpTestingController;
     /** `work`, with the fake server answering every request it makes. */
@@ -190,6 +192,7 @@ describe('RescueThanksService', () => {
         save = new FakeSave();
         grants = new FakeGrants(save);
         server = new FakeServer(save);
+        goods = new FakePartyGoods();
         signedIn = true;
         instant = enInstant;
         markDirty.mockReset();
@@ -203,6 +206,7 @@ describe('RescueThanksService', () => {
                 },
                 { provide: DatabaseService, useValue: { saveGeneration: 1 } },
                 { provide: SaveService, useValue: save },
+                goods.provider(),
                 { provide: ItemGrantService, useValue: grants },
                 { provide: SyncService, useValue: { markDirty } },
                 { provide: DialogService, useValue: { open } },
@@ -451,6 +455,52 @@ describe('RescueThanksService', () => {
             expect(play.mock.calls[1]).toEqual([expect.objectContaining({
                 narration: ['Brave Charizard #4821 of Lampkeepers sent you 75 Poké as thanks!'],
             })]);
+        });
+
+        it('lists what each thank-you brought, and who sent it, once however often the collect is retried', async () => {
+            server.pending = [thanks(1, { kind: 'item', itemId: 'oran_berry' }), thanks(2, { kind: 'poke', amount: 75 })];
+            server.collectFailures = 1;
+            await served(service.receivePending());
+            await served(service.receivePending());
+            expect(goods.recorded).toEqual([
+                { how: 'thanks', item: 'oran_berry', count: 1, from: 'Lampkeepers' },
+                { how: 'thanks', item: 'poke_money', count: 75, from: 'Lampkeepers' },
+            ]);
+        });
+
+        it('leaves an item past the day’s limit on the server, says so once, and still adds Poké', async () => {
+            goods.left = 1;
+            server.pending = [
+                thanks(1, { kind: 'item', itemId: 'oran_berry' }),
+                thanks(2, { kind: 'item', itemId: 'apple_red' }),
+                thanks(3, { kind: 'poke', amount: 75 }),
+            ];
+            const received = await served(service.receivePending());
+            expect(received.map(entry => entry.thanksId)).toEqual([1, 3]);
+            expect([...server.collected]).toEqual([1, 3]);
+            expect(save.qty('apple_red')).toBe(0);
+            expect(save.journal()['receive:2']).toBeUndefined();
+
+            await service.announceHeld();
+            await service.announceHeld();
+            expect(play.mock.calls).toEqual([[expect.objectContaining({
+                narration: [enInstant('story.rescue.thanks.held', { max: 50, count: 1 })],
+            })]]);
+
+            // A later day: the same gift arrives.
+            goods.left = 50;
+            server.pending = [thanks(2, { kind: 'item', itemId: 'apple_red' })];
+            await served(service.receivePending());
+            expect(save.qty('apple_red')).toBe(1);
+            await service.announceHeld();
+            expect(play).toHaveBeenCalledTimes(1);
+        });
+
+        it('never takes in an item a trade refuses, even from a sender whose game let it out', async () => {
+            server.pending = [thanks(1, { kind: 'item', itemId: 'watering_can' }), thanks(2, { kind: 'item', itemId: 'grass_silk' })];
+            expect(await served(service.receivePending())).toEqual([]);
+            expect(grants.calls).toEqual([]);
+            expect(goods.recorded).toEqual([]);
         });
 
         it('announces the gift in Spanish', async () => {

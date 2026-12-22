@@ -1180,6 +1180,13 @@ export const BALANCE = {
      */
     turnGateWakeBoundMs: 1_000,
     /**
+     * A co-op guest with this many of the host's world rounds still queued
+     * replays them without waiting for animations (doc 51 §3.2). Ordinary
+     * play queues one, two at most: the host cannot finish a round before
+     * its own animations have played.
+     */
+    coopReplayFarBehindRounds: 3,
+    /**
      * Unstuck's cooldown (co-op ticket 2026-10-06): the tab menu's "my
      * controls stopped answering" button. Long enough that it cannot be
      * pressed in a loop (each use is an event-log entry, and its last step
@@ -1382,6 +1389,37 @@ export const BALANCE = {
     pitExp: {
         scale: 1,
         catchUp: { levelsPerDoubling: 2, maxMultiplier: 64 },
+    },
+    /**
+     * The Pit's rest floors (doc 97 §1 and §2; `isPitRestFloor`): a numbered
+     * floor with one small safe room, no enemies, items, weather or wind.
+     *
+     * - `enabled`: OFF until the keeper stands in the room (doc 97 PM-2). Off,
+     *   every Pit floor is built exactly as before.
+     * - `minGapFloors` / `maxGapFloors`: the first rest floor is this many
+     *   floors down and each later one this many below the one before it, the
+     *   run's seed picking which (owner 2026-12-22: "every 20 to 25 floors, a
+     *   little unpredictable"). Two equal numbers make a fixed interval. A
+     *   trial floor is never picked.
+     * - `foesAfterRest`: how many times over the next fighting floor is
+     *   stocked with wild Pokémon (`pitFoeScale`): the ones the rest floor
+     *   would have held wait below it.
+     * - `relearnCost`: the keeper's price a move, the town's `relearnCost`
+     *   (`pit-config.spec.ts` holds the two equal).
+     * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     *
+     * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
+     * same teams and seeds with and without these floors: run it again before
+     * changing a number here or turning the switch on.
+     */
+    pitRest: {
+        enabled: false,
+        minGapFloors: 20,
+        maxGapFloors: 25,
+        foesAfterRest: 2,
+        relearnCost: 500,
+        roomWidth: 11,
+        roomHeight: 7,
     },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
@@ -1767,6 +1805,37 @@ export const BALANCE = {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
         dayGlow: 0.1,
+        /**
+         * The wall's light (`LanternWallScenery`), at full night. The
+         * halo is added over the night, map px across. `pool` is the wall's
+         * one wide light in the square's light map (the frame and the ground
+         * in front of it), `core` each lantern's small one, near white so its
+         * paper keeps its own colors.
+         */
+        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
+        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
+        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
+        swayPeriodMs: 4200,
+        /**
+         * When its candles are lit and how they burn (`LampSchedule`): one
+         * after another early in the evening, while the sky is still bright
+         * and before most of the street lamps, then a slow, slight breath.
+         */
+        candles: {
+            onDusk: { from: 0.18, to: 0.42 },
+            offHysteresis: 0.06,
+            fadeOutMs: 600,
+            ignite: [] as { ms: number; level: number }[],
+            igniteJitter: 0.3,
+            igniteRampMs: 500,
+            igniteDelayMs: 900,
+            igniteReachFrom: 0.8,
+            flickerAmount: 0.06,
+            flickerHz: { low: 0.35, high: 0.6 },
+            flickerReach: 0,
+            colour: 0xffd27f,
+        },
     },
 
     /**
@@ -10228,6 +10297,31 @@ export const BALANCE = {
     },
 
     /**
+     * Goods from other players (doc 100 §4.8, `received-goods.ts`): what a
+     * trade, a throw, a floor item a teammate dropped and a rescue's
+     * thank-you bring in, counted together.
+     */
+    partyGoods: {
+        /** The most items a day, all ways together. Copies count one each. */
+        itemsPerDay: 50,
+        /**
+         * Lines kept in the save's list of what came in; the oldest goes
+         * first. `received-goods.spec.ts` holds the fullest list to an
+         * eighth of the save contract's `townRecordsBytes`.
+         */
+        listMax: 150,
+        /** Longest player name a line keeps, UTF-16 units. */
+        nameMaxLength: 32,
+        /**
+         * The most one beaten foe can leave on a floor: the item it carried,
+         * a Pay Day pile, a Collector's box and a Treasure Box. A party
+         * believes no more of a floor's own drops than this for each foe
+         * beaten (`party-goods.ts`).
+         */
+        floorDropsPerFoe: 4,
+    },
+
+    /**
      * Save slots (`SaveSlotsService`). A switch backs the slot it is leaving
      * up before it reloads, and waits at most this long for that push: a slow
      * or silent server must not hold the switch, and the save it did not back
@@ -10456,13 +10550,27 @@ export const MINECRAFT_LINK = {
  */
 export const REGISTRY = {
     /**
-     * HTTP writes one drain may spend. Deliberately far below the hourly
+     * HTTP writes one drain may spend on mints and redemptions (releases have
+     * `drainReleaseBudget`). Deliberately far below the hourly
      * bucket: hub entries are minutes apart, so a long queue still empties
      * over a session, and a player who does nothing but re-enter the square
      * cannot exhaust the hour in a minute. Non-HTTP work (retiring a legacy
      * mint, skipping one whose context was never stored) costs nothing.
      */
     drainWriteBudget: 6,
+    /**
+     * Releases one pass may send, apart from `drainWriteBudget`: api-time
+     * takes 300 an hour (doc 93 §3.2), so five full passes fit in one. A
+     * batch may be a whole roster set free at once; what a pass leaves
+     * waits for the next one.
+     */
+    drainReleaseBudget: 60,
+    /**
+     * Releases in a row that may be answered with an error worth retrying (a
+     * 5xx, an unreadable answer) before the pass takes it for an outage. One
+     * row the register keeps failing on is passed over instead.
+     */
+    releaseMissLimit: 3,
     /**
      * Gap between writes inside one drain. The hourly bucket does not care
      * about spacing; the EDGE does — an instant burst of six is what a
@@ -10475,10 +10583,11 @@ export const REGISTRY = {
     writeMaxBackoffMs: 900_000,
     /**
      * How long before asking for an attestation again once one did not
-     * arrive. Hub entry asks on every visit, and with the register's public
-     * key still unpublished (`REGISTRY_PUBLIC_KEY_SPKI_B64` is empty) EVERY
-     * answer fails verification and nothing is cached — so without a
-     * cooldown the request fires on every single walk into the square.
+     * arrive. Hub entry asks on every visit, and whenever answers fail
+     * verification (a build with no register key, or a dev build against a
+     * local api-time's ephemeral key, fails every one) nothing is cached, so
+     * without a cooldown the request fires on every single walk into the
+     * square.
      */
     attestationRetryMs: 900_000,
     /**

@@ -47,20 +47,20 @@ on it._
 
 | Run | Rest floors down to floor 124 |
 |---|---|
-| 1 | 24, 48, 68, 90, 114 |
-| 2 | 24, 48, 69, 94, 118 |
-| 3 | 22, 43, 67, 88, 108 |
-| 4 | 22, 46, 67, 87, 107 |
-| 5 | 20, 44, 64, 88, 110 |
+| 1 | 25, 46, 68, 91, 111 |
+| 2 | 23, 46, 69, 94, 114 |
+| 3 | 25, 47, 67, 91, 113 |
+| 4 | 20, 42, 63, 86, 109 |
+| 5 | 22, 43, 65, 89, 113 |
 
 - **It depends on the run's seed and the floor number alone**, never on the
   client, the save or the dice the floor rolls. The seed is already in the
   quicksave and in what a teammate is sent to follow or rejoin, so every
   client, every resume and every late joiner gives the same answer.
 - **In code:** one pure function beside `isPitBossFloor` in `pit-config.ts`,
-  `isPitRestFloor(runSeed, floor)`, with the 20 and the 25 as constants
-  there. It draws from a stream of its own (`mixSeed`), so no other roll of
-  the run moves.
+  `isPitRestFloor(runSeed, floor)`, with the 20, the 25 and the on switch in
+  `BALANCE.pitRest`. It draws from a stream of its own (`mixSeed`), so no
+  other roll of the run moves.
 - **The player is told the range, never the floor.** The gate and the wiki
   say "every 20 to 25 floors". Nothing names the next one ahead of time.
 - **The trials stay as they are.** Floors 50, 100 and so on stay boss arenas.
@@ -72,9 +72,9 @@ on it._
   ask this one. Their floors, and the weekly's pinned contents, stay as they
   are.
 - **One side effect:** the Pit wears a new dungeon every 5 floors, so the
-  segment a rest floor lands in has four floors of wild Pokémon, not five,
-  and may miss one group of them. Wild Pokémon cannot be recruited in the
-  Pit, so none is lost to the player.
+  segment a rest floor lands in has four floors of wild Pokémon, not five.
+  Its groups of wild Pokémon are spread over those four (`pitSegmentSlot`),
+  so each still turns up on one of them.
 
 ## §2 What a rest floor is
 
@@ -256,6 +256,29 @@ an open move decision.
 
 ## §6 What else moves
 
+- **Depth.** The Pit is meant to be hard, and rest floors must not make it
+  easier (owner, 2026-12-22). `pnpm sim:pit` plays the same strong teams on
+  the same seeds with and without them. As first drawn, they did make it
+  easier: a rest floor is a floor of depth with no fight on it, and a free
+  heal. So the wild Pokémon it would have held wait on the next fighting
+  floor, which holds twice its usual number (`BALANCE.pitRest.foesAfterRest`,
+  `pitFoeScale`). Floors reached against the same runs without rest floors,
+  with the 95% interval, for a team that waits in the room until it is healed:
+
+| | Packed bag | Hoarder's bag | Floor 50's trial beaten (without, then with) |
+|---|---|---|---|
+| Rest floors, nothing else (144 runs each) | +3.3 ± 1.5 | +4.7 ± 2.6 | 46% to 59%, and 85% to 85% |
+| Twice the foes on the next floor, as built (120 runs each) | +0.4 ± 1.4 | -0.8 ± 2.9 | 47% to 47%, and 84% to 84% |
+| Three times the foes | -2.7 ± 1.6 | -5.9 ± 3.4 | 47% to 36%, and 84% to 83% |
+
+  Raising the foes' levels after each rest floor was tried too, and did
+  nothing: stronger foes pay more EXP. The sim does not model Belly or Poké.
+- **The keeper is not in those numbers.** For a player who picks good moves
+  at the gate and on level-ups, a relearned move adds nothing. For one who
+  never picks a move it is worth a lot, even with twice the foes: 4 to 10
+  floors when the leader buys one move at each rest floor, 6 to 15 when
+  everyone buys all the best ones (48 runs a bag). That brings them up to the
+  first player, not past, but PM-2 has to set a limit with it in view.
 - **EXP.** Of the first 50 floors, 47 are still fights, where 49 were. A run
   of `pit-exp.spec.ts`'s own model (four foes defeated a floor) with the rest
   floors skipped, over 400 seeds, gives:
@@ -266,10 +289,10 @@ an open move decision.
 | Team level today | 22 | 35 | 75 | 96 | 8 levels |
 | Team level with rest floors | 21 to 22 | 34 to 35 | 74 to 75 | 95 to 96 | 8 or 9 levels |
 
-  The catch-up pay closes most of the gap by itself. The spec promises at
-  most 8 levels behind, and about two seeds in three reach 9, so the build
-  **re-measures and re-tunes `BALANCE.pitExp`** to keep that promise for
-  every seed, and does not loosen the spec.
+  The catch-up pay closes most of the gap by itself, and the foes waiting on
+  the next floor pay the rest: a team is never more than a level from where it
+  is today, and stays within the 8 levels `pit-exp.spec.ts` promises on every
+  floor that has foes. `BALANCE.pitExp` did not have to change.
 - **Loot:** the same two floors in 50 hold no items or Poké.
 - **Runs already parked:** a Pit run saved before the change gets rest floors
   from the seed it already has. If the floor it was saved on is one of them,
@@ -329,11 +352,16 @@ disagree, this doc wins: a brief written before 2026-12-22 still says every
 
 ## Open items
 
-- #7238: PM-1, the rest floor (§8), with the EXP re-measure of §6.
+- #7238: PM-1, the rest floor (§8). Built, and **switched off**
+  (`BALANCE.pitRest.enabled`) until the keeper is in the room: the rule, the
+  room, no wind or weather, the log line, a reload on a rest floor, and the
+  depth and EXP measures of §6. Left, for whoever turns it on: the floor
+  banner's words, and the range on the gate's Pit panel and in the wiki.
 - #7238: PM-2, Electivire's counter and the party's wait (§8). Built: the
   counter's rules (`pit-tutor.ts`) and the engine step that teaches the live
-  copy (`TurnEngine.teachPartyMove`). Left: the keeper and the counter's
-  dialog, the quicksave after a purchase, and the party's wait (§5.1 to §5.3).
+  copy (`TurnEngine.teachPartyMove`), and the keeper's tile (`RestFloor.keeper`).
+  Left: a limit on what is sold at one rest floor, settled with `pnpm sim:pit`
+  (§6), the keeper and the counter's dialog, the quicksave after a purchase, and the party's wait (§5.1 to §5.3).
 - #7238: PM-3, the move picker at the gate (§8). Built: the rule and the
   storage (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a
   follower too, and the picker the Pit's panel opens

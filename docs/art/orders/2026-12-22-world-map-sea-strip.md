@@ -2,13 +2,12 @@
 
 _For the world map's motion (parent #7156), `docs/design/41-world-map.md`
 §4.1, §4.2 and §4.4. This is the order for the operator, who draws with
-PixelLab. The strip is wired already (`WORLD_MAP_STRIPS.sea` in
-`world-map.config.ts`) with `shipped: false`, so the game does not ask for
-the file and nothing waits on a 404._
+PixelLab. The strip is live (`WORLD_MAP_STRIPS.sea` in
+`world-map.config.ts`, `shipped: true`)._
 
 **Status (2026-12-22): drawn, and approved by the owner as drawn.** The strip
-passes its check. It is not on the CDN yet: the upload is a `cdn.upload` card
-the owner approves (step 3 of "After the check passes"). The approved
+passes its check, and it was uploaded and switched on the same day. The steps
+below are kept as the record of how. The approved
 animation is `docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`.
 How it was made is under "What was drawn" at the end.
 

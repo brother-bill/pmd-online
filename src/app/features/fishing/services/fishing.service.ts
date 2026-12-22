@@ -113,8 +113,9 @@ export interface FishingCatchView {
     /**
      * Pokémon only, and only once its roster write has landed: `open` while
      * the card offers Keep or Let it go, then what the player chose. Absent
-     * when nothing joined (the storage was full). A card left open is a
-     * catch KEPT: casting again or leaving never loses one.
+     * when nothing joined (the storage was full, a held shiny included). A
+     * card left open is a catch KEPT: casting again or leaving never loses
+     * one.
      */
     choice?: CatchChoice;
 }
@@ -592,12 +593,15 @@ export class FishingService {
         return pick && this._lastCatch() === pick.view ? pick : null;
     }
 
-    /** Lands a Pokémon catch; resolves to the roster entry it became, or null when storage was full. */
+    /**
+     * Lands a Pokémon catch. Resolves to the roster entry it became, or null
+     * when storage was full: refused, or a shiny held at the Guild Register.
+     */
     private async resolvePokemon(
         caught: Extract<FishingCatch, { kind: 'pokemon' }>,
     ): Promise<PmdRosterEntry | null> {
         const { entry, shiny, sizeCm } = caught;
-        const landed = await this.landing.land(caught);
+        const landed = await this.landing.landOrHoldShiny(caught);
         if (landed.kind === 'storage-full') {
             this.pushMessage(
                 this.t('story.fishing.msg.storageFull', { species: entry.species }),
@@ -612,6 +616,9 @@ export class FishingService {
             }),
         );
         if (shiny) this.pushMessage(this.t('story.fishing.msg.shiny'));
+        if (landed.kind === 'held') {
+            this.pushMessage(this.t('story.fishing.msg.shinyHeld', { species: entry.species }));
+        }
         if (landed.ticketsAwarded > 0) {
             this.pushMessage(this.t('story.fishing.msg.tickets', { n: String(landed.ticketsAwarded) }));
         }
@@ -634,7 +641,7 @@ export class FishingService {
         }
 
         await this.announceRodUnlocks();
-        return landed.entry;
+        return landed.kind === 'joined' ? landed.entry : null;
     }
 
     /**

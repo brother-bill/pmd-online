@@ -150,7 +150,7 @@ describe('the SOS offer escrow', () => {
         expect((await h.db.getRunState())!.rescueRewardItem).toBeNull();
     });
 
-    it("never offers a treasure hunt client's box, and still offers the player's own", async () => {
+    it("never offers a treasure hunt client's box, nor the player's own: no trade takes a box (doc 100 §4.8)", async () => {
         const h = await harness();
         const mission: Mission = {
             id: 'daily-hunt', kind: 'daily', type: 'find-item', variant: 'treasure-hunt', dungeonId: snapshot.dungeonId,
@@ -168,10 +168,10 @@ describe('the SOS offer escrow', () => {
             return { result, left: (await h.db.getRunState())!.inventory.length };
         };
         expect(await offerWith([box])).toEqual({ result: 'not-giftable', left: 1 });
-        expect(await offerWith([box, { ...box }])).toEqual({ result: 'offered', left: 1 });
+        expect(await offerWith([box, { ...box }])).toEqual({ result: 'not-giftable', left: 2 });
         // The job given up: what is left in the bag is the player's.
         await (await pmdMissions.findOne(mission.id).exec())!.remove();
-        expect(await offerWith([box])).toEqual({ result: 'offered', left: 0 });
+        expect(await offerWith([box])).toEqual({ result: 'not-giftable', left: 1 });
     });
 
     it('takes one copy however many times the same offer is sent at once', async () => {

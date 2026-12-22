@@ -1,4 +1,4 @@
-import type { QueuedRegistryWrite } from './registry-types';
+import type { QueuedRegistryWrite, QueuedRelease } from './registry-types';
 
 /**
  * The registry's offline queues (doc 28 §5), as pure list operations.
@@ -57,6 +57,35 @@ export function dequeueAll<W extends QueuedRegistryWrite<unknown>>(
 ): W[] {
     const done = new Set(idempotencyKeys);
     return queue.filter(q => !done.has(q.idempotencyKey));
+}
+
+/** Pokémon still to release, over every queued batch. */
+export function queuedReleaseCount(queue: readonly QueuedRelease[]): number {
+    return queue.reduce((total, batch) => total + batch.body.ids.length, 0);
+}
+
+/** The first queued id not in `skip`, oldest batch first, or null when none is left. */
+export function nextRelease(queue: readonly QueuedRelease[], skip: ReadonlySet<string>): string | null {
+    for (const batch of queue) {
+        const id = batch.body.ids.find(candidate => !skip.has(candidate));
+        if (id !== undefined) return id;
+    }
+    return null;
+}
+
+/**
+ * Take a settled id out of the queue. A batch keeps its key and its other
+ * ids, and leaves the queue with its last one. Out of EVERY batch: a release
+ * is final, so a second copy of the id has nothing left to ask.
+ */
+export function settleRelease(queue: readonly QueuedRelease[], id: string): QueuedRelease[] {
+    return queue
+        .map(batch =>
+            batch.body.ids.includes(id)
+                ? { ...batch, body: { ...batch.body, ids: batch.body.ids.filter(other => other !== id) } }
+                : batch,
+        )
+        .filter(batch => batch.body.ids.length > 0);
 }
 
 /**
