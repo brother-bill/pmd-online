@@ -1015,7 +1015,8 @@ v2 changes what it would carry.
 **M1 — v2 ships solo.** *Recommend:* **#3120 is solo only.** Nothing new
 goes on the wire, and the run is bucket 2 (your own save, doc 10 §2.1).
 
-**M2 — Spectating first, later.** *Recommend:* the first multiplayer step is
+**M2 — Spectating first, later.** *Designed 2026-12-22, not built: §18, which
+wins where the two differ.* *Recommend:* the first multiplayer step is
 **watching a party member's run**. The sim is deterministic, so a spectator
 needs only the inputs:
 
@@ -2863,10 +2864,330 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
    It needs no server for a local best. *Not built* (Open items).
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
-   built* (Open items).
+   "your own Pokémon in the draft". That is a later lane, not #3120.
+   *Designed 2026-12-22, not built* (§15).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    later (Open items).
+
+## §15 Your own Pokémon in the draft (roster mode)
+
+_Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text._
+
+**Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
+you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
+Pokémon acquired."*
+
+### §15.1 In one screen
+
+- The run stays the run: 100 Poké in, 6 bouts, one more Pokémon after each.
+- Wherever a run already asks you to pick a Pokémon (the starter, and the
+  pick after each bout), the picker also has **Bring your own**. It lists
+  your roster and says, for each one that cannot come, why.
+- **One of yours a run**, at the pick you choose. Early in the card only a
+  small one fits; from bout 4 any size does. So the choice is whether to
+  open with your Pikachu or hold the seat for your Dragonite.
+- It fights at the army's level with **the four moves you taught it**, in its
+  own coat. What it holds, its IQ and its vitamins stay home.
+- It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
+  a dungeon meanwhile.
+
+### §15.2 Questions for the owner
+
+- **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
+  the picks the army run already has. (b) v1's Grand Exhibition: a separate
+  fight with 3 to 6 of your own. **Recommend (a).** The run's loop is
+  building a team from what you meet (your 2026-10-29 rules), and (b) needs
+  its own opponents, prizes and tuning.
+- **RM-2. How many of your own a run?** (a) One, at any pick. (b) One, as
+  the starter only. (c) Up to three. (d) No limit. **Recommend (a).** With no
+  limit, a player's best six would be the best picks every run, and taking
+  a Pokémon you just beat would stop mattering.
+- **RM-3. Which sizes fit when?** (a) The sizes Marowak's recruits come in,
+  by base stat total: under 340 as the starter, under 470 before bouts 2 and
+  3, any size from bout 4. (b) Any size at any pick. **Recommend (a).** Level
+  sync evens out levels, not species: at Lv 12 a Garchomp still has a
+  Garchomp's stats, and bout 1 is one against one.
+- **RM-4. Legendaries and mythicals?** (a) Never. (b) From bout 4, like any
+  big one. (c) For the Final only. **Recommend (a).** Marowak never offers
+  one, and the Final's own legends stay the event.
+- **RM-5. What comes with it?** (a) Its four moves and its looks; the level
+  becomes the army's, up or down. (b) Also its held item, IQ and vitamins,
+  closer to the dojo's rule. (c) Only its species and looks, with Marowak's
+  moves. **Recommend (a).** The moves are the part of a build you can see
+  working, and in the arena the kit already does the held items' job.
+- **RM-6. Does it gain or risk anything?** (a) Nothing: a copy fights. (b) A
+  little XP for each bout won. **Recommend (a).** §5.3's rule 5 says only
+  the payout leaves a run, and XP would make the arena a leveling spot.
+- **RM-7. What if its species is already on the card?** (a) It cannot come
+  this run, and the list says "One like it is already on this card". (b) Your
+  own may face its double. **Recommend (a),** your 2026-10-29 rule that no
+  species is on both sides. The cost: the line gives away that the species
+  is coming.
+- **RM-8. Is it unlocked?** (a) Open to everyone who can enter the arena.
+  (b) At 20 different species on your roster, as v1 had it. **Recommend
+  (a).** One seat needs no team of 20, and the size rule already rewards a
+  bigger roster.
+- **RM-9. Same fee and prizes?** (a) Yes. (b) A smaller purse with your own
+  along. **Recommend (a).** The ceiling of 5,400 a run and the 30,000 a day
+  still hold, and the bots measure the rest before players get it (§15.5).
+
+### §15.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **Who can come** is one pure function, `ownRefusal`, that the list and the
+  receipt both ask. It gives the first reason that applies: `spent` (this run
+  has its one), `legend` (`isLegendarySpecies`), `size` (RM-3), `army` (the
+  army has that species), `card` (RM-7), `sprite` (no PMD sheet, so it would
+  fight as the Substitute) or `moves` (no damaging move the arena's AI would
+  ever choose, so it would stand there). Null means it can come.
+- **The receipt stores a copy**, not a pointer: the roster id, the moves, the
+  nickname, and what its looks are read from (`arrivedAs`, `look`,
+  `spotSeed`), on the member as `from: 'own'`. Setting it free, evolving it or
+  teaching it a move mid-run therefore cannot change a sealed bout, which a
+  reload has to replay exactly (§1.5 R11). `colosseum.run.v3` keeps its key:
+  the field is optional, so a run in progress still reads.
+- **Moves** are the same four in every bout, as taught. They need no bank
+  row, so a species the bank never fields can come too. A move the AI never
+  picks stays, because the player can order it when they take control.
+- **The sim, the bank and `simVersion` do not change.** An own member is an
+  ordinary `ColosseumFighterSpec` with other moves.
+- **The kit treats it like any member.** A TM piece can replace its weakest
+  move and Link Cable can evolve it, for that bout's copy only.
+- **After it joins,** its species is left out of the offers, as any member's
+  is. The seat uses up the pick it is taken at: the army still grows by one a
+  bout.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
+  launch ticket, so the parts before it can merge in any order.
+- **A save edited by hand** can claim any four real moves. That is doc 38's
+  trust limit, unchanged; the run's ceiling and the daily cap bound it.
+- **The Daily Card** (#6469) should not take own Pokémon: a card everyone
+  shares is only a comparison if everyone drafts from the same offers.
+
+### §15.4 The screen
+
+- **Bring your own** is a `libGameBtn` under the offers in the army picker
+  (`data-testid="army-picker-own"`, so the offers' own test ids still count
+  the offers). It is there while the run has its seat left, and it says how
+  many of yours can come at this pick.
+- It opens a dialog in `ui/dialog/own-pokemon-dialog/`: one `lib-game-menu`
+  over `rosterPickerOrder` (party first, then by name, with typeahead), the
+  way the town's item use lists a roster. A row shows the name
+  (`pokemonName`), the species when it has a nickname, and its own level. One
+  that cannot come is disabled and carries its reason in words.
+- Choosing one closes the dialog and puts it in the offers as a fourth card,
+  already picked: its own portrait (`portraitOf`), its moves with their
+  previews, and the level it will fight at. **Confirm** is still the one
+  button that spends the pick, so changing your mind costs nothing.
+- Keyboard, pad and touch are the picker's and the menu's own. The dialog
+  opens over the HUD's input claim, as How to play does.
+
+### §15.5 What to measure first
+
+The curve was tuned for Marowak's offers and level-up moves. Two bots join
+the harness (§13.2), each otherwise `steady`:
+
+| Bot | Its own Pokémon |
+|---|---|
+| `owner` | a seeded, ordinary roster of 12, with default moves at Lv 30; brings the strongest that fits, as the starter |
+| `ownerMax` | the best case: the strongest species of the size, with four of the strongest moves it can learn, as the starter or held for bout 4, whichever its sims prefer |
+
+Before launch, every existing target still holds for the bots that bring
+nobody, and cashing out after bout 2 to start again earns less a minute than
+playing on, for `owner` and `ownerMax` as for `steady` (§5.1 E1). The opener,
+the Final and the net are reported, not capped: strong armies and profit are
+fine (your 2026-10-27 brief). If the farm check misses, the size limits
+(`ownSizeBelow`) are the knob.
+
+### §15.6 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
+| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 4. Measure | the two bots, and the size limits if they need it | 1 |
+| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+---
+
+## §18 Watching a party member's run
+
+_Planned 2026-12-22 for #6472 by fleet job 11249, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §18.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text. §16 is the Daily Card's (#6469) and
+§17 is Renown's (#6471), each written on a branch of its own. This section
+replaces §8's M2 where the two differ._
+
+### §18.1 In one screen
+
+- A party member is in the Colosseum. You walk in too, press **Watch party**
+  and pick them.
+- Your arena becomes theirs: the same fighters, the same hits, the same
+  result, drawn on your own screen in 2D or 3D. You are never ahead of them.
+- Between bouts you see their team, kit, hearts and purse, and what they are
+  choosing.
+- They see your name: "Watching: Nina". Nobody has to approve anything.
+- Party chat works in the arena, for the player and for whoever watches.
+- Watching costs nothing and pays nothing. Your own run waits where you left
+  it.
+
+### §18.2 Questions for the owner
+
+- **WP-1. Where do you watch from?** (a) Inside the arena, through a Watch
+  party button. You need the same door open as to play. (b) Also from the
+  party menu, beside Trade, which takes you there from anywhere in town.
+  **Recommend (a).** The arena is a short walk from the square, and the party
+  list will say who is in it. The shortcut can be added if people miss it.
+- **WP-2. Does the player have to agree?** (a) No. Anyone in the party may
+  watch, and the player sees their names. (b) No, but a setting turns it off.
+  (c) They are asked each time. **Recommend (a).** A party is people you let
+  in, and a question in the middle of a bout is worse than being watched.
+- **WP-3. What do you see between bouts?** (a) Their team, kit, hearts and
+  purse, the next opponent, and a line such as "Leo is choosing a Pokémon".
+  (b) Also the three offers they are choosing from. (c) Only the bouts.
+  **Recommend (a).** It is enough to follow the run. The offers can be added
+  if people ask to help choose.
+- **WP-4. Whose speed and pauses?** (a) Theirs. You watch live, and a pause
+  or a choice of theirs is a wait for you, with a line saying so. (b) Your
+  own, so you may fall behind them. **Recommend (a).** Watching together is
+  the point, and talking about a hit only works if both have seen it.
+- **WP-5. How do you talk?** (a) The party chat opens in the arena; today it
+  is hidden there, even in a party. (b) Also a Cheer button that makes the
+  stands cheer on every screen. **Recommend (a).** Chat is the missing part.
+- **WP-6. Do watchers show up in the arena?** (a) By name, in the top bar.
+  (b) Also their lead Pokémon in a front seat, on every screen.
+  **Recommend (a).** The seat is a nice extra, but the stands would need
+  re-seating whenever somebody comes or goes.
+- **WP-7. Is there anything to win or bet by watching?** (a) Nothing: no
+  Poké, no bet, no Renown. (b) v1's small bet on the bout. **Recommend (a),**
+  your rule of 2026-10-28 and 2026-10-29: one bet, by the player, on the
+  Final only.
+
+### §18.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **The inputs travel, not the fight.** A bout is a pure function of its
+  matchup, seed, kits, formation, orders and uses (`openBout`). The player's
+  client sends those, and the watcher's client runs the same sim.
+- **The matchup is sent whole**, not the run seed and the picks as M2 had it.
+  It is about a kilobyte for 6v6. The watcher then needs no bank file, own
+  Pokémon (§15) need nothing extra to be simulated, and nobody receives the
+  seed of a run whose later opponents are still hidden.
+- **Same combat code only.** The request carries `colosseumSimVersion()`. If
+  the two differ, the answer is a refusal and the watcher reads "You and Leo
+  have different versions of the game. Reload to watch."
+- **One turn at a time.** The player's client says "turn n may play" just
+  before it plays it, with the order and the seed or orb saved for that turn.
+  The watcher's turn source waits for that word, which is how pauses and
+  choices reach them. The presenter already waits on its source.
+- **A check every turn.** That word also carries the sim's own hash of the
+  turn before (`{ k: 'turn', hash }`). If the watcher's differs, their bout
+  stops with a line saying so, and they rejoin at the next bout. There is no
+  snapshot of the fight on the wire, unlike M2.
+- **Joining late, or falling behind.** The watcher's sim steps to the
+  player's turn without showing it, and the fighters still standing walk out
+  from there. The same happens to a watcher more than 3 turns behind
+  (`watchCatchUpTurns`).
+- **Nothing is written.** Watching never reads or writes the watcher's
+  receipt, purse or day counter, and a watcher sends the player nothing but
+  "watch" and "stop". A player's run saves exactly as it does today.
+- **The player leaves, reloads or loses the link:** the watcher goes back to
+  their own panel with a line saying why. A reload gives the player a new
+  peer id, so watching them again is one press.
+- **Everything received is untrusted.** `parseColosseumRun`
+  (`multiplayer/lib/parse.ts`) checks shape and size. The Colosseum then
+  rebuilds each kit piece from its template, as a saved run's are, and
+  refuses a species, move, level, side or pit the arena could not field.
+- **Party only.** The action is not in `WORLD_ACTIONS`, so nobody in Zosma
+  can watch a stranger, and the relay needs no change.
+- **The switch** is `BALANCE.colosseum.watchOpen`, `false` until the launch
+  ticket. While it is off no request is sent or answered, and nothing shows.
+
+**Messages.** One party action, `colRun`, always to one peer:
+
+| `k` | From | Carries |
+|---|---|---|
+| `watch`, `stop` | watcher | the sim version; nothing |
+| `no` | player | why: `version`, or `closed` (the switch is off there) |
+| `run` | player | the step, bout, hearts, purse, army, kit, next opponent, the last result, speed, and what they are waiting on (`order`, `item`, `paused`) |
+| `bout` | player | the matchup, seed, kits, formation, the orders and uses so far, and the last turn allowed |
+| `turn` | player | the turn now allowed, its order and use, and the hash of the turn before |
+| `bye` | player | nothing: they left the arena |
+
+The channel is reliable and ordered. A watcher who still sees a gap asks to
+watch again and gets a fresh `run` and `bout`.
+
+### §18.4 The screen
+
+- **Being in the arena shows on the party list.** Today a player who walks in
+  keeps the last place they stood, so the party reads "Guild Grounds" and a
+  still ghost waits at the gate. The arena takes the guild hall's shape: a
+  `zone` presence with `placeKey: 'colosseum'`, named "Colosseum". In Zosma
+  the ghost leaves the Guild Grounds, as it does for the hall.
+- **Watch party** is a `libGameBtn` in the top bar between bouts, shown while
+  a party member is in the arena. It opens `ui/dialog/watch-party-dialog/`,
+  one `lib-game-menu` with a row for each of them.
+- **While watching**, the top bar has "Watching Leo", their hearts and purse,
+  the log, the 2D and 3D switch, and **Stop watching**. The buttons that act
+  on a run (control, items, kit, pause, speed, Leave) are not there. Escape
+  and the pad's B stop watching when no panel is open.
+- **The right column**, between bouts, is a read-only panel: the team, the
+  kit by name, the next opponent, and the line for what they are choosing. A
+  member with no run going says "Leo has not started a run yet", and the
+  panel follows them when they do.
+- **The player** sees "Watching: Nina, Ana" in their top bar. The live region
+  says once when somebody starts or stops.
+- **Chat** is the party's own widget, only while in a party. RB and LB stay
+  the arena's (control and items), so chat opens with T, Y, `/` or the pad's
+  SELECT, and Enter keeps pressing the focused button. The emote wheel stays
+  out: nobody has a body in the arena to emote with.
+
+### §18.5 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Wire | the `colRun` action, its validator, the place name and the knobs, switched off | the answers to §18.2 |
+| 2. Core | both ends as services: what the player sends, what the watcher holds | 1 |
+| 3. Arena | the scene plays a watched run, and says when each of its own turns may play | 2 |
+| 4. Screen | Watch party, the watcher's panel, the names, and every string | 2 |
+| 5. Chat | the party chat in the arena | the answer to WP-5 |
+| 6. Launch | the switch, the two-player browser test and the manual | 3, 4, 5 |
+
+Tickets 3 and 4 share no file, so they can run side by side. Ticket 5 shares
+none with 1 to 4 and can start first: a player in a party has no chat in the
+arena today, whether anybody watches or not.
+
+### §18.6 Files shared with §15, §16 and §17
+
+A shared file means the two tickets take turns; none needs the other's code
+except where the table says so. The tickets of §16 and §17 were read from
+their plans, not from the board, so check their `touches` there.
+
+| File | This plan | Also edited by |
+|---|---|---|
+| `shared/config/balance.config.ts` | 1, 6 | #7561, #7564, #7565, §17's core and launch |
+| `services/colosseum-run.service.ts` and its spec | 2 | #7561, #7542, §17's core |
+| `lib/colosseum-army-receipt.ts` | 2 | #7561, #7542 |
+| `scenes/colosseum.scene.ts` | 3 | #7562, #7563, §17's arena |
+| `scenes/colosseum-presenter.ts` | 3 | #7563 |
+| `ui/colosseum-hud.component.ts` and its run spec | 4 | #7562, #7543, §17's screen |
+| `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json` | 1, 4 | every screen ticket |
+| `features/wiki/wiki.content.ts` and its spec | 6 | #7544, #7565, §17's launch |
+
+**An own Pokémon's looks (#7563)** are the one real meeting point. The
+validator keeps only the fields it knows, so whichever of #7563 and ticket 1
+lands second adds the look fields to `parseColosseumRun`. Until then a
+watched own Pokémon would wear its species' plain coat.
+
+---
 
 ## Open items
 
@@ -2881,13 +3202,13 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
   v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
   steps, #6470 to #6473.
-- #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
-  v1 §5).
+- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+  designed 2026-12-22; its tickets wait on the owner's answers (§15.2).
 - #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5).
-- #6472 frozen **Watching a party member's run** (§8 M2), the first
-  multiplayer step: one party action, `colRun`, with its `parse*`
-  validator. Nothing of it is in the code.
+- #6472 **Watching a party member's run** (§18), the first multiplayer step.
+  Unfrozen and designed 2026-12-22; its tickets wait on the owner's answers
+  (§18.2).
 - #6473 frozen **A co-op army** (§8 M3), after spectating.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
