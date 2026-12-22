@@ -217,7 +217,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     speedUpWhenHit: { support: 'adapt', path: 'a timed travel level, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     damageDealtScale: { support: 'adapt', path: 'a damage multiplier: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`' },
     statMovesShareParty: { support: 'new', path: 'a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove`' },
-    typeShiftResist: { support: 'new', path: 'Conversion 2\'s table after each hit: `exclusive-type-shift.ts` writes the body\'s one type (`EntityStats.typeShift`), and `shiftedTypesOf` (`strike-inputs.ts`) tells `pmd-damage.ts`, which builds a body from its species' },
+    typeShiftResist: { support: 'new', path: 'Conversion 2\'s table after each hit: `exclusive-type-shift.ts` writes the body\'s one type (`EntityStats.typeShift`), and `retypedContext` (`live-types.ts`) tells `pmd-damage.ts`, which builds a body from its species' },
     moveReflect: { support: 'adapt', path: 'EoS\'s Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user' },
     absorbTeamPoison: { support: 'new', path: 'the team\'s poison off and the holder\'s HP back at the end of a turn: `TurnEngine.absorbTeamPoison`' },
 };

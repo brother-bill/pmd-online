@@ -8298,7 +8298,13 @@
                 "charged": "つぎの でんきタイプの わざの ダメージが x{{scalar}}に なる。",
                 "throatChop": "おとの わざが つかえない。",
                 "wideOpen": "つぎの じぶんの ターンまで うけた わざが かならず あたり、ダメージが x{{scalar}}に なる。",
-                "grounded": "じめんに おとされている。じめんタイプの わざが あたる。"
+                "grounded": "じめんに おとされている。じめんタイプの わざが あたる。",
+                "soaked": "みずタイプ だけに なっている。",
+                "magicPowdered": "エスパータイプ だけに なっている。",
+                "forestCursed": "くさタイプが くわわっている。",
+                "trickOrTreated": "ゴーストタイプが くわわっている。",
+                "discharged": "この フロアの あいだ でんきタイプでは ない。でんこうそうげきは しっぱいする。",
+                "roosting": "つぎの じぶんの ターンまで ひこうタイプでは ない。"
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
@@ -19961,6 +19967,30 @@
                 "grounded": {
                     "applied": "{{name}}は じめんに おとされた！",
                     "expired": "{{name}}は また ちゅうに うけるように なった。"
+                },
+                "soaked": {
+                    "applied": "{{name}}は みずタイプ だけに なった！",
+                    "expired": "{{name}}は かわいて、もとの タイプに もどった。"
+                },
+                "magicPowdered": {
+                    "applied": "{{name}}は エスパータイプ だけに なった！",
+                    "expired": "{{name}}の まほうのこなが おちて、もとの タイプに もどった。"
+                },
+                "forestCursed": {
+                    "applied": "{{name}}に くさタイプが くわわった！",
+                    "expired": "{{name}}の くさタイプが きえた。"
+                },
+                "trickOrTreated": {
+                    "applied": "{{name}}に ゴーストタイプが くわわった！",
+                    "expired": "{{name}}の ゴーストタイプが きえた。"
+                },
+                "discharged": {
+                    "applied": "{{name}}は でんきを つかいきって、でんきタイプでは なくなった！",
+                    "expired": "{{name}}は でんきタイプに もどった。"
+                },
+                "roosting": {
+                    "applied": "{{name}}は つばさを やすめて、ひこうタイプでは なくなった！",
+                    "expired": "{{name}}は また つばさを ひろげた。"
                 }
             },
             "move": {
@@ -20697,7 +20727,13 @@
                 "charged": "じゅうでん",
                 "throatChop": "じごくづき",
                 "wideOpen": "むぼうび",
-                "grounded": "うちおとし"
+                "grounded": "うちおとし",
+                "soaked": "みずびたし",
+                "magicPowdered": "まほうのこな",
+                "forestCursed": "もりののろい",
+                "trickOrTreated": "ハロウィン",
+                "discharged": "ほうでん",
+                "roosting": "はねやすめ"
             }
         },
         "name": {

@@ -11,6 +11,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne, traversalOf } from './terrain-traversal';
+import { liveTypes } from './live-types';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
 import { isEnemy, isWalkingPartyAlly } from './entity-queries';
@@ -521,7 +522,7 @@ export class TileInteractionHandler {
         // are news the first time and log spam every time after.
         const known = trap.revealed;
 
-        if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
+        if (def?.ground && isAirborne(liveTypes(entity), [entity.stats?.ability])) {
             if (!known) {
                 this.revealUntriggered(pos);
                 context.addMessage('dungeon.log.trap.floated-over', {

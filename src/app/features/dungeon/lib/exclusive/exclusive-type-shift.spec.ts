@@ -11,6 +11,7 @@ import { TYPE_LABEL_KEYS } from '../../../../shared/config/type-labels.config';
 import type { EosType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { calculatePMDDamage, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
+import type { StatusType } from '../../../../shared/types/status';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { parseCombatSheet, parsePresence } from '../../../multiplayer/lib/parse';
 import { combatSheetOf } from '../turn-system/combat-sheet';
@@ -19,12 +20,17 @@ import { createEntityStats, reformStats } from '../turn-system/entity-stats-fact
 import type { DungeonEntity, EntityStats, TurnEngineContext } from '../turn-system/entity-types';
 import { statsAfterRebuild, type PartyCarry } from '../turn-system/leader-switch';
 import { applyCombatSheet, applyPeerPresenceToMirror, recordMirrorExclusiveGrant, RemotePeerEntity } from '../turn-system/remote-peer-entity';
+import { liveTypes, retypedContext } from '../turn-system/live-types';
 import { replicatedHitsFromResults } from '../turn-system/replicated-hits';
+import { StatusEngine } from '../turn-system/status-engine';
 import { answerWithTypeShift, CONVERSION_2_TYPES, LOG_TYPE_KEYS, resistingType, shiftBodyType } from './exclusive-type-shift';
 
 // Specs are bundled for the browser but execute in Node (`log-i18n.spec.ts`).
 const ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 const GRANT = { mechanics: ['ai_brooch'] };
+/** The real engine's quiet cure, as the resolver hands it over. */
+const engine = new StatusEngine(() => 0.5);
+const lift = (body: DungeonEntity, state: StatusType): void => void engine.cure(body, state);
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 function holder(species = 'Porygon', grant: EntityStats['exclusiveGrant'] = GRANT): DungeonEntity {
@@ -79,7 +85,7 @@ describe('a shifted body', () => {
 
     it('needs the item', () => {
         const bare = holder('Porygon', {});
-        expect(answerWithTypeShift(bare, 'Fire')).toBeUndefined();
+        expect(answerWithTypeShift(bare, 'Fire', lift)).toBeUndefined();
         expect(bare.stats.types).toEqual(['Normal']);
     });
 
@@ -88,13 +94,13 @@ describe('a shifted body', () => {
             calculatePMDDamage('Rattata', 'Gengar', 'Psychic', { attackerLevel: 40, defenderLevel: 40, ...over });
         // Ghost and Poison takes Psychic super effectively; a Dark body resists it, with no second slot left.
         expect(roll({}).typeEffectiveness).toBe(1.4);
-        expect(roll({ defenderShiftedType: 'Dark' }).typeEffectiveness).toBe(0.5);
-        expect(roll({ defenderShiftedType: 'Steel' }).typeEffectiveness).toBe(0.7);
-        expect(roll({ defenderShiftedType: 'Dark' }).damage[1]).toBeLessThan(roll({}).damage[1] / 2);
+        expect(roll({ defenderRetyped: ['Dark'] }).typeEffectiveness).toBe(0.5);
+        expect(roll({ defenderRetyped: ['Steel'] }).typeEffectiveness).toBe(0.7);
+        expect(roll({ defenderRetyped: ['Dark'] }).damage[1]).toBeLessThan(roll({}).damage[1] / 2);
         // A species that has the bonus loses it, and one that lacks it gains it.
         const swing = (attacker: string, shifted?: 'Psychic' | 'Water') =>
             calculatePMDDamage(attacker, 'Snorlax', 'Psychic', {
-                attackerLevel: 40, defenderLevel: 40, ...(shifted ? { attackerShiftedType: shifted } : {}),
+                attackerLevel: 40, defenderLevel: 40, ...(shifted ? { attackerRetyped: [shifted] } : {}),
             });
         expect(swing('Slowbro').isSTAB).toBe(true);
         expect(swing('Slowbro', 'Water').isSTAB).toBe(false);
@@ -105,7 +111,7 @@ describe('a shifted body', () => {
     it('still reads as neutral to the typeless regular attack', () => {
         const typeless = (over: Parameters<typeof calculatePMDDamage>[3]) =>
             calculatePMDDamage('Rattata', 'Gengar', 'Tackle', { attackerLevel: 40, defenderLevel: 40, typeless: true, ...over }).damage;
-        expect(typeless({ defenderShiftedType: 'Rock' })).toEqual(typeless({}));
+        expect(typeless({ defenderRetyped: ['Rock'] })).toEqual(typeless({}));
     });
 
     it('is its own again on the next floor and in another forme, and keeps the type through a leader switch', () => {
@@ -122,6 +128,63 @@ describe('a shifted body', () => {
     });
 });
 
+describe('beside a type a move laid (doc 98): the latest change wins', () => {
+    const lay = (body: DungeonEntity, state: StatusType) => engine.apply(body, state, () => undefined);
+
+    it('a Soak after the hit is Water until it ends, and then the item\'s type is back', () => {
+        const body = holder();
+        answerWithTypeShift(body, 'Water', lift);
+        expect(liveTypes(body)).toEqual(['Grass']);
+        expect(lay(body, 'soaked')).toBe(true);
+        expect(liveTypes(body)).toEqual(['Water']);
+        expect(retypedContext(body, holder('Rattata', {}))).toEqual({ attackerRetyped: ['Water'] });
+        engine.cure(body, 'soaked');
+        expect(liveTypes(body)).toEqual(['Grass']);
+        expect(retypedContext(holder('Rattata', {}), body)).toEqual({ defenderRetyped: ['Grass'] });
+        expect(lay(body, 'trickOrTreated')).toBe(true);
+        expect(liveTypes(body)).toEqual(['Grass', 'Ghost']);
+    });
+
+    it('a hit after the Soak gives the item\'s type and takes the Soak off', () => {
+        const body = holder();
+        lay(body, 'soaked');
+        expect(answerWithTypeShift(body, 'Water', lift)).toBe('Grass');
+        expect(body.statuses).toEqual([]);
+        expect(liveTypes(body)).toEqual(['Grass']);
+        // Its own types wait under both, whichever came first.
+        shiftBodyType(body.stats, undefined);
+        expect(liveTypes(body)).toEqual(['Normal']);
+    });
+
+    it('takes the Soak off even when the item had already given that type', () => {
+        const body = holder();
+        answerWithTypeShift(body, 'Water', lift);
+        lay(body, 'soaked');
+        expect(answerWithTypeShift(body, 'Water', lift)).toBe('Grass');
+        expect(liveTypes(body)).toEqual(['Grass']);
+        expect(body.stats.typeShift).toEqual({ to: 'Grass', own: ['Normal'] });
+    });
+
+    it('takes every type state off, and no other status', () => {
+        const body = holder();
+        body.statuses = (['soaked', 'forestCursed', 'discharged', 'roosting', 'burn'] as const).map(type => ({ type, turnsLeft: 5 }));
+        expect(answerWithTypeShift(body, 'Steel', lift)).toBe('Electric');
+        expect(body.statuses.map(state => state.type)).toEqual(['burn']);
+        expect(liveTypes(body)).toEqual(['Electric']);
+    });
+
+    it('changes nothing on a body that is purely that type already, by the Soak too', () => {
+        const body = holder();
+        lay(body, 'soaked');
+        expect(answerWithTypeShift(body, 'Fire', lift)).toBeUndefined();
+        expect(body.statuses).toHaveLength(1);
+        expect(body.stats.typeShift).toBeUndefined();
+        const shifted = holder();
+        answerWithTypeShift(shifted, 'Fire', lift);
+        expect(lay(shifted, 'soaked')).toBe(false);
+    });
+});
+
 describe('in a party', () => {
     const mirrorOf = () => {
         const mirror = new RemotePeerEntity('p2', 'Porygon', 20, { x: 1, y: 1 });
@@ -131,12 +194,16 @@ describe('in a party', () => {
         return mirror;
     };
     const context = (said: string[]): TurnEngineContext =>
-        ({ addMessage: (key: string) => void said.push(key) }) as unknown as TurnEngineContext;
+        ({
+            addMessage: (key: string) => void said.push(key),
+            cureStatusOnEntity: (target: DungeonEntity, status: StatusType, quiet?: boolean) =>
+                engine.cure(target, status, quiet ? undefined : key => void said.push(typeof key === 'string' ? key : key.key)),
+        }) as unknown as TurnEngineContext;
 
     it('the host\'s hit names the new type, and the owner\'s body takes it and says so', () => {
         const mirror = mirrorOf();
         mirror.stats.hp = 20;
-        expect(answerWithTypeShift(mirror, 'Fire')).toBe('Water');
+        expect(answerWithTypeShift(mirror, 'Fire', lift)).toBe('Water');
         const [hit] = replicatedHitsFromResults(
             [{ hit: true, damage: 3, messages: [], targetDefeated: false, targetId: mirror.id, typeShift: 'Water' }],
             { entityById: () => mirror },
@@ -159,6 +226,27 @@ describe('in a party', () => {
         const bare = holder('Porygon', {});
         CombatResolver.applyReplicatedHit(foe, bare, 'Ember', hit!, true, context([]));
         expect(bare.stats.types).toEqual(['Normal']);
+    });
+
+    it('takes the Soak off on every copy, with the item\'s line alone on the owner\'s screen', () => {
+        const foe = { ...holder('Rattata', {}), id: 'enemy-1', isPlayer: false } as DungeonEntity;
+        const own = holder();
+        const copy = mirrorOf();
+        for (const [body, real] of [[own, true], [copy, false]] as const) {
+            body.statuses = [{ type: 'soaked', turnsLeft: 5 }];
+            const said: string[] = [];
+            CombatResolver.applyReplicatedHit(foe, body, 'Absorb', { damage: 1, typeShift: 'Grass' }, real, context(said));
+            expect(liveTypes(body)).toEqual(['Grass']);
+            expect(body.statuses).toEqual([]);
+            expect(said).not.toContain('dungeon.log.status.soaked.expired');
+            expect(said.includes('dungeon.log.item.exclusive-type-shift')).toBe(real);
+        }
+        // The owner's next sheet says the same whole: the item's type, with a new Soak over it.
+        own.statuses = [{ type: 'soaked', turnsLeft: 5 }];
+        applyCombatSheet(copy, parseCombatSheet(wire(combatSheetOf(own))) as CombatSheet);
+        expect(liveTypes(copy)).toEqual(['Water']);
+        copy.statuses = [];
+        expect(liveTypes(copy)).toEqual(['Grass']);
     });
 
     it('rides the combat sheet whole, one of the 18 types or nothing', () => {
@@ -195,7 +283,7 @@ describe('in a party', () => {
 
     it('ends on the host\'s copy too when the item leaves the party', () => {
         const mirror = mirrorOf();
-        answerWithTypeShift(mirror, 'Fire');
+        answerWithTypeShift(mirror, 'Fire', lift);
         recordMirrorExclusiveGrant(mirror, {});
         expect(mirror.stats.types).toEqual(['Normal']);
     });

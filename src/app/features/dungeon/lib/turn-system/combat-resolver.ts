@@ -10,7 +10,7 @@ import {
     type ExclusiveCounter,
 } from '../exclusive/exclusive-mechanics';
 import { answerStruckHolder } from '../exclusive/exclusive-on-hit';
-import { answerWithTypeShift, takeTypeShift } from '../exclusive/exclusive-type-shift';
+import { answerWithTypeShift, takeTypeShift, type LiftTypeState } from '../exclusive/exclusive-type-shift';
 import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
@@ -94,7 +94,7 @@ import {
     mistBlocksStatDrop,
     screenScalarFor,
     setDamageOf,
-    STATUS_META,
+    isAffliction,
     statusNameLine,
     statusUnaffectedMessage,
     wideOpenScalarFor,
@@ -230,6 +230,7 @@ import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
 import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
+import { hasLiveType, lacksTypeCost, liveTypes, typeStateChangesNothing } from './live-types';
 
 
 /**
@@ -258,6 +259,11 @@ export function resultImpactDelayMs(result: {
     targetPosition?: { x: number; y: number };
 }): number {
     return impactDelayMs(result.animationType, result.attackerPosition, result.targetPosition);
+}
+
+/** A type state coming off for a newer type (AI Brooch's, doc 98 §5): through the engine's door, and without its own line. */
+function liftTypeState(context: TurnEngineContext): LiftTypeState {
+    return (holder, state) => void context.cureStatusOnEntity?.(holder, state, true);
 }
 
 /**
@@ -888,6 +894,13 @@ export class CombatResolver {
             ];
         }
 
+        // A move paid for with the user's type (Double Shock's Electric) fails
+        // outright on a user without it, before it aims (doc 98).
+        if (lacksTypeCost(attacker, moveName)) {
+            context.addMessage(usedMove(attacker, moveName));
+            return [this.failedOnUser(attacker, moveData, context)];
+        }
+
         // Dungeon moves 1/2's by-name self moves whose effect is not a state
         // or a stage on one body (move-support.ts): Healing Wish heals the
         // team and NOT its user, which the room-party range includes; Shed
@@ -1074,6 +1087,7 @@ export class CombatResolver {
             const landed = results.some(r => r.hit && r.damage > 0);
             this.applyUseSelfBoosts(attacker, moveName, landed, context);
             this.applyUseSelfStatus(attacker, moveName, landed, context);
+            this.payTypeCost(attacker, moveName, landed, context);
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -1291,7 +1305,7 @@ export class CombatResolver {
         // The type our bag's item took from the hit (doc 88 §8 EX-6g): on
         // every copy of the body, and the line on its owner's screen.
         if (hit.typeShift && target.stats.hp > 0) {
-            takeTypeShift(target, hit.typeShift, real ? context.addMessage.bind(context) : undefined);
+            takeTypeShift(target, hit.typeShift, liftTypeState(context), real ? context.addMessage.bind(context) : undefined);
         }
         return {
             ...base,
@@ -1447,7 +1461,7 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
         };
 
-        if (!attacker.stats.types.includes('Ghost')) {
+        if (!hasLiveType(attacker, 'Ghost')) {
             const messages: LogLine[] = [];
             const boostDeltas = this.applyStageSteps(
                 context,
@@ -1772,7 +1786,7 @@ export class CombatResolver {
             explosionDamage(explosion, {
                 hp: attacker.stats.hp,
                 onTeam: onPlayerTeam(attacker),
-                types: attacker.stats.types,
+                types: liveTypes(attacker),
                 guard: exclusiveExplosionGuard(attacker.stats)?.guard,
             }),
         );
@@ -3392,7 +3406,7 @@ export class CombatResolver {
         const critRate = critAssured(attacker) || (abilityCritsPoisoned(attacker) && isPoisoned(target))
             ? 1
             : (typeless ? BALANCE.critRate : moveBaseCritRate(moveName)) +
-              iqCritBonus(attacker, effectType, target.stats.types) +
+              iqCritBonus(attacker, effectType, liveTypes(target)) +
               abilityCritBonus(attacker) +
               (heldBonuses(attacker)?.critBonus ?? 0);
         // Under Set Damage the crit is still drawn, so the stream keeps its
@@ -4118,7 +4132,7 @@ export class CombatResolver {
             // AI Brooch (doc 88 §8 EX-6g), last of all, as in EoS: neither
             // distance nor a status on the holder stops it. No draw.
             if (attacker.id !== target.id && hpLost > 0 && target.stats.hp > 0) {
-                typeShift = answerWithTypeShift(target, typeless ? undefined : effectType, onHitHooks.addMessage);
+                typeShift = answerWithTypeShift(target, typeless ? undefined : effectType, liftTypeState(context), onHitHooks.addMessage);
             }
         } else {
             // A knockout still pays out what the hit does for its USER: Power-
@@ -4405,6 +4419,18 @@ export class CombatResolver {
                 target.stats.hp += healAmount;
                 healed = healAmount;
                 messages.push(recovered(target, healAmount));
+                // Roost (doc 98): a Flying user that healed is no Flying type
+                // until its next turn. One that is not Flying has nothing to
+                // fold, and says nothing about it.
+                const folded = mechanics.selfStatus;
+                if (
+                    folded &&
+                    target === attacker &&
+                    !typeStateChangesNothing(attacker, folded) &&
+                    context.applyStatusToEntity?.(attacker, folded)
+                ) {
+                    statusApplied.push(folded);
+                }
             } else {
                 messages.push(logLine('dungeon.log.combat.hp-full', { name: who(target) }));
             }
@@ -4467,7 +4493,7 @@ export class CombatResolver {
             const gate = TYPE_GATED_BOOSTS[moveName];
             const gatedOut =
                 !!gate &&
-                (!target.stats.types.includes(gate.type as never) ||
+                (!hasLiveType(target, gate.type) ||
                     (gate.grounded && !isGrounded(target, context.getFloorConditions?.() ?? [])));
             if (PLUS_MINUS_MOVES.has(moveName) && !abilities.includes('Plus') && !abilities.includes('Minus')) {
                 messages.push(statusUnaffectedMessage(target));
@@ -4743,7 +4769,7 @@ export class CombatResolver {
         if (moveName === PSYCHO_SHIFT_MOVE) {
             const movable = (attacker.statuses ?? []).filter(
                 status =>
-                    !STATUS_META[status.type].beneficial &&
+                    isAffliction(status.type) &&
                     status.data?.sourceId === undefined &&
                     status.data?.moveName === undefined,
             );
@@ -5149,6 +5175,27 @@ export class CombatResolver {
         const { selfStatus } = getMoveMechanics(moveName);
         if (!selfStatus || !landed || attacker.stats.hp <= 0) return;
         context.applyStatusToEntity?.(attacker, selfStatus);
+    }
+
+    /**
+     * The type a landed use takes off its user (`typeCost`, doc 98: Double
+     * Shock's Electric), as the state that keeps it off for the floor. Paid
+     * like a self status: once per use, when a hit landed damage and the user
+     * still stands, and through `applyStatusToEntity`, so a party member's
+     * mirror reports it to its owner. No draw: the state has no length.
+     */
+    private static payTypeCost(
+        attacker: DungeonEntity,
+        moveName: string,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        const cost = getMoveMechanics(moveName).typeCost;
+        if (!cost || !landed || attacker.stats.hp <= 0) return;
+        if (!(context.applyStatusToEntity?.(attacker, cost.status) ?? false)) return;
+        // It lasts the floor, so every other copy of a wild user has to hold
+        // it too: no hit's result carries what a move did to its own user.
+        if (isFoeBody(attacker)) context.reportEnemyItemEffect?.(attacker.id, [cost.status]);
     }
 
     /**

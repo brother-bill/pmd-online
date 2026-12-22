@@ -190,6 +190,15 @@ export interface PMDDamageContext {
     defenderLevel: number;
     attackerTypes: TypeName[];
     defenderTypes: TypeName[];
+    /**
+     * The attacker's types when a state (doc 98: Double Shock, Roost, Soak
+     * and the rest) or a bag item (doc 88 §8 EX-6g, AI Brooch) changed them,
+     * read for the same-type bonus and by every rule that asks its type. An empty list is a typeless body. Absent: the
+     * species' own types.
+     */
+    attackerRetyped?: TypeName[];
+    /** The defender's, the same way: every type step reads them, a third type included. */
+    defenderRetyped?: TypeName[];
     weather?: string;
     /**
      * The terrain on the floor (#6486, part 15), read by Quark Drive as
@@ -234,14 +243,6 @@ export interface PMDDamageContext {
      * `targetType` slot as neutral, as Scrappy reads a Ghost. Absent: none.
      */
     attackerMatchups?: readonly { readonly moveTypes: readonly string[]; readonly targetType: string }[];
-    /**
-     * The one type a bag item turned a side into (doc 88 §8 EX-6g, AI
-     * Brooch), in place of all its species' types: what the attacker earns its
-     * same-type bonus on, and what a move meets on the defender. Absent: the
-     * species' own.
-     */
-    attackerShiftedType?: TypeName;
-    defenderShiftedType?: TypeName;
     /**
      * Attacker's current HP as a fraction of max (0-1). Drives the PMD
      * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-

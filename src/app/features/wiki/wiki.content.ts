@@ -314,11 +314,13 @@ export const STATUS_TABLE: WikiTable = {
         meta.label,
         meta.beneficial
             ? 'A guard on yourself'
+            : meta.ownPrice
+                ? 'Your own move’s doing'
             : meta.major
                 ? 'Major (one at a time)'
                 : 'Minor (stacks)',
         meta.duration === null
-            ? 'Until cured, or the floor ends'
+            ? meta.ownPrice ? 'Until the floor ends' : 'Until cured, or the floor ends'
             : meta.endsAtOwnTurn
                 ? `Until its next turn, ${meta.duration[1]} turns at most`
             : meta.duration[0] === meta.duration[1]

@@ -239,6 +239,7 @@ import {
 } from './move-support';
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+import { liveTypes } from './live-types';
 
 /**
  * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
@@ -247,7 +248,7 @@ import { isDamagingWeather, weatherChipImmune } from './weather-rules';
  */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
     return (
-        weatherChipImmune(entity.stats.types, weather) ||
+        weatherChipImmune(liveTypes(entity), weather) ||
         abilityBlocksWeatherChip(entity) ||
         heldBonuses(entity)?.weatherProof === true
     );
@@ -8186,8 +8187,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** TurnEngineContext: a replicated cure, one status by name. */
-    cureStatusOnEntity(target: DungeonEntity, status: StatusType): boolean {
-        return this.statusEngine.cure(target, status, (key, params) => this.addMessage(key, params));
+    cureStatusOnEntity(target: DungeonEntity, status: StatusType, quiet = false): boolean {
+        return this.statusEngine.cure(target, status, quiet ? undefined : (key, params) => this.addMessage(key, params));
     }
 
     /**
@@ -11330,7 +11331,7 @@ export class TurnEngine implements TurnEngineContext {
             applyStatusToEntity: (target, status, source, data, options) =>
                 this.applyStatusToEntity(target, status, source, data, options),
             cureAfflictions: (target, addMessage) => this.cureAfflictions(target, addMessage),
-            cureStatusOnEntity: (target, status) => this.cureStatusOnEntity(target, status),
+            cureStatusOnEntity: (target, status, quiet) => this.cureStatusOnEntity(target, status, quiet),
             payBelly: (entity, keep) => this.payBelly(entity, keep),
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),

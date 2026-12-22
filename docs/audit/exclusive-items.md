@@ -96,7 +96,7 @@ What stays open is in doc 88 §11.
 | `statDropImmunity` | 1 | exists | ability kind `statDropImmunity` (Clear Body), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts` | yes |
 | `statMovesShareParty` | 1 | new | a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove` | yes |
 | `statusReflect` | 1 | adapt | Magic Bounce's bounce of a `reflectable` status move, on a chance: `CombatResolver.itemTurnsMove` (EoS bounces the move, not a status already taken) | yes |
-| `typeShiftResist` | 1 | new | Conversion 2's table after each hit: `exclusive-type-shift.ts` writes the body's one type (`EntityStats.typeShift`), and `shiftedTypesOf` (`strike-inputs.ts`) tells `pmd-damage.ts`, which builds a body from its species | yes |
+| `typeShiftResist` | 1 | new | Conversion 2's table after each hit: `exclusive-type-shift.ts` writes the body's one type (`EntityStats.typeShift`), and `retypedContext` (`live-types.ts`) tells `pmd-damage.ts`, which builds a body from its species | yes |
 | `waterCure` | 1 | new | every affliction off at the end of each turn on a water tile: `TurnEngine.applyWaterItems` | yes |
 | `weatherStatusImmunity` | 1 | adapt | ability kind `statusImmunity` over `all` with the item's weather, given by the bag (`exclusive-mechanics.ts`); `abilityBlocksStatus` reads a `clear` row through `weatherHolds` | yes |
 

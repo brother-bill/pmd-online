@@ -10111,7 +10111,13 @@
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
                 "throatChop": "Can't use sound-based moves.",
                 "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
-                "grounded": "Held on the ground: Ground-type moves hit it."
+                "grounded": "Held on the ground: Ground-type moves hit it.",
+                "soaked": "Pure Water type.",
+                "magicPowdered": "Pure Psychic type.",
+                "forestCursed": "Also a Grass type.",
+                "trickOrTreated": "Also a Ghost type.",
+                "discharged": "Not an Electric type for the rest of the floor. Double Shock fails.",
+                "roosting": "Not a Flying type until its next turn."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -20482,6 +20488,30 @@
                 "grounded": {
                     "applied": "{{name}} was knocked to the ground!",
                     "expired": "{{name}} can take to the air again."
+                },
+                "soaked": {
+                    "applied": "{{name}} became a pure Water type!",
+                    "expired": "{{name}} dried off and has its own types back."
+                },
+                "magicPowdered": {
+                    "applied": "{{name}} became a pure Psychic type!",
+                    "expired": "The Magic Powder wore off {{name}}, and its own types are back."
+                },
+                "forestCursed": {
+                    "applied": "{{name}} is now a Grass type too!",
+                    "expired": "{{name}} is no longer part Grass type."
+                },
+                "trickOrTreated": {
+                    "applied": "{{name}} is now a Ghost type too!",
+                    "expired": "{{name}} is no longer part Ghost type."
+                },
+                "discharged": {
+                    "applied": "{{name}} used up all its electricity and lost its Electric type!",
+                    "expired": "{{name}} has its Electric type back."
+                },
+                "roosting": {
+                    "applied": "{{name}} folded its wings and lost its Flying type!",
+                    "expired": "{{name}} spread its wings again."
                 }
             },
             "move": {
@@ -21218,7 +21248,13 @@
                 "charged": "Charged",
                 "throatChop": "Throat Chop",
                 "wideOpen": "Wide Open",
-                "grounded": "Grounded"
+                "grounded": "Grounded",
+                "soaked": "Soaked",
+                "magicPowdered": "Magic Powder",
+                "forestCursed": "Forest's Curse",
+                "trickOrTreated": "Trick-or-Treat",
+                "discharged": "Discharged",
+                "roosting": "Roosting"
             }
         },
         "pit": {

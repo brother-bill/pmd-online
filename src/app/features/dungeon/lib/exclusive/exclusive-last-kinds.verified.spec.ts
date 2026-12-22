@@ -22,6 +22,7 @@ import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
 import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
+import { liveTypes } from '../turn-system/live-types';
 import { TurnEngine } from '../turn-system/turn-engine';
 
 /**
@@ -256,6 +257,24 @@ describe('AI Brooch (typeShiftResist)', () => {
         expect(f.partner.stats.types).toEqual(['Normal']);
         expect(f.partner.stats.typeShift).toBeUndefined();
         expect(f.strike(f.enemy, 'Karate Chop').typeEffectiveness).toBe(PMD_SUPER_EFFECTIVE);
+    });
+
+    it('takes turns with a Soak, the latest change winning (doc 98 §5)', () => {
+        const f = brooch({ roll: 0 });
+        f.strike(f.enemy, 'Soak');
+        expect(liveTypes(f.partner)).toEqual(['Water']);
+        // The hit lands on the Water type, then its answer takes the Soak off, with the item's line alone.
+        expect(f.strike(f.enemy, 'Absorb')).toMatchObject({ typeEffectiveness: PMD_SUPER_EFFECTIVE, typeShift: 'Bug' });
+        expect(liveTypes(f.partner)).toEqual(['Bug']);
+        expect(f.partner.statuses).toEqual([]);
+        expect(lineOf(f.said, 'dungeon.log.status.soaked.expired')).toBeUndefined();
+        f.strike(f.enemy, 'Soak');
+        expect(liveTypes(f.partner)).toEqual(['Water']);
+        expect(f.strike(f.enemy, 'Ember')).toMatchObject({ typeEffectiveness: PMD_NOT_EFFECTIVE });
+        expect(liveTypes(f.partner)).toEqual(['Water']);
+        // Purely Water already, so the Soak stayed, and the item's type is back as it ends.
+        f.engine.cureStatusOnEntity(f.partner, 'soaked');
+        expect(liveTypes(f.partner)).toEqual(['Bug']);
     });
 
     it('takes its own same-type bonus with it: a Ghost Porygon\'s Swift is weaker', () => {

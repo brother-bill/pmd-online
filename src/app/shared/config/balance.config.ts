@@ -4379,6 +4379,18 @@ export const BALANCE = {
     pausedTurns: { min: 5, max: 12 },
     healBlockTurns: { min: 5, max: 7 },
     gastroAcidTurns: { min: 6, max: 8 },
+    /**
+     * The type changes laid on a target (doc 98: Soak, Magic Powder, Forest's
+     * Curse, Trick-or-Treat), which no Mystery Dungeon game has. The main
+     * series holds them until a switch; here they last as long as Gastro
+     * Acid, the other state that rewrites what its holder is.
+     */
+    typeChangeTurns: { min: 6, max: 8 },
+    /**
+     * Roosting (Roost, doc 98): the bound, for a holder that never gets a
+     * turn of its own to end it with. Two, for `wideOpenTurns`' reason.
+     */
+    roostingTurns: 2,
     destinyBondTurns: 11,
     /**
      * Throat Chop (doc 83 §3.11, #7114): how long its target cannot use a

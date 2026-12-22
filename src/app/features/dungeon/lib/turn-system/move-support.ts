@@ -181,6 +181,13 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     // has no volatile to map. EoS lays the count on each foe on the floor
     // (its canon range) that the song reaches, one accuracy roll each.
     'Perish Song': 'perishSong',
+    // The four type changes laid on a target (doc 98), which the dex keeps in
+    // an `onHit` we do not run. In no Explorers game; `live-types.ts` says
+    // what each state does to its holder's types.
+    Soak: 'soaked',
+    'Magic Powder': 'magicPowdered',
+    "Forest's Curse": 'forestCursed',
+    'Trick-or-Treat': 'trickOrTreated',
 };
 
 /**
@@ -619,7 +626,9 @@ export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
     'Baton Pass': 'EoS swaps places with each Pokémon in the room in turn; no chained swap is built.',
     'Parting Shot': 'Super also swaps the user with the teammate behind it; no swap-places action is built.',
     Splash: 'EoS hops to a random adjacent tile; a hop with collision damage is not built.',
-    // Abilities and types are fixed for a body's floor (no co-op wire field).
+    // Ability swaps by a move, and the type changes whose type is chosen in
+    // play. (Those with one fixed result, Soak and its three siblings, are
+    // statuses: doc 98.)
     'Skill Swap': 'Swaps abilities; a body’s ability is not on the co-op wire, so a swap would hold on one screen.',
     'Role Play': 'Copies the target’s ability; a body’s ability is not on the co-op wire.',
     Entrainment: 'Gives the target the user’s ability; a body’s ability is not on the co-op wire.',
@@ -628,10 +637,6 @@ export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
     Conversion: 'Changes the user’s type; live type changes are not built.',
     'Conversion 2': 'EoS retypes the user against each hit; live type changes are not built.',
     Camouflage: 'Changes the user’s type to the terrain’s; live type changes are not built.',
-    Soak: 'Makes the target pure Water; live type changes are not built.',
-    'Magic Powder': 'Makes the target pure Psychic; live type changes are not built.',
-    "Forest's Curse": 'Adds Grass to the target’s types; live type changes are not built.',
-    'Trick-or-Treat': 'Adds Ghost to the target’s types; live type changes are not built.',
     'Reflect Type': 'Copies the target’s types; live type changes are not built.',
     Electrify: 'Super retypes every move the target uses to Electric; per-body move retyping is not built.',
     Transform: 'EoS turns the user into another species; a body’s species, sprite and moves are fixed for the floor.',

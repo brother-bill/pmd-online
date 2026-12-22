@@ -613,6 +613,21 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     populationbomb: { pmdDescription: 'Strikes the target five times in one turn.' },
 
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
+    // The live type changes (doc 98), in no Explorers game. The shortDescs
+    // give a type and no length; `live-types.ts` has the rules.
+    doubleshock: {
+        pmdDescription:
+            "Hits the target hard, but spends the user's Electric type for the rest of the floor. It fails if the user is not an Electric type.",
+    },
+    soak: { pmdDescription: 'Drenches the target, making it a pure Water type for a while.' },
+    magicpowder: { pmdDescription: 'Dusts the target with magic, making it a pure Psychic type for a while.' },
+    forestscurse: {
+        pmdDescription: "Lays the forest's curse on the target, adding the Grass type to its own types for a while.",
+    },
+    trickortreat: {
+        pmdDescription: 'Takes the target trick-or-treating, adding the Ghost type to its own types for a while.',
+    },
+
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).
     mindblown: {

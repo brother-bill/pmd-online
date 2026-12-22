@@ -17,16 +17,20 @@
  *  - the regular attack has no type and changes nothing;
  *  - the item leaving gives the holder its own types back.
  *
- * The change is WRITTEN into `EntityStats.types`, so all that reads a body's
- * types follows it (the AI, a status a type refuses, the weather's chip). The
- * damage calc builds a body from its species, so it is told on the side
- * (`shiftedTypesOf` in `strike-inputs.ts`).
+ * The change is WRITTEN into `EntityStats.types`, which `liveTypes`
+ * (`live-types.ts`, doc 98) reads, so all that asks a body's types follows it
+ * (the AI, a status a type refuses, the weather's chip, and the damage calc
+ * through `retypedContext`). Beside a type a move laid (Soak and its five
+ * siblings), the latest change wins: a Soak after the hit makes the holder
+ * Water until it ends, and a hit after the Soak takes the Soak off.
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { EosType, ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { pokemonType } from '../../../../shared/config/type-labels.config';
 import { logLine, type AddMessage } from '../../../../shared/lib/log-line/log-line';
+import type { StatusType } from '../../../../shared/types/status';
 import type { DungeonEntity, EntityStats } from '../turn-system/entity-types';
+import { isPurely, typeStatesOn } from '../turn-system/live-types';
 import { who } from '../turn-system/log-ref';
 import { exclusiveItemOfKind } from './exclusive-mechanics';
 
@@ -111,6 +115,12 @@ export function endTypeShiftWithoutItem(stats: EntityStats): boolean {
 }
 
 /**
+ * How a type state (Soak, doc 98) comes off the holder as a newer type takes
+ * its place. Without its own line, which says the old types are back.
+ */
+export type LiftTypeState = (holder: DungeonEntity, state: StatusType) => void;
+
+/**
  * The holder's answer to a move of `moveType` that hit it and left it
  * standing: the type it took, for the hit to carry to its other copies, or
  * undefined when nothing changed.
@@ -118,17 +128,25 @@ export function endTypeShiftWithoutItem(stats: EntityStats): boolean {
 export function answerWithTypeShift(
     holder: DungeonEntity,
     moveType: string | undefined,
+    lift: LiftTypeState,
     addMessage?: AddMessage,
 ): ExclusiveType | undefined {
     const item = exclusiveItemOfKind(holder.stats, 'typeShiftResist');
     const to = item ? resistingType(moveType) : undefined;
-    return to && takeTypeShift(holder, to, addMessage) ? to : undefined;
+    return to && takeTypeShift(holder, to, lift, addMessage) ? to : undefined;
 }
 
-/** `holder` takes the type `to` a hit gave it, with the line that names its item. Nobody without the item does. */
-export function takeTypeShift(holder: DungeonEntity, to: ExclusiveType, addMessage?: AddMessage): boolean {
+/**
+ * `holder` takes the type `to` a hit gave it, with the line that names its
+ * item, and loses every type state on it: the hit is the newer change. Nobody
+ * without the item does, and a holder that is purely `to` already, by a Soak
+ * too, is left as it is.
+ */
+export function takeTypeShift(holder: DungeonEntity, to: ExclusiveType, lift: LiftTypeState, addMessage?: AddMessage): boolean {
     const item = exclusiveItemOfKind(holder.stats, 'typeShiftResist');
-    if (!item || !shiftBodyType(holder.stats, to)) return false;
+    if (!item || isPurely(holder, to)) return false;
+    for (const state of typeStatesOn(holder)) lift(holder, state);
+    shiftBodyType(holder.stats, to);
     addMessage?.('dungeon.log.item.exclusive-type-shift', { name: who(holder), item, type: logLine(LOG_TYPE_KEYS[to]) });
     return true;
 }

@@ -1444,8 +1444,9 @@ one of them.
   The three items say "a higher chance", but in EoS no foe leaves Poké without
   one, so the base chance here stays 0.
 - **`typeShiftResist`: the wall that moved.** `pmd-damage.ts` builds each body
-  from its species. It now also takes the one type a body was changed to
-  (`attackerShiftedType`, `defenderShiftedType`), in place of all its species'
+  from its species. It now also takes a body's changed types
+  (`attackerRetyped`, `defenderRetyped`, shared with doc 98's type states and
+  filled by `retypedContext` in `live-types.ts`), in place of all its species'
   types, so both the matchup and the same-type bonus follow. The change is also
   written into `EntityStats.types` (`shiftBodyType`), so the AI, a status a type
   refuses and the weather's chip read it too. `EntityStats.typeShift` keeps the
@@ -1472,6 +1473,11 @@ one of them.
     floor ends.** A leader switch keeps it. A forme change ends it.
   - **What it can walk on does not change.** A Porygon turned into a Ghost does
     not pass through walls.
+  - **Beside a type a move laid** (Soak and the others of doc 98 §5), the
+    latest change wins. A Soak after the hit makes the holder Water until it
+    ends, and then the item's type is back. A hit after the Soak gives the
+    item's type and takes the Soak off, on every copy in a party. A holder that
+    is purely that type already is left as it is.
 - **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
   `exclusive-last-kinds.verified.spec.ts`): a real turn engine's bag hook gives
   the item, then its own award, its own knockout or a real strike meets it, each

@@ -146,6 +146,7 @@ names, and changed no behavior:
 - Combat, the ally AI and the wiki calculator read the record for the hit
   count, drain, recoil, effects and their chances, a status move's
   stages, status and volatile, and the self-KO, charge and recharge flags.
+  `typeCost` (§3.16, doc 98) joined later: override, then the category rule.
   `move-branch-budget.spec.ts` counts the by-name branches left in
   `combat-resolver.ts` (47) and fails when the count changes, so a child
   that removes one lowers the number.
@@ -991,10 +992,11 @@ from `STAGE_RIDER_MOVES`. None of them is in Explorers of Sky.
 - **Self status** (#7114): the state a damaging move's landed hit lays on
   its own user, the profile's `selfStatus`. `resolveSelfStatus`
   (`move-rules/status-chance.ts`) reads the dex's `self.volatileStatus`
-  through a whitelist, `DEX_SELF_STATUS`, under an override. Its one row is
-  Glaive Rush's `glaiverush`. The dex's other self volatiles are not states
+  through a whitelist, `DEX_SELF_STATUS`, under an override. Its rows are
+  Glaive Rush's `glaiverush` and Roost's `roost` (doc 98), which is laid when
+  the heal lands instead of a hit. The dex's other self volatiles are not states
   here: `mustrecharge` is the recharge (§3.8), and Outrage's `lockedmove`,
-  Rage, Roost and Uproar map to nothing. `CombatResolver.applyUseSelfStatus`
+  Rage and Uproar map to nothing. `CombatResolver.applyUseSelfStatus`
   lays it once per use, beside the move's own stages, when a strike of it
   landed damage and the user still stands. It goes through
   `applyStatusToEntity`, so a party member's mirror sends it to its owner
@@ -1421,6 +1423,14 @@ field (`answersWithStrike`), never on the move's name (budget 42 holds).
 - **Replaces:** the `selfdestruct === 'always'` read (`combat-resolver.ts`
   ~843) and the by-name `BELLY_DRUM_MOVE` / `CURSE_MOVE` costs.
 - **File:** `move-rules/self-ko.ts` (built under that name, not `self-cost.ts`).
+- **Type cost (decided, owner 2026-12-22, #7114).** Double Shock is paid for
+  with the user's Electric type, the main series' rule (no Mystery Dungeon
+  game has the move). The profile's `typeCost` (`DEX_TYPE_COSTS`, an override
+  over it) names the type the user must have right now and the state that
+  takes it away, `discharged`. A user without the type fails before it aims,
+  and no AI picks the move then. A use that lands damage lays the state
+  (`CombatResolver.payTypeCost`), which lasts the floor. Doc 98 has the
+  whole of live type changes, Roost's and Soak's with it.
 - **EoS facts (2026-12-05).** Read from the ROM as the pret/pmd-sky
   decompilation has it (`DoMoveExplosion`, `DoMoveSelfdestruct`,
   `TryExplosion`, `CalcExplosionDamage`, `EXPLOSION_FIXED_DAMAGES`,
@@ -1853,6 +1863,8 @@ check found.
   move's power by the owner's call (`rampageStrikePower`), and Raging Fury
   (doc 83a) takes the same rule.
 
+- #7114 done **Double Shock's Electric type** (§3.16, doc 98): spent on a
+  landed hit for the rest of the floor, and the move fails without it.
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in
   `ally-move-scoring.ts` charge `resolveRecoil`'s share of the user's max

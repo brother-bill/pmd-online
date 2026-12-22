@@ -240,18 +240,22 @@ export function resolveVolatileStatus(input: MoveRuleInput): Resolved<string | n
 /**
  * The dex's `self.volatileStatus` ids this game lays on the move's user, and
  * the state each one is. A whitelist, as `mapDexStatus` is: `mustrecharge`
- * is `resolveRecharge`'s, and the rest (Outrage's `lockedmove`, Rage, Roost,
- * Uproar) are not states here.
+ * is `resolveRecharge`'s, and the rest (Outrage's `lockedmove`, Rage, Uproar)
+ * are not states here.
  */
 const DEX_SELF_STATUS: Readonly<Record<string, StatusType>> = {
     // Glaive Rush (doc 83 §3.11): until its next turn the user is hit by
     // every strike, for double damage.
     glaiverush: 'wideOpen',
+    // Roost (doc 98): a Flying user is no Flying type until its next turn.
+    // Explorers of Sky does the same (pmdsky-debug's `statuses.roost`, which
+    // keeps the original types to put back).
+    roost: 'roosting',
 };
 
 /**
- * The state a damaging move's landed hit lays on its own user (doc 83
- * §3.11): override, then the dex's `self.volatileStatus` through
+ * The state a move lays on its own user once it worked, a damaging move by
+ * landing a hit and Roost by healing (doc 83 §3.11): override, then the dex's `self.volatileStatus` through
  * `DEX_SELF_STATUS`.
  */
 export function resolveSelfStatus(input: MoveRuleInput): Resolved<StatusType | null> {

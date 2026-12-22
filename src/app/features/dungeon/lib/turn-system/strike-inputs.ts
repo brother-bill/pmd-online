@@ -70,6 +70,7 @@ import {
 } from './iq-skills';
 import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
+import { liveTypes, retypedContext } from './live-types';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -302,7 +303,7 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const attackerTypes = attacker.stats.types;
+    const attackerTypes = [...liveTypes(attacker)];
     // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
     const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
@@ -499,24 +500,6 @@ export function bagMatchupsOf(attacker: DungeonEntity): Pick<PMDDamageContext, '
 }
 
 /**
- * The types a bag item turned either body into (doc 88 §8 EX-6g, `typeShift`),
- * which the calc cannot read off the species it is handed. Written only for a
- * body that has one, so every other strike's context is what it always was.
- * The enemy AI's estimate reads it too.
- */
-export function shiftedTypesOf(
-    attacker: DungeonEntity,
-    target: DungeonEntity,
-): Pick<PMDDamageContext, 'attackerShiftedType' | 'defenderShiftedType'> {
-    const mine = attacker.stats.typeShift?.to;
-    const theirs = target.stats.typeShift?.to;
-    return {
-        ...(mine ? { attackerShiftedType: mine } : {}),
-        ...(theirs ? { defenderShiftedType: theirs } : {}),
-    };
-}
-
-/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -554,8 +537,10 @@ export function strikeDamageContext(
         defenderHp: target.stats.hp,
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
-        defenderTypes: target.stats.types,
+        defenderTypes: [...liveTypes(target)],
         ...explosionGuardOf(target),
+        // Both sides' types, when a state or a bag item changed them (docs 98, 88).
+        ...retypedContext(attacker, target),
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
@@ -588,7 +573,6 @@ export function strikeDamageContext(
         // Fighting moves at the type chart's own value.
         ...(isExposed(target) ? { defenderExposed: true } : {}),
         ...bagMatchupsOf(attacker),
-        ...shiftedTypesOf(attacker, target),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/

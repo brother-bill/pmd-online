@@ -482,8 +482,8 @@ export interface EntityStats {
      * `shiftBodyType`. On stats for `pinchWarped`'s reason: a leader switch
      * keeps it, and the stairs clear it (`statsAfterRebuild`). `to` reaches
      * the party on the combat sheet (`CombatSheet.typeShift`) and in presence
-     * (`ty`), and the damage calc as `attackerShiftedType` /
-     * `defenderShiftedType`.
+     * (`ty`), and the damage calc through `retypedContext` (`live-types.ts`,
+     * which also says how it meets a Soak: the latest change wins).
      */
     typeShift?: { readonly to: ExclusiveType; readonly own: readonly TypeName[] };
     /**
@@ -880,7 +880,8 @@ export interface TurnEngineContext {
     isLavaAt?(pos: GridPosition): boolean;
     /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —
      *  without this a non-host's thrown seed slept the enemy on their
-     *  screen only while the host's authoritative AI kept attacking. */
+     *  screen only while the host's authoritative AI kept attacking. Also
+     *  the type a wild Pokémon's own move spent (Double Shock, doc 98). */
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
     /**
      * MP: replicate stat changes an ABILITY put on an enemy that was not
@@ -1101,8 +1102,8 @@ export interface TurnEngineContext {
      * go to `addMessage` (the engine's log when absent).
      */
     cureAfflictions?(target: DungeonEntity, addMessage?: AddMessage): StatusType[];
-    /** Take one named status off `target` (a replicated cure). True if it was there. */
-    cureStatusOnEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /** Take one named status off `target` (a replicated cure), `quiet` without its line. True if it was there. */
+    cureStatusOnEntity?(target: DungeonEntity, status: StatusType, quiet?: boolean): boolean;
     /**
      * Belly Drum's price (move-support `BELLY_DRUM_MOVE`): set `entity`'s
      * Belly to `keep`. `'paid'` when it had more than that, `'short'` when it

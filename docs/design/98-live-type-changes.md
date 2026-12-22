@@ -1,11 +1,13 @@
 # 98. Live type changes: what Double Shock would open up
 
-_Provenance: **a feasibility answer, waiting on the owner's decision in §6;
-nothing built** (fleet job 11094, 2026-12-22, part of #7114; #7403 is the
-same request). The owner asked on 2026-12-21: "we should investigate how
-feasible this feature is. are there other moves/types that can be lost if we
-create this ability? or is it a one off?" The code was read and measured at
-pmd-online `e491c950f`. The rules in §5 are this job's proposals._
+_Provenance: **approved by the owner on 2026-12-22 (§6, option A: all six
+moves) and built the same day** (part of #7114; #7403 is the same request).
+The owner asked on 2026-12-21: "we should investigate how feasible this
+feature is. are there other moves/types that can be lost if we create this
+ability? or is it a one off?" §1 to §4 are that answer, read and measured at
+pmd-online `e491c950f` before the build, so their "today" is the day before
+it. §5 is what was built; its rules are the job's, under the owner's "as doc
+98 recommends"._
 
 ## §0 In one screen
 
@@ -17,7 +19,7 @@ pmd-online `e491c950f`. The rules in §5 are this job's proposals._
   field.
 - **One real obstacle:** the damage calculator takes types from the species,
   not from the live body. A 12-line prototype removed it (§3).
-- **Recommended:** build the six as one piece of work (§6, option A).
+- **Built:** those six, as one piece of work (§5, §6).
 
 ## §1 Every move and ability that changes a type
 
@@ -51,7 +53,7 @@ Curse) would follow the live type once §3 is done.
 |---|---|---|
 | Color Change (takes the type of the hit) | Kecleon, whose only ability it is | yes, second group |
 | Forecast (type follows the weather) | Castform, whose only ability it is | yes, **without this feature**: its weather forms are species of their own, and the forme system (Schooling, Relic Song) already carries a forme to the damage roll and the party. Whether the art exists was not checked |
-| AI Brooch (exclusive item, Conversion 2's effect) | Porygon line | yes, second group |
+| AI Brooch (exclusive item, Conversion 2's effect) | Porygon line | yes, second group. Built on its own the same day (doc 88 §8 EX-6g) |
 | Protean, Libero | nobody: hidden abilities only, which this game never gives (owner, 2026-12-06) | no |
 | Mimicry | nobody in game (Galarian Stunfisk) | no |
 | Multitype, RKS System | nobody in game (Arceus, Silvally), and no plates or memories | no |
@@ -93,8 +95,11 @@ A prototype that lays the live types on the calculator's body, and again on
 the copy it makes of it, took 12 lines. It was reverted after measuring:
 
 - The same Thunderbolt rolls 37 to 47, neutral. Losing a type removes the
-  same-type bonus, a typeless body is hit neutrally by everything, a third
-  type counts, and Soak on a Trevenant makes it weak to Electric.
+  same-type bonus, a typeless body is hit neutrally by everything, and Soak on
+  a Trevenant makes it weak to Electric.
+- The prototype got a **third type** wrong: the calculator only ever rolls a
+  body's first two, so dividing its factor back out of all three made a hit
+  weaker than it should be. The build divides out the first two alone.
 - **No existing hit changed**: 381,840 sampled strikes, given each body's own
   types, came out identical. (Another 14,723 were left out: moves the
   calculator will not price without a real strike's context.)
@@ -117,27 +122,64 @@ skills) already read the live body: 33 lines in 14 files.
   Doodle) are withheld because "a body's ability is not on the co-op wire".
   Since #6486 it is. That is a separate piece of work.
 
-## §5 Proposed rules
+## §5 As built
 
-| Question | Proposal |
+**Behavior (decided, 2026-12-22).**
+
+| Question | Rule |
 |---|---|
 | A body with no type left | No same-type bonus, every hit neutral, no type immunity |
-| Double Shock on a non-Electric user | Fails, as in the main series. The AI does not pick it |
-| How long | Double Shock: the rest of the floor. Roost: until the user's next turn. The other four: Gastro Acid's 6 to 8 turns |
-| Cures | A Heal Seed or Wonder Tile lifts the four a foe lays, not Double Shock's own price |
-| Pure Flying user of Roost | Becomes Normal, as in the main series since generation 5 |
-| Ground moves, terrain, weather chip, status immunities | Follow the live type. A status already held stays |
-| Crossing water, lava, chasms and walls | Stays the species' own, so a Ghost turned Water inside a wall, or a Flying type over a chasm, is never stranded |
+| Double Shock on a user with no Electric | Fails before it aims, as in the main series. No AI picks it then |
+| When Double Shock is paid for | When it lands damage. A miss, or nobody there, costs no type |
+| How long | Double Shock: the rest of the floor. Roost: until the user's next turn. The other four: 6 to 8 turns, Gastro Acid's (`BALANCE.typeChangeTurns`), halved on a boss |
+| Cures | A Heal Seed, a Wonder Tile or a team cure lifts the four laid on a target. Double Shock's and Roost's are the user's own doing, so no cure touches them, and Guts and Hex do not read them (`StatusMeta.ownPrice`) |
+| Roost at full HP, or on a user that does not fly | Heals or fails as before, and no type changes |
+| A pure Flying user of Roost | Normal meanwhile, as in the main series since generation 5 |
+| A change that would change nothing | Fails (Soak on a pure Water type, Forest's Curse on a Grass type) |
+| Two at once | Soak and Magic Powder replace every other one. Forest's Curse and Trick-or-Treat replace each other, and add to a Soaked body |
+| Arceus, Silvally | Soak and Magic Powder fail: their type is their ability's |
+| Ground moves, ground traps, terrain, weather chip, status immunities | Follow the live type. A status already held stays |
+| Crossing water, lava, chasms and walls | The species' own, so nobody is ever stranded |
 | Mega Evolution, evolution, a forme change | The status stays, applied to the new types |
+| Beside AI Brooch's type (doc 88 §8 EX-6g) | The latest change wins. A state laid after the hit applies on top of the item's type (a Soak: Water) until it ends, and then the item's type is back. A hit after the state gives the item's type and takes every type state off, Double Shock's and Roost's included. A holder that is purely that type already is left as it is |
+| When a boss, a wild Pokémon or a partner casts one of the four | Only when it makes one of the caster's own moves hit harder. A Soak from a body with no Electric or Grass move is never cast |
 
-Source limits: Bulbapedia refused this job's requests. The Double Shock rule
-is the one `audit-move-mechanics.reference.ts` already cites. Roost's
-Explorers of Sky behavior could not be confirmed (a Rescue Team DX guide says
-the type loss lasts until the next turn), so the build must check it first.
+**How.**
+
+- `turn-system/live-types.ts` is the one place. `liveTypes(body)` reads the
+  species' types and the body's statuses together, and every type rule asks
+  it. No state writes to `EntityStats.types`, so nothing has to be put back:
+  a new floor starts without the statuses, and so with the types. AI Brooch
+  does write it, and keeps the types it replaced (`EntityStats.typeShift`);
+  `liveTypes` reads its type in the place of the species' own.
+- Six statuses: `soaked`, `magicPowdered`, `forestCursed`, `trickOrTreated`,
+  `discharged` (Double Shock), `roosting` (Roost).
+- The calculator is told a body's types (`attackerRetyped`,
+  `defenderRetyped`) only when a state or AI Brooch changed them
+  (`retypedContext`), so every other hit is
+  computed exactly as before. That also leaves the Tera Shard (§4) alone.
+- **Co-op:** no new field (§2). A wild Double Shock user's spent type is sent
+  as an enemy effect, because no hit carries what a move did to its own user.
+  A player on an older build drops the states it does not know and sees the
+  species' own types until it updates; the floor host's resolution decides
+  the damage either way.
+- **Co-op, beside AI Brooch:** the hit names the item's type
+  (`ReplicatedHit.typeShift`), and each copy takes the states off as it takes
+  the type (`takeTypeShift`), so this needs no field either.
+- `live-types.spec.ts` and `self-ko-moves.spec.ts` pin the rules, and
+  `exclusive-type-shift.spec.ts` the two together. The co-op
+  golden, the Colosseum fingerprint and its bout bank did not move.
+
+**Sources.** The Double Shock rule is the one
+`audit-move-mechanics.reference.ts` cites. Explorers of Sky does take Roost's
+Flying type away and put it back: pmdsky-debug names a `roost` flag, the
+`original_types` it keeps, and `TryRestoreRoostTyping`. When exactly it puts
+them back was not read; "until its next turn" is the main series' rule and
+the one the move's description already gave.
 
 ## §6 The decision
 
-- **A (recommended): the first group, six moves.** Double Shock and Roost do
+- **A (chosen, owner 2026-12-22): the first group, six moves.** Double Shock and Roost do
   what they say, and Soak, Magic Powder, Forest's Curse and Trick-or-Treat
   join the game. One damage change, six statuses, one shared "live types"
   function, their lines in three languages and specs. No co-op protocol
@@ -149,16 +191,20 @@ the type loss lasts until the next turn), so the build must check it first.
   loss.
 
 The second group (Conversion, Conversion 2, Camouflage, Reflect Type, Color
-Change, AI Brooch) is worth its own ticket after A. It is about as big again,
+Change; AI Brooch is built, doc 88 §8 EX-6g) is worth its own ticket after A. It is about as big again,
 because of the new co-op value, for about ten species.
 
-A cost of A to know about: 30 species met in game learn Soak, so wild Water
-types would start using it on the team.
+A cost of A to know about: 30 species met in game learn Soak, so some wild
+Water types now carry it, in place of whichever older move it pushed out.
+They cast it only with an Electric or Grass move of their own to follow it.
 
 ## Open items
 
-- #7114 the decision in §6, then the first group's build.
-- none (proposed by fleet job 11094, no id yet): the second group (§1, §2).
+- #7114 done: the first group, all six moves (§5).
+- none (proposed by fleet job 11094, no id yet): the second group (§1, §2),
+  less AI Brooch, which doc 88 §8 EX-6g built. Its one type already travels
+  (`typeShift`, `ty`), which is most of what Color Change needs (doc 88
+  §11.4).
 - none (proposed by fleet job 11094, no id yet): Castform's Forecast through
   the forme system (§1).
 - none (proposed by fleet job 11094, no id yet): the Colosseum's Tera Shard
