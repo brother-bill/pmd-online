@@ -8,9 +8,9 @@
  * they come in (doc 88 §9 Q5), tools, the Key and the deposit boxes.
  *
  * pmd-contracts' generated `RESCUE_GIFT_ITEM_IDS` still has to hold the item
- * as well: api-time refuses a gift that is not on it. That list is wider
- * than the trade table, so it never decides alone. Every rescue gift check
- * in the app goes through here, and `rescue-gift.spec.ts` fails a caller
+ * as well: api-time refuses a gift that is not on it. It is generated from
+ * the same trade table, but a pin can lag, so neither decides alone. Every
+ * rescue gift check in the app goes through here, and `rescue-gift.spec.ts` fails a caller
  * that reads the contract's list directly.
  */
 import { isRescueGiftItemId } from '@singularity/pmd-contracts';

@@ -11267,6 +11267,7 @@
         "story.market.refusal.price-out-of-bounds": ["c87af532031219d6","c87af532031219d6"],
         "story.market.refusal.rate-limited": ["158e591b8ade24e8","158e591b8ade24e8"],
         "story.market.refusal.stall-full": ["64087edbf64b6100","64087edbf64b6100"],
+        "story.market.refusal.unit-cap": ["4460a1a3c591f89c","4460a1a3c591f89c"],
         "story.market.refusal.unknown": ["062a3063a5017db4","062a3063a5017db4"],
         "story.market.refusal.unknownDev": ["370f3346c762ab5f","370f3346c762ab5f"],
         "story.market.refusal.vault-full": ["56b94b97f2fc2eec","56b94b97f2fc2eec"],

@@ -4742,6 +4742,7 @@
                 "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
                 "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
                 "out-of-stock": "The brothers are out of that for today.",
+                "unit-cap": "That's all of this item the brothers will sell you today. Come back tomorrow.",
                 "vault-full": "Your vault is full. Withdraw something to make room.",
                 "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",

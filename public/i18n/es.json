@@ -2911,6 +2911,7 @@
                 "market-paused": "La Oficina ha suspendido los intercambios por ahora. Tu mercancía está a salvo. Inténtalo más tarde.",
                 "parcel-gone": "No se encuentra ese paquete. Ya se gestionó, o ese ID de jugador no existe.",
                 "out-of-stock": "A los hermanos se les ha agotado eso por hoy.",
+                "unit-cap": "Los hermanos ya no te venden más de este objeto hoy. Vuelve mañana.",
                 "vault-full": "Tu cámara está llena. Saca algo para hacer sitio.",
                 "withdrawal-gone": "Esa retirada ya no figura en el libro de registro.",
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
