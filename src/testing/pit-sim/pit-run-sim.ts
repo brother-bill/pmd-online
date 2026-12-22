@@ -40,6 +40,7 @@ import {
 } from '../../app/shared/config/pit-config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
+import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
 import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
@@ -59,11 +60,23 @@ export type RestFloorUse =
     /** Waits, then every member buys every better attack on sale. */
     | 'heal-and-relearn';
 
+/** What the keeper will sell one player's team, for the rows that try a limit out. */
+export interface PitSimSales {
+    /** Moves at one rest floor. */
+    perFloor: number;
+    /** Moves in the whole run. */
+    perRun: number;
+    /** The strongest attack on sale (`tutorMovePower`: every strike of a use). */
+    maxPower: number;
+    /** The first rest floor the counter is open on: 1 is the run's first. */
+    fromRest: number;
+}
+
 export interface PitSimOptions {
     seed: number;
     players: readonly Omit<SimPlayer, 'level'>[];
     /** Null: the Pit without rest floors. */
-    rest: { rule: PitRestRule; use: RestFloorUse } | null;
+    rest: { rule: PitRestRule; use: RestFloorUse; sales?: PitSimSales } | null;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
@@ -76,6 +89,8 @@ export interface PitSimRun {
     restFloors: number;
     /** Turns waited on rest floors: at `BALANCE.bellyDrainPerTurnThousandths`, the belly they cost. */
     turnsRested: number;
+    /** Moves bought on rest floors. */
+    bought: number;
     /** The leader's level when the run ended. */
     level: number;
 }
@@ -88,6 +103,7 @@ const CROSSING = BALANCE.pitRest.roomWidth - 3;
 export class PitRunSim extends OpeningRunSim {
     private restFloors = 0;
     private turnsRested = 0;
+    private bought = 0;
 
     constructor(private readonly pit: PitSimOptions) {
         super({
@@ -116,7 +132,7 @@ export class PitRunSim extends OpeningRunSim {
                 break;
             }
         }
-        return { reached, restFloors: this.restFloors, turnsRested: this.turnsRested, level: this.finish().endLevels[0] ?? 0 };
+        return { reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, level: this.finish().endLevels[0] ?? 0 };
     }
 
     private enter(floor: number): void {
@@ -146,18 +162,28 @@ export class PitRunSim extends OpeningRunSim {
         const turns = missing() * BALANCE.naturalRegenEveryTurns;
         this.walk(turns);
         this.turnsRested += turns;
-        if (use === 'heal-and-relearn') for (const member of this.teamBodies()) await this.relearn(member);
+        if (use === 'heal') return;
+        const sales = this.pit.rest?.sales;
+        if (sales && this.restFloors < sales.fromRest) return;
         const leader = this.teams[0]!.leader;
-        if (use === 'heal-and-one-move' && leader.stats.hp > 0) await this.relearn(leader, 1);
+        let left = Math.min(use === 'heal-and-one-move' ? 1 : Infinity, sales?.perFloor ?? Infinity, (sales?.perRun ?? Infinity) - this.bought);
+        // The leader first: with a limit, theirs is the move that matters most
+        for (const member of use === 'heal-and-one-move' ? [leader] : [leader, ...this.teamBodies().filter(e => e !== leader)]) {
+            if (left <= 0 || member.stats.hp <= 0) continue;
+            const got = await this.relearn(member, left, sales?.maxPower);
+            this.bought += got;
+            left -= got;
+        }
     }
 
-    /** The best attacks this member could know at its level, each in place of a weaker one, `limit` at most. */
-    private async relearn(member: DungeonEntity, limit = Infinity): Promise<void> {
+    /** The best attacks this member could know at its level, each in place of a weaker one, `limit` at most. How many it took. */
+    private async relearn(member: DungeonEntity, limit = Infinity, maxPower = Infinity): Promise<number> {
         const stock = (await relearnableMoves(member.speciesName, member.stats.level))
-            .filter(move => !member.moves.includes(move))
+            .filter(move => !member.moves.includes(move) && tutorMovePower(move) <= maxPower)
             .sort((a, b) => attackValue(member, b) - attackValue(member, a));
         let bought = 0;
-        for (const move of stock) if (bought >= limit || !this.take(member, move)) return; else bought++;
+        for (const move of stock) if (bought >= limit || !this.take(member, move)) return bought; else bought++;
+        return bought;
     }
 
     /** Learn `move` if it beats an attack this member has, or fills a free slot. */

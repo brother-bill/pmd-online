@@ -1524,6 +1524,16 @@ export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnab
     ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
     : [];
 
+/** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
+export const PIT_REST_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors the Pit has a rest floor: one small room with no wild Pokémon, items, traps, weather or wind. Which floor it is changes from run to run. The wild Pokémon it would have held wait on the next floor, which has ${BALANCE.pitRest.foesAfterRest} times as many as usual.`]
+    : [];
+
+/** The Pit's relearner, or none while the rest floors are off. */
+export const PIT_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`On a rest floor of the ${PIT_NAME}, Electivire also teaches a level-up move back in the middle of a run, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. He sells status moves, and attacks of power ${BALANCE.pitRest.maxMovePower} or less with all their hits added up. Each player can buy ${BALANCE.pitRest.movesPerRun} in one run. The move lasts for that run only: your Pokémon at home does not learn it.`]
+    : [];
+
 /** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
 export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
     'bloom-crown': 'Bloom crown',
@@ -2511,6 +2521,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...PIT_REST_BULLETS,
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
@@ -2985,6 +2996,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
                 ...TM_TUTOR_PARAGRAPHS,
+                ...PIT_TUTOR_PARAGRAPHS,
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,

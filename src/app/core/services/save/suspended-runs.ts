@@ -558,6 +558,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
         const links = copy['moveLinks'];
         const moveLinks = Array.isArray(links) && links.every(link => typeof link === 'boolean') ? (links as boolean[]) : undefined;
         const held = copy['heldItem'];
+        const tutorMoves = wholeIn(copy['tutorMoves'], 1, 999);
         copies.push({
             rosterId: copy['rosterId'],
             species: copy['species'],
@@ -567,6 +568,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             moves,
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
+            ...(tutorMoves ? { tutorMoves } : {}),
         });
     }
     return copies;

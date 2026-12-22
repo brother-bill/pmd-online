@@ -11,6 +11,7 @@ import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EnemySpawner } from '../lib/turn-system';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PitRestRule } from '../../../shared/config/pit-config';
+import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
 import type { GridPosition } from '../../../shared/types/grid';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { resetGameplayRng } from '../../../shared/lib/util/rng';
@@ -19,8 +20,7 @@ import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile
 /**
  * The Pit's rest floor through the scene (doc 97 §1 and §2): the real
  * `buildDungeon`, `advanceFloor`, `performFloorAdvance`, `onCreate` and
- * `initTurnSystem` over a hand-built stand-in, on a real run service whose
- * rule is switched on here. A fixed interval of ten puts the floors where a
+ * `initTurnSystem` over a hand-built stand-in, on a real run service. A fixed interval of ten puts the floors where a
  * reader can see them; which floors a seed picks is `pit-config.spec.ts`.
  */
 type Call = (...args: unknown[]) => unknown;
@@ -48,7 +48,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         resetGameplayRng();
     });
 
-    /** A Pit run standing on `floor`, its rest floors by `rule` (none: as shipped). */
+    /** A Pit run standing on `floor`, its rest floors by `rule` (none given: as shipped). */
     function pitOn(floor: number, rule?: PitRestRule): void {
         run.startPitRun(RUN_SEED);
         run.pitAdvanceTo(floor);
@@ -118,7 +118,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
     it('floor 9 leads to a rest floor 10, and that to an ordinary floor 11', async () => {
         pitOn(9, EVERY_TEN);
         const generate = vi.spyOn(DungeonGenerator, 'generateReachableFloor');
-        const { state, spawned, room, build, advance } = sceneOver();
+        const { scene, state, spawned, room, build, advance } = sceneOver();
         await build(9);
         expect(room()).toBeUndefined();
         expect(generate).toHaveBeenCalledTimes(1);
@@ -133,8 +133,14 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         expect(state.getItemLocations()).toEqual([]);
         expect(state.getTrapLocations()).toEqual([]);
         expect(state.getStairLocations().map(({ x, y }) => ({ x, y }))).toEqual([room()!.stairs]);
+        // Electivire is at his counter: a tile to talk to, and the sprite's place
+        const { keeper } = room() as Room & { keeper: BazaarStallPlacement };
+        expect(keeper).toMatchObject({ kind: 'tutor', species: 'Electivire' });
+        expect(scene['bazaarStalls']).toEqual([keeper]);
+        expect(state.getTileStateAt(keeper.x, keeper.y)?.hasBazaarStall).toEqual({ kind: 'tutor', species: 'Electivire' });
 
         await advance();
+        expect(scene['bazaarStalls']).toEqual([]);
         expect(store.floorNumber()).toBe(11);
         expect(room()).toBeUndefined();
         expect(generate).toHaveBeenCalledTimes(2);
@@ -165,8 +171,8 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
     });
 
     it('with the switch off, floor 10 is the floor it always was', async () => {
-        const fingerprint = async (isRestFloor: 'shipped' | 'absent') => {
-            pitOn(10);
+        const fingerprint = async (isRestFloor: 'off' | 'absent') => {
+            pitOn(10, { ...EVERY_TEN, enabled: false });
             const { scene, state, room, build } = sceneOver();
             if (isRestFloor === 'absent') scene['run'] = new Proxy(run, {
                 get: (target, key) => (key === 'isRestFloor' ? undefined : Reflect.get(target, key, target)),
@@ -179,8 +185,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
             const steps = (scene['dungeonGenerationResult'] as { generationSteps: { dungeon_generation_info: object }[] }).generationSteps;
             return { info: steps.at(-1)!.dungeon_generation_info, items: state.getItemLocations(), traps: state.getTrapLocations(), stairs: state.getStairLocations() };
         };
-        expect(BALANCE.pitRest.enabled).toBe(false);
-        expect(await fingerprint('shipped')).toEqual(await fingerprint('absent'));
+        expect(await fingerprint('off')).toEqual(await fingerprint('absent'));
     });
 
     it.each([49, 99])("floor %i's stairs still lead to the trial", async floor => {
@@ -321,6 +326,20 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
             expect(floor.rollFloorWeather).toHaveBeenCalledOnce();
             expect(floor.turnLimit).toBe(BALANCE.pitFloorTurnLimit);
         });
+    });
+
+    it('flashes its name over the field on arrival, and an ordinary floor does not', async () => {
+        pitOn(10, EVERY_TEN);
+        const showFloorBanner = vi.spyOn(store, 'showFloorBanner');
+        const { scene, build } = sceneOver({ playArrivalColumns: vi.fn(), runDungeonName: () => 'Pit' });
+        delete scene['announceFloorEntry'];
+        await build(10);
+        method('announceFloorEntry').call(scene);
+        expect(showFloorBanner).toHaveBeenCalledExactlyOnceWith('story.dungeon.rest-floor.banner');
+        store.advanceFloor();
+        await build(11);
+        method('announceFloorEntry').call(scene);
+        expect(showFloorBanner).toHaveBeenCalledOnce();
     });
 
     it("in a party, a teammate's weather ability brings no sky to a rest floor", async () => {
