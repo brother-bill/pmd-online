@@ -113,8 +113,9 @@ export interface FishingCatchView {
     /**
      * Pokémon only, and only once its roster write has landed: `open` while
      * the card offers Keep or Let it go, then what the player chose. Absent
-     * when nothing joined (the storage was full, a held shiny included). A card left open is a
-     * catch KEPT: casting again or leaving never loses one.
+     * when nothing joined (the storage was full, a held shiny included). A
+     * card left open is a catch KEPT: casting again or leaving never loses
+     * one.
      */
     choice?: CatchChoice;
 }
