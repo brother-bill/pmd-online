@@ -68,6 +68,7 @@ import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import {
     StatusEngine,
     STATUS_META,
@@ -266,7 +267,7 @@ import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
-import { moveRankPpBonuses } from './body-move-ranks';
+import { moveRankPpBonus, moveRankPpBonuses } from './body-move-ranks';
 import type { MoveRankLedger } from '../progression/move-rank-ledger';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
@@ -4639,6 +4640,50 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.store.syncEntities(this.snapshotEntities());
         return { firstAt: joined.firstAt, secondAt: joined.to };
+    }
+
+    /**
+     * Teach a party body a move it chose from a tutor (doc 97 §3: the Pit's
+     * relearner), over `forget` when its four slots are full.
+     *
+     * A free slot always takes it, whatever `forget` says, as in every other
+     * way of learning a move here; the new slot arrives unlinked
+     * (`linksAfterAppend`). A replaced slot is overwritten IN PLACE, so the
+     * links stay on their gaps. Either way the new move starts at full PP
+     * with the team's rank in it (`moveRankPpBonus`) and no other slot's PP
+     * moves.
+     *
+     * Only the live body of the leader or of the player's own party ally
+     * (`holdsMoveLinks`): never a teammate's mirror, an escort or a foe, and
+     * never a body from a floor this engine does not run. False, and nothing
+     * changed, for any other body, a move it knows, and a full moveset with
+     * no move of its own named to forget.
+     *
+     * Whether the move is for sale, and its price, are the caller's
+     * (`buyTutorMove`, `pit-tutor.ts`). `onMoveTaught` is NOT raised: it
+     * quicksaves, and the Poké has not been taken yet.
+     */
+    teachPartyMove(member: DungeonEntity, move: string, forget: string | null): boolean {
+        if (this.linkHolder(member.id) !== member) return false;
+        if (member.moves.includes(move)) return false;
+        const ppBonus = moveRankPpBonus(member, move);
+        if (member.moves.length < MAX_MOVES) {
+            const links = this.getMoveLinks(member.id);
+            member.moves.push(move);
+            this.ppTracker.addMove(member.id, move, ppBonus);
+            this.moveLinksById.set(member.id, linksAfterAppend(member.moves, links));
+            this.addMessage('dungeon.log.move.learned', { name: who(member), move });
+        } else {
+            const slot = forget === null ? -1 : member.moves.indexOf(forget);
+            if (forget === null || slot === -1) return false;
+            member.moves[slot] = move;
+            this.ppTracker.replaceMove(member.id, forget, move, ppBonus);
+            this.addMessage('dungeon.log.move.replaced', { name: who(member), forgot: forget, move });
+        }
+        // The quick-attack binding follows slot 1, as on floor entry.
+        if (member === this.playerAdapter) this.playerAdapter.defaultMoveName = member.moves[0];
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
     }
 
     /**

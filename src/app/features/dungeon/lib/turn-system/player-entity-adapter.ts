@@ -153,6 +153,19 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
+     * The quick-attack binding, which the player's body holds. Whoever
+     * changes the leader's moveset through this adapter keeps it on a move
+     * the leader still has (`learnLevelUpMoves`, `TurnEngine.teachPartyMove`).
+     */
+    get defaultMoveName(): string | undefined {
+        return this.player.defaultMoveName;
+    }
+
+    set defaultMoveName(move: string | undefined) {
+        this.player.defaultMoveName = move;
+    }
+
+    /**
      * Wire the engine's confusion roll (doc 07 §1). Two commit points need
      * it: Phaser input (step / spacebar swing — DungeonPlayer owns those,
      * they animate before the engine ever sees the action) and menu-selected
