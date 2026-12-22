@@ -7086,6 +7086,13 @@ export const BALANCE = {
      */
     rosterCapWarning: { belowCap: 50, step: 10 },
     /**
+     * Gummis for spare duplicates set free (owner 2026-12-22, doc 28 §6): a
+     * spare is 1 point and a spare shiny `shinyPoints`; every
+     * `pointsPerGummi` points of ONE release give 1 Gummi, at most
+     * `gummisPerDay` a game day. Read through `duplicateThanks`.
+     */
+    duplicateThanks: { pointsPerGummi: 5, shinyPoints: 5, gummisPerDay: 3 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not

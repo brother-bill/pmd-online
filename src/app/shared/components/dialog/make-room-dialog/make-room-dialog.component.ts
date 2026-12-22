@@ -103,6 +103,7 @@ const SOURCE_KEYS: Record<string, string> = {
     yard: 'story.grant.from.yard',
     sentry: 'story.grant.from.sentry',
     gift: 'story.grant.from.gift',
+    spares: 'story.grant.from.spares',
     generic: 'story.grant.from.generic',
 };
 
