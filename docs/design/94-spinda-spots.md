@@ -643,6 +643,22 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
   card), and a register, vault or market row, which carries no seed until
   §9: those read `spotSeedOf`'s id-derived pattern, not the owner's rolled
   one.
+### 16.1 The stock spots' soft edge (owner, 2026-12-22)
+
+The owner saw "this weird circle artifact grey line around the patterns" on
+painted portraits. SpriteCollab softened each stock spot with a one-pixel
+edge, in the darker fur shades and in a blend that is neither fur nor spot
+(`SpotRamps.rim`). The eraser knew only the spot shades, so the edge stayed
+and showed through the new pattern. Now, on portraits only:
+
+- the edge goes with its spot, except where it touches line work (an eye's or
+  the head's own shading);
+- the painted spots get an edge of their own, the mid fur shade;
+- a spot covers the head's highlight (`SpotRamps.highlight`), which used to
+  cut it off;
+- an open mouth keeps its color: in the two unshiny coats it is drawn in the
+  spots' own shades and was erased with them.
+
 ## 17. The 3D sheets as built (2026-12-21)
 
 The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
