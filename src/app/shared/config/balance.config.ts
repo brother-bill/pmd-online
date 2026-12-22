@@ -6916,6 +6916,13 @@ export const BALANCE = {
      */
     rosterCap: 1000,
     /**
+     * The warning before that wall (doc 93 §5.3 item 3), counted back from
+     * `rosterCap` so it moves with it: it starts `belowCap` places short of
+     * the cap, and the square's notice repeats every `step` Pokémon after.
+     * Read through `rosterCapWarningStep`, never on its own.
+     */
+    rosterCapWarning: { belowCap: 50, step: 10 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not

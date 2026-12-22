@@ -63,6 +63,7 @@ import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -394,11 +395,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
-                    <p class="cap-meter" [class.full]="capFull()">
+                    <p class="cap-meter" [class.near]="capNear()" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
                         @if (capFull()) {
                         <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        } @else if (capNear()) {
+                        <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
                     <!-- The eight filters fold behind this one control, and
@@ -1089,6 +1092,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
+            }
+
+            .cap-meter.near {
+                color: var(--pmd-warn);
             }
 
             .cap-meter.full {
@@ -1907,6 +1914,8 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+    /** Close to the cap but not at it: the meter's warning color, and its words (doc 93 §5.3). */
+    protected readonly capNear = computed(() => !this.capFull() && rosterCapWarningStep(this.capUsed()) !== null);
 
     // ─── the body's three faces (doc 29 §7a) ───
 

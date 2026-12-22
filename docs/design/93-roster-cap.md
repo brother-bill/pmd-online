@@ -412,6 +412,13 @@ string in en, es and ja, and no number changes. **(decided)**
    Set some free at Chansey's desk to make room for new recruits." The team
    desk meter turns warning-colored from 950, with the words as well as the
    color (WCAG 1.4.1).
+   *Built 2026-12-22:* the numbers are counted back from the cap
+   (`BALANCE.rosterCapWarning`: from 50 below it, then every 10), so a raised
+   cap moves them with it (owner, 2026-12-21). `rosterCapWarningStep` gives
+   the step, and both the meter and `RosterCapNoticeService` read it. The
+   notice shows once per step. The step told is kept in `profile.settings`,
+   and drops without a word when Pokémon are set free. While another notice
+   is up, the Egg's or any other, it waits for the next entry.
 4. **Say why the save stopped.** When the refusal's field is `roster`, the
    cloud-save notice reads "Your roster is over {{cap}} Pokémon, so it
    cannot be backed up to the cloud. Set {{over}} free at Chansey's desk and
@@ -508,7 +515,8 @@ raised. Whatever raises one decides the other in the same change.
 
 - none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
-- none (§7 tickets 3 and 4, §5.3 items 2, 3 and 5: proposed from this doc's pull request)
+- #7071 done: §7 ticket 3's warning, §5.3 item 3 (the meter and the square's notice), built on 2026-12-22
+- none (§7 ticket 3's other half and ticket 4, §5.3 items 2 and 5: proposed from this doc's pull request)
 - none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
 - none (§7 ticket 6, the production distribution: proposed; it needs the read-only production database, which this job could not reach)

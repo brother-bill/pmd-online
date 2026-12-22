@@ -49,6 +49,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
@@ -524,6 +525,7 @@ interface HubGhost {
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly eggHatch = inject(EggHatchService);
+    private readonly rosterCapNotice = inject(RosterCapNoticeService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -3659,11 +3661,21 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // registry row when it hatched is handed over once it has one, and an
         // Egg that can hatch now gets one notice saying so. Never a dialog by
         // itself: the Hatch is the player's, at Kangaskhan Storage.
+        let eggNoticeShown = false;
         try {
             await this.eggHatch.deliverOwedItems();
-            if (alive()) await this.eggHatch.noticeIfReady();
+            if (alive()) eggNoticeShown = await this.eggHatch.noticeIfReady();
         } catch (error) {
             this.crashReports.reportRejection('hub/egg-hatch')(error);
+        }
+        if (!alive()) return;
+        // A roster close to its cap gets one notice per step (doc 93 §5.3).
+        // One notice is up at a time, so the Egg's goes first and this one
+        // keeps, unrecorded, until the next entry.
+        try {
+            if (!eggNoticeShown) await this.rosterCapNotice.noticeIfNear();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/roster-cap-notice')(error);
         }
         if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that

@@ -54,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -66,6 +66,15 @@ describe('the square entry: where the turn-in step sits', () => {
             order.push(`held:${player.inputLocked}`);
             host.holdWalker(false);
             return [];
+        });
+        const noticeIfReady = vi.fn(async () => {
+            if (options.eggThrows) throw new Error('egg broke');
+            return options.eggNotice ?? false;
+        });
+        const noticeIfNear = vi.fn(async () => {
+            order.push('roster-cap');
+            if (options.capThrows) throw new Error('cap broke');
+            return false;
         });
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             hubVisitId: 1,
@@ -88,7 +97,8 @@ describe('the square entry: where the turn-in step sits', () => {
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
-            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady: async () => false },
+            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
+            rosterCapNotice: { noticeIfNear },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
             refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
@@ -97,13 +107,27 @@ describe('the square entry: where the turn-in step sits', () => {
             maybePlayStoryCutscenes: vi.fn(async () => { order.push('beat'); return 'some-beat'; }),
             crashReports,
         }) as unknown as Hub;
-        return { scene, order, turnInFinished, crashReports, run: () => call(scene, 'performHubEntryFlow') };
+        return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the Old Well and the story beat', async () => {
+    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the roster cap, the Old Well and the story beat', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'roster-cap', 'old-well', 'beat', 'old-well']);
+    });
+
+    it('the roster cap notice waits for another entry when the Egg has said its own', async () => {
+        const { noticeIfNear, order, run } = entry({ eggNotice: true });
+        await run();
+        expect(noticeIfNear).not.toHaveBeenCalled();
+        expect(order).toContain('beat');
+    });
+
+    it('an Egg step that throws does not cost the roster cap notice, and one that throws itself is reported', async () => {
+        const { crashReports, order, run } = entry({ eggThrows: true, capThrows: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/egg-hatch', 'hub/roster-cap-notice']);
+        expect(order.slice(order.indexOf('roster-cap'))).toEqual(['roster-cap', 'old-well', 'beat', 'old-well']);
     });
 
     it('holds the walker while it works and hands it back', async () => {
@@ -131,7 +155,7 @@ describe('the square entry: where the turn-in step sits', () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'roster-cap', 'old-well', 'beat', 'old-well']);
     });
 });
 

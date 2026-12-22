@@ -3323,6 +3323,11 @@
                 "meter": "{{used}} / {{cap}}",
                 "meter_aria": "{{used}} de {{cap}} plazas de la lista ocupadas.",
                 "full_hint": "Lista llena. Libera a algunos Pokémon para hacer sitio.",
+                "near_hint": "Casi llena. Libera a algunos Pokémon para hacer sitio.",
+                "notice": {
+                    "near": "Tu lista tiene {{used}} de {{cap}} Pokémon. Libera a algunos en el mostrador de Chansey para hacer sitio a nuevos reclutas.",
+                    "dismiss": "Vale"
+                },
                 "wild": "{{species}} se habría unido, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon en el mostrador del equipo.",
                 "boss": "{{species}} se ofreció a unirse, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon y puede que vuelva a pedirlo.",
                 "raid_held": "Tu lista está llena ({{cap}}), así que el {{species}} variocolor te espera en el Registro del Gremio. Haz sitio y reclámalo allí.",

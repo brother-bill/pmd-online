@@ -452,6 +452,33 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().textContent).not.toContain(enText('story.register.empty'));
     });
 
+    it('the cap meter warns in color and in words from the first step to one below the cap (doc 93 §5.3)', async () => {
+        const component = dialog as unknown as { refresh(): Promise<void> };
+        const cap = BALANCE.rosterCap;
+        const first = cap - BALANCE.rosterCapWarning.belowCap;
+        const meterAt = async (count: number) => {
+            save['getRosterCount'] = () => Promise.resolve(count);
+            await component.refresh();
+            await settle();
+            const meter = pane().querySelector('.cap-meter')!;
+            const hint = meter.querySelector('.cap-hint');
+            // Plain text, so a screen reader reads the words the eye does.
+            expect(hint?.closest('[aria-hidden]') ?? null).toBeNull();
+            return {
+                near: meter.classList.contains('near'),
+                full: meter.classList.contains('full'),
+                hint: hint?.textContent?.trim() ?? null,
+            };
+        };
+        const near = { near: true, full: false, hint: enText('story.register.cap.near_hint') };
+        const full = { near: false, full: true, hint: enText('story.register.cap.full_hint') };
+        expect(await meterAt(first - 1)).toEqual({ near: false, full: false, hint: null });
+        expect(await meterAt(first)).toEqual(near);
+        expect(await meterAt(cap - 1)).toEqual(near);
+        expect(await meterAt(cap)).toEqual(full);
+        expect(await meterAt(cap + 1)).toEqual(full);
+    });
+
     it('labels the art status as a row of the detail pane, like Type and Ability', async () => {
         await windowOf(COLS);
         cell('mon-0001').focus();
