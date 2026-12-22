@@ -686,6 +686,17 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 align-items: stretch;
             }
 
+            /* PREVIEW, layout B (doc 69 §7; the owner picks A or B): the quick
+               slots over the moves, Bag and Menu. Nothing in the game sets
+               this attribute; scripts/capture-landscape-bar.cjs puts it on
+               <html>. The losing layout and the attribute go with the pick. */
+            :host-context([data-landscape-bar='items-first']) .hud-frame.phone.landscape .bottom-bar {
+                --landscape-strip-pad: 6px 6px 0;
+                grid-template-areas:
+                    'strip strip strip'
+                    'moves divider system';
+            }
+
             .hud-frame.phone.landscape app-dungeon-move-cards.bar-cell {
                 grid-area: moves;
             }

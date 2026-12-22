@@ -1277,12 +1277,27 @@ short side ≤ 500px):
   then they collapsed into the Bag button with a count). Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
+  - **PREVIEW, not shipped (2026-12-22): the owner picks layout A or B**
+    ("Show me pictures first"). Both stand in the same box and change only
+    which row is on top:
+    - **A**: the move cards, More, Bag and Menu on top, the quick slots
+      under them ([844×390](previews/landscape-bar-a-844x390.png),
+      [640×360](previews/landscape-bar-a-640x360.png)). The 2026-12-19
+      bullet below describes it.
+    - **B**: the quick slots on top, the move cards, More, Bag and Menu
+      under them ([844×390](previews/landscape-bar-b-844x390.png),
+      [640×360](previews/landscape-bar-b-640x360.png)). It is the same grid
+      with its two rows turned over, behind `data-landscape-bar="items-first"`
+      on `<html>`, which only `scripts/capture-landscape-bar.cjs` sets.
+    - That script took the pictures and measured both on 2026-12-22: no
+      overlap with a deck control, and every target 44 CSS px or more, in
+      all four.
   - **2026-12-09 (#6105)**: the quick slots stayed folded here. The bar
     was right-aligned along the bottom edge, and the deck's face diamond
     and START stood over that row: measured at 844×390 with the slots
     folded, the bar was x 520-841, y 316-387 CSS px, with B at x 722-770,
     y 318-366 (already over Bag).
-  - **2026-12-19 (the landscape follow-up to #6125)**: the bar stands in the middle
+  - **2026-12-19 (layout A; the landscape follow-up to #6125)**: the bar stands in the middle
     column the deck leaves and shows the quick slots. The deck publishes
     `barBand` (`touch-deck-band.ts`: `--pmd-touch-bar-left`, `-right`,
     `-bottom` on `:root`), which is right of L and the resting stick, left
@@ -1654,6 +1669,9 @@ R1 any time.
   Monster House chip already reads the dungeon (`buildsMonsterHouses`).
 - none (owned by doc 68 §3.2 item 2) The region maps behind Visit [region]
   (D7, §11 Phase 3).
+- none (the owner's pick, asked 2026-12-22) The phone landscape bar's layout,
+  A or B (§7). The pick removes the other layout and the
+  `data-landscape-bar` attribute before anything ships.
 - none (idea, not approved) Moving the spawn tables out of the main bundle
   into a lazy chunk (§12 risk 6), and a repainted gate map with the act
   regions foregrounded (§9).

@@ -519,7 +519,8 @@ import {
             :host-context(.phone.landscape) .strip {
                 grid-area: strip;
                 justify-self: center;
-                padding: 0 6px 6px;
+                /* The overlay's preview layout B turns it over */
+                padding: var(--landscape-strip-pad, 0 6px 6px);
             }
 
             :host-context(.phone.landscape) .system {
