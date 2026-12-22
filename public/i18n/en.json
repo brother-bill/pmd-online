@@ -2418,6 +2418,7 @@
                 "parked": {
                     "title": "Follow into {{dungeon}}?",
                     "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
+                    "money": "The {{money}} Poké it found goes to your wallet.",
                     "confirm": "Send items to storage & follow",
                     "cancel": "Stay behind"
                 },

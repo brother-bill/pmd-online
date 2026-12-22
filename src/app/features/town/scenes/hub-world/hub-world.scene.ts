@@ -5961,7 +5961,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
-        // player choose: send its loot home and follow, or stay behind.
+        // player choose: send its loot and Poké home and follow, or stay
+        // behind.
         // Unless it is THIS run (doc 52 §3.3): the quicksave is our own
         // place in the party's expedition, so it is resumed below — bag,
         // belly, team and the Pit's copies — with nothing asked or banked.
@@ -5976,15 +5977,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
+            const money = parked.money ?? 0;
             const follow = await this.dialogService.confirm({
                 title: this.storyText('story.hub.party.parked.title', { dungeon: dungeonName }),
                 body: this.storyText('story.hub.party.parked.body', { floor: String(parked.floorNumber) }),
+                ...(money > 0 ? { note: this.storyText('story.hub.party.parked.money', { money: String(money) }) } : {}),
                 confirmLabel: this.storyText('story.hub.party.parked.confirm'),
                 cancelLabel: this.storyText('story.hub.party.parked.cancel'),
             });
             if (!follow) return 'stayed';
-            await this.bankLootToStorage(parked);
-            await this.db.clearRunState(parked.dungeonId);
+            await this.retireParkedRun(parked);
         }
 
         // A story run (doc 68 §3.2 item 5b) goes by its own id, never a
