@@ -2311,8 +2311,8 @@
                 "missing": "Falta",
                 "any": {
                     "pay": "Paga con {{need}} objetos exclusivos cualesquiera",
-                    "less": "Un {{item}} menos",
-                    "more": "Un {{item}} más",
+                    "less": "Quitar uno: {{item}}",
+                    "more": "Añadir uno: {{item}}",
                     "count": "{{chosen}} de {{held}}",
                     "chosen": "Elegidos: {{count}} de {{need}}",
                     "none-held": "No tienes objetos exclusivos."
