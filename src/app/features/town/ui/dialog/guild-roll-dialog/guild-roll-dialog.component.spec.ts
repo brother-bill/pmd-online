@@ -117,6 +117,7 @@ async function render(opts: Options = {}) {
         report: vi.fn(async () => 'sent' as const),
     };
     const claims: Claim[] = [];
+    const walkFocus = vi.fn();
     const confirm = vi.fn(async () => opts.confirm ?? true);
     const openSignIn = vi.fn(async () => undefined);
     const friends = { friends: signal<Friend[] | null>(opts.friends ?? []), refresh: vi.fn(async () => undefined) };
@@ -140,7 +141,7 @@ async function render(opts: Options = {}) {
                 provide: DialogService,
                 useValue: {
                     confirm,
-                    walkFocus: vi.fn(),
+                    walkFocus,
                     drivesInput: () => false,
                     claimInput: (claim: Claim) => {
                         claims.push(claim);
@@ -176,7 +177,7 @@ async function render(opts: Options = {}) {
         await settle();
     };
     const notice = () => el.querySelector('.notice')!.textContent!.trim();
-    return { fixture, el, guilds, claims, confirm, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
+    return { fixture, el, guilds, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
 }
 
 describe('GuildRollDialogComponent (doc 87 §6)', () => {
@@ -515,6 +516,84 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         await settle();
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe(text('story.guild_roll.roll.heading'));
         expect(claims).toHaveLength(0);
+    });
+
+    describe('the grid of tiles', () => {
+        const EIGHT = Array.from({ length: 8 }, (_, index) => summary(index + 1, `Guild ${index + 1}`, 'GG', index < 2));
+        const page: Record<string, GuildRollPage> = { first: { items: EIGHT, nextCursor: null, hasMore: false } };
+        const tilesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.roll > li > .roll-row')];
+        /** jsdom lays nothing out: stand the tiles `columns` to a row. */
+        const layOut = (tiles: HTMLElement[], columns: number) =>
+            tiles.forEach((tile, index) => {
+                tile.getBoundingClientRect = () => new DOMRect((index % columns) * 100, Math.floor(index / columns) * 140, 90, 130);
+            });
+        const arrow = (key: string) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.activeElement!.dispatchEvent(event);
+            return event;
+        };
+
+        it('is still one named list, in the order api-time sent', async () => {
+            const { el } = await render({ pages: page });
+            const list = el.querySelector('ul.roll')!;
+            expect(list.getAttribute('role')).toBeNull();
+            expect(el.querySelector(`#${list.getAttribute('aria-labelledby')}`)!.textContent!.trim()).toBe(text('story.guild_roll.roll.list'));
+            expect(tilesOf(el).map(tile => tile.dataset['guildId'])).toEqual(EIGHT.map(guild => String(guild.id)));
+        });
+
+        it('the arrows follow its rows and columns, and leave it past an edge from its end tile', async () => {
+            const { el, walkFocus } = await render({ pages: page });
+            const tiles = tilesOf(el);
+            layOut(tiles, 4);
+            tiles[1]!.focus();
+            expect(arrow('ArrowDown').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(tiles[5]);
+            arrow('ArrowRight');
+            expect(document.activeElement).toBe(tiles[6]);
+            arrow('ArrowUp');
+            expect(document.activeElement).toBe(tiles[2]);
+            expect(walkFocus).not.toHaveBeenCalled();
+
+            // The dialog's walk goes by DOM order, so it starts from the grid's first or last tile.
+            arrow('ArrowUp');
+            expect(document.activeElement).toBe(tiles[0]);
+            expect(walkFocus).toHaveBeenLastCalledWith(-1);
+            tiles[5]!.focus();
+            arrow('ArrowDown');
+            expect(document.activeElement).toBe(tiles[7]);
+            expect(walkFocus).toHaveBeenLastCalledWith(1);
+            // Every other key stays the button's own.
+            expect(arrow('Enter').defaultPrevented).toBe(false);
+        });
+
+        it('owns its arrows, so the d-pad reaches it as arrows (DialogService)', async () => {
+            const { el } = await render({ pages: page });
+            expect(el.querySelector('ul.roll')!.hasAttribute('data-pmd-arrow-owner')).toBe(true);
+        });
+
+        it('Back and B return focus to the tile the guild was opened from', async () => {
+            const { el, press, claims, settle } = await render();
+            tilesOf(el)[1]!.click();
+            await settle();
+            expect(document.activeElement).toBe(el.querySelector('.view-title'));
+            await press(text('story.guild_roll.back'));
+            expect(document.activeElement).toBe(tilesOf(el)[1]);
+
+            tilesOf(el)[0]!.click();
+            await settle();
+            claims[0]!.cancel();
+            await settle();
+            expect(document.activeElement).toBe(tilesOf(el)[0]);
+        });
+
+        it('stays on the heading when that guild is no longer on the page', async () => {
+            const { el, guilds, press, settle } = await render();
+            tilesOf(el)[1]!.click();
+            await settle();
+            guilds.loadRoll.mockImplementation(async () => ({ ok: true, data: { items: [LAMPS], nextCursor: null, hasMore: false } }));
+            await press(text('story.guild_roll.back'));
+            expect(document.activeElement).toBe(el.querySelector('.view-title'));
+        });
     });
 
     it('a guild that is gone says so, with Try again', async () => {
