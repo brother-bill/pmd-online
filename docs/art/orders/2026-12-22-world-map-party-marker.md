@@ -4,12 +4,12 @@ _For #7156 and doc 41 (`docs/design/41-world-map.md`, §4.3 and §5). This is
 the order for the operator, who draws with PixelLab and, after the owner's
 yes, publishes to the CDN._
 
-**Status (2026-12-22): APPROVED, waiting for the upload.** The owner picked
+**Status (2026-12-22): APPROVED, uploaded and switched on.** The owner picked
 `straight` and said yes to its upload. The file is
 `docs/reference/world-map-art/feature/world-map/marker-party.png` (247 bytes),
-for the CDN key `feature/world-map/marker-party.png`. The game is wired for it
-(doc 41 §4.3) and draws the same arrow in CSS, with the word, until the file
-is up. `lean` and `wedge` stay here as sources only.
+for the CDN key `feature/world-map/marker-party.png`. The game draws it (doc 41
+§4.3), and the same arrow in CSS, with the word, whenever the file has not
+loaded. `lean` and `wedge` stay here as sources only.
 
 **What the owner turned down**, both on 2026-12-22. The pictures are out of the
 tree, and the commits named here still hold them.
