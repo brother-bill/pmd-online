@@ -548,6 +548,16 @@ export interface EntityStats {
      * Plain data like the rest of stats, so it survives a quicksave.
      */
     stageResetTurn?: number;
+    /**
+     * A wild Pokémon that runs from the team instead of fighting it: while it
+     * sees a foe it steps away, over tiles that foe could stand on too
+     * (`EnemyAI.decide`). It fights when it has no step to take, and out of
+     * sight it behaves as any wild Pokémon. It never leaves the floor. Read
+     * on an enemy only. On stats for `pinchWarped`'s reason: a leader switch
+     * rebuilds every foe and keeps its stats (`captureEnemyCarry`). Absent
+     * on every ordinary foe.
+     */
+    runsFromFoes?: boolean;
 }
 
 /**

@@ -1079,6 +1079,22 @@ export class EnemyAI {
             }
         }
 
+        // A wild Pokémon marked as a runner (`EntityStats.runsFromFoes`) backs
+        // away from the foe it sees, over tiles that foe could stand on too:
+        // free to cross water or enter walls, a flyer circled a pool and a
+        // Ghost sat in the rock, and a melee team never reached either
+        // (`runs-from-foes.spec.ts`). Cornered, it falls through to its normal
+        // turn and fights, the same concession as above. Draws nothing.
+        if (player && entity.stats.runsFromFoes && isEnemy(entity)) {
+            const followable = (pos: GridPosition) =>
+                moveWalkable(pos) && (context.isWalkableFor?.(player, pos) ?? context.isWalkable(pos));
+            const away = this.retreatStep(entity, player.position, context, followable);
+            if (away) {
+                this.updateMemory(entity, player.position, true);
+                return away;
+            }
+        }
+
         // Wary Fighter IQ: a fresh miss makes the holder back off a square this
         // turn (once) instead of pressing the attack. Flag is set in combat.
         if (entity.stats.waryRetreat) {
