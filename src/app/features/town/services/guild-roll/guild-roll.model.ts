@@ -15,6 +15,7 @@ import {
     type GuildRole,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { accountHoldIn, type AccountHold } from '../../../../shared/lib/http/account-hold';
 import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request';
 
 /**
@@ -35,6 +36,8 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
  *
  *  - `ok`: done.
  *  - a `GuildErrorCode`: api-time's own refusal (`guild-full`, `rejoin-wait` …).
+ *  - `account-banned`, `account-frozen`: the account may not write to the
+ *    roll now (`accountHoldIn`). Reading stays open.
  *  - `signed-out`: no account session, or one api-time refused (401).
  *  - `offline`: no answer at all.
  *  - `rate-limited`: a 429 that is not the guild routes' own code.
@@ -42,7 +45,14 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
  *  - `unavailable`: a 5xx, a timeout, a refusal this build does not know, or
  *    an api-time older than the routes.
  */
-export type GuildOutcome = 'ok' | GuildErrorCode | 'signed-out' | 'offline' | 'invalid-response' | 'unavailable';
+export type GuildOutcome =
+    | 'ok'
+    | GuildErrorCode
+    | `account-${AccountHold}`
+    | 'signed-out'
+    | 'offline'
+    | 'invalid-response'
+    | 'unavailable';
 
 const GUILD_CODES = new Set<string>(Object.values(GUILD_ERROR_CODES));
 
@@ -51,6 +61,8 @@ export function guildOutcomeOf(answer: PmdRequestRefused): GuildOutcome {
     if (answer.status === null) return answer.refusal === 'timeout' ? 'unavailable' : 'offline';
     if (answer.refusal === 'signed-out') return 'signed-out';
     if (answer.refusal === 'malformed') return 'invalid-response';
+    const hold = accountHoldIn(answer.body);
+    if (hold) return `account-${hold}`;
     const code = errorCode(answer.body);
     if (typeof code === 'string' && GUILD_CODES.has(code)) return code as GuildErrorCode;
     if (answer.status === 429) return GUILD_ERROR_CODES.rateLimited;
@@ -83,6 +95,8 @@ export const GUILD_OUTCOME_KEYS: Readonly<Record<GuildOutcome, string>> = {
     'leader-must-hand-over': 'story.guild_roll.outcome.leader-must-hand-over',
     'role-unchanged': 'story.guild_roll.outcome.role-unchanged',
     'rate-limited': 'story.guild_roll.outcome.rate-limited',
+    'account-banned': 'story.guild_roll.outcome.account-banned',
+    'account-frozen': 'story.guild_roll.outcome.account-frozen',
     'signed-out': 'story.guild_roll.outcome.signed-out',
     offline: 'story.guild_roll.outcome.offline',
     'invalid-response': 'story.guild_roll.outcome.invalid-response',

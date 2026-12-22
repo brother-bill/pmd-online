@@ -2019,12 +2019,13 @@ export class TeamManagementDialogComponent {
      * not act on and hid the only two facts they could: how much is still
      * waiting, and when it will be tried again. So the queue state speaks
      * first and the HTTP failure is the fallback for when there is nothing
-     * queued to describe.
+     * queued to describe. A banned or frozen account comes before both: the
+     * queue's line would promise a seal the next sync cannot get.
      */
     protected readonly registryNotice = computed(() => {
         const { pending, retryAt } = this.registry.syncStatus();
         const failure = this.registry.failure();
-        if (pending > 0) {
+        if (pending > 0 && !failure?.held) {
             return retryAt > Date.now()
                 ? this.t('story.register.sync.pending_retry', {
                       count: pending,

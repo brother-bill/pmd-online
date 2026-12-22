@@ -2418,6 +2418,7 @@
                 "parked": {
                     "title": "Follow into {{dungeon}}?",
                     "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
+                    "money": "The {{money}} Poké it found goes to your wallet.",
                     "confirm": "Send items to storage & follow",
                     "cancel": "Stay behind"
                 },
@@ -5083,6 +5084,8 @@
                 "pending_retry": "Guild Register: {{count}} still to file, next try at {{time}}. Your Pokémon are playable either way.",
                 "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
                 "already_filed": "The Guild Register already holds another Pokémon in this one's place, so its pending registration has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
+                "raid_account_banned": "This account is banned from online play, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
+                "raid_account_frozen": "This account is under review, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },
@@ -19062,6 +19065,8 @@
                 "rename-cooldown": "A Guild can be renamed once a week.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
+                "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
+                "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",
                 "signed-out": "Sign in to use the Guild Roll.",
                 "offline": "Could not reach the server. Check your connection and try again.",
@@ -21754,6 +21759,8 @@
             "inProgress": "{{species}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
+            "accountBanned": "This account is banned from online play, so {{species}} can't be sent to brobot. Nothing moved.",
+            "accountFrozen": "This account is under review, so {{species}} can't be sent to brobot until that is settled. Nothing moved.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
             "failed": "Something went wrong and nothing moved. Try again.",
             "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
@@ -22055,6 +22062,8 @@
             "inProgress": "{{name}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
+            "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
+            "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
             "failed": "Something went wrong and nothing moved. Try again.",
             "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
         }
