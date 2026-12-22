@@ -10,6 +10,9 @@ import { PmdScrollShellComponent } from '../../../../../shared/components/scroll
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import type { DuplicateThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
 
 /** One Pokémon the player is about to set free, as the confirm names it. */
 export interface ReleaseConfirmMember {
@@ -30,6 +33,8 @@ export interface ReleaseConfirmData {
     members: readonly ReleaseConfirmMember[];
     /** Every one of them is a spare duplicate, so one of each stays (#7371). */
     oneOfEachStays: boolean;
+    /** What the spares among them give back (`previewSpareThanks`); null when none pays. */
+    thanks: DuplicateThanks | null;
 }
 
 /**
@@ -49,6 +54,10 @@ export interface ReleaseConfirmData {
  * press held from the menu that opened it cannot answer it. B, Escape and the
  * X close it, which is Keep. The list is a plain `<ul>` with an accessible
  * name: nothing in it is a control.
+ *
+ * Under that it says what comes back for the spare duplicates among them (doc
+ * 28 §6): the Gummis, or how far short of one they are, what is left over and
+ * lost, or that today's limit is reached.
  *
  * It scrolls between a title and two buttons that stay put, however many
  * names it holds (every spare duplicate at once can be hundreds). On a
@@ -76,6 +85,9 @@ export interface ReleaseConfirmData {
                 <p class="intro">{{ intro }}</p>
                 @if (data.oneOfEachStays) {
                 <p class="intro one-of-each">{{ t('story.register.release.one_of_each') }}</p>
+                }
+                @for (line of thanksLines; track $index) {
+                <p class="intro thanks">{{ line }}</p>
                 }
                 <ul class="members" [attr.aria-label]="t('story.register.release.list_label')">
                     @for (member of data.members; track $index) {
@@ -227,6 +239,33 @@ export class ReleaseConfirmDialogComponent {
 
     protected readonly anySealed = this.data.members.some(member => member.registered);
 
+    /**
+     * What comes back, one sentence a line; none when no spare pays. Above
+     * the list, which can be hundreds of names long.
+     */
+    protected readonly thanksLines: readonly string[] = this.linesFor(this.data.thanks);
+
+    private linesFor(thanks: DuplicateThanks | null): string[] {
+        if (!thanks) return [];
+        const { pointsPerGummi: per, shinyPoints: shiny, gummisPerDay: limit } = BALANCE.duplicateThanks;
+        if (thanks.dayFull) return [this.t('story.register.release.thanks_limit', { limit })];
+        if (thanks.count === 0) {
+            return [this.t('story.register.release.thanks_short', { per, shiny, points: thanks.points })];
+        }
+        const lines = [
+            this.t('story.register.release.thanks_gives', {
+                item: itemNameText(thanks.itemId, (key, params) => this.t(key, params)),
+                count: thanks.count,
+            }),
+        ];
+        if (thanks.withheld > 0) {
+            lines.push(this.t('story.register.release.thanks_limit_cut', { limit }));
+        } else if (thanks.leftover > 0) {
+            lines.push(this.t('story.register.release.thanks_leftover', { per, shiny, points: thanks.leftover }));
+        }
+        return lines;
+    }
+
     /** Items whose every icon link failed: the words stand alone. */
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
 
@@ -259,10 +298,11 @@ export async function confirmRelease(
     dialogs: DialogService,
     members: readonly ReleaseConfirmMember[],
     oneOfEachStays: boolean,
+    thanks: DuplicateThanks | null,
 ): Promise<boolean> {
     const ref = dialogs.open<ReleaseConfirmDialogComponent, ReleaseConfirmData, boolean>(
         ReleaseConfirmDialogComponent,
-        { role: 'alertdialog', data: { members, oneOfEachStays } },
+        { role: 'alertdialog', data: { members, oneOfEachStays, thanks } },
         { prompt: true },
     );
     return (await firstValueFrom(ref.closed)) === true;

@@ -147,10 +147,12 @@ export class ItemGrantService {
      * entry always drains, so this is where a returning save is migrated:
      * furniture that was filling Kangaskhan's limit moves to home storage,
      * the locked copies it was crowding out move back up, and only then is
-     * anything owed placed against the room that freed.
+     * anything owed placed against the room that freed. Gummis a closed tab
+     * left between their day's count and this ledger are owed next.
      */
     async drain(opts: { interactive?: boolean } = {}): Promise<DeliveredGrant[]> {
         await this.save.normalizeStorageOverflow();
+        await this.save.settleSpareThanks();
         const delivered: DeliveredGrant[] = [];
         for (const owed of await this.store.queued()) {
             const placed = await this.grant({

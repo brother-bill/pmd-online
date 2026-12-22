@@ -57,6 +57,15 @@ import {
 } from '../../../shared/lib/roster/roster-query';
 import type { RosterFilters, RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
 import { spareDuplicates } from '../../../shared/lib/roster/roster-duplicates';
+import {
+    SPARE_THANKS_SETTING,
+    duplicateThanks,
+    formatSpareThanks,
+    parseSpareThanks,
+    spareThanksToday,
+    type DuplicateThanks,
+    type OwedSpareThanks,
+} from '../../../shared/lib/roster/duplicate-thanks';
 import { resolveSpeciesFilter, typeMembersFor } from '../../../shared/lib/roster/species-filter';
 import { nextRecruitedAt } from '../../../shared/lib/roster/recruit-order';
 import type { YardAward, YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
@@ -301,6 +310,8 @@ export interface ReleaseOutcome {
 export interface PlayerReleaseOutcome extends ReleaseOutcome {
     /** The held items the freed Pokémon carried, now in storage, one per holder. */
     stored: string[];
+    /** The Gummis owed for the spares among them, in the grant ledger; null for none. */
+    thanks: OwedSpareThanks | null;
 }
 
 /** One serialised town-records edit: what to merge, and what to hand back. */
@@ -1590,18 +1601,28 @@ export class SaveService {
      *
      * One storage mutation for the lot, so a save swapped mid-release does
      * not get half of it.
+     *
+     * `thanksAt` (`ServerClock.now()`) also owes the player the Gummis for the
+     * spare duplicates among them (`duplicateThanks`, doc 28 §6), worked out
+     * from what was really freed. Only the team desk passes it: a pond catch
+     * let go on its card pays nothing. The caller delivers `thanks` through
+     * `ItemGrantService`.
      */
-    async releaseFromRoster(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+    async releaseFromRoster(
+        ids: readonly string[],
+        opts: { readonly thanksAt?: Date } = {},
+    ): Promise<PlayerReleaseOutcome> {
         return (
-            (await this.storageMutation(() => this.releaseFromRosterOwned(ids))) ?? {
+            (await this.storageMutation(() => this.releaseFromRosterOwned(ids, opts.thanksAt))) ?? {
                 freed: [],
                 refused: ids.map(id => ({ id, reason: 'missing' as const })),
                 stored: [],
+                thanks: null,
             }
         );
     }
 
-    private async releaseFromRosterOwned(ids: readonly string[]): Promise<PlayerReleaseOutcome> {
+    private async releaseFromRosterOwned(ids: readonly string[], thanksAt?: Date): Promise<PlayerReleaseOutcome> {
         const collections = await this.db.collections();
         const { heroRosterId, partnerRosterId } = await this.getProfile();
         const refusedLeader: ReleaseOutcome['refused'] = [];
@@ -1622,7 +1643,79 @@ export class SaveService {
             await this.bankToStorageOwned(item, 1);
             stored.push(item);
         }
-        return { freed: outcome.freed, refused: [...refusedLeader, ...outcome.refused], stored };
+        const thanks = thanksAt ? await this.oweSpareThanksOwned(outcome.freed, thanksAt) : null;
+        return { freed: outcome.freed, refused: [...refusedLeader, ...outcome.refused], stored, thanks };
+    }
+
+    /**
+     * What `releaseFromRoster` would give for these ids now, for the
+     * confirmation to say first. Whoever a release refuses is counted as
+     * staying, as the release itself will find.
+     */
+    async previewSpareThanks(ids: readonly string[], now: Date): Promise<DuplicateThanks | null> {
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        const asked = new Set(ids);
+        const goes = (entry: PmdRosterEntry) =>
+            asked.has(entry.id) &&
+            entry.id !== profile.heroRosterId &&
+            entry.id !== profile.partnerRosterId &&
+            entry.partySlot !== 0;
+        const today = spareThanksToday(parseSpareThanks(profile.settings?.[SPARE_THANKS_SETTING]), now);
+        return duplicateThanks(roster.filter(goes), roster.filter(entry => !goes(entry)), today.given);
+    }
+
+    /**
+     * Count the Gummis for these freed Pokémon against the day and owe them,
+     * once. ONE profile commit holds the day's count and what is owed; the
+     * grant row comes after it, and what is owed is then struck off
+     * (`settleSpareThanksOwned`). A tab that closes in between finishes on
+     * the next `ItemGrantService.drain`, under the same grant id.
+     *
+     * The Pokémon are gone by now, so nothing here may fail the release: an
+     * error is logged and the release stands without (or before) its thanks.
+     * The caller holds the save queue.
+     */
+    private async oweSpareThanksOwned(freed: readonly PmdRosterEntry[], now: Date): Promise<OwedSpareThanks | null> {
+        if (freed.length === 0) return null;
+        try {
+            // An earlier release's, first: this one writes over its record.
+            await this.settleSpareThanksOwned();
+            const left = await this.getRoster();
+            const grantId = `spare-thanks:${mintId()}`;
+            const owed = await this.mutateProfile<OwedSpareThanks | null>(current => {
+                const record = parseSpareThanks(current.settings?.[SPARE_THANKS_SETTING]);
+                const today = spareThanksToday(record, now);
+                const thanks = duplicateThanks(freed, left, today.given);
+                const gives = thanks && thanks.count > 0 ? { grantId, itemId: thanks.itemId, qty: thanks.count } : null;
+                // A stamp ahead of today is brought back even when nothing is
+                // given, or its count would be charged again tomorrow.
+                if (!gives && record.day <= today.day) return { patch: {}, result: null };
+                const next = formatSpareThanks({ ...today, given: today.given + (gives?.qty ?? 0), owed: gives });
+                return { patch: { settings: { ...current.settings, [SPARE_THANKS_SETTING]: next } }, result: gives };
+            });
+            if (owed) await this.settleSpareThanksOwned();
+            return owed;
+        } catch (error) {
+            this.logger.warn('save/spare-thanks', error);
+            return null;
+        }
+    }
+
+    /** Put Gummis a closed tab left counted but not owed into the grant ledger. */
+    async settleSpareThanks(): Promise<void> {
+        await this.storageMutation(() => this.settleSpareThanksOwned());
+    }
+
+    private async settleSpareThanksOwned(): Promise<void> {
+        const owed = parseSpareThanks((await this.findProfile())?.settings?.[SPARE_THANKS_SETTING]).owed;
+        if (!owed) return;
+        await this.grants.enqueueOwned({ id: owed.grantId, itemId: owed.itemId, qty: owed.qty, source: 'spares' }, () => true);
+        await this.mutateProfile(current => {
+            const record = parseSpareThanks(current.settings?.[SPARE_THANKS_SETTING]);
+            if (record.owed?.grantId !== owed.grantId) return { patch: {}, result: null };
+            const settled = formatSpareThanks({ ...record, owed: null });
+            return { patch: { settings: { ...current.settings, [SPARE_THANKS_SETTING]: settled } }, result: null };
+        }, { housekeeping: true });
     }
 
     /**

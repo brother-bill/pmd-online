@@ -20,6 +20,9 @@ import { DOCUMENT } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { ItemGrantService, type GrantResult } from '../../../../../core/services/grant/item-grant.service';
+import type { OwedSpareThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
 import { townLookIdOf } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
@@ -327,7 +330,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  *   made. A press on a marked cell keeps that one out this time, a star keeps
  *   it out every time.
  *
- * A freed Pokémon's held item goes to storage (`releaseFromRoster`). The
+ * A freed Pokémon's held item goes to storage (`releaseFromRoster`), and
+ * spare duplicates give Gummis back (`deliverThanks`). The
  * hero, the partner and the leader cannot be freed, and the UI says so rather
  * than hiding the option: the menu item is soft-disabled with the reason as
  * its hint. Select mode is stricter: those three and every starter or partner
@@ -1821,6 +1825,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly grants = inject(ItemGrantService);
+    private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
@@ -2980,6 +2986,13 @@ export class TeamManagementDialogComponent {
      * duplicate, which the confirmation then says.
      */
     private async release(members: readonly PmdRosterEntry[], oneOfEachStays = false): Promise<void> {
+        const ids = members.map(member => member.id);
+        // Only words for the confirmation: failing to work them out must not
+        // keep anybody from being set free.
+        const thanks = await this.save.previewSpareThanks(ids, this.clock.now()).catch((error: unknown) => {
+            this.crashReports.reportRejection('team/spare-thanks-preview')(error);
+            return null;
+        });
         const confirmed = await confirmRelease(
             this.dialogs,
             members.map(member => ({
@@ -2992,13 +3005,14 @@ export class TeamManagementDialogComponent {
                 shiny: member.shiny === true,
             })),
             oneOfEachStays,
+            thanks,
         );
         if (!confirmed) {
             this.notice.set(this.t('story.register.free.cancelled'));
             return;
         }
 
-        const outcome = await this.save.releaseFromRoster(members.map(member => member.id));
+        const outcome = await this.save.releaseFromRoster(ids, { thanksAt: this.clock.now() });
         if (this.selectMode()) {
             this.selected.set(new Map());
             this.selectMode.set(false);
@@ -3015,15 +3029,48 @@ export class TeamManagementDialogComponent {
         const refused = outcome.refused.find(
             r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader',
         );
+        const thanked = outcome.thanks ? await this.deliverThanks(outcome.thanks) : '';
         const done = outcome.stored.length
             ? this.t('story.register.free.done_stored', {
                   count: outcome.freed.length,
                   items: outcome.stored.map(item => this.itemName(item)).join(', '),
               })
             : this.t('story.register.free.done', { count: outcome.freed.length });
-        this.notice.set(refused ? this.t(`story.register.free.refused_${refused.reason}`) : done);
-        this.announcement.set(done);
+        this.notice.set((refused ? this.t(`story.register.free.refused_${refused.reason}`) : done) + thanked);
+        this.announcement.set(done + thanked);
         await this.refresh();
+    }
+
+    /**
+     * Hand over the Gummis a release owes, and say where they went, as a
+     * sentence to follow the notice's own. They are in the grant ledger
+     * already, so one that cannot land now waits there for the next drain.
+     */
+    private async deliverThanks(owed: OwedSpareThanks): Promise<string> {
+        const { grantId, itemId, qty } = owed;
+        let placed: GrantResult | null = null;
+        try {
+            placed = await this.grants.grant({
+                id: grantId,
+                itemId,
+                qty,
+                source: 'spares',
+                // With no room anywhere, ask for some; never over a closed desk.
+                interactive: !this.destroyRef.destroyed,
+            });
+            // Another tab's drain got to it first: say where that put it.
+            if (placed === 'already-granted') placed = await this.grants.outcomeOf(grantId);
+        } catch (error) {
+            this.crashReports.reportRejection('team/spare-thanks')(error);
+        }
+        if (placed === 'declined') return '';
+        const key =
+            placed === 'bag'
+                ? 'story.register.free.thanks_bag'
+                : placed === 'storage'
+                  ? 'story.register.free.thanks_storage'
+                  : 'story.register.free.thanks_waiting';
+        return ` ${this.t(key, { item: this.itemName(itemId), count: qty })}`;
     }
 
     protected async claimPrize(prize: PendingPrize): Promise<void> {

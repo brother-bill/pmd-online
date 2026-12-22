@@ -13,6 +13,8 @@ import { DialogPageInputService } from '../../../../../core/services/input/dialo
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { TOWN_LOOK_SETTING } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { FakeServerClock } from '../../../../../../testing/fake-server-clock';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
@@ -238,6 +240,9 @@ describe('team & guild register — the party as the first cells of one box of i
     const registryFailure = signal<{ key: string; status: number } | null>(null);
     const registrySyncStatus = signal({ pending: 0, retryAt: 0 });
     const release = vi.fn(() => Promise.resolve());
+    const NOW = new Date('2026-12-22T17:00:00Z');
+    const grant = vi.fn();
+    const outcomeOf = vi.fn();
 
     /** The party session, recorded: Make leader has to announce the switch. */
     interface SessionStub {
@@ -252,6 +257,7 @@ describe('team & guild register — the party as the first cells of one box of i
         moveToParty: ReturnType<typeof vi.fn>;
         moveToStorage: ReturnType<typeof vi.fn>;
         releaseFromRoster: ReturnType<typeof vi.fn>;
+        previewSpareThanks: ReturnType<typeof vi.fn>;
         [key: string]: unknown;
     }
 
@@ -264,6 +270,8 @@ describe('team & guild register — the party as the first cells of one box of i
         registryFailure.set(null);
         registrySyncStatus.set({ pending: 0, retryAt: 0 });
         release.mockClear();
+        grant.mockReset().mockResolvedValue('bag');
+        outcomeOf.mockReset().mockResolvedValue('storage');
         media = new FakeMediaMatcher();
         const entries = roster();
         team = entries;
@@ -329,8 +337,10 @@ describe('team & guild register — the party as the first cells of one box of i
                     freed: ids,
                     refused: [],
                     stored: ids.flatMap(id => entry(id).heldItem ?? []),
+                    thanks: null,
                 }),
             ),
+            previewSpareThanks: vi.fn(() => Promise.resolve(null)),
             // Writes through, so the refresh after a reorder reads it back.
             updateRosterEntry: vi.fn((id: string, patch: Partial<PmdRosterEntry>) => {
                 Object.assign(entry(id), patch);
@@ -390,6 +400,8 @@ describe('team & guild register — the party as the first cells of one box of i
                 // The hover card's pad hints read ngx-translate directly.
                 { provide: TranslateService, useValue: transStub },
                 { provide: SaveService, useValue: save },
+                { provide: ItemGrantService, useValue: { grant, outcomeOf } },
+                new FakeServerClock(NOW).provider(),
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
                 {
                     provide: RegistryService,
@@ -2233,9 +2245,10 @@ describe('team & guild register — the party as the first cells of one box of i
                     { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true, shiny: true },
                 ],
                 oneOfEachStays: false,
+                thanks: null,
             },
         ]);
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003']);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(['mon-0003']);
         expect(pane().querySelector('.notice')!.textContent).toContain(
             '1 Pokémon set free. Held items went to storage: Oran Berry.',
@@ -2314,7 +2327,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(asked).toHaveLength(1);
         const species = (id: string) => SPECIES[Number(id.slice(4)) - 1];
         expect(asked[0].members.map(m => m.species)).toEqual(marked.map(species));
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(marked);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(marked, { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(marked);
         // Done is done: the marks and the mode go together, and focus lands
         // on Select rather than on the Set free button that just went away.
@@ -2377,7 +2390,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(asked).toHaveLength(1);
         expect(asked[0].members).toHaveLength(BOX_ORDER.length);
         expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER, { thanksAt: NOW });
         expect(release).toHaveBeenCalledWith(BOX_ORDER);
     });
 
@@ -2441,6 +2454,68 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.notice')!.textContent).toContain(
             'Nobody on this page is marked at once.',
         );
+    });
+
+    // ─── Gummis for the spares (owner 2026-12-22) ───
+
+    const THANKS = { points: 5, leftover: 0, itemId: 'electric_gummi', count: 1, withheld: 0, dayFull: false };
+    /** Set mon-0003 free from its menu, owing one Gummi; the notice's words after. */
+    async function freeOwing(): Promise<string> {
+        answerRelease(true);
+        save.releaseFromRoster.mockResolvedValueOnce({
+            freed: ['mon-0003'],
+            refused: [],
+            stored: [],
+            thanks: { grantId: 'spare-thanks:1', itemId: 'electric_gummi', qty: 1 },
+        });
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        const said = pane().querySelector('.notice')!.textContent!.trim();
+        expect(pane().querySelector('.live')!.textContent!.trim()).toBe(said);
+        return said;
+    }
+
+    it('tells the confirmation what comes back, asked for these ids at this instant', async () => {
+        const asked = answerRelease(false);
+        save.previewSpareThanks.mockResolvedValueOnce(THANKS);
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        expect(save.previewSpareThanks).toHaveBeenCalledWith(['mon-0003'], NOW);
+        expect(asked[0].thanks).toEqual(THANKS);
+        expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('delivers the Gummis under the release’s own grant id, and says where they went', async () => {
+        expect(await freeOwing()).toBe('1 Pokémon set free. As thanks, Electric Gummi ×1 went to your bag.');
+        expect(grant).toHaveBeenCalledWith({
+            id: 'spare-thanks:1',
+            itemId: 'electric_gummi',
+            qty: 1,
+            source: 'spares',
+            interactive: true,
+        });
+    });
+
+    it.each([
+        ['storage', 'As thanks, Electric Gummi ×1 went to storage.'],
+        ['already-granted', 'As thanks, Electric Gummi ×1 went to storage.'],
+        ['pending', 'As thanks you get Electric Gummi ×1, but your bag and storage are full. It waits for you in town.'],
+    ])('says so when the Gummis are %s', async (placed, words) => {
+        grant.mockResolvedValue(placed);
+        expect(await freeOwing()).toBe(`1 Pokémon set free. ${words}`);
+    });
+
+    it('says nothing of Gummis the player chose to leave', async () => {
+        grant.mockResolvedValue('declined');
+        expect(await freeOwing()).toBe('1 Pokémon set free.');
+    });
+
+    it('still sets the Pokémon free when the Gummis cannot be worked out', async () => {
+        answerRelease(true);
+        save.previewSpareThanks.mockRejectedValueOnce(new Error('read failed'));
+        await chooseFromMenu(cell('mon-0003'), 'Set free');
+        await settle();
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
     });
 
     // ─── every spare duplicate at once (#7371) ───
@@ -2579,7 +2654,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const asked = answerRelease(true);
         await chooseFromMenu(cell('mon-0008'), 'Set free');
         expect(asked).toHaveLength(1);
-        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0008']);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0008'], { thanksAt: NOW });
     });
 
     it('marks the leader with the anchor as well, and says to change leader first', async () => {
