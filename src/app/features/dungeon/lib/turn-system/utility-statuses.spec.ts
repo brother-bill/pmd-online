@@ -28,6 +28,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
+import { encoreOn, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * G4b — the utility half of the PMD status set (design doc 30 §1.1): Leech
@@ -992,5 +993,38 @@ describe('enemy AI scores the utility states', () => {
         const plain = board(4, ['Tackle'], ['Karate Chop']);
         EnemyAI.decide(plain.enemy, plain.context);
         expect(draws).toHaveLength(0);
+    });
+});
+
+describe('an Encore that would have an ally hit a calm shopkeeper', () => {
+    const locked = (opts: Partial<Parameters<typeof shopkeeperBoard>[0]> = {}) =>
+        shopkeeperBoard({ moves: ['Tackle', 'Blizzard'], ally: { statuses: [encoreOn('Blizzard')] }, ...opts });
+
+    it('is the regular attack on the foe in front, for no PP', async () => {
+        const board = locked();
+        const pp = board.ppLeft('Blizzard');
+        await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+        expect(board.swings).toEqual([REGULAR_SWING]);
+        expect(board.foe.stats.hp).toBeLessThan(900);
+        expect(board.keeperHurt()).toBe(false);
+        expect(board.ppLeft('Blizzard')).toBe(pp);
+    });
+
+    it('is a wait with no foe on the faced tile, the keeper himself included', async () => {
+        for (const keeperAt of [{ x: 5, y: 7 }, { x: 6, y: 5 }]) {
+            const board = locked({ foeAt: { x: 8, y: 8 }, keeperAt });
+            const pp = board.ppLeft('Blizzard');
+            await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+            expect(board.swings).toEqual([]);
+            expect(board.keeperHurt()).toBe(false);
+            expect(board.ppLeft('Blizzard')).toBe(pp);
+        }
+    });
+
+    it('fires as before once he is hostile', async () => {
+        const board = locked({ keeperCalm: false });
+        await board.turn({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+        expect(board.swings).toEqual(['Blizzard']);
+        expect(board.keeperHurt()).toBe(true);
     });
 });

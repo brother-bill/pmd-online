@@ -169,6 +169,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
+import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
 import {
@@ -1782,9 +1783,11 @@ export class CombatResolver {
      * A move that calls another (EoS, MOVE_CALLERS): pick the called move on
      * the seeded stream, say which, and resolve it in the caller's place —
      * the called move's own range, accuracy, damage and effects, at no PP of
-     * its own. Nothing to call is a failure. On a shared floor this runs
-     * where the strike resolves, so the host picks and every screen plays
-     * what it picked.
+     * its own. Nothing to call is a failure, and so is an ally's pick that
+     * would hit a calm shopkeeper (`wouldHitCalmShopkeeper`), unless it is
+     * confused. The pick is drawn first either way, so the stream does not
+     * move. On a shared floor this runs where the strike resolves, so the
+     * host picks and every screen plays what it picked.
      *
      * `lastMoveUsed` is put back to the CALLER afterwards: it is the slot the
      * caster owns, so an Encore or a Torment names a move it can see.
@@ -1823,6 +1826,12 @@ export class CombatResolver {
             case 'meFirst':
                 called = pickFrom((front?.moves ?? []).filter(strikesOnCast));
                 break;
+        }
+        if (
+            called && !action.confused &&
+            wouldHitCalmShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
+        ) {
+            called = undefined;
         }
         if (!called) {
             const failed = logLine('dungeon.log.combat.failed');

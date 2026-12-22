@@ -17,6 +17,7 @@ import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-ty
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
+import { KEEPER_AWAY, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * The counter moves through the real `CombatResolver` and `StatusEngine`
@@ -483,3 +484,20 @@ function castOn(name: string, roll: () => number, more: Partial<TurnEngineContex
     use(user, name, { ...context, ...more });
     return user;
 }
+
+describe('an ally’s Shell Trap beside a calm shopkeeper', () => {
+    it.each([
+        ['is spent with no strike when the blast would hit him', { x: 4, y: 4 }, true, false],
+        ['goes off when he is out of its reach', KEEPER_AWAY, true, true],
+        ['goes off at him once he is hostile', { x: 4, y: 4 }, false, true],
+    ])('%s', async (_what, keeperAt, keeperCalm, blasts) => {
+        const board = shopkeeperBoard({ moves: ['Shell Trap'], keeperAt, keeperCalm });
+        await board.strike(board.ally, 'Shell Trap');
+        expect(hasStatus(board.ally, 'shellTrap')).toBe(true);
+        await board.strike(board.foe, 'Tackle');
+        expect(hasStatus(board.ally, 'shellTrap')).toBe(false);
+        expect(board.swings).toEqual(blasts ? ['Shell Trap'] : []);
+        expect(board.foe.stats.hp < 900).toBe(blasts);
+        expect(board.keeperHurt()).toBe(!keeperCalm);
+    });
+});

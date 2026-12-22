@@ -56,6 +56,7 @@ import { visibleTiles, type VisibleArea } from '../visibility';
 import { canTarget } from '../visibility/target-sight';
 import { wildMayPickUp, wildTakesFloorItem } from './wild-pickup';
 import {
+    areHostile,
     isCalmShopkeeper,
     isEnemy,
     isWalkingPartyAlly,
@@ -251,6 +252,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
     );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -5296,18 +5298,29 @@ export class TurnEngine implements TurnEngineContext {
      * A link after the first that the partner may not use right now is
      * skipped, not cast: one the player switched off for it, a sealed or
      * Taunted one (`canEntityUseMove`, the gate its AI chose the first move
-     * through). A foe, an escort or a body with no links attacks as before,
-     * so a party with no links draws exactly what it always drew.
+     * through), or one that would hit a calm shopkeeper (`sparesShopkeeper`,
+     * asked again before each cast, since bodies move mid-chain). A foe, an
+     * escort or a body with no links attacks as before, so a party with no
+     * links draws exactly what it always drew.
      */
     private async performLinkedEntityAttack(
         entity: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
     ): Promise<void> {
+        const struggles = this.partnerMustStruggle(entity, decided);
+        const action = struggles ? decided : this.holdForShopkeeper(entity, decided);
+        if (action.type !== 'attack') {
+            await entity.executeAction(action, this);
+            return;
+        }
         const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
-        const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
+        const chain = linked.filter((move, step) => step === 0 || (
+            this.canEntityUseMove(entity.id, move) &&
+            !this.sparesShopkeeper(entity, { ...action, moveName: move })
+        ));
         // A partner that must Struggle swings once: the chain is of moves,
         // and an Encore holding a dry lock lets none of them be cast.
-        if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
+        if (chain.length <= 1 || struggles) {
             const paid = await this.performEntityAttack(entity, action);
             if (paid) await this.performPartnerWeatherRepeat(entity, paid);
             return;
@@ -5320,13 +5333,52 @@ export class TurnEngine implements TurnEngineContext {
         let head: EntityAction | null = null;
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || entity.stats.hp <= 0) break;
-            const paid = await this.performEntityAttack(entity, { ...action, moveName: chain[step], accuracyScale: scale });
+            const link: EntityAction = { ...action, moveName: chain[step], accuracyScale: scale };
+            if (step > 0 && this.sparesShopkeeper(entity, link)) continue;
+            const paid = await this.performEntityAttack(entity, link);
             if (step === 0) head = paid;
         }
         // The leader's repeat is of the head cast at its own accuracy
         // (`executeExtraSwing` gets the action the player chose), so a
         // partner's is too: the chain's link tax was for the chain.
         if (head) await this.performPartnerWeatherRepeat(entity, { ...head, accuracyScale: action.accuracyScale });
+    }
+
+    /**
+     * Does an ally hold this cast back because it would hit a calm
+     * shopkeeper (`wouldHitCalmShopkeeper`, owner 2026-12-21)? Never a
+     * confused one: its aim is not its own.
+     */
+    private sparesShopkeeper(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.type !== 'attack' || !action.moveName || action.confused) return false;
+        return wouldHitCalmShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
+    }
+
+    /**
+     * What an ally does with the attack it decided, now that it is about to
+     * land: the attack itself, unless that would hit a calm shopkeeper (an
+     * Encore named the move, or he traded places since the decision). Then
+     * it is the regular attack when a foe on the faced tile is in its reach,
+     * else a wait. The held move costs no PP, and none of its links fire.
+     *
+     * A two-turn release is never swung away: the charge is spent and the
+     * move fails. A move that ran dry is left alone, because it is about to
+     * become the regular attack anyway (`payEntityMovePp`).
+     */
+    private holdForShopkeeper(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (!this.sparesShopkeeper(entity, action)) return action;
+        if (action.chargedRelease) {
+            this.addMessage('dungeon.log.combat.failed');
+            return { type: 'wait' };
+        }
+        if (!this.ppTracker.canUseMove(entity.id, action.moveName!)) return action;
+        const facing = entity.direction;
+        entity.direction = action.direction ?? facing;
+        const foeInFront = RangeResolver.findTargetsInRange(entity, REGULAR_ATTACK_MOVE, this).some(
+            body => body.stats.hp > 0 && areHostile(entity, body) && !entity.spares?.has(body.id),
+        );
+        entity.direction = facing;
+        return foeInFront ? { ...action, moveName: undefined } : { type: 'wait' };
     }
 
     /**
@@ -5345,13 +5397,16 @@ export class TurnEngine implements TurnEngineContext {
      * about the team. The sky is read after the first strike, as the
      * leader's is. Draws nothing of its own, so a team with none of the four
      * abilities, or out of their weather, replays as before.
+     *
+     * Not when the first strike opened the way to a calm shopkeeper: a line
+     * that felled the foe in front of him would fly on into him.
      */
     private async performPartnerWeatherRepeat(entity: DungeonEntity, action: EntityAction): Promise<void> {
         if (!this.running || entity.stats.hp <= 0) return;
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
         const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather()) : undefined;
-        if (doubleStrike === undefined) return;
+        if (doubleStrike === undefined || this.sparesShopkeeper(entity, action)) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
             ability: doubleStrike,
@@ -5602,8 +5657,9 @@ export class TurnEngine implements TurnEngineContext {
      * it is the move's own use, so it fights at the team's rank and earns
      * its point like any cast (unlike a called move). A holder that fell
      * before its turn to answer, or that the hit left unable to act (asleep,
-     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not.
-     * Reads no RNG of its own.
+     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not,
+     * nor does an ally whose blast would hit a calm shopkeeper
+     * (`sparesShopkeeper`). Reads no RNG of its own.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
@@ -5614,6 +5670,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
             const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            if (this.sparesShopkeeper(holder, blast)) continue;
             const animDone = holder.executeAction(blast, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
@@ -5630,8 +5687,9 @@ export class TurnEngine implements TurnEngineContext {
      * Solo floors only, as Opportunist is: a party floor's enemy turns are
      * told to the other players as the host resolved them, with no wire for
      * an extra one. A holder that could not act (`losesTurnOutright`), a
-     * status dance under Taunt or terror, one that costs HP, and a move this
-     * game does not offer are not copied. Reads no RNG of its own.
+     * status dance under Taunt or terror, one that costs HP, a move this
+     * game does not offer, and an ally's copy that would hit a calm
+     * shopkeeper (`sparesShopkeeper`) are not copied. Reads no RNG of its own.
      */
     private async answerDance(user: DungeonEntity, action: EntityAction): Promise<void> {
         const moveName = action.moveName;
@@ -5641,12 +5699,14 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running || this.playerAdapter.stats.hp <= 0) return;
             if (holder.isRemotePeer || this.dancedThisTurn.has(holder.id) || holder.stats.hp <= 0) continue;
             if (losesTurnOutright(holder) || this.isMoveBlockedByCategory(holder.id, moveName)) continue;
+            const direction = isEnemy(holder) !== isEnemy(user)
+                ? deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y)
+                : holder.direction;
+            const copy: EntityAction = { type: 'attack', moveName, direction, calledMove: true };
+            if (this.sparesShopkeeper(holder, copy)) continue;
             this.dancedThisTurn.add(holder.id);
-            if (isEnemy(holder) !== isEnemy(user)) {
-                holder.direction = deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y);
-            }
+            holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const copy: EntityAction = { type: 'attack', moveName, direction: holder.direction, calledMove: true };
             const animDone = holder.executeAction(copy, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
