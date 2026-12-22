@@ -416,10 +416,10 @@ export const TRADE_VS_POST_TABLE: WikiTable = {
 /** Where Vault goods come from (`MINT_SOURCES`), as the page names each. */
 const MINT_WORDS: Readonly<Record<(typeof MINT_SOURCES)[number], string>> = {
     import: 'Buying from Pelipper’s Import stall',
-    board: `A daily board job: Vault Poké worth ${percent(MARKET_CONFIG.postCreditRate)} of its reward, and at ${MARKET_CONFIG.postCreditItemDifficulty} stars or more one item (${listOr(POST_CREDIT_ITEMS.map(itemName))})`,
-    rescue: `A rescue: ${MARKET_CONFIG.rescuePostCreditPoke} Vault Poké`,
+    board: `A daily board job: up to ${percent(MARKET_CONFIG.postCreditRate)} of its reward in Vault Poké, and at ${MARKET_CONFIG.postCreditItemDifficulty} stars or more one item (${listOr(POST_CREDIT_ITEMS.map(itemName))})`,
+    rescue: `A rescue: up to ${MARKET_CONFIG.rescuePostCreditPoke} Vault Poké`,
     'coin-flip': `A winning daily coin flip: ${MARKET_CONFIG.coinFlipPostCreditPoke} Vault Poké`,
-    raid: `The weekly raid: ${MARKET_CONFIG.raidPostCreditPoke.toLocaleString('en')} Vault Poké for the winners`,
+    raid: `The weekly raid: up to ${MARKET_CONFIG.raidPostCreditPoke.toLocaleString('en')} Vault Poké for the winners`,
     event: 'Events',
 };
 
@@ -431,6 +431,7 @@ export const TRADE_VS_POST_TOPICS: readonly WikiTopic[] = [
     ], table: TRADE_VS_POST_TABLE,
     links: [wikiSection(EVOLUTION_SECTION_ID, 'Evolution items and where they come from')] },
     { title: 'How goods get into your Vault', paragraphs: [
+        'Vault Poké is ordinary Poké kept in your Post wallet. Spend it at the Trade Post, or withdraw it. What you withdraw cannot go back into the wallet.',
         'Only the server puts goods in your Vault. They come from:',
     ], bullets: MINT_SOURCES.map(source => MINT_WORDS[source]),
     more: { paragraphs: [

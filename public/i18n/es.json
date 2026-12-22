@@ -2642,7 +2642,7 @@
                     "pokemon": "Guardado en tu cámara.",
                     "wallet": "Guardado en el monedero de la Oficina."
                 },
-                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pagan crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
+                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pueden pagar crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
                 "lands": {
                     "item": "Va a tu bolsa. Lo que no quepa, te lo guarda Kangaskhan.",
                     "poke": "Va a tu cuenta del banco.",
