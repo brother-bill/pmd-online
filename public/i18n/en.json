@@ -20897,7 +20897,20 @@
                 "kept": "You hold on to the {{item}}."
             },
             "fish": {
-                "no-water": "There's no water beside you to fish in."
+                "no-water": "There's no water beside you to fish in.",
+                "cast": "You cast your line into the water…",
+                "nothing": "Nothing's biting.",
+                "quiet": "The water here has gone quiet.",
+                "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
+                "shiny": "✨ Its coat glitters… a shiny!",
+                "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
+                "tickets": "Pond tickets earned: {{n}}.",
+                "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
+                "ticket-cap-reached": "No pond ticket for this one: catches earn {{cap}} a day, and you have them all. More tomorrow.",
+                "rod-unlocked": {
+                    "good": "Your catches have earned you the Good Rod!",
+                    "super": "Your catches have earned you the Super Rod!"
+                }
             },
             "lookalike": {
                 "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
@@ -21014,6 +21027,7 @@
                 "give": "Give",
                 "sell": "Sell",
                 "stairs": "Stairs",
+                "fish": "Fish",
                 "quick": "Quick slot…",
                 "quick_title": "Quick slot: {{item}}",
                 "quick_row": "Slot {{slot}}: {{item}}",

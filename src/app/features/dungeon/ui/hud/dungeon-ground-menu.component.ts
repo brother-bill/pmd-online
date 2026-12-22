@@ -65,6 +65,7 @@ import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt }
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { DungeonFishingSpotService } from '../../services/dungeon-fishing-spot.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -745,6 +746,7 @@ export class DungeonGroundMenuComponent {
 
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
+    private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly crashReports = inject(CrashReportService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
@@ -1504,7 +1506,7 @@ export class DungeonGroundMenuComponent {
     });
 
     /**
-     * The top page. Rest, Mega and the tutorial skip come and go.
+     * The top page. Stairs, Fish, Rest, Mega and the tutorial skip come and go.
      *
      * Owner, 2026-11-03: Wait, Unstuck and Throw are gone from it ("just
      * remove both options. Same for the 'Throw' option… we can go to items
@@ -1542,6 +1544,10 @@ export class DungeonGroundMenuComponent {
         // the leader stands on one that would ask.
         if (this.actionService.stairsHere()) {
             rows.push(groundRow(this.t('dungeon.hud.menu.stairs'), () => this.doStairs()));
+        }
+        // One cast into the water beside the leader (doc 27 §2.3): a turn.
+        if (this.fishingSpot.here()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.fish'), () => this.doFish()));
         }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
         if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
@@ -3300,6 +3306,11 @@ export class DungeonGroundMenuComponent {
     protected doStairs(): void {
         this.closeMenu();
         this.actionService.offerStairs();
+    }
+
+    protected doFish(): void {
+        this.closeMenu();
+        this.actionService.submitAction({ type: 'fish' });
     }
 
     /**
