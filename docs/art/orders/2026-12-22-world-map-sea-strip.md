@@ -6,11 +6,10 @@ PixelLab. The strip is wired already (`WORLD_MAP_STRIPS.sea` in
 `world-map.config.ts`) with `shipped: false`, so the game does not ask for
 the file and nothing waits on a 404._
 
-**Status (2026-12-22): not drawn. The picture is missing.** The run that
-wrote this order had no PixelLab, and it painted no stand-in. The guide
-tiles, the clean-up, the check and the preview scripts are ready in
-`docs/reference/world-map-art/motion/sea/`. Next: the operator commits the
-raw frames ("What to commit" below).
+**Status (2026-12-22): drawn, waiting for the owner's approval.** The strip
+passes its check. It is not on the CDN. What to look at:
+`docs/reference/world-map-art/motion/sea/previews/sea-x3.gif`. How it was
+made is under "What was drawn" at the end.
 
 ## The piece
 
@@ -178,5 +177,39 @@ gate for this file.
 
 ## What was drawn
 
-Nothing yet. This section gets the tool, the job ids, the seeds, the pick
-with its reason, and what the clean-up changed.
+One run, the first, with the settings of "The first run" as written.
+
+| | |
+|---|---|
+| Tool | `animate_image_pixminimax`, 8 frames, 256×96 |
+| Job | `9187a6f3-45a1-43b6-9eec-517bb2745c17` |
+| Seed | 7474 |
+| Guide | `wide-painted.png` as the first and the last frame |
+| Raw output | `motion/sea/raw/wide/0.png` to `8.png`, as returned |
+| Pick | Indexes 1 to 7 for strip frames 2 to 8. No run was turned down. |
+
+**Why this one**: the operator's note is that the land holds still, two
+glints drift and the foam breathes. The frames show the same, and the dark
+and light patches of the sea stay where the painting has them.
+
+**What moves**: 2.6% to 4.5% of the water changes from one frame to the next.
+Two white glints appear in the open water, one south of the river mouth and
+one south of the plateau, slide right and fade. The foam does more than
+breathe: of the 270 white foam pixels in the moving columns, 14 are left at
+frame 5, and then it comes back. So the white shoreline fades almost away
+and returns once a second. PixelLab drew it so; the clean-up did not cause
+it. There is hardly any swell in the open water.
+
+**What the clean-up did**: cut the land away, put the water back on the
+painting's six sea colors and its dither grid, and faded the motion out at
+the sides. No pixel was painted by hand. The file is 13,409 bytes with 6
+colors.
+
+**In the running game** (2026-12-22, the e2e build with `shipped: true` on
+that machine only, `sea.png` served from this folder and the other art from
+the CDN): the gate's map mounts the strip and plays it at one second a loop,
+and reduced motion holds frame 1. With the strip shown and hidden, frame 1
+matches the painting in a 1280×720 window. At 1920×1080, where the dialog
+draws the map at a fractional scale, only the strip's last row and last
+column of screen pixels blend a little differently, which cannot be seen at
+twice the size. That is the overlay's scaling, not the picture.

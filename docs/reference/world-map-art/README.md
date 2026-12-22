@@ -74,8 +74,9 @@ only once it loads, and the brief excludes motion.
 
 _Since 2026-12-22 `sea.png` is on order_
 (`docs/art/orders/2026-12-22-world-map-sea-strip.md`). Its guide tiles and its
-own build, check and preview scripts are in `motion/sea/`. The picture itself
-is not drawn yet.
+own build, check and preview scripts are in `motion/sea/`. The strip was drawn
+with PixelLab that day and waits for the owner's approval. It is not on the
+CDN yet.
 
 ## Verification
 
