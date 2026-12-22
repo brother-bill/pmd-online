@@ -1,8 +1,9 @@
 # 97. Pit moves: rest floors with a relearner, and a move picker at the gate
 
 _Provenance: **a design approved by the owner on 2026-12-22 with two changes,
-both written in below; nothing built** (fleet job 11047, 2026-12-21, revised
-2026-12-22, parent #7238). The owner wrote on 2026-12-19 (decision page, on
+both written in below; the rest floors and the keeper are built and switched
+on, and the Open items say what is left** (fleet job 11047, 2026-12-21,
+revised 2026-12-22, parent #7238). The owner wrote on 2026-12-19 (decision page, on
 #7060): "a re-learner on a rest floor sounds like an interesting idea. maybe
 it costs some poke. a move picker at the gate too would be interesting. would
 have to watch out for coop". The answer on 2026-12-22: "Approve with changes:
@@ -24,7 +25,8 @@ on it._
   with one small safe room: no enemies, items, traps, weather or wind.
 - **The keeper:** Electivire stands in it and teaches the run's copy a
   level-up move it could already know, for **500 Poké a move**, the town's
-  price. The roster's own moves never change.
+  price: one move a run for each player, and no attack stronger than power 50
+  (§3). The roster's own moves never change.
 - **The gate picker:** before the Pit, choose up to four moves for each team
   member from what its species can know by level 5. It is **free**.
 - **Co-op:** the party cannot leave a floor while one of its players has a
@@ -122,6 +124,16 @@ be attacked), but not their latch or their stair-vote code.
   **current** level, which is the town counter's first page
   (`relearnableMoves`). No egg moves and no TM moves: those are the town's
   other two pages, and a TM found in the Pit already works there.
+- **The limit** (the owner chose a limit, 2026-12-22: "We need to make sure
+  this is balanced and doesn't make the PIT too easy because it's supposed to
+  be hard"): **one move in the whole run** for each player, whichever of their
+  Pokémon learns it (`BALANCE.pitRest.movesPerRun`), and **no attack over
+  power 50**, every hit of a use added up (`maxMovePower`, `tutorMovePower`).
+  Status moves are always for sale. An attack with no power of its own (a
+  one-hit KO, a fixed damage) never is. The limit is measured in §6. What is
+  not for sale stays on the list, grayed, with the reason. How many the run
+  has bought is parked on the leader's row of the Pit's copies
+  (`PmdPitPartyMember.tutorMoves`), so a reload does not reset it.
 - **Price:** `BALANCE.relearnCost` (500 Poké) a move, at every depth. It is
   paid the way a Kecleon stall is (`spendCarriedMoney`): Poké picked up on
   this run first, then the wallet.
@@ -273,12 +285,27 @@ an open move decision.
 
   Raising the foes' levels after each rest floor was tried too, and did
   nothing: stronger foes pay more EXP. The sim does not model Belly or Poké.
-- **The keeper is not in those numbers.** For a player who picks good moves
-  at the gate and on level-ups, a relearned move adds nothing. For one who
-  never picks a move it is worth a lot, even with twice the foes: 4 to 10
-  floors when the leader buys one move at each rest floor, 6 to 15 when
-  everyone buys all the best ones (48 runs a bag). That brings them up to the
-  first player, not past, but PM-2 has to set a limit with it in view.
+- **The keeper.** For a player who picks good moves at the gate and on
+  level-ups, a relearned move adds nothing. For one who never picks a move it
+  is worth a lot, even with twice the foes, so what he sells is limited (§3).
+  Floors reached against the same runs with no rest floors, for that player
+  (`PIT_SIM_CARELESS=1`, 144 runs a bag unless it says 48):
+
+| What he sells | Packed bag | Hoarder's bag |
+|---|---|---|
+| Nothing (rest floors alone) | +0.2 ± 0.7 | -1.5 ± 1.4 |
+| Everything, to everyone (48 runs) | +6.4 ± 2.3 | +14.8 ± 5.6 |
+| One move at every rest floor (48 runs) | +4.1 ± 1.6 | +10.3 ± 4.9 |
+| One move a run | +4.1 ± 1.0 | +6.9 ± 2.4 |
+| One move a run, power 90 or less | +4.3 ± 1.1 | +7.4 ± 2.5 |
+| One move a run, power 75 or less | +2.6 ± 0.9 | +2.9 ± 1.8 |
+| One move a run, power 60 or less | +2.4 ± 0.9 | +2.9 ± 1.9 |
+| **One move a run, power 50 or less (as built)** | **+0.6 ± 0.6** | **-1.2 ± 1.2** |
+| One move a run, power 40 or less | +0.6 ± 0.7 | -0.2 ± 1.4 |
+| One move a run, from the second rest floor on | +1.1 ± 0.7 | +2.9 ± 1.7 |
+
+  The sim buys attacks only: what a status move is worth is not in it, which
+  is one more reason for a limit of one.
 - **EXP.** Of the first 50 floors, 47 are still fights, where 49 were. A run
   of `pit-exp.spec.ts`'s own model (four foes defeated a floor) with the rest
   floors skipped, over 400 seeds, gives:
@@ -293,6 +320,8 @@ an open move decision.
   the next floor pay the rest: a team is never more than a level from where it
   is today, and stays within the 8 levels `pit-exp.spec.ts` promises on every
   floor that has foes. `BALANCE.pitExp` did not have to change.
+  `pit-exp.spec.ts` plays its runs with the rest floors where 40 seeds put
+  them, to the bounds it always had.
 - **Loot:** the same two floors in 50 hold no items or Poké.
 - **Runs already parked:** a Pit run saved before the change gets rest floors
   from the seed it already has. If the floor it was saved on is one of them,
@@ -352,16 +381,16 @@ disagree, this doc wins: a brief written before 2026-12-22 still says every
 
 ## Open items
 
-- #7238: PM-1, the rest floor (§8). Built, and **switched off**
-  (`BALANCE.pitRest.enabled`) until the keeper is in the room: the rule, the
-  room, no wind or weather, the log line, a reload on a rest floor, and the
-  depth and EXP measures of §6. Left, for whoever turns it on: the floor
-  banner's words, and the range on the gate's Pit panel and in the wiki.
+- #7238 done: PM-1, the rest floor (§8), switched on with the keeper: the rule,
+  the room, no wind or weather, the banner and the log line, a reload on a rest
+  floor, the range on the gate's Pit panel and in the wiki, and the depth and
+  EXP measures of §6.
 - #7238: PM-2, Electivire's counter and the party's wait (§8). Built: the
-  counter's rules (`pit-tutor.ts`) and the engine step that teaches the live
-  copy (`TurnEngine.teachPartyMove`), and the keeper's tile (`RestFloor.keeper`).
-  Left: a limit on what is sold at one rest floor, settled with `pnpm sim:pit`
-  (§6), the keeper and the counter's dialog, the quicksave after a purchase, and the party's wait (§5.1 to §5.3).
+  counter (`pit-tutor.ts`, `scenes/pit-tutor-counter.ts`,
+  `ui/dialog/pit-tutor-dialog/`), its limit (§3), the quicksave after a
+  purchase and the party told of the new move. Left: the party's wait (§5.1 to
+  §5.3). Until it is built, the stairs vote moves the party on with a counter
+  open: the counter closes and nothing is charged.
 - #7238: PM-3, the move picker at the gate (§8). Built: the rule and the
   storage (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a
   follower too, and the picker the Pit's panel opens

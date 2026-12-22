@@ -358,6 +358,7 @@
                 "moves": "Una copia conserva tus movimientos si podría conocerlos todos a Nv {{level}}; si no, lucha con los movimientos propios de ese nivel.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
+                "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
             },
             "first_clear": {
@@ -7322,6 +7323,9 @@
                 "blew-out": "¡El viento te echó fuera de la mazmorra!",
                 "banner-label": "Aviso del piso"
             },
+            "rest-floor": {
+                "banner": "Un piso de descanso"
+            },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
                 "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista",
@@ -8085,6 +8089,32 @@
                 "scroll": "{{where}}; receta de un pergamino"
             },
             "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
+        },
+        "pit-tutor": {
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
+            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
+            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
+            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
+            "member": "{{name}}, Nv {{level}}",
+            "hint": {
+                "member": "¿Quién quiere recuperar un movimiento?",
+                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
+                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
+            },
+            "move": {
+                "known": "ya lo conoce",
+                "too-strong": "demasiado fuerte para este mostrador",
+                "poor": "no tienes suficientes Poké",
+                "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
+            }
         },
         "moves": {
             "link": {
@@ -20168,7 +20198,8 @@
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
                 "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
-                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento."
+                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento.",
+                "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",

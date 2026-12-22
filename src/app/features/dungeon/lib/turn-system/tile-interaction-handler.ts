@@ -2,7 +2,7 @@ import { EventBus, AppEvents } from '../../../../shared/events';
 import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
-import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
@@ -39,7 +39,7 @@ export interface TileInteractionResult {
     /** Find-item objective attached to the picked floor instance. */
     missionId?: string;
     /** Which counter, on a `bazaar-stall` result. */
-    stallKind?: BazaarServiceKind;
+    stallKind?: KeeperKind;
     /** Where the thing that produced this result is. */
     at?: GridPosition;
     /**
@@ -604,8 +604,8 @@ export class TileInteractionHandler {
      * Chebyshev 1, and the keeper row is TWO tiles off the aisle
      * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
      */
-    private nextBazaarStall(pos: GridPosition): { kind: BazaarServiceKind; at: GridPosition } | null {
-        let found: { kind: BazaarServiceKind; at: GridPosition } | null = null;
+    private nextBazaarStall(pos: GridPosition): { kind: KeeperKind; at: GridPosition } | null {
+        let found: { kind: KeeperKind; at: GridPosition } | null = null;
         const adjacentNow = new Set<string>();
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -724,7 +724,7 @@ export class TileInteractionHandler {
         pos: GridPosition,
         at: GridPosition,
         context: TurnEngineContext,
-    ): { delivery?: DeliveryOffer; stallKind?: BazaarServiceKind } | null {
+    ): { delivery?: DeliveryOffer; stallKind?: KeeperKind } | null {
         if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
         const tile = this.dungeonState.getTileStateAt(at.x, at.y);
         const client = tile?.hasMissionClient;

@@ -243,6 +243,16 @@ describe('a suspended run on the wire', () => {
         });
     });
 
+    it("a Pit run's bought moves ride the server copy, so a resume elsewhere is not sold another (doc 97 §3)", () => {
+        const pitParty = [{ rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 24, xp: 13_824, moves: ['Ember', 'Dragon Breath'], heldItem: null, tutorMoves: 1 }];
+        const state = suspendedRunState({ ...SKY_TOWER, mode: 'pit', pitParty })!;
+        const back = (run: SuspendedRunRecord) => parkedRunOf(run)!.pitParty;
+        const record: SuspendedRunRecord = { ...state, slot: 1, storedAt: '2026-12-22T13:40:01.000Z' };
+        expect(back(record)).toEqual(pitParty);
+        const forged = { ...(state.detail as object), pitParty: [{ ...pitParty[0], tutorMoves: 'none' }] };
+        expect(back({ ...record, detail: forged } as SuspendedRunRecord)![0]).not.toHaveProperty('tutorMoves');
+    });
+
     describe('the story guest standing at the park (bug #7010)', () => {
         const guest = {
             id: 'story-guest-tyranitar',

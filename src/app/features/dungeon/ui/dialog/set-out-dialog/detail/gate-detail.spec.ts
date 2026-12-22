@@ -254,6 +254,15 @@ describe('gateDetail', () => {
             enInstant('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
             enInstant('dungeon_select.info.pit_rule.picked'),
         ]);
+        // The rest floors' range, never which floor (doc 97 §1), and what is sold there.
+        expect(pitDetail.rules).toContain(
+            enInstant('dungeon_select.info.pit_rule.rest', {
+                min: BALANCE.pitRest.minGapFloors,
+                max: BALANCE.pitRest.maxGapFloors,
+                cost: BALANCE.pitRest.relearnCost,
+                moves: BALANCE.pitRest.movesPerRun,
+            }),
+        );
 
         const raidDetail = gateDetail({
             t,

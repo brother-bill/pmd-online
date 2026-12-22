@@ -25,6 +25,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
+    PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -1769,6 +1770,22 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    it("gives the Pit's rest floors their range and the relearner there his limits, while they are on (doc 97)", () => {
+        const { minGapFloors, maxGapFloors, foesAfterRest, relearnCost, movesPerRun, maxMovePower, enabled } = BALANCE.pitRest;
+        expect(PIT_REST_BULLETS).toHaveLength(enabled ? 1 : 0);
+        expect(PIT_TUTOR_PARAGRAPHS).toHaveLength(enabled ? 1 : 0);
+        const [rest = ''] = PIT_REST_BULLETS;
+        const [tutor = ''] = PIT_TUTOR_PARAGRAPHS;
+        expect(rest).toContain(`Every ${minGapFloors} to ${maxGapFloors} floors`);
+        expect(rest).toContain(`${foesAfterRest} times as many`);
+        expect(tutor).toContain(`${relearnCost} Poké`);
+        expect(tutor).toContain(`power ${maxMovePower} or less`);
+        expect(tutor).toContain(`can buy ${movesPerRun} in one run`);
+        expect(tutor).toContain('for that run only');
+        const pages = JSON.stringify(WIKI_SECTIONS);
+        for (const line of [rest, tutor]) expect(pages).toContain(line);
     });
 
     it('says what a waiting team cannot do, and that the Pit stays open', () => {
