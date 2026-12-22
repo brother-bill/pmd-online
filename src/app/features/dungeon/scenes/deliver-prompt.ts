@@ -1,6 +1,6 @@
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { DeliveryOffer } from '../lib/turn-system/tile-interaction-handler';
-import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
+import { itemConfigOf } from '../../../shared/types/dungeon-item-types';
 
 /**
  * "Give <item> to <client>?" — the deliver job's hand-over
@@ -22,7 +22,7 @@ export function deliverPrompt(
 ): ConfirmData {
     const params = {
         name: offer.species,
-        item: ITEM_CONFIGS[offer.itemKey]?.name ?? offer.itemKey,
+        item: itemConfigOf(offer.itemKey)?.name ?? offer.itemKey,
     };
     return {
         title: t('story.dungeon.deliver.title', params),

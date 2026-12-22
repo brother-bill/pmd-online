@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AssetService } from '../../../core/services/asset.service';
-import { WORLD_MAP_ART, WORLD_MAP_STRIPS } from '../../../shared/config/town/world-map.config';
+import { WORLD_MAP_ART, WORLD_MAP_MARKER, WORLD_MAP_STRIPS } from '../../../shared/config/town/world-map.config';
 
 /**
  * Where the map's painting stands this session:
@@ -33,9 +33,10 @@ export type WorldMapArtUrls = Readonly<Record<string, string | null>>;
  * open, which is a no-op after the first call.
  *
  * The probes are chained so a missing painting costs two failed requests:
- * the strips only ever overlay the backdrop, so they are asked for once it
- * has loaded, and only the ones `shipped` (none yet), so a file that was
- * never made is never asked for (the emblems are inline icons, doc 69 R4).
+ * the strips and the party marker only ever overlay the backdrop, so they are
+ * asked for once it has loaded, and only the ones `shipped` (none yet), so a
+ * file that was never made is never asked for (the emblems are inline icons,
+ * doc 69 R4). `status` never waits on them.
  */
 @Injectable({ providedIn: 'root' })
 export class WorldMapArtService {
@@ -72,8 +73,8 @@ export class WorldMapArtService {
     ensureLoaded(): void {
         this.started.set(true);
         this.probe(WORLD_MAP_ART.backdrop, () => {
-            for (const strip of Object.values(WORLD_MAP_STRIPS)) {
-                if (strip.shipped) this.probe(strip.file);
+            for (const extra of [...Object.values(WORLD_MAP_STRIPS), WORLD_MAP_MARKER]) {
+                if (extra.shipped) this.probe(extra.file);
             }
         });
         this.probe(WORLD_MAP_ART.nodeFrame);

@@ -9,9 +9,11 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../../../shared/config/craft-recipes.config';
+import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../../../shared/config/craft-recipes.config';
 import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
@@ -29,6 +31,11 @@ import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
+
+/** A rank's name on the ladder. Every `rank` recipe's tier is a real row (`craft-recipes.config.spec.ts`). */
+function rankName(tier: number): string {
+    return RANK_TIERS.find(row => row.tier === tier)?.name ?? String(tier);
+}
 
 /** One recipe row: a recipe this station makes, whether it is learned, and what it makes. */
 interface RecipeRow {
@@ -89,11 +96,12 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  * leave the list through the directive's hand-off to the dialog walk.
  *
  * A recipe nobody has learned yet is still a row: focusable, selectable,
- * and saying in words that a recipe scroll teaches it. A row that cannot
+ * and saying in words what teaches it: a recipe scroll, a rank or the story.
+ * The story's line names no beat, so it gives nothing away. A row that cannot
  * take focus would break "cursor index n is row n" (doc 29 §3.2). It is
  * shown as a silhouette (doc 53 §15): the row names only what kind of thing
- * it makes, the art is a dark shape, and the detail says where its scroll
- * comes from. Its materials are listed, since knowing them is a hint.
+ * it makes, the art is a dark shape, and the detail says how it is
+ * learned. Its materials are listed, since knowing them is a hint.
  *
  * ## v2: filter, amount, sources (doc 53 §15)
  *
@@ -602,6 +610,8 @@ export class CraftingDialogComponent {
 
     protected readonly data = injectDialogData(CRAFTING_DIALOG);
     private readonly trans = inject(TranslationService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -653,7 +663,7 @@ export class CraftingDialogComponent {
         return ['all', ...CRAFT_CATEGORIES.filter(category => here.has(category))];
     });
 
-    /** Known recipes first, then the ones a scroll still has to teach, each in table order. */
+    /** Known recipes first, then the ones still to learn, each in table order. */
     protected readonly rows = computed<readonly RecipeRow[]>(() => {
         const known = this.crafting.known();
         const filter = this.category();
@@ -745,7 +755,7 @@ export class CraftingDialogComponent {
         if (this.busy()) return '';
         const row = this.selected();
         if (!row) return this.t('story.crafting.why.none');
-        if (!row.known) return this.t('story.crafting.why.locked');
+        if (!row.known) return this.lockedReason(row.recipe);
         const check = this.check();
         if (!check) return this.t('story.crafting.why.loading');
         return this.shortfall(check);
@@ -756,6 +766,7 @@ export class CraftingDialogComponent {
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
@@ -763,6 +774,9 @@ export class CraftingDialogComponent {
     private async load(): Promise<void> {
         try {
             await this.crafting.load();
+            // What the story and the ranks have taught by now (doc 53 §15). A
+            // failure is reported and the bench still opens: the next one retries.
+            await this.crafting.learnTaught().catch(this.crashReports.reportRejection('crafting-dialog-taught'));
             await this.refreshCounts();
         } catch (error) {
             this.crashReports.reportRejection('crafting-dialog')(error);
@@ -817,7 +831,7 @@ export class CraftingDialogComponent {
     }
 
     protected rowState(row: RecipeRow): string {
-        if (!row.known) return this.t('story.crafting.row.locked');
+        if (!row.known) return this.lockedState(row.recipe);
         const counts = this.counts();
         if (!counts) return '';
         return craftability(row.recipe, counts, this.crafting.known()).ok
@@ -834,8 +848,42 @@ export class CraftingDialogComponent {
         return this.t('story.crafting.row.undiscovered', { category: this.t(`story.crafting.kind.${row.category}`) });
     }
 
-    /** How an undiscovered recipe is learned: the shelf always, and the biomes whose clears can teach it. */
+    /** An undiscovered row's state: what kind of thing teaches it. */
+    private lockedState(recipe: CraftRecipeDef): string {
+        switch (recipe.taughtBy?.kind) {
+            case 'rank':
+                return this.t('story.crafting.row.locked-rank');
+            case 'beat':
+                return this.t('story.crafting.row.locked-story');
+            case undefined:
+                return this.t('story.crafting.row.locked');
+        }
+    }
+
+    /** Why Craft refuses an undiscovered recipe. */
+    private lockedReason(recipe: CraftRecipeDef): string {
+        switch (recipe.taughtBy?.kind) {
+            case 'rank':
+                return this.t('story.crafting.why.locked-rank', { rank: rankName(recipe.taughtBy.tier) });
+            case 'beat':
+                return this.t('story.crafting.why.locked-story');
+            case undefined:
+                return this.t('story.crafting.why.locked');
+        }
+    }
+
+    /**
+     * How an undiscovered recipe is learned: the rank that teaches it, the
+     * story (never which beat), or a scroll from the shelf and the biomes
+     * whose clears can teach it.
+     */
     protected learnLine(recipe: CraftRecipeDef): string {
+        switch (recipe.taughtBy?.kind) {
+            case 'rank':
+                return this.t('story.crafting.learn.rank', { rank: rankName(recipe.taughtBy.tier) });
+            case 'beat':
+                return this.t('story.crafting.learn.story');
+        }
         const tags = recipe.themeTags ?? [];
         return tags.length > 0
             ? this.t('story.crafting.learn.scroll-haul', { biomes: this.biomeList(tags) })
@@ -890,7 +938,7 @@ export class CraftingDialogComponent {
     }
 
     private itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected hasIcon(itemId: string): boolean {

@@ -35,9 +35,11 @@ import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { treasureBoxFoe } from '../../../shared/config/treasure-box.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import { pokemonType } from '../../../shared/config/type-labels.config';
 import { trapDef } from '../../../shared/config/trap-table';
 import { knownAbilityName, WEATHER_ABILITY_VERDICTS } from '../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
@@ -59,6 +61,7 @@ import type {
     FloorSimState,
 } from './floor-state';
 import { tileKey } from './floor-state';
+import { parseBoxFoe } from './floor-item-wire';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
@@ -130,6 +133,7 @@ import {
     MAX_EXCLUSIVE_BAG_ENTRIES,
     type ExclusiveBagEntry,
 } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
@@ -270,10 +274,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
  * An item key THIS build knows. Same rule `sanitizePlaced` uses for
  * furniture: a peer cannot make us look up art we do not have, and — the
  * point here — cannot mint a key that is not an item into a bag.
+ *
+ * A Treasure Box's own id with its foe in it is this device's alone, never
+ * a message's (`floor-item-wire.ts`), so it is refused.
  */
 function itemKey(value: unknown): string | null {
     const key = id(value);
-    return key !== null && getItemDef(key) !== undefined ? key : null;
+    return key !== null && treasureBoxFoe(key) === null && getItemDef(key) !== undefined ? key : null;
 }
 
 /**
@@ -747,6 +754,10 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         if (ability) sheet.abilityOverride = ability;
         else delete sheet.abilityOverride;
     }
+    // The type a bag item gave the body (doc 88 §8 EX-6g): one of the 18, or
+    // none (its own types). Anything else costs the field, never the strike.
+    const typeShift = pokemonType(raw['typeShift']);
+    if (typeShift) sheet.typeShift = typeShift;
     if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
     if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
     if (statStages !== undefined) sheet.statStages = statStages;
@@ -778,12 +789,14 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const cured = optional(value['cured'], statuses);
     const belly = optional(value['belly'], sheetStat);
     const grudge = optional(value['grudge'], flag);
+    const sealed = optional(value['sealed'], v => list(v, MAX_MOVES, entry => id(entry)));
     const warp = optional(value['warp'], flag);
     const forme = optional(value['forme'], v => id(v));
     const ability = optional(value['ability'], v => id(v));
+    const statsRose = optional(value['statsRose'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
-    if (bad(ability)) return null;
+    if (bad(ability) || bad(statsRose) || bad(sealed)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -794,7 +807,9 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     if (cured !== undefined) out.cured = cured;
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;
+    if (sealed !== undefined) out.sealed = sealed;
     if (warp === true) out.warp = true;
+    if (statsRose === true) out.statsRose = true;
     // Only a forme the battle-formes table names, in its spelling; another
     // label is dropped, as `parseCombatSheet` drops it.
     const knownForme = battleFormeSpecies(forme);
@@ -880,6 +895,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 itemKey: key,
                 count: count ?? undefined,
                 catcher: catcher ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
             };
         }
         case 'throwItem': {
@@ -1178,6 +1194,12 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // only one the battle-formes table names, in its spelling. Anything
         // else drops the field, never the hit.
         const formeAfter = battleFormeSpecies(entry['formeAfter']);
+        // The target's bag item sends it away (doc 88 §8 EX-6c): only `true`
+        // means anything, and only for a player. Anything else drops it.
+        const warp = entry['warp'] === true && typeof targetPeerId === 'string';
+        // The type its bag item turned it into (doc 88 §8 EX-6g), by the same
+        // rule: one of the 18, and only for a player.
+        const typeShift = typeof targetPeerId === 'string' ? pokemonType(entry['typeShift']) : undefined;
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1186,7 +1208,9 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift'> = {};
+        if (warp) outcome.warp = true;
+        if (typeShift) outcome.typeShift = typeShift;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
@@ -1398,6 +1422,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 count: count ?? undefined,
                 instanceId,
                 catcherPeerId: catcherPeerId ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
             };
         }
         case 'peerThrew': {
@@ -1992,6 +2017,7 @@ function floorItem(value: unknown): FloorItemInstance | null {
         ownerPeerIds: ownerPeerIds ? [...new Set(ownerPeerIds)].sort() : undefined,
         recipientPeerId: recipientPeerId ?? undefined,
         shopPrice: shopPrice ?? undefined,
+        ...parseBoxFoe(value['boxFoe']),
     };
 }
 
@@ -2335,8 +2361,38 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
     // Doc 55 §4.7: a real boolean, or absent (an older build, which the
     // starter counts as not cleared). Anything else refuses, per rule 1.
     const cleared = optional(raw['cleared'], flag);
-    if (!missions || bad(cleared)) return null;
-    return cleared === undefined ? { ...request, missions } : { ...request, missions, cleared };
+    const floorOffer = optional(raw['floorOffer'], floorBoostOffer);
+    if (!missions || bad(cleared) || bad(floorOffer)) return null;
+    return {
+        ...request,
+        missions,
+        ...(cleared === undefined ? {} : { cleared }),
+        ...(floorOffer === undefined ? {} : { floorOffer }),
+    };
+}
+
+/**
+ * A member's word on the run's floor boosts (doc 88 §8, EX-6d): a leader's
+ * species and item names, labels only. The starter asks the source table
+ * what each name does, so a name it does not know raises nothing.
+ */
+function floorBoostOffer(raw: unknown): FloorBoostOffer | null {
+    if (!isRecord(raw)) return null;
+    const leader = id(raw['leader']);
+    const items = list(raw['items'], MAX_EXCLUSIVE_BAG_ENTRIES, item => id(item));
+    return leader === null || items === null ? null : { leader, items };
+}
+
+/** The run's floor boosts: each a real `true` or absent. A `false` reads as absent. */
+function floorBoosts(raw: unknown): FloorBoosts | null {
+    if (!isRecord(raw)) return null;
+    const hiddenStairs = optional(raw['hiddenStairs'], flag);
+    const kecleonShop = optional(raw['kecleonShop'], flag);
+    if (bad(hiddenStairs) || bad(kecleonShop)) return null;
+    return {
+        ...(hiddenStairs === true ? { hiddenStairs } : {}),
+        ...(kecleonShop === true ? { kecleonShop } : {}),
+    };
 }
 
 /**
@@ -2351,7 +2407,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor. So is
- * `coatSalt` (a resume's kept coats), on the same rule.
+ * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
+ * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
+ * staircase.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2367,6 +2425,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
+    const boosts = optional(raw['floorBoosts'], floorBoosts);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2378,7 +2437,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2386,6 +2445,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
+    if (boosts !== undefined) payload.floorBoosts = boosts;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
@@ -2930,6 +2990,13 @@ const PRESENCE_OPTIONAL: {
     ab: v => {
         const raw = text(v);
         return raw === null ? null : (knownAbilityName(raw) ?? '');
+    },
+    // The type a bag item turned the leader into (`PeerPresence.ty`, doc 88
+    // §8 EX-6g): one of the 18, or '' (its own). An unknown one reads as its
+    // own rather than costing the heartbeat, as `ab` does.
+    ty: v => {
+        const raw = text(v);
+        return raw === null ? null : (pokemonType(raw) ?? '');
     },
     // The leader's held item id (`PeerPresence.hi`, doc 06 §3.12): one the
     // item registry knows, or '' (holds nothing). An unknown id reads as

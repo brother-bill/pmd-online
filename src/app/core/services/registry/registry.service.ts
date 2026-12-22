@@ -51,9 +51,11 @@ import {
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
 import { verifyAttestation } from '../../../shared/lib/registry/attestation';
+import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
 import type {
     PendingPrize,
+    PrizeToHold,
     QueuedAcquisition,
     QueuedRegistration,
     QueuedRelease,
@@ -90,15 +92,27 @@ export const REGISTRY_ATTESTATION_PUBLIC_KEY = new InjectionToken<string>(
 
 /**
  * The prize rule a held prize from before `PendingPrize.prizeSource` existed
- * was won under. Read ONLY for those: only the two prize paths ever hold one
- * (the raid legendary and the Pit's arena — an ordinary boss recruit is
- * refused at the cap, never held), so on the register `boss` can only have
- * been a Pit trial. Everywhere else `origin` says nothing about a prize.
+ * was won under. Read ONLY for a row with the field ABSENT: the builds that
+ * wrote those held nothing but the raid legendary and the Pit's arena prize,
+ * so there `boss` can only have been a Pit trial. An ordinary boss recruit can
+ * be held too, and says so with `prizeSource: null`, which must never be read
+ * from this table. Everywhere else `origin` says nothing about a prize.
  */
-const LEGACY_HELD_PRIZE_SOURCE: Record<PendingPrize['origin'], PrizeSource> = {
+const LEGACY_HELD_PRIZE_SOURCE: Partial<Record<PendingPrize['origin'], PrizeSource>> = {
     boss: 'pit-trial',
     raid: 'weekly-raid',
 };
+
+/**
+ * The prize rule to claim a held row under, or undefined for an ordinary
+ * recruit. Not `??`: that reads an explicit `null` as absent, and a guardian
+ * filed as a Pit trial is flagged `prize-floor-impossible` by the server
+ * (Sentry 7749663525).
+ */
+function heldPrizeSource(prize: PendingPrize): PrizeSource | undefined {
+    if (prize.prizeSource === undefined) return LEGACY_HELD_PRIZE_SOURCE[prize.origin];
+    return prize.prizeSource ?? undefined;
+}
 
 /** The holder-key attestation route (doc 62 §3). The GET beside it signs no holder. */
 const ATTESTATION_PATH = '/pmd/registry/attestation';
@@ -213,15 +227,18 @@ export type RedemptionOutcome =
  * - `refused`: the register will never mint this Egg (400: no Egg on the
  *   notice; 404: the notice was turned in on no account of this player's,
  *   as when a guest turned it in). It hatches unregistered, as a guest's.
- * - `not-yet`: 409, before the Egg's due instant on the server's clock, or
- *   the account is at the roster cap. Nothing changed; it hatches later.
+ * - `not-yet`: 409, before the Egg's due instant on the server's clock.
+ *   Nothing changed; it hatches later.
+ * - `roster-full`: 409, the account is at the roster cap
+ *   (`isEggRosterFullRefusal`, doc 93 §5.3). Nothing changed; it hatches
+ *   once a Set free makes room.
  * - `unreachable`: no answer, a 5xx, a 429 or a session to renew. It hatches
  *   later, so its seal and its coat are the register's.
  * - `signed-out`: a guest, never asked.
  */
 export type EggMint =
     | { kind: 'minted'; pokemon: RegisteredPokemon }
-    | { kind: 'refused' | 'not-yet' | 'unreachable' | 'signed-out' };
+    | { kind: 'refused' | 'not-yet' | 'roster-full' | 'unreachable' | 'signed-out' };
 
 /** The register's egg route (`pmdMintEgg`). */
 const EGG_MINT_PATH = '/pmd/registry/egg';
@@ -762,11 +779,11 @@ export class RegistryService {
     async mintEgg(missionId: string, species: string): Promise<EggMint> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
         const send = pmdRouteSend(this.http, pmdRegister.pmdMintEgg, { body: { missionId, species } });
-        const res = await this.write<unknown>(EGG_MINT_PATH, send);
+        const res = await this.write<unknown>(EGG_MINT_PATH, send, { readRefusal: true });
         if (res.data === null) {
             // An answer the hatch reads, not a fault for the Register page.
             if (res.status === 409 || res.status === 400 || res.status === 404) this.setFailure(EGG_MINT_PATH, null);
-            if (res.status === 409) return { kind: 'not-yet' };
+            if (res.status === 409) return { kind: isEggRosterFullRefusal(res.refusal) ? 'roster-full' : 'not-yet' };
             if (res.status === 400 || res.status === 404) return { kind: 'refused' };
             return { kind: 'unreachable' };
         }
@@ -1468,19 +1485,18 @@ export class RegistryService {
         await this.save.mutateProfile(current => ({
             patch: { storyFlags: { ...current.storyFlags, [REGISTER_OWED_MINTS_FLAG]: true } },
             result: null,
-        }));
+        }), { housekeeping: true });
     }
 
-    // ─── unclaimed raid prizes (doc 28 §4) ───
+    // ─── held prizes and recruits (doc 28 §4, doc 93 §5.3) ───
 
     /**
-     * Park a raid legendary the roster had no room for. It is NOT lost and
-     * the week is NOT marked claimed — the prize waits on the register and
-     * the Register page hands it over once space exists.
+     * Park a prize, or an ordinary recruit worth keeping, that the roster had
+     * no room for. It is NOT lost, and a raid's week is NOT marked claimed —
+     * it waits on the register and the Register page hands it over once space
+     * exists.
      */
-    async holdPrize(
-        prize: Omit<PendingPrize, 'id' | 'wonAt' | 'prizeSource'> & { prizeSource: PrizeSource },
-    ): Promise<PendingPrize> {
+    async holdPrize(prize: PrizeToHold): Promise<PendingPrize> {
         const held: PendingPrize = {
             ...prize,
             id: newIdempotencyKey(),
@@ -1506,13 +1522,15 @@ export class RegistryService {
         const prize = records.pendingPrizes.find(p => p.id === prizeId);
         if (!prize) return null;
         if (!(await this.save.canAddToRoster())) return null;
+        const prizeSource = heldPrizeSource(prize);
         const entry = await this.save.addToRoster(prize.species, prize.level, {
             moves: prize.moves,
             isBossRecruit: prize.isBossRecruit,
             shiny: prize.shiny,
             toStorage: true,
             origin: prize.origin,
-            prizeSource: prize.prizeSource ?? LEGACY_HELD_PRIZE_SOURCE[prize.origin],
+            ...(prizeSource ? { prizeSource } : {}),
+            ...(prize.spotSeed !== undefined ? { spotSeed: prize.spotSeed } : {}),
             // The run it was WON in, not the moment it was collected — the
             // ledger's floor rule is about where the prize came from.
             ...(prize.run ? { run: prize.run } : {}),

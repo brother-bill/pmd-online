@@ -114,13 +114,20 @@ interface FixedDamageInput {
     /** The defender is on the player's team (an explosion's half-HP rule). */
     defenderOnTeam: boolean;
     defenderTypes: readonly TypeName[];
+    /** The defender's bag item against explosions. */
+    defenderExplosionGuard: PMDDamageContext['defenderExplosionGuard'];
 }
 
 /** An explosion's bite on the defender (`move-rules/self-ko.ts`). */
 function blast(radius: 1 | 2): (input: FixedDamageInput) => number {
     const explosion = radius === 2 ? EOS_EXPLOSIONS.explosion : EOS_EXPLOSIONS.selfdestruct;
-    return ({ defenderHp, defenderOnTeam, defenderTypes }) =>
-        explosionDamage(explosion, { hp: defenderHp, onTeam: defenderOnTeam, types: defenderTypes });
+    return ({ defenderHp, defenderOnTeam, defenderTypes, defenderExplosionGuard }) =>
+        explosionDamage(explosion, {
+            hp: defenderHp,
+            onTeam: defenderOnTeam,
+            types: defenderTypes,
+            guard: defenderExplosionGuard,
+        });
 }
 
 /**
@@ -307,6 +314,7 @@ export function resolveMovePower(
                     // Without the body's side, the defender is the user's foe.
                     defenderOnTeam: context.defenderOnTeam ?? !context.isTeamMember,
                     defenderTypes: context.defenderTypes ?? [],
+                    defenderExplosionGuard: context.defenderExplosionGuard,
                 }),
                 ...(FIXED_NO_MATCHUP.has(move.id)
                     ? {}

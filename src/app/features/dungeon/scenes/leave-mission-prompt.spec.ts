@@ -46,4 +46,16 @@ describe('leaveMissionPrompt — "Your mission here isn\'t done. Leave anyway?"'
         );
         expect(prompt.body).toBe('Still on this floor: Wurmple, Oran Berry, Zubat. Leave anyway?');
     });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Zubat', { type: 'escort', variant: 'bodyguard', target: 'Zubat' }],
+        ['Deluxe Box', { type: 'find-item', variant: 'treasure-hunt', target: 'box_deluxe' }],
+        ['Zubat', { type: 'defeat-outlaw', variant: 'thief', target: 'Zubat' }],
+        ['Zubat', { type: 'defeat-outlaw', variant: 'monster-house', target: 'Zubat' }],
+        ['Zubat', { type: 'defeat-outlaw', variant: 'impostor', target: 'Zubat' }],
+        // The plain escort beside the bodyguard: the client, as before.
+        ['Bidoof', { type: 'escort', target: 'Zubat' }],
+    ])('names %s for a special job (#7152)', (name, over) => {
+        expect(leaveMissionPrompt([{ ...base, ...over }], t).body).toBe(`Still on this floor: ${name}. Leave anyway?`);
+    });
 });

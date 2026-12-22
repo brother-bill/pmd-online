@@ -1,4 +1,5 @@
-import { getItemDef, isEggItem } from '../../../../shared/config/item-registry';
+import { getItemDef } from '../../../../shared/config/item-registry';
+import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
@@ -23,16 +24,18 @@ interface BagSlot {
  *
  * - `missing`: no loose copy left in the bag (eaten, thrown, stolen since).
  * - `stuck`: only a sticky pile of it is left (doc 30 §1.4).
- * - `egg`: the Egg is walked in the bag, never put down (doc 91 §2.2).
+ * - `kept`: the Egg or a client's box, never put down (`staysInBag`).
  * - `stairs`: no floor item lies on a staircase (#5850, `tileRefusesFloorItem`).
  * - `occupied`: something already lies here; one item to a tile.
  */
-export type PlaceRefusal = 'missing' | 'stuck' | 'egg' | 'stairs' | 'occupied';
+export type PlaceRefusal = 'missing' | 'stuck' | 'kept' | 'stairs' | 'occupied';
 
 export interface PlaceRequest {
     itemKey: string;
     /** The run bag, as `DungeonTurnStore.inventory()`. */
     inventory: readonly BagSlot[];
+    /** The clients' boxes in it, as `DungeonTurnStore.clientBoxes()`. */
+    clientBoxes?: readonly string[];
     /** The leader's tile, as `DungeonState.getTileStateAt` reads it. */
     tile: { hasItem?: { pickedUp: boolean }; hasStairs?: object } | undefined;
 }
@@ -42,7 +45,7 @@ export function placeRefusal(req: PlaceRequest): PlaceRefusal | null {
     if (placeSlotIndex(req.inventory, req.itemKey) < 0) {
         return req.inventory.some(i => i.itemKey === req.itemKey && i.sticky) ? 'stuck' : 'missing';
     }
-    if (isEggItem(req.itemKey)) return 'egg';
+    if (staysInBag(req.itemKey, req.inventory, req.clientBoxes)) return 'kept';
     if (req.tile?.hasStairs) return 'stairs';
     if (req.tile?.hasItem && !req.tile.hasItem.pickedUp) return 'occupied';
     return null;
@@ -60,7 +63,7 @@ export function placeSlotIndex(inventory: readonly BagSlot[], itemKey: string, p
     return inventory.findIndex(loose);
 }
 
-/** The combat log's line for a refusal; the stuck and Egg lines are Give's own. */
+/** The combat log's line for a refusal; the stuck and kept lines are Give's own. */
 export function placeRefusalLogLine(refusal: PlaceRefusal, itemKey: string): LogLine {
     const item = getItemDef(itemKey)?.name ?? itemKey;
     switch (refusal) {
@@ -68,7 +71,7 @@ export function placeRefusalLogLine(refusal: PlaceRefusal, itemKey: string): Log
             return logLine('dungeon.log.item.place-missing', { item });
         case 'stuck':
             return logLine('dungeon.log.item.stuck-in-bag', { item });
-        case 'egg':
+        case 'kept':
             return logLine('dungeon.log.egg.kept', { item });
         case 'stairs':
             return logLine('dungeon.log.item.place-stairs', { item });

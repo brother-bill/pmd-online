@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { Subject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { ExpeditionBoardDialogComponent } from './expedition-board-dialog.component';
 import type { ExpeditionRow } from './expedition-board-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -19,7 +20,7 @@ const translate = (key: string, params?: { name?: string; time?: string; item?: 
             params?.item ? `${key}(${params.item})` : params?.time ? `${key}(${params.time})` : params?.name ? `${key}(${params.name})` : key;
 
 describe('live expedition rescue summary', () => {
-    function render(job: ExpeditionRow['rescueJob'], row: Partial<ExpeditionRow> = {}) {
+    function render(job: ExpeditionRow['rescueJob'], row: Partial<ExpeditionRow> = {}, instant: typeof esInstant = translate) {
         const closed = new Subject<void>();
         const close = vi.fn();
         const confirm = vi.fn().mockResolvedValue(true);
@@ -31,7 +32,7 @@ describe('live expedition rescue summary', () => {
             { provide: DialogRef, useValue: { close, closed } },
             { provide: DialogService, useValue: { confirm } },
             { provide: RescueService, useValue: { cancel, release, listMine } },
-            { provide: TranslationService, useValue: { instant: translate } },
+            { provide: TranslationService, useValue: { instant } },
             { provide: ServerClock, useValue: { now: () => new Date() } },
         ] });
         const fixture = TestBed.createComponent(ExpeditionBoardDialogComponent);
@@ -89,6 +90,21 @@ describe('live expedition rescue summary', () => {
         expect(h.el.textContent).toContain('story.expeditions.offer(Joy Seed)');
         expect(h.el.textContent).toContain('story.expeditions.sos-left(24h 0m)');
         h.fixture.destroy();
+    });
+    it('names the offer in Spanish: on the row, once given, and in the withdraw question', async () => {
+        const offering = { state: { ...state, rescueRewardItem: 'oran_berry' } };
+        const h = render({ status: 'open', claimedByName: null, claimExpiresAt: null }, offering, esInstant);
+        expect(h.el.textContent).toContain('Ofreces Baya Aranja a quien te rescate');
+        h.el.querySelector<HTMLButtonElement>('.actions button.withdraw')!.click();
+        await h.fixture.whenStable();
+        const { body } = h.confirm.mock.calls[0][0] as { body: string };
+        expect(body).toContain('Tu oferta, Baya Aranja, vuelve al almacén.');
+        h.fixture.destroy();
+        TestBed.resetTestingModule();
+        const given = render({ status: 'rescued', claimedByName: 'Badge', claimExpiresAt: null },
+            { rescueStatus: 'rescued', ...offering }, esInstant);
+        expect(given.el.textContent).toContain('Baya Aranja fue para quien te rescató');
+        given.fixture.destroy();
     });
     it('names the rescuer and the offer that went to them, and Give up says to accept instead', async () => {
         const h = render({ status: 'rescued', claimedByName: 'Badge', claimExpiresAt: null },
@@ -193,13 +209,13 @@ describe('live expedition rescue summary', () => {
 
 // #6130 part 1: each row shows what its run carries.
 describe('expedition held items', () => {
-    function render(inventory: PmdRunState['inventory']) {
+    function render(inventory: PmdRunState['inventory'], instant: typeof esInstant = translate) {
         TestBed.configureTestingModule({ imports: [ExpeditionBoardDialogComponent], providers: [
             { provide: DIALOG_DATA, useValue: { rows: [{ state: { ...state, status: 'active', rescueJobId: undefined, inventory, money: 900 } }] } },
             { provide: DialogRef, useValue: { close: vi.fn(), closed: new Subject<void>() } },
             { provide: DialogService, useValue: { confirm: vi.fn() } },
             { provide: RescueService, useValue: { cancel: vi.fn(), release: vi.fn(), listMine: vi.fn() } },
-            { provide: TranslationService, useValue: { instant: translate } },
+            { provide: TranslationService, useValue: { instant } },
             { provide: ServerClock, useValue: { now: () => new Date() } },
         ] });
         const fixture = TestBed.createComponent(ExpeditionBoardDialogComponent);
@@ -233,6 +249,12 @@ describe('expedition held items', () => {
         expect(oran.querySelector('.held-count')!.getAttribute('aria-hidden')).toBe('true');
         // Run money is never shown.
         expect(h.el.textContent).not.toContain('900');
+        h.fixture.destroy();
+    });
+
+    it('reads each carried item by its Spanish name', () => {
+        const h = render([{ itemKey: 'oran_berry', count: 2 }], esInstant);
+        expect(items(h.el)[0].querySelector('.sr-only')!.textContent).toBe('Baya Aranja ×2');
         h.fixture.destroy();
     });
 

@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
@@ -98,8 +99,9 @@ class FakeTrades {
 /**
  * `consent`: what the online-play gate answers when it has to be asked
  * (`OnlineConsentService`); left out, going online needs nothing asked.
+ * `spanish`: every line from the Spanish pack.
  */
-async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedIn?: boolean; consent?: boolean } = {}) {
+async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedIn?: boolean; consent?: boolean; spanish?: boolean } = {}) {
     const session = new FakeSession();
     const signedIn = signal(opts.signedIn ?? false);
     const openSignIn = vi.fn(async () => undefined);
@@ -127,12 +129,11 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
                 useValue: {
                     // The dialog's own lines read as the English that ships
                     // (so a dropped key fails here); every other key echoes.
-                    instant: (key: string, params?: Record<string, unknown>) =>
-                        key.startsWith('story.party.dialog.') || key.startsWith('device_clock.')
-                            ? enInstant(key, params)
-                            : params
-                              ? `${key} ${JSON.stringify(params)}`
-                              : key,
+                    instant: (key: string, params?: Record<string, unknown>) => {
+                        if (opts.spanish) return esInstant(key, params);
+                        if (key.startsWith('story.party.dialog.') || key.startsWith('device_clock.')) return enInstant(key, params);
+                        return params ? `${key} ${JSON.stringify(params)}` : key;
+                    },
                 },
             },
             {
@@ -650,7 +651,7 @@ describe('PartyDialogComponent — unfinished trades (doc 54 §6.4)', () => {
         };
     }
 
-    async function withPending(rows: RequesterLedgerRow[], opts: { confirm?: boolean } = {}) {
+    async function withPending(rows: RequesterLedgerRow[], opts: { confirm?: boolean; spanish?: boolean } = {}) {
         const ui = await setup(opts);
         ui.trades.pending.set(rows);
         ui.fixture.detectChanges();
@@ -671,6 +672,13 @@ describe('PartyDialogComponent — unfinished trades (doc 54 §6.4)', () => {
         expect(line).toContain('story.trade.pending.item');
         // Too young to take back.
         expect(section.querySelector('button.reclaim')).toBeNull();
+    });
+
+    it('names what is on the line in Spanish', async () => {
+        const ui = await withPending([escrow('t1', 1)], { spanish: true });
+        const line = ui.root.querySelector('.unfinished-text')!.textContent!;
+        expect(line).toContain('3 Baya Aranja');
+        expect(line).not.toContain('Oran Berry');
     });
 
     it('offers Take them back only once reclaimAfterDays have passed', async () => {

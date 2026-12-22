@@ -337,6 +337,62 @@ describe('paintSpotPortrait', () => {
         expect(portraitFaceOf('Happy', 40, 80)).toEqual({ ...base, cx: base.cx + 40, cy: base.cy + 80 });
     });
 
+    it('takes the stock spot\'s soft edge with it, in every coat, and leaves the shading beside line work', () => {
+        for (const coat of SPINDA_COATS) {
+            const r = SPINDA_PORTRAIT_RAMPS[coat];
+            const px = portrait(coat);
+            const put = (x: number, y: number, c: number) => px.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], (y * PORTRAIT_SIZE + x) * 4);
+            // Down the spot's right side, clear of the head's outline: the blend, then the darker fur.
+            for (let y = 12; y <= 15; y++) put(15, y, y < 14 ? r.rim![0] : r.fur[2]);
+            // The same rim color softening an eye, against the spot's lower edge.
+            put(11, 17, r.outline);
+            put(11, 16, r.rim![0]);
+            paintSpotPortrait(px, PORTRAIT_SIZE, 'Normal', SEED, coat);
+            for (let y = 12; y <= 15; y++) expect([r.fur[0], r.fur[1], r.spot[0]], `${coat} 15,${y}`).toContain(rgbAtPixel(px, PORTRAIT_SIZE, 15, y));
+            expect(rgbAtPixel(px, PORTRAIT_SIZE, 11, 16)).toBe(r.rim![0]);
+        }
+    });
+
+    it('gives the painted spots a soft edge of their own', () => {
+        const { fur, spot } = SPINDA_PORTRAIT_RAMPS.normal;
+        const px = portrait('normal');
+        paintSpotPortrait(px, PORTRAIT_SIZE, 'Normal', SEED, 'normal');
+        for (let y = 12; y < 27; y++) {
+            for (let x = 8; x < 32; x++) {
+                if (rgbAtPixel(px, PORTRAIT_SIZE, x, y) !== fur[0]) continue;
+                const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => rgbAtPixel(px, PORTRAIT_SIZE, x + dx, y + dy));
+                expect(beside, `${x},${y}`).not.toContain(spot[0]);
+            }
+        }
+    });
+
+    it('covers the highlight as it covers fur', () => {
+        const r = SPINDA_PORTRAIT_RAMPS.normal;
+        const plain = portrait('normal');
+        const lit = portrait('normal');
+        for (let i = 0; i < lit.length; i += 4) {
+            if (((lit[i] << 16) | (lit[i + 1] << 8) | lit[i + 2]) === r.fur[0]) lit.set([(r.highlight! >> 16) & 255, (r.highlight! >> 8) & 255, r.highlight! & 255], i);
+        }
+        expect(paintSpotPortrait(lit, PORTRAIT_SIZE, 'Normal', SEED, 'normal').painted).toBe(paintSpotPortrait(plain, PORTRAIT_SIZE, 'Normal', SEED, 'normal').painted);
+    });
+
+    it('keeps an open mouth, drawn in the spots\' own color', () => {
+        const r = SPINDA_PORTRAIT_RAMPS.normal;
+        // Low and to one side (Dizzy), and high between the eyes (Crying).
+        for (const [mx, my] of [[22, 29], [21, 24]]) {
+            const px = portrait('normal');
+            for (let y = my - 2; y <= my + 2; y++) {
+                for (let x = mx - 3; x <= mx + 3; x++) {
+                    const wall = y === my - 2 || y === my + 2 || x === mx - 3 || x === mx + 3;
+                    const c = wall ? r.outline : r.spot[0];
+                    px.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], (y * PORTRAIT_SIZE + x) * 4);
+                }
+            }
+            expect(paintSpotPortrait(px, PORTRAIT_SIZE, 'Normal', SEED, 'normal').kept).toBe(15);
+            expect(rgbAtPixel(px, PORTRAIT_SIZE, mx, my)).toBe(r.spot[0]);
+        }
+    });
+
     it('leaves an emotion with no face row, or seed 0, as the stock art', () => {
         for (const [emotion, seed] of [['Bored', SEED], ['Normal', 0]] as const) {
             const px = portrait('normal');

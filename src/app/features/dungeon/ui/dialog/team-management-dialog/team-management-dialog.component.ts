@@ -58,11 +58,15 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -145,7 +149,7 @@ interface MemberDetails {
     xp: string;
     weak: MemberTypeWords[];
     resist: MemberTypeWords[];
-    held: string;
+    held: { itemId: string; name: string; effect: string } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -352,6 +356,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MovePreviewDirective,
         MovePreviewComponent,
         TypeIconComponent,
+        ItemIconComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -394,11 +399,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
-                    <p class="cap-meter" [class.full]="capFull()">
+                    <p class="cap-meter" [class.near]="capNear()" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
                         @if (capFull()) {
                         <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        } @else if (capNear()) {
+                        <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
                     <!-- The eight filters fold behind this one control, and
@@ -502,7 +509,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
+                <!-- The effect text is English in every language, so only it says so. -->
+                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -599,6 +607,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
+                        @if (showsIcon(entry.itemId)) {
+                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
+                        }
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -816,6 +827,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
+                                        [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
@@ -907,10 +919,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.ability') }}</span>{{ abilityOf(m) }}
                     </p>
-                    <p class="detail-row" appAutoScrollLine>
+                    <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        {{ itemName(held) }}@if (isHeldStuck(m)) {
+                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -1089,6 +1101,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
+            }
+
+            .cap-meter.near {
+                color: var(--pmd-warn);
             }
 
             .cap-meter.full {
@@ -1576,6 +1592,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 --type-icon-size: 1.1em;
             }
 
+            /* A held item's picture beside its name (the pane, Info, the give
+               picker). The negative margins leave the line box to the text,
+               so a row is as tall with a picture as without one. */
+            .held-art {
+                display: inline-flex;
+                flex: none;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            /* Info's lines are set tighter than the pane's (no line-height of
+               their own) and the effect wraps under the name, so the picture
+               is no taller than the line and centered on it. */
+            .detail-line .held-art {
+                position: relative;
+                top: -0.08em;
+                width: 0.95em;
+                height: 0.95em;
+            }
+
+            /* The pane's rows give way when it is full (they clip, so a flex
+               column may shrink them), which would cut the picture's foot
+               off. This one keeps its line, holding something or not, so the
+               pane reads the same for every Pokémon. */
+            .held-row {
+                flex-shrink: 0;
+            }
+
             .detail-footer {
                 margin-top: var(--ui-space-2);
                 opacity: 0.6;
@@ -1907,6 +1954,8 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+    /** Close to the cap but not at it: the meter's warning color, and its words (doc 93 §5.3). */
+    protected readonly capNear = computed(() => !this.capFull() && rosterCapWarningStep(this.capUsed()) !== null);
 
     // ─── the body's three faces (doc 29 §7a) ───
 
@@ -2658,6 +2707,7 @@ export class TeamManagementDialogComponent {
                 // The words name it: its nickname, else the species.
                 species: this.nameOf(member),
                 level: member.level,
+                heldItemId: member.heldItem ?? null,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
             })),
@@ -2991,8 +3041,12 @@ export class TeamManagementDialogComponent {
         });
 
         const held = member.heldItem
-            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
-            : '';
+            ? {
+                  itemId: member.heldItem,
+                  name: this.itemName(member.heldItem),
+                  effect: describeItem(member.heldItem),
+              }
+            : null;
 
         const footer = [
             this.t('story.register.detail.footer-dex', { number: member.dexNo }),
@@ -3360,13 +3414,32 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
+        this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
+    }
+
+    /**
+     * What Make leader says. A Town look on another Pokémon keeps drawing in
+     * town whoever leads (owner 2026-12-06), so the line says so and names
+     * the menu entry that ends it (#7367: a player changed leader and still
+     * saw the old one in town). The menu's own label is passed in, so the
+     * line and the menu cannot disagree in any language.
+     */
+    private leaderLine(member: PmdRosterEntry): string {
+        const look = this.townLook();
+        if (!look || look.id === member.id) {
+            return this.t('story.register.notice.leader', { name: this.nameOf(member) });
+        }
+        return this.t('story.register.notice.leader_town_look', {
+            name: this.nameOf(member),
+            look: this.nameOf(look),
+            end: this.t('story.register.menu.town_look_end'),
+        });
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
@@ -3391,7 +3464,18 @@ export class TeamManagementDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**

@@ -47,6 +47,8 @@ export function bufferedActionLabel(action: EntityAction): LogLine {
             return logLine('dungeon.hud.buffer.kind.wait');
         case 'megaEvolve':
             return logLine('dungeon.hud.buffer.kind.mega');
+        case 'fish':
+            return logLine('dungeon.hud.buffer.kind.fish');
         default:
             return logLine('dungeon.hud.buffer.kind.other');
     }

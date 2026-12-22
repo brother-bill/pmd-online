@@ -12,7 +12,7 @@ import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { findQuickChatGroup } from '../config/quick-chat.config';
 import { parseChatPayload, type ChatPayload } from '../lib/chat/chat-protocol';
 import { DmHistory, type DmHistoryStorage, type DmLine } from '../lib/dm/dm-history';
-import { FriendsService } from './friends.service';
+import { FriendsService, type FriendsParting } from './friends.service';
 import { PartySessionService } from './party-session.service';
 
 /**
@@ -60,8 +60,7 @@ function accountId(wire: string): number | null {
 /**
  * Friends chat's engine, with no UI (doc 84 §4, parent #7144): direct
  * messages between mutual friends through the Zosma relay, and their local
- * history. The Friends channel and its picker (block 8) and Block (block 9)
- * are built on it.
+ * history. The Friends channel and its picker (`ChatService`) are built on it.
  *
  * - **The switch** (`enabled`, `setEnabled`): profile.settings'
  *   `friendMessages`, off unless it is `true`.
@@ -74,8 +73,8 @@ function accountId(wire: string): number | null {
  *   `BALANCE.friendMessages.tokenRefreshMarginS` before the last one
  *   expires. A fetch that got no token is tried again after
  *   `tokenRetryMs`; a refusal that is an answer (401, 403) waits for the
- *   next `welcome`. `refreshToken()` asks for one at once (block 9, after a
- *   block, since a block changes the token's `bl`).
+ *   next `welcome`. A block or an unblock asks for one at once
+ *   (`FriendsService.parted`), since it changes the token's `bl`.
  * - **Turning it off mid-session** sends `open: 0` once, with the token the
  *   relay holds, then nothing more: no fetch, no refresh, nothing sent or
  *   kept. Signing out does the same.
@@ -93,8 +92,12 @@ function accountId(wire: string): number | null {
  *   and announced on `received`.
  * - **History** (doc 84 §4.4, `DmHistory`): `conversation`,
  *   `clearConversation`, `clearAll`, and `revision`, which moves on every
- *   write. A friend who leaves the friends list loses their conversation
- *   the next time the list is read without them.
+ *   write. Unfriending or blocking someone deletes their conversation at
+ *   once (`FriendsService.parted`), and a friend who leaves the friends list
+ *   some other way loses theirs the next time the list is read without them. `cleared` says so to
+ *   `ChatService`, whose log holds this session's lines.
+ * - **Team Talk off** (`acceptsFreeText`, `ChatService`'s to answer): a
+ *   friend's free text is dropped on receive, neither kept nor announced.
  * - **Guests and signed-out players**: inert. Nothing is fetched, sent or
  *   kept, and every read is empty.
  *
@@ -133,6 +136,19 @@ export class FriendMessagesService {
             .filter((id): id is number => id !== null);
     });
 
+    /**
+     * Is there a Friends channel to talk on (doc 84 §4.3): signed in, the
+     * switch on, and a world held (a dungeon or home included, where the
+     * relay still routes a direct message)?
+     */
+    readonly available = computed(() => this._enabled() && this.session.inWorld() && this.userId() !== null);
+
+    /**
+     * Does the player hear free text? Team Talk's switch is `ChatService`'s,
+     * which sets this (it is built on this service, not the other way round).
+     */
+    acceptsFreeText: () => boolean = () => true;
+
     private readonly _revision = signal(0);
     /** Moves on every write to the local history, so a reader can re-read `conversation`. */
     readonly revision = this._revision.asReadonly();
@@ -144,6 +160,14 @@ export class FriendMessagesService {
     private readonly _received = new Subject<ReceivedFriendMessage>();
     /** Each friend's line that survived the receive checks, after it was kept. */
     readonly received: Observable<ReceivedFriendMessage> = this._received.asObservable();
+
+    private readonly _cleared = new Subject<readonly number[] | 'all'>();
+    /**
+     * Conversations that are gone from this device (Clear, an unfriend), by
+     * friend, or `'all'`: also when the account changes, since the next one
+     * must not see what the last one said.
+     */
+    readonly cleared: Observable<readonly number[] | 'all'> = this._cleared.asObservable();
 
     private started = false;
     /** The stored switch as last seen, so an unrelated profile write never flips a toggle back. */
@@ -173,8 +197,10 @@ export class FriendMessagesService {
                 /* the default (off) holds */
             },
         });
+        const partings = this.friends.parted.subscribe(parting => this.partedFrom(parting));
         this.destroyRef.onDestroy(() => {
             profiles.unsubscribe();
+            partings.unsubscribe();
             this.stop(false);
         });
 
@@ -189,6 +215,7 @@ export class FriendMessagesService {
                     this.lastUserId = userId;
                     this.lastFriendIds = null;
                     this.stop(false);
+                    this._cleared.next('all');
                 }
                 if (!on) this.stop(true);
                 else if (!this.openSent) this.requestToken(false);
@@ -220,7 +247,7 @@ export class FriendMessagesService {
         return true;
     }
 
-    /** A new token now, if one is wanted at all (block 9, after a block changes `bl`). */
+    /** A new token now, if one is wanted at all (after a block or an unblock changes `bl`). */
     refreshToken(): void {
         this.requestToken(true);
     }
@@ -242,7 +269,8 @@ export class FriendMessagesService {
         const { k, p, t, ts, seq } = payload;
         if (!this.session.sendWorldDm(String(toUserId), { k, p, t, ts, seq })) return false;
         this.keep(userId, toUserId, {
-            at: Date.now(),
+            // The line's own time, so the caller can tell its log entry from this row.
+            at: payload.ts,
             dir: 'out',
             k,
             p: k === 'q' ? p : '',
@@ -264,6 +292,7 @@ export class FriendMessagesService {
         if (!history) return;
         history.clearConversation(userId);
         this.bump();
+        this._cleared.next([userId]);
     }
 
     /** Delete every conversation this account keeps on this device (Settings → Clear). */
@@ -272,6 +301,7 @@ export class FriendMessagesService {
         if (!history) return;
         history.clearAll();
         this.bump();
+        this._cleared.next('all');
     }
 
     // ── The token ────────────────────────────────────────────────────────────
@@ -394,10 +424,22 @@ export class FriendMessagesService {
         if (ids === null) return;
         const before = this.lastFriendIds;
         this.lastFriendIds = ids;
-        const history = this.history();
-        if (history && history.retain(new Set(ids)).length > 0) this.bump();
+        const gone = this.history()?.retain(new Set(ids)) ?? [];
+        if (gone.length > 0) {
+            this.bump();
+            this._cleared.next(gone);
+        }
         // The first list read says nothing new: the token was minted from it.
         if (before !== null && this.openSent) this.requestToken(true);
+    }
+
+    /**
+     * I unfriended, blocked or unblocked someone: their conversation goes at
+     * once, and a changed block list (the token's `bl`) is a new token.
+     */
+    private partedFrom({ userId, kind }: FriendsParting): void {
+        if (userId !== null && kind !== 'unblocked') this.clearConversation(userId);
+        if (kind !== 'removed') this.refreshToken();
     }
 
     private isFriend(userId: number): boolean {
@@ -419,6 +461,7 @@ export class FriendMessagesService {
             if (!findQuickChatGroup(parsed.p)) return;
             line = { at: Date.now(), dir: 'in', k: 'q', p: parsed.p, t: '', delivered: true };
         } else if (parsed.k === 't') {
+            if (!this.acceptsFreeText()) return;
             line = { at: Date.now(), dir: 'in', k: 't', p: '', t: filterChatText(parsed.t.trim()), delivered: true };
         } else {
             // An emote is performed on a body, and a DM has none (`WORLD_DM_KINDS`).

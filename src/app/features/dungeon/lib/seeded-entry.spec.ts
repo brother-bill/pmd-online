@@ -39,6 +39,16 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         );
     });
 
+    it('names the week\'s omen after the week, in words (doc 95 §1.4, RM-2)', () => {
+        // 2027-W02 is the first omen week (Trawl), 2027-W03 the second.
+        expect(seededShareLine(t, 'weekly', { ...RESULT, key: '2027-W02' })).toBe(
+            'Weekly Trial 2027-W02 · Trawl · B47F · 38:12 · Pikachu, Togepi, Mudkip',
+        );
+        expect(seededShareLine(t, 'weekly', { ...RESULT, key: '2027-W03' })).toContain(' · Hallucination · ');
+        // The daily never carries one.
+        expect(seededShareLine(t, 'daily', { ...RESULT, key: '2027-01-12' })).not.toContain('Trawl');
+    });
+
     it('writes a time as m:ss, and h:mm:ss past the hour', () => {
         expect(formatSeededTime(0)).toBe('0:00');
         expect(formatSeededTime(65_900)).toBe('1:05');

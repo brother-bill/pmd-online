@@ -1,5 +1,5 @@
 import { exclusiveItemTexture } from '../exclusive-item-art.config';
-import type { ExclusiveEffectKind } from './exclusive-effects';
+import type { ExclusiveEffect, ExclusiveEffectKind } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import { exclusiveItemId } from './exclusive-item-id';
 import type { EosExclusiveItem } from './exclusive-item-source';
@@ -14,9 +14,15 @@ import type { EosExclusiveItem } from './exclusive-item-source';
  */
 
 /**
- * The effect kinds EX-1 wires (doc 88 §8: the `exists` kinds), whose items
- * get registry rows now. EX-6 adds the `adapt` and `new` kinds, and with
- * them their items' rows.
+ * The effect kinds whose items have registry rows: EX-1's ten (doc 88 §8:
+ * the `exists` kinds), then each `adapt` and `new` kind as its ticket wires
+ * it, its items' rows landing with it (EX-6a: the six after the blank line;
+ * EX-3a, the type families' Gems and Globes: the three after the next;
+ * EX-6b: the one after; EX-6c, the chances and reactions on a hit: the next
+ * eleven; EX-4c, five egg items: the one after; EX-6d, recovery and the floor
+ * kinds: the next four; EX-6e, PP, floor entry, water and eating: the next
+ * six; EX-6f, the combat path: the next seven; EX-6g, Exp., Poké and a type: the
+ * last three).
  */
 export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -29,7 +35,62 @@ export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<Exc
     'extraPpCost',
     'ppSaver',
     'statDropImmunity',
+
+    'weatherDamageImmunity',
+    'weatherStatusImmunity',
+    'pierceScreens',
+    'damageTakenScale',
+    'damageDealtScale',
+    'physicalCounter',
+
+    'weatherSpeed',
+    'weatherStatusGuard',
+    'typeGuard',
+
+    'counterStatus',
+
+    'typeMatchupUp',
+    'xpOnDamage',
+    'thrownBounce',
+    'thrownGuard',
+    'endureChance',
+    'lowHpWarp',
+    'attackerSlow',
+    'invisibleWhenHit',
+    'speedUpWhenHit',
+    'statusReflect',
+    'moveReflect',
+
+    'boxDropUp',
+    'regenScale',
+    'pickupUp',
+    'hiddenStairsUp',
+    'kecleonShopUp',
+
+    'ppBoost',
+    'berryHeal',
+    'floorFullHeal',
+    'waterRegen',
+    'floorPpRestore',
+    'waterCure',
+
+    'explosionGuard',
+    'ppOnDamage',
+    'drainFull',
+    'longToss',
+    'allyPassThrough',
+    'absorbTeamPoison',
+    'statMovesShareParty',
+
+    'xpScale',
+    'pokeDropUp',
+    'typeShiftResist',
 ]);
+
+/** An effect the source names without the number it needs. */
+function lacksNumber(effect: ExclusiveEffect): boolean {
+    return effect.kind === 'xpScale' && effect.scalar === null;
+}
 
 /** An item's shape: the last word of its name. */
 function shapeOf(name: string): string {
@@ -94,8 +155,19 @@ export function exclusiveItemDef(row: EosExclusiveItem): ExclusiveItemRow {
 /**
  * Every exclusive item with a registry row: the source rows whose effect
  * kind is in `EXCLUSIVE_ROW_KINDS`, in the source table's order (629 on
- * 2026-12-19: EoS's 627 and the Fairy family's Pixie Silk and Fairy Dust).
+ * 2026-12-19: EoS's 627 and the Fairy family's Pixie Silk and Fairy Dust;
+ * 667 since EX-6a, 2026-12-21, added its six kinds' 38; 724 since EX-3a,
+ * 2026-12-22, added its three kinds' 57, the Fairy Gem and the Pixie Globe
+ * among them; 782 since EX-6b, 2026-12-22, added the 58 `counterStatus`; 817
+ * since EX-6c, 2026-12-22, added its eleven kinds' 35; 822 since EX-4c,
+ * 2026-12-22, added the five `boxDropUp` egg items; 842 since EX-6d,
+ * 2026-12-22, added its four kinds' 20; 865 since EX-6e, 2026-12-22, added
+ * its six kinds' 23; 899 since EX-6f, 2026-12-22, added its seven kinds'
+ * 34; 909 since EX-6g, 2026-12-22, added its three kinds' 10).
+ *
+ * Evolve Charm has none: the source gives its `xpScale` no number, and what
+ * it does is still open (doc 88 §11.2).
  */
 export const EXCLUSIVE_ITEM_DEFS: readonly ExclusiveItemRow[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
-    EXCLUSIVE_ROW_KINDS.has(row.effect.kind),
+    EXCLUSIVE_ROW_KINDS.has(row.effect.kind) && !lacksNumber(row.effect),
 ).map(exclusiveItemDef);

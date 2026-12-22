@@ -5,6 +5,7 @@ import {
     type SeededGeneratorPin,
     type SeededRunMode,
     type SeededKitItem,
+    type SeededModifierId,
     type SeededPresetMember,
     type SeededRun,
     type SeededWeek,
@@ -72,6 +73,23 @@ export function seededKit(run: SeededRun): readonly SeededKitItem[] {
 /** Is `run` a Weekly Trial (it carries the week's preset)? */
 export function isSeededWeek(run: SeededRun): run is SeededWeek {
     return run.mode === 'weekly' && 'preset' in run;
+}
+
+/**
+ * The week's omen `run` is played under (doc 95 §1.3, RM-2): the Weekly
+ * Trial's `modifier`, as pmd-contracts' `seededWeekFor` deals it, or null
+ * for the Daily Descent, a week before the first omen week, or no run.
+ *
+ * This is the ONE read of `run.modifier`. `DungeonRunService.seededModifier`
+ * hands it to the scene and the scene to `TurnEngine.setSeededModifier`, so
+ * each omen's effect is a guarded branch where that effect already runs
+ * (doc 95 §3.3, §4.3), never a second read of the run.
+ */
+export function seededModifier(run: SeededRun | null | undefined): SeededModifierId | null {
+    if (!run || !isSeededWeek(run)) return null;
+    // A week built before the omen existed (an old fixture, a hand-built
+    // run) carries no field at all: no omen, never `undefined`.
+    return run.modifier ?? null;
 }
 
 /**

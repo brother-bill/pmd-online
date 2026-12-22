@@ -270,6 +270,78 @@ describe('MpEventLogService — connectivity outcomes', () => {
         });
     });
 
+    describe('the counted paired outcome (doc 49 §7.6.4 (b))', () => {
+        let counted: MockInstance<CrashReportService['countPairedOutcome']>;
+        beforeEach(() => {
+            counted = vi.spyOn(TestBed.inject(CrashReportService), 'countPairedOutcome').mockImplementation(() => undefined);
+        });
+        const outcomes = () => counted.mock.calls.map(([facts]) => facts);
+
+        it('counts each attempt\'s first link once its first pings answered: route, account and the median as a bucket', async () => {
+            log.turnCredentials('ok ttl=3600');
+            log.beginAttempt('join');
+            await connect(ALICE, ['relay', 'srflx']);
+            await connect(BOB);
+            log.rtt('party', ALICE, 240);
+            // Another peer's pings, and the world's, are not the first link's.
+            log.rtt('party', BOB, 20);
+            log.rtt('world', null, 20);
+            log.rtt('party', ALICE, 900);
+            expect(outcomes()).toEqual([]);
+            log.rtt('party', ALICE, 210);
+            expect(outcomes()).toEqual([{ route: 'relayed', account: 'signed-in', rtt: '200-300ms' }]);
+            // Once: later pings, a drop and the attempt's end add nothing.
+            log.rtt('party', ALICE, 30);
+            log.system('party', 'peerLeave', { peer: ALICE });
+            log.endAttempt();
+            expect(outcomes()).toHaveLength(1);
+            expect(sent('Party connection paired')).toEqual([]);
+        });
+
+        it.each([
+            ['the link drops', () => log.system('party', 'peerLeave', { peer: ALICE })],
+            ['the party is left', () => log.endAttempt()],
+            ['the next attempt begins', () => log.beginAttempt('join')],
+            ['the page goes away', () => log.page('pagehide persisted=false')],
+        ] as const)('counts with the pings it has when %s first', async (_when, end) => {
+            log.turnCredentials('signed-out');
+            log.beginAttempt('join');
+            await connect(ALICE, ['srflx', 'srflx']);
+            log.rtt('party', ALICE, 45);
+            end();
+            expect(outcomes()).toEqual([{ route: 'direct-nat', account: 'signed-out', rtt: '<50ms' }]);
+        });
+
+        it('counts rtt none and account unknown when no ping answered and no TURN fetch ran, at the wait', async () => {
+            log.beginAttempt('create');
+            await connect(ALICE);
+            vi.advanceTimersByTime(BALANCE.pairedOutcomeWaitMs - 1);
+            expect(outcomes()).toEqual([]);
+            vi.advanceTimersByTime(1);
+            expect(outcomes()).toEqual([{ route: 'direct-lan', account: 'unknown', rtt: 'none' }]);
+        });
+
+        it('a hidden page is not a page going away, and an attempt with no peer counts nothing', async () => {
+            log.beginAttempt('join');
+            log.page('hidden');
+            log.endAttempt();
+            expect(outcomes()).toEqual([]);
+            log.beginAttempt('join');
+            await connect(ALICE);
+            log.page('hidden');
+            log.page('visible');
+            expect(outcomes()).toEqual([]);
+        });
+
+        it('a log torn down counts nothing still waiting', async () => {
+            log.beginAttempt('create');
+            await connect(ALICE);
+            TestBed.resetTestingModule();
+            vi.advanceTimersByTime(BALANCE.pairedOutcomeWaitMs);
+            expect(outcomes()).toEqual([]);
+        });
+    });
+
     describe('the no-peer failure', () => {
         const noPeer = () => sent('Party connection failed: no-peer');
 
@@ -571,6 +643,10 @@ describe('MpEventLogService — connectivity outcomes', () => {
         });
 
         it('reports each failing cause once per session', async () => {
+            // An expected-network kind: only a sampled device's day sends it
+            // (`expected-network.ts`), and this one is. The day is drawn at
+            // its first record, which is the first link's paired count.
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0);
             for (const peer of [ALICE, BOB]) {
                 (await connect(peer)).ice('failed');
                 log.system('party', 'peerLeave', { peer });
@@ -580,9 +656,6 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(dropped('ice-failed')).toHaveLength(2);
             reports.mockRestore();
             const capture = vi.spyOn(TestBed.inject(CrashReportService), 'captureMessage').mockImplementation(() => undefined);
-            // An expected-network kind: only a sampled device's day sends it
-            // (`expected-network.ts`), and this one is.
-            const random = vi.spyOn(Math, 'random').mockReturnValue(0);
             for (const peer of [CAROL, ALICE]) {
                 (await connect(peer)).ice('failed');
                 log.system('party', 'peerLeave', { peer });

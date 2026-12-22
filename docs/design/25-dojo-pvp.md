@@ -512,9 +512,8 @@ document does not pretend otherwise, and it does not add host-side
 re-resolution to fix it, for the reason doc 19 §5.1 gives: sparring is
 between people who exchanged a six-character code, its result writes
 nothing durable that the solo path does not also write at the same capped
-rate, and `raid-config.ts:99` states the architectural fact plainly —
-"there is no server to arbitrate". A cheater in a friends' spar wins a
-cosmetic record line that says *claimed*. **There is no ranked mode, no
+rate, and there is no server in the loop to arbitrate. A cheater in a
+friends' spar wins a cosmetic record line that says *claimed*. **There is no ranked mode, no
 ladder, and no server-side sparring result**, and the UI never uses the
 word "rank" for sparring.
 

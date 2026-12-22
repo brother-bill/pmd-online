@@ -14,6 +14,7 @@ import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../dun
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
+import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from './mission-payout.service';
 import { MissionTurnInService, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
@@ -80,7 +81,7 @@ describe('MissionTurnInService', () => {
 
     beforeEach(() => {
         completion = { kind: 'recorded', credited: false };
-        payment = { itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
+        payment = { itemIds: ['max_elixir'], itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
         loadTables = async () => DUNGEON_SPAWN_TABLES;
         for (const spy of [completeBoardMission, abandonMission, pay, recordClaim, reported]) spy.mockClear();
     });
@@ -153,6 +154,7 @@ describe('MissionTurnInService', () => {
             expect(pay).toHaveBeenCalledExactlyOnceWith(target, mission, {
                 bonusItem: null,
                 treasure: boardTreasure(mission),
+                dust: null,
                 egg: noticeEgg(mission, DUNGEON_SPAWN_TABLES),
                 pointsOnly: false,
                 flags: undefined,
@@ -168,6 +170,7 @@ describe('MissionTurnInService', () => {
                 vaultCredited: true,
                 bonusItem: null,
                 treasure: boardTreasure(mission),
+                dust: null,
                 quest: null,
                 recruit: null,
                 pointsOnly: false,
@@ -200,7 +203,7 @@ describe('MissionTurnInService', () => {
             payment = null;
             const turnIns = service();
             expect(await turnIns.turnIn(docOf(mission, TODAY), { via: 'board' })).toEqual({ kind: 'already-turned-in' });
-            payment = { itemNames: [], crossed: [], egg: null };
+            payment = { itemIds: [], itemNames: [], crossed: [], egg: null };
             let plain: Mission = { ...base, type: 'find-item' };
             for (let i = 0; boardEgg(plain); i++) plain = { ...plain, id: `daily-${TODAY}-p${i}` };
             expect(await turnIns.turnIn(docOf(plain, TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', recruit: null });
@@ -236,6 +239,26 @@ describe('MissionTurnInService', () => {
 
             expect(pay).toHaveBeenCalledWith(expect.anything(), mission, expect.objectContaining({ treasure }));
             expect(outcome.kind === 'paid' && outcome.treasure).toBe(treasure);
+        });
+
+        it('pays and carries the type Dust a top-rank notice names, and none on one that names none (doc 88 §5)', async () => {
+            const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'find-item', client: 'Wooper', difficulty: 5 };
+            const under = (wanted: boolean): Mission => {
+                for (let i = 0; ; i++) {
+                    const mission = { ...base, id: `daily-${TODAY}-d${i}` };
+                    if (!boardEgg(mission) && (boardDust(mission) !== null) === wanted) return mission;
+                }
+            };
+            const mission = under(true);
+            const dust = boardDust(mission)!;
+            const turnIns = service();
+
+            const outcome = await turnIns.turnIn(docOf(mission, TODAY), { via: 'board' });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), mission, expect.objectContaining({ dust, treasure: null }));
+            expect(outcome).toMatchObject({ kind: 'paid', dust });
+
+            expect(await turnIns.turnIn(docOf(under(false), TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', dust: null });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ dust: null }));
         });
 
         it('a story quest: its flags go in the payout\'s commit, its beat is recorded after it, and the quest comes back', async () => {

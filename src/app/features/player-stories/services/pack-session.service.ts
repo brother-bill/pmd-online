@@ -47,9 +47,11 @@ import { packStandsOnMaps, ScenePackPlayerService } from './scene-pack-player.se
  * (`checkPartyPack`), and played locally at the guest's own pace. A guest
  * who reads faster waits at a scene or a choice until the host's stream
  * gets there, with the party's waiting notice and its bound
- * (`PartySceneWaitService`); a guest who falls behind is never held. After
- * the sitting the guest's box offers Report, which files a player report
- * with the `story` reason and the story's hash in its note.
+ * (`PartySceneWaitService`); a guest who falls behind is never held. Every
+ * line of the guest's box carries Stop watching (START on a pad), which
+ * ends the sitting there and then. After the sitting, stopped or not, the
+ * guest's box offers Report, which files a player report with the `story`
+ * reason and the story's hash in its note.
  *
  * **Nothing is credited to anyone.** The player writes nothing to the save
  * (doc 90 §2), and a party sitting adds no write path: no beat, flag,
@@ -104,8 +106,10 @@ interface GuestSitting {
     phase: StoryPhaseState | null;
     /** The host's sitting is over at this step (its end, or its link gone at its last phase). */
     endedAt: number | null;
-    /** The guest pressed Stop watching. */
+    /** The sitting is over for this guest: Stop watching, or this client left the party. */
     stopped: boolean;
+    /** The guest pressed Stop watching (in the box or on the waiting notice). */
+    stoppedWatching: boolean;
     readonly waiters: Waiter[];
     /** Something the sitting waits on changed (the story, the start, the end). */
     changed: () => void;
@@ -404,6 +408,7 @@ export class PackSessionService {
             phase: null,
             endedAt: null,
             stopped: false,
+            stoppedWatching: false,
             waiters: [],
             changed: () => changed(),
         };
@@ -477,6 +482,13 @@ export class PackSessionService {
         return {
             reach: point => this.hold(sitting, point),
             vote: (block, visit, line) => this.vote(sitting.hash, block, visit, line, sitting.host, () => this.guestVoters(sitting)),
+            // One object for the whole sitting, so the box is reused between batches rather than reopened.
+            leave: {
+                label: this.t('story.playerStories.party.stopWatching'),
+                padHint: this.t('story.playerStories.party.stopPadHint'),
+                skip: () => this.stopWatching(sitting),
+            },
+            left: () => sitting.stopped,
         };
     }
 
@@ -542,22 +554,26 @@ export class PackSessionService {
         sitting.changed();
     }
 
+    /** Stop watching, from the box (any line) or the waiting notice (past its bound): once. */
     private stopWatching(sitting: GuestSitting): void {
+        if (sitting.stopped) return;
         sitting.stopped = true;
+        sitting.stoppedWatching = true;
         this.session.sendStoryHave({ hash: sitting.hash, answer: 'decline' }, sitting.host);
         this.release(sitting);
         sitting.changed();
     }
 
     /**
-     * After the sitting, the guest's box: whose story it was, and Report
-     * (signed in only: a guest has no account to report from).
+     * After the sitting, the guest's box: whose story it was (or that the
+     * guest stopped watching it), and Report (signed in only: a guest has no
+     * account to report from).
      */
     private async closing(sitting: GuestSitting): Promise<void> {
         const options = [{ key: CLOSING_DONE, label: this.t('story.playerStories.party.closing.done') }];
         if (this.auth.isSignedIn()) options.push({ key: CLOSING_REPORT, label: this.t('story.playerStories.party.closing.report') });
         const line: StoryLine = {
-            text: this.t('story.playerStories.party.closing.line', { name: sitting.hostName }),
+            text: this.t(sitting.stoppedWatching ? 'story.playerStories.party.closing.stopped' : 'story.playerStories.party.closing.line', { name: sitting.hostName }),
             choice: { id: CLOSING_CHOICE, options },
         };
         const box = this.storySay.createSession();

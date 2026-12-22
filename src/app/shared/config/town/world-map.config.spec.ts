@@ -4,12 +4,14 @@ import { computeUiScaleVars } from '../ui-scale.config';
 import {
     WORLD_MAP,
     WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_MARKER,
     WORLD_MAP_NODES,
     WORLD_MAP_ROOT,
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapFit,
     worldMapFurthestRegion,
+    worldMapMarkerPlace,
     worldMapOffset,
     worldMapRegionState,
 } from './world-map.config';
@@ -182,6 +184,95 @@ describe('world-map.config (doc 41 §2.4)', () => {
         const offset = worldMapOffset(1000, 2000);
         expect(offset.x).toBeCloseTo(0, 9);
         expect(offset.y).toBeCloseTo((2000 - 1080 * (1000 / 1920)) / 2, 9);
+    });
+});
+
+describe('the party marker (doc 41 §4.3)', () => {
+    const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
+    const { tip, length, tailHalf } = WORLD_MAP_MARKER;
+    const hitAt = (fit: number): number => Math.max(24, WORLD_MAP.hitBox * fit);
+    /** The arrow's outline in its own px: the tip, the head's two corners and the tail's. */
+    const OUTLINE = [
+        [tip.x, tip.y],
+        [0, 20],
+        [WORLD_MAP_MARKER.w, 20],
+        [0, 16],
+        [WORLD_MAP_MARKER.w, 16],
+        [tip.x - tailHalf, tip.y - length],
+        [tip.x + tailHalf, tip.y - length],
+    ];
+    /** That outline on a node, from the node's centre, in stage px. */
+    const outline = (place: ReturnType<typeof worldMapMarkerPlace>): Rect => {
+        const turn = (place.turn * Math.PI) / 180;
+        const points = OUTLINE.map(([x, y]) => {
+            const [dx, dy] = [(x - tip.x) * scale, (y - tip.y) * scale];
+            return [place.tip.x + dx * Math.cos(turn) - dy * Math.sin(turn), place.tip.y + dx * Math.sin(turn) + dy * Math.cos(turn)];
+        });
+        const xs = points.map(([x]) => x);
+        const ys = points.map(([, y]) => y);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    };
+    const overlap = (a: Rect, b: Rect): boolean =>
+        a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+
+    it('is the 48x32 sheet of two 24x32 frames', () => {
+        expect([WORLD_MAP_MARKER.w, WORLD_MAP_MARKER.h, WORLD_MAP_MARKER.frames]).toEqual([24, 32, 2]);
+    });
+
+    it('points down, but for the two regions with no room above', () => {
+        const others = REGION_NODES.map(node => [node.id, worldMapMarkerPlace(node, 0.5, 60).angle]).filter(([, angle]) => angle !== 'down');
+        expect(Object.fromEntries(others)).toEqual({ 'the-northern-reach': 'up', 'the-worlds-edge': 'down-left' });
+    });
+
+    it('points at the middle of its ring, and stands clear of the ring, the pins and a teammate flag, on every screen', () => {
+        // Boxes from the node's centre, in stage px.
+        const ring: Rect = { x: -60, y: -60, w: 120, h: 120 };
+        // gate-map.component.ts, .pins: from -120, -96; two pins tall, and wide enough for a two-digit count.
+        const pins: Rect = { x: -120, y: -96, w: 126, h: 142 };
+        // story-layer.ts: a flag from +48, -48 with its name under it, more of them fanning right.
+        const teammates: Rect = { x: 48, y: -48, w: 400, h: 72 };
+        for (const [w, h] of CONTAINERS) {
+            const fit = worldMapFit(w, h);
+            for (const node of REGION_NODES) {
+                const place = worldMapMarkerPlace(node, fit, hitAt(fit));
+                const box = outline(place);
+                for (const [name, other] of Object.entries({ ring, pins, teammates })) {
+                    expect(overlap(box, other), `${node.id} ${w}x${h}: ${name}`).toBe(false);
+                }
+                // From the tip, along the arrow, is the node's centre.
+                const turn = (place.turn * Math.PI) / 180;
+                expect(place.tip.x * Math.cos(turn) + place.tip.y * Math.sin(turn), node.id).toBeCloseTo(0, 6);
+                expect(place.tip.x * -Math.sin(turn) + place.tip.y * Math.cos(turn), node.id).toBeLessThan(0);
+            }
+        }
+    });
+
+    it('stands past the label plate when it is on the plate\'s side, however small the map is drawn', () => {
+        let onPlate = 0;
+        for (const [w, h] of CONTAINERS) {
+            const fit = worldMapFit(w, h);
+            for (const node of REGION_NODES) {
+                const place = worldMapMarkerPlace(node, fit, hitAt(fit));
+                if (Math.sign(place.tip.y) !== (node.label === 'above' ? -1 : 1)) continue;
+                onPlate++;
+                // The plate's far edge: 2px past the hit box, 16px tall.
+                expect(Math.abs(place.tip.y) * fit, `${node.id} ${w}x${h}`).toBeGreaterThan(hitAt(fit) / 2 + 18);
+            }
+        }
+        expect(onPlate).toBeGreaterThan(0);
+    });
+
+    it('stays on the stage at every region node, on every screen', () => {
+        for (const [w, h] of CONTAINERS) {
+            const fit = worldMapFit(w, h);
+            for (const node of REGION_NODES) {
+                const box = outline(worldMapMarkerPlace(node, fit, hitAt(fit)));
+                expect(node.x + box.x, node.id).toBeGreaterThanOrEqual(0);
+                expect(node.y + box.y, node.id).toBeGreaterThanOrEqual(0);
+                expect(node.x + box.x + box.w, node.id).toBeLessThanOrEqual(WORLD_MAP.stageW);
+                expect(node.y + box.y + box.h, node.id).toBeLessThanOrEqual(WORLD_MAP.stageH);
+            }
+        }
     });
 });
 

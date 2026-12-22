@@ -56,7 +56,8 @@ import type { FriendAreasMode } from './core/dialogs/friend-areas.dialog';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { CRAFT_CATEGORIES } from './shared/lib/craft-resolver/craft-catalog';
 import { BALANCE } from './shared/config/balance.config';
-import { RECIPES } from './shared/config/cafe/recipes.config';
+import { KITCHEN_INGREDIENTS, RECIPES } from './shared/config/cafe/recipes.config';
+import { ITEM_REGISTRY } from './shared/config/item-registry';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/town/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo/dojo.config';
 import { AFFIX_ORDER } from './features/colosseum/ui/colosseum-hud.model';
@@ -298,6 +299,7 @@ const STATUS_TYPES = members<StatusType>()([
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'setDamage', 'luckyChant', 'followMe',
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
     'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged', 'throatChop', 'wideOpen', 'grounded',
+    'soaked', 'magicPowdered', 'forestCursed', 'trickOrTreated', 'discharged', 'roosting',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -527,6 +529,16 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.crafting.category.*': one(['all', ...CRAFT_CATEGORIES]),
     'story.crafting.kind.*': one(CRAFT_CATEGORIES),
     'story.crafting.biome.*': one(Object.keys(BALANCE.crafting.haul.table)),
+
+    // ── item names (`itemNameLine`, item-name.ts) ──
+    // Every item with a row of its own: a TM, a swatch and a piece of furniture
+    // are named another way.
+    'item_names.id.*': one(
+        Object.values(ITEM_REGISTRY)
+            .filter(item => !['tm', 'furniture'].includes(item.category))
+            .map(item => item.id),
+    ),
+    'item_names.kitchen.*': one(Object.keys(KITCHEN_INGREDIENTS)),
 
     // ── home ──
     'story.home.furniture.*': one(Object.keys(FURNITURE_REGISTRY)),

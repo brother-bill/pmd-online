@@ -758,6 +758,17 @@ export const BALANCE = {
      */
     partyPingPoorMs: 300,
     /**
+     * The counted paired outcome (doc 49 §7.6.4 (b), `paired-outcomes.ts`):
+     * a join attempt's first link is counted in the daily summary once
+     * `pairedOutcomeRttSamples` of its game pings have answered (their median
+     * is its round-trip bucket), or `pairedOutcomeWaitMs` after it paired,
+     * or when the link, the party or the page ends first, with the pings it
+     * has (`none` with none). Three pings are fifteen seconds at
+     * `partyPingProbeMs`. Not balance.
+     */
+    pairedOutcomeRttSamples: 3,
+    pairedOutcomeWaitMs: 30_000,
+    /**
      * How many entries the multiplayer event log keeps (doc 51 §5,
      * `MpEventLogService`). The oldest goes first; a report carries what
      * is left.
@@ -1712,9 +1723,10 @@ export const BALANCE = {
 
     /**
      * The bug report's diagnostics (#6342). `recentErrors` is how many of
-     * the client's latest errors `CrashReportService.recentErrors()` keeps,
-     * in memory only, and `recentErrorMessageChars` the most characters of
-     * each one's "name: message" it keeps. `sendTimeoutMs` is how long
+     * the client's latest errors and handled warnings
+     * `CrashReportService.recentErrors()` keeps, in memory only (errors
+     * before warnings), and `recentErrorMessageChars` the most characters of
+     * each one's message it keeps. `sendTimeoutMs` is how long
      * `BugReportService.send` waits for api-time's answer before it tells
      * the player the report did not go (`offline`). Not balance: a give-up
      * bound.
@@ -1843,6 +1855,19 @@ export const BALANCE = {
     littleDance: {
         stepMs: 260,
         hopMaxMs: 900,
+    },
+
+    /**
+     * The turn on the spot a Pokémon makes as its HP reaches 0, before it
+     * faints (`faint-spin.ts`). A picture only: no turn waits for it.
+     *
+     * - `maxMs`: the longest its `Rotate` sheet is shown (the sheets run 300).
+     * - `stepMs`: how long each of the eight facings stays up when the body
+     *   has no `Rotate` to play (360 for the turn).
+     */
+    faintSpin: {
+        maxMs: 400,
+        stepMs: 45,
     },
 
     /**
@@ -2331,6 +2356,23 @@ export const BALANCE = {
         promptMinCssPx: 20,
         /** The "Skip ▸" hint appears this long into the film, not at 0. */
         skipHintDelayMs: 1000,
+    },
+
+    /**
+     * The main menu's Play, and its Settings row's wait for the dex (report
+     * #7220): how a press is answered while the game is on its way.
+     */
+    mainMenuPlay: {
+        /** "Opening the game…" shows once a press has waited this long, so a fast Play does not flash it. */
+        waitLineDelayMs: 300,
+        /** How often one press starts over because the save, account or session moved under it, before it asks. */
+        restarts: 3,
+        /**
+         * How long the steps after the cloud-save wait (`SAVE_SYNC.playWaitMs`)
+         * may take before Play asks Try again or Close. They go on behind the
+         * question, and enter the game if they finish first.
+         */
+        limitMs: 30_000,
     },
 
     /**
@@ -4337,6 +4379,18 @@ export const BALANCE = {
     pausedTurns: { min: 5, max: 12 },
     healBlockTurns: { min: 5, max: 7 },
     gastroAcidTurns: { min: 6, max: 8 },
+    /**
+     * The type changes laid on a target (doc 98: Soak, Magic Powder, Forest's
+     * Curse, Trick-or-Treat), which no Mystery Dungeon game has. The main
+     * series holds them until a switch; here they last as long as Gastro
+     * Acid, the other state that rewrites what its holder is.
+     */
+    typeChangeTurns: { min: 6, max: 8 },
+    /**
+     * Roosting (Roost, doc 98): the bound, for a holder that never gets a
+     * turn of its own to end it with. Two, for `wideOpenTurns`' reason.
+     */
+    roostingTurns: 2,
     destinyBondTurns: 11,
     /**
      * Throat Chop (doc 83 §3.11, #7114): how long its target cannot use a
@@ -5228,6 +5282,162 @@ export const BALANCE = {
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
     },
+    /** Explorers of Sky's exclusive items (doc 88): each knob says whether its number is the source's. */
+    exclusiveItems: {
+        /**
+         * The share of eligible daily notices that also pay a type Dust
+         * (`town/lib/missions/board-dust.ts`, which says who is eligible).
+         * Doc 88 gives no rate, so this is a starting value to tune. The
+         * real boards of 2026 to 2031 then offer 195 to 212 Dusts a year,
+         * about one every two days.
+         */
+        boardDustChance: 0.5,
+        /**
+         * Only a box from before 2026-12-22 (the plain `treasure_box` id): a
+         * box that knows its foe reads the three numbers after this one.
+         * The chance that a Treasure Box holds an item for the team
+         * (`shared/lib/items/treasure-box.ts`): one that helps a species in
+         * the party when Xatu opens it. The rest of the time it is any of
+         * the box's 220 items. The source gives no rate, so this is a
+         * starting value to tune.
+         */
+        treasureBoxTeamShare: 0.5,
+        /**
+         * Hunting (owner, 2026-12-22): when a Treasure Box holds an exclusive
+         * item, the chance it is one that helps the foe that left the box.
+         * The rest of the time it is any of the box's 220 items.
+         */
+        treasureBoxFoeShare: 0.5,
+        /**
+         * The letdown (owner, 2026-12-22, "2/10"): the chance that a
+         * Treasure Box holds an ordinary item a job pays instead of an
+         * exclusive one. Explorers of Sky's is about 4 in 10. Rolled before
+         * `treasureBoxFoeShare`, so 20% of boxes are ordinary, 40% fit the
+         * foe and 40% are any of the 220.
+         */
+        treasureBoxOrdinaryShare: 0.2,
+        /**
+         * Whose reward list the ordinary item is from: a board notice of
+         * this many stars (pmd-contracts' `BOARD_REWARD_TUNING.itemBands`).
+         * Two stars pay common and uncommon items (food, berries, seeds,
+         * orbs), never a deposit box or a band. A starting value to tune.
+         */
+        treasureBoxOrdinaryStars: 2,
+        /**
+         * The chance that a foe the team knocks out on an expedition leaves
+         * a Treasure Box (`TurnEngine.setTreasureBoxChance`). Bosses leave
+         * none. A starting value to tune.
+         */
+        treasureBoxDropChance: 0.02,
+        /**
+         * What `treasureBoxDropChance` is multiplied by when the Pokémon that
+         * made the knockout has a `boxDropUp` egg item (§8 EX-4c). The source
+         * says only "a higher chance", so this is a starting value to tune.
+         */
+        treasureBoxDropUpScalar: 2,
+        /**
+         * What "sometimes" is for the 58 `counterStatus` items (§8 EX-6b):
+         * the chance a hit sets one off. Explorers of Sky's own figure, one
+         * constant every such item reads: `ov10_022C45B4`, 30 (pret/pmd-sky
+         * at 0952645, `asm/overlay_10_rodata_022C4584.s`), rolled as
+         * `DungeonRandInt(100) < 30` in `src/overlay_29_0230BBAC.c`.
+         */
+        counterStatusChance: 0.3,
+        /**
+         * The reactions to a hit (§8 EX-6c): turning Invisible (Heart
+         * Brooch), speeding up (Eon Veil) and slowing the attacker (Slowpoke
+         * Hat, Spina-Scarf). EoS rolls the counter statuses' own constant,
+         * `ov10_022C45B4`, for them (the table `ov29_023535DC`).
+         */
+        hitReactionChance: 0.3,
+        /**
+         * The lake trio's Robes (§8 EX-6c, `lowHpWarp`): EoS's
+         * `ov10_022C45B0`, 50, while HP is under a quarter of the maximum
+         * (`HasLowHealth`, `src/dungeon_logic_4.c`).
+         */
+        lowHpWarpChance: 0.5,
+        lowHpWarpFraction: 0.25,
+        /**
+         * The three birds' Veils (§8 EX-6c, `endureChance`): the chance a
+         * fatal hit leaves 1 HP. EoS's `ov10_022C4834`, 50
+         * (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        endureChance: 0.5,
+        /**
+         * Rainbow Veil (§8 EX-6c, `statusReflect`): the chance a status move
+         * goes back at its user. EoS's `ov10_022C483C`, 60, rolled in
+         * `ExecuteMoveEffect` (`asm/overlay_29_0232E864.s`).
+         */
+        statusBounceChance: 0.6,
+        /**
+         * Chatot Scarf (§8 EX-6c, `moveReflect`): the chance a foe's move
+         * goes back at it. EoS's `CHATOT_SCARF_BOUNCE_CHANCE`, 20
+         * (`src/dungeon_parameters_1.c`).
+         */
+        moveBounceChance: 0.2,
+        /**
+         * How much likelier a Kecleon Shop is on every floor of a run whose
+         * team has a `kecleonShopUp` item (§8 EX-6d): EoS's
+         * `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER`, 0x133 in 8.8 fixed point,
+         * about ×1.2 (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        kecleonShopChanceScale: 0x133 / 0x100,
+        /**
+         * The same for Hidden Stairs (`hiddenStairsUp`): EoS's
+         * `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER`, 0x133 too. It scales
+         * `hiddenStairsChance`.
+         */
+        hiddenStairsChanceScale: 0x133 / 0x100,
+        /**
+         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6d).
+         * With a `pickupUp` item, the chance that Pickup also works for a
+         * holder whose hands are full, sending its find to the Treasure Bag.
+         * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
+         * `ov10_022C4858`, 0x159, ×1.35), but this game's Pickup always
+         * works with empty hands, so there is no chance here to raise. The
+         * number is EoS's raised one; what it rolls for is this game's rule.
+         */
+        pickupFullHandsChance: 0.33,
+        /**
+         * The HP a `berryHeal` item gives back when its holder eats a Berry
+         * or an Apple (§8 EX-6e), flat, on top of what the food does. The
+         * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
+         * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
+         * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
+         */
+        berryHealHp: 10,
+        /**
+         * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
+         * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
+         * (`asm/overlay_10_rodata_022C4584.s`), rolled in `ApplyDamage`
+         * (`src/overlay_29_02308FBC.c`).
+         */
+        ppOnDamageChance: 0.3,
+        /** The PP that comes back, to one move that is missing some: the 1 of `RestoreRandomMovePP(defender, defender, 1, 0)` there. */
+        ppOnDamageAmount: 1,
+        /**
+         * How far a straight throw flies under Long Toss (§8 EX-6f): EoS's 99
+         * tiles, in place of its 10 (`UseThrowableItem`,
+         * `asm/overlay_29_022F52CC.s`). A wall or a body stops it first.
+         */
+        longTossRange: 99,
+        /**
+         * The chance that a foe knocked out by the holder of a `pokeDropUp`
+         * item leaves Poké (§8 EX-6g), when it left no box. EoS's
+         * `ov10_022C4650`, 10 (`asm/overlay_10_rodata_022C464C.s`), rolled at
+         * the end of `TrySpawnEnemyItemDrop` (`src/overlay_29_0230F8AC.c`).
+         * No other foe there leaves Poké either.
+         */
+        pokeDropChance: 0.1,
+        /**
+         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6g). The
+         * type AI Brooch turns its holder into when a Fairy move hits it. EoS
+         * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
+         * Fire, Poison and Steel resist Fairy; Steel is the one that table
+         * already gives for two types (Poison and Dragon).
+         */
+        fairyResistType: 'Steel' as const,
+    },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level
      * Up Stats FAQ (v1.01a), #352: 330 HP and 255 in every combat stat,
@@ -5767,6 +5977,12 @@ export const BALANCE = {
     throwArcHeightPx: 28,
     throwArcHeightPerPixel: 0.3,
     throwSpriteScale: 0.8,
+    /**
+     * Trawl's gathering (doc 95 §4.3): every item on the floor reaches the
+     * leader together, however far off it lay, so the pick opens after one
+     * beat on every floor. Under the turn loop's 2s animation bound.
+     */
+    trawlGatherMs: 600,
     /**
      * The box a furniture piece's own art is contain-fitted into on a dungeon
      * floor tile (and in flight when thrown): the size of an `item/` sprite,
@@ -6787,6 +7003,13 @@ export const BALANCE = {
      */
     rosterCap: 1000,
     /**
+     * The warning before that wall (doc 93 §5.3 item 3), counted back from
+     * `rosterCap` so it moves with it: it starts `belowCap` places short of
+     * the cap, and the square's notice repeats every `step` Pokémon after.
+     * Read through `rosterCapWarningStep`, never on its own.
+     */
+    rosterCapWarning: { belowCap: 50, step: 10 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not
@@ -7275,6 +7498,15 @@ export const BALANCE = {
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
     fishContestBonus: 5,
+    /**
+     * Fishing in dungeon water (doc 27 §2.3, owner 2026-12-22): a cast spends
+     * one turn, and this is its chance of a bite. A bite then rolls as the
+     * pond's does, junk included, and junk reads as no bite: about 22% of
+     * casts land a Pokémon.
+     */
+    dungeonFishBiteChance: 0.3,
+    /** Pokémon landed per dungeon floor before its water goes quiet (doc 27 §2.3). */
+    dungeonFishCatchesPerFloor: 2,
     // ─── Lakeside 3D presentation (doc 44) ───
     /** The catch's leap from the bobber to the jetty (ms). */
     fish3dLeapMs: 800,
@@ -8319,6 +8551,20 @@ export const BALANCE = {
      */
     focusZoomResetMs: 300,
     /**
+     * The page held at scroll 0 (`provideViewportScrollPin`): iOS scrolls it
+     * to keep a focused field above the keyboard and can leave it scrolled
+     * when the keyboard closes (in-game report 2026-12-19, a misclicked chat
+     * field). `settleMs` is the second look after a field lets go, once the
+     * keyboard's closing animation (about 250ms) is over. `keyboardMinPx` is
+     * how much shorter than the page the visual viewport must be to count as
+     * a keyboard being up: Safari's collapsing toolbars move it by well under
+     * this, and the smallest phone keyboard covers well over it.
+     */
+    viewportScrollPin: {
+        settleMs: 350,
+        keyboardMinPx: 120,
+    },
+    /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
      * than running off the edge (`bubbleWrapWidth`).
@@ -8579,6 +8825,8 @@ export const BALANCE = {
         party: 40,
         guild: 38,
         visitor: 38,
+        /** Croagunk's Swap Shop on v5, 98 px from Xatu: clear of his 56 (doc 88 §5). */
+        swapshop: 38,
     },
     /**
      * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`
@@ -10056,6 +10304,8 @@ export const BALANCE = {
     vowPage: {
         /** One letter of the answer, with one pen stroke. */
         letterMs: 70,
+        /** One pen sound at a time: the file lasts a second. */
+        strokeMs: 1000,
         /** The written page sliding away into the Team Log. */
         slideMs: 600,
     },
@@ -10426,6 +10676,14 @@ export const SAVE_SYNC = {
      * during floor play (`RUN_IN_PLAY`).
      */
     hideFlushGapMs: 15_000,
+    /**
+     * How long the server's last answer about the save (a pull, a PUT that
+     * landed) is trusted to still describe what it holds. A push later than
+     * this pulls first, so a page left open while another device played asks
+     * instead of overwriting (user 2321, 2026-12-21). api-time allows 120
+     * pulls an hour; this is at most 60.
+     */
+    agreementMs: 60_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

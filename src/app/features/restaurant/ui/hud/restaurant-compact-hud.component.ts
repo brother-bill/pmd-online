@@ -6,6 +6,7 @@ import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
 import { HUD_STAGE_ICONS, hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText, HudTicket } from './restaurant-hud.model';
 import { RestaurantHudStore } from './restaurant-hud.store';
 
@@ -647,7 +648,8 @@ export class RestaurantCompactHudComponent {
     }
 
     protected t(text: HudText): string {
-        const value = this.trans.instant(text.key, text.params);
+        const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
+        const value = this.trans.instant(text.key, params);
         return typeof value === 'string' ? value : text.key;
     }
 }

@@ -24,6 +24,7 @@ import type { CapRunKind } from '../../lib/progression/first-clear-cap';
 import { ShareSeedDialogComponent } from '../dialog/share-seed-dialog/share-seed-dialog.component';
 import { decodeRescueCode, normalizeRescueCode } from '../../lib/rescue-code/rescue-code';
 import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version';
+import type { SeededModifierId } from '@singularity/pmd-contracts';
 
 /**
  * The ground (Esc / START) menu's half of the 2026-10-06 co-op ticket:
@@ -36,7 +37,9 @@ import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version
  *    Throw in the item submenu and Status in Team;
  *  - Report a bug follows Options in a build with api-time (#6342).
  */
-function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null } } = {}) {
+function render(
+    opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null }; omen?: SeededModifierId } = {},
+) {
     const pad = new Subject<{ type: string; action: string }>();
     const report: UnstuckReport = { outcome: 'nothing', line: { key: 'dungeon.log.unstuck.nothing' }, detail: '' };
     const runner = vi.fn(() => Promise.resolve(report));
@@ -69,6 +72,8 @@ function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: Cap
                 dungeon: () => (share?.dungeonId ? getDungeonById(share.dungeonId) ?? null : null),
                 // A salted run: the line shares its public seed, -2, never the layout seed.
                 runSeeds: () => ({ publicSeed: -2, layoutSeed: 31337, layoutSource: 'salted' }),
+                // The week's omen (doc 95 §1.3): none unless the test names one.
+                seededModifier: () => opts.omen ?? null,
             } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>
@@ -179,6 +184,23 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
             expect(rows.some(row => row.includes(gone))).toBe(false);
         }
         expect(view.unstuckRow()).toBeUndefined();
+    });
+
+    // Doc 95 §1.4 (RM-2): a Weekly Trial's omen, by name, on the top page.
+    it('names the week\'s omen in a run line under the rows, and in the list\'s name', () => {
+        const view = render({ canRest: true, omen: 'trawl' });
+        view.key('Escape');
+        const host = view.fixture.nativeElement as HTMLElement;
+        const line = host.querySelector('.menu-info.run-info');
+        expect(line?.textContent).toContain('dungeon.seeded.modifier.run_info');
+        expect(line?.textContent).toContain('dungeon.seeded.modifier.name.trawl');
+        expect(host.querySelector('lib-game-menu [role="listbox"], [role="listbox"]')?.getAttribute('aria-label')).toContain(
+            'dungeon.seeded.modifier.menu_label',
+        );
+        // A run with no omen has no run line.
+        const plain = render({ canRest: true });
+        plain.key('Escape');
+        expect((plain.fixture.nativeElement as HTMLElement).querySelector('.run-info')).toBeNull();
     });
 
     it('still ends on Rest when a run can be parked', () => {

@@ -12,6 +12,21 @@
  */
 import { ITEM_REGISTRY } from '../../config/item-registry';
 import type { EvolutionBand } from '../../config/evolution-band.config';
+import type { ItemDef } from '../../config/item-registry';
+
+/**
+ * The registry's rows as one list, walked once per registry. Past about a
+ * thousand rows V8 keeps the registry as a dictionary, where every
+ * `Object.values` is slow, and the item manifest asks for a pool hundreds of
+ * times. Keyed on the registry object, so a spec's stand-in gets its own.
+ */
+const ROWS = new WeakMap<object, readonly ItemDef[]>();
+
+export function registryRows(): readonly ItemDef[] {
+    let rows = ROWS.get(ITEM_REGISTRY);
+    if (!rows) ROWS.set(ITEM_REGISTRY, (rows = Object.freeze(Object.values(ITEM_REGISTRY))));
+    return rows;
+}
 
 /**
  * The evolution items of one band, sorted by id: a draw indexes this order,
@@ -19,7 +34,7 @@ import type { EvolutionBand } from '../../config/evolution-band.config';
  * `depositBoxPrizes`).
  */
 export function evolutionItemsInBand(band: EvolutionBand): string[] {
-    return Object.values(ITEM_REGISTRY)
+    return registryRows()
         .filter(item => item.evolutionItem && item.evolutionBand === band)
         .map(item => item.id)
         .sort((a, b) => a.localeCompare(b));

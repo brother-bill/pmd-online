@@ -9,7 +9,8 @@ vi.mock('phaser', async () =>
 
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { DungeonStateManager } from '../dungeon-state';
-import { ItemUseHandler, isCatchableThrow, isSupportiveEffect } from './item-use-handler';
+import { isCatchableThrow, isSupportiveEffect } from './item-throw-path';
+import { ItemUseHandler } from './item-use-handler';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';

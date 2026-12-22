@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PIT_ENTRY_LEVEL } from '../../../../shared/config/pit-config';
 import { applyLevelSync } from '../dojo/level-sync';
 import { firstClearEntrant } from './first-clear-cap';
 import { toggleMoveLink } from './move-links';
-import { keptPitMoves, pitCopyOf, runCopyMoveLinks } from './run-copy';
+import { writePitMovePick } from './pit-move-picks';
+import { keptPitMoves, pickedPitMoves, pitCopyOf, runCopyMoveLinks } from './run-copy';
 import { relearnableMoves } from './move-learn';
 
 /**
@@ -216,5 +217,128 @@ describe('a Pit copy that keeps the player moves', () => {
         const early = rosterEntry({ moves: ['Ember', 'Scratch'], moveLinks: [true] });
         await expect(keptPitMoves(early, PIT_ENTRY_LEVEL, relearnableMoves)).resolves.toEqual(['Ember', 'Scratch']);
         await expect(keptPitMoves(rosterEntry(), PIT_ENTRY_LEVEL, relearnableMoves)).resolves.toBeNull();
+    });
+});
+
+/**
+ * The moves picked at the gate (doc 97 §4). The order: the parked copy, a
+ * valid pick, the player's own moves, the level's default.
+ */
+describe('a Pit copy with moves picked at the gate', () => {
+    const LEARNABLE = ['Quick Attack', 'Detect', 'Metal Claw', 'Counter', 'Force Palm', 'Feint'];
+    const learnableBy = async (_species: string, _level: number) => [...LEARNABLE];
+    const lucario = (moves: string[], moveLinks: boolean[] = []) =>
+        rosterEntry({ id: 'lucario-1', species: 'Lucario', dexNo: 448, moves, moveLinks });
+    const enter = (entry: PmdRosterEntry, pick: string[] | null, parked?: PmdPitPartyMember) =>
+        pitCopyOf(entry, parked, levelFiveMoveset, PIT_ENTRY_LEVEL, learnableBy, () => pick);
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('1. a parked copy resumes its own moves, whatever is picked now', async () => {
+        const parked: PmdPitPartyMember = {
+            rosterId: 'lucario-1',
+            species: 'Lucario',
+            dexNo: 448,
+            level: 8,
+            xp: 200,
+            moves: ['Feint', 'Counter'],
+            moveLinks: [true],
+        };
+        const copy = await enter(lucario(['Detect']), ['Metal Claw'], parked);
+        expect(copy.moves).toEqual(['Feint', 'Counter']);
+        expect(copy.moveLinks).toEqual([true]);
+        expect(copy.level).toBe(8);
+    });
+
+    it('2. a valid pick comes before the player moves, in the slots picked and unlinked', async () => {
+        const copy = await enter(lucario(['Detect', 'Counter'], [true]), ['Feint', 'Metal Claw', 'Detect']);
+        expect(copy.moves).toEqual(['Feint', 'Metal Claw', 'Detect']);
+        expect(copy.moveLinks).toEqual([false, false]);
+        expect(copy.level).toBe(PIT_ENTRY_LEVEL);
+        expect(copy.xp).toBe(0);
+    });
+
+    it('2. a valid pick comes before the default too, when the player moves cannot be kept', async () => {
+        const copy = await enter(lucario(['Close Combat']), ['Feint']);
+        expect(copy.moves).toEqual(['Feint']);
+    });
+
+    it('3. with no valid pick, the player moves are kept with their links', async () => {
+        for (const pick of [null, ['Feint', 'Close Combat']]) {
+            const copy = await enter(lucario(['Detect', 'Counter'], [true]), pick);
+            expect(copy.moves).toEqual(['Detect', 'Counter']);
+            expect(copy.moveLinks).toEqual([true]);
+        }
+    });
+
+    it('4. with neither, the level default stands whole: no picked move is mixed in', async () => {
+        for (const pick of [null, ['Feint', 'Close Combat']]) {
+            const copy = await enter(lucario(['Close Combat']), pick);
+            expect(copy.moves).toEqual(LEVEL_5_MOVES);
+        }
+    });
+
+    it('keeps the links only when the pick is the roster moves in the same slots', async () => {
+        const entry = lucario(['Detect', 'Counter', 'Feint'], [true, false]);
+        expect((await enter(entry, ['Detect', 'Counter', 'Feint'])).moveLinks).toEqual([true, false]);
+        expect((await enter(entry, ['Counter', 'Detect', 'Feint'])).moveLinks).toEqual([false, false]);
+    });
+
+    it('refuses a pick that is empty, too long, repeated or not learnable, and compares by move id', () => {
+        expect(pickedPitMoves(null, LEARNABLE)).toBeNull();
+        expect(pickedPitMoves([], LEARNABLE)).toBeNull();
+        expect(pickedPitMoves(LEARNABLE.slice(0, 5), LEARNABLE)).toBeNull();
+        expect(pickedPitMoves(['Quick Attack', 'quick-attack'], LEARNABLE)).toBeNull();
+        expect(pickedPitMoves(['Feint', 'Close Combat'], LEARNABLE)).toBeNull();
+        expect(pickedPitMoves(['quick attack', 'Metal-Claw'], LEARNABLE)).toEqual(['quick attack', 'Metal-Claw']);
+    });
+
+    it('falls back when the species changed to one that cannot know the pick, against the real learnsets', async () => {
+        // Eevee knows both moves from the start and Snivy knows neither: the
+        // same roster id, now a species the pick was not made for.
+        const picked = ['Tail Whip', 'Growl'];
+        const eevee = rosterEntry({ id: 'mon-1', species: 'Eevee', dexNo: 133, moves: ['Bite'], moveLinks: [] });
+        const real = (entry: PmdRosterEntry) =>
+            pitCopyOf(entry, undefined, levelFiveMoveset, PIT_ENTRY_LEVEL, relearnableMoves, () => picked);
+        const learnable = await relearnableMoves('Eevee', PIT_ENTRY_LEVEL);
+        expect(learnable).toEqual(expect.arrayContaining(picked));
+        expect((await real(eevee)).moves).toEqual(picked);
+        expect((await real({ ...eevee, species: 'Snivy', dexNo: 495 })).moves).toEqual(LEVEL_5_MOVES);
+    });
+
+    it('reads the pick stored on this device when none is handed in, by roster id', async () => {
+        // What a teammate following a leader in gets: no gate, their own pick.
+        writePitMovePick('lucario-1', ['Feint', 'Detect'], ['lucario-1', 'other']);
+        const stored = (entry: PmdRosterEntry) =>
+            pitCopyOf(entry, undefined, levelFiveMoveset, PIT_ENTRY_LEVEL, learnableBy);
+        expect((await stored(lucario(['Counter']))).moves).toEqual(['Feint', 'Detect']);
+        expect((await stored({ ...lucario(['Counter']), id: 'other' })).moves).toEqual(['Counter']);
+    });
+
+    it('enters by the rule for no pick when storage is blocked', async () => {
+        writePitMovePick('lucario-1', ['Feint'], ['lucario-1']);
+        const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        const copy = await pitCopyOf(lucario(['Counter']), undefined, levelFiveMoveset, PIT_ENTRY_LEVEL, learnableBy);
+        expect(read).toHaveBeenCalled();
+        expect(copy.moves).toEqual(['Counter']);
+    });
+
+    it('never asks for a pick without a learnable list', async () => {
+        const pickOf = vi.fn(() => ['Feint']);
+        const copy = await pitCopyOf(lucario(['Counter']), undefined, levelFiveMoveset, PIT_ENTRY_LEVEL, undefined, pickOf);
+        expect(pickOf).not.toHaveBeenCalled();
+        expect(copy.moves).toEqual(LEVEL_5_MOVES);
+    });
+
+    it('never changes the roster entry or the pick', async () => {
+        const entry = lucario(['Detect', 'Counter'], [true]);
+        const before = structuredClone(entry);
+        const pick = ['Feint', 'Detect'];
+        const copy = await enter(entry, pick);
+        copy.moves.push('Metal Claw');
+        expect(entry).toEqual(before);
+        expect(pick).toEqual(['Feint', 'Detect']);
     });
 });

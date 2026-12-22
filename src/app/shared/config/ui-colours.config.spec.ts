@@ -275,18 +275,18 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(4);
+        expect(buttons).toHaveLength(3);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
         expect(css).not.toMatch(/--lib-game-btn-bg/);
         const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
-            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-group)\b/.test(selector),
         );
         expect(headRules.length).toBeGreaterThan(0);
         for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
 
-        // Solid in every state: the white icon (and Team/Town's word) 4.5:1,
+        // Solid in every state: the white icon (and the channel switch's words) 4.5:1,
         // the gold ring 3:1 (1.4.11), whatever the floor under it.
         for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
             const fill = fillOf(HUD_BTN, name);

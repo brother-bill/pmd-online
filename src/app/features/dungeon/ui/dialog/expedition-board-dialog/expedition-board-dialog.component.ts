@@ -11,12 +11,12 @@ import type { RescueJob } from '../../../services/rescue.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
 import { posterClaimText } from '../../../services/rescue-claim-text';
 import { rescueSosTimeLeft } from '../../../services/rescue-board-order';
-import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 
 /** One parked expedition, decorated with its rescue-job status. */
 export interface ExpeditionRow {
@@ -334,9 +334,13 @@ export class ExpeditionBoardDialogComponent {
         return [...counts].map(([key, count]) => ({
             key,
             count,
-            label: this.t('story.expeditions.held-item', { name: getItemDef(key)?.name ?? key, count: String(count) }),
+            label: this.t('story.expeditions.held-item', { name: this.itemName(key), count: String(count) }),
             countText: this.t('story.expeditions.held-count', { count: String(count) }),
         }));
+    }
+
+    private itemName(itemKey: string): string {
+        return itemNameText(itemKey, (key, params) => String(this.trans.instant(key, params)));
     }
 
     protected showsIcon(itemKey: string): boolean {
@@ -351,8 +355,7 @@ export class ExpeditionBoardDialogComponent {
     protected offerText(row: ExpeditionRow): string {
         const item = row.state.rescueRewardItem;
         if (!item || row.state.status !== 'awaiting-rescue') return '';
-        const name = getItemDef(item)?.name ?? item;
-        return this.t(row.rescueStatus === 'rescued' ? 'story.expeditions.offer-given' : 'story.expeditions.offer', { item: name });
+        return this.t(row.rescueStatus === 'rescued' ? 'story.expeditions.offer-given' : 'story.expeditions.offer', { item: this.itemName(item) });
     }
 
     /**
@@ -472,7 +475,7 @@ export class ExpeditionBoardDialogComponent {
                 title: String(this.trans.instant('story.rescue.withdraw-title')),
                 body: String(this.trans.instant(name ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name })) +
                     (state.rescueRewardItem
-                        ? ` ${this.t('story.expeditions.offer-returns', { item: getItemDef(state.rescueRewardItem)?.name ?? state.rescueRewardItem })}`
+                        ? ` ${this.t('story.expeditions.offer-returns', { item: this.itemName(state.rescueRewardItem) })}`
                         : ''),
                 confirmLabel: String(this.trans.instant('story.rescue.withdraw')),
                 cancelLabel: String(this.trans.instant('story.rescue.keep-waiting')),

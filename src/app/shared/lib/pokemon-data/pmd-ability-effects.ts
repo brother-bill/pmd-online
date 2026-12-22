@@ -1902,12 +1902,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Color Change': {
         name: 'Color Change',
         description: 'It has no effect in this game. In the main series it takes on the type of a move that hits it.',
-        // Retyping an entity cannot reach damage here: pmd-damage.ts builds
-        // both sides from the SPECIES name, and type effectiveness is read off
-        // the species' own types, not `stats.types`. A Color Change that
-        // flipped `stats.types` would change the AI's move scoring and the
-        // weather chip immunity while every damage roll carried on as before —
-        // an ability that half-works reads as a bug, so it does not fire.
+        // Declined while a retype could not reach damage. A type change with
+        // one fixed result is a status now (doc 98, `liveTypes`), and a type
+        // chosen by the hit is AI Brooch's (doc 88 §8 EX-6g,
+        // `EntityStats.typeShift`), sent to the party. So this one can be
+        // built (doc 88 §11.4); until then it does not fire.
         mechanic: {
             kind: 'declined',
             reason: 'The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll.',
@@ -1987,10 +1986,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Forecast: {
         name: 'Forecast',
         description: 'It has no effect in this game. In the main series it changes type with the weather.',
-        // Same wall as Color Change: the damage path types both sides from
-        // the species. Castform's three forms are also separate species rows,
-        // and swapping an entity's species mid-floor is a sprite/atlas change,
-        // not a stat one.
+        // Castform's three weather forms are species rows of their own, so
+        // this is a forme change (`battle-formes.ts`) that follows the sky,
+        // not a type state like Soak's (doc 98 §1). Not built.
         mechanic: {
             kind: 'declined',
             reason: 'Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts.',

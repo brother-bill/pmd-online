@@ -7,6 +7,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { EGG_ART, EGG_HATCH_FRAMES } from '../../../../../shared/config/egg-art.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { prefersReducedMotion } from '../../../../../shared/lib/motion/reduced-motion';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
@@ -343,7 +344,9 @@ export class EggHatchDialogComponent {
         ];
         for (const move of outcome.eggMoves) lines.push(this.t('story.eggs.hatch.egg-move', { species, move }));
         if (outcome.itemId) {
-            const item = getItemDef(outcome.itemId)?.name ?? eggItemRow(species)?.name ?? outcome.itemId;
+            const item = getItemDef(outcome.itemId)
+                ? itemNameText(outcome.itemId, (key, params) => this.t(key, params))
+                : (eggItemRow(species)?.name ?? outcome.itemId);
             lines.push(this.t('story.eggs.hatch.item', { item, species }));
             if (!outcome.itemGiven) lines.push(this.t('story.eggs.hatch.item-later', { item }));
         }

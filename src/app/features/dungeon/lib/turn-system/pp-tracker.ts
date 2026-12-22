@@ -11,18 +11,28 @@ export interface MoveSlot {
  */
 export class PPTracker {
     private entityMoves = new Map<string, MoveSlot[]>();
+    /** The bag's share of each entity's max PP (`setItemPpBonus`), already in its slots' `maxPp`. */
+    private itemPpBonus = new Map<string, number>();
 
     /**
      * Register an entity's moves. `maxPpBonus` (the Multitalent IQ skill, doc 16)
      * raises every slot's max PP and starts it topped off at the new maximum.
      * `slotPpBonus` is the same per slot, parallel to `moveNames`: a move
      * rank's (doc 87 §3.3, `moveRankPpBonuses`). The two add up; a slot
-     * the list does not reach gets none.
+     * the list does not reach gets none. `itemPpBonus` is a bag item's
+     * (`setItemPpBonus`), which adds to both and is full from the start too.
      */
-    initEntity(entityId: string, moveNames: string[], maxPpBonus = 0, slotPpBonus: readonly number[] = []): void {
+    initEntity(
+        entityId: string,
+        moveNames: string[],
+        maxPpBonus = 0,
+        slotPpBonus: readonly number[] = [],
+        itemPpBonus = 0,
+    ): void {
+        this.itemPpBonus.set(entityId, itemPpBonus);
         const slots: MoveSlot[] = moveNames.map((name, i) => {
             const move = getPMDMove(name);
-            const bonus = maxPpBonus + (slotPpBonus[i] ?? 0);
+            const bonus = maxPpBonus + (slotPpBonus[i] ?? 0) + itemPpBonus;
             return {
                 name,
                 currentPp: move.pp + bonus,
@@ -30,6 +40,26 @@ export class PPTracker {
             };
         });
         this.entityMoves.set(entityId, slots);
+    }
+
+    /**
+     * What a bag item adds to every move's max PP now (doc 88 §8 EX-6e,
+     * `ppBoost`), applied as a difference from what it added before, so the
+     * same amount twice changes nothing. As in Explorers of Sky
+     * (`ov29_02348100`), only the maximum moves: PP already spent stays
+     * spent, so putting the item down and taking it back refills nothing,
+     * and what stands above the lower maximum is lost as it comes off. An
+     * entity not tracked yet is left to `initEntity`.
+     */
+    setItemPpBonus(entityId: string, amount: number): void {
+        const slots = this.entityMoves.get(entityId);
+        const delta = amount - (this.itemPpBonus.get(entityId) ?? 0);
+        if (!slots || delta === 0) return;
+        this.itemPpBonus.set(entityId, amount);
+        for (const slot of slots) {
+            slot.maxPp += delta;
+            slot.currentPp = Math.min(slot.currentPp, slot.maxPp);
+        }
     }
 
     deductPP(entityId: string, moveName: string): boolean {
@@ -74,7 +104,8 @@ export class PPTracker {
         const index = slots.findIndex(s => s.name === forgetName);
         if (index === -1) return;
         const move = getPMDMove(learnName);
-        slots[index] = { name: learnName, currentPp: move.pp + maxPpBonus, maxPp: move.maxPp + maxPpBonus };
+        const bonus = maxPpBonus + (this.itemPpBonus.get(entityId) ?? 0);
+        slots[index] = { name: learnName, currentPp: move.pp + bonus, maxPp: move.maxPp + bonus };
     }
 
     /** Track a newly learned move (level-up learning) without resetting PP. `maxPpBonus` as `replaceMove`'s. */
@@ -82,7 +113,8 @@ export class PPTracker {
         const slots = this.entityMoves.get(entityId);
         if (!slots || slots.some(s => s.name === moveName)) return;
         const move = getPMDMove(moveName);
-        slots.push({ name: moveName, currentPp: move.pp + maxPpBonus, maxPp: move.maxPp + maxPpBonus });
+        const bonus = maxPpBonus + (this.itemPpBonus.get(entityId) ?? 0);
+        slots.push({ name: moveName, currentPp: move.pp + bonus, maxPp: move.maxPp + bonus });
     }
 
     /**
@@ -144,6 +176,13 @@ export class PPTracker {
         }
     }
 
+    /** `amount` PP back to every slot, none past its maximum (Chrono Veil, doc 88 §8 EX-6e). */
+    restoreEachPP(entityId: string, amount: number): void {
+        for (const slot of this.entityMoves.get(entityId) ?? []) {
+            slot.currentPp = Math.min(slot.maxPp, slot.currentPp + amount);
+        }
+    }
+
     /**
      * Raise every slot to at least `fraction` of its max PP (revive
      * restores, doc 06 §3.4). Never lowers a slot that's already above.
@@ -167,9 +206,11 @@ export class PPTracker {
 
     removeEntity(entityId: string): void {
         this.entityMoves.delete(entityId);
+        this.itemPpBonus.delete(entityId);
     }
 
     clear(): void {
         this.entityMoves.clear();
+        this.itemPpBonus.clear();
     }
 }

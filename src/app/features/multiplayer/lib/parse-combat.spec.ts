@@ -365,6 +365,14 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect(event({ ...STRIKE_RESOLVED, self: { ability: 3 } })).toBeNull();
     });
 
+    it("carries the moves a strike got sealed, and refuses a list that is not one (doc 88 §8 EX-6b)", () => {
+        const sealed = event({ ...STRIKE_RESOLVED, self: { sealed: ['Tackle'] } })?.body;
+        expect(sealed?.kind === 'strikeResolved' ? sealed.self : undefined).toEqual({ sealed: ['Tackle'] });
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: 'Tackle' } })).toBeNull();
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: ['Tackle', 3] } })).toBeNull();
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: Array(20).fill('Tackle') } })).toBeNull();
+    });
+
     it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {
         const fresh = event({
             kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',
@@ -408,6 +416,26 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         const kept = unknown?.kind === 'itemUsed' ? unknown.hits?.[0] : undefined;
         // An unknown forme costs the field, never the hit.
         expect(kept).toEqual(THROWN.hits![0]);
+    });
+
+    it('carries the warp a player\'s own bag item rolled, for a player only and only as `true` (doc 88 §8 EX-6c)', () => {
+        const read = (over: Record<string, unknown>) => {
+            const body = event(thrownHit(over))?.body;
+            return body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;
+        };
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', warp: true })?.warp).toBe(true);
+        expect(read({ warp: true })).toEqual(THROWN.hits![0]);
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', warp: 'yes' })).not.toHaveProperty('warp');
+    });
+
+    it('carries the type a player\'s own bag item took, for a player only and only one of the 18 (doc 88 §8 EX-6g)', () => {
+        const read = (over: Record<string, unknown>) => {
+            const body = event(thrownHit(over))?.body;
+            return body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;
+        };
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', typeShift: 'Ghost' })?.typeShift).toBe('Ghost');
+        expect(read({ typeShift: 'Ghost' })).toEqual(THROWN.hits![0]);
+        expect(read({ targetEnemyId: undefined, targetPeerId: 'p2', typeShift: 'Sound' })).not.toHaveProperty('typeShift');
     });
 
     it('drops a hit field it does not know — how an older client reads a newer host’s hit', () => {
@@ -665,5 +693,13 @@ describe('MissionPlanResponse.cleared (doc 55 §4.7)', () => {
     it('refuses anything that is not a boolean', () => {
         expect(parseMissionPlanResponse({ ...response, cleared: 'yes' })).toBeNull();
         expect(parseMissionPlanResponse({ ...response, cleared: 1 })).toBeNull();
+    });
+
+    it('keeps a member\'s floor offer, and refuses one that is not a leader and names (doc 88 §8, EX-6d)', () => {
+        const floorOffer = { leader: 'Kecleon', items: ['kecleon_torc'] };
+        expect(parseMissionPlanResponse({ ...response, floorOffer })).toEqual({ ...response, floorOffer });
+        for (const bad of [null, 'Kecleon', { items: [] }, { leader: 'Kecleon' }, { leader: 'Kecleon', items: [3] }]) {
+            expect(parseMissionPlanResponse({ ...response, floorOffer: bad })).toBeNull();
+        }
     });
 });

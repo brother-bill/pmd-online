@@ -10,7 +10,10 @@ import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { DungeonLoaderService } from '../../../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { DEV_DUNGEON_TILESETS } from '../../../lib/sprite-viewer/dev-tilesets';
-import { SpriteViewerLiveComponent } from './sprite-viewer-extras.component';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { PORTRAIT_SIZE } from '../../../../../shared/lib/sprites/spinda-spots/spinda-spots';
+import type { SpotPortraitPixels } from '../../../../../shared/lib/portraits/spot-portrait';
+import { SPRITE_VIEWER_PORTRAIT_RASTER, SpriteViewerLiveComponent, SpriteViewerPortraitsComponent } from './sprite-viewer-extras.component';
 
 /**
  * The sprite viewer's Floor tab on a live floor: the dungeon tileset picker
@@ -104,5 +107,69 @@ describe('the Floor tab particle list', () => {
         expect(rows()).toHaveLength(12);
         await search(root, 'sprite-viewer-particle-search', 'particle-29');
         expect(rows()).toEqual(['particle-29']);
+    });
+});
+
+describe('the Portraits tab with a spot seed', () => {
+    /** Spinda's light portrait fur, so the painter has something to paint on. */
+    const FUR = [0xff, 0xe7, 0x9f, 0xff];
+    const TRAITS = ['Normal', 'Happy'];
+
+    async function portraits(seed: number | null) {
+        const written: SpotPortraitPixels[] = [];
+        const revoked: string[] = [];
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(url => void revoked.push(url));
+        TestBed.configureTestingModule({
+            imports: [SpriteViewerPortraitsComponent, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: PortraitLoaderService,
+                    useValue: {
+                        getTraitsForVariant: async () => ({ variantId: '0000', variant: { path: '0000', traits: TRAITS } }),
+                        buildImageUrl: (id: string, _variant: unknown, trait: string) => `stock:${id}/${trait}`,
+                    },
+                },
+                {
+                    provide: SPRITE_VIEWER_PORTRAIT_RASTER,
+                    useValue: {
+                        read: async () => ({
+                            pixels: new Uint8ClampedArray(Array.from({ length: PORTRAIT_SIZE ** 2 }, () => FUR).flat()),
+                            width: PORTRAIT_SIZE,
+                            height: PORTRAIT_SIZE,
+                        }),
+                        write: async (image: SpotPortraitPixels) => `painted:${written.push(image)}`,
+                    },
+                },
+                { provide: TranslationService, useValue: enTranslation() },
+            ],
+        });
+        const fixture = TestBed.createComponent(SpriteViewerPortraitsComponent);
+        fixture.componentRef.setInput('speciesId', '0327');
+        fixture.componentRef.setInput('spots', seed);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        await settle();
+        const sources = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('img')].map(img => img.getAttribute('src'));
+        return { fixture, written, revoked, sources };
+    }
+
+    it('shows the stock faces without one', async () => {
+        const { sources, written } = await portraits(null);
+        expect(sources()).toEqual(['stock:0327/Normal', 'stock:0327/Happy']);
+        expect(written).toHaveLength(0);
+    });
+
+    it('paints every face from the seed, and frees them at the next seed and on close', async () => {
+        const { fixture, sources, written, revoked } = await portraits(12345);
+        expect([...sources()].sort()).toEqual(['painted:1', 'painted:2']);
+        expect(revoked).toEqual([]);
+
+        fixture.componentRef.setInput('spots', 0xdeadbeef);
+        await settle();
+        expect([...sources()].sort()).toEqual(['painted:3', 'painted:4']);
+        expect([...revoked].sort()).toEqual(['painted:1', 'painted:2']);
+        expect(written[2].pixels).not.toEqual(written[0].pixels);
+
+        fixture.destroy();
+        expect([...revoked].sort()).toEqual(['painted:1', 'painted:2', 'painted:3', 'painted:4']);
     });
 });

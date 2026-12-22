@@ -2,18 +2,23 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
+import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface ItemSwapData {
-    /** Name of the item on the floor tile. */
-    newItemName: string;
+    /** The item on the floor tile. */
+    newItemKey: string;
     /**
      * The same item with its article, for the sentence that names "a" one
      * ("You stepped on an Apple…"): `indefiniteItem(itemKey)`, resolved here
      * in the active language like any nested log param.
      */
     newItem: LogLine;
+    /** The item was kept from a Trawl (doc 95 §4), not stepped on: the sentence says so. */
+    trawled?: boolean;
     /**
      * Current bag stacks the player may swap away, in bag order. `index` is
      * the SLOT, because one item id can own several stacks now (doc 30
@@ -23,7 +28,7 @@ export interface ItemSwapData {
      * Sticky stacks are filtered out upstream: they cannot be dropped, so
      * offering them would be offering a button that does nothing.
      */
-    bag: { index: number; itemKey: string; name: string; count: number }[];
+    bag: { index: number; itemKey: string; count: number }[];
     /**
      * Bag slots in use and the bag's cap — `capacity.bag`, the same count
      * the menus show. Slots, not rows: sticky stacks are left out of `bag`
@@ -42,7 +47,7 @@ export interface ItemSwapData {
     selector: 'app-item-swap-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemMentionComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('dungeon.swap.label')">
             <h2 class="title" pmdDialogHeader>{{ t('dungeon.swap.title') }}</h2>
@@ -51,17 +56,18 @@ export interface ItemSwapData {
                 <span aria-hidden="true">{{ t('capacity.bag', fill) }}</span>
                 <span class="sr-only">{{ t('capacity.aria.bag', fill) }}</span>
             </p>
-            <p class="body">{{ t('dungeon.swap.body', { item: newItem() }) }}</p>
+            @let line = body();
+            <p class="body">{{ line.before }}<app-item-mention [itemId]="data.newItemKey">{{ newItem() }}</app-item-mention>{{ line.after }}</p>
             <div class="items">
                 @for (row of data.bag; track row.index) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="
-                        t('dungeon.swap.ariaLabel', { name: row.name, item: data.newItemName })
+                        t('dungeon.swap.ariaLabel', { name: itemName(row.itemKey), item: itemName(data.newItemKey) })
                     "
                     (click)="dialogRef.close(row.index)">
-                    {{ t('dungeon.swap.swap', { name: row.name }) }}
+                    <app-item-mention [itemId]="row.itemKey">{{ t('dungeon.swap.swap', { name: itemName(row.itemKey) }) }}</app-item-mention>
                     @if (row.count > 1) { ×{{ row.count }} }
                 </button>
                 }
@@ -71,7 +77,7 @@ export interface ItemSwapData {
                 type="button"
                 libGameBtn variant="secondary" class="action skip"
                 (click)="dialogRef.close(null)">
-                {{ t('dungeon.swap.leave', { item: data.newItemName }) }}
+                {{ t('dungeon.swap.leave', { item: itemName(data.newItemKey) }) }}
             </button>
         </app-pmd-dialog-frame>
     `,
@@ -139,6 +145,16 @@ export class ItemSwapDialogComponent {
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return String(this.trans.instant(key, params));
+    }
+
+    protected itemName(itemKey: string): string {
+        return itemNameText(itemKey, (key, params) => this.t(key, params));
+    }
+
+    /** The sentence, cut around the new item so its picture sits beside its name. */
+    protected body(): ItemSentence {
+        const key = this.data.trawled ? 'dungeon.swap.body_trawl' : 'dungeon.swap.body';
+        return itemSentence(key, {}, (k, params) => this.t(k, params));
     }
 
     protected newItem(): string {

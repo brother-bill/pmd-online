@@ -204,4 +204,17 @@ export type StatusType =
      * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): a body that
      * flies or floats is held on the ground, so Ground-type moves reach it.
      */
-    | 'grounded';
+    | 'grounded'
+    // The live type changes (doc 98), read through `liveTypes`.
+    /** Soaked (Soak): pure Water while it lasts. */
+    | 'soaked'
+    /** Magic Powder: pure Psychic while it lasts. */
+    | 'magicPowdered'
+    /** Forest's Curse: Grass is added to its types. */
+    | 'forestCursed'
+    /** Trick-or-Treat: Ghost is added to its types. */
+    | 'trickOrTreated'
+    /** Discharged (Double Shock): the user spent its Electric type for the floor. */
+    | 'discharged'
+    /** Roosting (Roost): no Flying type until its next turn. */
+    | 'roosting';

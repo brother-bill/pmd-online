@@ -173,7 +173,7 @@ export function raidEventPanel(input: RaidPanelInput): EventPanel {
         paragraphs: [
             t('set_out.event_panel.raid.what', { boss: raid.boss, dungeon: input.lookOf(raid.sourceDungeonId), floors: RAID_FLOORS }),
             t('set_out.event_panel.raid.week'),
-            t('set_out.event_panel.raid.reward', { boss: raid.boss }),
+            t('set_out.event_panel.raid.reward_each', { boss: raid.boss }),
         ],
         notes,
         wiki: wikiLink(t, t('set_out.event_panel.raid.heading')),

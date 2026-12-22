@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -9,6 +10,7 @@ import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.c
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
+import { HudAnnouncerService } from './hud-announcer.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -852,6 +854,23 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         store.setCutsceneActive(true);
         f6();
         expect(store.hudFocusActive()).toBe(false);
+    });
+
+    it("reads the April Fools' words aloud on April 1, as urgently as the ordinary line (doc 99)", () => {
+        const { store, fixture } = setup();
+        const today = vi.spyOn(TestBed.inject(GAME_CLOCK), 'gameDay').mockReturnValue('2027-04-01');
+        const announce = vi.spyOn(TestBed.inject(HudAnnouncerService), 'announce');
+        // The reader speaks what is logged after the line it first sees.
+        store.addMessage('dungeon.log.floor.passed');
+        fixture.detectChanges();
+        store.addMessage('dungeon.log.floor.reinforcement');
+        fixture.detectChanges();
+        expect(announce).toHaveBeenLastCalledWith('dungeon.log.floor.reinforcement-april-fools', { urgent: true });
+        today.mockReturnValue('2027-04-02');
+        store.addMessage('dungeon.log.floor.reinforcement');
+        fixture.detectChanges();
+        expect(announce).toHaveBeenLastCalledWith('dungeon.log.floor.reinforcement', { urgent: true });
+        today.mockRestore();
     });
 
     it('keeps one polite status region mounted for the announcer', () => {

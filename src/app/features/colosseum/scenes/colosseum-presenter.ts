@@ -7,6 +7,7 @@ import type { ColosseumBoutPlan } from '../services/colosseum-run.service';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { ShownEvent as ColosseumEvent, ShownHit } from '../services/colosseum-shown';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { prepareFaintSpin, startFaintSpin } from '../../../shared/lib/pokemon-sprite/faint-spin';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -990,6 +991,7 @@ export class ColosseumPresenter {
 
     /** The dungeon's hit flash on a fighter: its Hurt pose under three blinks. */
     private async flash(f: Fighter): Promise<void> {
+        prepareFaintSpin(f.driver);
         const hurt = !!f.driver?.hasAnimation?.('Hurt', f.dir);
         if (hurt) f.driver!.playNamed('Hurt', f.dir);
         await playHitBlink(this.scene, [f.sprite, f.shadow]);
@@ -1044,7 +1046,20 @@ export class ColosseumPresenter {
             f.statuses = [];
             this.badges.get(f.id)?.setStatuses([]);
             const targets = [f.sprite, f.shadow, f.ring, f.glow].filter(Boolean) as Phaser.GameObjects.Components.Alpha[];
-            this.scene.tweens.add({ targets, alpha: 0, duration: 320, ease: 'Quad.easeIn' });
+            const fade = () => void this.scene.tweens.add({ targets, alpha: 0, duration: 320, ease: 'Quad.easeIn' });
+            // One turn on the spot first, at the bout's speed; the bout plays on.
+            const standing = () => this.fighters.get(f.id) === f && !!f.sprite?.scene;
+            const spin = f.driver && !this.opts.reducedMotion
+                ? startFaintSpin(f.driver, {
+                    facing: f.dir,
+                    wait: ms => this.wait(ms),
+                    alive: standing,
+                    rate: P.speeds[this.speed].animScale,
+                    bodies: [f.sprite, f.shadow],
+                })
+                : null;
+            if (spin) void spin.then(() => standing() && fade());
+            else fade();
             this.hooks.onMoment?.({ kind: 'ko', x: f.sprite?.x ?? f.ring.x, side: f.side });
             fell = true;
         }

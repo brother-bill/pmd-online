@@ -37,8 +37,17 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
+import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRampFloor, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import {
+    SEEDED_REFUSAL_KEYS,
+    SEEDED_RUN_ID,
+    seededKit,
+    seededModifier,
+    seededRampFloor,
+    seededRunRefusal,
+    seededSegmentDef,
+} from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
@@ -321,6 +330,15 @@ export class DungeonRunService implements RunInPlay {
      */
     private _coatSalt: number | null = null;
     /**
+     * What the team's exclusive items raise on this run's floors (doc 88 §8,
+     * EX-6d), worked out once as the run starts and never again until the
+     * next start: a floor is rebuilt from its seed (a leader's retry, a
+     * rejoiner) and must come out the same. In a party the starter's word is
+     * everyone's (`setFloorBoosts`). None until something says otherwise, so
+     * the tutorial, a dojo bout, a spar and a seeded run never have any.
+     */
+    private _floorBoosts: FloorBoosts = NO_FLOOR_BOOSTS;
+    /**
      * The coat draws on one floor whose shiny was knocked out
      * (`noteCoatTaken`), so a park can record them and its resume rolls them
      * plain (`coatsTakenOn`). Only the latest floor's: a later floor is
@@ -444,6 +462,12 @@ export class DungeonRunService implements RunInPlay {
     readonly isPit = computed(() => this._pitFloor() > 0);
     /** A Daily Descent or a Weekly Trial (doc 87 §4.1, `startSeededRun`). */
     readonly isSeeded = computed(() => this._seeded() !== null);
+    /**
+     * The week's omen this run is played under (doc 95 §1.3, RM-2:
+     * `seededModifier`), or null outside a Weekly Trial or before the first
+     * omen week. The scene hands it to the engine as the floor starts.
+     */
+    readonly seededModifier = computed(() => seededModifier(this._seeded()));
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
@@ -523,6 +547,7 @@ export class DungeonRunService implements RunInPlay {
         this._followingParty = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
@@ -774,6 +799,8 @@ export class DungeonRunService implements RunInPlay {
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         // …and the same coats, which a resume keeps apart from the items.
         if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
+        // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
+        if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
@@ -1033,6 +1060,20 @@ export class DungeonRunService implements RunInPlay {
         return this._coatSalt ?? this._contentsSalt;
     }
 
+    /** What the team's exclusive items raise on this run's floors (doc 88 §8, EX-6d). */
+    floorBoosts(): FloorBoosts {
+        return this._floorBoosts;
+    }
+
+    /**
+     * Settle the run's floor boosts, once, between the run start and the
+     * first build: the starter's own reckoning, or for a follower the
+     * starter's word (`RunStartPayload.floorBoosts`; absent is none).
+     */
+    setFloorBoosts(boosts: FloorBoosts): void {
+        this._floorBoosts = boosts;
+    }
+
     /** A follower takes the starter's coat salt (`RunStartPayload.coatSalt`); absent is the contents salt. */
     setCoatSalt(salt: number | null): void {
         this._coatSalt = salt;
@@ -1132,6 +1173,7 @@ export class DungeonRunService implements RunInPlay {
         this._partyRun.set(false);
         this._contentsSalt = null;
         this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._resume = null;
         this._followingParty = false;

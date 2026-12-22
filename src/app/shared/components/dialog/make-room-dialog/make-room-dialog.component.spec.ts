@@ -9,8 +9,9 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { rankForRp } from '../../../../features/dungeon/lib/progression';
 import { BALANCE } from '../../../config/balance.config';
-import { ITEM_REGISTRY } from '../../../config/item-registry';
+import { ITEM_REGISTRY, describeItem } from '../../../config/item-registry';
 import { enText } from '../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 
 /**
  * The make-room panel, rendered against the REAL en.json — so a dropped
@@ -40,7 +41,7 @@ const ONE: MakeRoomData = {
 
 function render(
     data: MakeRoomData = ONE,
-    opts: { freeBagSlots?: number; storage?: { itemId: string; qty: number }[] } = {},
+    opts: { freeBagSlots?: number; storage?: { itemId: string; qty: number }[]; pack?: ReturnType<typeof switchablePack> } = {},
 ) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
@@ -66,6 +67,7 @@ function render(
             { provide: DatabaseService, useValue: fake.service },
             { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: TranslationService, useValue: transStub },
+            ...(opts.pack?.providers ?? []),
         ],
     });
     const fixture = TestBed.createComponent(MakeRoomDialogComponent);
@@ -103,6 +105,44 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         const cont = byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }));
         expect(cont, 'Continue is present').not.toBeNull();
         expect(cont!.disabled).toBe(false);
+    });
+
+    it("names every row in the player's language, through a switch, and says a description is English", async () => {
+        const pack = switchablePack('es');
+        const { fixture } = render(ONE, { storage: [{ itemId: 'wood', qty: 3 }, { itemId: 'power_band', qty: 1 }], pack });
+        await flush(fixture);
+        const el = fixture.nativeElement as HTMLElement;
+        const names = () => [...el.querySelectorAll('.row .name')].map(node => node.textContent!.trim());
+        // The arrival, the bag's first pile, then Kangaskhan's (the shelf has its own limit).
+        expect(names()[0]).toBe('Semilla Revivir');
+        expect(names()[1]).toBe('Baya Aranja');
+        expect(names().at(-1)).toBe('Lazo Energía');
+        expect(el.querySelector('.body')!.textContent).toContain('Semilla Revivir');
+        const info = el.querySelector('.info')!;
+        expect(info.hasAttribute('lang')).toBe(false);
+        el.querySelectorAll('.row .name')[1].dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(info.textContent).toBe(describeItem('oran_berry'));
+        expect(info.getAttribute('lang')).toBe('en');
+
+        pack.language.set('en');
+        fixture.detectChanges();
+        expect(names()[0]).toBe('Reviver Seed');
+        expect(names()[1]).toBe('Oran Berry');
+        expect(names().at(-1)).toBe('Power Band');
+    });
+
+    it('draws one picture box a row, decorative, empty for an item with no art', async () => {
+        const { fixture } = render(ONE, { storage: [{ itemId: 'power_band', qty: 1 }] });
+        await flush(fixture);
+        const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row.inline')];
+        expect(rows).toHaveLength(1 + TIER1.bagSlots + 1);
+        for (const row of rows) {
+            expect(row.querySelectorAll('.item-art')).toHaveLength(1);
+            expect(row.querySelector('.item-art')!.getAttribute('aria-hidden')).toBe('true');
+        }
+        // The arrival, the Oran Berry and the band have art; the bag's filler ids are no items.
+        expect(rows.filter(row => row.querySelector('app-item-icon'))).toHaveLength(3);
     });
 
     it('plans a whole haul cumulatively, not one item at a time', async () => {

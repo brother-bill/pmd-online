@@ -578,7 +578,7 @@ export class ImportsCounterComponent {
     protected readonly detail = computed<ItemShelfDetail | null>(() => {
         const good = this.selected();
         if (!good) return null;
-        const name = itemName(good.itemId);
+        const name = this.itemName(good.itemId);
         const parts = [
             this.mode() === 'buy'
                 ? this.blocked(good)
@@ -692,7 +692,7 @@ export class ImportsCounterComponent {
     // ─── labels ───
 
     protected itemName(itemId: string): string {
-        return itemName(itemId);
+        return itemName(this.store.labels, itemId);
     }
 
     /** A stock row with none left today. The sell shelf has no such tile. */
@@ -720,7 +720,7 @@ export class ImportsCounterComponent {
 
     /** What a focused tile announces: the item, the price, and how many. */
     protected cellLabel(good: ImportGood): string {
-        const name = itemName(good.itemId);
+        const name = this.itemName(good.itemId);
         if (this.mode() === 'sell') {
             return good.bid === null
                 ? this.t('story.market.imports.cell.unpriced', { good: name, count: good.qty })
@@ -738,7 +738,7 @@ export class ImportsCounterComponent {
 
     /** The good as a trade of `qty` names it: "Oran Berry ×3". */
     private goodLabel(good: ImportGood, qty: number): string {
-        return this.t('story.market.good.item', { name: itemName(good.itemId), qty });
+        return this.t('story.market.good.item', { name: this.itemName(good.itemId), qty });
     }
 
     private signature(good: ImportGood, qty: number): string {

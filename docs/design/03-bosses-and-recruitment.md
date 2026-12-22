@@ -122,9 +122,8 @@ bossRecruitChance = 20%                        // base, per user spec
   - **Solo**, a revisit boss asks even if you already have one of its
     species, in either coat.
   - **In a party** (an active session with another entrant in the run,
-    `entrantPeers`, the list the raid pick and the boss HP scaling read), a
-    member who already has one from a boss is not asked, and the log says
-    why (`dungeon.log.recruit.boss-owned-party`). Members without one are
+    `entrantPeers`, the list the boss HP scaling reads), a member who
+    already has one from a boss is not asked, and the log says why (`dungeon.log.recruit.boss-owned-party`). Members without one are
     asked as before.
   - "Has one" is `SaveService.hasBossRecruit`: any roster or storage entry of
     the species marked `isBossRecruit`, raid and Pit prizes included.
@@ -135,6 +134,26 @@ bossRecruitChance = 20%                        // base, per user spec
     confirm come after it.
 - A recruited boss joins at `bossLevel`, usable like any roster member, and
   is marked `isBossRecruit`. The boss floor still runs on every revisit.
+
+### The weekly raid's prize (#7153, doc 100 §4.4)
+
+Everyone who clears the weekly raid takes their own shiny legendary home,
+once per week each. There is no roll and no pick between players.
+
+- Each entrant's own game claims for its own player when that game clears the
+  raid (`BossFloor.maybeClaimRaidReward`). It reads this save's week only;
+  nothing a teammate's game says changes it. api-time files one claim a week
+  an account.
+- A player who already has this week's is told so
+  (`dungeon.log.recruit.raid-already-yours`) and gets nothing more. They can
+  still go in to help a friend, and it costs the friend nothing.
+- A full roster holds the prize at the Guild Register (doc 28 §4) and the
+  week stays open until it is taken home. A held prize counts as this
+  week's: clearing the raid again does not add a second.
+- A member who stayed in town did not clear the raid and gets nothing.
+- Until 2026-12-22 one member of the team was picked. The presence field that
+  pick read (`rc`) is still sent, because older clients read it; this build
+  does not.
 
 ## §3 Wild recruitment (regular floors)
 

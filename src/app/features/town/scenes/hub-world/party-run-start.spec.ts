@@ -106,6 +106,24 @@ describe('startPartyRun — one first-clear cap per run', () => {
         expect(sent[3].extras.coatSalt).toBeUndefined();
     });
 
+    it('settles the floor boosts from the members\' words, then names them in the run start (doc 88 §8, EX-6d)', async () => {
+        const offers = [{ leader: 'Kecleon', items: ['kecleon_torc'] }];
+        const heard: unknown[] = [];
+        await startPartyRun({
+            ...deps(true, { floorOffers: offers }),
+            settleFloorBoosts: async said => {
+                heard.push(said);
+                run.setFloorBoosts({ kecleonShop: true });
+            },
+        }, DEF.id);
+        expect(heard).toEqual([offers]);
+        expect(sent[0].extras.floorBoosts).toEqual({ kecleonShop: true });
+        // A run with none (a rescue settles nothing) says nothing.
+        run.setFloorBoosts({});
+        await startPartyRun(deps(true, { floorOffers: offers }), DEF.id);
+        expect(sent[1].extras).not.toHaveProperty('floorBoosts');
+    });
+
     it('saltExtras names the coat salt only when it is not the contents salt', () => {
         expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 5 })).toEqual({ contentsSalt: 5 });
         expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 9 })).toEqual({ contentsSalt: 5, coatSalt: 9 });

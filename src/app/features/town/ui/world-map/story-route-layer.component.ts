@@ -15,7 +15,7 @@ import type { StoryLayerView } from './story-layer';
     selector: 'app-story-route-layer',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { 'aria-hidden': 'true', '[style.transform]': 'transform()' },
+    host: { 'aria-hidden': 'true', '[style.transform]': 'transform()', '[class.still]': 'still()' },
     template: `
         @if (view(); as v) {
             <svg class="route" viewBox="0 0 1920 1080" width="1920" height="1080">
@@ -154,10 +154,10 @@ import type { StoryLayerView } from './story-layer';
                 white-space: nowrap;
             }
 
-            @media (prefers-reduced-motion: reduce) {
-                .beacon.bright .halo {
-                    animation: none;
-                }
+            /* Reduced motion as the map answers it (the still input), never
+               an OS media query: an in-game "motion on" has to win. */
+            :host(.still) .beacon.bright .halo {
+                animation: none;
             }
         `,
     ],
@@ -166,4 +166,6 @@ export class StoryRouteLayerComponent {
     readonly view = input<StoryLayerView | null>(null);
     /** The stage's own transform: the layer draws in the painting's coordinates. */
     readonly transform = input('');
+    /** Reduced motion, the map's own answer (in-game setting or OS): the bright beacon holds still. */
+    readonly still = input(false);
 }

@@ -3,6 +3,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { isExclusiveItem } from '../../config/item-registry';
 import { hasItemIcon } from '../../lib/items/item-icon';
 import { EXCLUSIVE_BAG_GLYPH, EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
+import { itemNameLang } from '../../lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeIconComponent } from '../type-icon/type-icon.component';
 import { BagMarkIconComponent } from './bag-mark-icon.component';
@@ -11,7 +13,8 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
 /**
  * One bag stack as a list row (doc 85 §4), display only. Left to right: the
  * item's own sprite (`app-item-icon`) in a square box (`artPx`, below),
- * the name (registry English, `lang="en"` until #5348), a TM's move type
+ * the name (the host's `itemNameText`, `lang="en"` where that is English
+ * on a page that is not: `itemNameLang`), a TM's move type
  * badge, the markers, each a glyph AND a word (Sticky; works from the bag,
  * for an exclusive item, doc 88 §6; Usable, in town only), the host's own
  * marks (the dungeon's quick-slot chip), then the count.
@@ -72,7 +75,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
             <app-item-icon [itemId]="itemId()" (failed)="artFailed.set(true)" />
             }
         </span>
-        <span class="name" lang="en">{{ name() }}</span>
+        <span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
         @if (tm(); as tm) {
         <app-type-icon class="tm-type" [type]="tm.type" />
         }
@@ -185,7 +188,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
 export class BagRowComponent {
     /** The item's registry id: its sprite, and a TM's move. */
     readonly itemId = input.required<string>();
-    /** The item's name, registry English. */
+    /** The item's name in the player's language (`itemNameText`). */
     readonly name = input.required<string>();
     readonly count = input.required<number>();
     /** The pile is stuck to the bag (doc 30 §1.4): the lock and its word. */
@@ -196,6 +199,9 @@ export class BagRowComponent {
     readonly artPx = input<number | null>(null);
 
     private readonly trans = inject(TranslationService);
+    private readonly language = inject(PAGE_LANGUAGE);
+    /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
+    protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
     protected readonly keys = BAG_ROW_KEYS;
     protected readonly artSize = computed(() => {
         const px = this.artPx();
@@ -213,6 +219,7 @@ export class BagRowComponent {
 
     /** The game's one translator, as every menu around the row reads it. */
     protected t(key: string): string {
+        this.language();
         return String(this.trans.instant(key));
     }
 }

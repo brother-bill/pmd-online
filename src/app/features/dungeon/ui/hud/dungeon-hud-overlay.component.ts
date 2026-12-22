@@ -25,6 +25,8 @@ import {
 } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
+import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
@@ -709,6 +711,7 @@ export class DungeonHudOverlayComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly session = inject(PartySessionService);
     private readonly trans = inject(TranslationService);
+    private readonly clock = inject(GAME_CLOCK);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     protected readonly announcer = inject(HudAnnouncerService);
@@ -1538,7 +1541,7 @@ export class DungeonHudOverlayComponent {
                     const tone = toneOf(line);
                     if (!logLineSpoken(line, tone, setting)) continue;
                     this.announcer.announce(
-                        translateLine(line, (key, params) => this.t(key, params)),
+                        translateLine(line, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay())),
                         { urgent: tone === 'danger' },
                     );
                 }

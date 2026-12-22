@@ -49,7 +49,7 @@ describe('placeRefusal: when a bag item can go down underfoot', () => {
             itemKey: 'apple_red', inventory: [{ itemKey: 'apple_red', count: 1, sticky: true }], tile: {},
         })).toBe('stuck');
         expect(placeRefusal({ itemKey: EGG_ITEM_ID, inventory: [{ itemKey: EGG_ITEM_ID, count: 1 }], tile: {} }))
-            .toBe('egg');
+            .toBe('kept');
     });
 
     it('lays down the first LOOSE stack, whole', () => {
@@ -76,13 +76,13 @@ describe('placeRefusal: when a bag item can go down underfoot', () => {
         expect(placeSlotIndex(inventory, 'apple_red', 9)).toBe(1);
     });
 
-    it('says each refusal in the log, the stuck and Egg lines being Give\'s own', () => {
+    it('says each refusal in the log, the stuck and kept lines being Give\'s own', () => {
         expect(placeRefusalLogLine('occupied', 'apple_red'))
             .toEqual({ key: 'dungeon.log.item.place-occupied', params: { item: 'Apple' } });
         expect(placeRefusalLogLine('stairs', 'apple_red').key).toBe('dungeon.log.item.place-stairs');
         expect(placeRefusalLogLine('missing', 'apple_red').key).toBe('dungeon.log.item.place-missing');
         expect(placeRefusalLogLine('stuck', 'apple_red').key).toBe('dungeon.log.item.stuck-in-bag');
-        expect(placeRefusalLogLine('egg', EGG_ITEM_ID).key).toBe('dungeon.log.egg.kept');
+        expect(placeRefusalLogLine('kept', EGG_ITEM_ID).key).toBe('dungeon.log.egg.kept');
     });
 });
 

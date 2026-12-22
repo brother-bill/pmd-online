@@ -18,6 +18,10 @@ export interface ItemShelfDetail {
     readonly sub: string;
     /** What the item does. Said here and nowhere else in the dialog. */
     readonly description: string;
+    /** `'en'` for a registry description (`describeItem`), which is English on every page (WCAG 3.1.2). */
+    readonly descriptionLang?: 'en';
+    /** A sentence in the page's own language that ends the description. Absent draws nothing. */
+    readonly descriptionEnd?: string;
     /**
      * What KIND of thing it is ("Emote", "Furniture", "Cosmetic"), drawn
      * above the name: a shelf that mixes kinds (the Wares counter) says
@@ -130,7 +134,7 @@ export interface ItemShelfDetail {
                 @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 }
-                <p class="panel-desc">{{ row.description }}</p>
+                <p class="panel-desc">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
                 @if (row.note) {
                 <p class="panel-note">{{ row.note }}</p>
                 }

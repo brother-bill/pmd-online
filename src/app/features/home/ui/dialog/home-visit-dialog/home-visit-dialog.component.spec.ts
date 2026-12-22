@@ -19,6 +19,8 @@ import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow
 import { HomeVisitRequestService } from '../../../services/home-visit-request.service';
 import type { PlayerCard } from '@singularity/pmd-contracts';
 import { environment } from '../../../../../../environments/environment';
+import { ChatService } from '../../../../multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { HomeResidentsService } from '../../../services/home-residents.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -85,6 +87,8 @@ describe('home-visit dialog accessible name', () => {
                 { provide: HomeVisitStore, useValue: { visit: signal(null) } },
                 { provide: PartySessionService, useValue: { peers: signal([]), selfId: 'me' } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, signedOut$: NEVER, accountChangedElsewhere$: NEVER, signedOutOnPurpose: () => false, whenSettled: async () => undefined } },
+                { provide: ChatService, useValue: {} },
+                { provide: FriendMessagesService, useValue: { onlineFriendIds: signal([]) } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: PortraitLoaderService, useValue: standInPortraits() },
                 {
@@ -151,6 +155,11 @@ describe('home-visit dialog Friends tab', () => {
     let user: ReturnType<typeof signal<{ id: number } | null>>;
     let signedIn: ReturnType<typeof signal<boolean>>;
     let lists: { friends: unknown[]; incoming: unknown[]; outgoing: unknown[] };
+    let blocked: unknown[];
+    /** The friends a direct message would reach (`FriendMessagesService`). */
+    let online: ReturnType<typeof signal<readonly number[]>>;
+    let muted: Set<string>;
+    let openFriendChat: ReturnType<typeof vi.fn>;
     let directory: unknown[];
     let peers: ReturnType<typeof signal<unknown[]>>;
     let visit: ReturnType<typeof signal<unknown>>;
@@ -168,6 +177,7 @@ describe('home-visit dialog Friends tab', () => {
     const friendsApi: PmdApiResponder = request => {
         if (request.method !== 'GET') return mutationAnswers.shift() ?? { status: 204 };
         if (friendReads === 'offline') return 'offline';
+        if (request.url.endsWith('/blocks')) return { body: { blocked } };
         return request.url.endsWith('/requests')
             ? { body: { incoming: lists.incoming, outgoing: lists.outgoing } }
             : { body: { friends: lists.friends } };
@@ -226,6 +236,10 @@ describe('home-visit dialog Friends tab', () => {
             incoming: [{ id: 41, from: card(2), to: card(1), createdAt: '2026-10-14' }],
             outgoing: [{ id: 42, from: card(1), to: card(3), createdAt: '2026-10-14' }],
         };
+        blocked = [];
+        online = signal([]);
+        muted = new Set();
+        openFriendChat = vi.fn(() => true);
         directory = [];
         peers = signal([]);
         visit = signal(null);
@@ -246,6 +260,13 @@ describe('home-visit dialog Friends tab', () => {
                     },
                 },
                 { provide: HomeVisitStore, useValue: { visit } },
+                { provide: FriendMessagesService, useValue: { onlineFriendIds: online } },
+                { provide: ChatService, useValue: {
+                    canMessage: (id: number) => online().includes(id),
+                    openFriendChat,
+                    mute: (name: string) => muted.add(name),
+                    isMuted: (name: string) => muted.has(name),
+                } },
                 { provide: PartySessionService, useValue: { peers, selfId: 'me' } },
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
@@ -518,7 +539,7 @@ describe('home-visit dialog Friends tab', () => {
             (await removeButton()).click();
             await settle();
             expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
-                title: 'story.home.visit.friends.remove.title',
+                title: 'story.home.visit.friends.remove.title|Team 328',
                 body: 'story.home.visit.friends.remove.body|Team 328',
                 defaultTo: 'cancel',
             }));
@@ -629,6 +650,193 @@ describe('home-visit dialog Friends tab', () => {
             answer.resolve(true);
             await settle();
             expect(deletes()).toEqual([]);
+        });
+    });
+
+    describe('who is online, and Message (doc 84 §4.2, §4.3)', () => {
+        const names = () => actionButtons().map(node => node.getAttribute('aria-label'));
+
+        it('says Online in words, in the row and so in its accessible name, for a friend who is', async () => {
+            lists = { incoming: [], outgoing: [], friends: [{ ...card(328), since: '2026-10-14' }, { ...card(5), since: '2026-10-14' }] };
+            online.set([328]);
+            open();
+            await settle();
+            await friendsTab();
+            const details = () => cards().map(node => node.querySelector('.card-detail')!.textContent!.trim());
+            expect(details()).toEqual([
+                'story.friends.online · Eevee · story.home.visit.friends.friend',
+                'Eevee · story.home.visit.friends.friend',
+            ]);
+            // The button has no label of its own, so its text is its name.
+            expect(cards()[0].hasAttribute('aria-label')).toBe(false);
+            expect(cards()[0].querySelector('.online')!.closest('[aria-hidden]')).toBeNull();
+            // Live: they leave while the list is up.
+            online.set([]);
+            await settle();
+            expect(details()[0]).toBe('Eevee · story.home.visit.friends.friend');
+        });
+
+        it('offers Message only to an online friend; it closes the list, then opens the chat on them', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            cards()[1].focus();
+            await settle();
+            expect(names()).toEqual(['story.home.visit.friends.remove.name|Team 328', 'story.friends.block.name|Team 328']);
+            online.set([328]);
+            await settle();
+            expect(names()[0]).toBe('story.friends.message.name|Team 328');
+            openFriendChat.mockImplementation(() => {
+                expect(closed, 'the dialog is gone first').toEqual([undefined]);
+                return true;
+            });
+            actionButtons()[0].click();
+            await settle();
+            expect(openFriendChat).toHaveBeenCalledExactlyOnceWith(328);
+        });
+    });
+
+    describe('Block and the Blocked list (doc 84 §4.2)', () => {
+        const blockedPlayer = (userId: number) => ({ ...card(userId), since: '2026-12-20' });
+        const toggle = () => q('.blocked-toggle')!;
+        const names = () => cards().map(node => node.querySelector('.card-name')!.textContent!.trim());
+        let answer: boolean;
+        let confirm: ReturnType<typeof vi.spyOn>;
+
+        beforeEach(() => {
+            answer = true;
+            confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockImplementation(async () => answer);
+        });
+
+        async function pressBlock(): Promise<void> {
+            open();
+            await settle();
+            await friendsTab();
+            cards()[1].focus();
+            await settle();
+            actionButtons().find(node => node.getAttribute('aria-label') === 'story.friends.block.name|Team 328')!.click();
+            await settle();
+        }
+
+        async function showBlocked(): Promise<void> {
+            open();
+            await settle();
+            await friendsTab();
+            toggle().click();
+            await settle();
+        }
+
+        it('asks first, saying what it ends, with Cancel focused; Cancel sends nothing', async () => {
+            answer = false;
+            await pressBlock();
+            expect(confirm).toHaveBeenCalledWith({
+                title: 'story.friends.block.title|Team 328',
+                body: 'story.friends.block.body|Team 328',
+                confirmLabel: 'story.friends.block.confirm',
+                cancelLabel: 'story.friends.block.cancel',
+                defaultTo: 'cancel',
+            });
+            expect(sentTo('PUT', `${base}/blocks/328`)).toBeUndefined();
+            expect(muted.size).toBe(0);
+        });
+
+        it('confirmed: they are blocked, muted by the name they carry in town, and off the list', async () => {
+            lists.friends = [];
+            const before = { ...lists, friends: [{ ...card(328), since: '2026-10-14' }] };
+            const after = lists;
+            lists = before;
+            confirm.mockImplementation(async () => { lists = after; return true; });
+            await pressBlock();
+            expect(sentTo('PUT', `${base}/blocks/328`)).toBeDefined();
+            expect([...muted]).toEqual(['Calm Eevee #328']);
+            expect(notice()).toBe('story.friends.block.done|Team 328');
+            expect(names()).toEqual(['Team 2', 'Team 3']);
+            expect(q('.rows')!.contains(document.activeElement)).toBe(true);
+        });
+
+        it('a refused block says why, mutes nobody and keeps the friend', async () => {
+            mutationAnswers.push({ status: 409, body: { message: 'block-limit' } });
+            await pressBlock();
+            expect(notice()).toBe('story.friends.outcome.block-limit');
+            expect(muted.size).toBe(0);
+            expect(names()).toContain('Team 328');
+        });
+
+        it('an account switch under the question blocks nobody', async () => {
+            confirm.mockImplementation(async () => {
+                version.update(value => value + 1);
+                user.set({ id: 7 });
+                return true;
+            });
+            await pressBlock();
+            expect(requests.filter(request => request.method === 'PUT')).toEqual([]);
+        });
+
+        it('Blocked players swaps the list for them, each with Unblock, and swaps back', async () => {
+            blocked = [blockedPlayer(8), blockedPlayer(9)];
+            await showBlocked();
+            expect(toggle().getAttribute('aria-pressed')).toBe('true');
+            expect(q('.rows')!.getAttribute('aria-label')).toBe('story.friends.blocked.title');
+            expect(names()).toEqual(['Team 8', 'Team 9']);
+            expect(cards()[0].querySelector('.card-detail')!.textContent!.trim()).toBe('Eevee · story.friends.blocked.row');
+            for (const [index, id] of [[0, 8], [1, 9]]) {
+                cards()[index].click();
+                await settle();
+                cards()[index].focus();
+                await settle();
+                expect(actionButtons().map(node => node.getAttribute('aria-label'))).toEqual([`story.friends.block.unblock-name|Team ${id}`]);
+            }
+            toggle().click();
+            await settle();
+            expect(toggle().getAttribute('aria-pressed')).toBe('false');
+            expect(names()).toEqual(['Team 2', 'Team 328', 'Team 3']);
+        });
+
+        it('a blocked row hands focus to Unblock, which lifts the block and says a mute is still on', async () => {
+            blocked = [blockedPlayer(8), blockedPlayer(9)];
+            muted.add('Calm Eevee #8');
+            await showBlocked();
+            cards()[0].focus();
+            cards()[0].click();
+            await settle();
+            expect(document.activeElement).toBe(actionButtons()[0]);
+            blocked = [blockedPlayer(9)];
+            actionButtons()[0].click();
+            await settle();
+            expect(deletes()).toEqual([`${base}/blocks/8`]);
+            expect(names()).toEqual(['Team 9']);
+            expect(notice()).toBe('story.friends.block.undone-muted|Team 8');
+            expect(q('.rows')!.contains(document.activeElement)).toBe(true);
+
+            // The last one: the list is empty, and focus has somewhere to be.
+            blocked = [];
+            actionButtons()[0].focus();
+            actionButtons()[0].click();
+            await settle();
+            expect(notice()).toBe('story.friends.block.undone|Team 9');
+            expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.blocked.none');
+            expect(tab('friends').contains(document.activeElement)).toBe(true);
+        });
+
+        it('a list that cannot be read says so and offers Retry', async () => {
+            friendReads = 'offline';
+            await showBlocked();
+            expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
+            friendReads = 'lists';
+            blocked = [blockedPlayer(8)];
+            q('.retry')!.click();
+            await settle();
+            expect(names()).toEqual(['Team 8']);
+            expect(notice()).toBe('story.friends.blocked.loaded');
+        });
+
+        it('is not offered signed out', async () => {
+            signedIn.set(false);
+            user.set(null);
+            open();
+            await settle();
+            await friendsTab();
+            expect(q('.blocked-toggle')).toBeNull();
         });
     });
 

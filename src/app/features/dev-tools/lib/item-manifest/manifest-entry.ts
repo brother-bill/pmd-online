@@ -14,7 +14,7 @@ import type { ManifestKind } from '../../../../shared/config/catalog/releases';
 export type ManifestSourceKind =
     /** Sudowoodo's Wares counter: the day's roll or a fixed shelf. */
     | 'wares'
-    /** A Kecleon counter in town (green, purple, mega) or Kecleon Imports at the Post. */
+    /** A Kecleon counter in town (green, purple, mega) or Kecleon Imports at the Post, or Croagunk's Swap Shop, which takes items. */
     | 'shop'
     /** A Kecleon stall on a dungeon floor (ordinary, TM or evolution). */
     | 'stall'

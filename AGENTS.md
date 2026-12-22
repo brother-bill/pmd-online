@@ -1676,7 +1676,15 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   data-known, stays-english). New player text gets a key in all three packs;
   text that never reaches a player gets its file's count raised with
   `node scripts/english-literals.mjs --write` and a reason. Move names stay
-  English (owner); item, species, ability and IQ skill names are #5348.
+  English (owner); species, ability and IQ skill names are #5348.
+- **An item's name on screen comes from `shared/lib/items/item-name.ts`**
+  (owner 2026-12-21, #7288), never from `ItemDef.name`: `itemNameText(id, t)`
+  for the words, `itemNameLine(id)` for a log line's param, and
+  `itemNameLang(id, lang)` for the `lang` attribute. The rows are
+  `item_names.*` in en and es; Japanese has none and shows English, as do the
+  exclusive items. `ItemDef.name` stays English because Natural Gift and
+  saved corrections read it as an identifier. A new item needs its
+  `item_names.id.<itemId>` row in both packs (`item-name.spec.ts`).
 - The dungeon combat log is keyed too, under its own `dungeon.log.*`
   namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
   resolves it at RENDER time, which is what makes a language switch

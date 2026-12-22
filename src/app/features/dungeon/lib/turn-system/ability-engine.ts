@@ -1,4 +1,4 @@
-import type { AbilityField, DungeonEntity } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -29,6 +29,8 @@ import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+import { hasLiveType, liveTypes } from './live-types';
+import { answerWithCounterStatus, type CounterStatusHooks } from '../exclusive/exclusive-counter-status';
 import { exclusiveMechanicsOf, weatherHolds } from '../exclusive/exclusive-mechanics';
 
 export { heldAbilities } from './held-abilities';
@@ -183,6 +185,10 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
+ * A bag item's `clear` row (Castform's Weather Cape, doc 88 §8 EX-6a; the
+ * Guard and Dragon Gems, EX-3a) holds
+ * when the floor has no weather (`null`, read through `weatherHolds`); a
+ * caller that passed no weather at all still gets no weather row.
  * A row with a `forme` holds only while the body is in it (Shields Down's
  * Meteor Form).
  */
@@ -195,7 +201,7 @@ export function abilityBlocksStatus(
         h =>
             h.mechanic.kind === 'statusImmunity' &&
             h.mechanic.statuses.includes(status) &&
-            (h.mechanic.weather === undefined || h.mechanic.weather === weather) &&
+            (h.mechanic.weather === undefined || (weather !== undefined && weatherHolds(weather, h.mechanic.weather))) &&
             // Shields Down's Meteor Form (#6486, part 18): only in that forme.
             (h.mechanic.forme === undefined || h.mechanic.forme === entity.formeSpecies),
     );
@@ -331,8 +337,10 @@ export interface AbilityAbsorb {
 
 /**
  * If `defender` absorbs `moveType` (Volt/Water Absorb, Flash Fire, Lightning
- * Rod, Storm Drain), returns how; otherwise undefined. Levitate's Ground
- * immunity is handled by terrain-traversal, not here.
+ * Rod, Storm Drain), returns how; otherwise undefined. A bag item answers
+ * after the abilities: one that heals (`typeAbsorb`), then a type Globe
+ * (`typeGuard`, doc 88 §8 EX-3a), which only stops the hit. Levitate's
+ * Ground immunity is handled by terrain-traversal, not here.
  */
 export function abilityAbsorbs(
     defender: DungeonEntity,
@@ -859,7 +867,7 @@ export function abilityTeamVeilAgainstStatus(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatusImmunity' || !mechanic.statuses.includes(status)) continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             if (mechanic.fromOthers && ownDoing) continue;
             return { holder, ability: name };
         }
@@ -882,7 +890,7 @@ export function abilityTeamVeilAgainstStatDrop(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatDropImmunity') continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             return { holder, ability: name };
         }
     }
@@ -1093,7 +1101,7 @@ export function abilityTurnsQuickMove(
     const move = dexMove(moveName);
     if (!move) return undefined;
     const quickened = abilityQuickensMove(user, moveName);
-    if (quickened?.mechanic.darkImmune && move.category === 'Status' && target.stats.types.includes('Dark')) {
+    if (quickened?.mechanic.darkImmune && move.category === 'Status' && hasLiveType(target, 'Dark')) {
         return { kind: 'dark', holder: user, ability: quickened.name };
     }
     if (move.priority <= 0 && !quickened) return undefined;
@@ -1466,20 +1474,22 @@ export function abilityStatChangesOnTurnedMove(
 }
 
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */
-export interface AbilityHitHooks {
+export interface AbilityHitHooks extends CounterStatusHooks {
     /** Seeded, host-authoritative gameplay RNG (same stream as crit/secondaries). */
     rng(): number;
     /**
      * Apply a status to an entity through the immunity-aware StatusEngine
      * path. `source` is who inflicted it — threaded because Cute Charm's
      * infatuation is refused unless it knows whose charm it was (and that
-     * the two genders differ).
+     * the two genders differ). `options` carries a length of its own for it
+     * (the bag's Shadow Hold and Constriction, doc 88 §8 EX-6b).
      */
     applyStatus(
         entity: DungeonEntity,
         status: StatusType,
         source?: DungeonEntity,
         data?: { moveName?: string },
+        options?: ApplyStatusOptions,
     ): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
@@ -1652,6 +1662,10 @@ export function resolveDefenderOnHit(
         if (answers && (!counters || attacker.stats.hp <= 0)) continue;
         reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
+    // The bag's own answers, after the abilities (doc 88 §8 EX-6b).
+    if (counters && attacker.stats.hp > 0) {
+        answerWithCounterStatus(attacker, defender, !!facts?.regular || !move || move.category === 'Physical', hooks);
+    }
 }
 
 function reactToHit(
@@ -1718,7 +1732,7 @@ function reactToHit(
             // Arena Trap (grounded attackers), Magnet Pull (Steel attackers),
             // Shadow Tag (any): a chance to immobilise whoever struck the holder.
             const t = mechanic.onlyType;
-            const types = attacker.stats.types;
+            const types = liveTypes(attacker);
             const applies = !t
                 ? true
                 : t === 'Ground'

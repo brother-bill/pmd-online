@@ -312,6 +312,70 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.textContent).toContain(text('story.guild_roll.found.refusal.name-short', { min: 3 }));
     });
 
+    /**
+     * In-game report (2026.12.19, item 2): "every time I press Found Guild on
+     * the bottom right it changes for a split second and goes back". api-time
+     * refused, and its words went only to the notice at the top of a long
+     * form, out of sight of the button the player had just pressed.
+     */
+    describe("api-time's refusal of a found", () => {
+        async function submitFilled(outcome: GuildOutcome) {
+            const view = await render();
+            view.guilds.found.mockImplementation(async () => outcome);
+            await view.press(text('story.guild_roll.found.open-form'));
+            const fields = view.el.querySelectorAll<HTMLInputElement>('input.field');
+            for (const [field, value] of [[fields[0]!, 'Lamp Bearers'], [fields[1]!, 'LAMP']] as const) {
+                field.value = value;
+                field.dispatchEvent(new Event('input'));
+            }
+            await view.settle();
+            await view.press(text('story.guild_roll.found.submit'));
+            return { ...view, name: fields[0]!, tag: fields[1]! };
+        }
+
+        it('is said in words beside Found, inside the form, and once', async () => {
+            const { el, guilds, notice } = await submitFilled('account-too-young');
+            expect(guilds.found).toHaveBeenCalledTimes(1);
+            const why = text('story.guild_roll.outcome.account-too-young');
+            const line = el.querySelector('app-guild-found-form .form-refusal');
+            expect(line?.textContent?.trim()).toBe(`✖ ${why}`);
+            expect(line?.getAttribute('role')).toBe('alert');
+            // Right above the button that was pressed, not at the top of the dialog.
+            expect(line?.nextElementSibling?.classList.contains('actions')).toBe(true);
+            // Said once: not repeated in the dialog's top notice.
+            expect(notice()).toBe('');
+            // The form stays, ready to try again.
+            expect(el.querySelector<HTMLButtonElement>('button.submit')!.textContent!.trim()).toBe(text('story.guild_roll.found.submit'));
+        });
+
+        it('a taken name is said under the name field, which takes focus, and goes when the name changes', async () => {
+            const { el, name, settle, press } = await submitFilled('name-taken');
+            const nameError = el.querySelector(`#${name.getAttribute('aria-describedby')!.split(' ')[1]!}`)!;
+            expect(nameError.textContent).toContain(text('story.guild_roll.outcome.name-taken'));
+            expect(name.getAttribute('aria-invalid')).toBe('true');
+            expect(document.activeElement === name || !document.body.contains(name)).toBe(true);
+            expect(el.querySelector('.form-refusal')?.textContent?.trim() ?? '').toBe('');
+
+            // The refusal moved focus once; it does not shut the on-screen keys opened after it.
+            await press(text('story.guild_roll.found.keyboard-name'));
+            expect(el.querySelector('app-guild-found-form .keys')).not.toBeNull();
+            await press(text('story.guild_roll.found.hide-keyboard'));
+
+            name.value = 'Lamp Bearers Two';
+            name.dispatchEvent(new Event('input'));
+            await settle();
+            expect(nameError.textContent!.trim()).toBe('');
+            expect(name.getAttribute('aria-invalid')).toBeNull();
+        });
+
+        it('a refused tag is said under the tag field', async () => {
+            const { el, tag } = await submitFilled('tag-not-allowed');
+            const tagError = el.querySelector(`#${tag.getAttribute('aria-describedby')!.split(' ')[1]!}`)!;
+            expect(tagError.textContent).toContain(text('story.guild_roll.outcome.tag-not-allowed'));
+            expect(tag.getAttribute('aria-invalid')).toBe('true');
+        });
+    });
+
     it('opens a guild\'s card with its server facts and roster, and a player in no guild may ask to join', async () => {
         const { el, guilds, press, notice, settle } = await render();
         el.querySelector<HTMLButtonElement>('.roll-row')!.click();

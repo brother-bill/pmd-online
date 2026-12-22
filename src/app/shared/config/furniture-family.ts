@@ -88,7 +88,7 @@ const FAMILY_RULES: Readonly<Record<FurnitureFamily, FamilyRule>> = {
             // Storage.
             'bookshelf', 'bookcase_wide', 'dresser', 'wardrobe_closet', 'storage_box', 'chest', 'chest_open', 'crate', 'barrel',
             // What stands on a table, and the light.
-            'lamp', 'vase', 'teaset', 'candle',
+            'lamp', 'vase', 'teaset', 'candle', 'diary_green', 'diary_purple',
             // House plants.
             'plant_leafy', 'plant_tall',
             // The game tables, the cabinet and the piano.

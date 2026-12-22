@@ -94,20 +94,8 @@ export function paintSpottedAtlas(
         const frame = stock.get(name);
         names.push(name);
         stockFrames.push(frame);
-        const at = accessoryFrame(name);
-        if (!at || at.animation !== paint.animation) continue;
-        spotFrames.push({
-            x: frame.cutX,
-            y: frame.cutY,
-            w: frame.cutWidth,
-            h: frame.cutHeight,
-            row: at.directionIndex,
-            offsets: paint.offsets?.find(row => row.direction === at.directionIndex)?.frames[at.index],
-            sourceX: frame.trimmed ? frame.x : 0,
-            sourceY: frame.trimmed ? frame.y : 0,
-            animation: paint.animation,
-            index: at.index,
-        });
+        const spotFrame = spotFrameOf(name, frame, paint, frame.cutX, frame.cutY);
+        if (spotFrame) spotFrames.push(spotFrame);
     }
 
     let pixels: Uint8ClampedArray;
@@ -135,6 +123,80 @@ export function paintSpottedAtlas(
     });
     copy.refresh();
     return true;
+}
+
+/**
+ * A stock frame as the painter reads it, its pixels at (`x`, `y`), or null
+ * for a frame that is not one of `paint.animation`'s.
+ */
+function spotFrameOf(
+    name: string,
+    frame: StockFrame,
+    paint: Pick<SpottedAtlasPaint, 'animation' | 'offsets'>,
+    x: number,
+    y: number,
+): SpotFrame | null {
+    const at = accessoryFrame(name);
+    if (!at || at.animation !== paint.animation) return null;
+    return {
+        x,
+        y,
+        w: frame.cutWidth,
+        h: frame.cutHeight,
+        row: at.directionIndex,
+        offsets: paint.offsets?.find(row => row.direction === at.directionIndex)?.frames[at.index],
+        sourceX: frame.trimmed ? frame.x : 0,
+        sourceY: frame.trimmed ? frame.y : 0,
+        animation: paint.animation,
+        index: at.index,
+    };
+}
+
+/** One frame's pixels, painted from a seed: RGBA, row by row. */
+export interface SpottedStill {
+    readonly seed: number;
+    readonly width: number;
+    readonly height: number;
+    readonly pixels: Uint8ClampedArray<ArrayBuffer>;
+}
+
+/**
+ * One frame (`frameName`) of the loaded atlas `from`, painted once per seed:
+ * the sprite viewer's gallery, which shows many Spinda without an atlas for
+ * each. The frame is read back once, through a canvas texture that is removed
+ * before this returns, so nothing stays in the registry. Empty when the atlas
+ * or the frame is not there, or its pixels cannot be read back.
+ */
+export function paintSpottedStills(
+    textures: Phaser.Textures.TextureManager,
+    from: string,
+    frameName: string,
+    paint: Omit<SpottedAtlasPaint, 'seed'>,
+    seeds: readonly number[],
+): SpottedStill[] {
+    if (!textures.exists(from)) return [];
+    const stock = textures.get(from);
+    if (!stock.getFrameNames().includes(frameName)) return [];
+    const frame: StockFrame = stock.get(frameName);
+    const { cutWidth: width, cutHeight: height } = frame;
+    const spotFrame = spotFrameOf(frameName, frame, paint, 0, 0);
+    const scratchKey = `${from}:still`;
+    const scratch = textures.createCanvas(scratchKey, width, height);
+    if (!scratch) return [];
+    try {
+        const context = scratch.getContext();
+        context.drawImage(stock.getSourceImage() as CanvasImageSource, -frame.cutX, -frame.cutY);
+        const plain = context.getImageData(0, 0, width, height).data;
+        return seeds.map(seed => {
+            const pixels = new Uint8ClampedArray(plain);
+            if (spotFrame) paintSpotFrames(pixels, width, [spotFrame], seed, paint.coat);
+            return { seed, width, height, pixels };
+        });
+    } catch {
+        return [];
+    } finally {
+        textures.remove(scratchKey);
+    }
 }
 
 /**

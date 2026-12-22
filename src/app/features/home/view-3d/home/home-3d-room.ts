@@ -22,6 +22,7 @@ import { Camp3dGardenMarks, type Camp3dGardenGround, type Camp3dSparkleSource } 
 import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
+import type { WalkEffectFrame } from '../../services/walk-frame';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
@@ -406,7 +407,7 @@ export function home3dPieceMesh(
                     const strip = piece.strip;
                     if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
                         unstrip = look.strips.add({
-                            mesh, material, art: drawn, frames: drawn.stripFrames, play: strip,
+                            mesh, material, art: drawn, frames: drawn.stripFrames, play: strip, key: piece.instanceId,
                             load: frame => textures.load(frame).then(sampled),
                             ...(look.stripHeld ? { held: look.stripHeld } : {}),
                         });
@@ -423,6 +424,15 @@ export function home3dPieceMesh(
         fail,
     );
     return mesh;
+}
+
+/**
+ * `at` moved in until `half` either side of it lies within `[min, max]`; the
+ * middle when it cannot (a picture wider than the top). Where a picture
+ * lying on a host's top is seated (`Home3dRoom`'s `seatSurfaceModels`).
+ */
+export function home3dWithin(at: number, min: number, max: number, half: number): number {
+    return min + half > max - half ? (min + max) / 2 : Math.min(max - half, Math.max(min + half, at));
 }
 
 /**
@@ -830,6 +840,7 @@ export class Home3dRoom {
                 this.showModel(piece.instanceId);
             }
         }
+        this.seatSurfaceModels();
         this.layShadows();
     }
 
@@ -944,16 +955,33 @@ export class Home3dRoom {
     /**
      * Every surface piece's model onto the top of the model it stands on
      * (a candle on its table), wherever that top came out once the host
-     * was scaled to its footprint. Run whenever a model lands or leaves.
+     * was scaled to its footprint, and every picture lying on a top (a
+     * diary, `Home3dFloorDecal.on`) onto its host's model the same way, or
+     * back on its host's picture's top while none stands. Run whenever a
+     * piece or a model lands or leaves.
      */
     private seatSurfaceModels(): void {
+        const holderOf = (id: string): THREE.Group | null => {
+            let under: THREE.Group | null = null;
+            for (const other of this.models.values()) if (other.spot.instanceId === id && other.holder) under = other.holder;
+            return under;
+        };
         for (const visual of this.models.values()) {
             const host = visual.spot.on;
             if (host === undefined || !visual.holder) continue;
-            let under: THREE.Group | null = null;
-            for (const other of this.models.values()) if (other.spot.instanceId === host && other.holder) under = other.holder;
-            const seat = home3dSeat(visual.spot, under);
+            const seat = home3dSeat(visual.spot, holderOf(host));
             visual.holder.position.set(seat.x, seat.y, seat.z);
+        }
+        for (const { piece, mesh } of this.pieces.values()) {
+            if (piece.kind !== 'floor' || piece.on === undefined) continue;
+            const under = holderOf(piece.on);
+            const top = under && new THREE.Box3().setFromObject(under);
+            // Lying on the top means all of it on the top: its cell's spot, moved in until no edge hangs past one.
+            mesh.position.set(
+                top ? home3dWithin(piece.x, top.min.x, top.max.x, piece.w / 2) : piece.x,
+                top ? top.max.y + HOME_3D.floorLift.rug : piece.y,
+                top ? home3dWithin(piece.z, top.min.z, top.max.z, piece.h / 2) : piece.z,
+            );
         }
     }
 
@@ -1230,9 +1258,13 @@ export class Home3dRoom {
         if (!this.disposed) this.house?.step(nowMs, reducedMotion);
     }
 
-    /** Every animated strip's frame for this draw (Reduce Motion holds frame one, as 2D does). */
-    stepStrips(nowMs: number, reducedMotion: boolean): void {
-        if (!this.disposed) this.strips.step(nowMs, reducedMotion);
+    /**
+     * Every animated strip's frame for this draw (Reduce Motion holds frame
+     * one, as 2D does), and each used strip's run from the frame's effects
+     * (an open diary).
+     */
+    stepStrips(nowMs: number, reducedMotion: boolean, effects?: readonly WalkEffectFrame[]): void {
+        if (!this.disposed) this.strips.step(nowMs, reducedMotion, effects);
     }
 
     /** How many pieces play an animated strip — for a spec and the probe. */

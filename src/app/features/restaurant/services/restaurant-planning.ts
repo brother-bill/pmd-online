@@ -1,4 +1,4 @@
-import { getDish, ingredientName } from '../../../shared/config/cafe/recipes.config';
+import { getDish } from '../../../shared/config/cafe/recipes.config';
 import { getBlueprint } from '../config/restaurant/blueprints';
 import type { DayModifierKind } from '../config/restaurant/days.config';
 import { menuIngredients } from '../lib/kitchen/kitchen-grid';
@@ -143,7 +143,7 @@ export interface TomorrowView {
     limit: number;
     /** Upgrades that answer the day, and whether the run already owns each. */
     answers: { id: string; nameKey: string; owned: boolean }[];
-    /** Short Supply names its crate a day ahead (§14 day 8) — '' on any other day. */
+    /** Short Supply names its crate a day ahead (§14 day 8): the ingredient's id, '' on any other day. */
     shortage: string;
     /** The mop is half price because tomorrow brings puddles. */
     mopDiscount: boolean;
@@ -176,7 +176,7 @@ export function tomorrowView(state: KitchenState): TomorrowView | null {
             nameKey: upgradeNameKey(id),
             owned: owned(state.appliances, id) > 0,
         })),
-        shortage: short ? ingredientName(short) : '',
+        shortage: short,
         mopDiscount: !!modOf(def, 'spills'),
     };
 }
@@ -258,7 +258,7 @@ export interface MenuRow {
     id: string;
     nameKey: string;
     tier: number;
-    /** Ingredients, for the row's second line. */
+    /** Ingredient ids, for the row's second line. */
     ingredients: string[];
 }
 
@@ -281,7 +281,7 @@ export function menuView(state: KitchenState): MenuView | null {
             id,
             nameKey: dish?.nameKey ?? id,
             tier: dish?.tier ?? 0,
-            ingredients: menuIngredients([id]).map(item => ingredientName(item)),
+            ingredients: menuIngredients([id]),
         };
     };
     const pool = run.dishes.length > 0 ? run.dishes : [];

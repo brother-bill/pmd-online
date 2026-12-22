@@ -4,6 +4,7 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { EXCLUSIVE_SET_ACTION } from '../lib/protocol';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -180,6 +181,20 @@ describe('the party\'s exclusive sets (EX-1e)', () => {
         expect(host.runExclusiveSets()).toHaveLength(1);
         host.updateLocalStatus({ location: 'dungeon', dungeonId: 'thunderwave-cave', floor: 2 });
         expect(host.runExclusiveSets()).toEqual([]);
+    });
+
+    it('lengthens a throw for the whole party while anybody\'s bag has a Long Toss (EX-6f)', async () => {
+        const rooms = partyBus();
+        const guest = await connect();
+        const host = await connect();
+        presence(rooms, 1, 0);
+        expect(host.throwReach()).toBe(BALANCE.throwRange);
+        guest.publishExclusiveSet([{ item: 'grass_silk' }, { item: 'cubone_scarf' }], null);
+        expect(host.throwReach()).toBe(BALANCE.exclusiveItems.longTossRange);
+        guest.publishExclusiveSet([{ item: 'grass_silk' }], null);
+        expect(host.throwReach()).toBe(BALANCE.throwRange);
+        host.publishExclusiveSet([{ item: 'reach_bow' }], null);
+        expect(host.throwReach()).toBe(BALANCE.exclusiveItems.longTossRange);
     });
 
     it('forgets every peer\'s set on leaving the room, and keeps its own for the next', async () => {

@@ -15,14 +15,16 @@
  * `BattleSfxService`'s 0.4 on the loudest 50 ms of each file (ffmpeg
  * `astats`, the same reading for all three): DUN_Hit_Neutral -11.6 dB,
  * DUN_Throw_Spike -9.9 dB, DUN_Throw_Arc -12.8 dB. So the spike gets
- * 0.4 - 1.7 dB and the arc 0.4 + 1.2 dB. The player's master × sfx still
+ * 0.4 - 1.7 dB (0.33) and the arc 0.4 + 1.2 dB (0.46), and both are then
+ * halved (-6 dB), so a throw sits under the hit it leads to (owner
+ * 2026-12-22: "make sure the sounds aren't as loud"). The player's master × sfx still
  * multiplies on top.
  */
 export const THROW_SFX = {
     /** An item thrown in an arc. */
-    arc: { key: 'DUN_Throw_Arc', volume: 0.46 },
+    arc: { key: 'DUN_Throw_Arc', volume: 0.23 },
     /** An item thrown straight. */
-    straight: { key: 'DUN_Throw_Spike', volume: 0.33 },
+    straight: { key: 'DUN_Throw_Spike', volume: 0.165 },
 } as const satisfies Record<string, { key: string; volume: number }>;
 
 export type ThrowSfx = (typeof THROW_SFX)[keyof typeof THROW_SFX];

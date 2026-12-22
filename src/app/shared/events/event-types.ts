@@ -97,7 +97,11 @@ export interface EventMap {
     };
     [AppEvents.DUNGEON_GENERATED]: { dungeon: DungeonGenerationResult };
     [AppEvents.DUNGEON_CHANGED]: { mapName: string };
-    [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string };
+    /**
+     * `spots` is sent only for a species with a spot pattern (Spinda): the
+     * seed its leader is painted from, or null for the stock spots.
+     */
+    [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string; spots?: number | null };
     [AppEvents.PLAY_ANIMATION]: { animationName: string; direction: string };
     [AppEvents.PLAY_PARTICLE]: {
         key: string;

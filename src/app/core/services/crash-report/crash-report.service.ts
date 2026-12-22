@@ -33,6 +33,7 @@ import {
     type TallyStorage,
 } from './foreign-reports';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
+import { deviceRegion, isPairedOutcome, type PairedOutcome } from './paired-outcomes';
 import { RecentErrorRing, type RecentClientError } from './recent-errors';
 
 export type { RecentClientError } from './recent-errors';
@@ -331,7 +332,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    captured or the deduplicated paths took as the game's, whether or not
  *    the SDK is on, and repeats the dedupe did not re-send. Not the drops
  *    that are no fault (a foreign script, a cancelled cutscene, the
- *    browser's media refusals).
+ *    browser's media refusals). Beside them, every `warning` degradation
+ *    (`captureDegradation`: a stopped game loop, a blocked recovery), sent
+ *    or withheld by the budget: those are the "nothing happens" reports.
+ *    One row per warning, and never at the cost of an error's row.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -372,7 +376,7 @@ export class CrashReportService extends SharedCrashReportService {
     });
     /** The expected-network kinds this session has already sent its one event for. */
     private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
-    /** The latest errors, for the bug report (`recentErrors`). Per instance, never module state. */
+    /** The latest errors and handled warnings, for the bug report (`recentErrors`). Per instance, never module state. */
     private readonly recent = new RecentErrorRing({
         capacity: BALANCE.bugReport.recentErrors,
         messageChars: BALANCE.bugReport.recentErrorMessageChars,
@@ -436,9 +440,10 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     /**
-     * The newest `BALANCE.bugReport.recentErrors` errors, oldest first, for
-     * the bug report's diagnostics (#6342): when, where and the error's name
-     * and message, cut short. A copy, never persisted.
+     * The newest `BALANCE.bugReport.recentErrors` errors and handled
+     * warnings, oldest first, for the bug report's diagnostics (#6342): when,
+     * where and the error's name and message (a warning's message alone), cut
+     * short. Errors are kept before warnings. A copy, never persisted.
      */
     recentErrors(): readonly RecentClientError[] {
         return this.recent.list();
@@ -474,6 +479,21 @@ export class CrashReportService extends SharedCrashReportService {
             timestamp: Date.now() / 1000,
             data: { ...connectivityFacts(value.facts), attempt: value.attempt },
         });
+    }
+
+    /**
+     * One party join attempt's first link, counted in today's tally under
+     * its route, account and round-trip bucket, with this browser's
+     * time-zone continent added here (`paired-outcomes.ts`, doc 49
+     * §7.6.4 (b)). Never an event: the counts ride on the daily summary, and
+     * a facts object with any value off its enum is dropped. The first
+     * record of a later day may send the earlier day's summary.
+     */
+    countPairedOutcome(facts: Omit<PairedOutcome, 'region'>): void {
+        const outcome: PairedOutcome = { route: facts.route, account: facts.account, rtt: facts.rtt, region: deviceRegion() };
+        if (!isPairedOutcome(outcome)) return;
+        const summary = this.foreignTally.recordPaired(outcome, Date.now());
+        if (summary) this.sendDailySummary(summary);
     }
 
     /**
@@ -541,6 +561,10 @@ export class CrashReportService extends SharedCrashReportService {
      * as before when `admitDegradation` lets it through, with the budget's
      * tags added, and only a breadcrumb otherwise. `extra` (not searched on:
      * a stack, a long detail) rides on the event when one is sent.
+     *
+     * A `warning` is kept for the player's own bug report first
+     * (`recentErrors`), whatever the budget then says: its `where` and
+     * message only, never the tags or `extra`.
      */
     override captureDegradation(
         where: string,
@@ -549,6 +573,7 @@ export class CrashReportService extends SharedCrashReportService {
         level: 'warning' | 'info' = 'warning',
         extra?: Record<string, unknown>,
     ): void {
+        if (level === 'warning') this.recent.recordWarning(message, where);
         const admitted = this.admitDegradation(where, message, level);
         if (!admitted) return;
         this.degradationExtra = extra && Object.keys(extra).length ? extra : null;
@@ -838,14 +863,21 @@ export class CrashReportService extends SharedCrashReportService {
 
     /**
      * An earlier day's tally, as one sampled info event grouped as one issue:
-     * the foreign errors dropped and the expected-network degradations
-     * counted. Outside the session bound.
+     * the foreign errors dropped, the expected-network degradations counted
+     * and the party links paired (`extra.paired`, only on a day that paired
+     * one). Outside the session bound.
      */
     private sendDailySummary(summary: ForeignSummary): void {
         this.captureMessage(foreignSummaryMessage(summary), {
             level: 'info',
             tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
-            extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample, network: summary.network },
+            extra: {
+                count: summary.count,
+                reasons: summary.reasons,
+                sample: summary.sample,
+                network: summary.network,
+                ...(summary.paired ? { paired: summary.paired } : {}),
+            },
             fingerprint: [FOREIGN_SUMMARY_WHERE],
         });
     }

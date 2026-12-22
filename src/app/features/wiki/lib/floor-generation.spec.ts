@@ -304,7 +304,9 @@ describe('the notes say what the code does', () => {
         const roll = /const hiddenStairs =([\s\S]*?);/.exec(scene)?.[1] ?? '';
         expect(roll).toContain('!tutorial');
         expect(roll).toContain('!this.run.stairsLeadToBoss(floorNumber)');
-        expect(roll).toContain('floorHasHiddenStairs(floorSeed)');
+        expect(roll).toContain('floorHasHiddenStairs(floorSeed, boosts.hiddenStairs === true)');
+        // The run's other boost (doc 88 §8, EX-6d) reaches the generator beside it.
+        expect(scene).toContain('kecleonShopBoost: boosts.kecleonShop === true');
     });
 
     it('the shop is rolled before the house, and a buried item is never picked up (walls are skipped)', () => {

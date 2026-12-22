@@ -77,6 +77,7 @@ function standIn(options: StandInOptions = {}) {
         setPartyStory: vi.fn(),
         setContentsSalt: vi.fn(),
         setCoatSalt: vi.fn(),
+        setFloorBoosts: vi.fn(),
         setRunInstanceId: vi.fn(),
         setPartyVotesEnabled: vi.fn(),
         markFollowingParty: vi.fn(),
@@ -130,6 +131,17 @@ describe('the gate’s Join follows the party’s run in progress (doc 50 §7a.5
         expect(h.run.markFollowingParty).toHaveBeenCalledTimes(1);
         expect(h.scene['changeScene']).toHaveBeenCalledTimes(1);
     });
+
+    it.each([[{ kecleonShop: true as const }, { kecleonShop: true }], [undefined, {}]])(
+        'builds with the party\'s floor boosts, never its own bag\'s (%s, doc 88 §8, EX-6d)',
+        async (floorBoosts, wanted) => {
+            const h = standIn({ located: { ...partyRun(), ...(floorBoosts ? { floorBoosts } : {}) } });
+
+            await h.joinAnswered();
+
+            expect(h.run.setFloorBoosts).toHaveBeenCalledExactlyOnceWith(wanted);
+        },
+    );
 
     it('a Join with no dungeon asks for any run the party is in', async () => {
         const h = standIn();

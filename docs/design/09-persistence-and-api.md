@@ -63,10 +63,33 @@ Snapshot-based, coarse, conflict-simple:
 - `PUT /api/pmd/save` — body: `{profile, roster, bag, storage, missions,
   savedAt, schemaVersion}` (one JSON blob, server stores latest + previous).
   Sent: on hub checkpoint, dungeon clear/fail, logout, and max 1/5min timer.
-- `GET /api/pmd/save` — on login: if server `savedAt` > local, offer restore;
-  if local newer, push. True forks (played offline on two devices) → user
-  picks (show teamName/rank/updatedAt of both). No per-field merging at
-  launch — snapshots are cheap and the client is authoritative.
+- `GET /api/pmd/save` — on every account session, before any push, the
+  server's `savedAt` is compared with the one this device last agreed with
+  (`last-synced.ts`; `decideSyncAction` in `sync-decision.ts`):
+  - no save on the server: push. A new install: restore, unasked.
+  - the same snapshot: in sync, and what was played here since is pushed.
+  - any other snapshot: another device stored it, so the player picks (team,
+    rank and last-played date of both), **however new this device's save
+    looks**. A clock used to settle it, so a minute of play on a device left
+    for days, before its reconcile, made its old save the "newer" one, which
+    then replaced the good one unasked (user 2321, 2026-12-21).
+  - this device never synced: the player picks when both saves have real
+    progress (`hasRealProgress`); a new game never replaces one that has;
+    otherwise the later of the two clocks.
+  No per-field merging at launch — snapshots are cheap and the client is
+  authoritative.
+- **The same rule holds for every later push.** A pull with no answer
+  pushes nothing; the next checkpoint pulls again. An answer older than
+  `SAVE_SYNC.agreementMs` (one minute) is not trusted either: the checkpoint
+  pulls first, so a page left open while another device played asks instead
+  of overwriting. Another tab shares the save and the stamp, so its push is
+  this device's own. A PUT whose answer was lost is noted as it leaves
+  (`noteUnconfirmed`) and recognized by the next pull, so nobody is asked to
+  choose between their save and itself. What is left is a push by another
+  device inside that minute: api-time refuses only an older `savedAt`.
+- The profile's `updatedAt` is when the save was last played, which the
+  question shows. The square's once-per-save stamps and backfills write with
+  `mutateProfile(…, { housekeeping: true })`, which leaves it alone.
 - Server never mutates the blob, but **validates shape** (Zod DTO — house
   style in api-time) and stamps `schemaVersion` for future migrations.
 - Anti-abuse stance: accepted — client-authoritative means trusting the

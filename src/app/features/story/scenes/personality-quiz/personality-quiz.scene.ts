@@ -4,7 +4,7 @@ import { MenuControllerService } from '../../../../core/services/menu/menu-contr
 import { Scenes } from '../../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../../../core/services/database/database.service';
-import { SaveService } from '../../../../core/services/save/save.service';
+import { RosterFullError, SaveService } from '../../../../core/services/save/save.service';
 import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { QUIZ_BGM } from '../../../../shared/config/music-registry';
@@ -231,10 +231,25 @@ export class PersonalityQuizScene extends BaseScene {
         // until the choice is made: a reload there is back in town.
         if (!quizDone || owed === 'starter') await this.saveService.recordQuizVerdict(dominantNature);
 
+        // A retake brings a starter, which a full roster has no place for
+        // (doc 93 §5.3). The tent asks before the sitting; this is the same
+        // answer for a roster that filled while the questions were answered.
+        if (!firstQuiz && !(await this.saveService.canAddToRoster())) {
+            await this.refuseFullRoster();
+            return;
+        }
+
         // The nature first, then who the player is: one of its two, or any starter.
         await this.revealNature(dominantNature);
         const { species: chosen, gender } = await this.chooseStarter(dominantNature);
-        const starter = await this.saveService.completeQuiz(dominantNature, chosen, gender);
+        let starter: PmdRosterEntry;
+        try {
+            starter = await this.saveService.completeQuiz(dominantNature, chosen, gender);
+        } catch (error) {
+            if (!(error instanceof RosterFullError)) throw error;
+            await this.refuseFullRoster();
+            return;
+        }
         this.registerStarter(starter);
 
         // Who the player now is — BEFORE the partner pick, so they know who
@@ -245,6 +260,12 @@ export class PersonalityQuizScene extends BaseScene {
         // just chosen. Tent retakes skip this; the bond is already made.
         if (firstQuiz && !(await this.choosePartner(chosen))) return;
 
+        await this.changeScene();
+    }
+
+    /** A retake with no roster place: the remedy line, then back to the tent. Nothing was written. */
+    private async refuseFullRoster(): Promise<void> {
+        await this.say([this.trans.instant('story.register.cap.full_hint')]);
         await this.changeScene();
     }
 

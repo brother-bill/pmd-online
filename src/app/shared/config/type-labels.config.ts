@@ -1,4 +1,5 @@
 import type { TypeName } from '@pkmn/data';
+import type { ExclusiveType } from './exclusive-items/exclusive-effects';
 
 /**
  * A Pokémon type's name in the player's language: the language pack key for
@@ -32,3 +33,9 @@ export const TYPE_LABEL_KEYS: Readonly<Record<TypeName, string>> = {
     Stellar: 'story.wiki.calculator.type.stellar',
     '???': 'story.wiki.calculator.type.unknown',
 };
+
+/** `value` as one of the 18 types a Pokémon can have, or undefined for anything else ('???' and Stellar included). */
+export function pokemonType(value: unknown): ExclusiveType | undefined {
+    if (typeof value !== 'string' || !Object.hasOwn(TYPE_LABEL_KEYS, value)) return undefined;
+    return value === '???' || value === 'Stellar' ? undefined : (value as ExclusiveType);
+}

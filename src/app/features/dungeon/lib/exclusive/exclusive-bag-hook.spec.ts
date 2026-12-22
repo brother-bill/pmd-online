@@ -30,13 +30,35 @@ describe('exclusiveGrants', () => {
         expect(grants.get('bulba')).toEqual({ spAtk: 10, def: 7, spDef: 14, maxHp: 10 });
     });
 
-    it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Grass Gem is `weatherSpeed` (EX-3); Overgrow Globe-style rows wait the same way.
+    it('helps nobody with a source item that has no row, an ordinary item or a name it does not know', () => {
+        // Evolve Charm waits on its number (doc 88 §11.2).
         const grants = exclusiveGrants(
-            [{ item: 'grass_gem' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('bulba', 'Bulbasaur')],
+            [{ item: 'evolve_charm' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('eevee', 'Eevee')],
         );
-        expect(grants.get('bulba')).toEqual({});
+        expect(grants.get('eevee')).toEqual({});
+    });
+
+    it('records EX-6d\'s recovery and Pickup items on a body, and never its two floor kinds, which are the run\'s', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'heal_pendant' }, { item: 'merry_scarf' }, { item: 'lively_scarf' }, { item: 'kecleon_torc' }],
+            [member('skitty', 'Skitty'), member('ziggy', 'Zigzagoon'), member('natu', 'Natu'), member('kec', 'Kecleon')],
+        );
+        expect(grants.get('skitty')).toEqual({ mechanics: ['heal_pendant'] });
+        expect(grants.get('ziggy')).toEqual({ mechanics: ['merry_scarf'] });
+        expect(grants.get('natu')).toEqual({});
+        expect(grants.get('kec')).toEqual({});
+    });
+
+    it('records the type families\' Gems and Globes for every body of their type, a dual type both families\'', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'soothe_globe' }, { item: 'grass_gem' }, { item: 'poison_gem' }, { item: 'fairy_gem' }, { item: 'grass_gem' }],
+            [member('bulba', 'Bulbasaur'), member('tangela', 'Tangela'), member('clefairy', 'Clefairy'), member('pika', 'Pikachu')],
+        );
+        expect(grants.get('bulba')).toEqual({ mechanics: ['grass_gem', 'poison_gem', 'soothe_globe'] });
+        expect(grants.get('tangela')).toEqual({ mechanics: ['grass_gem', 'soothe_globe'] });
+        expect(grants.get('clefairy')).toEqual({ mechanics: ['fairy_gem'] });
+        expect(grants.get('pika')).toEqual({});
     });
 
     it('gives an egg item only to the Pokémon its owner\'s set binds it to', () => {

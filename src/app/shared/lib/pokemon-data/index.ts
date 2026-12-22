@@ -188,6 +188,7 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    MoveTypeCost,
     StageRider,
     StageSteps,
 } from './move-rules/move-rule';
@@ -224,8 +225,10 @@ export {
     EOS_EXPLOSIONS,
     EOS_HP_COSTS,
     explosionDamage,
+    guardExplosion,
     hpCostAmount,
     type ExplosionBody,
+    type ExplosionGuard,
 } from './move-rules/self-ko';
 export {
     BIDE_RELEASE_MULTIPLIER,

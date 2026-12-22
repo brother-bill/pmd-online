@@ -275,6 +275,14 @@ describe('what the host resolved, applied on our own screen (doc 55 §4.1, §4.5
         expect(h.store.lines).toEqual([]);
     });
 
+    it('shuts the moves the host says it got sealed, once each, and no move the leader does not know', () => {
+        const h = harness();
+        h.engine.applyOwnStrikeSelf({ sealed: ['Ember', 'Not My Move'] });
+        h.engine.applyOwnStrikeSelf({ sealed: ['Ember'] });
+        expect(h.adapter.stats.sealedMoves).toEqual(['Ember']);
+        expect(h.engine.canEntityUseMove('player', 'Ember')).toBe(false);
+    });
+
     it("replays a strike's enemy effects quietly — the event's log says them once", () => {
         const quiet = harness();
         quiet.engine.applyReplicatedEnemyEffect('enemy-1', ['paralysis'], { def: -1 }, { quiet: true });

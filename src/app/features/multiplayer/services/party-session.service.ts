@@ -260,6 +260,7 @@ import {
     type PeerConnectionView,
 } from '../lib/party-status';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
@@ -284,6 +285,7 @@ import type {
 import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -344,6 +346,8 @@ export interface MissionOfferCollection {
     offers: DungeonMissionOffer[];
     /** False when any member has not cleared it, did not answer, or answered without `cleared`. */
     membersCleared: boolean;
+    /** Each other member's word on the run's floor boosts (doc 88 §8, EX-6d); one that said nothing is not here. */
+    floorOffers?: FloorBoostOffer[];
 }
 
 /**
@@ -497,6 +501,14 @@ export interface PeerPresence {
      */
     ab?: string;
     /**
+     * The type a bag item turned the leader into on this floor (AI Brooch,
+     * doc 88 §8 EX-6g; `EntityStats.typeShift`; '' / absent = its own types).
+     * Dungeon only: the host's mirror takes it (`applyPeerPresenceToMirror`),
+     * so an enemy hit on the leader meets the type it really has. Party-only,
+     * never a world key.
+     */
+    ty?: string;
+    /**
      * The leader's held item id in a dungeon ('' = holds nothing; absent on
      * older peers, which keeps whatever the host's mirror already holds).
      * The id only, never a count or a bag slot. Dungeon only: the floor
@@ -528,9 +540,9 @@ export interface PeerPresence {
      * (the Town look's in town, the leader's in a dungeon), never patched by
      * a scene. Every ghost reads it through `peerSpriteVariant`, on the
      * peer's species and coat, so a look its species has no art for draws
-     * the usual colors. Party-only for now: not a `WORLD_PRESENCE_KEYS`
-     * entry until the world contract (pmd-contracts) lists it, so Zosma
-     * strangers see the usual colors.
+     * the usual colors. A `WORLD_PRESENCE_KEYS` entry too (pmd-contracts):
+     * a stranger's look is as public as its coat, so Zosma strangers see it
+     * once pmd-world runs that contract (until then the relay drops the key).
      */
     lk?: number;
     /**
@@ -562,11 +574,10 @@ export interface PeerPresence {
      */
     wab?: string;
     /**
-     * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
-     * Drives raid reward priority (pickRaidRecruit): every client needs the
-     * same claimed/unclaimed picture to agree on who takes the prize home,
-     * and there is no server to ask. Absent (older peers) reads as unclaimed,
-     * which is the generous direction — worst case an extra candidate.
+     * 1 once this peer has claimed the live weekly raid's legendary this
+     * session. Nothing in this build reads it: everyone who clears the raid
+     * claims their own (#7153, `raid-config.ts`). It stays on the wire
+     * because older clients still read it. Never decide a reward from it.
      */
     rc?: number;
     /**
@@ -723,6 +734,8 @@ interface PresencePayload {
     il: string;
     /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
     ab: string;
+    /** The type a bag item gave it on this floor ('' = its own) — see PeerPresence.ty. */
+    ty: string;
     /** The leader's held item id in a dungeon ('' = none) — see PeerPresence.hi. */
     hi: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
@@ -1140,6 +1153,7 @@ export class PartySessionService {
         fm: '',
         il: '',
         ab: '',
+        ty: '',
         hi: '',
         shiny: 0,
         lk: 0,
@@ -1661,7 +1675,7 @@ export class PartySessionService {
         {
             dungeonId: string;
             expected: Set<string>;
-            offers: Map<string, { missions: Mission[]; cleared?: boolean }>;
+            offers: Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>;
             finish: () => void;
         }
     >();
@@ -2011,10 +2025,10 @@ export class PartySessionService {
             // square, because a silence caps the whole party (§5.1).
             void this.missionPlans
                 .answer(request.dungeonId)
-                .then(({ missions, cleared }) => {
+                .then(({ missions, cleared, floorOffer }) => {
                     if (!isCurrentRoom()) return;
                     this.sendMissionPlanResponseAction?.(
-                        { ...request, missions, cleared },
+                        { ...request, missions, cleared, ...(floorOffer ? { floorOffer } : {}) },
                         context.peerId,
                     );
                 })
@@ -2038,6 +2052,7 @@ export class PartySessionService {
             collector.offers.set(context.peerId, {
                 missions: response.missions,
                 cleared: response.cleared,
+                floorOffer: response.floorOffer,
             });
             if (collector.offers.size === collector.expected.size) collector.finish();
         };
@@ -3646,6 +3661,7 @@ export class PartySessionService {
                 | 'fm'
                 | 'il'
                 | 'ab'
+                | 'ty'
                 | 'hi'
                 | 'mvs'
                 | 'wab'
@@ -3818,6 +3834,17 @@ export class PartySessionService {
             out.push({ peerId: peer.peerId, ...set });
         }
         return out;
+    }
+
+    /**
+     * The furthest a thrown item can land from its thrower on this run: Long
+     * Toss's range while any player's bag has such an item (doc 88 §8 EX-6f),
+     * since a bag helps the whole party, else a throw's own.
+     */
+    throwReach(): number {
+        const sets = [this.ownExclusiveSet.set, ...this.runExclusiveSets().map(player => player.set)];
+        const longToss = sets.some(set => set.some(entry => ITEM_REGISTRY[entry.item]?.exclusive?.effect.kind === 'longToss'));
+        return longToss ? BALANCE.exclusiveItems.longTossRange : BALANCE.throwRange;
     }
 
     /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */
@@ -4088,10 +4115,11 @@ export class PartySessionService {
         }
         const requestId = ++this.missionPlanRequestSeq;
         return new Promise(resolve => {
-            const offers = new Map<string, { missions: Mission[]; cleared?: boolean }>();
+            const offers = new Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>();
             const finish = () => {
                 if (!this.missionPlanCollectors.delete(requestId)) return;
                 clearTimeout(timer);
+                const floorOffers = [...offers.values()].flatMap(offer => offer.floorOffer ?? []);
                 resolve({
                     offers: [
                         { peerId: this.selfId, missions: ownMissions },
@@ -4104,6 +4132,7 @@ export class PartySessionService {
                         expected,
                         new Map([...offers].map(([peerId, offer]) => [peerId, offer.cleared])),
                     ),
+                    ...(floorOffers.length > 0 ? { floorOffers } : {}),
                 });
             };
             this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });

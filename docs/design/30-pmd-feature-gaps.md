@@ -306,6 +306,9 @@ The row the audit called "enum only". Now:
   itself, and returns a `treasure` tile the caller names an item on — the
   next tile its Fisher-Yates prefix would have dealt, so no extra draw and no
   tile holding two items.
+- **the guaranteed ones** — on an expedition, a floor that holds a type Silk or
+  a legend item always has its sealed staircase, whatever its seed rolls, and
+  the item lies beside the box (doc 88 §5.1, §8 EX-3b and EX-5).
 
 #### 1.3.4 Deposit boxes (G9, 2026-09-21)
 
@@ -401,7 +404,7 @@ a transaction, and the consumed box IS its record.
 | Links on every party member | done (2026-12-07) | Owner, 2026-12-06 (dec7 review): a link belongs to each Pokémon's moveset. The engine keeps one flag list per member (`TurnEngine.setMoveLinks` / `getMoveLinks(id)` / `toggleMoveLink(i, id)` / `moveMoveSlot(i, step, id)`), each member's floor carry holds its own (`PartyCarry.moveLinks`), so a leader switch trades the carries and nobody's chain moves to anyone else, and the run's end, the Pit snapshot, a TM and the tutorial skip write every member's back. A partner's linked chain fires as one action on its turn (`performLinkedEntityAttack`: the link accuracy tax on every cast, a link it may not use right now skipped). Party → a partner → Moves ends in Link moves and Reorder moves, the leader's pages pointed at the partner. A Pit copy whose moveset was rebuilt starts unlinked, partners included (`pitCopyOf`). `partner-move-links.spec.ts`, `dungeon-ground-menu-partner-links.spec.ts`, `leader-switch.spec.ts` |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts`. Kept in the save between runs since 2026-12-04 (owner), per roster member like the switched-off moves: `profile.settings.allyTactics` (`ally-tactics-save.ts`, no schema bump), seeded and written back by `AllyOrdersSaveService`. A new leader keeps every order; a Pokemon that leaves the party loses its own |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
-| Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `features/dungeon/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |
+| Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `features/dungeon/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. The other half of doc 16 §SOS, the mission-type taxonomy for the board, is built too (2026-12-22, #7152): bodyguard, treasure hunt, thief, monster house and impostor jobs, doc 05 §1 |
 
 ### 1.6 Combat
 
@@ -421,7 +424,7 @@ PP, Struggle, determinism golden, **move linking** (2026-09-21, #222 —
 | Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, impact feedback, Monster House ambush BGM | done (G7, 2026-09-14; shake removed 2026-09-17; the wave drops in 2026-09-20) | `screen-flash.ts` (explosion/ambush flashes, reduced-motion veto), `BattleSfxService` (super-effective and critical cues), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM`, `monster-house-drop.ts` — full account in §1.7.1 |
 | Weather visuals | done (corrected 2026-09-21 — this row contradicted §1.3's own "done" row for months) | A3 + A7, 2026-09-14: `features/dungeon/lib/weather/weather-overlay.ts`, seven skies from `bg/` through `SheetLoaderService`. Doc 17 A3/A7 |
-| Combat log i18n | done (2026-09-21) | The store carries `{ key, params }` and the HUD resolves at RENDER time, so a language switch re-translates scrollback instead of freezing it — `log-line.ts`, `dungeon.log.*` in all three packs. Two guards: `log-i18n.spec.ts` greps `turn-system/` for a sentence and asserts every key has a row in en/es/ja, and `validate:story-keys` scans `dungeon.log.*` alongside `story.*`. Still English by design: the PARAM values — species, move, item and trap names come from the registries |
+| Combat log i18n | done (2026-09-21) | The store carries `{ key, params }` and the HUD resolves at RENDER time, so a language switch re-translates scrollback instead of freezing it — `log-line.ts`, `dungeon.log.*` in all three packs. Two guards: `log-i18n.spec.ts` greps `turn-system/` for a sentence and asserts every key has a row in en/es/ja, and `validate:story-keys` scans `dungeon.log.*` alongside `story.*`. Still English by design: the PARAM values — species, move and trap names come from the registries. Item names are written and sent in English and translated as the line is drawn (2026-12-22, `ITEM_PARAMS` in `log-line.ts`) |
 
 #### 1.7.1 The Monster House ambush, end to end
 
@@ -509,7 +512,7 @@ the player or the browser:
 | HUD banner (`story.dungeon.monsterHouse.banner`) + the combat log line | nothing |
 
 **Reaching it from a probe.** `__pmdTestApi.forceMonsterHouse(radius)` →
-`DungeonScene.forceMonsterHouse` → `DungeonStateManager.debugMarkMonsterHouse`,
+`DungeonScene.forceMonsterHouse` → `DungeonStateManager.markMonsterHouse`,
 the counterpart of the existing `forceKecleonShop`. It marks the room around
 the leader and then raises the *real* `MONSTER_HOUSE_TRIGGERED` event, so
 everything after it is the shipped handler. It exists because the ambush was
@@ -838,8 +841,36 @@ Asset track (A1 is the seam every other asset ticket needs):
   `Assembly_Snow`, which are rated but mounted nowhere.
   _Status 2026-11-18:_ the plumbing half is done. Furniture `interact` verbs
   are dispatched: `home-interact.ts` (doc 31 §2.3, ticket D2) picks the piece
-  and its verb, and the plot scene has one dispatcher keyed on it. The
-  `Diary_*` journal prop itself is still unbuilt.
+  and its verb, and the plot scene has one dispatcher keyed on it.
+  _Status 2026-12-21:_ **The diary is built**: two Kecleon wares rows,
+  `diary_green` and `diary_purple`, each a `surface` piece on a table's top
+  whose `read` verb opens the Team Log. Each draws its `Diary_*_Opening`
+  strip, rated `onUse` in `ANIMATED_OBJECTS`: shut at rest, it plays forward
+  as the log opens, holds open while the log is up, and plays backward as
+  the log closes. The Closing strips are the Opening ones reversed (Purple
+  pixel for pixel, Green's first two frames off by a few pixels), so neither
+  view loads a second sheet. In 3D a diary LIES on the top (`liesFlat`, a
+  floor decal laid there): a standing card of a book seen from above floated
+  over the table's back corner in the operator's look at it. The room seats
+  it on the host model's top, moved in until no edge hangs past it
+  (`seatSurfaceModels`, `home3dWithin`). Every other surface row has a
+  shipped model the room already seats on its host's top (a candle beside
+  the diary on that table stands on the same top), so the diary, the one
+  surface row without a model, was the fault and not the shared seat. The
+  operator's room re-shot: `docs/art/diary-on-table-3d-2026-12-21.jpg`
+  (tier 1, the table at 2,2 with the green diary at 2,2 and a candle at
+  3,2). It plays the same runs: the plot
+  scene lists an `opening` effect on the piece while the log is up and a
+  `closing` one for the strip's span after (`WalkEffectKind`), and
+  `Home3dStrips.step` reads them through `usedStripFrameAt`, the frame rule
+  the 2D sprite follows too (`usedStripFrame`, `animated-prop.ts`). Under
+  Reduce Motion both views show the open and the shut book at once.
+  **`Assembly_Snow` stays unmounted**: as a yard piece it would have been
+  the one outdoor object drawn as a flat picture beside modeled furniture,
+  against the owner's 3D-first rule, so its piece waits on a model (§6).
+  **`Tile_Signal` was already mounted** when the audit of 2026-12-19 called
+  it unmounted: crafting v2 (2026-11-18) gave it the `tile_signal` row,
+  beside the floor swatch and the Trigger trap that draw it.
 - ~~**A7** `bg/` becomes a first-class category once its manifest is
   published: the weather overlays load through `SheetLoaderService` like
   everything else and A3's filename table + load-time slicer are deleted.~~
@@ -920,8 +951,9 @@ dungeon with a proposal attached (`records/handoffs/2026-09-21-darkness-floors.m
 
 ## 6. Open items
 
-- none (proposed as a fleet ticket by job 10667) The `Diary_*` journal prop of A6 (§5): a furniture row on the `Diary_Green` / `Diary_Purple` opening and closing strips (`animated-objects.config.ts` already rates them) whose `read` verb opens the Team Log. The verb dispatcher it waited on shipped (doc 31 §2.3, D2), and the prop is still unbuilt.
+- none (built 2026-12-21, §5 A6) The `Diary_*` journal prop of A6: the `diary_green` and `diary_purple` rows open the Team Log, and their strip opens and shuts with it in 2D and in the 3D room.
+- none (proposed as a fleet ticket by job 11013) `Assembly_Snow` as a yard piece (§5 A6): a 3D model of the snowy assembly post first, then its furniture row (`winter_assembly`, the sheet already rated in `ANIMATED_OBJECTS`), so it never stands as a flat picture beside modeled furniture.
 - none (owner's call, parked in §5: which floors are dark) Darkness is built and off: every `DungeonDef` ships with no `darkness`, and the proposal of which 22 dungeons to darken waits on the owner (§1.3).
 - none (owner decision 2026-09-28: parked, stability first) The wand / Wonder Orb item family (§1.4, §5).
-- none (owned by doc 16 §SOS) The mission-type taxonomy for the board, the unbuilt half of rescue codes (§1.5).
+- #7152 done: the mission-type taxonomy for the board, the other half of rescue codes (§1.5): bodyguard, treasure hunt, thief, monster house and impostor jobs. What each does is in doc 05 §1, and doc 16 has the closing note.
 - none (accepted limit of A4, no request to widen it) The asset gallery's stage exists only in the hub; elsewhere the panel says so (§5, A4).

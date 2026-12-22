@@ -913,6 +913,16 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
+        const parse = (floorBoosts: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floorBoosts });
+        expect(parse({ hiddenStairs: true, kecleonShop: true })?.floorBoosts).toEqual({ hiddenStairs: true, kecleonShop: true });
+        expect(parse({ hiddenStairs: false, kecleonShop: true, extra: 9 })?.floorBoosts).toEqual({ kecleonShop: true });
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1 })).not.toHaveProperty('floorBoosts');
+        for (const bad of [true, 'yes', null, { hiddenStairs: 1 }, { kecleonShop: 'yes' }]) {
+            expect(parse(bad)).toBeNull();
+        }
+    });
+
     it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
             dungeonId: 'tiny-woods',

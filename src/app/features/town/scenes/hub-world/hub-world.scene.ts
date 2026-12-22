@@ -49,6 +49,8 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
+import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
@@ -70,6 +72,7 @@ import type {
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
@@ -86,7 +89,8 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -207,6 +211,8 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { mayFieldLocalAllies } from '../../../dungeon/scenes/coop-allies';
+import { NO_FLOOR_BOOSTS, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
 import {
     parkedItemCount,
@@ -300,6 +306,7 @@ import { CampsService } from '../../../home/services/camps.service';
 import { friendAreaNameKey, friendAreaPrice } from '../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
+import { WorldMapHereService } from '../../services/world-map-here.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -326,6 +333,7 @@ import {
     GUILD_STAIRS_STATION,
     guildStairsLampHeld,
 } from './square-guild-stairs';
+import { SWAP_SHOP_STATION } from './square-swap-shop';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -370,7 +378,6 @@ import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -521,6 +528,8 @@ interface HubGhost {
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly eggHatch = inject(EggHatchService);
+    private readonly rosterCapNotice = inject(RosterCapNoticeService);
+    private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -557,6 +566,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly storyClock = inject(ServerClock);
     private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
+    private readonly worldMapHere = inject(WorldMapHereService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
     private galleryStage: HubGalleryStage | null = null;
@@ -1376,6 +1386,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case GUILD_STAIRS_STATION:
                 await this.useGuildStairs();
                 return;
+            // Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items in, a
+            // rarer one out. Lazily imported like the register: the dialog and
+            // the swap tables are nothing the title screen needs.
+            case SWAP_SHOP_STATION: {
+                this.dialogBusy = true;
+                const { SwapShopDialogComponent } = await import(
+                    '../../ui/dialog/swap-shop-dialog/swap-shop-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(SwapShopDialogComponent);
+                return;
+            }
         }
     }
 
@@ -3499,6 +3520,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /** Learn and name the recipes the story and the ranks have taught (`TaughtRecipesNoticeService`). */
+    private async noticeTaughtRecipes(): Promise<void> {
+        await this.taughtRecipesNotice.noticeIfTaught().catch(this.crashReports.reportRejection('hub/taught-recipes'));
+    }
+
     private async performHubEntryFlow(): Promise<void> {
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
@@ -3656,11 +3682,26 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // registry row when it hatched is handed over once it has one, and an
         // Egg that can hatch now gets one notice saying so. Never a dialog by
         // itself: the Hatch is the player's, at Kangaskhan Storage.
+        let eggNoticeShown = false;
         try {
             await this.eggHatch.deliverOwedItems();
-            if (alive()) await this.eggHatch.noticeIfReady();
+            if (alive()) eggNoticeShown = await this.eggHatch.noticeIfReady();
         } catch (error) {
             this.crashReports.reportRejection('hub/egg-hatch')(error);
+        }
+        if (!alive()) return;
+        // Recipes the story or a rank taught (doc 53 §15) are named in one
+        // notice. After the Egg's, whose notice is said once a session and
+        // would be lost under this one; these keep until a notice is free.
+        await this.noticeTaughtRecipes();
+        if (!alive()) return;
+        // A roster close to its cap gets one notice per step (doc 93 §5.3).
+        // One notice is up at a time, so the Egg's and the recipes' go first
+        // and this one keeps, unrecorded, until the next entry.
+        try {
+            if (!eggNoticeShown) await this.rosterCapNotice.noticeIfNear();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/roster-cap-notice')(error);
         }
         if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that
@@ -3688,6 +3729,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
+        // The recipes again, for one the beat just played teaches.
+        if (alive()) await this.noticeTaughtRecipes();
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the
@@ -4623,7 +4666,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
         if (this.session.isActive() && this.session.hasCompany()) {
-            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined);
+            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
+        } else {
+            await this.settleFloorBoosts({ parked: state });
         }
         await this.changeScene();
     }
@@ -5232,7 +5277,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private resumeParkedRun(state: PmdRunState, rescued = false): void {
         if (state.dungeonId === PIT_ID) {
-            this.launchFrozenPit(state);
+            void this.launchFrozenPit(state);
         } else if (state.dungeonId === RAID_ID) {
             void this.launchFrozenRaid(state);
         } else if (storyRun(state.dungeonId)) {
@@ -5422,7 +5467,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // offered item that came back says where it went.
         const withdrawn = job?.status === 'cancelled';
         const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
-        const offered = state.rescueRewardItem ? getItemDef(state.rescueRewardItem)?.name ?? state.rescueRewardItem : null;
+        const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
         await this.dialogService.confirm({
             title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
             body: say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body') +
@@ -5434,18 +5479,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
-    private launchFrozenPit(state: PmdRunState): void {
+    private async launchFrozenPit(state: PmdRunState): Promise<void> {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5477,12 +5523,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5492,10 +5539,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * The run start's word on this visit's contents and coat salts
      * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
      * through `startPartyRun`, so every member rolls the starter's items and
-     * shiny coats: nothing when the run replays its contents.
+     * shiny coats: nothing when the run replays its contents. With them, the
+     * run's floor boosts (`floorBoostExtra`), so every member builds the
+     * starter's floors.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
-        return saltExtras(this.run);
+    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'floorBoosts'> {
+        return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
+    }
+
+    /**
+     * Settle what the bags that set out raise on this run's floors (doc 88
+     * §8, EX-6d, `startingFloorBoosts`), after the run started and before
+     * its first floor is built or announced. `offers` are the members'
+     * words, when they were asked. A read that fails leaves the run with no
+     * boost rather than keeping the team in town.
+     */
+    private async settleFloorBoosts(
+        from: { parked?: PmdRunState; offers?: readonly FloorBoostOffer[] } = {},
+    ): Promise<void> {
+        try {
+            this.run.setFloorBoosts(await startingFloorBoosts({
+                save: this.save,
+                leadersOnly: !mayFieldLocalAllies({
+                    partyRun: this.run.partyRun(),
+                    sessionActive: this.session.isActive(),
+                    peerCount: this.session.peers().length,
+                }),
+                ...from,
+            }));
+        } catch (error) {
+            this.crashReports.reportRejection('hub/floor-boosts')(error);
+        }
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5531,7 +5605,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // whoever is here now, never read back from the parked run. The
         // descent is not: it is the parked run's, and the starter's word
         // carries it so every member walks the same floors (doc 71 §16.1).
-        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat });
+        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
+        else await this.settleFloorBoosts({ parked: state });
         void this.changeScene();
     }
 
@@ -5962,6 +6037,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // …and the starter's coat salt, when a resume kept its coats apart.
         this.run.setCoatSalt(payload.coatSalt ?? null);
+        // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
+        this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -5990,15 +6067,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
-            this.launchFrozenPit(parked);
+            await this.launchFrozenPit(parked);
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         this.run.startPitRun();
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -6034,11 +6112,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -6111,7 +6190,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
-        if (this.session.isActive()) await this.startPartyRun(def.id);
+        // A rescue walks the fallen team's floors, so the rescuer's own bag
+        // raises nothing on them (doc 88 §8, EX-6d).
+        if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null);
+        else if (rescueSeed === null) await this.settleFloorBoosts();
         void this.changeScene();
     }
 
@@ -6120,9 +6202,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * then broadcast the one owner-aware plan and the run's one first-clear
      * cap (`party-run-start.ts`). Distinct story quests cannot both advance:
      * the starter gets an inline, keyboard/gamepad/screen-reader operable
-     * choice and only that story enters the plan.
+     * choice and only that story enters the plan. `floors` is the parked run
+     * a resume's floor boosts are read off (`settleFloorBoosts`), or null
+     * for a run that takes none.
      */
-    private startPartyRun(dungeonId: string, resume?: PartyRunResume): Promise<void> {
+    private startPartyRun(
+        dungeonId: string,
+        resume?: PartyRunResume,
+        floors: { parked?: PmdRunState } | null = {},
+    ): Promise<void> {
         return startPartyRun(
             {
                 session: this.session,
@@ -6130,6 +6218,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 run: this.run,
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
+                ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([
                         {
@@ -6252,8 +6341,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * did, and the square went on reading its keepers under the pointer).
      * A handoff that never happened (another took the curtain, or Phaser
      * refused it) gives the square back.
+     *
+     * It is also where the world map's "You are here" follows the run
+     * (doc 41 §9 W4): a followed, rejoined or resumed run never passed the
+     * gate. By `floorProfileId`, not the dungeon's id: the Pit, a raid and a
+     * seeded run wear a borrowed dungeon's skin, and their own ids, like a
+     * story run's, stand on no region and leave the marker alone.
      */
     async changeScene(): Promise<void> {
+        const placedId = this.run.floorProfileId();
+        if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
         const visit = this.hubVisitId;
         this.departing = true;
         this.gatheringLine.clear();
