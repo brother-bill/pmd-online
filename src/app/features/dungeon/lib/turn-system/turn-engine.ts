@@ -163,6 +163,7 @@ import {
     wildRecruitChance,
     xpForLevel,
     xpToNextLevel,
+    xpTotal,
     xpYield,
     PMD_RECRUIT_DATA,
     bankedLevel,
@@ -12048,6 +12049,7 @@ export class TurnEngine implements TurnEngineContext {
             // it would in EoS.
             const foeLevel = this.experienceYieldLevel ?? defeated.level;
             const levelBefore = bankedLevel(member.stats);
+            const heldXp = xpTotal(member.stats.level, member.stats.xp);
             // The Pit's catch-up (`BALANCE.pitExp`): a member below the
             // foe's level, by its REAL level, is paid more the further it
             // trails, so a level-5 entrant keeps near the floor's ramp. It
@@ -12059,7 +12061,7 @@ export class TurnEngine implements TurnEngineContext {
             const total = xpYield(
                 defeated.speciesName,
                 foeLevel,
-                member.stats.xp ?? xpForLevel(member.stats.level),
+                heldXp,
                 (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
@@ -12074,7 +12076,7 @@ export class TurnEngine implements TurnEngineContext {
             const bagShare = exclusiveXpScalar(member.stats) - 1;
             const gained = Math.max(1, Math.round((total * (xpMult + bagShare) * scale) / shares));
 
-            member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
+            member.stats.xp = heldXp + gained;
             // Every party member's share lands in the log, not just the
             // leader's — an ally's share was invisible before — with
             // what is left to the next REAL level (Discord request

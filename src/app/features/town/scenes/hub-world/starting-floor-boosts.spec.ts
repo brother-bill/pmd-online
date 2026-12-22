@@ -41,4 +41,17 @@ describe('startingFloorBoosts', () => {
         // Natu fainted before the park.
         expect(await startingFloorBoosts({ save: town, leadersOnly: false, parked: parked(['lively_scarf'], ['a']) })).toEqual({});
     });
+
+    it('a resumed Pit run counts the team it was parked with, not the town\'s', async () => {
+        const copy = (rosterId: string, species: string) => ({ rosterId, species, dexNo: 1, level: 20, xp: 0, moves: [] });
+        const parked = (...pitParty: ReturnType<typeof copy>[]) => ({ inventory: [{ itemKey: 'lively_scarf', count: 1 }], pitParty });
+        // Natu is in the paused team and in storage at home.
+        const town = save([member('a', 'Pikachu', 0), member('b', 'Natu', -1)]);
+        const both = parked(copy('c', 'Frosmoth'), copy('b', 'Natu'));
+        expect(await startingFloorBoosts({ save: town, leadersOnly: false, parked: both })).toEqual({ hiddenStairs: true });
+        // In a party only the run's own leader stands on the floor.
+        expect(await startingFloorBoosts({ save: town, leadersOnly: true, parked: both })).toEqual({});
+        // Natu leads at home and is not in the paused team.
+        expect(await startingFloorBoosts({ save: save([member('b', 'Natu', 0)]), leadersOnly: false, parked: parked(copy('c', 'Frosmoth')) })).toEqual({});
+    });
 });
