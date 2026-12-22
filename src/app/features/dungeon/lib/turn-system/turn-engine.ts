@@ -7316,9 +7316,9 @@ export class TurnEngine implements TurnEngineContext {
      * move the player switched off for an AI ally (`isMoveSwitchedOff`)
      * folds in here too, for the same reason.
      *
-     * Deliberately NOT `stats.sealedMoves`: that array is the Seal Trap's,
-     * the move menu's one "sealed" marker means the trap, and the array has
-     * no per-move clock — a Disable expiring would have to guess whether the
+     * Deliberately NOT `stats.sealedMoves`: that array is Seal's (the Seal
+     * Trap and the bag's sealing items), the move menu's one "sealed" marker
+     * means that, and the array has no per-move clock — a Disable expiring would have to guess whether the
      * trap had also sealed the same move, and would eventually free one it
      * never shut. Two states, two clocks, one gate.
      */
@@ -7375,7 +7375,7 @@ export class TurnEngine implements TurnEngineContext {
         return null;
     }
 
-    /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
+    /** Shut by a Seal Trap (doc 30 §1.2) or a sealing bag item (doc 88 §8 EX-6b): binds the AI and the leader alike. */
     private isMoveSealed(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         return entity?.stats.sealedMoves?.includes(moveName) === true;
@@ -9572,6 +9572,9 @@ export class TurnEngine implements TurnEngineContext {
             if (self.belly < belly) this.store.depleteBelly(belly - self.belly);
         }
         if (self.grudge) adapter.stats.grudge = true;
+        // Only a move we have: what the host's copy sealed (doc 88 §8 EX-6b).
+        const sealed = (self.sealed ?? []).filter(move => adapter.moves.includes(move));
+        if (sealed.length > 0) adapter.stats.sealedMoves = [...new Set([...(adapter.stats.sealedMoves ?? []), ...sealed])];
         if (self.warp) this.warpEntity(adapter);
         // Relic Song, host-recorded (`resolvePartyStrike`): the forme the
         // host's resolution left us in. Re-formed here as our own cast would

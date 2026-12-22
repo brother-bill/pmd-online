@@ -44,9 +44,18 @@
  * `exclusiveWeatherSpeeds`: the status engine holds the rise
  * (`StatusEngine.syncHeldSpeed`), as it does Protosynthesis's.
  *
+ * EX-6b (doc 88 §8) added `counterStatus`, read by `exclusiveCounterStatuses`
+ * and answered in `exclusive-counter-status.ts`, and with it Seal, so an
+ * immunity to it (Shadow Veil) now holds: `exclusiveBlocksSeal`.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
-import type { ExclusiveEffect, ExclusiveEffectKind, ExclusiveImmunity } from '../../../../shared/config/exclusive-items/exclusive-effects';
+import type {
+    ExclusiveCounterStatus,
+    ExclusiveEffect,
+    ExclusiveEffectKind,
+    ExclusiveImmunity,
+} from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { PMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
@@ -58,8 +67,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * the ability mechanics (EX-1c's five, EX-1d's two weather kinds, EX-6a's
  * two, EX-3a's two guards), `ppSaver` (EX-1d), which `iqPpSaver` reads
  * through `exclusivePpSaver`, EX-6a's four that have readers of their own
- * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`)
- * and EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`).
+ * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`),
+ * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`) and EX-6b's
+ * `counterStatus` (`exclusiveCounterStatuses`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -79,6 +89,7 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'weatherSpeed',
     'weatherStatusGuard',
     'typeGuard',
+    'counterStatus',
 ]);
 
 /**
@@ -128,9 +139,8 @@ const IMMUNITY_STATUSES: Readonly<Record<ExclusiveImmunity, readonly StatusType[
     freeze: ['freeze'],
     infatuation: ['infatuation'],
     disable: ['disable'],
-    // Seal (Spiritomb's Shadow Veil): this game has no Seal status yet, so
-    // the immunity is built and never fires. EX-6 maps it when
-    // `counterStatus` adds Seal (doc 88 §4).
+    // Seal (Spiritomb's Shadow Veil) is no `StatusType` but a move shut for
+    // the floor (`seal-move.ts`), so `exclusiveBlocksSeal` answers for it.
     sealed: [],
 };
 
@@ -359,4 +369,52 @@ export function exclusiveWeatherSpeeds(
             ? [{ ability: name, levels: WEATHER_SPEED_LEVELS }]
             : [],
     );
+}
+
+/** A status the bag may lay on an attacker (`counterStatus`), named by its item. */
+export interface ExclusiveHeldCounterStatus {
+    readonly name: string;
+    readonly statuses: readonly ExclusiveCounterStatus[];
+    readonly gender?: 'opposite' | 'male';
+}
+
+/**
+ * The bag's `counterStatus` items on this body (EX-6b), in the grant's item
+ * order. `answerWithCounterStatus` (`exclusive-counter-status.ts`) rolls them.
+ */
+export function exclusiveCounterStatuses(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): readonly ExclusiveHeldCounterStatus[] {
+    return exclusiveEffectsOf(stats).flatMap(({ name, effect }) =>
+        effect.kind === 'counterStatus'
+            ? [{ name, statuses: effect.statuses, ...(effect.gender ? { gender: effect.gender } : {}) }]
+            : [],
+    );
+}
+
+/**
+ * The immunities that also stop a move being sealed. `disable` is here
+ * because Explorers of Sky has ONE effect for the two words its item texts
+ * use: Shadow Veil ("sealed") and Predict Torc, Repel Scarf and Reli-Torc
+ * ("Disable") all carry `EXCLUSIVE_EFF_NO_MOVE_DISABLING`, which
+ * `TrySealMove` asks (pret/pmd-sky, `EXCLUSIVE_ITEM_EFFECT_DATA`).
+ */
+const SEAL_IMMUNITIES: readonly ExclusiveImmunity[] = ['all', 'sealed', 'disable'];
+
+/**
+ * Whether the bag keeps this body's moves from being sealed (EX-6b): one of
+ * `SEAL_IMMUNITIES`, or "no negative status" in a weather that holds now
+ * (Weather Cape, the type Gems), as `TrySealMove` refuses too. `weather` is
+ * `abilityBlocksStatus`'s: undefined is a caller with none to read, which
+ * gets no weather row. Reads no RNG.
+ */
+export function exclusiveBlocksSeal(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+    weather: string | null | undefined,
+): boolean {
+    return exclusiveEffectsOf(stats).some(({ effect }) => {
+        if (effect.kind === 'statusImmunity') return effect.statuses.some(status => SEAL_IMMUNITIES.includes(status));
+        if (effect.kind !== 'weatherStatusImmunity' && effect.kind !== 'weatherStatusGuard') return false;
+        return weather !== undefined && weatherHolds(weather, effect.weather);
+    });
 }

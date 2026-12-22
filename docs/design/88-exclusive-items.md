@@ -44,9 +44,9 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 186 since EX-3a wired
-    the type families' last three kinds, after EX-1b to EX-1d wired EX-1's
-    ten and EX-6a six `adapt` kinds) that fails when an item loses its
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 128 since EX-6b wired
+    `counterStatus`, after EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
+    `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
@@ -298,8 +298,8 @@ Four of these need more than a hook:
 
 - **`typeShiftResist`** (AI Brooch): the damage path types both sides from
   the species. That is why the ability table declines Color Change.
-- **`counterStatus`**: Seal, Constriction and a male-only infatuation are
-  statuses or gates the engine does not have.
+- **`counterStatus`**: Seal, Constriction and a male-only infatuation were
+  statuses or gates the engine did not have. EX-6b mapped all three (§8).
 - **`xpScale`**: Evolve Charm gives no number in the source (§11.2).
 - **`typeMatchupUp`**: the source says "more damage". EX-1 confirms EoS's
   multiplier before it ships.
@@ -372,11 +372,11 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (186), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, and EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`), `EXCLUSIVE_ITEMS_VERIFIED` (thirty-four: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) or a weather's speed (EX-3a, `exclusiveWeatherSpeeds`), and `weatherHolds`, the weather rows' test with Clear in it |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (128), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, and EX-6b's `counterStatus`), `EXCLUSIVE_ITEMS_VERIFIED` (forty-three: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) or a weather's speed (EX-3a, `exclusiveWeatherSpeeds`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 724 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 782 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -954,6 +954,82 @@ Starting values, the owner's to tune:
 | Kecleon's price for one | 200 Poké | the registry row's `sellPrice` (a tier-1 deposit box's) |
 | Its reference buy price (nothing sells one) | 700 Poké | the registry row's `buyPrice` |
 
+### As built (EX-6b, 2026-12-22, parent #7096)
+
+EX-6b wires `counterStatus` with its registry rows: 58 items that sometimes
+give a status to a Pokémon that attacks the holder.
+`EXCLUSIVE_ITEMS_NOT_BUILT` is 128, and the registry has 782 exclusive rows.
+
+**No number here is ours.** The source table says only "sometimes", so the
+rules were read off the decompilation (pret/pmd-sky at `0952645`, the commit
+`docs/faq/README.md` already pins), as this plan's rule for numbers asks:
+
+| Rule | EoS | Where |
+|---|---|---|
+| The chance | 30%, one constant for every item of the kind | `ov10_022C45B4`, `asm/overlay_10_rodata_022C4584.s` |
+| Reach | The attacker is within one tile of the holder, at any hit | the reaction block of `src/overlay_29_02308FBC.c` |
+| Physical hits only | Paralysis, burn, sleep, infatuation, and the poison, paralysis or sleep items | `ov29_0230D738`, `src/overlay_29_0230BBAC.c` |
+| Any hit | Cringe, confusion, freeze, Blinker, Shadow Hold, Constriction, Seal, Nightmare, Perish Song | `ov29_0230D70C`, same file |
+| Poison, paralysis or sleep | A second draw, a third each | the same block |
+| Infatuation | The two genders differ, tested before the roll | `ov29_0230D76C` |
+
+The chance is `BALANCE.exclusiveItems.counterStatusChance`. The turns of a
+Shadow Hold (2 to 4) and a Constriction (3 to 5) are the EoS ranges
+`move-rules/trapping.ts` already holds. Every other status lasts what its row
+in `STATUS_META` says.
+
+- **Where it runs.** `resolveDefenderOnHit` asks the holder's abilities, then
+  the bag (`answerWithCounterStatus`, `exclusive-counter-status.ts`), off the
+  same grant record as every other kind, so a teammate's mirror answers too.
+- **The three statuses that were missing.**
+  - **Shadow Hold** is `immobilized` with no author, as Mean Look lays it.
+  - **Constriction** is `immobilized` with the holder as its binder, as Bind
+    lays it: it squeezes, and lets go when the two part.
+  - **Seal** is the Seal Trap's (`EntityStats.sealedMoves`): one more of the
+    attacker's moves is shut until the floor ends. EoS runs one routine for
+    the trap and the items (`TrySealMove`), so both call `sealOneMove`
+    (`seal-move.ts`). It is no `StatusType`: nothing cures it, and it has no
+    turns or badge.
+- **Shadow Veil's immunity is on.** `exclusiveBlocksSeal` refuses a seal, from
+  an item or a Seal Trap, for Shadow Veil, the two rings that stop every
+  status, and a weather guard in its weather. It also answers for Predict
+  Torc, Repel Scarf and Reli-Torc, whose text says Disable: EoS gives the four
+  items one effect (`EXCLUSIVE_EFF_NO_MOVE_DISABLING`, in
+  `EXCLUSIVE_ITEM_EFFECT_DATA`), and `TrySealMove` is what asks it.
+- **Behavior (decided).**
+  - An item and an ability each roll, as in EoS: Clefable's Cute Charm and
+    Comet Ring are two chances. No Pokémon has two of these 58 items.
+  - A male-only item (Heart Tiara) asks for a male attacker as well as the
+    other gender. EoS tests the second alone, which is the same thing for
+    Jynx and Smoochum, who are always female.
+  - Whoever strikes the holder is answered, a confused teammate included, as
+    EoS's code and this game's abilities do.
+  - The attacker's own immunities hold, and so do this game's boss rules:
+    bosses refuse holds and Perish Song. **A boss's moves are never sealed**
+    (this game's departure): a seal has no clock, and every timed state is
+    capped on a boss, so one item could otherwise shut a boss's whole moveset
+    for the fight.
+  - Hit-and-Runner slips past these items as it does past the abilities.
+  - The log lines are the abilities' own, named by the item, with the Seal
+    Trap's line for a seal. No i18n key was added.
+  - In a party the floor host rolls. A seal it lays on a teammate (friendly
+    fire) goes back to that player in the strike's `self.sealed`
+    (`PeerSelfEffect`). An older client ignores it and keeps the move.
+  - A body without one of these items draws nothing new, and neither does a
+    hit that cannot set one off. Both golden replays are unchanged.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-counter-status.verified.spec.ts`): a real turn engine's bag hook
+  gives the item, then a foe's real strike meets it, each against the same
+  body without it. Aqua Collar (cringe, from a physical and a special hit),
+  Volt Collar (paralysis, physical only), Virid Collar (each of the three),
+  Marsh Torc, Nether Veil, Victory Belt (one move more each time, never a
+  boss's), Shadow Veil (no seal and no draw), and Heart Tiara and Glameow Bow
+  (each pairing of genders, and a genderless attacker). The same spec lays
+  all 58 items' statuses once.
+
+**For the owner.** No starting value was picked, so there is none to confirm.
+The one departure from EoS is the boss rule above.
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1052,13 +1128,15 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a is built.
+The plan is in §8 ("EX-6: the plan"); EX-6a and EX-6b are built.
 
-- #7091 **EX-6b**, `counterStatus` (58 items): EoS's chance, the Shadow
-  Hold, Constriction and Seal statuses, and the gender gates. Seal also
-  turns on Spiritomb's Shadow Veil, built in EX-1c and inert until then.
+- #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
+  Veil's immunity (§8, "As built (EX-6b)").
 - #7091 **EX-6c**, the on-hit chances and reactions (35 items), with EoS's
-  chances and the `typeMatchupUp` multiplier.
+  chances and the `typeMatchupUp` multiplier. Read with EX-6b's, in the same
+  EoS table: `invisibleWhenHit`, `speedUpWhenHit` and `attackerSlow` roll its
+  30% (`ov10_022C45B4`), and `lowHpWarp` rolls 50% (`ov10_022C45B0`) at low
+  HP, each from an attacker within one tile, at any hit.
 - #7091 **EX-6d**, `regenScale` and the floor kinds (20 items), with EoS's
   rates and what Heal Dew's "while walking" means in a turn.
 - #7091 **EX-6e** to **EX-6g**, the `new` kinds (68 items), in the plan's

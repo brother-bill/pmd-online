@@ -550,6 +550,12 @@ export interface PeerSelfEffect {
     belly?: number;
     /** The attacker now bears a Grudge for the floor (the move Grudge). */
     grudge?: boolean;
+    /**
+     * The attacker's moves the strike got sealed for the floor (doc 88 §8
+     * EX-6b: friendly fire on a teammate whose bag item seals). An older
+     * owner ignores it and keeps the move.
+     */
+    sealed?: string[];
     /** The attacker warps (Teleport): its owner picks the tile on its own board. */
     warp?: boolean;
     /**

@@ -13,6 +13,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { sealOneMove } from './seal-move';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
 import { permanentTravelSpeed } from './iq-skills';
@@ -279,21 +280,11 @@ export class TrapEffectHandler {
 
     /**
      * Seal Trap: one move is sealed shut. Enforced by the engine's
-     * `canEntityUseMove`, so it binds the AI and the leader alike.
+     * `canEntityUseMove`, so it binds the AI and the leader alike. A bag
+     * item that stops a seal (Shadow Veil) stops this one (`seal-move.ts`).
      */
     seal(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const sealed = entity.stats.sealedMoves ?? [];
-        const candidates = entity.moves.filter(move => !sealed.includes(move));
-        if (candidates.length === 0) {
-            context.addMessage('dungeon.log.trap.nothing-to-seal', { name: who(entity) });
-            return {};
-        }
-        const move = pick(candidates);
-        entity.stats.sealedMoves = [...sealed, move];
-        context.addMessage('dungeon.log.trap.sealed', {
-            name: who(entity),
-            move,
-        });
+        sealOneMove(entity, context.getWeather?.(), (key, params) => context.addMessage(key, params));
         return {};
     }
 

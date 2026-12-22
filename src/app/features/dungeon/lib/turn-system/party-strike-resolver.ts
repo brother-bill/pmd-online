@@ -156,6 +156,7 @@ function resolveOnStream(
     const failedBefore = mirror.stats.lastMoveFailed === true;
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
+    const sealedBefore = mirror.stats.sealedMoves ?? [];
     const formeBefore = mirror.formeSpecies;
     const abilityBefore = mirror.stats.abilityOverride;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
@@ -342,6 +343,10 @@ function resolveOnStream(
         self.grudge = true;
         mirror.stats.grudge = undefined;
     }
+    // A teammate's bag item sealed the attacker's move (doc 88 §8 EX-6b). The
+    // mirror keeps it, so a second seal here picks another move.
+    const sealed = (mirror.stats.sealedMoves ?? []).filter(move => !sealedBefore.includes(move));
+    if (sealed.length > 0) self.sealed = sealed;
     if (warp) self.warp = true;
     // The forme the strike left the attacker in, when it changed (see
     // `changeForme` above): the base species' own name for a way back.

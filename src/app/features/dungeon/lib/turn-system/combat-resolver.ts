@@ -59,7 +59,7 @@ import {
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { heldBonuses } from './held-item-gate';
-import type { AbilityField, CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
 import type { StatusType } from '../../../../shared/types/status';
@@ -87,6 +87,7 @@ import {
     statusUnaffectedMessage,
     wideOpenScalarFor,
 } from './status-engine';
+import { sealOneMove } from './seal-move';
 import { DEFEAT_SOURCE } from './defeat-report';
 import {
     resolveDefenderOnHit,
@@ -3784,8 +3785,16 @@ export class CombatResolver {
             // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
             const onHitHooks = {
                 rng: gameplayRng,
-                applyStatus: (e: DungeonEntity, s: StatusType, from?: DungeonEntity, data?: { moveName?: string }) =>
-                    context.applyStatusToEntity?.(e, s, from, data) ?? false,
+                applyStatus: (
+                    e: DungeonEntity,
+                    s: StatusType,
+                    from?: DungeonEntity,
+                    data?: { moveName?: string },
+                    options?: ApplyStatusOptions,
+                ) => context.applyStatusToEntity?.(e, s, from, data, options) ?? false,
+                // The bag's sealing items (doc 88 §8 EX-6b).
+                sealMove: (e: DungeonEntity) =>
+                    sealOneMove(e, context.getWeather?.(), (key, params) => context.addMessage(key, params)) !== null,
                 // Toxic Debris (#6486, part 11): the turn engine lays it, on a
                 // solo floor and a tile that can take it.
                 layTrap: (at: { x: number; y: number }, trap: string) => context.layAbilityTrap?.(at, trap) ?? false,

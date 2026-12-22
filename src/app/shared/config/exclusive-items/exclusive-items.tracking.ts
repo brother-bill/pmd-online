@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 186;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 128;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -46,7 +46,8 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 186;
  * `damageDealtScale`. EX-3a (doc 88 §8 EX-3) wired the last three effects of
  * the type families, with their rows, at 186 unbuilt: 57 items, 26
  * `weatherSpeed`, 13 `weatherStatusGuard` and 18 `typeGuard`, so all 72 type
- * items are built.
+ * items are built. EX-6b (doc 88 §8 EX-6) wired `counterStatus`, with its
+ * rows, at 128 unbuilt: 58 items that sometimes give an attacker a status.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -68,6 +69,7 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'weatherSpeed',
     'weatherStatusGuard',
     'typeGuard',
+    'counterStatus',
 ]);
 
 /**
@@ -126,4 +128,17 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Soothe Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
     'Pixie Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
     'Defend Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    // EX-6b: a status any hit sets off and one only a physical hit does, the
+    // three-way item, the three mapped statuses (Seal, Shadow Hold,
+    // Constriction), both gender gates, and the immunity Seal turned on
+    // (Shadow Veil, EX-1c's), each met by a real strike.
+    'Aqua Collar': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Volt Collar': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Virid Collar': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Victory Belt': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Marsh Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Nether Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Heart Tiara': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Glameow Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
+    'Shadow Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-counter-status.verified.spec.ts',
 };

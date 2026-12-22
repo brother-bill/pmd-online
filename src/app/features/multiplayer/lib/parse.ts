@@ -778,13 +778,14 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const cured = optional(value['cured'], statuses);
     const belly = optional(value['belly'], sheetStat);
     const grudge = optional(value['grudge'], flag);
+    const sealed = optional(value['sealed'], v => list(v, MAX_MOVES, entry => id(entry)));
     const warp = optional(value['warp'], flag);
     const forme = optional(value['forme'], v => id(v));
     const ability = optional(value['ability'], v => id(v));
     const statsRose = optional(value['statsRose'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
-    if (bad(ability) || bad(statsRose)) return null;
+    if (bad(ability) || bad(statsRose) || bad(sealed)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -795,6 +796,7 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     if (cured !== undefined) out.cured = cured;
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;
+    if (sealed !== undefined) out.sealed = sealed;
     if (warp === true) out.warp = true;
     if (statsRose === true) out.statsRose = true;
     // Only a forme the battle-formes table names, in its spelling; another

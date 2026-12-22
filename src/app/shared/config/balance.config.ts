@@ -5257,7 +5257,7 @@ export const BALANCE = {
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
     },
-    /** Explorers of Sky's exclusive items (doc 88), where the source gives no number. */
+    /** Explorers of Sky's exclusive items (doc 88): each knob says whether its number is the source's. */
     exclusiveItems: {
         /**
          * The share of eligible daily notices that also pay a type Dust
@@ -5275,6 +5275,14 @@ export const BALANCE = {
          * starting value to tune.
          */
         treasureBoxTeamShare: 0.5,
+        /**
+         * What "sometimes" is for the 58 `counterStatus` items (§8 EX-6b):
+         * the chance a hit sets one off. Explorers of Sky's own figure, one
+         * constant every such item reads: `ov10_022C45B4`, 30 (pret/pmd-sky
+         * at 0952645, `asm/overlay_10_rodata_022C4584.s`), rolled as
+         * `DungeonRandInt(100) < 30` in `src/overlay_29_0230BBAC.c`.
+         */
+        counterStatusChance: 0.3,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

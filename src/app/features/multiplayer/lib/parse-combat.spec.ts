@@ -365,6 +365,14 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect(event({ ...STRIKE_RESOLVED, self: { ability: 3 } })).toBeNull();
     });
 
+    it("carries the moves a strike got sealed, and refuses a list that is not one (doc 88 §8 EX-6b)", () => {
+        const sealed = event({ ...STRIKE_RESOLVED, self: { sealed: ['Tackle'] } })?.body;
+        expect(sealed?.kind === 'strikeResolved' ? sealed.self : undefined).toEqual({ sealed: ['Tackle'] });
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: 'Tackle' } })).toBeNull();
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: ['Tackle', 3] } })).toBeNull();
+        expect(event({ ...STRIKE_RESOLVED, self: { sealed: Array(20).fill('Tackle') } })).toBeNull();
+    });
+
     it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {
         const fresh = event({
             kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',

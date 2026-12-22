@@ -5,7 +5,7 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 /**
  * The exclusive items the Dev tools hub grants (doc 88 §8 EX-1g, parent
  * #7091), for testing them before EX-2 to EX-5 give players a way to get
- * one. A small fixed set, not the 724 rows: one item per effect kind with
+ * one. A small fixed set, not the 782 rows: one item per effect kind with
  * rows (EX-1's ten and those EX-6 and EX-3 wire, `EXCLUSIVE_ROW_KINDS`), then one
  * whole type family and one species line, so a tester can see a family's
  * tiers and a line's items side by side.

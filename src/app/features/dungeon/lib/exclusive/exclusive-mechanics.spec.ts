@@ -8,7 +8,9 @@ import {
     SELF_LAID_STATUSES,
     exclusiveEffectMechanic,
     exclusiveMechanicsOf,
+    exclusiveBlocksSeal,
     exclusiveCounter,
+    exclusiveCounterStatuses,
     exclusiveDamageScalar,
     exclusivePiercesScreens,
     exclusivePpSaver,
@@ -32,7 +34,7 @@ describe('exclusive item mechanics', () => {
     );
 
     /** The recorded kinds no ability mechanic runs: each has a reader of its own. */
-    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter', 'weatherSpeed']);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter', 'weatherSpeed', 'counterStatus']);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -53,7 +55,7 @@ describe('exclusive item mechanics', () => {
     it('records EX-6a\'s four reader kinds, which are no ability mechanic: 32 items', () => {
         const read = rows.filter(([, item]) => {
             const { kind } = item.exclusive!.effect;
-            return READ_ELSEWHERE.has(kind) && kind !== 'ppSaver' && kind !== 'weatherSpeed';
+            return READ_ELSEWHERE.has(kind) && kind !== 'ppSaver' && kind !== 'weatherSpeed' && kind !== 'counterStatus';
         });
         expect(read).toHaveLength(32);
         for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
@@ -103,6 +105,38 @@ describe('exclusive item mechanics', () => {
         expect(exclusiveWeatherSpeeds(stats, 'sunny').map(rise => rise.ability)).toEqual(['Grass Gem']);
         expect(exclusiveWeatherSpeeds(stats, undefined)).toEqual([]);
         expect(exclusiveWeatherSpeeds(undefined, null)).toEqual([]);
+    });
+
+    it('records the 58 counterStatus rows, which are no ability mechanic, and never two on one Pokémon', () => {
+        const counter = rows.filter(([, item]) => item.exclusive!.effect.kind === 'counterStatus');
+        expect(counter).toHaveLength(58);
+        const helped: string[] = [];
+        for (const [id, item] of counter) {
+            const { effect, appliesTo } = item.exclusive!;
+            if (effect.kind !== 'counterStatus' || !('species' in appliesTo)) throw new Error(id);
+            helped.push(...appliesTo.species);
+            expect(exclusiveEffectMechanic(effect), id).toBeNull();
+            expect(exclusiveCounterStatuses({ exclusiveGrant: { mechanics: [id] } }), id).toEqual([
+                { name: item.name, statuses: effect.statuses, ...(effect.gender ? { gender: effect.gender } : {}) },
+            ]);
+        }
+        expect(new Set(helped).size).toBe(helped.length);
+        expect(exclusiveCounterStatuses(undefined)).toEqual([]);
+    });
+
+    it('stops a seal for Shadow Veil, the Disable items, the rings, and a weather guard in its weather only', () => {
+        const blocks = (id: string, weather: string | null | undefined) =>
+            exclusiveBlocksSeal({ exclusiveGrant: { mechanics: [id] } }, weather);
+        for (const id of ['shadow_veil', 'predict_torc', 'repel_scarf', 'reli_torc', 'life_ring', 'ancient_ring']) {
+            expect(id in ITEM_REGISTRY, id).toBe(true);
+            expect(blocks(id, undefined), id).toBe(true);
+        }
+        expect(blocks('wool_bow', null)).toBe(false);
+        expect(blocks('weather_cape', null)).toBe(true);
+        expect(blocks('weather_cape', 'rain')).toBe(false);
+        expect(blocks('weather_cape', undefined)).toBe(false);
+        expect(blocks('aqua_gem', 'rain')).toBe(true);
+        expect(exclusiveBlocksSeal(undefined, null)).toBe(false);
     });
 
     it('reads the screens, the damage scales and the counter off a body\'s grant record', () => {
@@ -196,7 +230,7 @@ describe('exclusive item mechanics', () => {
         expect(statuses({ kind: 'statusImmunity', statuses: ['paralysis'] })).toEqual(['paralysis']);
         expect(statuses({ kind: 'statusImmunity', statuses: ['disable'] })).toEqual(['disable']);
         expect(statuses({ kind: 'statusImmunity', statuses: ['infatuation'] })).toEqual(['infatuation']);
-        // Shadow Veil: built, and it never fires until EX-6b adds Seal.
+        // Shadow Veil: Seal is no status, so `exclusiveBlocksSeal` answers for it.
         expect(statuses({ kind: 'statusImmunity', statuses: ['sealed'] })).toEqual([]);
         expect(statuses({ kind: 'statusImmunity', statuses: ['all'] })).toEqual(EXCLUSIVE_ALL_STATUSES);
     });

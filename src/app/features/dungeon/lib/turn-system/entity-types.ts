@@ -398,7 +398,8 @@ export interface EntityStats {
      * (EX-1d), and EX-6a's kinds (weather chip and Clear status immunity,
      * screens pierced, damage dealt or taken scaled, a physical counter),
      * and EX-3a's (a type's moves stopped, status immunity or a held speed
-     * level in a weather).
+     * level in a weather), and EX-6b's statuses laid on an attacker
+     * (`exclusiveCounterStatuses`).
      * Nothing in the stats moves for those; `mechanicsOf` in
      * `ability-engine.ts` reads them off here, after the body's abilities,
      * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers
@@ -420,8 +421,9 @@ export interface EntityStats {
     /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
     waryRetreat?: boolean;
     /**
-     * Moves a Seal Trap has shut (doc 30 §1.2) — a set by contract, an array
-     * by type: stats cross the MP wire and survive a quicksave, and a `Set`
+     * Moves shut by a Seal Trap (doc 30 §1.2) or by a bag item of a body it
+     * hit (doc 88 §8 EX-6b), both through `seal-move.ts`. A set by contract,
+     * an array by type: stats cross the MP wire and survive a quicksave, and a `Set`
      * serialises to `{}`. Cleared with the rest of the floor state on the
      * stairs. `canEntityUseMove` is the one gate that reads it.
      */

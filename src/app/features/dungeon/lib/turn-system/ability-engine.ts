@@ -1,4 +1,4 @@
-import type { AbilityField, DungeonEntity } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -29,6 +29,7 @@ import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+import { answerWithCounterStatus, type CounterStatusHooks } from '../exclusive/exclusive-counter-status';
 import { exclusiveMechanicsOf, weatherHolds } from '../exclusive/exclusive-mechanics';
 
 export { heldAbilities } from './held-abilities';
@@ -1472,20 +1473,22 @@ export function abilityStatChangesOnTurnedMove(
 }
 
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */
-export interface AbilityHitHooks {
+export interface AbilityHitHooks extends CounterStatusHooks {
     /** Seeded, host-authoritative gameplay RNG (same stream as crit/secondaries). */
     rng(): number;
     /**
      * Apply a status to an entity through the immunity-aware StatusEngine
      * path. `source` is who inflicted it — threaded because Cute Charm's
      * infatuation is refused unless it knows whose charm it was (and that
-     * the two genders differ).
+     * the two genders differ). `options` carries a length of its own for it
+     * (the bag's Shadow Hold and Constriction, doc 88 §8 EX-6b).
      */
     applyStatus(
         entity: DungeonEntity,
         status: StatusType,
         source?: DungeonEntity,
         data?: { moveName?: string },
+        options?: ApplyStatusOptions,
     ): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
@@ -1657,6 +1660,10 @@ export function resolveDefenderOnHit(
             mechanic.kind !== 'hitCharges';
         if (answers && (!counters || attacker.stats.hp <= 0)) continue;
         reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
+    }
+    // The bag's own answers, after the abilities (doc 88 §8 EX-6b).
+    if (counters && attacker.stats.hp > 0) {
+        answerWithCounterStatus(attacker, defender, !!facts?.regular || !move || move.category === 'Physical', hooks);
     }
 }
 
