@@ -22212,6 +22212,7 @@
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
         "none": "No art yet: portrait and sprites missing",
+        "shinyUndrawn": "Its shiny sprite has not been drawn yet, so it walks in its usual colors.",
         "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}"
     },
     "save_closed": {

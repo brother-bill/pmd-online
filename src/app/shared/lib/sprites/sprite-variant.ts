@@ -443,3 +443,17 @@ export function drawsMegaArt(
     const drawn = id === undefined ? undefined : manifest.variants[id];
     return drawn !== undefined && variantTraits(drawn.metadata).mega;
 }
+
+/**
+ * Whether a shiny drawn as `want` (its form, its look) gets a shiny sprite
+ * from `manifest`: the variant `drawnVariantId` picks for it is a shiny by
+ * its NAME (`variantTraits`), never by the CDN's flags. False when
+ * SpriteCollab has only the plain sprite, so the shiny walks in its usual
+ * colors under a shiny portrait (Koraidon, player report 2026-12-22;
+ * `sprite-sets.spec.ts` lists them all). The art note says so in words.
+ */
+export function drawsShinyArt(manifest: SpriteVariantManifest, want: SpriteVariant = {}): boolean {
+    const id = drawnVariantId(manifest, { ...want, shiny: true });
+    const drawn = id === undefined ? undefined : manifest.variants[id];
+    return drawn !== undefined && variantTraits(drawn.metadata).shiny;
+}
