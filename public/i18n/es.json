@@ -20281,6 +20281,9 @@
                 "moved": "¡Tu Huevo se movió!",
                 "kept": "No sueltas {{item}}."
             },
+            "fish": {
+                "no-water": "No hay agua a tu lado para pescar."
+            },
             "lookalike": {
                 "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
                 "see-ya": "{{name}}: «¡Hasta luego!»",
@@ -20427,6 +20430,7 @@
                     "sell": "Vender {{item}}",
                     "wait": "Esperar",
                     "mega": "Megaevolucionar",
+                    "fish": "Pescar",
                     "other": "Acción"
                 },
                 "title": "En cola: {{action}}",

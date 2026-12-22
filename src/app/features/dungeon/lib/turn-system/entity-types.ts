@@ -129,6 +129,12 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
+    /**
+     * Cast into the water beside the leader (doc 27 §2.3). One turn; refused
+     * for free with no water beside it (`fishable-water.ts`), or when the
+     * scene's `onFish` turns the cast away.
+     */
+    | 'fish'
     | 'useMove'
     /**
      * Break the wall at `targetPosition` without stepping onto it: an

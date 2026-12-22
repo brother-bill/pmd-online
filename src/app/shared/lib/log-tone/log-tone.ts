@@ -68,6 +68,8 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     lookalike: 'info',
     // The Egg's walk lines (doc 91, #6571): it moved, or it stays in the bag.
     egg: 'info',
+    // Fishing in a floor's water (doc 27 §2.3).
+    fish: 'info',
     // Type names a line fills in (AI Brooch, doc 88 EX-6g), never a line alone.
     type: 'info',
 };

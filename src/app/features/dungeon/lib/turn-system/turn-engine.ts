@@ -12,6 +12,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
+import { waterBeside } from './fishable-water';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
@@ -791,6 +792,13 @@ export class TurnEngine implements TurnEngineContext {
     onHostStrike?: (strike: HostStrikeRequest) => HostStrikeTicket | null;
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
+    /**
+     * A cast into the water beside the leader (doc 27 §2.3). The scene rolls
+     * it on a stream of its own, never the floor's, saves what it caught and
+     * logs the outcome. 'spent' costs the turn; 'refused' costs nothing, and
+     * the hook has logged why. Unset = refused.
+     */
+    onFish?: () => Promise<'spent' | 'refused'>;
     /**
      * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
      * true to take the secret-room detour. Unset = the offer is declined,
@@ -2251,6 +2259,17 @@ export class TurnEngine implements TurnEngineContext {
                 // (enemies act after), like using an item.
                 await this.onMegaEvolve?.();
                 this.store.syncEntities(this.snapshotEntities());
+            } else if (playerAction.type === 'fish') {
+                // Refused with no water beside the leader, or by the scene
+                // (the floor's catches are spent): free, as a refused place
+                // is. The leader is prompted again and nothing mirrors.
+                if (!(await this.castLine())) {
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+                this.store.syncEntities(this.snapshotEntities());
+                // A cast consumes the turn, whatever it caught
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
@@ -2707,6 +2726,19 @@ export class TurnEngine implements TurnEngineContext {
     private roundSpannedFrame(openedOn: number | null): boolean {
         const now = this.playerAdapter.frameNumber?.() ?? null;
         return openedOn !== null && now !== null && now !== openedOn;
+    }
+
+    /**
+     * Fish: true when the cast spent the turn. The engine checks the water
+     * and says when there is none; the rest is the scene's (`onFish`). It
+     * draws nothing, so the floor's stream never sees a cast.
+     */
+    private async castLine(): Promise<boolean> {
+        if (!this.fishWaterBeside()) {
+            this.addMessage('dungeon.log.fish.no-water');
+            return false;
+        }
+        return (await this.onFish?.()) === 'spent';
     }
 
     /**
@@ -6729,6 +6761,15 @@ export class TurnEngine implements TurnEngineContext {
     /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
     isArmedMonsterHouseAt(pos: GridPosition): boolean {
         return this.dungeonState.monsterHouseArmed() && this.dungeonState.isMonsterHouseAt(pos.x, pos.y);
+    }
+
+    /** Water the leader could cast into, orthogonally beside it (doc 27 §2.3). */
+    fishWaterBeside(): boolean {
+        return waterBeside(
+            (x, y) => this.dataManager.getTileAt(x, y)?.type,
+            this.playerAdapter.position,
+            this.secondaryTerrain,
+        );
     }
 
     /** This tile is lava — drives the Lava Evader IQ ally-pathing skill. */

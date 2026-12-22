@@ -97,6 +97,7 @@ export {
 } from './weather-rules';
 export { canEnterTile, traversalFor, traversalOf, burnsOnTile, curesBurnOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
+export { waterBeside } from './fishable-water';
 export { TileInteractionHandler, TrapType } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
 export { ItemUseHandler } from './item-use-handler';

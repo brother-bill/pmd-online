@@ -43,6 +43,7 @@ const ACTIONS: Readonly<Record<EntityActionType, EntityAction>> = {
     sellItem: { type: 'sellItem', itemKey: 'oran_berry' },
     wait: { type: 'wait' },
     megaEvolve: { type: 'megaEvolve' },
+    fish: { type: 'fish' },
     useMove: { type: 'useMove', direction: 'right', moveName: 'Teleport' },
     breakWall: { type: 'breakWall', targetPosition: { x: 9, y: 9 } },
 };
@@ -63,6 +64,8 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
             sellItem: { kind: 'action', type: 'sellItem', name: 'oran_berry' },
             wait: { kind: 'action', type: 'wait' },
             megaEvolve: { kind: 'action', type: 'megaEvolve' },
+            // A seeded run never offers Fish: not kept.
+            fish: null,
             useMove: { kind: 'action', type: 'useMove', direction: 'right', name: 'Teleport' },
             breakWall: { kind: 'action', type: 'breakWall', at: { x: 9, y: 9 } },
         });
@@ -122,10 +125,11 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
     });
 
     it('speaks the log\'s vocabulary: every action type, direction and prompt has its token', () => {
-        // Place (Discord 2026-12-17) is the one action type with no op yet:
-        // its op is a `@singularity/pmd-contracts` change, and the recorder
-        // drops it until then. Nothing else may join it.
-        const unlogged: readonly EntityActionType[] = ['placeItem'];
+        // Place (Discord 2026-12-17) has no op yet: its op is a
+        // `@singularity/pmd-contracts` change, and the recorder drops it
+        // until then. Fish needs none, because a seeded run never offers it
+        // (doc 27 §2.3). Nothing else may join them.
+        const unlogged: readonly EntityActionType[] = ['placeItem', 'fish'];
         expect(Object.keys(ACTIONS).filter(type => !unlogged.includes(type as EntityActionType)).sort())
             .toEqual(Object.keys(SEEDED_LOG_ACTION_OPS).sort());
         expect([...DIR_ORDER].sort()).toEqual([...SEEDED_LOG_DIRECTIONS].sort());

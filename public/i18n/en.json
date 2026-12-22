@@ -20802,6 +20802,9 @@
                 "moved": "Your Egg moved!",
                 "kept": "You hold on to the {{item}}."
             },
+            "fish": {
+                "no-water": "There's no water beside you to fish in."
+            },
             "lookalike": {
                 "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
                 "see-ya": "{{name}}: “See-ya!”",
@@ -20948,6 +20951,7 @@
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
+                    "fish": "Fish",
                     "other": "Action"
                 },
                 "title": "Queued: {{action}}",
