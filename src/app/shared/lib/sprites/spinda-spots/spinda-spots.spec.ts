@@ -342,17 +342,13 @@ describe('paintSpotPortrait', () => {
             const r = SPINDA_PORTRAIT_RAMPS[coat];
             const px = portrait(coat);
             const put = (x: number, y: number, c: number) => px.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], (y * PORTRAIT_SIZE + x) * 4);
-            for (let y = 12; y <= 15; y++) {
-                put(9, y, r.rim![0]);
-                put(15, y, r.fur[2]);
-            }
+            // Down the spot's right side, clear of the head's outline: the blend, then the darker fur.
+            for (let y = 12; y <= 15; y++) put(15, y, y < 14 ? r.rim![0] : r.fur[2]);
             // The same rim color softening an eye, against the spot's lower edge.
             put(11, 17, r.outline);
             put(11, 16, r.rim![0]);
             paintSpotPortrait(px, PORTRAIT_SIZE, 'Normal', SEED, coat);
-            for (let y = 12; y <= 15; y++) {
-                for (const x of [9, 15]) expect([r.fur[0], r.fur[1], r.spot[0]], `${coat} ${x},${y}`).toContain(rgbAtPixel(px, PORTRAIT_SIZE, x, y));
-            }
+            for (let y = 12; y <= 15; y++) expect([r.fur[0], r.fur[1], r.spot[0]], `${coat} 15,${y}`).toContain(rgbAtPixel(px, PORTRAIT_SIZE, 15, y));
             expect(rgbAtPixel(px, PORTRAIT_SIZE, 11, 16)).toBe(r.rim![0]);
         }
     });
