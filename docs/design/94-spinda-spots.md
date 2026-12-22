@@ -645,7 +645,7 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
   one.
 ### 16.1 The stock spots' soft edge (owner, 2026-12-22)
 
-The owner saw "this weird circle artifact grey line around the patterns" on
+The owner saw "this weird circle artifact gray line around the patterns" on
 painted portraits. SpriteCollab softened each stock spot with a one-pixel
 edge, in the darker fur shades and in a blend that is neither fur nor spot
 (`SpotRamps.rim`). The eraser knew only the spot shades, so the edge stayed
