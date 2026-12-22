@@ -17,6 +17,7 @@ import type {
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
 const EMPTY_PAGE: RosterPage = { rows: [], total: 0, page: 0, pageCount: 1, nextCursor: null };
+const NO_COPIES: ReadonlyMap<string, number> = new Map();
 
 /**
  * One paged view of the roster (doc 28 §7): page, page size, sort and
@@ -52,6 +53,8 @@ export class RosterQueryStore {
     readonly rows = computed(() => this._result().rows);
     readonly total = computed(() => this._result().total);
     readonly pageCount = computed(() => this._result().pageCount);
+    /** Row id → copies in the whole roster; empty unless `duplicates` is on. */
+    readonly copies = computed(() => this._result().copies ?? NO_COPIES);
     /** 1-based, for "Page 3 / 20". */
     readonly pageLabelIndex = computed(() => this._result().page + 1);
     readonly hasPrev = computed(() => this._result().page > 0);
