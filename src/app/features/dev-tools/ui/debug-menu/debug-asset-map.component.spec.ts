@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AssetService } from '../../../../core/services/asset.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { EXCLUSIVE_ITEM_ART, EXCLUSIVE_ITEM_ART_PENDING } from '../../../../shared/config/exclusive-item-art.config';
@@ -101,8 +101,12 @@ describe('DebugAssetMapComponent, Exclusive tab (doc 88 §8 EX-7.2)', () => {
     });
 
     it('marks a pending key as pending, not broken, and counts each key once', () => {
+        // Every look is on the CDN since 2026-12-22, so one stands in as waiting.
+        const pendingArt = EXCLUSIVE_ITEM_ART.find(art => art.key === 'item/Torc_Gold.None.png')!;
+        const waiting = EXCLUSIVE_ITEM_ART_PENDING as Set<string>;
+        waiting.add(pendingArt.key);
+        onTestFinished(() => void waiting.delete(pendingArt.key));
         const { el } = mount();
-        const pendingArt = EXCLUSIVE_ITEM_ART.find(art => EXCLUSIVE_ITEM_ART_PENDING.has(art.key))!;
         const row = rowNamed(el, pendingArt.name);
         expect(row.classList).toContain('pending');
         expect(row.querySelectorAll('td')[6]!.textContent?.trim()).toBe('pending');

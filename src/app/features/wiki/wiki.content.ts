@@ -2344,7 +2344,7 @@ export const SHINY_TABLE: WikiTable = {
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
             'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
-            'Yes. One member of the winning team takes it home, once per week each.'],
+            'Yes. Everyone who cleared the raid takes one home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
             'Yes. Beat it and it goes to your storage.'],
         ['A Pokémon caught at Whiscash Pond', oneIn(BALANCE.fishShinyChance),
@@ -2512,7 +2512,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
-                'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
+                'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
             ] },
             { title: 'The town', bullets: [
@@ -2541,7 +2541,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The weekly raid', bullets: [
                 `A raid is a ${RAID_FLOORS}-floor dungeon dressed as another place, with a shiny legendary waiting at the bottom. It opens once you have cleared Tiny Woods.`,
                 'A raid week runs from Monday 2:00 AM to the next Monday 2:00 AM, New York time. Every player has the same legendary that week, so a party always faces the same boss. Then the next one in the rotation takes over.',
-                'Beat the boss and one member of the winning team who has not claimed this week’s raid takes the legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
+                'Beat the boss and everyone who cleared the raid takes their own legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
                 'Raid bosses are much tougher than story bosses and do not scale down to your team, so bring a strong team or friends.',
             ], table: RAID_ROTATION_TABLE },
             { title: 'Jirachi’s Week', paragraphs: [

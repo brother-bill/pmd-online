@@ -85,62 +85,17 @@ export const CDN_ROOTS: readonly string[] = [
  * 2026-12-19 and left it on 2026-12-22, uploaded; their files stay under
  * `docs/art/lookalikes/cdn/`.
  *
+ * The exclusive items' 46 icons (#7097) left it on 2026-12-22: exported from
+ * the owner's Explorers of Sky, uploaded, listed in
+ * `docs/art/exclusive-items/README.md`. That emptied it.
+ *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload; or it is art the owner is sourcing, named here so the
- * code that asks for it can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
- * "owner procuring, #7097"; the files are listed in
- * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
- * make a red check green. Remove a key once it answers 200 (the audit says
- * which) and `--write` records it.
+ * the file is made and staged, waiting on the upload; or it is art somebody
+ * is sourcing, named here so the code that asks for it can land first. Never
+ * add a key for convenience, to make a red check green. Remove a key once it
+ * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    'item/Belt_Purple.None.png': 'owner procuring, #7097',
-    'item/Belt_Red.None.png': 'owner procuring, #7097',
-    'item/Bottle_Blue.None.png': 'owner procuring, #7097',
-    'item/Brooch_Gold.None.png': 'owner procuring, #7097',
-    'item/Cape_White.None.png': 'owner procuring, #7097',
-    'item/Charm_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Charm_Gray.None.png': 'owner procuring, #7097',
-    'item/Charm_Yellow.None.png': 'owner procuring, #7097',
-    'item/Crystal_Pink.None.png': 'owner procuring, #7097',
-    'item/Fang_Gray.None.png': 'owner procuring, #7097',
-    'item/Hair_Brown.None.png': 'owner procuring, #7097',
-    'item/Hat_Blue.None.png': 'owner procuring, #7097',
-    'item/Hat_Gold.None.png': 'owner procuring, #7097',
-    'item/Hat_Gray.None.png': 'owner procuring, #7097',
-    'item/Hat_Yellow.None.png': 'owner procuring, #7097',
-    'item/Heart_2_Pink.None.png': 'owner procuring, #7097',
-    'item/Horn_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Horn_Tan.None.png': 'owner procuring, #7097',
-    'item/Key_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Leaf_Green.None.png': 'owner procuring, #7097',
-    'item/Medal_Gray.None.png': 'owner procuring, #7097',
-    'item/Orb_LightPurple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Gold.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Purple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Red.None.png': 'owner procuring, #7097',
-    'item/Rock_2_White.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Yellow.None.png': 'owner procuring, #7097',
-    'item/Scarf_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Seed_Pink.None.png': 'owner procuring, #7097',
-    'item/Silk_Clear.None.png': 'owner procuring, #7097',
-    'item/Silk_Magenta.None.png': 'owner procuring, #7097',
-    'item/Silk_Violet.None.png': 'owner procuring, #7097',
-    'item/Slab_Yellow.None.png': 'owner procuring, #7097',
-    'item/Song_Blue.None.png': 'owner procuring, #7097',
-    'item/Specs_Gray.None.png': 'owner procuring, #7097',
-    'item/Tail_2_White.None.png': 'owner procuring, #7097',
-    'item/Tail_Brown.None.png': 'owner procuring, #7097',
-    'item/Tooth_White.None.png': 'owner procuring, #7097',
-    'item/Torc_Blue.None.png': 'owner procuring, #7097',
-    'item/Torc_Gold.None.png': 'owner procuring, #7097',
-    'item/Torc_Gray.None.png': 'owner procuring, #7097',
-    'item/Torc_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Torc_Red.None.png': 'owner procuring, #7097',
-    'item/Torc_Silver.None.png': 'owner procuring, #7097',
-    'item/Wing_LightBlue.None.png': 'owner procuring, #7097',
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

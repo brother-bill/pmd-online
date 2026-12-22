@@ -353,12 +353,12 @@ export interface WorldMapMarker {
  * The party marker on the current node (§4.3): a 48x32 sheet, two 24x32
  * frames of a straight red arrow, the second one px nearer its tip, so it
  * nods at the region. The owner's pick of 2026-12-22 (#7476). The word at its
- * tail is `world_map.you`, text the map draws. Not on the CDN yet, so not
- * shipped: the map draws the same arrow in CSS instead.
+ * tail is `world_map.you`, text the map draws. On the CDN since 2026-12-22;
+ * without the file the map draws the same arrow in CSS instead.
  */
 export const WORLD_MAP_MARKER: WorldMapMarker = {
     file: `${WORLD_MAP_ART_BASE}/marker-party.png`,
-    shipped: false,
+    shipped: true,
     w: 24,
     h: 32,
     tip: { x: 12, y: 30 },

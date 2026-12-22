@@ -1059,17 +1059,16 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the motion is in, sea and clouds included, and so is the
-marker's word. Left is the marker's picture: approved, waiting for its upload.
+State on 2026-12-22: the motion is in, sea and clouds included, and so are the
+marker's picture and its word.
 
 - The `sea.png` strip and the drifting `sky.png` (§4.4). **Shipped**
   2026-12-22 (#7474, #7475): the owner approved both, and both are on the CDN.
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
-- `marker-party.png` on the current node. **Waits on the upload**: wired in
-  `WORLD_MAP_MARKER`, `shipped: false`, with the same arrow in CSS in its
-  place, and the word YOU beside it (§4.3). The owner approved it on
-  2026-12-22 (#7476).
+- `marker-party.png` on the current node. **Shipped** 2026-12-22
+  (#7476): approved, on the CDN, wired in `WORLD_MAP_MARKER`, with the word
+  YOU beside it (§4.3). Without the file, the same arrow in CSS.
 - The panel's dock-side slide (§7.2). **Built** 2026-12-22 (#7472) as the
   slide of the gate's list, since the panel itself is gone.
 - Reduced motion from the in-game setting, for all of it. **Built** 2026-12-22
