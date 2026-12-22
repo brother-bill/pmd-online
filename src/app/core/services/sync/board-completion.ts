@@ -1,4 +1,5 @@
 import { CompleteBoardMissionResponseSchema } from '@singularity/pmd-contracts';
+import type { PostCredit } from '@singularity/pmd-contracts';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -8,6 +9,9 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * - `recorded`: the server holds the completion. `credited` is true only for
  *   a FIRST completion (`alreadyCompleted: false`), which is the one that
  *   minted the vault Post credit; a replay mints nothing and says so.
+ *   `postCredit` is what that first completion paid, or why it paid none
+ *   (doc 100 §6): `credited` is then false when it paid nothing. Absent from
+ *   an older server, whose first completion always paid.
  * - `window-closed`: the 400 that says the board's date is outside api-time's
  *   turn-in window, today's game day and yesterday's (api-time #549), and
  *   ONLY that 400 (`isOutOfWindowRefusal`). It is a handled outcome: the job
@@ -22,7 +26,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  *   out, a 5xx). An offline claim stays local-only.
  */
 export type BoardCompletionOutcome =
-    | { kind: 'recorded'; credited: boolean }
+    | { kind: 'recorded'; credited: boolean; postCredit?: PostCredit }
     | { kind: 'window-closed' }
     | { kind: 'refused'; status: number }
     | { kind: 'unsent' };
@@ -49,7 +53,11 @@ export function boardCompletionOutcome(status: number, body: unknown): BoardComp
         const parsed = CompleteBoardMissionResponseSchema.safeParse(body);
         // A 2xx we cannot read still recorded the completion, but it does
         // not tell us a credit was minted, so none is presented.
-        return { kind: 'recorded', credited: parsed.success && !parsed.data.alreadyCompleted };
+        if (!parsed.success || parsed.data.alreadyCompleted) return { kind: 'recorded', credited: false };
+        const { postCredit } = parsed.data;
+        return postCredit
+            ? { kind: 'recorded', credited: postCredit.paid > 0, postCredit }
+            : { kind: 'recorded', credited: true };
     }
     if (status === 400) return isOutOfWindowRefusal(body) ? { kind: 'window-closed' } : { kind: 'unsent' };
     if (status >= 500) return { kind: 'unsent' };

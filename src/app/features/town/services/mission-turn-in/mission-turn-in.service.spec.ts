@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, POST_CREDIT_REASONS, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -16,8 +16,9 @@ import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
 import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
+import { enInstant } from '../../../../../testing/en-pack';
 import { MissionPayoutService, type MissionPayment } from './mission-payout.service';
-import { MissionTurnInService, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
+import { MissionTurnInService, postCreditLine, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
 
 const TODAY = '2026-11-10';
 const YESTERDAY = '2026-11-09';
@@ -52,6 +53,29 @@ const RESCUE = {
     id: 'player-rescue-42', kind: 'player-rescue', type: 'rescue', dungeonId: 'tiny-woods', targetFloor: 2,
     client: 'Team 42', target: 'Pikachu', difficulty: 1, reward: { money: 40, rp: 30, item: 'max_elixir', bonusItem: 'old_offer' },
 } as Mission;
+
+/** What a claim paid into the Post Vault, in the server's own words for it (doc 100 §6). */
+describe('postCreditLine', () => {
+    it('says how much a paid claim put in the vault', () => {
+        expect(postCreditLine({ paid: 750, reason: null }, enInstant)).toBe(enInstant('story.board.vault-credit', { poke: 750 }));
+        expect(postCreditLine({ paid: 750, reason: null }, enInstant)).toContain('750 Poké');
+    });
+
+    it('says why for every reason the contract lists, each in its own words', () => {
+        const lines = POST_CREDIT_REASONS.map(reason => postCreditLine({ paid: 0, reason }, enInstant));
+        for (const line of lines) {
+            expect(line).toContain('No Post credit');
+            expect(line).not.toContain('story.');
+        }
+        expect(new Set(lines).size).toBe(POST_CREDIT_REASONS.length);
+    });
+
+    it('says nothing for an older server, or for a reason this build has no words for', () => {
+        expect(postCreditLine(undefined, enInstant)).toBe('');
+        expect(postCreditLine({ paid: 0, reason: null }, enInstant)).toBe('');
+        expect(postCreditLine({ paid: 0, reason: 'some-later-reason' }, enInstant)).toBe('');
+    });
+});
 
 /** The one turn-in decision (doc 82 §6): each outcome, and what it leaves unpaid. */
 describe('MissionTurnInService', () => {
@@ -207,6 +231,22 @@ describe('MissionTurnInService', () => {
             let plain: Mission = { ...base, type: 'find-item' };
             for (let i = 0; boardEgg(plain); i++) plain = { ...plain, id: `daily-${TODAY}-p${i}` };
             expect(await turnIns.turnIn(docOf(plain, TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', recruit: null });
+        });
+
+        it("carries the server's own word on the vault credit, and records the Poké it says", async () => {
+            completion = { kind: 'recorded', credited: true, postCredit: { paid: 123, reason: null } };
+            const paidOne = await service().turnIn(daily(TODAY), { via: 'board' });
+            expect(paidOne).toMatchObject({ kind: 'paid', vaultCredited: true, postCredit: { paid: 123, reason: null } });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ vaultPoke: 123 }));
+
+            TestBed.resetTestingModule();
+            completion = { kind: 'recorded', credited: false, postCredit: { paid: 0, reason: 'no-run' } };
+            const unpaid = await service().turnIn(daily(TODAY), { via: 'board' });
+            // The job itself is paid; only the vault is not.
+            expect(unpaid).toMatchObject({ kind: 'paid', vaultCredited: false, postCredit: { paid: 0, reason: 'no-run' } });
+            expect(pay).toHaveBeenLastCalledWith(
+                expect.anything(), expect.anything(), expect.not.objectContaining({ vaultPoke: expect.anything() }),
+            );
         });
 
         it('a daily job whose completion was a replay, refused or never sent is paid without the vault line', async () => {

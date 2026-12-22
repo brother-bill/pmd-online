@@ -4575,7 +4575,8 @@
                     },
                     "ok": "Sold. {{good}} is off your hands, and {{total}} P is in your Post wallet."
                 },
-                "soldout": "Sold out today"
+                "soldout": "Sold out today",
+                "day-limit": "The brothers sell you at most {{max}} of any one item a day."
             },
             "parcels": {
                 "accept": "Accept",
@@ -4722,6 +4723,11 @@
                 "summary": {
                     "draft": "Not sent yet",
                     "notSent": "Not sent"
+                },
+                "fee": {
+                    "note": "Items and Pokémon travel free. Poké sent in a parcel pays the Post a {{percent}}% fee, taken out of what is sent.",
+                    "received": "They sent {{poke}} Poké. The Post's {{percent}}% fee takes {{fee}}, so {{net}} Poké reaches you.",
+                    "sent": "The Post's {{percent}}% fee takes {{fee}} of your {{poke}} Poké, so {{net}} arrives. If the parcel comes back, so does the fee."
                 }
             },
             "seller": {
@@ -5272,7 +5278,13 @@
                 "claim": "Claim",
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
-                "no_room": "Your roster is still full. {{species}} will keep waiting."
+                "no_room": "Your roster is still full. {{species}} will keep waiting.",
+                "credit": "{{poke}} Poké went to your Post wallet.",
+                "no-credit": {
+                    "no-run": "No Post credit: the Post has no record of this raid run.",
+                    "daily-cap": "No Post credit: you have earned all a day allows.",
+                    "other": "This raid paid no Post credit."
+                }
             },
             "panel": {
                 "back": "Back to the list"
@@ -18091,6 +18103,12 @@
             },
             "vault-credit": "{{poke}} Poké also went to your vault wallet at the Trade Post.",
             "vault-credit-item": "{{poke}} Poké and an item also went to your vault at the Trade Post.",
+            "no-credit": {
+                "no-run": "No Post credit for this one: the Post has no record of a run that fits it. A run played offline leaves none.",
+                "daily-cap": "No Post credit for this one: you have already earned all the Post credit a day allows for this kind of job.",
+                "pair-cap": "No Post credit for this one: you two have already rescued each other as often as earns credit for now.",
+                "reward-taken": "No Post credit for this one: the reward went to rescuers who set out earlier."
+            },
             "label": "Bulletin board",
             "title": "Bulletin Board",
             "tabs-label": "Bulletin board sections",
@@ -18322,6 +18340,18 @@
                 "playtester": {
                     "name": "Playtester",
                     "about": "Tries new parts of the game before they ship."
+                },
+                "rescue-regular": {
+                    "name": "Rescue Regular",
+                    "about": "Completed 25 rescues, for 15 different players."
+                },
+                "board-regular": {
+                    "name": "Board Regular",
+                    "about": "Turned in a board job on 30 different days."
+                },
+                "raid-veteran": {
+                    "name": "Raid Veteran",
+                    "about": "Cleared the weekly raid in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}"
