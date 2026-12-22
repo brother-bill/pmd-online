@@ -83,6 +83,7 @@ import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.com
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
+import { FLOOR_CHAT } from '../../../multiplayer/services/floor-chat';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { PEER_MEMBER_PREFIX, peerMemberId } from './party-member-id';
 import {
@@ -763,6 +764,13 @@ export class DungeonGroundMenuComponent {
     private readonly buildVersion = inject(BuildVersionService);
     /** Who is online, for the Party page. */
     private readonly session = inject(PARTY_ROSTER);
+    private readonly floorChat = inject(FLOOR_CHAT);
+    /**
+     * Whether this opening of the menu lists the Chat row. Read once, as the
+     * menu opens: the offer ends with the first key pressed on the same
+     * device, and a row must not vanish from under the cursor walking to it.
+     */
+    private readonly chatRow = signal(false);
     /**
      * One translator for the whole menu. The sticky-item copy
      * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both
@@ -1515,6 +1523,9 @@ export class DungeonGroundMenuComponent {
      *
      * Owner, 2026-12-17 (#6942): Party reads "Team", and Co-op is no longer
      * a row here. It is the Team page's last row, Connection (`teamRows`).
+     *
+     * Owner, 2026-12-22: Chat follows Team for a player alone on a touch
+     * screen, whose chat panel is the log only (`FLOOR_CHAT`).
      */
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.store.inventory().length === 0;
@@ -1522,6 +1533,7 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.moves'), () => this.openMoves()),
             groundRow(this.t('dungeon.hud.menu.items'), () => this.openItems(), { disabled: bagEmpty }),
             groundRow(this.t('story.party.menu.title'), () => this.openParty()),
+            ...(this.chatRow() ? [this.chatOption()] : []),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
         // Report a bug (#6342): the floor and the run are what a report
@@ -1564,6 +1576,15 @@ export class DungeonGroundMenuComponent {
         }
         return rows;
     });
+
+    /** The Chat row, with the unread count in sight and in its name. */
+    private chatOption(): GroundOption {
+        const unread = this.floorChat.unread();
+        return groundRow(this.t('story.chat.pill'), () => this.openChat(), {
+            fact: unread > 0 ? String(unread) : undefined,
+            ariaLabel: unread > 0 ? this.t('story.chat.openUnread', { unread }) : undefined,
+        });
+    }
 
     /**
      * The Team page: you, your allies and your online teammates, then, only
@@ -1934,6 +1955,7 @@ export class DungeonGroundMenuComponent {
         if (this.menuState() === 'closed') {
             if (this.store.isPlayerTurn()) {
                 this.returnStack.length = 0;
+                this.chatRow.set(this.floorChat.menuOffered());
                 this.menuState.set('main');
                 this.selectedIndex.set(0);
                 this.playSound('menuSelect');
@@ -3244,6 +3266,16 @@ export class DungeonGroundMenuComponent {
         if (!seed) return;
         this.closeMenu();
         openShareSeed(this.dialogService, seed);
+    }
+
+    /**
+     * The whole chat (owner 2026-12-22). It never opens under this menu, and
+     * the store hears that the menu shut from an effect, so it is told now.
+     */
+    protected openChat(): void {
+        this.closeMenu();
+        this.store.setGroundMenuOpen(false);
+        this.floorChat.openComposer();
     }
 
     /** Report a bug: by key, since the dialog is the settings feature's. */

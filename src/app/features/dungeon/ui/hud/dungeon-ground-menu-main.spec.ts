@@ -18,6 +18,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
 import type { UnstuckReport } from '../../lib/turn-system/unstuck';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
+import { FLOOR_CHAT } from '../../../multiplayer/services/floor-chat';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../../lib/progression/first-clear-cap';
@@ -38,7 +39,7 @@ import type { SeededModifierId } from '@singularity/pmd-contracts';
  *  - Report a bug follows Options in a build with api-time (#6342).
  */
 function render(
-    opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null }; omen?: SeededModifierId } = {},
+    opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null }; omen?: SeededModifierId; chat?: { offered: boolean; unread?: number } } = {},
 ) {
     const pad = new Subject<{ type: string; action: string }>();
     const report: UnstuckReport = { outcome: 'nothing', line: { key: 'dungeon.log.unstuck.nothing' }, detail: '' };
@@ -46,6 +47,10 @@ function render(
     const openDialog = vi.fn(() => ({ closed: EMPTY }));
     const openComponent = vi.fn(() => ({ closed: EMPTY }));
     const share = opts.share;
+    /** What the chat widget says, and what the menu had told the store when it asked for the composer. */
+    const chatOffered = signal(opts.chat?.offered ?? false);
+    const setGroundMenuOpen = vi.fn();
+    const openComposer = vi.fn(() => setGroundMenuOpen.mock.lastCall?.[0]);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
@@ -60,11 +65,12 @@ function render(
                 floorNumber: signal(3),
                 addMessage: vi.fn(),
                 isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
-                setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false), shopHostile: signal(false),
+                setGroundMenuOpen, onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, openDialog, open: openComponent } },
             { provide: ONLINE_FEATURES, useValue: opts.online ?? true },
+            { provide: FLOOR_CHAT, useValue: { menuOffered: chatOffered, unread: () => opts.chat?.unread ?? 0, openComposer } },
             { provide: DungeonRunService, useValue: {
                 isActive: () => (opts.canRest ?? false) || !!share,
                 // No dungeon, no seed to share, unless the test names one.
@@ -97,7 +103,7 @@ function render(
         fixture.detectChanges();
     };
     return {
-        fixture, actions, unstuck, runner, key, press, openDialog, openComponent,
+        fixture, actions, unstuck, runner, key, press, openDialog, openComponent, chatOffered, openComposer,
         open: () => host.querySelector('.ground-menu') !== null,
         rows: () => [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')],
         unstuckRow: () =>
@@ -300,6 +306,87 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         await settle(view);
         expect(view.open()).toBe(false);
         expect(view.openDialog).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+    });
+});
+
+describe('the main page\'s Chat row (owner 2026-12-22)', () => {
+    const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
+    const chatRow = (view: ReturnType<typeof render>) =>
+        view.rows().find(row => row.textContent?.includes('story.chat.pill'));
+    const settle = async (view: ReturnType<typeof render>) => {
+        view.fixture.detectChanges();
+        await view.fixture.whenStable();
+        await Promise.resolve();
+        view.fixture.detectChanges();
+    };
+
+    it('follows Team while the chat panel is the log only, and is not listed otherwise', () => {
+        const solo = render({ chat: { offered: true } });
+        solo.key('Escape');
+        expect(labels(solo).slice(0, 5)).toEqual([
+            'dungeon.hud.menu.moves',
+            'dungeon.hud.menu.items',
+            'story.party.menu.title',
+            'story.chat.pill',
+            'dungeon.hud.menu.options',
+        ]);
+        const other = render({ chat: { offered: false } });
+        other.key('Escape');
+        expect(chatRow(other)).toBeUndefined();
+    });
+
+    it('is an option of the listbox, and says the unread lines in its name', () => {
+        const quiet = render({ chat: { offered: true } });
+        quiet.key('Escape');
+        expect(chatRow(quiet)?.getAttribute('role')).toBe('option');
+        expect(chatRow(quiet)?.textContent?.trim()).toBe('story.chat.pill');
+
+        const busy = render({ chat: { offered: true, unread: 3 } });
+        busy.key('Escape');
+        expect(chatRow(busy)?.getAttribute('aria-label')).toBe('story.chat.openUnread {"unread":3}');
+        expect(chatRow(busy)?.querySelector('.item-count')?.textContent).toBe('3');
+    });
+
+    for (const key of ['Enter', ' '] as const) {
+        it(`by keyboard: ${key === ' ' ? 'Space' : key} on the row closes the menu, then opens the chat`, async () => {
+            const view = render({ chat: { offered: true } });
+            view.key('Escape');
+            await settle(view);
+            // The first key ends the offer (the player is on a keyboard now):
+            // the row stays for as long as this menu does.
+            view.chatOffered.set(false);
+            await settle(view);
+            for (let i = 0; i < 3; i++) {
+                document.activeElement!.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+                );
+                await settle(view);
+            }
+            const row = chatRow(view)!;
+            expect(document.activeElement).toBe(row);
+            expect(pressActivationKey(row, key)).toBe(true);
+            await settle(view);
+            expect(view.open()).toBe(false);
+            expect(view.openComposer).toHaveBeenCalledTimes(1);
+            // Shut as far as the chat can tell: it opens under no menu.
+            expect(view.openComposer).toHaveReturnedWith(false);
+
+            view.key('Escape');
+            expect(chatRow(view), 'the next opening asks again').toBeUndefined();
+        });
+    }
+
+    it('by pad: down to the row, the confirm button', async () => {
+        const view = render({ chat: { offered: true } });
+        view.press('dungeonGroundMenuToggle');
+        await settle(view);
+        for (let i = 0; i < 3; i++) view.press('dungeonGroundMenuDown');
+        await settle(view);
+        expect(document.activeElement).toBe(chatRow(view));
+        view.press('dungeonGroundMenuConfirm');
+        await settle(view);
+        expect(view.open()).toBe(false);
+        expect(view.openComposer).toHaveReturnedWith(false);
     });
 });
 
