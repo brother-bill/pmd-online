@@ -235,7 +235,7 @@ describe('team & guild register — the party as the first cells of one box of i
     let save: SaveStub;
     let session: SessionStub;
     let media: FakeMediaMatcher;
-    const registryFailure = signal<{ key: string; status: number } | null>(null);
+    const registryFailure = signal<{ key: string; status: number; held?: true } | null>(null);
     const registrySyncStatus = signal({ pending: 0, retryAt: 0 });
     const release = vi.fn(() => Promise.resolve());
 
@@ -624,6 +624,18 @@ describe('team & guild register — the party as the first cells of one box of i
         tick();
         expect(notice.textContent).toContain('3 still to file');
         expect(notice.textContent).not.toContain(clock);
+    });
+
+    it.each([
+        ['story.register.sync.raid_account_banned', 'This account is banned from online play'],
+        ['story.register.sync.raid_account_frozen', 'This account is under review'],
+    ])('says why a raid prize has no seal before the queue it still waits in (%s)', (key, words) => {
+        registryFailure.set({ key, status: 403, held: true });
+        registrySyncStatus.set({ pending: 1, retryAt: 0 });
+        tick();
+        const notice = pane().querySelector<HTMLElement>('.notice[role="status"]')!;
+        expect(notice.textContent).toContain(words);
+        expect(notice.textContent).not.toContain('still to file');
     });
 
     // ─── the layout: the party's cells, then storage, in one grid ───

@@ -273,6 +273,17 @@ describe('MinecraftTransferService', () => {
             expect(await save.getRosterCount()).toBe(1);
             expect(sync.markDirty).not.toHaveBeenCalled();
         });
+
+        it.each([
+            ['online_banned', 'account-banned', 'minecraftTravel.refusal.accountBanned'],
+            ['frozen', 'account-frozen', 'minecraftTravel.refusal.accountFrozen'],
+        ] as const)('keeps the entry and says why when the account is refused (403 %s)', async (code, reason, key) => {
+            await db.collections.pmdRoster.insert({ ...rosterEntry() });
+            answers.push(json(403, { code, message: 'a sentence for the log' }));
+            expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason });
+            expect(minecraftRefusalKey(reason)).toBe(key);
+            expect(await save.getRosterCount()).toBe(1);
+        });
     });
 
     describe('bring', () => {
