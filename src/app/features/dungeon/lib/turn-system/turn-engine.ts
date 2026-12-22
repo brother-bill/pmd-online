@@ -961,6 +961,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     partyRegularOnlyKill?: (enemyId: string) => boolean;
     /**
+     * MP: what a felled foe pays as on this floor (`party-foe-worth.ts`), or
+     * null for one it could not hold. Set on a party floor, where another
+     * game can name a foe and its level; unset (solo) = the foe as it stood.
+     */
+    partyFoeWorth?: (foe: { speciesName: string; level: number }) => { speciesName: string; level: number } | null;
+    /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
      * idle and watch) instead of collapsing the run. Revival: a teammate's
@@ -12066,7 +12072,7 @@ export class TurnEngine implements TurnEngineContext {
      * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
-        defeated: { speciesName: string; level: number },
+        felled: { speciesName: string; level: number },
         participants = 1,
         regularOnly = false,
     ): Promise<void> {
@@ -12074,6 +12080,8 @@ export class TurnEngine implements TurnEngineContext {
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
         if (this.isXpDisabled()) return;
+        const defeated = this.partyFoeWorth ? this.partyFoeWorth(felled) : felled;
+        if (!defeated) return;
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;

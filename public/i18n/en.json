@@ -5262,7 +5262,10 @@
                 "select_duplicates_none": "No spare duplicates to mark here. One of each stays, and favorites, the party, starters, partners, raid prizes and gifts are never marked at once.",
                 "unselect_duplicates_done": "{{count}} spare Pokémon unmarked.",
                 "starter_unmarkable": "{{species}} joined you as a starter or a partner, so it can never be marked. You can still set it free from its own menu.",
-                "starters_left": "Starters and partners are never marked."
+                "starters_left": "Starters and partners are never marked.",
+                "thanks_bag": "As thanks, {{item}} ×{{count}} went to your bag.",
+                "thanks_storage": "As thanks, {{item}} ×{{count}} went to storage.",
+                "thanks_waiting": "As thanks you get {{item}} ×{{count}}, but your bag and storage are full. It waits for you in town."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -5373,7 +5376,12 @@
                 "yes": "Set free",
                 "no": "Keep",
                 "shiny": "Shiny",
-                "one_of_each": "These are all spare duplicates: one of each stays with you."
+                "one_of_each": "These are all spare duplicates: one of each stays with you.",
+                "thanks_gives": "Chansey will give you {{item}} ×{{count}} as thanks for the spares.",
+                "thanks_leftover": "{{per}} points give 1 Gummi: a spare is 1 point, a shiny spare {{shiny}}. Points left over: {{points}}. They do not carry over to your next release.",
+                "thanks_short": "{{per}} points give 1 Gummi: a spare is 1 point, a shiny spare {{shiny}}. Points here: {{points}}, so no Gummi comes back. They do not carry over to your next release.",
+                "thanks_limit_cut": "That reaches today’s limit of {{limit}} Gummis, so the other spares give nothing.",
+                "thanks_limit": "You already got today’s limit of {{limit}} Gummis for spares, so none come back for these."
             },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
@@ -8616,7 +8624,8 @@
                 "yard": "Munchlax is handing you a",
                 "gift": "The Guild's gift includes a",
                 "sentry": "Sentret hands you a",
-                "egg": "Your hatchling brought a"
+                "egg": "Your hatchling brought a",
+                "spares": "Chansey thanks you for the spares with a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -20803,6 +20812,7 @@
                 "revived-by": "{{name}} revived you! Back on your feet!",
                 "lost-poke-race": "A teammate grabbed the Poké first!",
                 "lost-item-race": "A teammate snatched that item first!",
+                "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "lost-tile-race": "A teammate got there first!",
                 "swapped": "You swapped places with a teammate!",
                 "swap-bump": "{{name}} is in the way. To swap places, both walk into each other on the same turn.",

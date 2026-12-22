@@ -217,6 +217,9 @@ describe("a bodyguard job's attacker falls", () => {
         expect(log(events)).toEqual([{ key: 'dungeon.log.mission.outlaw-defeated' }]);
         expect(events.reduce(applyEvent, down).completedMissions).toEqual([PLAIN]);
         expect(events.reduce(applyEvent, down).escorts).toEqual(down.escorts);
-        expect(kinds(complete(floor(), PLAIN))).toEqual(['missionCompleted']);
+        // Reported by itself, it waits for its own outlaw to be down too.
+        expect(complete(floor(), PLAIN)).toEqual([]);
+        const fell = events.filter(event => event.body.kind === 'enemyDefeated').reduce(applyEvent, down);
+        expect(kinds(complete(fell, PLAIN))).toEqual(['missionCompleted']);
     });
 });

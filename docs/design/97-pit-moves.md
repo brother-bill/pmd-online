@@ -1,8 +1,9 @@
 # 97. Pit moves: rest floors with a relearner, and a move picker at the gate
 
 _Provenance: **a design approved by the owner on 2026-12-22 with two changes,
-both written in below; the rest floors and the keeper are built and switched
-on, and the Open items say what is left** (fleet job 11047, 2026-12-21,
+both written in below; the rest floors, the keeper and the gate picker are
+built and on, and only the party's wait (§5.1 to §5.4) is left** (fleet job
+11047, 2026-12-21,
 revised 2026-12-22, parent #7238). The owner wrote on 2026-12-19 (decision page, on
 #7060): "a re-learner on a rest floor sounds like an interesting idea. maybe
 it costs some poke. a move picker at the gate too would be interesting. would
@@ -31,8 +32,8 @@ on it._
   member from what its species can know by level 5. It is **free**.
 - **Co-op:** the party cannot leave a floor while one of its players has a
   move decision open. A line in the chat names who is being waited on.
-- **The cost:** two floors in every 50 or so stop being fights, so EXP falls
-  a little behind and is re-measured in the build (§6).
+- **The cost:** two floors in every 50 or so stop being fights. Their foes
+  wait on the next floor, so EXP keeps up (§6).
 - **Unchanged:** the trials every 50 floors, pmd-contracts, the save schema
   and the seeded runs (doc 87).
 
@@ -307,19 +308,21 @@ an open move decision.
   The sim buys attacks only: what a status move is worth is not in it, which
   is one more reason for a limit of one.
 - **EXP.** Of the first 50 floors, 47 are still fights, where 49 were. A run
-  of `pit-exp.spec.ts`'s own model (four foes defeated a floor) with the rest
-  floors skipped, over 400 seeds, gives:
+  of `pit-exp.spec.ts`'s own model (four foes defeated a floor), with the rest
+  floors as built and twice the foes on the floor after each, over 400 seeds,
+  gives:
 
 | | Floor 30 | Floor 49 | Floor 99 | Floor 124 | Furthest behind, floor 30 on |
 |---|---|---|---|---|---|
 | The floor's foes | 26 | 41 | 81 | 100 | |
-| Team level today | 22 | 35 | 75 | 96 | 8 levels |
-| Team level with rest floors | 21 to 22 | 34 to 35 | 74 to 75 | 95 to 96 | 8 or 9 levels |
+| Team level without rest floors | 22 | 35 | 75 | 96 | 8 levels |
+| Team level with rest floors | 22 | 35 to 36 | 75 | 96 | 8 levels |
 
   The catch-up pay closes most of the gap by itself, and the foes waiting on
-  the next floor pay the rest: a team is never more than a level from where it
-  is today, and stays within the 8 levels `pit-exp.spec.ts` promises on every
-  floor that has foes. `BALANCE.pitExp` did not have to change.
+  the next floor pay the rest: a team is rarely more than a level from where it
+  would be without rest floors, never more than two, and stays within the 8
+  levels `pit-exp.spec.ts` promises on every floor that has foes.
+  `BALANCE.pitExp` did not have to change.
   `pit-exp.spec.ts` plays its runs with the rest floors where 40 seeds put
   them, to the bounds it always had.
 - **Loot:** the same two floors in 50 hold no items or Poké.
@@ -369,9 +372,10 @@ Pit do not change.
 
 ## §8 Build tickets
 
-The doc is approved, so these can start. Where a ticket's brief and this doc
-disagree, this doc wins: a brief written before 2026-12-22 still says every
-10th floor and that nobody waits.
+All three are built but for the party's wait, which PM-2 and PM-3 each hold a
+part of (Open items). Where a ticket's brief and this doc disagree, this doc
+wins: a brief written before 2026-12-22 still says every 10th floor and that
+nobody waits.
 
 | # | Ticket | Where | After |
 |---|---|---|---|
@@ -385,13 +389,16 @@ disagree, this doc wins: a brief written before 2026-12-22 still says every
   the room, no wind or weather, the banner and the log line, a reload on a rest
   floor, the range on the gate's Pit panel and in the wiki, and the depth and
   EXP measures of §6.
-- #7238: PM-2, Electivire's counter and the party's wait (§8). Built: the
-  counter (`pit-tutor.ts`, `scenes/pit-tutor-counter.ts`,
+- #7419 done: the purchase rules and the step that teaches a move during a run
+  (`pit-tutor.ts`).
+- #7420 done: Electivire's counter (`scenes/pit-tutor-counter.ts`,
   `ui/dialog/pit-tutor-dialog/`), its limit (§3), the quicksave after a
-  purchase and the party told of the new move. Left: the party's wait (§5.1 to
-  §5.3). Until it is built, the stairs vote moves the party on with a counter
-  open: the counter closes and nothing is charged.
-- #7238: PM-3, the move picker at the gate (§8). Built: the rule and the
-  storage (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a
-  follower too, and the picker the Pit's panel opens
-  (`ui/dialog/pit-moves-dialog/`). Left: the wait at the gate (§5.4).
+  purchase and the party told of the new move.
+- #7421 done: the gate picks' rule and storage (`pit-move-picks.ts`,
+  `pitCopyOf` in `run-copy.ts`), which cover a follower too.
+- #7422 done: the picker the Pit's panel opens
+  (`ui/dialog/pit-moves-dialog/`).
+- #7238: the party's wait, the one part not built. On a floor (§5.1 to §5.3,
+  from PM-2): until it is, the stairs vote moves the party on with a counter
+  open, the counter closes and nothing is charged. At the gate (§5.4, from
+  PM-3): the party sets out while a teammate has the picker open.

@@ -799,6 +799,35 @@ they are all marked it unmarks them. Marks made on anyone else stay either way.
   each stays when every mark is a spare (over the whole roster, whatever the
   view). Its list scrolls between the title and the two buttons, on a phone too.
 
+**Gummis for the spares** (#7371). The owner's words, 2026-12-22: "1 Gummi per 5
+spares freed together, a spare shiny counts as 5, at most 3 a day". The numbers
+are `BALANCE.duplicateThanks` and the arithmetic is `duplicateThanks`
+(`duplicate-thanks.ts`), which the confirmation and the release both read.
+
+- **How many**: a plain spare is 1 point, a shiny one 5, and every 5 points of
+  one release give 1 Gummi, at most 3 a game day. Points left over are lost, and
+  the confirmation says so before the player says yes.
+- **Which**: all of one type, the type with the most points among the paying
+  spares, both types of a dual-type Pokémon counted. A tie goes to the first in
+  `GUMMI_TYPES` order.
+- **What pays**: a copy that leaves at least one of its `duplicateKey` on the
+  roster, party included. When every copy goes, one of them earns nothing, and
+  that is a copy that would not have paid anyway if there is one. Only `wild`,
+  `boss`, `pond`, `egg` and `unfiled` pay. Quiz retakes are unlimited and
+  arrivals from Minecraft and Twitch have no daily limit (doc 100 P3), so
+  `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
+- **Where**: any release at the team desk, from the select mode or one cell's
+  menu. A pond catch let go on its card is not one. The reward is an item in the
+  player's own save, never a Pokémon, a seal, tickets or Post Poké (doc 100
+  §1.2, §4.6), and setting free works the same without it, offline or as a
+  guest.
+- **Once**: the save works it out from what was really freed. The day's count
+  and what is owed are one profile write (`settings.spareThanks`) in the
+  release's own save operation, then the grant row, then what is owed is struck
+  off. A tab closed in between finishes on the next `ItemGrantService.drain`,
+  under the same grant id. The count, not the grant id, is the cap, and a stamp
+  ahead of today is clamped to today (`healGameDayStamp`).
+
 ---
 
 ## §7 Pagination: a thousand rows on a retro list

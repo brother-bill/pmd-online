@@ -3430,7 +3430,10 @@
                 "select_duplicates_none": "Aquí no hay repetidos que marcar. Siempre queda uno de cada, y los favoritos, el equipo, los iniciales, los compañeros, los premios de incursión y los regalos nunca se marcan de una vez.",
                 "unselect_duplicates_done": "{{count}} Pokémon repetidos desmarcados.",
                 "starter_unmarkable": "{{species}} llegó como inicial o compañero, así que nunca se puede marcar. Aún puedes liberarlo desde su propio menú.",
-                "starters_left": "Los iniciales y los compañeros nunca se marcan."
+                "starters_left": "Los iniciales y los compañeros nunca se marcan.",
+                "thanks_bag": "Como agradecimiento, {{item}} ×{{count}} ha ido a tu bolsa.",
+                "thanks_storage": "Como agradecimiento, {{item}} ×{{count}} ha ido al almacén.",
+                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3541,7 +3544,12 @@
                 "yes": "Liberar",
                 "no": "Quedármelo",
                 "shiny": "Variocolor",
-                "one_of_each": "Todos son repetidos: uno de cada se queda contigo."
+                "one_of_each": "Todos son repetidos: uno de cada se queda contigo.",
+                "thanks_gives": "Chansey te dará {{item}} ×{{count}} para agradecerte los repetidos.",
+                "thanks_leftover": "{{per}} puntos dan 1 gominola: un repetido vale 1 punto y uno variocolor, {{shiny}}. Puntos sobrantes: {{points}}. No se guardan para la próxima vez.",
+                "thanks_short": "{{per}} puntos dan 1 gominola: un repetido vale 1 punto y uno variocolor, {{shiny}}. Puntos aquí: {{points}}, así que no recibes ninguna. No se guardan para la próxima vez.",
+                "thanks_limit_cut": "Con eso llegas al límite de hoy, {{limit}} gominolas, así que los demás repetidos no dan nada.",
+                "thanks_limit": "Ya has recibido el límite de hoy, {{limit}} gominolas por repetidos, así que por estos no recibes ninguna."
             },
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
             "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
@@ -6784,7 +6792,8 @@
                 "yard": "Munchlax te entrega",
                 "gift": "El regalo del Gremio incluye",
                 "sentry": "Sentret te entrega",
-                "egg": "Tu cría traía"
+                "egg": "Tu cría traía",
+                "spares": "Chansey te agradece los repetidos con"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -20252,6 +20261,7 @@
                 "revived-by": "¡{{name}} te reanimó! ¡Vuelves a estar en pie!",
                 "lost-poke-race": "¡Un compañero cogió los Poké antes que tú!",
                 "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
+                "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "lost-tile-race": "¡Un compañero llegó antes!",
                 "swapped": "¡Te cambiaste de sitio con un compañero!",
                 "swap-bump": "{{name}} te bloquea el paso. Para cambiar de sitio, caminad el uno hacia el otro en el mismo turno.",
