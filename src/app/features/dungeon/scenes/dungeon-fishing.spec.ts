@@ -35,6 +35,17 @@ const caught = (over: Partial<Caught> = {}): Caught => ({
     ...over,
 });
 
+type Held = Extract<DungeonCastOutcome, { kind: 'held' }>;
+const held = (over: Partial<Held> = {}): Held => ({
+    kind: 'held',
+    species: 'Poliwag',
+    sizeCm: 61,
+    ticketsAwarded: 0,
+    ticketCapReached: false,
+    rodUnlocked: null,
+    ...over,
+});
+
 interface Opts {
     hasRod?: () => Promise<boolean>;
     kind?: 'isPit' | 'isDojo' | 'isTutorial' | 'isSeeded';
@@ -177,6 +188,13 @@ describe("the floor's cap", () => {
         for (let i = 0; i < 5; i++) expect(await fishing.cast()).toBe('spent');
         expect(await fishing.cast()).toBe('refused');
     });
+
+    it('counts a shiny held at the Guild Register', async () => {
+        const { fishing } = setup({ outcomes: [held(), held()] });
+        await fishing.beginFloor(false);
+        for (let i = 0; i < 2; i++) expect(await fishing.cast()).toBe('spent');
+        expect(await fishing.cast()).toBe('refused');
+    });
 });
 
 describe('what a cast logs', () => {
@@ -198,6 +216,8 @@ describe('what a cast logs', () => {
         ['no rod', { kind: 'no-rod' }, ['nothing']],
         ['storage full', { kind: 'storage-full', species: 'Poliwag' }, ['storage-full']],
         ['a shiny', caught({ shiny: true, ticketsAwarded: 1 }), ['caught', 'shiny', 'tickets']],
+        ['a shiny held at the register', held({ ticketsAwarded: 1 }), ['held', 'shiny', 'tickets']],
+        ['a held shiny that opens a rod', held({ rodUnlocked: 'good' }), ['held', 'shiny', 'rod-unlocked.good']],
         [
             "the day's last ticket",
             caught({ ticketsAwarded: 1, ticketCapReached: true }),
@@ -215,6 +235,13 @@ describe('what a cast logs', () => {
             species: { ref: 'neutral', name: 'Poliwag' },
         });
         expect(castOutcomeLines(caught({ ticketCapReached: true })).at(-1)?.params).toEqual({ cap });
+    });
+
+    it('names the held shiny and its size', () => {
+        expect(castOutcomeLines(held())[0].params).toEqual({
+            species: { ref: 'neutral', name: 'Poliwag' },
+            size: 61,
+        });
     });
 
     it('a cast whose save failed is reported, spends the turn and catches nothing', async () => {

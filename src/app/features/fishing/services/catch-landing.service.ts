@@ -101,8 +101,7 @@ export class CatchLandingService {
     /**
      * `land`, except that a shiny full storage would refuse is held at the
      * Guild Register instead (doc 93 §5.3). It was caught, so the Log, the
-     * tickets and the contest count it like any other. The pond's landing
-     * only: a dungeon cast has no words for a held catch yet.
+     * tickets and the contest count it like any other.
      */
     async landOrHoldShiny(caught: PokemonCatch): Promise<CatchLanding | HeldLanding> {
         const landed = await this.land(caught);

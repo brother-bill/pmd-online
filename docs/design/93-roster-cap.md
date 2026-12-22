@@ -412,7 +412,8 @@ string in en, es and ja, and no number changes. **(decided)**
    tickets, contest bonus). The pond has its own line,
    `story.fishing.msg.shinyHeld`, because `prize_held` says the roster is
    full, and at 500 stored it need not be: Chansey hands it over at once when
-   the roster has room.
+   the roster has room. A cast into dungeon water (doc 27 §2.3) holds it the
+   same way and logs `dungeon.log.fish.held`.
 3. **Warn before the wall.** At 950 and at each 10 after it, entering the
    square shows one notice: "Your roster holds {{used}} of {{cap}} Pokémon.
    Set some free at Chansey's desk to make room for new recruits." The team

@@ -20359,6 +20359,7 @@
                 "quiet": "El agua de aquí se ha quedado en calma.",
                 "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
                 "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
+                "held": "¡Has pescado a {{species}}! ({{size}} cm) El almacén del equipo está lleno, así que te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
                 "tickets": "Boletos del estanque ganados: {{n}}.",
                 "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
