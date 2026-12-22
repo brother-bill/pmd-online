@@ -175,16 +175,17 @@ pool as the hub and no contest flag. It exists so a player decorating their
 home has a reason to *be* there; it is not a second economy. Doc 22 owns the
 upgrade gate; this document owns what happens when you cast.
 
-### 2.3 Dungeon water — approved, being built (#7155)
+### 2.3 Dungeon water — built (#7155)
 
 > **Status 2026-12-22: approved by the owner as written.** The design below is
 > design (A) of the #7155 planning run: a one-turn cast, a 30% bite, 2 catches
-> per floor, the result in the combat log. Built so far: the contract
+> per floor, the result in the combat log. All of it is built: the contract
 > (`core/services/fishing/dungeon-fishing.ts`), the two `BALANCE` numbers,
 > the pools (`dungeonFishingPools`), the engine's `fish` action
-> (`TurnEngine.onFish`, `fishable-water.ts`) and the real provider
-> (`DungeonFishingService`), which nothing calls yet.
-> No player can fish in a dungeon until the other #7155 tickets land. Two
+> (`TurnEngine.onFish`, `fishable-water.ts`), the real provider
+> (`DungeonFishingService`), the scene's cast, cap and log lines
+> (`features/dungeon/scenes/dungeon-fishing.ts`) and the ground menu's Fish
+> row (`DungeonFishingSpotService`). Two
 > other designs were weighed and not proposed: opening the pond's 3D lake over
 > the floor (it pauses the turn loop, which stalls a co-op party), and a line
 > left out over several turns.
@@ -235,7 +236,9 @@ The cast rolls on a stream of its own, never the floor's:
 run through `withGameplayRng` (`rng.ts`). The floor's gameplay stream, and
 so `combat-replay.golden.spec.ts` and every co-op peer's stream, never sees
 a fishing draw, and two players casting on the same turn get different
-rolls.
+rolls. A sped-up leader takes two or three full actions in one turn number,
+so a second cast in the same turn mixes its count in once more
+(`castSeed`): without that it would repeat the first, shiny and all.
 
 **The floor's cap.** At most `BALANCE.dungeonFishCatchesPerFloor`, **2**,
 Pokémon landed per floor. After the second, the row stays and a cast is
@@ -633,6 +636,10 @@ provenance — doc 24). Recruitment's netcode comment (`recruitment.ts:5-13`)
 applies verbatim: owner-authoritative, private roster, **no `caught` event
 and none should be added**.
 
+> **A shiny is held since 2026-12-22** (doc 93 §5.3): at the storage cap the
+> pond's shiny catch waits at the Guild Register and counts as caught. Every
+> other catch is refused as below.
+
 **Full storage.** `getStorageUsage()` (`save.service.ts:418`) is checked
 *before* the cast. If storage is at cap, Whiscash says so and the cast still
 happens — junk, records and the contest still count — but a Pokémon bite is
@@ -970,7 +977,7 @@ pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
-- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract, the two `BALANCE` numbers, the pools (`dungeonFishingPools`), the engine's `fish` action and the real provider (`DungeonFishingService`) are in; the scene's `onFish` and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
+- #7155 done: fishing in dungeon water (§2.3), a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. Every part of §2.3 is in: the contract, the two `BALANCE` numbers, the pools, the engine's `fish` action, the real provider, the scene's `onFish` with its log lines and floor cap, and the menu row. The engine and provider tickets landed before the scene's, so none is left open. The water half shipped (dungeons generate water since 2026-11-18).
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and

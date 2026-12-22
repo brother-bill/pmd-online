@@ -175,7 +175,7 @@ describe('HubWorldScene entry flow: where the push sits', () => {
             homeDeeds: { healGrantedPlot: vi.fn(async () => {}), recoverInterruptedPurchase: vi.fn(async () => null) },
             save: { ensureCampLedger: vi.fn(async () => {}), pruneFreedPokemonRecords: vi.fn(async () => 0) },
             resolveFrozenRun: vi.fn(async () => {}),
-            rescueThanks: { recoverSends: vi.fn(async () => {}), receivePending: vi.fn(async () => []) },
+            rescueThanks: { recoverSends: vi.fn(async () => {}), receivePending: vi.fn(async () => []), announceHeld: vi.fn(async () => {}) },
             gifts: { takeArrivals: vi.fn(async () => []), dismissArrivalNotice: vi.fn() },
             grants: { drain: vi.fn(async () => {}) },
             eggHatch: { deliverOwedItems: vi.fn(async () => {}), noticeIfReady: vi.fn(async () => false) },

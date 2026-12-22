@@ -200,10 +200,12 @@ export type {
  *
  * - `signed-out` — no account, so no attestation can be ours.
  * - `no-key` — no DEVICE key: the key store is unavailable, or WebCrypto has
- *   no Ed25519. (An unpublished REGISTER key surfaces as `no-attestation`,
- *   with `RegistryService.attestationRejection()` saying `no-key`.)
+ *   no Ed25519. (No REGISTER key to verify under surfaces as
+ *   `no-attestation`, with `RegistryService.attestationRejection()` saying
+ *   `no-key`.)
  * - `no-attestation` — nothing verified for this account: offline with no
- *   cache, the backend not deployed (404), or the register's key unpublished.
+ *   cache, the backend not deployed (404), or an answer that failed to
+ *   verify (a dev build against a local api-time's ephemeral key).
  * - `legacy-attestation` — the only one we hold carries no `holder`.
  * - `holder-mismatch` — the one we hold names another device's key.
  */

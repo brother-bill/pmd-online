@@ -18,6 +18,7 @@ import type {
     StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
+import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
 import type { ScenePhase } from './scene-sync';
 import { fitStrikeMs, fitStrikeOutcome } from './parse';
 import {
@@ -828,6 +829,10 @@ export class FloorHost {
                 const dropper = state.peers[from];
                 if (!dropper) return [];
                 if (chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
+                // The floor follows the trade table (doc 100 §4.8): what a
+                // trade refuses stays on the dropper's own floor, and only a
+                // drop the floor could have made is anything else.
+                if (!mayCrossFloors(state, intent)) return [];
                 // A caught throw (doc 06 §3.6) names who takes it. A catcher
                 // who is not on this floor — gone, or never was — or is the
                 // thrower is dropped from the event and the item simply lies
@@ -854,6 +859,7 @@ export class FloorHost {
                         // the very tile it just took an item from.
                         instanceId: this.mintInstanceId(),
                         ...(catcherPeerId !== undefined ? { catcherPeerId } : {}),
+                        ...(isFloorsOwnDrop(state, intent) ? { spawned: true as const } : {}),
                     }),
                 ];
             }
@@ -1308,6 +1314,7 @@ export class FloorHost {
                 itemKey: drop.itemKey,
                 count: Math.min(Math.max(1, Math.floor(drop.count)), BALANCE.itemStackCap),
                 instanceId: this.mintInstanceId(),
+                spawned: true,
             }),
         );
     }

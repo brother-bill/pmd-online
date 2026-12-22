@@ -300,6 +300,7 @@ interface Recruit {
     moves: string[];
     position: { x: number; y: number };
     shiny?: boolean;
+    spotSeed?: number;
 }
 
 type Placement = 'party' | 'storage' | null;
@@ -685,6 +686,41 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(server.slotCalls()).toEqual([]);
         expect(s.prompts).toEqual([]);
         expect(s.log).toEqual(['story.register.cap.wild']);
+        // A plain wild is not held: it stays wild.
+        expect(await s.registry.pendingPrizes()).toEqual([]);
+    });
+
+    it('a full roster holds a shiny once at the register: no question, no slot, no roster write (doc 93 §5.3)', async () => {
+        const server = fakeServer();
+        const s = scene();
+        await s.enter();
+        const room = vi.spyOn(s.save, 'canAddToRoster').mockResolvedValue(false);
+
+        expect(await s.offer({ species: 'Spinda', level: 7, moves: ['tackle', 'copycat'], shiny: true, spotSeed: 90210 })).toBeNull();
+
+        expect(server.slotCalls()).toEqual([]);
+        expect(s.prompts).toEqual([]);
+        expect(s.log).toEqual(['story.register.cap.prize_held']);
+        expect(await s.roster()).toEqual([]);
+        const held = await s.registry.pendingPrizes();
+        expect(held).toHaveLength(1);
+        expect(held[0]).toMatchObject({
+            species: 'Spinda',
+            level: 7,
+            moves: ['tackle', 'copycat'],
+            shiny: true,
+            spotSeed: 90210,
+            isBossRecruit: false,
+            origin: 'wild',
+            prizeSource: null,
+        });
+
+        // Once there is room it comes home as the Pokémon that fell.
+        room.mockResolvedValue(true);
+        await s.registry.claimPrize(held[0].id);
+        expect(await s.registry.pendingPrizes()).toEqual([]);
+        const [home] = await s.roster();
+        expect(home).toMatchObject({ species: 'Spinda', level: 7, shiny: true, spotSeed: 90210, origin: 'wild', isBossRecruit: false });
     });
 
     it.each([

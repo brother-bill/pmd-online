@@ -541,7 +541,8 @@
                 "offer-sent": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Si quieres, puedes añadir un regalo más.",
                 "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
                 "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
-                "nothing-ok": "Aceptar"
+                "nothing-ok": "Aceptar",
+                "held": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Regalos de agradecimiento que te esperan: {{count}}. Llegarán otro día."
             },
             "sos": {
                 "title": "¿Enviar un SOS?",
@@ -2910,6 +2911,7 @@
                 "market-paused": "La Oficina ha suspendido los intercambios por ahora. Tu mercancía está a salvo. Inténtalo más tarde.",
                 "parcel-gone": "No se encuentra ese paquete. Ya se gestionó, o ese ID de jugador no existe.",
                 "out-of-stock": "A los hermanos se les ha agotado eso por hoy.",
+                "unit-cap": "Los hermanos ya no te venden más de este objeto hoy. Vuelve mañana.",
                 "vault-full": "Tu cámara está llena. Saca algo para hacer sitio.",
                 "withdrawal-gone": "Esa retirada ya no figura en el libro de registro.",
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
@@ -3378,6 +3380,7 @@
                 "level_min": "Nv. mín.",
                 "level_max": "Nv. máx.",
                 "shiny": "Solo variocolor",
+                "duplicates": "Repetidos",
                 "sort": "Ordenar",
                 "any": "Cualquiera",
                 "clear": "Quitar filtros",
@@ -3413,7 +3416,17 @@
                 "unselect_page_done": "Marcas de esta página borradas.",
                 "button_count": "Liberar ({{count}})",
                 "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
-                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
+                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}.",
+                "show_duplicates": "Mostrar repetidos",
+                "select_duplicates": "Marcar todos los repetidos",
+                "unselect_duplicates": "Desmarcar todos los repetidos",
+                "select_hint_duplicates": "Modo marcar: pulsa un Pokémon marcado para quedártelo esta vez. Un favorito (★) se queda siempre.",
+                "select_duplicates_done": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada.",
+                "select_duplicates_done_others": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada. Las marcas que pusiste en otros se mantienen.",
+                "select_duplicates_none": "Aquí no hay repetidos que marcar. Siempre queda uno de cada, y los favoritos, el equipo, los iniciales, los compañeros, los premios de incursión y los regalos nunca se marcan de una vez.",
+                "unselect_duplicates_done": "{{count}} Pokémon repetidos desmarcados.",
+                "starter_unmarkable": "{{species}} llegó como inicial o compañero, así que nunca se puede marcar. Aún puedes liberarlo desde su propio menú.",
+                "starters_left": "Los iniciales y los compañeros nunca se marcan."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3441,6 +3454,7 @@
             "cell": {
                 "name": "{{species}}, nivel {{level}}",
                 "shiny": "variocolor",
+                "copies": "{{count}} ejemplares",
                 "leader": "líder del equipo",
                 "party": "en el equipo",
                 "registered": "registrado",
@@ -3461,6 +3475,7 @@
                 "types": "Tipo",
                 "ability": "Habilidad",
                 "held": "Objeto",
+                "copies": "Ejemplares",
                 "nothing": "Nada",
                 "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
                 "art": "Arte",
@@ -3520,9 +3535,12 @@
                 "sealed": "Lleva el sello del gremio",
                 "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
                 "yes": "Liberar",
-                "no": "Quedármelo"
+                "no": "Quedármelo",
+                "shiny": "Variocolor",
+                "one_of_each": "Todos son repetidos: uno de cada se queda contigo."
             },
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
             "town_look": {
                 "note": "Aspecto en el pueblo: {{name}} (solo en el pueblo; en las mazmorras va tu líder)"
             },
@@ -5410,6 +5428,7 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
+                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -5720,6 +5739,7 @@
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
             "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
             "hintTouch": "Toca el cuadro de chat de la parte inferior del registro cuando quieras.",
+            "hintTouchFloor": "A solas en una mazmorra, abre el chat desde el menú: elige Chat.",
             "solo": "Estás hablando solo. Forma un grupo para que te oigan.",
             "soloHint": "Estás hablando solo. Forma un grupo para que te oigan. Los demás se unen desde Jugar juntos: comparte tu código de grupo de 6 caracteres o introduce el de un amigo en «Unirse con código».",
             "openNoParty": "Abrir el chat: estás hablando solo",
@@ -10507,6 +10527,12 @@
                 "notReady": "No listo",
                 "theirReady": "{{name}} está listo. Pulsa Listo cuando lo estés tú",
                 "waiting": "Estás listo, esperando a {{name}}"
+            },
+            "limit": {
+                "mine": "Demasiados por hoy. Esto te daría {{items}} y hoy aún puedes recibir {{room}} de otros jugadores, de un total de {{max}} al día. {{name}} tiene que ofrecer menos para que puedas pulsar Listo.",
+                "mineNone": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Aún puedes dar objetos: {{name}} tiene que quitar antes los suyos de la mesa.",
+                "theirs": "Demasiados para {{name}} por hoy. Esto le daría {{items}} y hoy aún puede recibir {{room}} de otros jugadores, de un total de {{max}} al día. Ofrece menos antes de pulsar Listo.",
+                "theirsNone": "{{name}} ya ha recibido hoy {{max}} objetos de otros jugadores, el máximo diario. Quita los tuyos de la mesa antes de pulsar Listo."
             }
         },
         "results": {
@@ -11766,7 +11792,8 @@
                 "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
                 "claimed-items-only": "¡Has reclamado {{items}}!",
                 "rescue-confirmed": "¡Rescate confirmado!",
-                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Este rescate incluye {{item}}, así que entrégalo otro día. El trabajo te espera."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -20153,7 +20180,8 @@
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
-                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
+                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -20268,7 +20296,10 @@
                     "intent-unreconciled": "el anfitrión no llegó a confirmar tus últimas acciones",
                     "round-gap": "se perdió una ronda",
                     "handover": "el anfitrión del piso no traspasó el piso"
-                }
+                },
+                "own-floor": "Solo tú ves {{item}} aquí. No se puede entregar a un compañero.",
+                "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, así que {{item}} se queda en el suelo.",
+                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores."
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
@@ -20346,7 +20377,20 @@
                 "kept": "No sueltas {{item}}."
             },
             "fish": {
-                "no-water": "No hay agua a tu lado para pescar."
+                "no-water": "No hay agua a tu lado para pescar.",
+                "cast": "Lanzas el sedal al agua…",
+                "nothing": "No pica nada.",
+                "quiet": "El agua de aquí se ha quedado en calma.",
+                "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
+                "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
+                "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
+                "tickets": "Boletos del estanque ganados: {{n}}.",
+                "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
+                "ticket-cap-reached": "Esta vez no hay boleto del estanque: las capturas dan {{cap}} al día y ya los tienes todos. Mañana habrá más.",
+                "rod-unlocked": {
+                    "good": "¡Tus capturas te han valido la Caña Buena!",
+                    "super": "¡Tus capturas te han valido la Supercaña!"
+                }
             },
             "lookalike": {
                 "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
@@ -20463,6 +20507,7 @@
                 "give": "Dar",
                 "sell": "Vender",
                 "stairs": "Escaleras",
+                "fish": "Pescar",
                 "quick": "Ranura rápida…",
                 "quick_title": "Ranura rápida: {{item}}",
                 "quick_row": "Ranura {{slot}}: {{item}}",
@@ -20564,6 +20609,7 @@
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
+                "open": "Abrir el registro",
                 "panel_title": "Registro de mazmorra",
                 "title": "Registro"
             },
@@ -21233,7 +21279,8 @@
             "registerClosed": "Su registro del Gremio está cerrado, así que no puede viajar.",
             "awayElsewhere": "Está en PMD con otra cuenta. Vincula esa cuenta para moverlo.",
             "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo.",
-            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero."
+            "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
+            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -21432,7 +21479,8 @@
             "inProgress": "{{name}} ya está en marcha. Dale un momento.",
             "heldByMarket": "Está a la venta o en un paquete en el Trade Post. Recupéralo del Post primero.",
             "registerClosed": "Su ficha del Registro del Gremio está cerrada, así que no puede viajar.",
-            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo."
+            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {

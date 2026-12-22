@@ -178,6 +178,7 @@ function client(net: FakeNet, id: string, partner: string, spawns: { peerId: str
         playGhostPose: (peerId: string, pose: string) => stamp(`${peerId} ${pose}`),
         run: { floorSeed: () => 99 },
         dungeonState: {
+            ownItemAt: () => null,
             setItemAt: (x: number, y: number, key: string) => {
                 floor.set(`${x},${y}`, key);
                 stamp(`${key} on the floor at ${x},${y}`);

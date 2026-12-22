@@ -38,6 +38,11 @@ export interface SpawnOptions {
     levelMin: number;
     levelMax: number;
     /**
+     * More ground tiles for the floor's opening enemies, after the ones the
+     * generator marked (`extraFoeSites`): the Pit floor below a rest floor.
+     */
+    extraTiles?: readonly GridPosition[];
+    /**
      * The dungeon this floor belongs to, so an explicit `SpawnEntry.level`
      * can be fitted to it (clampSpawnLevel). Absent → explicit levels are
      * taken as-is (free-roam/debug, which has no dungeon curve to fit).
@@ -421,7 +426,7 @@ export class EnemySpawner {
             listTiles,
             options?.secondaryTerrain,
             BALANCE.maxEnemiesPerFloor,
-        );
+        ).concat((options?.extraTiles ?? []).map(pos => ({ ...pos, secondary: false })));
 
         // Prepare spawn tasks with pre-selected species and levels. Shiny
         // rolls happen HERE, in the synchronous seeded-stream section, so

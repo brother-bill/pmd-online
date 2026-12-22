@@ -371,13 +371,13 @@ describe('checkbox keyboard operability', () => {
     });
 
     /**
-     * The register's ONE checkbox since its roster became a box of icons
-     * (doc 29 §6f, 2026-10-12): the shiny filter. Set free marks cells in a
+     * The register's only checkboxes since its roster became a box of icons
+     * (doc 29 §6f, 2026-10-12): the shiny and duplicates filters. Set free marks cells in a
      * select mode (toggle buttons with aria-pressed) rather than ticking a
      * checkbox per row, so the per-member boxes this block used to drive are
      * gone — the selection itself is fenced in the dialog's own spec.
      */
-    describe('Team register — shiny filter', () => {
+    describe('Team register — shiny and duplicates filters', () => {
         const roster: PmdRosterEntry[] = [
             {
                 id: 'mon-0001',
@@ -425,6 +425,8 @@ describe('checkbox keyboard operability', () => {
                             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
                             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                                 Promise.resolve(applyRosterQuery(roster, query)),
+                            // The duplicates filter counts the whole roster.
+                            getRoster: () => Promise.resolve(roster),
                             getBag: () => Promise.resolve([]),
                         },
                     },
@@ -478,12 +480,29 @@ describe('checkbox keyboard operability', () => {
             ).toBe(true);
         });
 
-        it('exposes checkbox role, checked state and a name on its one box', async () => {
+        it('toggles the duplicates filter on and off with SPACE', async () => {
+            const dialog = openIn(TeamManagementDialogComponent) as unknown as {
+                store: { filters: () => { duplicates: boolean } };
+            };
+            await settle();
+            await openFilters();
+            const [box] = boxes('[data-testid="filter-duplicates"]');
+            expect(pressSpace(box)).toBe(true);
+            await settle();
+            expect(dialog.store.filters().duplicates).toBe(true);
+            expect(box.checked).toBe(true);
+            expect(pressSpace(box)).toBe(true);
+            await settle();
+            expect(dialog.store.filters().duplicates).toBe(false);
+            expect(box.checked).toBe(false);
+        });
+
+        it('exposes checkbox role, checked state and a name on both boxes', async () => {
             openIn(TeamManagementDialogComponent);
             await settle();
             await openFilters();
             const found = boxes();
-            expect(found.length).toBe(1);
+            expect(found.length).toBe(2);
             for (const box of found) expectCheckboxSemantics(box);
         });
     });

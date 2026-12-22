@@ -14,6 +14,7 @@ import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unloc
 import { tiersCrossed } from '../../../../shared/lib/rank/rank-engine';
 import { rankTierPaidFlag } from '../../../../shared/lib/rank/rank-rewards';
 import { EggService } from '../egg.service';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 
 /**
@@ -82,6 +83,7 @@ function session(rows: Rows) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
+            new FakePartyGoods().provider(),
             { provide: DatabaseService, useValue: db.service },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             // The items are owed through the real pending-grant store, so a

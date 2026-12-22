@@ -981,6 +981,12 @@ export interface TurnEngineContext {
      */
     addMessage(key: string | LogLine, params?: LogParams): void;
     /**
+     * Party floors (doc 100 §4.8): the line that says why the leader may not
+     * take what lies on `at`, or null when they may. Only another player's
+     * goods past the daily limit are ever refused. Absent solo.
+     */
+    floorItemRefusal?(at: GridPosition): LogLine | null;
+    /**
      * An area move resolves its targets one at a time (doc 07 §3.5). Called
      * just before target `index` (0-based, the strike's order) is announced
      * and hit, so a caller can tag the log lines and events that follow as

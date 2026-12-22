@@ -1,0 +1,152 @@
+/**
+ * `pnpm sim:pit`: how deep a team gets in the Pit with rest floors (doc 97)
+ * and without them, on the same seeds and teams (`PitRunSim`). The owner's
+ * rule for that feature is that it must not make the Pit easier (2026-12-22):
+ * run this before turning `BALANCE.pitRest` on or changing its numbers.
+ *
+ * It is a tool, not a test: nothing in the suite includes it
+ * (`vitest.pit-sim.config.ts`). PIT_SIM_SEEDS sets the seeds per team
+ * (default 4), PIT_SIM_GAPS the gap between rest floors ("20-25", the
+ * default is the shipped one), PIT_SIM_FOES_AFTER a comma list of
+ * what-if `foesAfterRest` values (1 is none), PIT_SIM_CARELESS=1 a player who never picks a
+ * move (`PitSimOptions.careless`), PIT_SIM_PARTIES a comma list of the rows'
+ * numbers in `PARTIES` ("2,3"), PIT_SIM_SHARD ("1/3") plays a share of the
+ * teams, so the run can be split over processes: each writes its runs to
+ * `node_modules/.cache/pit-sim/` (PIT_SIM_OUT overrides) and the last one to
+ * finish prints the table over all of them.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, it, vi } from 'vitest';
+import { BALANCE } from '../../app/shared/config/balance.config';
+import type { PitRestRule } from '../../app/shared/config/pit-config';
+import { QUIZ_CONFIG } from '../../app/features/story/scenes/personality-quiz/game-config';
+import { PARTNER_CANDIDATES } from '../../app/features/story/config/partner-registry';
+import { PitRunSim, type PitSimOptions, type PitSimRun } from './pit-run-sim';
+
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const SEEDS = Number(env['PIT_SIM_SEEDS'] ?? 4);
+const [SHARD, SHARDS] = (env['PIT_SIM_SHARD'] ?? '1/1').split('/').map(Number);
+const [MIN_GAP, MAX_GAP] = (env['PIT_SIM_GAPS'] ?? `${BALANCE.pitRest.minGapFloors}-${BALANCE.pitRest.maxGapFloors}`).split('-').map(Number);
+const TAG = `${MIN_GAP}-${MAX_GAP}${env['PIT_SIM_CARELESS'] === '1' ? '-careless' : ''}`;
+const OUT = resolve(env['PIT_SIM_OUT'] ?? 'node_modules/.cache/pit-sim');
+const CARELESS = env['PIT_SIM_CARELESS'] === '1';
+const WANTED = env['PIT_SIM_PARTIES']?.split(',').map(Number);
+const LAST_FLOOR = 150;
+const RULE: PitRestRule = { enabled: true, minGapFloors: MIN_GAP, maxGapFloors: MAX_GAP, foesAfterRest: BALANCE.pitRest.foesAfterRest };
+/** What-if values of `foesAfterRest`, each a walked and a healed row. */
+const FOE_SCALES = env['PIT_SIM_FOES_AFTER']?.split(',').map(Number);
+
+const ARMS: Readonly<Record<string, PitSimOptions['rest']>> = FOE_SCALES ? {
+    'no rest floors': null,
+    ...Object.fromEntries(FOE_SCALES.flatMap(foesAfterRest => (['cross', 'heal'] as const).map(use => [
+        `${use === 'cross' ? 'walked through' : 'healed to full'}, x${foesAfterRest} foes after`,
+        { rule: { ...RULE, foesAfterRest }, use },
+    ]))),
+} : {
+    'no rest floors': null,
+    'rest floors, walked through': { rule: RULE, use: 'cross' },
+    'rest floors, healed to full': { rule: RULE, use: 'heal' },
+    // A player who picks moves already has the best their level offers, so
+    // these two came out run for run the same as the row above for them
+    // (2026-12-22): only the careless player's table has them.
+    ...(CARELESS
+        ? {
+              'rest floors, healed, leader buys one move': { rule: RULE, use: 'heal-and-one-move' },
+              'rest floors, healed, everyone buys the best moves': { rule: RULE, use: 'heal-and-relearn' },
+          } as const
+        : {}),
+};
+const BASE = 'no rest floors';
+const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
+type Team = readonly [leader: string, partner: string];
+/**
+ * Who goes down, and with what: the bag goes in with the team. A new save's
+ * team seldom sees floor 20, so the teams that say something about a rest
+ * floor are the strong ones, at a packed bag and at a hoarder's.
+ */
+const STRONG: readonly Team[] = [
+    ['Groudon', 'Metagross'], ['Garchomp', 'Tyranitar'], ['Mewtwo', 'Rayquaza'], ['Salamence', 'Gyarados'],
+    ['Dragonite', 'Snorlax'], ['Lucario', 'Togekiss'], ['Kyogre', 'Swampert'], ['Charizard', 'Blastoise'],
+    ['Lugia', 'Blaziken'], ['Aggron', 'Gardevoir'], ['Arceus', 'Slaking'], ['Excadrill', 'Volcarona'],
+];
+const PACKED = { oran_berry: 10, sitrus_berry: 5, reviver_seed: 5, max_elixir: 4 };
+const HOARD = { oran_berry: 10, sitrus_berry: 20, reviver_seed: 15, max_elixir: 12 };
+const PARTIES: Readonly<Record<string, { teams: readonly Team[]; bag: Readonly<Record<string, number>> }>> = {
+    'quiz starters, packed bag': {
+        teams: STARTERS.map((starter, i) => {
+            const partners = PARTNER_CANDIDATES.filter(p => p !== starter);
+            return [starter, partners[(i * 7) % partners.length]!] as const;
+        }),
+        bag: PACKED,
+    },
+    'strong teams, packed bag': { teams: STRONG, bag: PACKED },
+    'strong teams, a hoarder\'s bag': { teams: STRONG, bag: HOARD },
+};
+
+type Runs = Record<string, Record<string, PitSimRun[]>>;
+
+const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const quantile = (xs: readonly number[], q: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(q * xs.length))];
+/** Half the width of a mean's 95% interval. */
+const margin = (xs: readonly number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
+
+function table(runs: Runs): string {
+    const lines = [`Rest floors every ${MIN_GAP} to ${MAX_GAP} floors${CARELESS ? ', a player who never picks a move' : ''}. "vs none" pairs each run with the same team and seed without rest floors.`, ''];
+    for (const [party, arms] of Object.entries(runs)) {
+        const base = arms[BASE]!;
+        const met = base.map(run => run.reached >= MIN_GAP);
+        lines.push(
+            `### ${party} (${base.length} runs, ${met.filter(Boolean).length} of them reach floor ${MIN_GAP} without rest floors)`, '',
+            '| | mean floor | median | best tenth from | reach 25 | reach 50 | beat 50 | vs none, floors | vs none, floors fought | turns waited per rest floor |',
+            '|---|---|---|---|---|---|---|---|---|---|',
+        );
+        for (const [arm, played] of Object.entries(arms)) {
+            const floors = played.map(run => run.reached);
+            const share = (floor: number) => `${((100 * floors.filter(f => f >= floor).length) / floors.length).toFixed(1)}%`;
+            const gained = floors.map((floor, i) => floor - base[i]!.reached);
+            const fought = played.map((run, i) => run.reached - run.restFloors - base[i]!.reached);
+            const signed = (xs: number[]) => (arm === BASE ? '' : `${mean(xs) >= 0 ? '+' : ''}${mean(xs).toFixed(2)} ± ${margin(xs).toFixed(2)}`);
+            const rests = played.reduce((sum, run) => sum + run.restFloors, 0);
+            const turns = played.reduce((sum, run) => sum + run.turnsRested, 0);
+            lines.push(`| ${[arm, mean(floors).toFixed(2), quantile(floors, 0.5), quantile(floors, 0.9), share(25), share(50), share(51), signed(gained), signed(fought), rests ? Math.round(turns / rests) : ''].join(' | ')} |`);
+        }
+        lines.push('');
+    }
+    return lines.join('\n');
+}
+
+describe('Pit depth sim', () => {
+    it('prints the table', { timeout: 0 }, async () => {
+        mkdirSync(OUT, { recursive: true });
+        // Every strike logs a line; a run is tens of thousands of them
+        const quiet = (['log', 'debug', 'info'] as const).map(name => vi.spyOn(console, name).mockImplementation(() => undefined));
+        const runs: Runs = {};
+        for (const [party, { teams, bag }] of Object.entries(PARTIES).filter((_, i) => !WANTED || WANTED.includes(i + 1))) {
+            runs[party] = Object.fromEntries(Object.keys(ARMS).map(arm => [arm, []]));
+            for (const [t, [starter, partner]] of teams.entries()) {
+                if (t % SHARDS !== SHARD - 1) continue;
+                for (let i = 0; i < SEEDS; i++) {
+                    const seed = 1 + t * 1000 + i;
+                    for (const [arm, rest] of Object.entries(ARMS)) {
+                        runs[party][arm]!.push(await new PitRunSim({ seed, players: [{ starter, partner, bag }], rest, careless: CARELESS, lastFloor: LAST_FLOOR }).descend());
+                    }
+                }
+            }
+        }
+        for (const spy of quiet) spy.mockRestore();
+        const file = (shard: number) => join(OUT, `runs-${TAG}-${shard}of${SHARDS}.json`);
+        writeFileSync(file(SHARD), JSON.stringify({ seeds: SEEDS, runs }));
+        const all: Runs = {};
+        for (let shard = 1; shard <= SHARDS; shard++) {
+            if (!existsSync(file(shard))) return;
+            const part = JSON.parse(readFileSync(file(shard), 'utf8')) as { seeds: number; runs: Runs };
+            for (const [party, arms] of Object.entries(part.runs)) {
+                for (const [arm, played] of Object.entries(arms)) ((all[party] ??= {})[arm] ??= []).push(...played);
+            }
+        }
+        const report = table(all);
+        writeFileSync(join(OUT, `report-${TAG}.md`), `${report}\n`);
+        console.log(report);
+    });
+});

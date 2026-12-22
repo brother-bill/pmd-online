@@ -188,6 +188,7 @@ describe('the dungeon shutdown and the party session', () => {
         session.onStairsReady = vi.fn();
         Object.assign(scene, {
             dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
+            fishingSpot: { setHere: vi.fn() },
             storySay: { close: vi.fn() },
             floorEntry: { clear: vi.fn() },
             cutsceneCue: { clear: vi.fn() },

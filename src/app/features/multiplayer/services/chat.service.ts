@@ -278,6 +278,12 @@ export class ChatService {
     readonly selectToggleLive = signal(false);
 
     /**
+     * The dungeon Menu lists a Chat row (widget-mirrored): alone on a floor,
+     * by touch, the panel there is the log only. Read through `FLOOR_CHAT`.
+     */
+    readonly menuOffered = signal(false);
+
+    /**
      * Free-text Team Talk, on unless the player turned it off in the audio
      * settings' Chat section. Starts `true` (not "unknown") so free text that
      * lands in the gap before the profile is first read still renders —
@@ -376,7 +382,7 @@ export class ChatService {
     /** Each direct message as it lands in the log: the widget's announcement, whatever channel is up. */
     readonly directReceived: Observable<ChatEntry> = this._directReceived.asObservable();
     private readonly _openRequested = new Subject<void>();
-    /** Open the composer on the channel picked now (`openFriendChat`): the widget's to do, which owns the panel. */
+    /** Open the composer on the channel picked now (`openFriendChat`, `openComposer`): the widget's to do, which owns the panel. */
     readonly openRequested: Observable<void> = this._openRequested.asObservable();
     private readonly _directFailed = new Subject<ChatFriend>();
     /** A line to this friend was not delivered; the relay never says why (doc 84 §4.2). */
@@ -546,6 +552,14 @@ export class ChatService {
         this.setFriend(userId);
         this._openRequested.next();
         return true;
+    }
+
+    /**
+     * Open the whole chat on the channel as it stands (the dungeon Menu's
+     * Chat row). The caller closes its own surface first, as above.
+     */
+    openComposer(): void {
+        this._openRequested.next();
     }
 
     /**

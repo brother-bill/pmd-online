@@ -242,6 +242,13 @@ export class TileInteractionHandler {
         const itemKey = tileState.hasItem.itemKey;
         const count = tileState.hasItem.count ?? 1;
         const missionId = tileState.hasItem.missionId;
+        const own = tileState.hasItem.own ? { own: true as const } : {};
+        // Before the full-bag prompt too: a swap would take it just the same.
+        const refusal = context.floorItemRefusal?.(pos);
+        if (refusal) {
+            context.addMessage(refusal);
+            return null;
+        }
         // A ware on the carpet is held for purchase, not owned. Once the
         // brothers are hostile nobody is left behind the counter to charge
         // you, so it goes straight into the bag, but it is still stolen: its
@@ -251,7 +258,7 @@ export class TileInteractionHandler {
         // keeps them off.)
         const shopPrice = tileState.hasItem.shopPrice;
         if (shopPrice !== undefined && !this.store.shopHostile?.()) {
-            return this.holdShopItem(pos, itemKey, count, shopPrice, context);
+            return this.holdShopItem(pos, itemKey, count, shopPrice, context, own);
         }
         // Poké piles bypass the bag entirely: the whole pile lands in
         // run-locked money (banked on a successful exit, doc 03)
@@ -272,7 +279,7 @@ export class TileInteractionHandler {
         if (shopPrice !== undefined) this.store.bookStolenWare?.(shopPrice);
         context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-            x: pos.x, y: pos.y, itemKey, count, missionId,
+            x: pos.x, y: pos.y, itemKey, count, missionId, ...own,
         });
         return { type: 'item', itemKey };
     }
@@ -443,6 +450,7 @@ export class TileInteractionHandler {
         count: number,
         price: number,
         context: TurnEngineContext,
+        own: { own?: true },
     ): TileInteractionResult {
         const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
@@ -454,7 +462,7 @@ export class TileInteractionHandler {
         context.addMessage('dungeon.log.shop.held-for-purchase', { item: itemName, amount: price });
         // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
         // rejected claim rolls the hold back with the item (scene handler).
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count, ...own });
         return { type: 'item', itemKey };
     }
 

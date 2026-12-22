@@ -331,6 +331,14 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         for (const row of killRows()) expect(row.scale, row.what).toBeGreaterThan(0);
     });
 
+    // Turning in a full board can cross a rank tier, and `awardRp` pays
+    // the tier's `rewardMoney` into the wallet in the same write. The
+    // contracts' money burst covers both.
+    it('allows a full board turned in at once together with the rank-up it can cross', () => {
+        const board = fullBoard();
+        expect(SAVE_PLAUSIBILITY_RATES.money.burst).toBeGreaterThanOrEqual(board.money + bestRankUpMoney(board.rp));
+    });
+
     /**
      * KNOWN GAPS: honest play the contracts' bounds do not cover yet. Each is
      * `it.fails`, the e2e suite's `knownGap`: it passes while the gap is
@@ -350,14 +358,6 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         it.fails('allows the Poké an hour pays with every floor\'s buried piles dug out', () => {
             const honest = honestMoneyPerHour(true);
             expect(SAVE_PLAUSIBILITY_RATES.money.perHour, `best run: ${honest.what}`).toBeGreaterThanOrEqual(honest.perHour);
-        });
-
-        // Turning in a full board can cross a rank tier, and `awardRp` pays
-        // the tier's `rewardMoney` into the wallet in the same write. The
-        // contracts' money burst is the board alone.
-        it.fails('allows a full board turned in at once together with the rank-up it can cross', () => {
-            const board = fullBoard();
-            expect(SAVE_PLAUSIBILITY_RATES.money.burst).toBeGreaterThanOrEqual(board.money + bestRankUpMoney(board.rp));
         });
     });
 });
