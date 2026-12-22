@@ -121,6 +121,8 @@ export class EnemyEntity implements DungeonEntity {
     private falling = false;
     /** `destroy` came while the body was still `falling`. */
     private leftWhileFalling = false;
+    /** The body has left the board for good (`destroy`). */
+    private destroyed = false;
 
     constructor(
         public readonly id: string,
@@ -713,6 +715,9 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async playDamageFlash(): Promise<void> {
+        // An area move's later flash can come due for a body that has left
+        // (a guarded client whose attacker the same move felled).
+        if (this.destroyed) return;
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
         if (!this.keepsOwnDefeat()) prepareFaintSpin(this.animationDriver);
 
@@ -722,6 +727,7 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         await playHitBlink(this.scene, [this.sprite, this.shadow]);
+        if (this.destroyed) return;
 
         // Return to idle after hurt
         if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
@@ -941,6 +947,7 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     destroy(): void {
+        this.destroyed = true;
         this.cancelWalk?.();
         this.endCoast(false);
         this.clearPendingIdle();

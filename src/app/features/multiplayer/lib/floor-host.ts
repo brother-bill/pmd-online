@@ -183,8 +183,23 @@ function sameTile(a: GridPos, b: GridPos): boolean {
     return a.x === b.x && a.y === b.y;
 }
 
-/** An outlaw's enemy id is its mission's (`spawnOutlaw`). */
+/** An outlaw's enemy id is its mission's (`spawnOutlaw`), and so is a bodyguard job's attacker's. */
 const OUTLAW_PREFIX = 'outlaw-';
+
+/**
+ * The client a mission guards on this floor, if it is a bodyguard job: the
+ * only escort that shares a floor with its mission's completion, since a plain
+ * one completes on arrival and is not placed. `down` covers one whose HP has
+ * been ordered to 0 with its defeat still to come.
+ */
+function guardedClient(
+    state: FloorSimState,
+    missionId: string,
+): { escortId: string; species: string; down: boolean } | undefined {
+    const escort = state.escorts?.[`escort-${missionId}`];
+    if (!escort) return undefined;
+    return { escortId: escort.escortId, species: escort.species, down: escort.defeated === true || escort.hp <= 0 };
+}
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -756,13 +771,21 @@ export class FloorHost {
                     }),
                 ]);
 
-            case 'completeMission':
+            case 'completeMission': {
                 // Only objectives in the starter-negotiated plan may enter
                 // shared state. Repeats are acknowledgements by silence: the
                 // completion is already in snapshots/history and save writes
                 // are owner-idempotent.
                 if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
                 if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
+                // A bodyguard job needs its client standing and its attacker
+                // beaten (the KO is always reported ahead of this). The second
+                // is for a peer that could not place the attacker and reports
+                // the arrival, while everybody else is still fighting it.
+                const guarded = guardedClient(state, intent.missionId);
+                const attackerId = `${OUTLAW_PREFIX}${intent.missionId}`;
+                if (guarded?.down) return [];
+                if (guarded && state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
                 return [
                     this.emit({
                         kind: 'missionCompleted',
@@ -770,6 +793,7 @@ export class FloorHost {
                         byPeerId: from,
                     }),
                 ];
+            }
 
             case 'dropItem': {
                 // The dropper already put it on their own floor, so this is
@@ -1214,7 +1238,8 @@ export class FloorHost {
      * never fire for a peer's strike (`captureCombatEvent` drops them):
      * - a calm shopkeeper who took damage turns the shop (`shopTurnedHostile`,
      *   the assault the attacker's own `KECLEON_THEFT` used to report);
-     * - a fallen outlaw completes its agreed mission (`missionCompleted`);
+     * - a fallen outlaw completes its agreed mission (`missionCompleted`),
+     *   and a bodyguard job's attacker does while the client stands;
      * - a fallen escort is lost (`escortDefeated`).
      * Each is idempotent against the report the host's own engine still
      * sends for its own strike (the reducer and `validate` refuse a repeat).
@@ -1361,7 +1386,18 @@ export class FloorHost {
             const missionId = enemyId.slice(OUTLAW_PREFIX.length);
             if (!(state.missionIds ?? []).includes(missionId)) continue;
             if ((state.completedMissions ?? []).includes(missionId)) continue;
-            log.push(logLine('dungeon.log.mission.outlaw-defeated'));
+            const guarded = guardedClient(state, missionId);
+            if (guarded) {
+                // The client can go down in the very strike that fells its attacker.
+                const fell = after.some(body => body.kind === 'escortDefeated' && body.escortId === guarded.escortId);
+                if (guarded.down || fell) continue;
+                log.push(logLine('dungeon.log.mission.attacker-defeated', {
+                    target: state.enemies?.[enemyId]?.species ?? '',
+                    name: guarded.species,
+                }));
+            } else {
+                log.push(logLine('dungeon.log.mission.outlaw-defeated'));
+            }
             after.push({ kind: 'missionCompleted', missionId, byPeerId: from });
         }
         const assault = hits.some(

@@ -1783,9 +1783,18 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'missionCompleted': {
             if (!(state.missionIds ?? []).includes(body.missionId)) return next;
             if ((state.completedMissions ?? []).includes(body.missionId)) return next;
+            // A bodyguard job's client is on the floor when its job completes,
+            // and leaves it then: kept here, a peer's repair would stand it
+            // back up and the next floor would carry it. A plain escort
+            // completes on arrival and has no body to drop.
+            const escortId = `escort-${body.missionId}`;
             return {
                 ...next,
                 completedMissions: [...(state.completedMissions ?? []), body.missionId],
+                ...(next.escorts?.[escortId] ? { escorts: withoutEscort(next.escorts, escortId) } : {}),
+                ...(next.carriedEscorts?.[escortId]
+                    ? { carriedEscorts: withoutEscort(next.carriedEscorts, escortId) }
+                    : {}),
             };
         }
 

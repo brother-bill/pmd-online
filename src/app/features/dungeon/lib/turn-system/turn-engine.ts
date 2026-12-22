@@ -6531,6 +6531,16 @@ export class TurnEngine implements TurnEngineContext {
         else this.printLocalLine(line);
     }
 
+    /**
+     * Run `fn` once the blow resolving now has resolved every target and this
+     * target's hit has landed on screen, behind its lines: a held hit's own
+     * landing, else right after the synchronous resolution. Outside a blow it
+     * runs on the next microtask.
+     */
+    afterHitLands(fn: () => void): void {
+        if (!this.areaHits.hold(fn)) queueMicrotask(fn);
+    }
+
     private printLocalLine(line: LogLine): void {
         if (!this.areaHits.holdLine(line)) this.store.addMessage(line);
     }
@@ -9442,6 +9452,22 @@ export class TurnEngine implements TurnEngineContext {
         escort.stats.hp = 0;
         this.removeEntity(escort);
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * A mission escort whose job is done leaves the floor on its feet, so
+     * nothing answers a faint (Retaliate, Soul-Heart, the faint tally). Its HP
+     * is zeroed only once it is off the board: that is what a round already
+     * holding the body reads before it lets it act. Returns the tile it left.
+     */
+    sendEscortHome(escortId: string): GridPosition | undefined {
+        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
+        if (!escort || !escortId.startsWith('escort-')) return undefined;
+        const at = { ...escort.position };
+        this.removeEntity(escort);
+        escort.stats.hp = 0;
+        this.store.syncEntities(this.snapshotEntities());
+        return at;
     }
 
     private announceEscortMove(entity: DungeonEntity, to: GridPosition, direction?: Direction8): void {

@@ -49,6 +49,7 @@ Mission types at launch (each maps to generator + runtime behavior):
 | Find item | Mission item guaranteed in floor item pool | Item picked up + dungeon exited (any direction) |
 | Deliver item | Client waits on floor | Hand over the requested item from bag |
 | Escort | Client joins as fragile ally on floor 1 | Client alive at target floor destination |
+| Bodyguard (an escort with a `target`, #7152) | The client stands beside the leader and one attacker of the target species is staged as an outlaw is | Attacker beaten while the client stands. A fallen client, or leaving the floor first, ends the attempt and keeps the job |
 
 **Overlap is allowed and encouraged:** multiple accepted missions can point
 at the same dungeon and resolve in a single run ("you can overlap quests for

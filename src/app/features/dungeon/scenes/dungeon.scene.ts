@@ -144,6 +144,7 @@ import type {
     EntityStats,
     GridPosition,
     LogLine,
+    LogParams,
     MapWalkRequest,
     SecondaryTerrainKind,
     WeatherType,
@@ -985,6 +986,8 @@ export class DungeonScene extends BaseScene {
     private lastEnemyHpSync = new Map<string, number>();
     /** Escort completions reached during floor construction, reported after the floor ledger starts. */
     private pendingEscortCompletions: string[] = [];
+    /** Scene time the last host-resolved action's lines print here (`noteStrikeLog`). */
+    private strikeLogAt?: number;
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
     /**
@@ -5038,7 +5041,7 @@ export class DungeonScene extends BaseScene {
             };
             this.floorSync.onEscortDefeated = escortId => {
                 this.turnEngine?.defeatReplicatedEscort(escortId);
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                this.sayEscortFallen(escortId, (...line) => this.dungeonTurnStore.addMessage(...line));
             };
             // The host's seed stood it back up: stand our copy up from the
             // shared state the event just wrote.
@@ -5624,6 +5627,7 @@ export class DungeonScene extends BaseScene {
         // weekly's 99th) leaves for nowhere: the run ends there.
         const endsRun = this.run.isActive() && this.run.endsSeededRun?.(this.dungeonTurnStore.floorNumber()) === true;
         if (!endsRun) this.turnEngine?.regenerateOnLeaving('team');
+        this.leaveGuardedClients();
         if (this.run.isTutorial?.()) {
             await this.advanceFloor();
             return;
@@ -6099,11 +6103,22 @@ export class DungeonScene extends BaseScene {
         this.floorObjectiveIds?.clear();
     }
 
-    /** This floor's staged objectives that are still open (see the stairs). */
+    /**
+     * This floor's staged objectives that are still open (see the stairs). A
+     * bodyguard job is one only while its attacker and its client both stand:
+     * with the client down, the attempt is over and there is nothing to stay
+     * for. Read off the bodies, so a mid-floor joiner's floor asks too.
+     */
     private unfinishedFloorMissions(): Mission[] {
+        const staged = new Set(this.floorObjectiveIds ?? []);
+        for (const { mission } of this.activeMissions ?? []) {
+            if (missionVariantOf(mission) !== 'bodyguard') continue;
+            if (this.attackerStands(mission.id) && this.guardedClient(mission.id)) staged.add(mission.id);
+            else staged.delete(mission.id);
+        }
         return unfinishedFloorObjectives(
             this.activeMissions ?? [],
-            this.floorObjectiveIds ?? new Set(),
+            staged,
             this.sharedMissionsDone ?? new Set(),
             this.foundMissionItems ?? new Set(),
         );
@@ -6857,13 +6872,13 @@ export class DungeonScene extends BaseScene {
             }
             // Its line lands with the hit that caused it: an area move's
             // later target prints after its own hit (doc 07 §3.5).
-            const say = (key: string) =>
-                this.turnEngine ? this.turnEngine.addLocalMessage(key) : this.dungeonTurnStore.addMessage(key);
+            const say = (...line: [key: string, params?: LogParams]) =>
+                this.turnEngine ? this.turnEngine.addLocalMessage(...line) : this.dungeonTurnStore.addMessage(...line);
             if (data.entityId.startsWith('escort-')) {
                 if (!this.session.isActive()) {
-                    say('dungeon.log.mission.escort-fallen');
+                    this.sayEscortFallen(data.entityId, say);
                 } else if (this.floorSync.isHosting()) {
-                    say('dungeon.log.mission.escort-fallen');
+                    this.sayEscortFallen(data.entityId, say);
                     // An enemy attack's ordered hit packet comes first; its
                     // onEnemyActed callback follows with the HP clamp and KO.
                     if (this.dungeonTurnStore.phase() !== 'enemy') {
@@ -6873,8 +6888,10 @@ export class DungeonScene extends BaseScene {
                 return;
             }
             if (!data.entityId.startsWith('outlaw-')) return;
-            say('dungeon.log.mission.outlaw-defeated');
-            this.settleOutlawDefeat(data.entityId.slice('outlaw-'.length));
+            const missionId = data.entityId.slice('outlaw-'.length);
+            // A bodyguard job's attacker is no outlaw: it has its own line.
+            if (!this.guardJob(missionId)) say('dungeon.log.mission.outlaw-defeated');
+            this.settleOutlawDefeat(missionId);
         });
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
@@ -10952,7 +10969,7 @@ export class DungeonScene extends BaseScene {
         const mirror = this.peerMirrors.get(fromPeerId);
         for (const hit of hits) {
             if (!hit.fainted || !hit.targetEscortId) continue;
-            this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+            this.sayEscortFallen(hit.targetEscortId, (...line) => this.dungeonTurnStore.addMessage(...line));
             engine.defeatReplicatedEscort(hit.targetEscortId);
         }
         for (const enemyId of outcome.defeats) {
@@ -11181,6 +11198,7 @@ export class DungeonScene extends BaseScene {
             if (lines.length > 0) this.afterMs(landings[at] ?? logInMs, () => print(lines));
         });
         const tailInMs = groups ? Math.max(logInMs, landings[landings.length - 1] ?? 0) : logInMs;
+        this.noteStrikeLog(tailInMs);
         this.afterMs(tailInMs, () => {
             print(groups ? groups.tail : strike.log);
             if (own) this.takeOwnStrikeSelf(strike, own.request.action);
@@ -11204,6 +11222,11 @@ export class DungeonScene extends BaseScene {
             return this.entityGrid?.getAllAllies().find(ally => ally.id === hit.targetEscortId)?.position;
         }
         return hit.targetPeerId === this.session.selfId ? this.playerAdapter?.position : undefined;
+    }
+
+    /** A host-resolved action's lines print on this screen in `inMs` (`strikeLogAt`). */
+    private noteStrikeLog(inMs: number): void {
+        if (inMs > 0) this.strikeLogAt = this.time.now + inMs;
     }
 
     /** Run `fn` in `ms` on the scene clock, or now. */
@@ -11631,6 +11654,7 @@ export class DungeonScene extends BaseScene {
             }
         }
         const resting = own ? thrownItemRestingAt(item) : undefined;
+        this.noteStrikeLog(landInMs);
         this.afterMs(landInMs, () => {
             for (const line of item.log) this.dungeonTurnStore.addMessage(line);
             if (own && item.self) {
@@ -14037,6 +14061,8 @@ export class DungeonScene extends BaseScene {
         if (sprite?.warpAway) sprite.warpAway();
         else sprite?.destroy();
         this.missionClientSprites.delete(missionId);
+        // A bodyguard job caught up on from an adopted floor: its client left.
+        if (this.guardJob(missionId)) this.sendClientHome(missionId);
 
         const owned = this.ownsMission(missionId);
         const jobId = rescueJobIdFrom(missionId);
@@ -14074,9 +14100,14 @@ export class DungeonScene extends BaseScene {
     /**
      * An outlaw fell. In a party the host orders the completion for everyone
      * (`onMissionCompleted`); solo it is settled here, and either way it ends
-     * in "Leave the dungeon?".
+     * in "Leave the dungeon?". A bodyguard job's attacker comes here too, and
+     * goes to `attackerDown` once the blow that felled it has landed.
      */
     private settleOutlawDefeat(missionId: string): void {
+        if (this.guardJob(missionId)) {
+            this.afterHitLands(() => this.attackerDown(missionId));
+            return;
+        }
         if (this.session.isActive()) {
             this.floorSync.reportMissionCompleted(missionId);
             return;
@@ -14091,15 +14122,121 @@ export class DungeonScene extends BaseScene {
         this.requestLeave.queue('done', missionId);
     }
 
-    /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
+    /** The bodyguard job (#7152) `missionId` names on this run, or undefined for any other. */
+    private guardJob(missionId: string): Mission | undefined {
+        const mission = this.activeMissions?.find(entry => entry.mission.id === missionId)?.mission;
+        return mission && missionVariantOf(mission) === 'bodyguard' ? mission : undefined;
+    }
+
+    /** A job's escort client, while it stands on this floor. */
+    private guardedClient(missionId: string): DungeonEntity | undefined {
+        return this.entityGrid?.getAllAllies().find(ally => ally.id === `escort-${missionId}` && ally.stats.hp > 0);
+    }
+
+    /** Is a bodyguard job's attacker on this floor and on its feet? */
+    private attackerStands(missionId: string): boolean {
+        return (this.turnEngine?.getAllEnemies() ?? this.enemies ?? []).some(
+            enemy => enemy.id === `outlaw-${missionId}` && enemy.stats.hp > 0,
+        );
+    }
+
+    /**
+     * A bodyguard job's attacker fell: the job is done if the client stands.
+     * Asked once the whole blow has resolved (`afterHitLands`), so a client
+     * the same blow felled counts as fallen whichever was hit first. In a
+     * party the host orders the completion and refuses it for a client it has
+     * down; the host's own copy of the client is the party's, so it does not
+     * ask itself, while a guest whose copy is missing still reports.
+     */
+    private attackerDown(missionId: string): void {
+        const job = this.guardJob(missionId);
+        if (!job) return;
+        const stands = this.guardedClient(missionId) !== undefined;
+        const party = this.session.isActive();
+        if (!stands && (!party || this.floorSync.isHosting())) return;
+        if (stands) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.attacker-defeated', {
+                target: job.target ?? '',
+                name: job.client,
+            });
+        }
+        if (party) this.floorSync.reportMissionCompleted(missionId);
+        else this.settleEscortCompletion(missionId);
+    }
+
+    /**
+     * An escort client fell. A bodyguard job's says the attempt is over (it
+     * stays accepted, for another run), and nothing once the job is done: in
+     * a party the client can be hit in the moment before it leaves.
+     */
+    private sayEscortFallen(escortId: string, say: (key: string, params?: LogParams) => void): void {
+        const missionId = escortId.slice('escort-'.length);
+        const job = this.guardJob(missionId);
+        if (!job) say('dungeon.log.mission.escort-fallen');
+        else if (!this.missionDone(missionId)) say('dungeon.log.mission.guard-failed', { name: job.client });
+    }
+
+    /** Has this run's `missionId` been settled, ours or a teammate's? */
+    private missionDone(missionId: string): boolean {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        return entry !== undefined && isRunObjectiveDone(entry, this.sharedMissionsDone, new Set());
+    }
+
+    /**
+     * The team is leaving the floor. A bodyguard job staged on it whose client
+     * still stands was not finished, so the attacker is still there: the
+     * client does not follow (`spawnEscortClients`) and the attempt is over.
+     * Said here rather than on the next floor, which may be the boss's and
+     * stage no mission.
+     */
+    private leaveGuardedClients(): void {
+        for (const { mission } of this.activeMissions ?? []) {
+            if (missionVariantOf(mission) !== 'bodyguard' || this.missionDone(mission.id)) continue;
+            if (this.missionFloor(mission) !== this.dungeonTurnStore.floorNumber()) continue;
+            if (!this.guardedClient(mission.id)) continue;
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.guard-failed', { name: mission.client });
+        }
+    }
+
+    /** A bodyguard job is done: its client warps off the floor. */
+    private sendClientHome(missionId: string): void {
+        const at = this.turnEngine?.sendEscortHome(`escort-${missionId}`);
+        if (at) emitColumn('warp-departure', { at });
+    }
+
+    /** Run `fn` when the blow resolving now has resolved and landed (`TurnEngine.afterHitLands`). */
+    private afterHitLands(fn: () => void): void {
+        if (this.turnEngine) this.turnEngine.afterHitLands(fn);
+        else queueMicrotask(fn);
+    }
+
+    /**
+     * Settle an escort's shared arrival; only the mission owner writes the
+     * ledger. A bodyguard job settles here too, once its attacker is down (or
+     * could not be placed). Its client is standing on the floor, so its lines
+     * and its leaving wait for the blow, and the blow's own log, to land here.
+     */
     private settleEscortCompletion(missionId: string): void {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
         if (!entry || entry.mission.type !== 'escort') return;
         if (entry.doc ? entry.doc.status !== 'accepted' : this.sharedMissionsDone.has(missionId)) return;
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
-            name: entry.mission.client,
-        });
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
+        const farewell = () => {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
+                name: entry.mission.client,
+            });
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
+        };
+        if (this.guardJob(missionId)) {
+            this.afterHitLands(() => {
+                const logInMs = this.strikeLogAt === undefined ? 0 : this.strikeLogAt - this.time.now;
+                this.afterMs(logInMs, () => {
+                    farewell();
+                    this.sendClientHome(missionId);
+                });
+            });
+        } else {
+            farewell();
+        }
         if (this.ownsMission(missionId)) {
             void this.saveService.completeMission(missionId, { escorted: true });
         }
@@ -14153,7 +14290,11 @@ export class DungeonScene extends BaseScene {
         for (const entry of this.activeMissions) {
             const { mission } = entry;
             if (this.missionFloor(mission) !== floor) continue;
-            if (mission.type === 'escort') continue; // handled above
+            if (mission.type === 'escort') {
+                // The client is handled above; a bodyguard job's attacker is here.
+                if (missionVariantOf(mission) === 'bodyguard') await this.stageAttacker(mission, outlawTiles);
+                continue;
+            }
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
                 if (await this.spawnOutlaw(mission, outlawTiles)) this.floorObjectiveIds.add(mission.id);
@@ -14239,6 +14380,34 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A bodyguard job's floor (#7152): its attacker, staged as an outlaw is,
+     * under the same `outlaw-<missionId>` id, so a party replicates it as one.
+     * One that cannot be placed completes the job on arrival, as a plain
+     * escort's does, so it is never stuck. With no client here (it fell on
+     * the way down, or a joiner's has not been sent yet) there is nobody to
+     * attack, but the tile is drawn all the same: it comes off the seeded
+     * stream every client of a party reads the floor's sky from.
+     */
+    private async stageAttacker(mission: Mission, outlawTiles: Set<string>): Promise<void> {
+        if (!this.guardedClient(mission.id)) {
+            this.findFreeMissionTile();
+            return;
+        }
+        if (await this.spawnOutlaw(mission, outlawTiles)) this.floorObjectiveIds.add(mission.id);
+        else this.arriveWithEscort(mission.id);
+    }
+
+    /**
+     * An escort job is done on arrival. A party reports it once the floor's
+     * ledger has started, and its ordered arrival and a solo one are the same
+     * settlement, "Leave the dungeon?" included.
+     */
+    private arriveWithEscort(missionId: string): void {
+        if (this.session.isActive()) this.pendingEscortCompletions.push(missionId);
+        else this.settleEscortCompletion(missionId);
+    }
+
+    /**
      * True when the outlaw is on the floor. `outlawTiles` holds where this
      * floor's outlaws were staged so far, and takes this one's tile.
      */
@@ -14279,6 +14448,13 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(outlaw);
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
+        if (missionVariantOf(mission) === 'bodyguard') {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.attacker-here', {
+                target: mission.target,
+                name: mission.client,
+            });
+            return true;
+        }
         // Names the wanted species, never the guise. An impostor with
         // nobody to pass for, or a gang with no room to wait in, is
         // announced as the ordinary outlaw it is.
@@ -14356,6 +14532,10 @@ export class DungeonScene extends BaseScene {
      * fragile natural stats), carries across floors via allyCarry, completes
      * on reaching the target floor alive, and fails the run's attempt when
      * it faints (the mission stays accepted for a retry).
+     *
+     * A bodyguard job's client (#7152) is placed on its target floor as on any
+     * other, for `stageAttacker`, and goes no further than that floor: not
+     * into a detour off it and not down its stairs (`leaveGuardedClients`).
      */
     private async spawnEscortClients(floor: number, opts: { sameFloor?: boolean } = {}): Promise<void> {
         // Asked again after each escort's loads, as in `spawnPartyAllies`.
@@ -14378,20 +14558,22 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
 
-            // Reached the destination floor alive → mission complete
-            if (floor >= this.missionFloor(mission)) {
+            // Reached the destination floor alive → mission complete, unless
+            // the client still has an attacker to be guarded from
+            const guard = missionVariantOf(mission) === 'bodyguard';
+            const guarding = guard && floor === this.missionFloor(mission) && !this.secretRoom;
+            if (floor >= this.missionFloor(mission) && !guarding) {
                 if (floor > 1 && carried) {
-                    if (multiplayer) {
-                        this.pendingEscortCompletions.push(mission.id);
-                    } else {
-                        // The party's ordered arrival and a solo one are
-                        // the same settlement, "Leave the dungeon?" included.
-                        this.settleEscortCompletion(mission.id);
-                    }
+                    if (!guard) this.arriveWithEscort(mission.id);
                     this.allyCarry.delete(escortId);
                 }
                 continue;
             }
+            // A guarded client that cannot be stood on its floor has arrived
+            // all the same. Not on a rebuild: the attacker is already there.
+            const unplaced = () => {
+                if (guarding && carried && !opts.sameFloor) this.arriveWithEscort(mission.id);
+            };
 
             if (this.entityGrid !== grid || !this.playerAdapter) return;
             // A leader switch stands it back where it stood (`board`).
@@ -14401,7 +14583,10 @@ export class DungeonScene extends BaseScene {
                 : multiplayer
                   ? this.partyEscortTile(reserved)
                   : this.findAdjacentFreeTile(this.playerAdapter.position);
-            if (!pos) continue;
+            if (!pos) {
+                unplaced();
+                continue;
+            }
             reserved.add(`${pos.x},${pos.y}`);
             const spriteInfo = getPMDSpriteInfo(mission.client);
 
@@ -14421,7 +14606,10 @@ export class DungeonScene extends BaseScene {
                 { animations: animationsForMoves(moves) },
             );
             if (this.entityGrid !== grid) return;
-            if (!manager) continue;
+            if (!manager) {
+                unplaced();
+                continue;
+            }
 
             // The floor-scoped reset, except across a switch (`statsAfterRebuild`).
             const stats = localCarry
@@ -14447,7 +14635,7 @@ export class DungeonScene extends BaseScene {
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
             grid.add(escort);
-            if (floor === 1 && !carried) {
+            if (floor === 1 && !carried && !guarding) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,
                     floor: this.missionFloor(mission),
@@ -14493,6 +14681,12 @@ export class DungeonScene extends BaseScene {
         this.turnEngine?.addLocalMessage('dungeon.log.mission.escort-revived');
         if (this.session.isActive() && this.floorSync.isHosting()) {
             this.floorSync.hostReviveEscort(ally.id, ally.stats.hp);
+        }
+        // A bodyguard job's client felled by the blow that felled its
+        // attacker: on its feet again, it has nothing left to be guarded from.
+        const missionId = ally.id.slice('escort-'.length);
+        if (this.guardJob(missionId) && this.floorObjectiveIds.has(missionId) && !this.attackerStands(missionId)) {
+            this.attackerDown(missionId);
         }
     }
 

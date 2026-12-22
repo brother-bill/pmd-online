@@ -1,4 +1,4 @@
-import { MissionSchema, type Mission } from '@singularity/pmd-contracts';
+import { MissionSchema, missionVariantOf, type Mission } from '@singularity/pmd-contracts';
 
 /**
  * Whose missions a party run is actually running (doc 05 §1 + doc 10 §2).
@@ -268,13 +268,13 @@ export function isRunObjectiveDone<D extends { status: string }>(
 
 /**
  * The objectives this floor actually staged — a client standing on it, an
- * outlaw on it, a quest item lying on it — that are not done yet. These are
+ * outlaw or a bodyguard job's attacker on it, a quest item lying on it — that are not done yet. These are
  * what taking the stairs would walk away from, so they are what the "leave
  * anyway?" prompt names.
  *
  * `stagedHere` is the floor build's own record, never `targetFloor`: an
  * objective whose tile could not be found, a detour room (which shares the
- * floor number of the floor it left) and an escort (who leaves WITH you)
+ * floor number of the floor it left) and a plain escort (who leaves WITH you)
  * stage nothing, and a floor that holds nothing to come back for must not
  * ask.
  */
@@ -288,7 +288,7 @@ export function unfinishedFloorObjectives<D extends { status: string }>(
         .filter(
             entry =>
                 stagedHere.has(entry.mission.id) &&
-                entry.mission.type !== 'escort' &&
+                (entry.mission.type !== 'escort' || missionVariantOf(entry.mission) === 'bodyguard') &&
                 !isRunObjectiveDone(entry, sharedDone, found),
         )
         .map(entry => entry.mission);
