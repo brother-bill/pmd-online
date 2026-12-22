@@ -52,10 +52,12 @@ import {
 } from '../../../../../shared/config/regions/story-places';
 import { buildGateSnapshot } from '../../../../story/services/gate-snapshot';
 import {
+    WORLD_MAP,
     WORLD_MAP_DAILY_NODE,
     WORLD_MAP_PIT_NODE,
     WORLD_MAP_RAID_NODE,
     WORLD_MAP_WEEKLY_NODE,
+    getWorldMapNode,
 } from '../../../../../shared/config/town/world-map.config';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
@@ -439,6 +441,8 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 <div
                     class="places"
                     role="tabpanel"
+                    [attr.data-enter-from]="enterFrom()"
+                    (animationend)="listEntered($event)"
                     [id]="strip.panelId(tab())"
                     [attr.aria-labelledby]="strip.tabId(tab())">
                     @if (view() === 'map') {
@@ -851,6 +855,37 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 gap: var(--ui-space-2);
                 min-height: 0;
                 min-width: 0;
+            }
+
+            /* A map node's press brings the list in from the side away from
+               the node (doc 41 section 7.2). --ui-motion-shift, 0 under reduced
+               motion, takes the travel out and leaves the fade. No fill mode,
+               so no transform outlives the slide. */
+            .places[data-enter-from] {
+                --enter-x: calc(12px * var(--ui-motion-shift, 1));
+                animation: set-out-list-enter 160ms ease-out;
+            }
+
+            .places[data-enter-from='left'] {
+                --enter-x: calc(-12px * var(--ui-motion-shift, 1));
+            }
+
+            /* The travel is cut at the columns' edge, so the frame around
+               them has nothing to scroll to. Clip, not hidden: hidden would be
+               a scroller itself, and focusing a row could scroll it. */
+            .gate:has(> .places[data-enter-from]) {
+                overflow-x: clip;
+            }
+
+            @keyframes set-out-list-enter {
+                from {
+                    opacity: 0;
+                    transform: translateX(var(--enter-x));
+                }
+                to {
+                    opacity: 1;
+                    transform: none;
+                }
             }
 
             .map {
@@ -1301,6 +1336,8 @@ export class SetOutDialogComponent {
 
     protected readonly layout = signal<SetOutLayout>('wide');
     protected readonly view = signal<SetOutView>('list');
+    /** The side the list is sliding in from after a map node's press; null at rest and for every other way to the list. */
+    protected readonly enterFrom = signal<'left' | 'right' | null>(null);
     /** A short pane (a phone held sideways): the chrome gives the list its room. */
     protected readonly short = signal(false);
 
@@ -2383,6 +2420,7 @@ export class SetOutDialogComponent {
 
     protected selectTab(tab: GateTab): void {
         this.closePage(false);
+        this.enterFrom.set(null);
         this.tabPick.set(tab);
         this.view.set('list');
     }
@@ -2391,7 +2429,13 @@ export class SetOutDialogComponent {
     protected setView(view: SetOutView): void {
         if (this.view() === view) return;
         this.closePage(false);
+        this.enterFrom.set(null);
         this.view.set(view);
+    }
+
+    /** The list's own slide is over (a child's animation bubbles here too): drop the marker. */
+    protected listEntered(event: AnimationEvent): void {
+        if (event.target === event.currentTarget) this.enterFrom.set(null);
     }
 
     /** A chip over the list: flip "Has requests", or pick an event type. */
@@ -2466,7 +2510,8 @@ export class SetOutDialogComponent {
      * (in the List view, its first open place under the cursor); the Pit and
      * the Raid open their own rows on Events. The node that had focus is
      * gone with the map, so focus goes to the row the press asked for, or to
-     * the region's strip button when it lists nothing (a shut region).
+     * the region's strip button when it lists nothing (a shut region). The
+     * list slides in from the side away from the node; nothing waits for it.
      */
     protected chooseNode(nodeId: string): void {
         this.closePage(false);
@@ -2482,6 +2527,8 @@ export class SetOutDialogComponent {
             this.noticesOnly.set(false);
             want = '';
         }
+        const node = getWorldMapNode(nodeId);
+        this.enterFrom.set(node && node.x < WORLD_MAP.stageW / 2 ? 'right' : 'left');
         this.view.set('list');
         afterNextRender(
             {
@@ -2512,6 +2559,8 @@ export class SetOutDialogComponent {
     private openPage(id: string): void {
         if (this.pageRow() === id) return;
         this.pageRow.set(id);
+        // The page hides the list: a slide cut short here must not replay on the way back.
+        this.enterFrom.set(null);
         this.storyNotice.set('');
         this.dialogRef.disableClose = true;
         this.releaseInput();
