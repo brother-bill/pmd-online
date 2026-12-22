@@ -25,7 +25,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
-import { tileRefusesFloorItem, type DungeonStateManager } from '../dungeon-state';
+import { tileRefusesFloorItem, type DungeonStateManager, type LyingItem } from '../dungeon-state';
 import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
@@ -412,6 +412,9 @@ export interface HostStrikeTicket {
     settled: Promise<boolean>;
 }
 
+/** Why the full-bag prompt opened: an item stepped on, or the one kept from a Trawl (doc 95 §4). */
+export type FullBagSource = 'step' | 'trawl';
+
 /** Which await hit the bound — the labels `getPacingReport()` reports. */
 export type AnimationAwaitLabel =
     | 'player-action'
@@ -424,7 +427,8 @@ export type AnimationAwaitLabel =
     | 'speed-movement-batch'
     | 'enemy-attack'
     | 'trap-walk'
-    | 'trap-spring';
+    | 'trap-spring'
+    | 'trawl-gather';
 
 /**
  * What the turn loop lost to animations that never finished.
@@ -1336,7 +1340,21 @@ export class TurnEngine implements TurnEngineContext {
      * several slots (a 99-overflow stack, a sticky pile beside a clean one),
      * and a key would have swapped away whichever the engine found first.
      */
-    onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
+    onFullBagPrompt?: (itemKey: string, source: FullBagSource) => Promise<number | null>;
+
+    /**
+     * Trawl (doc 95 §4): the floor's lying items have left their tiles and
+     * fly to the leader at `to`. The scene redraws the floor and plays it;
+     * under reduced motion they only vanish.
+     */
+    onTrawlGather?: (items: readonly LyingItem[], to: GridPosition) => Promise<void>;
+
+    /**
+     * Trawl's pick (doc 95 §4): the scene asks which of the gathered items
+     * the leader keeps, and answers with its index, or null for none. Unset
+     * = nothing is gathered, so a floor nobody can choose on keeps its items.
+     */
+    onTrawlPick?: (items: readonly LyingItem[]) => Promise<number | null>;
 
     /**
      * The bag's fill for a "bag is full" line: SLOTS, one per stack, which
@@ -1346,30 +1364,37 @@ export class TurnEngine implements TurnEngineContext {
         return { used: this.store.inventorySlots(), max: this.store.bagCap() };
     }
 
-    /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
+    /** A full bag left the item where it lies: stepped over, or at the leader's feet (Trawl). */
+    private sayLeftForFullBag(item: string, source: FullBagSource): void {
+        if (source === 'trawl') this.addMessage('dungeon.log.trawl.left-full', { item, ...this.bagFill() });
+        else this.addMessage('dungeon.log.bag.full-stepped-over', { item, ...this.bagFill() });
+    }
+
+    /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1), or for a Trawl pick (doc 95 §4). */
     private async handleFullBag(
         itemKey: string,
         pos: GridPosition,
         count = 1,
         missionId?: string,
+        source: FullBagSource = 'step',
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
         const asked = this.onFullBagPrompt;
-        const index = (await asked?.(itemKey)) ?? null;
+        const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
         // The Egg is never the stack left on the tile (doc 91 §8): an Egg
         // not carried out of the dungeon is lost.
         const offered = index === null ? undefined : this.store.inventory()[index];
         if (offered && isEggItem(offered.itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // removeInventorySlot refuses a sticky slot, which is also the
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
         if (!slot) {
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // Trade the tile's item for the dropped stack (classic PMD swap).
@@ -1378,7 +1403,7 @@ export class TurnEngine implements TurnEngineContext {
         // rather than pocketing part of a pile the tile no longer has.
         if (!this.store.addToInventory(itemKey, count)) {
             this.store.addToInventory(slot.itemKey, slot.count);
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // A full bag reaches a ware only on a hostile carpet (a calm one
@@ -1928,6 +1953,11 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.applyFloorEntryPickup();
+            if (this.seededModifierId === 'trawl') {
+                await this.applyTrawl();
+                // The floor was torn down while the prompt stood open.
+                if (!this.running) return;
+            }
             this.applyScreenCleaner(this.everyoneOnFloor());
             this.applyFloorEntryTerrain();
             this.applyFloorEntryAbilities(this.everyoneOnFloor());
@@ -7636,10 +7666,10 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * The week's omen the run is played under (doc 95 §1.3, RM-2), or null
      * outside a Weekly Trial or before the first omen week. Set by the scene
-     * as each floor starts (`DungeonRunService.seededModifier`). It changes
-     * nothing yet: each omen is a guarded branch on this value where its
-     * effect already runs (Trawl in the floor-entry sequence, RM-3;
-     * Hallucination in the spawner and the floor reveal, RM-4).
+     * as each floor starts (`DungeonRunService.seededModifier`). Each omen
+     * is a guarded branch on this value where its effect runs: Trawl in the
+     * floor-entry sequence (`applyTrawl`). Hallucination, in the spawner and
+     * the floor reveal, is RM-4's and changes nothing yet.
      */
     private seededModifierId: SeededModifierId | null = null;
 
@@ -8122,6 +8152,53 @@ export class TurnEngine implements TurnEngineContext {
             });
             EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: find.item, returnedItemKey: null });
         }
+    }
+
+    /**
+     * Trawl, a Weekly Trial omen (doc 95 §4): as a floor begins, every item
+     * lying on it (`DungeonStateManager.takeLyingItems`) comes to the leader,
+     * who keeps one or none. The rest are gone. After Pickup and Honey
+     * Gather, so an ally's find is its own and this offers what is left.
+     *
+     * The kept item goes in the bag. With no room for it, it lies at the
+     * leader's feet and the ordinary full-bag prompt asks: a swap leaves the
+     * dropped stack there, and "leave it" leaves the item there, to walk
+     * back onto. No draws, and only on arrival: the caller skips it on a
+     * floor already in play, and what turns up later lies where it lands.
+     */
+    private async applyTrawl(): Promise<void> {
+        if (!this.onTrawlPick) return;
+        const items = this.dungeonState.takeLyingItems();
+        if (items.length === 0) return;
+        const at = { ...this.playerAdapter.position };
+        // The HUD behind the prompt shows this floor's team, not the last one's.
+        this.store.syncEntities(this.snapshotEntities());
+        await this.awaitAnimation(this.onTrawlGather?.(items, at), 'trawl-gather');
+        if (!this.running) return;
+        const index = await this.onTrawlPick(items);
+        if (!this.running) return;
+        const kept = index === null ? undefined : items[index];
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'trawl', keep: kept?.itemKey ?? null });
+        if (!kept) {
+            this.addMessage('dungeon.log.trawl.kept-none');
+            return;
+        }
+        const { itemKey, count } = kept;
+        if (this.store.addToInventory(itemKey, count)) {
+            this.addMessage('dungeon.log.trawl.kept', { item: indefiniteItem(itemKey) });
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
+            return;
+        }
+        // Never null in play: the floor's items have just been taken, so only
+        // stairs and Poké piles can hold a tile around the leader.
+        const feet = this.freeFloorItemTile(at);
+        if (!feet) {
+            this.sayLeftForFullBag(getItemDef(itemKey)?.name ?? itemKey, 'step');
+            return;
+        }
+        this.dungeonState.setItemAt(feet.x, feet.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count });
+        await this.handleFullBag(itemKey, feet, count, undefined, 'trawl');
     }
 
     /**

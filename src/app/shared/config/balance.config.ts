@@ -5780,6 +5780,12 @@ export const BALANCE = {
     throwArcHeightPerPixel: 0.3,
     throwSpriteScale: 0.8,
     /**
+     * Trawl's gathering (doc 95 §4.3): every item on the floor reaches the
+     * leader together, however far off it lay, so the pick opens after one
+     * beat on every floor. Under the turn loop's 2s animation bound.
+     */
+    trawlGatherMs: 600,
+    /**
      * The box a furniture piece's own art is contain-fitted into on a dungeon
      * floor tile (and in flight when thrown): the size of an `item/` sprite,
      * 16x16 on the CDN, so a Crate is a pickup's size and not a tile's

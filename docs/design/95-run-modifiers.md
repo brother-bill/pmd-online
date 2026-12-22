@@ -1,7 +1,8 @@
 # 95. Run modifiers on the Weekly Trial: Hallucination and Trawl first
 
 _Provenance: **a design approved by the owner on 2026-12-21, with the
-recommended answer to every question in §7; nothing built** (written by
+recommended answer to every question in §7; RM-1 to RM-3 built, Hallucination
+(RM-4) not yet** (written by
 fleet job 10618 on 2026-12-20, epic #85; the decisions recorded by fleet job
 10939 on 2026-12-21). The player request is painnodanna's "Run
 Modifiers" thread on Discord (2026-12-10): nine "ribbons", each with one
@@ -222,6 +223,30 @@ the team could hold.
   prompt. With reduced motion, the items simply vanish and the prompt
   opens.
 
+### §4.4 As built (RM-3, fleet job 11053, 2026-12-21)
+
+- **The operation**: `DungeonStateManager.getLyingItems` / `takeLyingItems`,
+  in the floor's scan order. A detour room (`markDetourRoom`) lists nothing.
+  That covers the sealed chamber and the Secret Bazaar (§4.1) and also the
+  hidden staircase's treasure room, which §4.1 did not name: it is behind its
+  own door too, and it lies between two floors rather than being one.
+- **The pick**: `TurnEngine.applyTrawl`, right after `applyFloorEntryPickup`.
+  `TrawlPickDialogComponent` lists the items as bag rows with "Keep none"
+  last, and the bag's item box says what the one under the cursor does. It is
+  asked even for a single item, and not at all on a floor with nothing lying
+  on it. Escape and B do nothing: taking nothing is a row, so a stray press on
+  arrival cannot cost the pick.
+- **A full bag**: the kept item is laid at the leader's feet and the full-bag
+  prompt asks. A swap leaves the dropped stack there. Leaving it leaves the
+  kept item there, to walk back onto. The prompt and the log say "kept" and
+  "at your feet" rather than "stepped on" and "stepped over".
+- **The input log**: `{ kind: 'choice', prompt: 'trawl', keep }`, the kept
+  item's key or null, and then the `full-bag` choice when it was asked. The
+  log's token is `T.n` / `T-` in pmd-contracts' `seeded-input-log.ts`. A
+  client pinned before it drops the pick and its log still reads. api-time
+  has to run the contract with the token before a client that writes it
+  plays an omen week (from 2027-W02), or it refuses that log.
+
 ## §5 Co-op, for later
 
 The Weekly Trial is solo, so neither modifier needs any sync now. If a
@@ -293,4 +318,8 @@ yet (Open items).
 ## Open items
 
 - none (proposed by fleet job 10939 on 2026-12-21 as fleet tickets `rm-1`
-  to `rm-4`, ids not yet assigned): the build of §8, RM-1 to RM-4.
+  to `rm-4`, ids not known here): the build of §8. RM-1, RM-2 and RM-3 are
+  built; RM-4 (Hallucination) is left.
+- none (the pmd-shared half of RM-3, fleet job 11053): the `libs/pmd-shared`
+  pin to the commit with the `T` token. Until it moves, the Trawl pick
+  reaches the recorder and is dropped (§4.4).

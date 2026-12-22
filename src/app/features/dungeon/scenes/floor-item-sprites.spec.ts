@@ -266,6 +266,9 @@ describe('floor item sprites follow the floor state', () => {
         releaseArt();
         await build;
         expect(drawnTiles(sprites)).toEqual(liveTiles(state));
+        // What lies behind a staircase's own door is never Trawl's (doc 95 §4.1).
+        expect(liveTiles(state).length).toBeGreaterThan(0);
+        expect(state.getLyingItems()).toEqual([]);
     });
 
     it('a teammate\'s claim takes the item off the floor and off the minimap at once', () => {

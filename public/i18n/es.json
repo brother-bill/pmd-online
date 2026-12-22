@@ -19944,6 +19944,11 @@
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
                 "sticky": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega."
             },
+            "trawl": {
+                "kept": "Arrastre: te has quedado con {{item}}.",
+                "kept-none": "Arrastre: no te has quedado con nada.",
+                "left-full": "¡Tu bolsa está llena ({{used}}/{{max}})! {{item}} queda a tus pies."
+            },
             "belly": {
                 "very-hungry": "Tienes muchísima hambre...",
                 "getting-empty": "Tu barriga se está vaciando...",
@@ -20545,10 +20550,17 @@
         "swap": {
             "title": "¡Bolsa llena!",
             "body": "Has pisado {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
+            "body_trawl": "Te has quedado con {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
             "leave": "Dejar {{item}}",
             "ariaLabel": "Cambiar {{name}} por {{item}}",
             "label": "La bolsa está llena",
             "swap": "Cambiar {{name}}"
+        },
+        "trawl": {
+            "title": "Arrastre: quédate con un objeto",
+            "hint": "Todos los objetos de este piso han venido a ti. Quédate con uno. El resto desaparece.",
+            "none": "No quedarse con ninguno",
+            "none_hint": "No te llevas nada y todos los objetos de aquí desaparecen."
         },
         "status": {
             "name": {

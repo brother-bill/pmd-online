@@ -580,6 +580,9 @@ bag nor the purse enters it.
   `bazaar` choice with the stall's key. The log has no token for it yet, so
   `SeededInputRecorder` drops it, as it drops `placeItem`. The token is a
   pmd-contracts change; see Open items.
+- **The Trawl omen's pick** (doc 95 §4.4, 2026-12-21): a `trawl` choice with
+  the kept item's key, or null, written `T.n` or `T-`. It follows the floor's
+  `#n`, since the pick is asked as the floor begins.
 - **Floors and reloads**: a floor's arrival writes `#n`, and the log is kept
   on the device as it stands then (`localStorage`, one key per attempt,
   `seeded-log-store.ts`; not the save, which would carry ~100 kB to every

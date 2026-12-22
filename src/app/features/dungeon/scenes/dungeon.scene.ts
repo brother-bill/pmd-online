@@ -333,6 +333,7 @@ import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '..
 import { animateItemThrow, itemThrowArcs, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
+import { animateTrawlGather } from '../lib/trawl-gather-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
@@ -515,6 +516,8 @@ import { MoveReplaceDialogComponent } from '../ui/dialog/move-replace-dialog/mov
 import type { MoveReplaceData } from '../ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../ui/dialog/item-swap-dialog/item-swap-dialog.component';
 import type { ItemSwapData } from '../ui/dialog/item-swap-dialog/item-swap-dialog.component';
+import { TrawlPickDialogComponent } from '../ui/dialog/trawl-pick-dialog/trawl-pick-dialog.component';
+import type { TrawlPickData } from '../ui/dialog/trawl-pick-dialog/trawl-pick-dialog.component';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -4564,7 +4567,7 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
 
         // Full-bag swap/leave prompt (doc 06 §3.1)
-        this.turnEngine.onFullBagPrompt = async itemKey => {
+        this.turnEngine.onFullBagPrompt = async (itemKey, source) => {
             // Sticky stacks can't be traded away (doc 30 §1.4), so they
             // never reach the prompt — but the index carried alongside is
             // the stack's real position in the bag, not its position here.
@@ -4586,6 +4589,7 @@ export class DungeonScene extends BaseScene {
                 data: {
                     newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
                     newItem: indefiniteItem(itemKey),
+                    trawled: source === 'trawl',
                     bag,
                     used: this.dungeonTurnStore.inventorySlots(),
                     max: this.dungeonTurnStore.bagCap(),
@@ -4596,6 +4600,22 @@ export class DungeonScene extends BaseScene {
             });
             const swapped = await firstValueFrom(ref.closed);
             return swapped ?? null;
+        };
+
+        // The Trawl omen (doc 95 §4): the floor's items fly to the leader,
+        // then the player picks the one to keep.
+        this.turnEngine.onTrawlGather = (items, to) => {
+            this.redrawFloorItems();
+            return animateTrawlGather(this, items, to, { reducedMotion: prefersReducedMotion() });
+        };
+        this.turnEngine.onTrawlPick = async items => {
+            const ref = this.dialogService.open<TrawlPickDialogComponent, TrawlPickData, number | null>(
+                TrawlPickDialogComponent,
+                { data: { items }, disableClose: true },
+                // It opens unasked, under whatever the player was pressing.
+                { prompt: true },
+            );
+            return (await firstValueFrom(ref.closed)) ?? null;
         };
 
         // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
@@ -8890,6 +8910,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() || this.run.isSeeded?.() ? 1 : floorNumber);
         const lootKey = runFloorLootKey(this.run, floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles, lootKey);
+        this.dungeonState.markDetourRoom();
         // The last floor's item sprites go with its state, before the art wait.
         this.itemManager?.clear();
         if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
