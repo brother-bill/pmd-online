@@ -2642,7 +2642,7 @@
                     "pokemon": "Guardado en tu cámara.",
                     "wallet": "Guardado en el monedero de la Oficina."
                 },
-                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pagan crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
+                "empty": "Tu cámara está vacía. La mercancía llega cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o retiras un anuncio (si caduca, también vuelve). Las misiones del tablón, los rescates y las incursiones pueden pagar crédito de la Oficina en el monedero. Tu bolsa nunca entra.",
                 "lands": {
                     "item": "Va a tu bolsa. Lo que no quepa, te lo guarda Kangaskhan.",
                     "poke": "Va a tu cuenta del banco.",
@@ -20315,6 +20315,13 @@
                 "peer-gave": "¡{{name}} le pasó {{item}} a {{target}}!",
                 "peer-holds": "{{name}} ahora lleva {{item}}.",
                 "onward": "¡Adelante! El grupo pasa al siguiente piso.",
+                "move-wait": "Esperando a que {{name}} elija un movimiento.",
+                "move-wait-names": "{{a}}, {{b}}",
+                "move-wait-self": "Tu grupo está esperando a que elijas un movimiento.",
+                "move-wait-left": "Aún esperando a que {{name}} elija un movimiento. Si sigue sin responder, la elección se cerrará en {{seconds}} s.",
+                "move-wait-left-self": "Tu grupo está esperando a que elijas un movimiento. Si no haces nada, la elección se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerla abierta.",
+                "move-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su elección se cerró sola. No se gastó nada y sus movimientos siguen igual.",
+                "move-wait-closed-self": "Estuviste ausente demasiado tiempo y tu elección se cerró sola. No se gastó nada y tus movimientos siguen igual.",
                 "peer-level-up": "¡{{name}} subió al nivel {{level}}!",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
@@ -21668,6 +21675,7 @@
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
         "none": "Aún sin arte: faltan el retrato y los sprites",
+        "shinyUndrawn": "Su sprite variocolor aún no se ha dibujado, así que camina con sus colores habituales.",
         "arrivedAs": "Se muestra como {{shown}}, llegó como {{arrived}}"
     },
     "set_out": {

@@ -20,6 +20,8 @@ import {
     panelLevelUpIndex,
     stepInHudGroup,
 } from './hud-focus';
+import { ownNoteLine, partyNoteLine } from '../../../multiplayer/lib/party-wait-lines';
+import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { entityRef, logLine } from '../../../../shared/lib/log-line/log-line';
 
 /** HUD focus mode's groups and the read-aloud filter (doc 69 §6.1-6.2, H7/H8). */
@@ -123,6 +125,13 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(logLineSpoken(any, 'levelUp', 'important')).toBe(true);
         expect(logLineSpoken(any, 'reward', 'important')).toBe(true);
         expect(logLineSpoken(any, 'hit', 'important')).toBe(false);
+    });
+
+    it('reads who a Pit party waits for, unless reading is off (doc 97 §5.2)', () => {
+        for (const line of [partyNoteLine(0, 'Ana'), partyNoteLine(90, 'Ana'), partyNoteLine(-1, 'Ana'), ownNoteLine(30)]) {
+            expect(logLineSpoken(line, toneOf(line), 'important'), line.key).toBe(true);
+            expect(logLineSpoken(line, toneOf(line), 'off'), line.key).toBe(false);
+        }
     });
 
     it('leaves a level-up line to the panel only when the panel announced it', () => {

@@ -254,7 +254,8 @@ run, Continue goes to planning and Leave saves a checkpoint — §13.)_
   everyone and computed offline (no server). Serving it pays ×1.5 and it is
   on the facade's A-frame.
 - **Records** — best score and stars per layout, on the Spinda dialog.
-  No leaderboard in v1 (it would need the server; see §8.4's future note).
+  No leaderboard in v1 (it would need the server). _(Proposed 2026-12-22:
+  a fixed Weekly Shift with a friends board, #6476 — §20.)_
 
 ### §1.6 What we take, and what we don't
 
@@ -1133,8 +1134,9 @@ The restaurant does not report to the unlock ledger, and neither do the
 other minigames: nothing here gates story or dungeon progression, every
 unlock is local and cosmetic-or-convenience (dishes, layouts, appliances),
 and doc 21 §6's offline rule is satisfied with no server question anywhere.
-The one server-shaped wish, a weekly leaderboard, is left out (§1.5,
-#6476).
+The one server-shaped wish, a weekly leaderboard, was left out of v1
+(§1.5). §20 proposes it as the Weekly Shift and its friends board (#6476);
+it gates nothing either, so this section still holds.
 
 ---
 
@@ -1231,9 +1233,9 @@ Both behind `environment.debugHooks`, like every hook.
 - It does not implement doc 39 for the floor or the tables; it builds doc
   39's two pure modules for `ck*` and leaves the adoption to doc 39's own
   ticket (§3.4).
-- It does not add a server surface. A leaderboard, or cross-device café
-  sharing (visiting someone's café when they are offline), would be a later
-  proposal.
+- It does not add a server surface in v1. A leaderboard is §20's proposal
+  (the Weekly Shift and its friends board, #6476). Cross-device café sharing
+  (visiting someone's café when they are offline) would be a later proposal.
 - It does not design dishes as bag items (§7.1) or the §2.7 mechanics beyond
   naming them.
 
@@ -2796,15 +2798,255 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 - Table contents (dirty plates, the tab, idle guests' plates) are drawn per
   table row over the round tops (`customers/table-tops.ts`).
 
+## §20 The Weekly Shift and its friends board (#6476)
+
+> **Status 2026-12-22: a proposal, waiting for the owner's answers to Q1 to
+> Q6 (§20.7).** Written by fleet job 11222 after the owner unfroze #6476 the
+> same day. Design only: nothing under `src/`, `libs/` or api-time changes
+> with this section. The code facts were read, and the bot numbers measured,
+> on that day.
+
+### §20.1 What this adds over doc 87
+
+Doc 87's boards (the Daily Descent and the Weekly Trial) rank **how deep a
+team got in a dungeon**. The café has no board of any kind. Its records (the
+best day per layout, the best run) sit in one save, and nobody else sees
+them.
+
+Those records could not be ranked as they are, because **ordinary takings are
+not comparable**. What a day takes depends on things that differ between two
+players before either has cooked anything:
+
+- **Café level**, which decides the dishes and layouts on offer.
+- **The upgrades** bought so far in the run, and the day of the run.
+- **Crew size.** More chefs bring more customers.
+- **Assists** (§6.4).
+- **The daily special**, which pays ×1.5 only if today's dish is on the menu.
+- **The seed**: how many customers come, and what they order.
+
+The solo crew bot shows the size of it. Each row is a one-day service in the
+Diner on its default menu, averaged over the same 16 seeds, with one thing
+changed at a time:
+
+| Setup | Mean takings | Range over the 16 seeds |
+|---|---|---|
+| Solo, no upgrades, no special | 628 | 493–723 |
+| Every upgrade that needs no placing | 654 | 498–760 |
+| Oran Stew is the special | 850 | 657–943 |
+| Four chefs (the team's takings) | 962 | 540–1,258 |
+
+The bot is not a person: it gains little from upgrades that a quick player
+would use well. The spread is the point. The luck of the seed alone moves one
+crew by almost half.
+
+So the Weekly Shift fixes all of it. It asks one question that two friends can
+compare: **how much can you take in this room, with this menu, from these
+customers?**
+
+### §20.2 The shift
+
+**One solo, one-day service per game week**, the same for every player. The
+week is `gameWeekKey` (`game-day.ts` in pmd-contracts), so it changes on
+Monday at 02:00 New York time with the raid and the Weekly Trial.
+
+It is a `KitchenSetup` with **no `run`**. The machine already plays that as
+one service: no days, no till, no planning, no day modifiers and no lost-day
+rule. The shift runs its clock (3:30 on every layout today), then ends. No
+machine rule changes.
+
+**A rotation table fixes the setup.** `CAFE_SHIFT_SCHEDULE` in pmd-contracts
+has one authored row per week and cycles, like `SEEDED_WEEKLY_SCHEDULE`.
+`cafeShiftForWeekKey(weekKey)` picks the row. It is pure, so the client and
+api-time agree on it, and it works offline.
+
+| A row fixes | Rule for authoring it |
+|---|---|
+| The seed | Authored, not hashed from the week. The author plays the bot over it and rejects a dull or broken draw before it ships |
+| The layout | Any of the four. Rows rotate through them |
+| The menu | 3 to 5 dishes the layout can cook. **No timed dishes** (steak, hotcakes): their doneness is drawn as each order is taken, so two players would get different tickets |
+| The special | One dish of that menu. It replaces the daily special, which changes within the week |
+| The customer species pool | Listed by name, so it does not depend on the dungeons a player has cleared. The machine mixes in the town regulars and draws the shift's six species with the seed |
+| The installed upgrades | Only those that need no placing: Running Shoes, second stove, second board, Kecleon's knife, bigger sink, Chansey's dishwasher, plate rack+, plate warmer |
+| The takings ceiling | See §20.4 |
+
+**What is the same for everyone:** the arrival times, who comes, and what
+each customer orders. All three are drawn before the first tick. **What still
+depends on play:** which free table a group takes, because the machine draws
+that as they sit down.
+
+**The layout, dishes and upgrades are lent.** A player who has not unlocked
+the Terrace or the Lum Soup still gets them for the shift, and keeps neither.
+Otherwise a new café could not play the week's shift at all.
+
+**It is closed to Zosma's guests.** Today any service with no `run` can seat
+visitors ordering from Zosma (`takesGuests`, doc 75 §3.5). They score nothing,
+but they take tables. The Weekly Shift has to refuse them by name.
+
+**A shift touched by Dev tools records nothing** (the café autopilot, or a
+customer spawned by hand).
+
+**Pause and restart stay**, as in any solo service (§12). A shift that is
+restarted, left or lost to a reload is an unfinished try. It counts for
+nothing and costs nothing.
+
+### §20.3 What the player sees
+
+- **The way in** is a *Weekly Shift* row on the café's title card, after
+  *Cook together*. It appears once Spinda's tutorial shift is worked.
+- **The start card** names the week's layout, menu, special and upgrades,
+  the time left in the week, and your best so far. It offers the patience,
+  speed and burn assists. (A quick solo *New run* starts with none, so this
+  card needs its own controls for them.) Its buttons are *Start* and
+  *Friends board*.
+- **The results** are the usual dialog, plus your best of the week and where
+  it stands: on the board, waiting to be sent, or kept on this device only
+  because you are not signed in. *Friends board* is here too.
+- **The friends board** lists you and your friends by best takings, with rank,
+  name, takings and dishes served. Equal takings share a rank. Your own row
+  says "(you)" in words. It shows this week, with last week's final board one
+  button away. It is a plain table and follows the seeded friends board
+  (`SeededBoardDialogComponent`, doc 87 §5.2.1). A guest is told that a board
+  needs an account.
+- **The records board** (§16.5) gains one line: this week's best.
+- All text is i18n-keyed in en, es and ja, and every control is ngx-ui's.
+
+### §20.4 The save, the server, and what can be trusted
+
+**The save** keeps the week in the café's own record (`PmdRestaurantRecord`,
+§7.3): the week key, your best takings with its stars and dishes served,
+whether the week has paid, and whether the best has been sent. `townRecords`
+is opaque to the save schema, so there is no schema bump. A new week replaces
+the old one.
+
+**api-time** gets one table and two routes, both for signed-in players:
+
+- **Send a best**: the week, the takings and the dishes served. The server
+  keeps the higher takings, so sending the same result twice is harmless. It
+  accepts only its own current week, by its own clock.
+- **Read the board** for a week: the caller and the friends list api-time
+  already keeps, ranked there.
+
+**Offline play still counts.** The best is sent the next time the player is
+signed in and online, if the week is still open. Doc 87 cannot allow that,
+because it ranks the server's times. Nothing here is timed. A shift that
+finishes after the week has changed still belongs to the week it started in,
+so it is not sent.
+
+**The trust limit.** The takings are **the client's word**, exactly as depth
+is on the seeded boards (doc 87 §3). The server knows who sent a result and in
+which week. It does not know that the shift was played. Two things keep that
+acceptable: the board is seen only by friends, and rank pays nothing (§20.5).
+
+One cheap bound is included. Each rotation row carries a **takings ceiling**:
+every scheduled customer served, at full tips and the top combo. A spec in
+pmd-online computes it from the real machine and holds the row to it. api-time
+refuses anything higher. That stops absurd numbers, not a believable lie.
+
+**Replay is possible later, and is not planned.** The kitchen machine is pure:
+the same setup and the same inputs always give the same state (§3.1), with no
+Phaser in it. A server could re-run a recorded shift far more easily than a
+dungeon (doc 87 §5.4). It would mean recording and uploading every input, and
+moving the machine where api-time can import it. A friends-only board that
+pays nothing does not justify that.
+
+**A balance change in mid-week** can make the same shift easier or harder than
+it was on Monday. This is accepted. Everyone can play again on the new
+numbers, and the board starts over the next Monday.
+
+### §20.5 Pay
+
+**The first finished shift of the week pays like an ordinary service**: your
+takings, inside the daily full-pay budget (3,000 Poké, half above it, §16.4),
+with its stars toward the café level, the 3★ item, and progress on the day's
+quests and milestones. **Every later try that week pays nothing** and moves
+only your best. **Rank never pays.**
+
+- The paid try is the first one finished, good or bad. Paying for the best
+  try instead would mean topping up pay on every improvement, which rewards
+  replaying one shift over and over.
+- The week's paid mark lives in the weekly record. The café's pay-once list
+  is not enough by itself: it remembers the last 50 services only, so a busy
+  week could push the shift off it and pay twice.
+- The shift never writes the best day per layout (§1.5). Its lent upgrades
+  would beat days the player had to pay for.
+
+### §20.6 Assists
+
+**All assists are allowed, on the same board, with no label.** They do change
+what a shift can take. The solo bot, over the same 16 seeds:
+
+| Patience assist | Mean takings | Of which tips | Customers lost |
+|---|---|---|---|
+| ×1 (standard) | 628 | 150 | 0.4 |
+| ×1.5 | 672 (+7%) | 180 | 0.1 |
+| ×2 | 687 (+9%) | 195 | 0.1 |
+| Relaxed (nobody leaves) | 641 (+2%) | 148 | 0.1 |
+
+- **Longer patience (×1.5, ×2) keeps tips fuller**, because a tip follows the
+  share of patience left. It raises the bot's score the most.
+- **Relaxed patience can also score higher, but not through tips.** Patience
+  still drains at the standard rate. At zero the customer stays instead of
+  leaving, so the dish is still paid and the combo survives, with almost no
+  tip. (The brief for this section said relaxed keeps tips full. The machine
+  does not do that.) A slower player, who would lose more customers than the
+  bot does, gains more from it.
+- **Slower kitchen speed and burn grace** should also help a person. The bot
+  cannot show it: slower speed only gives a player more real time per tick,
+  and turning burning off left its takings unchanged.
+
+The recommendation accepts that edge. A label would show a player's friends an
+accessibility setting, and leaving those shifts off the board would shut out
+the people the assists are for. So **the assists are never sent to the
+server**, and nothing on the board hints at them.
+
+### §20.7 Questions for the owner
+
+- **Q1. What is ranked?** **Recommended: the takings of the fixed Weekly
+  Shift.** The alternative is each player's best ordinary day, which needs no
+  new shift but compares unlike cafés (§20.1).
+- **Q2. Who sees it?** **Recommended: friends only.** The alternative is a
+  public board, which needs doc 87 §5.3's review hold on the top rows and its
+  Report button, and somebody to read that queue.
+- **Q3. How many tries?** **Recommended: unlimited, and the best counts.**
+  The alternative is one a week, which the save alone could not enforce: the
+  server would have to open each try, so an offline shift could not count.
+- **Q4. What does it pay?** **Recommended: the week's first finished shift
+  pays like an ordinary service, inside the daily Poké budget, and rank never
+  pays.** The alternative is no pay at all.
+- **Q5. Assists?** **Recommended: they count on the same board, unlabeled**,
+  knowing they can score higher (§20.6). The alternatives are a label, which
+  shows friends an accessibility setting, or leaving assisted shifts off the
+  board.
+- **Q6. Solo or party?** **Recommended: solo only.** The alternative is party
+  boards, one per crew size (two, three and four chefs), because bigger crews
+  take more.
+
+### §20.8 Tickets
+
+Four tickets carry this. None is dispatched before the answers above are
+recorded. The last column says which answers would change a ticket if they
+differ from the recommendation.
+
+| Ticket | What it builds | After | Changes with |
+|---|---|---|---|
+| cafe-weekly-contracts | `CAFE_SHIFT_SCHEDULE` and `cafeShiftForWeekKey`, the send and board shapes, the refusal codes | — | Q1, Q2, Q3, Q5, Q6 |
+| cafe-weekly-shift | The shift in the game: title card row, start card, no guests, results, the week in the save, pay, and the specs that hold every row to its layout, its menu rules and its ceiling | cafe-weekly-contracts | Q1, Q3, Q4, Q5, Q6 |
+| cafe-weekly-api | The table (an operator generates its migration) and the two routes | cafe-weekly-contracts | Q1, Q2, Q3, Q5, Q6 |
+| cafe-weekly-board | Sending the best, and the friends board dialog | cafe-weekly-shift, cafe-weekly-api | Q1, Q2, Q3, Q5, Q6 |
+
 ## Open items
 
 Checked against the code on 2026-12-12. The tickets are built (commit
 subjects run through R24, the status note), 2D only (§18), and OP's art is
 the café atlas (§19). These are what the doc proposed and the build did not
-take up: two idea tickets, and two ideas dropped.
+take up: the weekly board (designed since, §20), an idea ticket, and two
+ideas dropped.
 
-- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9): it needs
-  a server surface. An idea ticket.
+- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
+  by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
+  friends board. Waiting for the owner's answers to §20.7. Then it is built
+  by cafe-weekly-contracts, cafe-weekly-shift, cafe-weekly-api and
+  cafe-weekly-board (§20.8).
 - none (D4's option (c), never chosen: the build took (a), appliances per
   run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
   that starts one appliance installed on day 1.

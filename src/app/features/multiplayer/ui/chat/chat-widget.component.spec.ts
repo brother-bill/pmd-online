@@ -131,7 +131,7 @@ class FakeSave {
 class FakeSession {
     readonly shareCode = signal<string | null>(null);
     readonly isActive = signal(false);
-    readonly peers = signal<{ peerId: string; name: string; badge: string }[]>([]);
+    readonly peers = signal<{ peerId: string; name: string; badge: string; md?: number }[]>([]);
     readonly inWorld = signal(false);
     readonly worldId = signal<string | null>(null);
     readonly worldRoster = signal<{ id: string; alias: string; room: string | null }[]>([]);
@@ -375,6 +375,26 @@ async function setup(
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+describe('ChatWidgetComponent — the wait at the Pit’s gate (doc 97 §5.4)', () => {
+    it('is a line of the town’s log beside what players say, read out once, and goes with the party', async () => {
+        const ui = await setup();
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([
+            { peerId: 'a', name: 'Team Ember', badge: '🥉', md: 1 },
+            { peerId: 'b', name: 'Team Tide', badge: '🥉', md: 2 },
+        ]);
+        ui.detect();
+        const said = () => [...ui.root.querySelectorAll('.chat-log .message')].map(row => row.getAttribute('aria-label'));
+        expect(said()).toEqual([expect.stringContaining('dungeon.log.party.move-wait')]);
+        expect([...ui.root.querySelectorAll('[aria-live]')].some(live => live.textContent?.includes('dungeon.log.party.move-wait'))).toBe(true);
+
+        ui.session.isActive.set(false);
+        ui.session.peers.set([]);
+        ui.detect();
+        expect(said()).toEqual([]);
+    });
+});
 
 describe('ChatWidgetComponent — finding chat without being told', () => {
     it('shows the pill in the hub with no party at all', async () => {

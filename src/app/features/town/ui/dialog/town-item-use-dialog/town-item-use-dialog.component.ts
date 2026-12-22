@@ -13,6 +13,7 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import type { TmLearnability } from '../../../../../shared/lib/items/item-target';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
+import { statLabel } from '../../../../../shared/lib/log-line/stat-label';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
 import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
@@ -26,15 +27,16 @@ export interface TownItemUseData {
 }
 
 /**
- * "Use the Gummi on…" in town: a Gummi or a TM from the bag or storage,
- * used on any Pokémon on the roster, or a held item given to one to hold
- * (`TownItemUseService`, which also says why only those three kinds and
- * whose rules they follow).
+ * "Use the Gummi on…" in town: a Gummi, a TM or a vitamin from the bag
+ * or storage, used on any Pokémon on the roster, or a held item given to one
+ * to hold (`TownItemUseService`, which also says why only those four kinds
+ * and whose rules they follow).
  *
  * One `lib-game-menu`, the roster in `townUseOrder` (the party first, then
  * everyone else by name, so typeahead reaches a name in a big register).
  * Each row says the one fact that decides the pick: the IQ this Gummi gives
- * that Pokémon, whether it can learn the TM, or what it holds now. A row
+ * that Pokémon, whether it can learn the TM, how far the vitamin's
+ * stat has been raised so far, or what it holds now. A row
  * that cannot apply (a TM already known or not in the learnset, a held
  * item stuck fast or the same item) is REFUSED rather than disabled, so a
  * press still says why, the rule the bag's picker follows (doc 29 §3.2).
@@ -51,6 +53,7 @@ export interface TownItemUseData {
  * summary line (IQ gained, any IQ skill learned), never a line per Gummi
  * (`GummiFeedService`). Each row's fact then says where that many takes
  * its IQ. A feed stops at the IQ cap rather than spend copies for nothing.
+ * A vitamin pile goes by the handful the same way, with no cap to stop at.
  *
  * The dialog stays open after a use, re-reading the roster and the pile.
  * When the pile is empty the rows go disabled and the notice says so.
@@ -65,7 +68,7 @@ export interface TownItemUseData {
             <h2 class="title" pmdDialogHeader><app-item-icon class="item-art" [class.missing]="iconMissing()" [itemId]="itemId" (failed)="iconFailed.set(true)" />{{ title() }}</h2>
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
-            @if (kind === 'gummi' && (left() ?? 0) > 1) {
+            @if (byTheHandful && (left() ?? 0) > 1) {
             <app-gummi-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
             }
 
@@ -144,6 +147,8 @@ export class TownItemUseDialogComponent {
     private readonly def = getItemDef(this.data.itemId);
     protected readonly itemId = this.data.itemId;
     protected readonly kind = townUseKind(this.def);
+    /** Gummis and vitamins: a press feeds the stepper's count. */
+    protected readonly byTheHandful = this.kind === 'gummi' || this.kind === 'vitamin';
 
     private readonly roster = signal<PmdRosterEntry[]>([]);
     private readonly learnable = signal<TmLearnability>({});
@@ -151,7 +156,7 @@ export class TownItemUseDialogComponent {
     protected readonly left = signal<number | null>(null);
     protected readonly notice = signal('');
     protected readonly cursor = signal(0);
-    /** Gummis a press feeds (the stepper's); always 1 for a TM or a give. */
+    /** Gummis or vitamins a press feeds (the stepper's); always 1 for a TM or a give. */
     protected readonly qty = signal(1);
     /** A use is several awaits long; a second press inside it is dropped. */
     private busy = false;
@@ -178,6 +183,9 @@ export class TownItemUseDialogComponent {
     protected readonly hint = computed(() => {
         const effect = this.def?.effect;
         if (effect?.kind === 'teach-move') return this.t('story.town_use.hint.tm', { move: effect.move });
+        if (effect?.kind === 'permanent-stat') {
+            return this.t('story.restaurant.juice_bar.hint.stat', { stat: this.t(statLabel(effect.stat).key) });
+        }
         if (this.kind === 'give') return this.t('story.town_use.hint.give');
         return this.t('story.town_use.hint.gummi');
     });
@@ -223,7 +231,7 @@ export class TownItemUseDialogComponent {
 
     /** The stepper's count, held to the pile: a feed never asks for more than is left. */
     private readonly feedQty = computed(() =>
-        this.kind === 'gummi' ? Math.max(1, Math.min(this.qty(), this.left() ?? 1)) : 1,
+        this.byTheHandful ? Math.max(1, Math.min(this.qty(), this.left() ?? 1)) : 1,
     );
 
     private async reload(): Promise<void> {
@@ -281,6 +289,14 @@ export class TownItemUseDialogComponent {
         switch (outcome.kind) {
             case 'fed':
                 return describeGummiFeed(outcome, item, t);
+            case 'boosted':
+                // The dungeon log's own line, with the total for a handful.
+                return this.t('dungeon.log.item.vitamin', {
+                    name: outcome.name,
+                    item,
+                    stat: this.t(statLabel(outcome.stat).key),
+                    amount: outcome.amount,
+                });
             case 'given':
                 return outcome.swapped
                     ? this.t('story.town_use.done.swapped', { name: outcome.name, item, old: this.nameOf(outcome.swapped) })

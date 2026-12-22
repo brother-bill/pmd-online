@@ -92,6 +92,7 @@ import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
+import { PitGateWaitService } from '../../../multiplayer/services/pit-gate-wait.service';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
@@ -542,6 +543,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly rescue = inject(RescueService);
     /** "Gathering the party…" while the gate waits on the square (doc 66 §4). */
     private readonly gatheringLine = inject(GatheringLineService);
+    private readonly pitGate = inject(PitGateWaitService);
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
@@ -5507,6 +5509,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
     private async launchFrozenPit(state: PmdRunState): Promise<void> {
+        if (!(await this.pitPartyReady())) return;
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
@@ -5690,6 +5693,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return;
         }
         this.selectOpen = true;
+        // At the gate again: whoever was waiting to set out for the Pit is not.
+        this.pitGate.cancel();
         // The next fresh expedition's public seed, asked for now while the
         // player chooses, so its start finds the salted answer already in
         // (doc 87 §9.2.3).
@@ -6090,6 +6095,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return states.find(s => s.status === 'awaiting-rescue') ?? null;
     }
 
+    /**
+     * The party waits for a teammate choosing their Pit moves (doc 97 §5.4).
+     * False when this player gave the wait up: they opened the gate again,
+     * followed somebody else, or left the square.
+     */
+    private async pitPartyReady(): Promise<boolean> {
+        return this.gatheringLine.during(this.pitGate.whenReady());
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
         // A parked pit run would be clobbered by a fresh run's first
@@ -6100,6 +6114,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
+        if (!(await this.pitPartyReady())) return;
         this.run.startPitRun();
         await this.settleFloorBoosts();
         if (this.session.isActive()) {
@@ -6382,6 +6397,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (placedId) this.worldMapHere.setOutTo(placementFor(placedId)?.regionId);
         const visit = this.hubVisitId;
         this.departing = true;
+        this.pitGate.cancel();
         this.gatheringLine.clear();
         const player = this.player;
         const locked = !!player && !player.inputLocked;
@@ -6398,6 +6414,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.pitGate.cancel();
         this.gatheringLine.clear();
         this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
