@@ -180,7 +180,8 @@ upgrade gate; this document owns what happens when you cast.
 > **Status 2026-12-22: approved by the owner as written.** The design below is
 > design (A) of the #7155 planning run: a one-turn cast, a 30% bite, 2 catches
 > per floor, the result in the combat log. Built so far: the contract
-> (`core/services/fishing/dungeon-fishing.ts`) and the two `BALANCE` numbers.
+> (`core/services/fishing/dungeon-fishing.ts`), the two `BALANCE` numbers and
+> the pools (`dungeonFishingPools`).
 > No player can fish in a dungeon until the other #7155 tickets land. Two
 > other designs were weighed and not proposed: opening the pond's 3D lake over
 > the floor (it pauses the turn loop, which stalls a co-op party), and a line
@@ -254,9 +255,16 @@ later in the run keeps it, as it keeps a recruit.
 
 **The pools.** `scripts/generate-fishing-pools.ts` also writes one pool per
 theme tag: the pond's species whose other type is in that tag's type list
-(`TAG_TYPES` in `generate-spawn-tables.ts`). A dungeon's pool is the union
+(`TAG_TYPES` in `shared/config/theme-types.ts`, which the spawn generator
+reads too). A dungeon's pool is the union
 of its tags' pools, and the pond's whole pool when that union is too thin
-to fill the common tier at the first progress level. No new tier rule: the
+to fill the common tier at the first progress level
+(`dungeonFishingPools`, `features/fishing/lib/dungeon-fishing-pools.ts`).
+A pure Water species has no other type, so it is in no tag's pool, and the
+`water` tag's own pool is empty: a water-only dungeon fishes the whole pond,
+and Craggy Coast (water, rock) and Northwind Field (water, meadow) fish
+their second tag. Six of the 104 dungeons fall back today: the five
+water-only ones and Electric Maze. No new tier rule: the
 progress gate (`opensAtLevel`) already does what the old `tier` field was
 for, and `DungeonDef` has no tier.
 
@@ -521,7 +529,7 @@ tier 3 and catchable; he has opinions about that ("A relative. Distant.").
 
 The generated file is `Record<poolId, FishingPoolEntry[]>` with
 `{ species, dexNo, tier }`; pool `pond` is the whole list, and the dungeon
-pools (§2.3, not generated yet, #7155) are theme-filtered subsets by the same
+pools (§2.3, `FISHING_THEME_POOLS`) are theme-filtered subsets by the same
 `TAG_TYPES` table. A spec asserts every entry has a sprite and every tier is non-empty.
 
 ### 5.2 The freed-Keeper rule
@@ -960,7 +968,7 @@ pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
-- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract and the two `BALANCE` numbers are in; the pools, the real provider, the engine action and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
+- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract, the two `BALANCE` numbers and the pools (`dungeonFishingPools`) are in; the real provider, the engine action and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and
