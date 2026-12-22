@@ -141,13 +141,13 @@ They are stated here so nobody mistakes the vault for a proof system; it is
 a *ledger* system with two bounded, audited honesty gaps.
 
 **Verification upgrade path (corrected 2026-12-22; see
-[doc 97](97-fair-play.md), #7153):** this paragraph used to propose that a
+[doc 100](100-fair-play.md), #7153):** this paragraph used to propose that a
 rescuer send its floor-state hash sequence, for the server to compare with
 "the poster's recorded run". **No such run is recorded.** An SOS carries the
 dungeon, the floor and the seed, and api-time stores nothing else about the
-run. Doc 97 §5 says why the hash would not match even between two honest
+run. Doc 100 §5 says why the hash would not match even between two honest
 players, and why a token made from the seed proves nothing for the board. Doc
-97 §4 weighs what can replace both: matching each paid claim to the run
+100 §4 weighs what can replace both: matching each paid claim to the run
 record the server already keeps for wild recruits, and changing the rescue
 reward so that a false claim takes it from nobody. That plan waits for the
 owner. Until it is built, the audit in §5 item 12 is what watches these two
@@ -966,7 +966,7 @@ Playwright (automated job); every string an i18n key in en/es/ja; report
   source: Wonder Mail eggs, festival drops, server-minted Pokémon.
 - #7153 §2.3's verification upgrade, both halves. The floor-state proof it
   named cannot work, because no poster's run is recorded.
-  [Doc 97](97-fair-play.md) §5 says why, and its §7 is the plan that replaces
+  [Doc 100](100-fair-play.md) §5 says why, and its §7 is the plan that replaces
   it, waiting for the owner.
 - none (owner parked it 2026-09-28, stability first; doc 19 §4 owns it)
   `PlayerCardService` and the player card and friends half of the routes
