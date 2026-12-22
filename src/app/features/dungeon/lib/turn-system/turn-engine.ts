@@ -207,6 +207,7 @@ import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
 import {
     felledByRegularOnly,
     MIXED_DAMAGE,
@@ -1619,14 +1620,14 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Put an item onto a floor tile — the ONE path for scatter onto the floor
-     * (the Trip trap, Collector's box, the debug drop). Walks outward for
+     * (the Trip trap, the boxes a foe leaves, the debug drop). Walks outward for
      * a free tile so a drop onto an occupied tile isn't silently swallowed,
      * and never lands on the stairs (#5850: a drop there could only be
      * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
      * scene both re-renders and replicates to the party. False when every
      * tile around was taken. `fromBag` marks a drop that left OUR bag (the
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
-     * the Collector's box and an ally's or a foe's fall leave it off.
+     * a foe's box and an ally's or a foe's fall leave it off.
      * `count` is the stack laid down (a Pay Day pile's Poké); the event
      * carries it only above 1, where an absent count reads as 1.
      */
@@ -3949,7 +3950,7 @@ export class TurnEngine implements TurnEngineContext {
      * It pays nobody, solo or party: `defeatedBy` is no entity of the
      * team's, so the scene reports it as `byPlayer: false` (an empty EXP
      * roster), and `defeatEntity` runs with no killer, so there is no
-     * local EXP, recruit roll or Collector drop either. It is still the one
+     * local EXP, recruit roll or box drop either. It is still the one
      * defeat pipeline (Discord dec7): the holder's Aftermath goes off, and
      * what the blast fells, the leader included, faints with it. The
      * removal still runs the annihilation check.
@@ -5890,7 +5891,33 @@ export class TurnEngine implements TurnEngineContext {
     private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return;
         if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return;
-        const box = pick(COLLECTOR_BOXES);
+        this.leaveBox(pick(COLLECTOR_BOXES), at);
+    }
+
+    /**
+     * The Treasure Box (doc 88 §5, EX-4b): any foe our side knocked out may
+     * leave one, at the chance the scene set (`setTreasureBoxChance`).
+     * Rolled by the same one client as `rollCollectorDrop`, for the reasons
+     * given there. Nothing is drawn at 0, or for a knockout that is not ours.
+     */
+    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
+        if (this.treasureBoxChance <= 0) return;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return;
+        if (chance(this.treasureBoxChance)) this.leaveBox(TREASURE_BOX.id, at);
+    }
+
+    /**
+     * The boxes one knockout may leave. Collector rolls first, so its draws
+     * are the ones it always took; when both land, `scatterItem` puts the
+     * second on the next free tile.
+     */
+    private rollBoxDrops(killer: DungeonEntity | undefined, at: GridPosition): void {
+        this.rollCollectorDrop(killer, at);
+        this.rollTreasureBoxDrop(killer, at);
+    }
+
+    /** Lay a box a fallen foe left, and say so. */
+    private leaveBox(box: string, at: GridPosition): void {
         if (!this.scatterItem(box, at)) return;
         // "The Nifty Box fell to the ground." — the line a thrown item's
         // landing prints, said here of the box the foe left.
@@ -7182,7 +7209,7 @@ export class TurnEngine implements TurnEngineContext {
      * legendary the leader is too low to beat). Unlike `debugClearEnemies`
      * this is the PLAY path: each enemy faints through `defeatEntity`,
      * credited to the leader, so the log line, EXP, the recruit roll, the
-     * Collector drop and the boss annihilation check (and its outro) run
+     * box drops and the boss annihilation check (and its outro) run
      * as they would for a blow that landed. `ENTITY_DEFEATED` goes out
      * first, as a landed blow sends it, so a floor host's kills reach
      * every guest as ordinary ordered `enemyDefeated`s.
@@ -7667,6 +7694,17 @@ export class TurnEngine implements TurnEngineContext {
 
     setFaintSongChance(songChance: number): void {
         this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
+    }
+
+    /**
+     * The chance a foe our side knocks out leaves a Treasure Box
+     * (`rollTreasureBoxDrop`): `BALANCE.exclusiveItems.treasureBoxDropChance`
+     * on an expedition, set by the scene. 0 by default, which draws nothing.
+     */
+    private treasureBoxChance = 0;
+
+    setTreasureBoxChance(dropChance: number): void {
+        this.treasureBoxChance = Number.isFinite(dropChance) && dropChance > 0 ? Math.min(1, dropChance) : 0;
     }
 
     /**
@@ -11283,10 +11321,11 @@ export class TurnEngine implements TurnEngineContext {
             await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
         }
 
-        // Collector IQ: after the recruit roll, so that roll draws exactly
-        // what it always did. A boss already pays its own drop at the clear.
+        // The boxes a foe may leave: after the recruit roll, so that roll
+        // draws exactly what it always did. A boss already pays its own drop
+        // at the clear.
         if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
-            this.rollCollectorDrop(killer, recruitCandidate.position);
+            this.rollBoxDrops(killer, recruitCandidate.position);
         }
     }
 
@@ -11298,8 +11337,8 @@ export class TurnEngine implements TurnEngineContext {
      * off the board and its faint has played (`DungeonScene.takeTeammateKill`),
      * so what is left is what `defeatEntity` does after the removal, in its
      * order: the wild recruit roll (recruitment.ts NETCODE: the KO'ing
-     * player's own, on their own client), then the Collector box, with the
-     * local leader as the killer. A boss rolls neither, as there.
+     * player's own, on their own client), then the boxes (`rollBoxDrops`),
+     * with the local leader as the killer. A boss rolls neither, as there.
      *
      * Only the scene calls this, once per enemy per floor, and only for a
      * kill the host credited to us (a trap or status kill has an empty
@@ -11318,7 +11357,7 @@ export class TurnEngine implements TurnEngineContext {
     }): Promise<void> {
         if (candidate.isBoss) return;
         await this.tracked('recruit', this.tryWildRecruit(candidate));
-        if (this.running) this.rollCollectorDrop(this.playerAdapter, candidate.position);
+        if (this.running) this.rollBoxDrops(this.playerAdapter, candidate.position);
     }
 
     /** The local leader's recruit bonuses as they stand right now. */

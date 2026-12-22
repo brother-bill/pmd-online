@@ -365,7 +365,7 @@ export const CHAMBER_BOX_TABLE: WikiTable = {
  * in none of the tables above, and both pages that explain boxes say this.
  */
 export const TREASURE_BOX_TEXT =
-    `A ${TREASURE_BOX.name} has no tier. It holds one of ${TREASURE_BOX_PRIZES.length} exclusive items, each of which helps one family of Pokémon just by being in your bag. ${percent(BALANCE.exclusiveItems.treasureBoxTeamShare)} of the time Xatu finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`;
+    `A ${TREASURE_BOX.name} has no tier. On an expedition, a foe your team knocks out sometimes leaves one (a ${percent(BALANCE.exclusiveItems.treasureBoxDropChance)} chance). A boss never does. It holds one of ${TREASURE_BOX_PRIZES.length} exclusive items, each of which helps one family of Pokémon just by being in your bag. ${percent(BALANCE.exclusiveItems.treasureBoxTeamShare)} of the time Xatu finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`;
 
 /** How boxes here differ from Explorers of Sky's. */
 export const BOX_DIFFERENCE =

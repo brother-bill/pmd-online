@@ -440,7 +440,8 @@ As built (ticket 7):
   level, moves, tile, boss, shiny) off its own copy of the enemy before the
   removal and, once the faint has played, calls
   `TurnEngine.settleOwnOrderedKill`: `tryWildRecruit`, then
-  `rollCollectorDrop` with the local leader, as `defeatEntity` orders them.
+  `rollBoxDrops` (Collector's box, and since 2026-12-22 the Treasure Box,
+  doc 88 §5) with the local leader, as `defeatEntity` orders them.
   Once per enemy per floor; a boss, an empty roster (a trap, a status, the
   weather, an Aftermath splash) and the snapshot back-stop roll nothing, and
   `onWildRecruit` alone still gates the recruit (the Pit, the dojo, seeded

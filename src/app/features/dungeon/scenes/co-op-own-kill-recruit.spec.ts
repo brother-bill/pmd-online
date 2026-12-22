@@ -7,6 +7,7 @@ import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { DEFAULT_ALLY_TACTIC } from '../lib/turn-system/ally-tactics';
 import { COLLECTOR_BOXES } from '../lib/turn-system/iq-skills';
+import { TREASURE_BOX } from '../../../shared/config/treasure-box.config';
 import { xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { EventBus } from '../../../shared/events';
@@ -17,7 +18,7 @@ import { EventBus } from '../../../shared/events';
  * A non-host's strikes resolve on the floor host (`strikesViaHost`), so its
  * own KO reaches it as an ordered `enemyDefeated` and goes through
  * `DungeonScene.takeTeammateKill`, never `TurnEngine.defeatEntity`. That path
- * used to skip the wild recruit roll and the Collector box, so in a party
+ * used to skip the wild recruit roll and the boxes a foe may leave, so in a party
  * only the floor host could recruit. Recruitment is the KO'ing player's own
  * (recruitment.ts NETCODE), so the attacker's client rolls it here, after
  * the faint, once per enemy per floor.
@@ -301,6 +302,34 @@ describe("a non-host's own ordered KO settles the recruit roll and the Collector
         const { clock, scene, placed } = harness({ collector: true });
         call(scene, 'takeTeammateKill', ENEMY, FRIEND, [FRIEND, SELF]);
         await settle(clock);
+        expect(placed).toEqual([]);
+    });
+
+    it('our own ordered KO rolls the Treasure Box once, a second report of it included (EX-4b)', async () => {
+        const draws = vi.fn(() => 0);
+        setGameplayRng(draws);
+        const { clock, scene, engine, enemy, placed } = harness({ recruits: false });
+        engine.setTreasureBoxChance(0.02);
+        call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
+        engine.setEnemies([enemy as never]);
+        call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
+        await settle(clock);
+        expect(draws).toHaveBeenCalledOnce();
+        expect(placed).toEqual([{ x: 2, y: 1, itemKey: TREASURE_BOX.id }]);
+    });
+
+    it.each([
+        ["a teammate's KO", FRIEND, [FRIEND, SELF], false],
+        ['a KO nobody is credited with', SELF, [], false],
+        ['a boss of our own', SELF, [SELF], true],
+    ])('%s rolls no Treasure Box here (EX-4b)', async (_what, by, roster, boss) => {
+        const draws = vi.fn(() => 0);
+        setGameplayRng(draws);
+        const { clock, scene, engine, placed } = harness({ recruits: false, boss });
+        engine.setTreasureBoxChance(1);
+        call(scene, 'takeTeammateKill', ENEMY, by, roster);
+        await settle(clock);
+        expect(draws).not.toHaveBeenCalled();
         expect(placed).toEqual([]);
     });
 });

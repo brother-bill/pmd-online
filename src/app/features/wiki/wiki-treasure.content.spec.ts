@@ -241,9 +241,10 @@ describe('wiki: Keys, sealed chambers and deposit boxes', () => {
 });
 
 describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
-    it('says what is inside from the pool and the tuned share, on both pages that explain boxes', () => {
+    it('says where one comes from and what is inside, from the tuned numbers and the pool, on both pages that explain boxes', () => {
         expect(TREASURE_BOX_TEXT).toContain(`one of ${TREASURE_BOX_PRIZES.length} exclusive items`);
         expect(TREASURE_BOX_TEXT).toContain(`${Math.round(BALANCE.exclusiveItems.treasureBoxTeamShare * 1000) / 10}% of the time`);
+        expect(TREASURE_BOX_TEXT).toContain(`${Math.round(BALANCE.exclusiveItems.treasureBoxDropChance * 1000) / 10}% chance`);
         expect(topicText(topic('Deposit boxes'))).toContain(TREASURE_BOX_TEXT);
         const items = WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!;
         expect(topicText(items)).toContain(TREASURE_BOX_TEXT);

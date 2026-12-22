@@ -5276,6 +5276,12 @@ export const BALANCE = {
          */
         treasureBoxTeamShare: 0.5,
         /**
+         * The chance that a foe the team knocks out on an expedition leaves
+         * a Treasure Box (`TurnEngine.setTreasureBoxChance`). Bosses leave
+         * none. A starting value to tune.
+         */
+        treasureBoxDropChance: 0.02,
+        /**
          * What "sometimes" is for the 58 `counterStatus` items (§8 EX-6b):
          * the chance a hit sets one off. Explorers of Sky's own figure, one
          * constant every such item reads: `ov10_022C45B4`, 30 (pret/pmd-sky

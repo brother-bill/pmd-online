@@ -52,11 +52,12 @@ import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
  *
  * The five item and retreat skills were the last inert ones (2026-11-18). Three
  * are the closest effect on what this game has, not Explorers of Sky's exact
- * rule: a foe drops only what it picked up or stole (`dropCarriedItem`), never
- * loot of its own, so Collector's "more boxes from beaten foes" starts from a
- * base rate of none; nothing throws items AT
- * the party, so Item Catcher is about the party's own throws; and held berries
- * do nothing on their own, so Item Master is what makes an ally use one.
+ * rule: Collector's "more boxes from beaten foes" is a roll of its own for a
+ * deposit box, beside the Treasure Box any foe may leave on an expedition
+ * (`TurnEngine.rollTreasureBoxDrop`), and never a better chance of that one;
+ * nothing throws items AT the party, so Item Catcher is about the party's own
+ * throws; and held berries do nothing on their own, so Item Master is what
+ * makes an ally use one.
  *
  * ALREADY COVERED (3) — unlocking them changes nothing because nothing was
  * missing. Course Checker / Exclusive Move-User / Status Checker: the EnemyAI
@@ -685,11 +686,13 @@ export function iqItemMaster(entity: DungeonEntity): boolean {
 
 /**
  * Collector — a foe the holder knocks out may leave a deposit box on its
- * tile. Defeated foes drop nothing in this game otherwise, so this is the
- * Explorers of Sky skill's "more boxes from beaten foes" with a base rate of
- * none. Only the TIER-1 boxes: floor loot also carries the Pretty Box
- * (2026-12-07), but Collector stays on the three it always drew, and the
- * better tiers stay behind sealed chambers' Keys (`chamberTreasure`).
+ * tile. This is the Explorers of Sky skill's "more boxes from beaten foes" as
+ * a roll of its own: the Treasure Box any foe may leave on an expedition
+ * (`TurnEngine.rollTreasureBoxDrop`, doc 88 §5) is rolled after it, at the
+ * same chance with or without the skill. Only the TIER-1 boxes: floor loot
+ * also carries the Pretty Box (2026-12-07), but Collector stays on the three
+ * it always drew, and the better tiers stay behind sealed chambers' Keys
+ * (`chamberTreasure`).
  * Rolled by the KO'ing Pokémon's owner only, so one client draws and the drop
  * replicates as an ordinary floor item.
  */

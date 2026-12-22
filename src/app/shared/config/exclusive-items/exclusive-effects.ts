@@ -192,7 +192,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     weatherDamageImmunity: { support: 'adapt', path: 'ability kind `weatherChipImmunity` (Overcoat), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`' },
     physicalCounter: { support: 'adapt', path: 'the `counter` status (Counter) as a permanent share: `exclusiveCounter` (`exclusive-mechanics.ts`), answered in `CombatResolver.reflectDamage` when no reactive state answers' },
     ppSaver: { support: 'exists', path: 'IQ skill PP Saver: `iqPpSaver` in `iq-skills.ts` also answers for the bag (`exclusivePpSaver`), one `PP_SAVER_CHANCE` roll with or without the skill' },
-    boxDropUp: { support: 'adapt', path: '`TurnEngine.rollCollectorDrop` (Collector)' },
+    boxDropUp: { support: 'adapt', path: '`TurnEngine.rollTreasureBoxDrop` (EX-4b)' },
     pokeDropUp: { support: 'new', path: 'foes drop no Poké today; a drop roll is new' },
     thrownBounce: { support: 'adapt', path: '`throwCatcher` (Item Catcher) path in `item-use-handler.ts`' },
     thrownGuard: { support: 'adapt', path: '`throwCatcher` path in `item-use-handler.ts`' },

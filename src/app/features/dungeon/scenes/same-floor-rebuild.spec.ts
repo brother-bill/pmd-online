@@ -176,7 +176,7 @@ function expeditionFloor() {
         carriedEgg: { itemBindings: async () => [] },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
-            isActive: () => true, contentsSalt: () => null, floorSeed: () => 7,
+            isActive: () => true, capRunKind: () => 'expedition', contentsSalt: () => null, floorSeed: () => 7,
             onBossFloor: () => false,
             dungeon: () => undefined,
             floorTileset: () => null,

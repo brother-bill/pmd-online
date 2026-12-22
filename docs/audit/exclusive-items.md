@@ -68,7 +68,7 @@ What stays open is in doc 88 §11.
 | `xpScale` | 7 | new | Exp. award multiplier | no |
 | `berryHeal` | 6 | new | eat handler: an HP top-up on Berries and Apples | no |
 | `xpOnDamage` | 6 | adapt | held `xpFromDamage` (Joy Ribbon) is per HP lost; EoS pays a flat amount per hit | no |
-| `boxDropUp` | 5 | adapt | `TurnEngine.rollCollectorDrop` (Collector) | no |
+| `boxDropUp` | 5 | adapt | `TurnEngine.rollTreasureBoxDrop` (EX-4b) | no |
 | `drainFull` | 5 | new | HP-drain heal share in the move resolver | no |
 | `hiddenStairsUp` | 5 | adapt | hidden staircase chance (doc 30 §1.3) | no |
 | `ppSaver` | 5 | exists | IQ skill PP Saver: `iqPpSaver` in `iq-skills.ts` also answers for the bag (`exclusivePpSaver`), one `PP_SAVER_CHANCE` roll with or without the skill | yes |

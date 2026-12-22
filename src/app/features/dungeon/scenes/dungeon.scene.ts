@@ -4395,6 +4395,13 @@ export class DungeonScene extends BaseScene {
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
+        // A foe may leave a Treasure Box (doc 88 §5, EX-4b) on an expedition
+        // only, the test `chamberExclusives` uses.
+        this.turnEngine.setTreasureBoxChance(
+            this.run.isActive() && this.run.capRunKind() === 'expedition'
+                ? BALANCE.exclusiveItems.treasureBoxDropChance
+                : 0,
+        );
         // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
         // modifier, handed to the engine as one value. Null everywhere else.
         this.turnEngine.setSeededModifier(this.seededModifier());
@@ -11636,7 +11643,7 @@ export class DungeonScene extends BaseScene {
      * that never crossed the wire.
      *
      * Our OWN credited kill also settles what a local KO settles after the
-     * faint: the wild recruit roll and the Collector box
+     * faint: the wild recruit roll and the boxes a foe may leave
      * (`TurnEngine.settleOwnOrderedKill`, recruitment.ts NETCODE). The
      * candidate is read off our copy of the enemy here, before
      * `removeReplicatedEnemy` takes it off the board, and offered once the

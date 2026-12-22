@@ -50,11 +50,11 @@ written out in plain words (§2.3). This revision carries those answers._
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
-- **Three sources give items today** (§8): sealed chambers hold the 18 type
+- **Four sources give items today** (§8): sealed chambers hold the 18 type
   Silks (EX-3b) and each legend item whose effect works (EX-5), 5★ daily
   notices pay the type Dusts (EX-3c), and a hatched Egg can bring its egg
-  item (EX-8). The Swap Shop (EX-2) and foe-dropped Treasure Boxes (EX-4)
-  are not built.
+  item (EX-8). Foes on an expedition leave Treasure Boxes, whose 220 species
+  1★ items Xatu appraises (EX-4). The Swap Shop (EX-2) is not built.
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
   - Q1 (the set): all 910 items, in waves.
   - Q2 (co-op): the bag helps the whole team, as EoS's helps escort clients.
@@ -310,7 +310,7 @@ Four of these need more than a hook:
 |---|---|---|
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
-| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). Foes drop nothing today except a Collector's 4% box. A foe box drop is a new mechanic (EX-4b; it is also what `boxDropUp` needs) |
+| Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. `boxDropUp` will raise the Treasure Box's chance (§11.6) |
 | Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
@@ -416,7 +416,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
 | EX-2 | Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
 | EX-3 | The type families (72, Fairy included): chamber Silks where §5.1 puts them, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
-| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal (built, below), EX-4b the foes that drop it | EX-2 |
+| EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it (both built, below) | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
@@ -918,8 +918,8 @@ the 33 on this date. The other 16 wait for their effect kinds (§11.4).
 
 EX-4a adds the Treasure Box and lets Xatu open it. The 220 species 1★ items
 with a `treasure-box` source come out of it. They were built already
-(`statBoost`, EX-1), so `EXCLUSIVE_ITEMS_NOT_BUILT` stays 186. No foe drops
-a box yet: that is EX-4b.
+(`statBoost`, EX-1), so `EXCLUSIVE_ITEMS_NOT_BUILT` stays 186. The foes that
+drop the box are EX-4b (below).
 
 - **One item, `treasure_box`**, category `box`, effect `deposit-box`, so its
   use text and its refusal already name Xatu. It is on no floor, shelf or
@@ -953,6 +953,38 @@ Starting values, the owner's to tune:
 | How often the item is one for the team | 50% | `BALANCE.exclusiveItems.treasureBoxTeamShare` |
 | Kecleon's price for one | 200 Poké | the registry row's `sellPrice` (a tier-1 deposit box's) |
 | Its reference buy price (nothing sells one) | 700 Poké | the registry row's `buyPrice` |
+
+### As built (EX-4b, 2026-12-22)
+
+A foe the team knocks out on an expedition may leave a Treasure Box where it
+fell. `EXCLUSIVE_ITEMS_NOT_BUILT` stays 128: this wires no effect.
+
+- **The switch.** `TurnEngine.setTreasureBoxChance`, 0 by default. The scene
+  sets `BALANCE.exclusiveItems.treasureBoxDropChance` on an expedition (the
+  test `chamberExclusives` uses) and 0 everywhere else: the Pit, the dojo, a
+  raid, a seeded, story or tutorial run, and free roam. At 0 nothing is
+  drawn, so the golden replays and every seeded run keep their stream.
+- **The roll** (`rollTreasureBoxDrop`) is one draw per knockout, after the
+  recruit roll and Collector's (`rollBoxDrops`), at both places a knockout
+  settles: the end of `defeatEntity`, and `settleOwnOrderedKill` for our own
+  knockout that the floor host ordered back.
+- **Behavior (decided).**
+  - The leader's and a partner's knockouts count. A teammate's is rolled on
+    their own screen, never on ours.
+  - A boss, a decoy, and a faint nobody is credited with (a trap, a status,
+    the weather, an Aftermath) leave none, and draw nothing.
+  - Collector keeps its own 4% roll and its tier-1 deposit boxes. When both
+    land, the second box lies on the next free tile.
+  - The box goes down through `scatterItem`, so `ITEM_DROPPED` carries it to
+    the party without `fromBag`, and the log says the line a thrown item's
+    landing does. There is no new i18n key and no wire change.
+- **The wiki** says where a box comes from, from the same number.
+
+A starting value, the owner's to tune:
+
+| What | Value | Where |
+|---|---|---|
+| How often a knockout leaves one | 2% | `BALANCE.exclusiveItems.treasureBoxDropChance` |
 
 ### As built (EX-6b, 2026-12-22, parent #7096)
 
@@ -1162,8 +1194,8 @@ sealed chambers (EX-3b, §5.1) and the Dusts on 5★ daily notices (EX-3c, §5).
 
 ### 11.6 The rest of EX-4
 
-The box and its appraisal are built (§8, EX-4a).
+The box and its appraisal (§8, EX-4a) and the foes that leave it (§8, EX-4b)
+are built.
 
-- #7091 **EX-4b, the drop**: foes leave Treasure Boxes, at a rate of its
-  own, and `boxDropUp` raises it. Until then no player can find a box. The
-  wiki says what one holds, and where it is found is added with the drop.
+- #7091 **`boxDropUp`** (5 items) raises the chance that a foe leaves a
+  Treasure Box (`TurnEngine.rollTreasureBoxDrop`). It is not wired yet.
