@@ -90,6 +90,15 @@ export function parkedRunMoneyFlag(row: Pick<PmdRunState, 'dungeonId' | 'updated
 }
 
 /**
+ * The story flag a parked run's bag leaves once all of it is home
+ * (`SaveService.returnParkedItems`), and until then the receipt each item's
+ * row carries. By `suspendedRunKey`, for the reason above.
+ */
+export function parkedRunItemsFlag(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): string {
+    return `parked.items.${suspendedRunKey(row)}`;
+}
+
+/**
  * The parked runs a same-account restore leaves on the device, out of the
  * rows it holds now: every keepable run (`isKeepableSuspendedRun`) except one
  * the server has already been told about (`accepted`, by `suspendedRunKey`),

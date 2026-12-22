@@ -14,26 +14,28 @@ vi.mock('phaser', async () =>
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import {
     pmdBagSchema,
+    pmdHomeSchema,
+    pmdLocalSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
 } from '../../../../core/services/database/database.schema';
 import { DatabaseService, type PmdRunState } from '../../../../core/services/database/database.service';
 import { validatedSaveStorage } from '../../../../core/services/database/save-validation';
+import { PendingGrantStore } from '../../../../core/services/grant/pending-grant.store';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { parkedRunMoneyFlag } from '../../../../core/services/save/suspended-runs';
+import { parkedRunItemsFlag, parkedRunMoneyFlag } from '../../../../core/services/save/suspended-runs';
 import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { HubWorldScene } from './hub-world.scene';
 
 /**
- * A parked run's Poké comes home once. Every way a parked row ends pays the
- * run-locked Poké and then deletes the row, and a delete that failed left
- * the row to be ended again, and paid again. The payment now leaves a
- * receipt in the same profile write (`SaveService.creditParkedRunMoney`).
+ * A parked run's Poké and bag come home once. Every way a parked row ends
+ * hands both back and then deletes the row, and a delete that failed left
+ * the row to be ended again, and paid again. Each now leaves a receipt
+ * (`SaveService.creditParkedRunMoney`, `SaveService.returnParkedItems`).
  *
  * Driven through the real scene methods, over the real `SaveService` and
- * `DatabaseService` on an in-memory save. The runs carry no items: how the
- * bag comes home is not this spec's.
+ * `DatabaseService` on an in-memory save.
  */
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
@@ -48,7 +50,7 @@ const DELETE_FAILED = new Error('delete refused');
 
 async function harness() {
     opened = await createRxDatabase({
-        name: `parked_money_${randomToken(10)}`,
+        name: `parked_goods_${randomToken(10)}`,
         storage: validatedSaveStorage(getRxStorageMemory()),
         multiInstance: false,
     });
@@ -56,6 +58,8 @@ async function harness() {
         pmdProfile: { schema: pmdProfileSchema, migrationStrategies: identity(pmdProfileSchema.version) },
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
+        pmdHome: { schema: pmdHomeSchema, migrationStrategies: identity(pmdHomeSchema.version) },
+        pmdLocal: { schema: pmdLocalSchema, migrationStrategies: identity(pmdLocalSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
     });
     const db = Object.assign(Object.create(DatabaseService.prototype), {
@@ -70,9 +74,9 @@ async function harness() {
     await save.updateProfile({ money: WALLET, storyFlags: {} });
 
     /** Park a run the way a quicksave does, and read its row back. */
-    const park = async (runSeed = 7, money = FOUND): Promise<PmdRunState> => {
+    const park = async (runSeed = 7, money = FOUND, inventory: PmdRunState['inventory'] = []): Promise<PmdRunState> => {
         await db.saveRunState({
-            dungeonId: DUNGEON.id, runSeed, floorNumber: 3, belly: 80, inventory: [], status: 'active', money,
+            dungeonId: DUNGEON.id, runSeed, floorNumber: 3, belly: 80, inventory, status: 'active', money,
         });
         return (await db.getRunState(DUNGEON.id))!;
     };
@@ -101,6 +105,20 @@ async function harness() {
         park,
         reports,
         money: async () => (await save.getProfile()).money,
+        grants: TestBed.inject(PendingGrantStore),
+        /** Every copy at home, by place. */
+        goods: async () => ({
+            bag: Object.fromEntries((await save.getBag()).map(row => [row.itemId, row.qty])),
+            storage: Object.fromEntries((await save.getStorage()).map(row => [row.itemId, row.qty + row.lockedQty])),
+        }),
+        /** The most of an item storage has room for now. */
+        room: (itemId: string) => save['storageRoom'](itemId),
+        /** Receipts still on an item row. */
+        receipts: async () => {
+            const { pmdBag, pmdStorage } = await db.collections();
+            const docs = [...await pmdBag.find().exec(), ...await pmdStorage.find().exec()];
+            return docs.flatMap(doc => Object.keys(doc.tutorialSkipReceipts ?? {}));
+        },
         parked: () => db.getRunState(DUNGEON.id),
         failNextDelete: () => vi.spyOn(db, 'clearRunState').mockRejectedValueOnce(DELETE_FAILED),
         /** Abandon on the expedition board, and a raid from a past week. */
@@ -197,5 +215,129 @@ describe("a parked run's Poké comes home once", () => {
         await h.retire(await h.park(7, 0));
         expect(await h.save.getProfile()).toEqual(before);
         expect(await h.parked()).toBeNull();
+    });
+});
+
+describe("a parked run's bag comes home once", () => {
+    /** Two stacks of one item and a stuck copy. */
+    const BAG: PmdRunState['inventory'] = [
+        { itemKey: 'oran_berry', count: 4 },
+        { itemKey: 'reviver_seed', count: 1, sticky: true },
+        { itemKey: 'oran_berry', count: 2 },
+    ];
+    const ALL = { oran_berry: 6, reviver_seed: 1 };
+    const ENDINGS = [
+        ['abandoned from the board', 'retire', { bag: {}, storage: ALL }],
+        ['that cannot be resumed', 'returnUnresumable', { bag: ALL, storage: {} }],
+    ] as const;
+
+    it.each(ENDINGS)('a run %s brings every item home, stuck copies free, and its row goes', async (_name, end, home) => {
+        const h = await harness();
+        const state = await h.park(7, FOUND, BAG);
+
+        await h[end](state);
+
+        expect(await h.goods()).toEqual(home);
+        expect((await h.save.getBag()).every(row => row.stickyQty === 0)).toBe(true);
+        expect(await h.receipts()).toEqual([]);
+        expect((await h.save.getProfile()).storyFlags).toEqual({
+            [parkedRunItemsFlag(state)]: true,
+            [parkedRunMoneyFlag(state)]: true,
+        });
+        expect(await h.parked()).toBeNull();
+    });
+
+    it.each(ENDINGS)('a run %s whose delete failed adds nothing on the retry', async (_name, end, home) => {
+        const h = await harness();
+        const state = await h.park(7, FOUND, BAG);
+        h.failNextDelete();
+        await expect(h[end](state)).rejects.toBe(DELETE_FAILED);
+        expect(await h.goods()).toEqual(home);
+
+        await h[end]((await h.parked())!);
+        expect(await h.goods()).toEqual(home);
+        expect(await h.parked()).toBeNull();
+    });
+
+    it('copies spent before the retry are not handed out again', async () => {
+        const h = await harness();
+        const state = await h.park(7, FOUND, BAG);
+        h.failNextDelete();
+        await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+        await h.save.removeFromBag('oran_berry', 6);
+
+        await h.returnUnresumable(state);
+        expect(await h.goods()).toEqual({ bag: { reviver_seed: 1 }, storage: {} });
+    });
+
+    it('a replaced run brings its bag home once, whichever way it ends next', async () => {
+        const h = await harness();
+        await h.park(7, FOUND, BAG);
+        h.failNextDelete();
+        await h.replace();
+        expect(h.reports).toEqual([DELETE_FAILED]);
+
+        h.failNextDelete();
+        await expect(h.retire((await h.parked())!)).rejects.toBe(DELETE_FAILED);
+        await h.returnUnresumable((await h.parked())!);
+        expect(await h.goods()).toEqual({ bag: ALL, storage: {} });
+        expect(await h.parked()).toBeNull();
+    });
+
+    it.each(ENDINGS)('a run %s that stopped part way through the bag goes on from there', async (_name, end, home) => {
+        const h = await harness();
+        const state = await h.park(7, FOUND, BAG);
+        const stopped = new Error('write refused');
+        const { pmdBag, pmdStorage } = await h.db.collections();
+        const target = end === 'retire' ? pmdStorage : pmdBag;
+        const insert = target.insert.bind(target);
+        const refuse = vi.spyOn(target, 'insert').mockImplementation(async row => {
+            if ('itemId' in row && row.itemId === 'reviver_seed') throw stopped;
+            return insert(row);
+        });
+        await expect(h[end](state)).rejects.toBe(stopped);
+        refuse.mockRestore();
+        expect(await h.parked()).not.toBeNull();
+
+        await h[end](state);
+        expect(await h.goods()).toEqual(home);
+        expect(await h.receipts()).toEqual([]);
+        expect(await h.parked()).toBeNull();
+    });
+
+    it('what neither the bag nor storage has room for is owed once', async () => {
+        const h = await harness();
+        const room = vi.spyOn(h.save, 'canAddToBag').mockResolvedValue(false);
+        const qty = await h.room('oran_berry') + 1;
+        const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: qty }]);
+        h.failNextDelete();
+        await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+
+        // Room opens before the retry: the grant already owes these
+        room.mockResolvedValue(true);
+        await h.returnUnresumable(state);
+        expect(await h.goods()).toEqual({ bag: {}, storage: {} });
+        expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+    });
+
+    it('banks past the storage limit into the locked bin, once', async () => {
+        const h = await harness();
+        const cap = await h.room('oran_berry');
+        const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: cap + 5 }]);
+        h.failNextDelete();
+        await expect(h.retire(state)).rejects.toBe(DELETE_FAILED);
+
+        await h.retire(state);
+        expect(await h.save.getStorage()).toEqual([{ itemId: 'oran_berry', qty: cap, lockedQty: 5 }]);
+    });
+
+    it('a later run parked in the same dungeon on the same seed brings its own bag home', async () => {
+        const h = await harness();
+        const first = await h.park(7, 0, BAG);
+        await h.retire(first);
+        await vi.waitFor(() => expect(new Date().toISOString()).not.toBe(first.updatedAt));
+
+        await h.retire(await h.park(first.runSeed, 0, BAG));
+        expect(await h.goods()).toEqual({ bag: {}, storage: { oran_berry: 12, reviver_seed: 2 } });
     });
 });

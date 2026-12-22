@@ -13131,8 +13131,8 @@ export class DungeonScene extends BaseScene {
                 this.run.resumeSaved(saved);
                 return null;
             }
-            const { items } = await returnParkedGoods(saved, 'overwritten', {
-                returnLootToBag: (rows, runKey) => this.saveService.returnLootToBag(rows, runKey),
+            const { items } = await returnParkedGoods(saved, {
+                returnParkedItems: parked => this.saveService.returnParkedItems(parked, 'bag'),
                 creditParkedRunMoney: parked => this.saveService.creditParkedRunMoney(parked),
                 clearRunState: dungeonId => this.db.clearRunState(dungeonId),
             });

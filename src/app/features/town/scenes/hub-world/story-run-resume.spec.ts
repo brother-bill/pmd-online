@@ -153,7 +153,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
     function boardHub(states: PmdRunState[], spentBeats: string[] = []) {
         const opened: PmdRunState[][] = [];
         const cleared: string[] = [];
-        const returned: { itemId: string; qty: number; stickyQty: number }[] = [];
+        const returned: PmdRunState['inventory'] = [];
         const said: string[][] = [];
         let answer: unknown;
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
@@ -167,7 +167,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
                 clearRunState: async (id: string) => { cleared.push(id); },
             },
             save: {
-                returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
+                returnParkedItems: async (state: PmdRunState) => { returned.push(...state.inventory); },
                 creditParkedRunMoney: async () => false,
             },
             sayStory: async (lines: string[]) => { said.push(lines); },
@@ -217,8 +217,8 @@ describe('the expedition board offers a parked story run first (R73)', () => {
         expect(opened).toEqual([]);
         // Discord report 2026-12-09: these rows were cleared with the bag in them
         expect(returned).toEqual([
-            { itemId: 'oran_berry', qty: 3, stickyQty: 0 },
-            { itemId: 'reviver_seed', qty: 1, stickyQty: 0 },
+            { itemKey: 'oran_berry', count: 3 },
+            { itemKey: 'reviver_seed', count: 1, sticky: true },
         ]);
         expect(said).toEqual([[
             'story.hub.parked.retired.spent', 'story.hub.parked.retired.items',

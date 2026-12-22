@@ -148,7 +148,7 @@ describe('following the party into our own parked run', () => {
         expect(await h.follow(pitStart(), false)).toBeNull();
 
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.scene['bankLootToStorage']).toHaveBeenCalledWith(older.inventory);
+        expect(h.scene['bankLootToStorage']).toHaveBeenCalledWith(older);
         expect(h.db.clearRunState).toHaveBeenCalledWith(PIT_ID);
         expect(h.run.setResume).not.toHaveBeenCalled();
         expect(h.run.setJoinFloor).toHaveBeenCalledWith(8);

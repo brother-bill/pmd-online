@@ -70,8 +70,8 @@ describe('returnParkedGoods', () => {
         const log: string[] = [];
         return {
             log,
-            returnLootToBag: vi.fn(async (rows: { itemId: string; qty: number; stickyQty: number }[], key: string) => {
-                log.push(`bag ${rows.map(r => `${r.itemId}x${r.qty}/${r.stickyQty}`).join(',')} @${key}`);
+            returnParkedItems: vi.fn(async (state: PmdRunState) => {
+                log.push(`bag ${state.inventory.map(stack => `${stack.itemKey}x${stack.count}`).join(',')}`);
             }),
             creditParkedRunMoney: vi.fn(async (state: PmdRunState) => {
                 log.push(`money ${state.money} of ${state.dungeonId}`);
@@ -82,13 +82,13 @@ describe('returnParkedGoods', () => {
         };
     }
 
-    it('returns the bag (stuck copies freed) and the Poké BEFORE the row is cleared', async () => {
+    it('returns the bag and the Poké BEFORE the row is cleared', async () => {
         const p = port();
-        const out = await returnParkedGoods(row({ money: 120 }), 'unknown-dungeon', p);
+        const out = await returnParkedGoods(row({ money: 120 }), p);
 
         expect(out).toEqual({ items: 5, money: 120 });
         expect(p.log).toEqual([
-            'bag oran_berryx4/0,reviver_seedx1/0 @parked-unknown-dungeon:tiny-woods:7',
+            'bag oran_berryx4,reviver_seedx1',
             'money 120 of tiny-woods',
             'clear tiny-woods',
         ]);
@@ -96,15 +96,15 @@ describe('returnParkedGoods', () => {
 
     it('keeps the row when the bag write fails, so the run is still on the board', async () => {
         const p = port();
-        p.returnLootToBag.mockRejectedValueOnce(new Error('save closed'));
+        p.returnParkedItems.mockRejectedValueOnce(new Error('save closed'));
 
-        await expect(returnParkedGoods(row(), 'story-spent', p)).rejects.toThrow('save closed');
+        await expect(returnParkedGoods(row(), p)).rejects.toThrow('save closed');
         expect(p.clearRunState).not.toHaveBeenCalled();
     });
 
     it('clears an empty run without writing anything else', async () => {
         const p = port();
-        expect(await returnParkedGoods(row({ inventory: [] }), 'overwritten', p)).toEqual({ items: 0, money: 0 });
+        expect(await returnParkedGoods(row({ inventory: [] }), p)).toEqual({ items: 0, money: 0 });
         expect(p.log).toEqual(['clear tiny-woods']);
     });
 
