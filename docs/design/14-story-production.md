@@ -120,7 +120,7 @@ built._
   params injected once (`player`, `partner`, plus scene-locals). Scenes can
   fetch a whole beat sub-tree in one `.instant('story.act1.lugia')` call —
   the personality quiz already uses this sub-tree pattern.
-- **Species cute-variants** (doc 13 §13): resolve `<key>_species_<slug>`
+- **Species cute-variants** (doc 13 §13): resolve `<key>.species_<slug>`
   first, fall back to `<key>`. One helper, opt-in per line.
 - **Plurals**: `_one`/`_other` sibling keys chosen in TS (repo convention;
   no ICU dependency).

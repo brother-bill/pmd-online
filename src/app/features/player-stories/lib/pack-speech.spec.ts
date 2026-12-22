@@ -13,7 +13,7 @@ import { PackSpeech, PICTURE_MISSING_KEY } from './pack-speech';
 const english: Record<string, string> = {
     'k.hello': 'Hello, {{player}} of {{team}}.',
     'k.line': 'A line.',
-    'k.line_species_eevee': 'An Eevee line.',
+    'k.line.species_eevee': 'An Eevee line.',
     'k.voice': 'The crowd',
 };
 
