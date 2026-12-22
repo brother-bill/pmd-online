@@ -4,6 +4,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
+import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
 import type { PitTutorSheet } from '../../../lib/progression/pit-tutor';
 import { PitTutorDialogComponent } from './pit-tutor-dialog.component';
 
@@ -68,6 +70,21 @@ describe('PitTutorDialogComponent', () => {
         await fixture.whenStable();
     }
     const TEACH = text('story.pit-tutor.confirm.teach', { cost: 500 });
+
+    it('says how the waiting party stands, politely, on whichever page is up (doc 97 §5.2)', async () => {
+        await open();
+        const status = () => el().querySelector('app-move-wait-line [role="status"]')!;
+        expect(status().getAttribute('aria-live')).toBe('polite');
+        expect(status().textContent).toBe('');
+        await pick('Cinder');
+        const notice = TestBed.inject(MoveWaitNoticeService);
+        notice.show(ownNoteLine(60));
+        await fixture.whenStable();
+        expect(status().textContent).toBe(text('dungeon.log.party.move-wait-left-self', { seconds: 60 }));
+        notice.show(null);
+        await fixture.whenStable();
+        expect(status().textContent).toBe('');
+    });
 
     it('asks who, which move, whether, and what to forget, then closes with the order', async () => {
         await open();

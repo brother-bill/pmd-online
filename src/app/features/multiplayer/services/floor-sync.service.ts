@@ -13,6 +13,7 @@ import {
     applyEvent,
     brokenWallLedger,
     clampAllowance,
+    decidingPeers,
     engagedPeers,
     floorItemAt,
     floorItemLedger,
@@ -23,6 +24,7 @@ import {
     stairsTransitionWatermark,
     initialFloorState,
     isAtStairs,
+    isDeciding,
     isDowned,
     isItemClaimed,
     isSparring,
@@ -76,6 +78,8 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    MoveWaitNote,
+    PartyLeave,
     PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
@@ -89,6 +93,7 @@ import {
     FLOOR_SWEEP_INTERVAL_MS,
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
+    isExitWord,
     SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
@@ -282,6 +287,8 @@ export class FloorSyncService {
     private pendingWork: (() => void)[] = [];
     /** The entries of `pendingWork` that replay a `roundAdvanced` (`isFarBehind`). */
     private readonly roundWork = new WeakSet<() => void>();
+    /** The entries of `pendingWork` that replay an ordered event, by event (`withQueued`). */
+    private readonly eventWork = new WeakMap<() => void, FloorEvent>();
     private pendingEffects = 0;
     private draining = false;
     private floorGeneration = 0;
@@ -457,6 +464,7 @@ export class FloorSyncService {
     private replayOf(event: FloorEvent, fromPeerId?: string): () => void {
         const work = () => this.applyIncoming(event, fromPeerId);
         if (event.body.kind === 'roundAdvanced') this.roundWork.add(work);
+        this.eventWork.set(work, event);
         return work;
     }
 
@@ -805,6 +813,10 @@ export class FloorSyncService {
         // …and the story scene's phase (owner report 2026-11-28): a guest
         // that missed the host's `scenePhase` is moved on here.
         if (snapshot.scene) this.onScenePhase?.(snapshot.scene);
+        // Whoever is deciding here now, and whether the party has gone; and
+        // what this host has not heard from us.
+        this.onPartyExit?.();
+        this.restateExit();
         this.onFloorAdopted?.(snapshot, reason);
         if (reason === 'resync') this.endResync(true);
         this.refreshRoundSignals();
@@ -1736,12 +1748,15 @@ export class FloorSyncService {
             missionIds?: readonly string[];
             missionItems?: readonly MissionFloorItem[];
             escorts?: readonly EscortLiveState[];
+            /** The detour room this is, as `PartyExit.from` names it; absent is the floor itself. */
+            place?: number;
         },
     ): void {
         const carriedClaims = Object.keys(this.state?.missionItemClaims ?? {}).length > 0
             ? this.cloneMissionItemClaims(this.state!.missionItemClaims!)
             : this.cloneMissionItemClaims(this.carriedMissionItemClaims);
         this.stopFloor(true);
+        this.place = options?.place ?? 0;
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
@@ -1770,8 +1785,15 @@ export class FloorSyncService {
         // sender's own claim, and trusting it let any peer forfeit another
         // peer's seat or walk their sprite (F2; the table channel has carried
         // this exact rule since doc 26 §2).
-        this.session.onFloorIntent = (envelope, fromPeerId) =>
+        this.session.onFloorIntent = (envelope, fromPeerId) => {
+            if (isExitWord(envelope.intent)) {
+                if (envelope.floor === undefined || envelope.floor === this.state?.floor) {
+                    this.hearExitWord(fromPeerId, envelope.intent);
+                }
+                return;
+            }
             this.enqueue(() => this.handleIntentEnvelope(fromPeerId, envelope));
+        };
         this.session.onFloorEvent = (event, fromPeerId) => {
             if (!this.isHostSender(fromPeerId)) {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
@@ -1806,6 +1828,11 @@ export class FloorSyncService {
                 return;
             }
             this.enqueue(this.replayOf(event, fromPeerId));
+            // Read off the queue: applying it may be waiting on a prompt.
+            if (isExitWord(event.body)) {
+                this.hearNote(event);
+                this.onPartyExit?.();
+            }
         };
         this.session.onFloorHistoryRequest = (request, fromPeerId) => {
             if (!this.host || !this.state || this._desync() || request.floor !== this.state.floor) return;
@@ -1819,7 +1846,11 @@ export class FloorSyncService {
             this.benchSnapshotRequester(peerId);
             if (this.handover) this.retargetHandover();
             if (this.host && this.state) {
-                this.session.sendSnapshot(this.state, peerId);
+                // With what we have ordered and not played yet: the others
+                // are past it, and refuse a floor older than their own. A
+                // move decision can hold our queue for as long as it is open
+                // (doc 97 §5.1), and unanswered guests would desync.
+                this.session.sendSnapshot(this.withQueued(this.state), peerId);
             }
         };
         this.session.onSnapshot = (snapshot, fromPeerId) => {
@@ -1927,6 +1958,8 @@ export class FloorSyncService {
             else if (this.host) this.reevaluateHost();
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
+            this.restateExit();
+            this.releaseLeave();
         }, FLOOR_SWEEP_INTERVAL_MS);
         this._syncing.set(true);
         this.refreshRoundSignals();
@@ -2076,6 +2109,13 @@ export class FloorSyncService {
         this.onShopTurnedHostile = undefined;
         this.onShopDebtSettled = undefined;
         this.stairsTransitionSeq = 0;
+        this.moveDecision = false;
+        this.leaveAsked = null;
+        this.leaveNotBefore = 0;
+        if (this.leaveGraceTimer) clearTimeout(this.leaveGraceTimer);
+        this.leaveGraceTimer = null;
+        this.onPartyExit = undefined;
+        this.onMoveWaitNote = undefined;
         this.shopTransactionSeq = 0;
         this.lastActions.clear();
         this.sweepStrikes.clear();
@@ -2472,6 +2512,156 @@ export class FloorSyncService {
         const floor = this.state.floor;
         const transitionId = this.stairsTransitionSeq;
         this.submitIntent({ kind: 'stairsWait', waiting, floor, transitionId });
+    }
+
+    // ─── leaving a Pit floor: the party waits for an open move decision (doc 97 §5) ───
+    //
+    // These messages run beside the event queue, not through it. A prompt
+    // that is open on this screen (the counter itself, the move to forget,
+    // the stairs prompt) can hold the queue for as long as it stays open:
+    // the round a teammate just completed waits for our engine, and the
+    // engine waits for the prompt. A host in that state would leave its
+    // guests asking a silent floor, and a guest would not hear who it waits
+    // for. So the host orders these at once, behind whatever it has ordered
+    // already, and everybody reads them off the queue (`partyExit`). They
+    // are sent unnumbered and restated until the shared floor says the same
+    // (`restateExit`), which is what a lost one is healed by.
+
+    /** Do we have a move decision open, as the scene last said? */
+    private moveDecision = false;
+    /** Which part of this floor number we stand in (`PartyExit.from`): 0 the floor, else a detour room. */
+    private place = 0;
+    /** The stairs our own finished vote was for, while it waits on the host's word. */
+    private leaveAsked: number | null = null;
+    /** FLOOR HOST: a new host lets nobody go before this, so the flags can be restated to it. */
+    private leaveNotBefore = 0;
+    private leaveGraceTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Scene callback: who is deciding, or the party's word on leaving, changed (`partyExit`). */
+    onPartyExit?: () => void;
+
+    /** Scene callback: what a teammate the party waits for wants the others to read (`MoveWaitNote`). */
+    onMoveWaitNote?: (peerId: string, note: MoveWaitNote) => void;
+    /** Events whose note is written already: one is heard on arrival and seen again as it is applied. */
+    private readonly notesHeard = new WeakSet<FloorEvent>();
+
+    private hearNote(event: FloorEvent): void {
+        const { body } = event;
+        if (body.kind !== 'peerAtStairs' || body.note === undefined || this.notesHeard.has(event)) return;
+        this.notesHeard.add(event);
+        if (body.peerId !== this.session.selfId) this.onMoveWaitNote?.(body.peerId, body.note);
+    }
+
+    /** Who has a move decision open, and whether the party is waiting to leave or has left. */
+    partyExit(): { deciding: string[]; leave: PartyLeave | null } {
+        if (!this.state) return { deciding: [], leave: null };
+        const state = this.withQueued(this.state);
+        return { deciding: decidingPeers(state), leave: this.leaveFromHere(state) };
+    }
+
+    /** The word on leaving the place we stand in; one for another part of this floor number is not ours. */
+    private leaveFromHere(state: FloorSimState): PartyLeave | null {
+        return state.partyLeave?.from === this.place ? state.partyLeave : null;
+    }
+
+    /**
+     * Will the party leave on the host's word here? Not with an older host
+     * (its presence has no `md`), which would never give it, nor on a floor
+     * that has lost step: there every client leaves by its own clock.
+     */
+    partyLeavesTogether(): boolean {
+        if (!this.state || this._desync()) return false;
+        const hostId = this.host ? this.session.selfId : this.state.hostId;
+        const host = this.session.peers().find(peer => peer.peerId === hostId);
+        return host === undefined || host.md !== undefined;
+    }
+
+    /** Our move decision opened or closed. */
+    setMoveDecision(open: boolean): void {
+        this.moveDecision = open;
+        this.restateExit();
+    }
+
+    /** Tell the waiting party about our open decision. Ours alone to say: only we see our input. */
+    noteMoveWait(note: MoveWaitNote): void {
+        if (!this.state || this.dropsActions() || !this.partyLeavesTogether()) return;
+        const waiting = isAtStairs(this.withQueued(this.state), this.session.selfId);
+        this.sendExitWord({ kind: 'stairsWait', waiting, floor: this.state.floor, deciding: true, note });
+    }
+
+    /** Our copy of the stairs vote is over: ask the host whether the party may leave. */
+    askToLeave(secret: number): void {
+        this.leaveAsked = secret;
+        this.restateExit();
+    }
+
+    /** Say what the shared floor does not say of us yet. Idempotent, so it may repeat. */
+    private restateExit(): void {
+        if (!this.state || this.dropsActions() || !this.partyLeavesTogether()) return;
+        const state = this.withQueued(this.state);
+        const about = { kind: 'stairsWait', waiting: isAtStairs(state, this.session.selfId), floor: state.floor } as const;
+        if (isDeciding(state, this.session.selfId) !== this.moveDecision) {
+            this.sendExitWord({ ...about, deciding: this.moveDecision });
+        }
+        if (this.leaveAsked !== null && !this.leaveFromHere(state)) {
+            this.sendExitWord({ ...about, leave: { secret: this.leaveAsked, from: this.place } });
+        }
+    }
+
+    private sendExitWord(intent: Extract<FloorIntent, { kind: 'stairsWait' }>): void {
+        if (this.host) {
+            this.hearExitWord(this.session.selfId, intent);
+        } else if (this.state) {
+            this.session.sendFloorIntent({ from: this.session.selfId, floor: this.state.floor, intent, sentAt: Date.now() });
+        }
+    }
+
+    /** FLOOR HOST: order a peer's (or our own) word on leaving, at once. */
+    private hearExitWord(from: string, intent: FloorIntent): void {
+        if (!this.host || !this.state || this._desync()) return;
+        if (intent.kind === 'stairsWait' && intent.leave && intent.leave.from !== this.place) return;
+        this.orderNow(this.host.validate(this.withQueued(this.state), from, intent));
+        this.releaseLeave();
+    }
+
+    /** FLOOR HOST: let the party go if its vote is over and nobody is deciding. */
+    private releaseLeave(): void {
+        if (!this.host || !this.state || this._desync() || Date.now() < this.leaveNotBefore) return;
+        const state = this.withQueued(this.state);
+        if (this.leaveFromHere(state)) this.orderNow(this.host.releaseLeave(state));
+    }
+
+    /** FLOOR HOST: a new host waits for the flags the old one may have taken with it. */
+    private holdLeaveForNewHost(): void {
+        this.leaveNotBefore = Date.now() + BALANCE.partyLeave.newHostGraceMs;
+        if (this.leaveGraceTimer) clearTimeout(this.leaveGraceTimer);
+        this.leaveGraceTimer = setTimeout(() => this.releaseLeave(), BALANCE.partyLeave.newHostGraceMs);
+    }
+
+    /** The floor with the ordered events still queued here already on it. */
+    private withQueued(state: FloorSimState): FloorSimState {
+        return this.pendingWork.reduce((next, work) => {
+            const event = this.eventWork.get(work);
+            return event && event.seq > next.seq ? applyEvent(next, event) : next;
+        }, state);
+    }
+
+    /**
+     * FLOOR HOST: broadcast these and apply them right behind the last event
+     * we have ordered, ahead of any work the open effect is holding. For
+     * bodies with nothing to play, which is all of the exit words.
+     */
+    private orderNow(events: FloorEvent[]): void {
+        if (events.length === 0) return;
+        for (const event of events) this.journal.record(event);
+        this.session.broadcastFloorEvents(events);
+        for (const event of events) this.hearNote(event);
+        const behind = this.pendingWork.reduce((last, work, at) => (this.eventWork.has(work) ? at : last), -1);
+        if (behind < 0) {
+            for (const event of events) this.applyIncoming(event);
+        } else {
+            this.pendingWork.splice(behind + 1, 0, ...events.map(event => this.replayOf(event)));
+        }
+        this.onPartyExit?.();
     }
 
     /** Give up the current game. Never refused. */
@@ -3574,7 +3764,7 @@ export class FloorSyncService {
             // Queue the WHOLE generated batch before invoking scene hooks:
             // a hook can submit another intent, whose newly allocated seqs
             // must follow this batch (including its roundAdvanced).
-            this.pendingWork.unshift(...events.map(event => () => this.applyIncoming(event)));
+            this.pendingWork.unshift(...events.map(event => this.replayOf(event)));
             this.drainWork();
         }
     }
@@ -4196,6 +4386,13 @@ export class FloorSyncService {
             this.migrateHostIfNeeded();
         }
 
+        // Doc 97 §5.3: a player who left holds nobody, and a new host may
+        // never have heard a flag the old one took with it.
+        if (event.body.kind === 'peerLeftFloor' && this.host) this.releaseLeave();
+        if (event.body.kind === 'hostChanged' && !this.host) this.restateExit();
+        this.hearNote(event);
+        if (event.body.kind === 'peerLeftFloor' || isExitWord(event.body)) this.onPartyExit?.();
+
         this.refreshRoundSignals();
     }
 
@@ -4378,6 +4575,7 @@ export class FloorSyncService {
             );
             this.finishIntentRecovery();
             this.publishHost();
+            this.holdLeaveForNewHost();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
         }
     }
