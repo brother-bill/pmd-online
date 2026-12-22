@@ -400,6 +400,7 @@ import { buildDojoArena } from '../lib/dojo/dojo-arena-builder';
 import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
+import { exclusiveChamberItems, exclusiveChamberTiles } from '../lib/secret-room/exclusive-chamber';
 import { buildSecretBazaar } from '../lib/secret-room/secret-bazaar-builder';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
 import {
@@ -8824,9 +8825,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The exclusive items this floor's sealed chamber always holds (doc 88
+     * §5.1, `exclusive-chamber.ts`). Only a registry dungeon entered as
+     * itself has any, the test `stockKecleonShop` uses for its themed stalls.
+     */
+    private chamberExclusives(floorNumber: number): string[] {
+        if (!this.run.isActive() || this.run.capRunKind() !== 'expedition') return [];
+        const dungeonId = this.run.dungeon()?.id;
+        return dungeonId ? exclusiveChamberItems(dungeonId, floorNumber) : [];
+    }
+
+    /**
      * Give this floor a sealed staircase if its seed says so (doc 30
-     * §1.3.3): a second, VISIBLE way down that only a Key opens, and behind
-     * it a chamber with a deposit box in it.
+     * §1.3.3), or if its chamber holds an exclusive item (doc 88 §5.1): a
+     * second, VISIBLE way down that only a Key opens, and behind it a
+     * chamber with a deposit box in it.
      *
      * Placed on a walkable room tile rather than by the generator, which
      * only ever marks one exit — the same thing `forceKecleonShop` does for
@@ -8841,7 +8854,7 @@ export class DungeonScene extends BaseScene {
     private placeSealedStairs(floorNumber: number): void {
         if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
-        if (!floorHasSealedStairs(seed)) return;
+        if (!floorHasSealedStairs(seed) && this.chamberExclusives(floorNumber).length === 0) return;
 
         // A floor that was RESUMED already carries its seal in tile state;
         // re-rolling would move it (`sealStairsAt` is idempotent, the tile
@@ -8933,6 +8946,14 @@ export class DungeonScene extends BaseScene {
                 this.secretRoom.treasure.x,
                 this.secretRoom.treasure.y,
                 box,
+            );
+        }
+        // Beside it, the exclusive items this floor's chamber always holds
+        // (doc 88 §5.1): the dungeon's and the floor's, on no seed at all.
+        if (detour === 'chamber') {
+            const exclusives = this.chamberExclusives(floorNumber);
+            exclusiveChamberTiles(this.secretRoom, exclusives.length).forEach((at, i) =>
+                this.dungeonState.setItemAt(at.x, at.y, exclusives[i]),
             );
         }
 
