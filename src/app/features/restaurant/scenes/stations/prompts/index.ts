@@ -18,7 +18,7 @@ import { foodTexture } from '../food-art';
 import { BUBBLE_CORNER, BUBBLE_TAIL, bubbleOutline, paintBubbleOutline } from '../../../../../shared/lib/bubble/bubble-outline';
 import { DIAL, donenessGauge, layoutGauges } from './doneness-gauge';
 import type { DonenessGauge, GaugeSpot } from './doneness-gauge';
-import { ingredientName } from '../../../../../shared/config/cafe/recipes.config';
+import { ingredientNameText } from '../../../../../shared/lib/items/item-name';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
@@ -442,7 +442,9 @@ export class StationPrompts {
     private fetchWord(item: string): string {
         if (item !== this.fetchItem) {
             this.fetchItem = item;
-            this.fetchText = this.ctx.storyText('story.restaurant.prompt.fetch', { item: ingredientName(item) });
+            this.fetchText = this.ctx.storyText('story.restaurant.prompt.fetch', {
+                item: ingredientNameText(item, this.ctx.storyText),
+            });
         }
         return this.fetchText;
     }

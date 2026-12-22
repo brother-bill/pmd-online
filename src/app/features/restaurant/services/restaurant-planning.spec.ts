@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getBlueprint } from '../config/restaurant/blueprints';
+import { menuIngredients } from '../lib/kitchen/kitchen-grid';
 import { layoutOf } from '../lib/kitchen/kitchen-layout';
 import type { KitchenSetup, KitchenState } from '../lib/kitchen/kitchen-machine';
 import { NO_ASSISTS, gridOf, initKitchen, kitchenHash, stepKitchen } from '../lib/kitchen/kitchen-machine';
@@ -122,7 +123,7 @@ describe('planning — the panel reads the machine (doc 45 §13.3)', () => {
 
     it('Tomorrow names the rationed ingredient a day ahead, and the mop is half price before rain', () => {
         const short = initKitchen(planning(SOLO, checkpoint({ day: 8 })));
-        expect(tomorrowView(short)!.shortage).not.toBe('');
+        expect(menuIngredients(short.menu)).toContain(tomorrowView(short)!.shortage);
         const rain = initKitchen(planning(SOLO, checkpoint({ day: 7 })));
         expect(tomorrowView(rain)!.mopDiscount).toBe(true);
         const mop = shopRows(rain, 5).find(row => row.id === 'mop')!;

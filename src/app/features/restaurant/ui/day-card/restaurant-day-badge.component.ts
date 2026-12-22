@@ -3,6 +3,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantHudStore } from '../hud/restaurant-hud.store';
 import { dayCardOf, NESTED_PARAMS } from './restaurant-day-card.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { DayCardText } from './restaurant-day-card.model';
 
 /**
@@ -168,7 +169,7 @@ export class RestaurantDayBadgeComponent {
     }
 
     protected t(text: DayCardText, nested: readonly string[] = NESTED_PARAMS): string {
-        const params: Record<string, string | number> = { ...text.params };
+        const params = resolveIngredientParams(text.params, key => this.resolve(key));
         for (const name of nested) {
             const value = params[name];
             if (typeof value === 'string') params[name] = this.resolve(value);

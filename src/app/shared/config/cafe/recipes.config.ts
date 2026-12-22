@@ -77,8 +77,8 @@ export interface DishDef {
 /**
  * Ingredients that exist only in the kitchen — never a bag item, so they have
  * no `item-registry.ts` row and no CDN texture: the kitchen draws them. The
- * name is English, as a registry row's `name` is (the HUD's ticket steps and
- * the crate's label read it the same way).
+ * name is English, as a registry row's `name` is; the kitchen shows its
+ * `item_names.kitchen.*` row (`ingredientNameText`, `item-name.ts`).
  */
 export const KITCHEN_INGREDIENTS: Readonly<Record<string, { name: string }>> = {
     steak: { name: 'Steak' },
@@ -90,7 +90,10 @@ export function isKitchenIngredient(item: string): boolean {
     return Object.prototype.hasOwnProperty.call(KITCHEN_INGREDIENTS, item);
 }
 
-/** An ingredient's name for a label: its registry row's, the kitchen's own, else the id. */
+/**
+ * An ingredient's ENGLISH name: its registry row's, the kitchen's own, else the
+ * id. The wiki reads it; the game shows `ingredientNameText` (`item-name.ts`).
+ */
 export function ingredientName(item: string): string {
     return getItemDef(item)?.name ?? (isKitchenIngredient(item) ? KITCHEN_INGREDIENTS[item].name : item);
 }

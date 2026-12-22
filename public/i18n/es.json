@@ -9021,7 +9021,7 @@
                 "critic": "Crítico",
                 "step": {
                     "raw": "{{item}}",
-                    "chopped": "{{item}} picado",
+                    "chopped": "{{item}} en trozos",
                     "pot": "Hervir en olla",
                     "pan": "Freír en sartén",
                     "press": "Prensar en botella"
@@ -9533,7 +9533,7 @@
                 "courses": "Esta mesa quiere un segundo plato: volverán a llamarte después de comer. Es un plato más que fregar.",
                 "rush": "¡Hay una multitud en la puerta! Cocina por adelantado mientras puedas. Tras la avalancha llega la calma.",
                 "spills": "¡Un charco! Los cocineros que lo pisan van a media velocidad. Friégalo o espera a que se seque.",
-                "shortage": "Hoy hay poco {{item}}: su caja muestra cuántos quedan. Pelipper trae más a mitad del servicio.",
+                "shortage": "Hoy escasea: {{item}}. Su caja muestra cuántas unidades quedan. Pelipper trae más a mitad del servicio.",
                 "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú.",
                 "timedFirst": "¡{{dish}}! Ponlo directamente en un fogón y mira el anillo: {{b0}}, luego {{b1}}, luego {{b2}}, con un tic en cada uno. Con un plato en la mano, retíralo en la franja que pide el ticket. Si tarda demasiado, se quema.",
                 "timedNext": "Nuevo hoy: {{dish}}. El mismo fogón, el mismo anillo, sus propias franjas: {{b0}}, {{b1}}, {{b2}}. El ticket dice cuál."

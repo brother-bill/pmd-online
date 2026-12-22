@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KITCHEN_INGREDIENTS } from '../../config/cafe/recipes.config';
+import { KITCHEN_INGREDIENTS, RECIPES, dishIngredients, ingredientName } from '../../config/cafe/recipes.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { ITEM_REGISTRY, isLookalike, lookalikeCounterpart, type ItemDef } from '../../config/item-registry';
 import { GAME_LANGUAGES } from '../../config/language.config';
 import type { Translate } from '../log-line/log-line';
-import { itemNameFromEnglish, itemNameLang, itemNameLine, itemNameText } from './item-name';
+import { ingredientNameText, itemNameFromEnglish, itemNameLang, itemNameLine, itemNameText } from './item-name';
 
 const ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 
@@ -151,6 +151,21 @@ describe('item names', () => {
         expect(ids.map(id => itemNameText(id, en))).toEqual(ids.map(id => KITCHEN_INGREDIENTS[id].name));
         expect(ids.filter(id => row('es', `item_names.kitchen.${id}`) === undefined)).toEqual([]);
         expect(itemNameText('steak', es)).toBe('Filete');
+    });
+});
+
+describe('ingredientNameText', () => {
+    const used = [...new Set(RECIPES.flatMap(dish => dishIngredients(dish).map(step => step.item)))];
+
+    it('names everything a dish is made of, in Spanish and unchanged in English', () => {
+        expect(used.map(item => ingredientNameText(item, en))).toEqual(used.map(ingredientName));
+        expect(used.filter(item => ingredientNameText(item, es) === ingredientName(item))).toEqual([]);
+        expect(ingredientNameText('steak', es)).toBe('Filete');
+        expect(ingredientNameText('apple_red', es)).toBe('Manzana');
+    });
+
+    it('falls back to English when the translator only echoes keys', () => {
+        expect(used.map(item => ingredientNameText(item, echo))).toEqual(used.map(ingredientName));
     });
 });
 

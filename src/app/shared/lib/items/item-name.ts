@@ -73,6 +73,16 @@ export function itemNameText(id: string, t: Translate): string {
     return typeof line === 'string' ? line : (resolve(line, t) ?? englishName(id));
 }
 
+/**
+ * A café ingredient's name in the player's language: `ingredientName`
+ * (`recipes.config.ts`), translated. It lives here because that file cannot
+ * import this one back. No ingredient is a TM or a swatch, so its row takes
+ * no params, and a key-only `t` will do.
+ */
+export function ingredientNameText(item: string, t: (key: string) => string): string {
+    return itemNameText(item, t);
+}
+
 let idsByEnglishName: ReadonlyMap<string, string> | null = null;
 
 /**
