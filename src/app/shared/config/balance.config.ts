@@ -10558,10 +10558,11 @@ export const REGISTRY = {
     writeMaxBackoffMs: 900_000,
     /**
      * How long before asking for an attestation again once one did not
-     * arrive. Hub entry asks on every visit, and with the register's public
-     * key still unpublished (`REGISTRY_PUBLIC_KEY_SPKI_B64` is empty) EVERY
-     * answer fails verification and nothing is cached — so without a
-     * cooldown the request fires on every single walk into the square.
+     * arrive. Hub entry asks on every visit, and whenever answers fail
+     * verification (a build with no register key, or a dev build against a
+     * local api-time's ephemeral key, fails every one) nothing is cached, so
+     * without a cooldown the request fires on every single walk into the
+     * square.
      */
     attestationRetryMs: 900_000,
     /**
