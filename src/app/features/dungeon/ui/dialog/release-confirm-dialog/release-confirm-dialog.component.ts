@@ -5,6 +5,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 
@@ -19,10 +22,14 @@ export interface ReleaseConfirmMember {
     heldItemName: string | null;
     /** Carries the guild seal, which a release loses for good (doc 28 §4). */
     registered: boolean;
+    /** Said in words beside its ✨. */
+    shiny: boolean;
 }
 
 export interface ReleaseConfirmData {
     members: readonly ReleaseConfirmMember[];
+    /** Every one of them is a spare duplicate, so one of each stays (#7371). */
+    oneOfEachStays: boolean;
 }
 
 /**
@@ -41,33 +48,58 @@ export interface ReleaseConfirmData {
  * (`ConfirmData.defaultTo`). It opens as a prompt (`ConfirmGrace`), so a
  * press held from the menu that opened it cannot answer it. B, Escape and the
  * X close it, which is Keep. The list is a plain `<ul>` with an accessible
- * name: nothing in it is a control, and the frame's body scrolls it.
+ * name: nothing in it is a control.
+ *
+ * It scrolls between a title and two buttons that stay put, however many
+ * names it holds (every spare duplicate at once can be hundreds). On a
+ * phone's screen the frame would scroll the footer away with the rest, so the
+ * dialog owns its scroller (`scroll="child"`) and gives it what the title and
+ * the footer leave (`fillBody="rest"`).
  */
 @Component({
     selector: 'app-release-confirm-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [
+        AutoScrollOverflowDirective,
+        ItemIconComponent,
+        LibGameButtonDirective,
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="title">
+        <app-pmd-dialog-frame [label]="title" scroll="child" fillBody="rest">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
-            <p class="intro">{{ intro }}</p>
-            <ul class="members" [attr.aria-label]="t('story.register.release.list_label')">
-                @for (member of data.members; track $index) {
-                <li class="member">
-                    <span class="name">{{
-                        t('story.register.release.row', { species: member.species, level: member.level })
-                    }}</span>
-                    <span class="held" [class.nothing]="!member.heldItemName">@if (iconOf(member); as id) {<app-item-icon class="held-art" [itemId]="id" (failed)="iconFailed(id)" />}{{ holds(member) }}</span>
-                    @if (member.registered) {
-                    <span class="sealed">{{ t('story.register.release.sealed') }}</span>
-                    }
-                </li>
+            <app-pmd-scroll-shell fill>
+            <div class="release" appPmdDialogScroll [appAutoScrollOverflow]="true">
+                <p class="intro">{{ intro }}</p>
+                @if (data.oneOfEachStays) {
+                <p class="intro one-of-each">{{ t('story.register.release.one_of_each') }}</p>
                 }
-            </ul>
-            @if (anySealed) {
-            <p class="warning" role="note">{{ t('story.register.release.sealed_warning') }}</p>
-            }
+                <ul class="members" [attr.aria-label]="t('story.register.release.list_label')">
+                    @for (member of data.members; track $index) {
+                    <li class="member">
+                        <span class="who">
+                            <span class="name">{{
+                                t('story.register.release.row', { species: member.species, level: member.level })
+                            }}</span>
+                            @if (member.shiny) {
+                            <span class="shiny"><span aria-hidden="true">✨ </span>{{ t('story.register.release.shiny') }}</span>
+                            }
+                        </span>
+                        <span class="held" [class.nothing]="!member.heldItemName">@if (iconOf(member); as id) {<app-item-icon class="held-art" [itemId]="id" (failed)="iconFailed(id)" />}{{ holds(member) }}</span>
+                        @if (member.registered) {
+                        <span class="sealed">{{ t('story.register.release.sealed') }}</span>
+                        }
+                    </li>
+                    }
+                </ul>
+                @if (anySealed) {
+                <p class="warning" role="note">{{ t('story.register.release.sealed_warning') }}</p>
+                }
+            </div>
+            </app-pmd-scroll-shell>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" class="yes" (click)="dialogRef.close(true)">
                     {{ t('story.register.release.yes') }}
@@ -91,6 +123,11 @@ export interface ReleaseConfirmData {
                "Line boxes in screen space"). */
             app-pmd-dialog-frame {
                 width: 400px;
+            }
+
+            .release {
+                min-height: 0;
+                overflow-y: auto;
             }
 
             .title {
@@ -128,6 +165,12 @@ export interface ReleaseConfirmData {
                 color: var(--pmd-gold-bright);
             }
 
+            .who {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 var(--ui-space-4);
+            }
+
             .held,
             .sealed {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
@@ -151,6 +194,12 @@ export interface ReleaseConfirmData {
             .sealed,
             .warning {
                 color: var(--pmd-warn);
+            }
+
+            @media (max-width: 500px) {
+                .actions button {
+                    min-height: calc(44 * var(--ui-real-px, 1px));
+                }
             }
 
             .actions {
@@ -209,10 +258,11 @@ export class ReleaseConfirmDialogComponent {
 export async function confirmRelease(
     dialogs: DialogService,
     members: readonly ReleaseConfirmMember[],
+    oneOfEachStays: boolean,
 ): Promise<boolean> {
     const ref = dialogs.open<ReleaseConfirmDialogComponent, ReleaseConfirmData, boolean>(
         ReleaseConfirmDialogComponent,
-        { role: 'alertdialog', data: { members } },
+        { role: 'alertdialog', data: { members, oneOfEachStays } },
         { prompt: true },
     );
     return (await firstValueFrom(ref.closed)) === true;

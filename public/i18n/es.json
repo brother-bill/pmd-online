@@ -3416,7 +3416,17 @@
                 "unselect_page_done": "Marcas de esta página borradas.",
                 "button_count": "Liberar ({{count}})",
                 "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
-                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
+                "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}.",
+                "show_duplicates": "Mostrar repetidos",
+                "select_duplicates": "Marcar todos los repetidos",
+                "unselect_duplicates": "Desmarcar todos los repetidos",
+                "select_hint_duplicates": "Modo marcar: pulsa un Pokémon marcado para quedártelo esta vez. Un favorito (★) se queda siempre.",
+                "select_duplicates_done": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada.",
+                "select_duplicates_done_others": "{{count}} Pokémon repetidos marcados para liberar, en todas las páginas. Queda uno de cada. Las marcas que pusiste en otros se mantienen.",
+                "select_duplicates_none": "Aquí no hay repetidos que marcar. Siempre queda uno de cada, y los favoritos, el equipo, los iniciales, los compañeros, los premios de incursión y los regalos nunca se marcan de una vez.",
+                "unselect_duplicates_done": "{{count}} Pokémon repetidos desmarcados.",
+                "starter_unmarkable": "{{species}} llegó como inicial o compañero, así que nunca se puede marcar. Aún puedes liberarlo desde su propio menú.",
+                "starters_left": "Los iniciales y los compañeros nunca se marcan."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3525,7 +3535,9 @@
                 "sealed": "Lleva el sello del gremio",
                 "sealed_warning": "Un Pokémon liberado pierde su sello del gremio para siempre: no se puede volver a registrar.",
                 "yes": "Liberar",
-                "no": "Quedármelo"
+                "no": "Quedármelo",
+                "shiny": "Variocolor",
+                "one_of_each": "Todos son repetidos: uno de cada se queda contigo."
             },
             "empty_favorites": "Aún no hay favoritos en el depósito. Pulsa un Pokémon y elige «Favorito» para darle una estrella.",
             "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",

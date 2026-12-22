@@ -3720,6 +3720,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolving, setting free and the roster cap', bullets: [
                 'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
+                'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
                 `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
             ] },
             { title: 'Registered goods', paragraphs: [
