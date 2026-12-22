@@ -21,6 +21,9 @@
  * The Hallucination omen (doc 95 §3) is this same guise on every wild body:
  * `wildIllusionGuise`'s `anySpecies`. Allies see through it, as they do
  * through a Zoroark's (`ally-move-scoring.ts` reads the real types).
+ *
+ * An impostor outlaw (#7152) wears one too, whatever its species
+ * (`impostorGuise`).
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
@@ -34,6 +37,9 @@ const ILLUSION_SALT = 0x1_11_05_10;
 
 /** Salts the Hallucination omen's guises apart from Illusion's own (doc 95 §3.2). */
 const HALLUCINATION_SALT = 0x4a11_0c19;
+
+/** Salts an impostor outlaw's guise apart from both (#7152). */
+const IMPOSTOR_SALT = 0x1a90_5702;
 
 /** True when the ability `name` gives its holder a guise. */
 function isIllusion(name: string): boolean {
@@ -96,6 +102,23 @@ export function wildIllusionGuise(
     }
     if (!anySpecies || isKecleonShopEnemy(enemyId)) return undefined;
     return drawGuise(names, HALLUCINATION_SALT, floorSeed, enemyId);
+}
+
+/**
+ * The guise an impostor outlaw wears (#7152): a species of the floor's spawn
+ * table other than its own, picked evenly on the body's own stream
+ * (`floorSeed`, `enemyId`), so every client of a party picks the same one.
+ * Undefined when the table holds no other species: the job is then an
+ * ordinary outlaw's. Draws nothing from the gameplay stream.
+ */
+export function impostorGuise(
+    species: string,
+    pool: readonly { readonly name: string }[],
+    floorSeed: number | undefined,
+    enemyId: string,
+): IllusionGuise | undefined {
+    const names = [...new Set(pool.map(entry => entry.name))].filter(name => name !== species);
+    return drawGuise(names, IMPOSTOR_SALT, floorSeed, enemyId);
 }
 
 /**

@@ -160,6 +160,7 @@ import {
     townEntryForme,
     drawnSpotSeed,
     wildIllusionGuise,
+    impostorGuise,
 } from '../lib/turn-system';
 import type {
     BoardCarry,
@@ -257,7 +258,7 @@ import {
     RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
 import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
-import type { Mission, SeededModifierId } from '@singularity/pmd-contracts';
+import { missionVariantOf, type Mission, type SeededModifierId } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
     mayStageMissionItem,
@@ -12624,13 +12625,29 @@ export class DungeonScene extends BaseScene {
                 : undefined;
             // Same order as the host's own spawn path: moveset first, because
             // it names the animations this enemy can play. Same moves too:
-            // the host rolled them off this floor's seed and this id.
-            const moves = await spawnMovesetFor(spawn.species, spawn.level, spawn.enemyId, seeded);
+            // the host rolled them off this floor's seed and this id. A
+            // mission outlaw is no wild: it is what `spawnOutlaw` staged.
+            const outlaw = spawn.enemyId.startsWith('outlaw-');
+            const moves = outlaw
+                ? await getDefaultMoveset(spawn.species, spawn.level)
+                : await spawnMovesetFor(spawn.species, spawn.level, spawn.enemyId, seeded);
+            const shopEnemy = isKecleonShopEnemy(spawn.enemyId);
+            const stats = shopEnemy
+                ? createKecleonStats()
+                : outlaw
+                  ? this.outlawStats(spawn.enemyId, spawn.species, spawn.level)
+                  : createEntityStats(spawn.species, spawn.level);
+            if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
             // Illusion (#6486, part 19): the same guise the host's body wears,
             // off the same seed, id and spawn table (`wildSpawnLook`).
-            const guise = isKecleonShopEnemy(spawn.enemyId)
-                ? undefined
-                : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId, seeded?.hallucination);
+            if (!shopEnemy && !outlaw) {
+                const worn = wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId, seeded?.hallucination);
+                if (worn) stats.illusion = worn;
+            }
+            // A hit that takes HP ends a guise for good, and the roster says
+            // nothing of guises: a body that comes back hurt comes back as itself.
+            if (stats.hp < stats.maxHp) delete stats.illusion;
+            const guise = stats.illusion;
             // A Spinda's spots (doc 94 §7): the host's seed, derived from the
             // same floor seed and id (`wildSpotSeed`), so none rides the wire.
             const spotSeed = wildSpotSeed(spawn.species, spawn.enemyId, seeded);
@@ -12663,11 +12680,6 @@ export class DungeonScene extends BaseScene {
             // An unknown shared tile (-1) re-species a body where it stands.
             const at = spawn.at.x >= 0 ? { ...spawn.at } : previous ? { ...previous.position } : null;
             if (!at) return null;
-            const stats = isKecleonShopEnemy(spawn.enemyId)
-                ? createKecleonStats()
-                : createEntityStats(spawn.species, spawn.level);
-            if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
-            if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(this, manager);
             const enemy = new EnemyEntity(
                 spawn.enemyId,
@@ -14183,6 +14195,27 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /**
+     * A mission outlaw's stats, with what its special job adds (#7152): a
+     * thief runs from the team (`EntityStats.runsFromFoes`), an impostor
+     * wears a guise off this floor's spawn table until a hit takes HP
+     * (`impostorGuise`). `spawnOutlaw` and the roster repair
+     * (`placeSharedEnemy`) both ask here, so every client's copy is the same
+     * body with nothing on the wire. Draws nothing from the gameplay stream.
+     */
+    private outlawStats(enemyId: string, species: string, level: number): EntityStats {
+        const stats = createOutlawStats(species, level);
+        const mission = this.activeMissions.find(entry => `outlaw-${entry.mission.id}` === enemyId)?.mission;
+        const variant = mission && missionVariantOf(mission);
+        if (variant === 'thief') stats.runsFromFoes = true;
+        if (variant === 'impostor') {
+            const floorSeed = this.run.floorSeed(this.dungeonTurnStore.floorNumber());
+            const guise = impostorGuise(species, this.turnEngine?.spawnPool() ?? [], floorSeed, enemyId);
+            if (guise) stats.illusion = guise;
+        }
+        return stats;
+    }
+
     /** True when the outlaw is on the floor. */
     private async spawnOutlaw(mission: Mission): Promise<boolean> {
         if (!this.entityGrid || !mission.target) return false;
@@ -14193,19 +14226,20 @@ export class DungeonScene extends BaseScene {
         // Outlaws run a few levels over the floor, capped, with a slight stat edge (doc 05 §1)
         const level = outlawLevel(this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
         const moves = await getDefaultMoveset(mission.target, level);
+        const enemyId = `outlaw-${mission.id}`;
+        const stats = this.outlawStats(enemyId, mission.target, level);
+        const guise = stats.illusion;
         const manager = await this.pokemonLoader.loadPokemon(
             this,
-            sprite.spriteId,
-            mission.target,
+            guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
+            guise ? guise.species : mission.target,
             { animations: animationsForMoves(moves) },
         );
         if (!manager) return false;
 
-        const stats = createOutlawStats(mission.target, level);
-
         const driver = new PMDAnimationDriver(this, manager);
         const outlaw = new EnemyEntity(
-            `outlaw-${mission.id}`,
+            enemyId,
             mission.target,
             sprite.spriteId,
             pos,
@@ -14217,9 +14251,14 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(outlaw);
         this.enemies.push(outlaw);
         this.turnEngine?.setEnemies(this.enemies);
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-here', {
-            target: mission.target,
-        });
+        // Names the wanted species, never the guise. An impostor with
+        // nobody to pass for is announced as the ordinary outlaw it is.
+        const line = stats.runsFromFoes
+            ? 'dungeon.log.mission.thief-here'
+            : guise
+              ? 'dungeon.log.mission.impostor-here'
+              : 'dungeon.log.mission.outlaw-here';
+        this.dungeonTurnStore.addMessage(line, { target: mission.target });
         return true;
     }
 
