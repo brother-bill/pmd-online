@@ -21668,6 +21668,7 @@
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
         "none": "Aún sin arte: faltan el retrato y los sprites",
+        "shinyUndrawn": "Su sprite variocolor aún no se ha dibujado, así que camina con sus colores habituales.",
         "arrivedAs": "Se muestra como {{shown}}, llegó como {{arrived}}"
     },
     "set_out": {

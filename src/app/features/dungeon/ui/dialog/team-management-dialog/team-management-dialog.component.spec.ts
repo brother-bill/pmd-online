@@ -19,6 +19,7 @@ import { RegistryService } from '../../../../../core/services/registry/registry.
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { SpriteManifestService } from '../../../../../shared/lib/sprites/sprite-manifest.service';
 import type { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { applyRosterQuery, matchesRosterFilters } from '../../../../../shared/lib/roster/roster-query';
@@ -416,6 +417,8 @@ describe('team & guild register — the party as the first cells of one box of i
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
+                // No manifest: nothing is known of a shiny's sprite unless a spec says.
+                { provide: SpriteManifestService, useValue: { drawsShiny: async () => null } },
                 {
                     provide: PortraitLoaderService,
                     // Every species has its base portrait, as on the CDN, and
@@ -511,6 +514,29 @@ describe('team & guild register — the party as the first cells of one box of i
             el.querySelector('app-species-art-note'),
         )!;
         expect(row.querySelector('.detail-key')?.textContent?.trim()).toBe(enText('story.register.detail.art'));
+    });
+
+    it('says on the detail pane and the Info page that a shiny’s sprite has not been drawn (owner, 2026-12-22)', async () => {
+        // Pikachu (mon-0003) is the shiny one; its manifest is made to have no shiny.
+        vi.spyOn(TestBed.inject(SpriteManifestService), 'drawsShiny').mockResolvedValue(false);
+        const line = enText('speciesArt.shinyUndrawn');
+        cell('mon-0003').focus();
+        await settle();
+        await settle();
+        expect(detailText()).toContain(line);
+        expect(detailText()).not.toContain('Full art');
+
+        await chooseFromMenu(cell('mon-0003'), 'Info');
+        await settle();
+        expect(pane().querySelector('.panel')!.textContent).toContain(line);
+    });
+
+    it('says nothing of the kind for a Pokémon in its usual colors', async () => {
+        const drawsShiny = vi.spyOn(TestBed.inject(SpriteManifestService), 'drawsShiny').mockResolvedValue(false);
+        cell('mon-0004').focus();
+        await settle();
+        expect(detailText()).toContain('Full art');
+        expect(drawsShiny).not.toHaveBeenCalled();
     });
 
     it('filters registration visibly, resets pagination and keeps sorting and party actions', async () => {

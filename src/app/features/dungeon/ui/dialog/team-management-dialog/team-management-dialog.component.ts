@@ -490,7 +490,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </p>
                 }
                 <p class="detail-line">
-                    <app-species-art-note [status]="art.status(memberPortrait(pm))" />
+                    <app-species-art-note [status]="art.status(memberPortrait(pm))" [subject]="memberPortrait(pm)" />
                 </p>
                 }
                 @if (panelDetails(); as d) {
@@ -975,7 +975,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
-                        <app-species-art-note [status]="art.status(memberPortrait(m))" />
+                        <app-species-art-note [status]="art.status(memberPortrait(m))" [subject]="memberPortrait(m)" />
                     </p>
                     <!-- The Status panel's own stats (the shared sheet over
                          describeStatus), for anyone the cursor is on, party
