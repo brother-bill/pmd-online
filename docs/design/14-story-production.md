@@ -128,8 +128,8 @@ built._
   tool/asset that renders a species name, with **English values in all
   languages at launch**. Translated name tables land later as pure data
   drops — no code changes. The key discipline is the deliverable; the
-  translations are deferred content (#5348, species, item, ability and IQ
-  skill names).
+  translations are deferred content (#5348, species, ability and IQ skill
+  names; item names have Spanish rows, #7288).
 - **Migration**: opportunistic. Touch a scene → move its strings. The
   guardian cinematic and Team Alakazam are the first two candidates since
   they'll be edited for mood templates anyway.
@@ -391,7 +391,7 @@ Festival (`festival-afterglow.ts`, `lantern-dialog`), the story beacons on
 the world map (`story-layer.ts`, doc 69 §9), the Vow page (#6487, doc 71)
 and the bell sound (`storySfxKey('bell')`). This is what is left.
 
-- #5348 Translated name tables for species (and item, ability and IQ skill)
+- #5348 Translated name tables for species (and ability and IQ skill)
   names (§3): every speaker is keyed, with English values in all languages.
 - none (historical P1 plan item, §2 item 7; no act since doc 68 has needed
   it) Story-quest dialog as `StoryLine[]` with portraits and emotions: quest
