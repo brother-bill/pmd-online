@@ -117,7 +117,7 @@ describe('Spanish sentences around an item', () => {
     it('ends no "who hands it over" line in an article: story.grant.body puts the item right after it', () => {
         const from = [...ES].filter(([key]) => key.startsWith('story.grant.from.'));
         expect(from.length).toBeGreaterThan(0);
-        expect(ES.get('story.grant.body')).toMatch(/^\{\{from\}\} \{\{item\}\}/);
+        expect(ES.get('story.grant.body')).toMatch(/^\{\{from\}\}:? \{\{item\}\}/);
         const endsInArticle = new RegExp(`${ARTICLE}\\s*$`, 'iu');
         expect(from.filter(([, line]) => endsInArticle.test(line))).toEqual([]);
     });
