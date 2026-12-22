@@ -31,12 +31,12 @@ describe('exclusiveGrants', () => {
     });
 
     it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Shocker Cape is `ppBoost`, which EX-6e wires.
+        // Lunar Veil is `statMovesShareParty`, which EX-6f wires.
         const grants = exclusiveGrants(
-            [{ item: 'shocker_cape' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('pika', 'Pikachu')],
+            [{ item: 'lunar_veil' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('cress', 'Cresselia')],
         );
-        expect(grants.get('pika')).toEqual({});
+        expect(grants.get('cress')).toEqual({});
     });
 
     it('records EX-6d\'s recovery and Pickup items on a body, and never its two floor kinds, which are the run\'s', () => {

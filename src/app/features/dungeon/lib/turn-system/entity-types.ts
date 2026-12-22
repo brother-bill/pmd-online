@@ -400,7 +400,8 @@ export interface EntityStats {
      * and EX-3a's (a type's moves stopped, status immunity or a held speed
      * level in a weather), and EX-6b's statuses laid on an attacker
      * (`exclusiveCounterStatuses`), and EX-4c's better Treasure Box chance
-     * (`exclusiveBoxDropScalar`).
+     * (`exclusiveBoxDropScalar`), and EX-6e's PP, floor-entry, water and
+     * eating kinds (`exclusiveItemOfKind`, `exclusiveAmountOfKind`).
      * Nothing in the stats moves for those; `mechanicsOf` in
      * `ability-engine.ts` reads them off here, after the body's abilities,
      * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers

@@ -202,6 +202,21 @@ describe('the frozen arena: every sheet fold is sealed', () => {
         expect(body(WATCHER).stats.level).toBe(100);
     });
 
+    it('gives a hosted item\'s eater the bag record of the body it stands for, which no sheet carries', () => {
+        const { scene } = makeScene(null, null);
+        const at = { x: 1, y: 1 };
+        const source = new RemotePeerEntity(RIVAL, 'Caterpie', 20, at);
+        source.stats.exclusiveGrant = { mechanics: ['cater_belt'] };
+        source.direction = 'left';
+        const eater = (from: RemotePeerEntity | undefined) =>
+            method('itemUserBody').call(scene, RIVAL, 'Caterpie', { hp: 7 }, at, from) as RemotePeerEntity;
+
+        expect(eater(source)).not.toBe(source);
+        expect(eater(source)).toMatchObject({ direction: 'left', stats: { hp: 7, exclusiveGrant: { mechanics: ['cater_belt'] } } });
+        expect(eater(undefined).direction).toBe('down');
+        expect(eater(undefined).stats.exclusiveGrant).toBeUndefined();
+    });
+
     it('resolves a hosted strike against the sealed sheet, and refuses an unsealed seat', () => {
         const { scene } = makeScene(spar([ME, RIVAL, UNSEALED]), { [RIVAL]: RIVAL_DECL });
         const seen: CombatSheet[] = [];

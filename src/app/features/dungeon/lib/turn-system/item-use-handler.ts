@@ -41,6 +41,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { digTunnel } from './wall-dig';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -136,6 +137,44 @@ function cheekPouchHeal(def: ItemDef, eater: DungeonEntity): number {
     if (def.category !== 'berry' || isHealBlocked(eater)) return 0;
     const fraction = abilityBerryHealFraction(eater);
     return fraction > 0 ? Math.max(1, Math.floor(eater.stats.maxHp * fraction)) : 0;
+}
+
+/**
+ * The apples, for the bag items that answer a Berry or an Apple
+ * (`berryHeal`): the four Explorers of Sky has. The registry files them
+ * under `food` with Gummis and the rest, so they are named.
+ */
+export const APPLE_ITEM_IDS: ReadonlySet<string> = new Set(['apple_red', 'big_apple', 'huge_apple', 'golden_apple']);
+
+/** HP an eaten item gives `eater` on top of its own effect, and the ability or bag item it comes from. */
+interface EatingHeal {
+    readonly source: string;
+    readonly amount: number;
+}
+
+/**
+ * What `eater` gets back for eating `def` itself, beyond the item's own
+ * effect, in order: Cheek Pouch's share for a berry, then a bag item's flat
+ * HP for a Berry or an Apple (doc 88 §8 EX-6e, `berryHeal`). `missing` is
+ * the HP still to fill, which the two share. Nothing under Heal Block.
+ * Reads no RNG.
+ */
+function eatingHeals(def: ItemDef, eater: DungeonEntity, missing: number): EatingHeal[] {
+    const heals: EatingHeal[] = [];
+    let room = missing;
+    const add = (source: string, amount: number): void => {
+        const healed = Math.min(amount, room);
+        if (healed <= 0) return;
+        room -= healed;
+        heals.push({ source, amount: healed });
+    };
+    const pouch = cheekPouchHeal(def, eater);
+    if (pouch > 0) add(abilityNamed(eater, 'berryHeal'), pouch);
+    if ((def.category === 'berry' || APPLE_ITEM_IDS.has(def.id)) && !isHealBlocked(eater)) {
+        const item = exclusiveItemOfKind(eater.stats, 'berryHeal');
+        if (item !== undefined) add(item, BALANCE.exclusiveItems.berryHealHp);
+    }
+    return heals;
 }
 
 /**
@@ -359,21 +398,17 @@ export class ItemUseHandler {
             result.log.push(typeof key === 'string' ? logLine(key, params) : key);
         const effect = def.effect;
         if (resolve && effect.kind === 'heal-hp') {
-            // Ripen and Cheek Pouch, read off the eater's sheet as the
-            // owner's own board reads them (`executeSync`, `afterBerry`).
+            // Ripen, Cheek Pouch and the bag, read off the eater's sheet as the
+            // owner's own board reads them (`executeSync`, `afterEating`).
             const ripen = this.berryScalar(def, user, 'eaten', say);
             const missing = user.stats.maxHp - user.stats.hp;
             const amount = Math.max(0, Math.min(Math.round(effect.amount * iqHealMultiplier(user) * ripen), missing));
             say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
-            const pouch = Math.min(cheekPouchHeal(def, user), missing - amount);
-            if (pouch > 0) {
-                say('dungeon.log.ability.healed-by', {
-                    name: who(user),
-                    ability: abilityNamed(user, 'berryHeal'),
-                    amount: pouch,
-                });
+            result.self.heal = amount;
+            for (const heal of eatingHeals(def, user, missing - amount)) {
+                say('dungeon.log.ability.healed-by', { name: who(user), ability: heal.source, amount: heal.amount });
+                result.self.heal += heal.amount;
             }
-            result.self.heal = amount + Math.max(0, pouch);
         } else if (resolve && effect.kind === 'apply-status') {
             // The actor is a detached mirror, including for the host's own use.
             if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
@@ -1280,31 +1315,31 @@ export class ItemUseHandler {
         how: EatenAs = 'eaten',
     ): boolean {
         const used = this.executeEffect(effect, def, user, target, context, chosenMove, how);
-        if (used) this.afterBerry(def, target, context, how);
+        if (used) this.afterEating(def, target, context, how);
         return used;
     }
 
     /**
-     * The berry abilities' after-effects, once a berry's own effect has
-     * landed on `eater` (#6486): Cheek Pouch's extra HP, then Cud Chew's
-     * second helping booked. Nothing for any other item, for a share of
+     * What eating gives beyond the item's own effect, once that has landed on
+     * `eater`: Cheek Pouch's extra HP for a berry (#6486), a bag item's for a
+     * Berry or an Apple (doc 88 §8 EX-6e), then Cud Chew's second helping of
+     * a berry booked. Nothing for any other item, for a share of
      * someone else's berry (Nature Gifter), and no second booking for the
      * second helping itself. Reads no RNG.
      */
-    private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
+    private afterEating(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
         // A body its own berry knocked out (an Oren Berry, doc 06 §3.12)
         // eats nothing more: no pouch to heal it back, no second helping.
-        if (def.category !== 'berry' || how === 'shared' || eater.stats.hp <= 0) return;
-        const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
-        if (pouch > 0) {
-            eater.stats.hp += pouch;
+        if (how === 'shared' || eater.stats.hp <= 0) return;
+        for (const heal of eatingHeals(def, eater, eater.stats.maxHp - eater.stats.hp)) {
+            eater.stats.hp += heal.amount;
             context.addMessage('dungeon.log.ability.healed-by', {
                 name: who(eater),
-                ability: abilityNamed(eater, 'berryHeal'),
-                amount: pouch,
+                ability: heal.source,
+                amount: heal.amount,
             });
         }
-        if (how === 'eaten') scheduleCudChew(def, eater);
+        if (how === 'eaten' && def.category === 'berry') scheduleCudChew(def, eater);
     }
 
     /**

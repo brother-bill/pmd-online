@@ -65,6 +65,14 @@
  * stands on it, so they are never on a grant: the run holds them
  * (`FloorBoosts`, `shared/lib/items/exclusive-floor-boosts.ts`).
  *
+ * EX-6e (doc 88 §8) added six read here, none of them an ability mechanic.
+ * `floorFullHeal`, `waterCure` and `berryHeal` are `exclusiveItemOfKind`;
+ * `ppBoost`, `floorPpRestore` and `waterRegen` carry an amount
+ * (`exclusiveAmountOfKind`). The turn engine asks as a floor begins
+ * (`applyFloorEntryItems`), at the end of a turn on water
+ * (`applyWaterItems`) and for the PP maximum (`syncExclusiveGrants`), and
+ * the item handler once something is eaten (`eatingHeals`).
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type {
@@ -88,8 +96,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`), EX-6b's
  * `counterStatus` (`exclusiveCounterStatuses`), EX-6c's eleven
  * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`),
- * EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`) and EX-6d's `regenScale`
- * (`exclusiveRegenIntervalScalar`) and `pickupUp`.
+ * EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`), EX-6d's `regenScale`
+ * (`exclusiveRegenIntervalScalar`) and `pickupUp`, and EX-6e's six
+ * (`exclusiveItemOfKind`, `exclusiveAmountOfKind`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -124,6 +133,12 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'boxDropUp',
     'regenScale',
     'pickupUp',
+    'ppBoost',
+    'berryHeal',
+    'floorFullHeal',
+    'waterRegen',
+    'floorPpRestore',
+    'waterCure',
 ]);
 
 /**
@@ -440,7 +455,7 @@ export function exclusiveCounterStatuses(
     );
 }
 
-/** The EX-6c kinds, and EX-6d's `pickupUp`, that carry no number of their own: having the item is all there is to read. */
+/** The EX-6c kinds, EX-6d's `pickupUp` and three of EX-6e's that carry no number of their own: having the item is all there is to read. */
 export type ExclusivePlainKind =
     | 'thrownBounce'
     | 'thrownGuard'
@@ -451,7 +466,10 @@ export type ExclusivePlainKind =
     | 'speedUpWhenHit'
     | 'statusReflect'
     | 'moveReflect'
-    | 'pickupUp';
+    | 'pickupUp'
+    | 'berryHeal'
+    | 'floorFullHeal'
+    | 'waterCure';
 
 /**
  * The name of the bag item that gives this body `kind` (EX-6c), for the log
@@ -468,9 +486,30 @@ export function exclusiveItemOfKind(
 /** The Exp. Points the bag pays this body for a hit it took, and the item that pays (EX-6c, `xpOnDamage`), or null. */
 export function exclusiveXpOnDamage(
     stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
-): { readonly name: string; readonly amount: number } | null {
+): ExclusiveHeldAmount | null {
+    return exclusiveAmountOfKind(stats, 'xpOnDamage');
+}
+
+/** The kinds whose source row carries one amount: EX-6c's `xpOnDamage` and three of EX-6e's. */
+export type ExclusiveAmountKind = 'xpOnDamage' | 'ppBoost' | 'floorPpRestore' | 'waterRegen';
+
+/** An amount the bag gives, and the item that gives it. */
+export interface ExclusiveHeldAmount {
+    readonly name: string;
+    readonly amount: number;
+}
+
+/**
+ * The bag item that gives this body `kind`, with the source row's amount, or
+ * null. Two items of one kind are one, as in Explorers of Sky, which tests a
+ * flag; no Pokémon has two. Reads no RNG.
+ */
+export function exclusiveAmountOfKind(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+    kind: ExclusiveAmountKind,
+): ExclusiveHeldAmount | null {
     for (const { name, effect } of exclusiveEffectsOf(stats)) {
-        if (effect.kind === 'xpOnDamage') return { name, amount: effect.amount };
+        if (effect.kind === kind) return { name, amount: effect.amount };
     }
     return null;
 }

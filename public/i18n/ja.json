@@ -19693,6 +19693,7 @@
                 "exclusive-throw-guard": "{{item}}は はずれた！ {{name}}の {{guard}}が そらした！",
                 "exclusive-throw-bounce": "{{item}}は {{name}}の {{guard}}に はねかえされた！",
                 "exclusive-pickup": "{{name}}は {{item}}を ひろって バッグに いれた！",
+                "exclusive-floor-pp": "{{name}}の {{item}}で すべての わざの PPが {{amount}} かいふくした！",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"

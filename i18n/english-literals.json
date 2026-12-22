@@ -683,7 +683,7 @@
             "reason": "data-known 44: the exclusive items' Info text and effect lines (doc 88 §3, EX-1a): describeItem shows them and the exclusive item audit (docs/audit) reads them; item text under #5348"
         },
         "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
-            "count": 46,
+            "count": 49,
             "reason": "internal 45: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
         },
         "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
@@ -695,7 +695,7 @@
             "reason": "internal 1: ID_TAKEN's lookup key, the source item name Lucky Charm matched against the table, never rendered"
         },
         "src/app/shared/config/exclusive-items/exclusive-items.tracking.ts": {
-            "count": 60,
+            "count": 66,
             "reason": "internal 55: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
         },
         "src/app/shared/config/flat-furniture-3d.config.ts": {

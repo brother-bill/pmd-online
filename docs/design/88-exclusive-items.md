@@ -44,8 +44,8 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 68 since EX-4c wired
-    `boxDropUp`, after EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 45 since EX-6e wired
+    six `new` kinds, after EX-4c's `boxDropUp`, EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
     throw, EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
     `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
@@ -373,12 +373,12 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (68), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp` and EX-6d's four, §8), `EXCLUSIVE_ITEMS_VERIFIED` (sixty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (45), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four and EX-6e's six, §8), `EXCLUSIVE_ITEMS_VERIFIED` (sixty-nine: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
 | `shared/lib/items/exclusive-floor-boosts.ts` | what a run's bags raise on its floors (§8, EX-6d): which items, whom they must help, and the raised chances |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 842 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 865 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, EX-6e's 23, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -1261,6 +1261,75 @@ Neither is EoS's:
   raised chance. It leaves Poké, Kecleon's wares and a request's item alone,
   and needs room in the bag.
 
+### As built (EX-6e, 2026-12-22, parent #7096)
+
+EX-6e wires the first six `new` kinds, the ones that work as a floor begins,
+on a water tile or at a meal, with their registry rows: 23 items, 11
+`ppBoost`, 6 `berryHeal`, 2 `floorFullHeal`, 2 `waterRegen`, 1
+`floorPpRestore` and 1 `waterCure`. `EXCLUSIVE_ITEMS_NOT_BUILT` is 45, and the
+registry has 865 exclusive rows. Wish Mantle, Searing Ring and Chrono Veil now
+lie in their sealed chambers (EX-5).
+
+**No number here is ours.** The source table gives four of them. The fifth,
+the HP of a meal, was read off the decompilation EX-6b used (pret/pmd-sky at
+`0952645`), and the other four were checked there. All 23 items carry the
+effect there that the source table gives them (`EXCLUSIVE_ITEM_EFFECT_DATA`,
+effects 71, 72, 74, 93, 100 and 101), and no other item does.
+
+| Kind | EoS | Where | Here |
+|---|---|---|---|
+| `ppBoost` | +2 to every move's maximum PP | `EXCLUSIVE_ITEM_PP_BOOST_AMOUNT`, `GetMaxPp` (`src/moves.c`) | the source row's `amount` |
+| `berryHeal` | 10 HP, after the item's own effect | `ov10_022C4864`, the end of `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`) | `BALANCE.exclusiveItems.berryHealHp` |
+| `floorFullHeal` | 999 HP as a floor begins | `TryActivateNewFloorHpRestoration` | full HP |
+| `floorPpRestore` | 1 PP to every move as a floor begins, after Deep Breather | `TryActivateNewFloorPpRestoration` | the source row's `amount` |
+| `waterRegen` | 20 HP at the end of a turn on the tile | `ov10_022C4664`, `ActivateEndOfTurnEffects` (`src/overlay_29_02311010.c`) | the source row's `amount` |
+| `waterCure` | Every negative status, at the same moment | `EndNegativeStatusConditionWrapper`, the same function | every affliction, as Hydration's |
+
+- **The same record.** The hook records the six kinds' items on the grant
+  (`EXCLUSIVE_MECHANIC_KINDS`), as EX-1c's. None is an ability: Gastro Acid,
+  Mold Breaker and Neutralizing Gas leave them working.
+- **`ppBoost`** is a share of each slot's maximum that `PPTracker` keeps apart
+  (`setItemPpBonus`), so it adds to Multitalent's and a move rank's, and a move
+  learned on the floor has it too. A run starts full at the raised maximum. When
+  the item comes or goes during a floor only the maximum moves, as in EoS: PP
+  above the lower maximum is lost, and taking the item back refills nothing.
+- **Floor entry** (`TurnEngine.applyFloorEntryItems`) and **water**
+  (`applyWaterItems`) work on the bodies this client owns, the leader and its
+  allies. A teammate's game does its own, and presence carries the HP.
+- **`berryHeal`** comes after Cheek Pouch's heal (`eatingHeals`). On a party
+  floor the host resolves an eaten Oran or Sitrus Berry, so the body it eats
+  with now carries the eater's grant record.
+- **Heal Block** stops the three HP kinds. PP and the cure still work.
+- **One log line is new**, in all three packs: `exclusive-floor-pp`. The rest
+  are the abilities' own, named by the item. Raised PP has no line.
+- **No draw**, with the items or without them, so both golden replays are
+  unchanged.
+- **Behavior (decided).**
+  - **A resumed run is not a new floor.** A parked run that comes back to a
+    floor it had already walked gets no heal and no PP from these items, so
+    Rest and resume is no free full heal. A leader switch gets none either.
+  - **Seal is not washed off** by Marine Cache, as a Heal Seed does not lift it
+    here. A Pokémon's own Reflect and other good states stay.
+  - A share of the leader's berry (Nature Gifter) is not a berry its teammate
+    ate, so it gives no `berryHeal`. Cud Chew's second helping does.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-entry-kinds.verified.spec.ts`): a real turn engine plays a floor
+  with the item in the bag and the same floor without it. Shocker Cape,
+  Cater-Belt, Wish Mantle, Ripple Cape, Tidal Cape, Chrono Veil and Marine
+  Cache.
+
+**For the owner.** No starting value was picked, so there is none to confirm.
+Two items follow the source table's words where EoS's code is wider:
+
+- **What counts as a Berry or an Apple** (`berryHeal`). EoS's list
+  (`APPLES_AND_BERRIES_ITEM_IDS`) also has every seed, drink and Gummi. Here
+  it is this game's berries and the four apples, which is what the item's text
+  says.
+- **What counts as water** (`waterRegen`, `waterCure`). EoS tests for any tile
+  that is not ground, so lava and a chasm would count for a Pokémon that can
+  stand there. Here it is water only, as the owner's call on water and burns
+  was (#7048).
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1363,7 +1432,7 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6d are built.
+The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6e are built.
 
 - #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
   Veil's immunity (§8, "As built (EX-6b)").
@@ -1380,13 +1449,16 @@ The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6d are built.
 - #7096 **A parked run's floor boosts** are worked out again on the resume
   rather than kept on the row (§8, "As built (EX-6d)"). Keeping them is one
   optional field and a `pmdRunState` bump.
-- #7091 **EX-6e** to **EX-6g**, the `new` kinds (68 items), in the plan's
-  three groups.
-- #7096 **The 4 legend items not in their chambers yet** (§8, "As built
-  (EX-5)"). Each appears on its floor when its effect kind is wired:
-  - EX-6e, `floorFullHeal`: Wish Mantle and Searing Ring; `floorPpRestore`:
-    Chrono Veil.
-  - EX-6f, `statMovesShareParty`: Lunar Veil.
+- #7096 done: **EX-6e**, PP, floor entry, water and eating (23 items), with
+  EoS's numbers (§8, "As built (EX-6e)").
+- #7096 **What `berryHeal` and the two water kinds count** follows the source
+  table's words where EoS's code is wider, for the owner to confirm (§8, "As
+  built (EX-6e)", "For the owner").
+- #7091 **EX-6f** and **EX-6g**, the rest of the `new` kinds (45 items), in the
+  plan's two groups.
+- #7096 **The 1 legend item not in its chamber yet** (§8, "As built
+  (EX-5)"): Lunar Veil. It appears on its floor when EX-6f wires
+  `statMovesShareParty`.
 
 ### 11.5 The rest of EX-3
 

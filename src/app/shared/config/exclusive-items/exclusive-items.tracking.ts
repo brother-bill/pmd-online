@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 68;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 45;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -56,7 +56,10 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 68;
  * `boxDropUp`, with its rows, at 88 unbuilt: 5 egg items. EX-6d (doc 88 §8
  * EX-6) wired the recovery and the floor kinds, with their rows, at 68
  * unbuilt: 20 items, 9 `regenScale` (Heal Dew, an egg item, among them), 5
- * `hiddenStairsUp`, 4 `kecleonShopUp` and 2 `pickupUp`.
+ * `hiddenStairsUp`, 4 `kecleonShopUp` and 2 `pickupUp`. EX-6e (doc 88 §8
+ * EX-6) wired the first six `new` kinds, with their rows, at 45 unbuilt: 23
+ * items, 11 `ppBoost`, 6 `berryHeal`, 2 `floorFullHeal`, 2 `waterRegen`, 1
+ * `floorPpRestore` and 1 `waterCure`.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -95,6 +98,12 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'pickupUp',
     'hiddenStairsUp',
     'kecleonShopUp',
+    'ppBoost',
+    'berryHeal',
+    'floorFullHeal',
+    'waterRegen',
+    'floorPpRestore',
+    'waterCure',
 ]);
 
 /**
@@ -192,4 +201,13 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Merry Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
     'Lively Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
     'Kecleon Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
+    // EX-6e: one item per kind (both water healers), met by a real turn
+    // engine's floor entry and turn end, its PP slots, or a real meal.
+    'Shocker Cape': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Cater-Belt': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Wish Mantle': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Ripple Cape': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Tidal Cape': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Chrono Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
+    'Marine Cache': 'src/app/features/dungeon/lib/exclusive/exclusive-entry-kinds.verified.spec.ts',
 };

@@ -166,7 +166,7 @@ import {
     isLevelCapped,
 } from '../progression';
 import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
-import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile, isWaterTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -280,6 +280,7 @@ import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib
 import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 import {
+    exclusiveAmountOfKind,
     exclusiveBoxDropScalar,
     exclusiveItemOfKind,
     exclusiveRegenIntervalScalar,
@@ -298,6 +299,11 @@ import {
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/** What the bag adds to every move's max PP on this body (doc 88 §8 EX-6e, `ppBoost`), 0 without the item. */
+function itemPpBonus(body: DungeonEntity): number {
+    return exclusiveAmountOfKind(body.stats, 'ppBoost')?.amount ?? 0;
+}
 
 /**
  * The line a sky an ability starts is announced with (Sand Spit's, part 16
@@ -1919,26 +1925,34 @@ export class TurnEngine implements TurnEngineContext {
         // enemies need no line here because a new floor spawns new ones.
         this.clearFloorScopedPartyState();
 
+        // The bag's exclusive items on the team as the floor begins (doc 88
+        // §3), before anything reads a stat or a PP maximum this floor.
+        this.syncExclusiveGrants();
+
         // Init PP tracking for player + allies (Multitalent IQ raises max PP,
-        // and so does each move's rank, doc 87 §3.3)
+        // and so does each move's rank, doc 87 §3.3, and a bag item, doc 88
+        // §8 EX-6e)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
             this.playerAdapter.moves,
             iqMultitalentBonus(this.playerAdapter),
             moveRankPpBonuses(this.playerAdapter),
+            itemPpBonus(this.playerAdapter),
         );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally), moveRankPpBonuses(ally));
+            this.ppTracker.initEntity(
+                ally.id,
+                ally.moves,
+                iqMultitalentBonus(ally),
+                moveRankPpBonuses(ally),
+                itemPpBonus(ally),
+            );
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
             this.ppTracker.applyPpSnapshot(entityId, pp);
         }
         this.pendingPpRestore.clear();
-
-        // The bag's exclusive items on the team as the floor begins (doc 88
-        // §3), before anything reads a stat this floor.
-        this.syncExclusiveGrants();
 
         // Neutralizing Gas before anything an ability does as the floor
         // begins (Pickup, Screen Cleaner, the terrain setters and the rest),
@@ -1960,6 +1974,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage(msg);
             }
 
+            this.applyFloorEntryItems();
             this.applyFloorEntryPickup();
             if (this.seededModifierId === 'trawl') {
                 await this.applyTrawl();
@@ -3103,7 +3118,10 @@ export class TurnEngine implements TurnEngineContext {
             members: team.map(({ id, species, rosterId }) => ({ id, species, rosterId })),
         });
         // A body the set no longer reaches gives back what it was given.
-        for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+        for (const body of bodies) {
+            applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+            this.ppTracker.setItemPpBonus(body.id, itemPpBonus(body));
+        }
         // Each teammate's mirror, by the same rule from its owner's side: the
         // owner's set whole, everyone else's non-egg items (ours included).
         for (const mirror of mirrors) {
@@ -3611,6 +3629,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.tickAllyStatuses();
 
         if (!(await this.applyPartyWeatherChip())) return false;
+        this.applyWaterItems();
         this.applyNaturalRegen();
         return true;
     }
@@ -5033,6 +5052,45 @@ export class TurnEngine implements TurnEngineContext {
         // under any timed slow rather than being wiped when that ends.
         raiseTravelSpeedBase(member.stats, 1);
         this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
+    }
+
+    /**
+     * The bag items that work on a water tile (doc 88 §8 EX-6e), at the end
+     * of each of the holder's turns there, the turn it steps in included:
+     * Phione's Ripple Cape and Manaphy's Tidal Cape give HP back
+     * (`waterRegen`), then Phione's Marine Cache washes every affliction off
+     * (`waterCure`), Explorers of Sky's order. Heal Block stops the HP.
+     * This client's own bodies only, as natural recovery is. No draws.
+     */
+    private applyWaterItems(): void {
+        let changed = false;
+        for (const body of this.ownTeamStanding()) {
+            const tile = this.dataManager.getTileAt(body.position.x, body.position.y);
+            if (!tile || !isWaterTile(tile.type, this.secondaryTerrain)) continue;
+            const cape = exclusiveAmountOfKind(body.stats, 'waterRegen');
+            if (cape && this.healByItem(body, cape.name, cape.amount)) changed = true;
+            const cache = exclusiveItemOfKind(body.stats, 'waterCure');
+            if (cache !== undefined && this.statusEngine.cureAfflictions(body).length > 0) {
+                changed = true;
+                this.addMessage('dungeon.log.ability.hydration', { name: who(body), ability: cache });
+            }
+        }
+        if (changed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** The leader and the local allies on their feet: the bodies whose HP and PP are this client's. */
+    private ownTeamStanding(): DungeonEntity[] {
+        const team: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        return team.filter(body => !body.isRemotePeer && !body.isDecoy && body.stats.hp > 0);
+    }
+
+    /** Up to `amount` HP back from a bag item, with its line. False at full HP and under Heal Block. */
+    private healByItem(body: DungeonEntity, item: string, amount: number): boolean {
+        const healed = Math.min(amount, body.stats.maxHp - body.stats.hp);
+        if (healed <= 0 || isHealBlocked(body)) return false;
+        body.stats.hp += healed;
+        this.addMessage('dungeon.log.ability.healed-by', { name: who(body), ability: item, amount: healed });
+        return true;
     }
 
     private applyNaturalRegen(): void {
@@ -8150,6 +8208,34 @@ export class TurnEngine implements TurnEngineContext {
     /** The team leader — see `TurnEngineContext.getTeamLeader` for why. */
     getTeamLeader(): DungeonEntity | undefined {
         return this.playerAdapter;
+    }
+
+    /**
+     * The bag items that work as a floor begins (doc 88 §8 EX-6e): Jirachi's
+     * Wish Mantle and Heatran's Searing Ring fill the holder's HP
+     * (`floorFullHeal`), then Celebi's Chrono Veil gives PP back to each of
+     * its moves (`floorPpRestore`), after Deep Breather, Explorers of Sky's
+     * order. A parked run that comes back to a floor it had already walked
+     * is no new floor (its clock is past zero, `setTurnsOnFloor`), so Rest
+     * and resume is no free heal. This client's own bodies only. No draws.
+     */
+    private applyFloorEntryItems(): void {
+        if (this.turnsOnFloor > 0) return;
+        const team = this.ownTeamStanding();
+        for (const body of team) {
+            const mantle = exclusiveItemOfKind(body.stats, 'floorFullHeal');
+            if (mantle !== undefined) this.healByItem(body, mantle, body.stats.maxHp);
+        }
+        for (const body of team) {
+            const veil = exclusiveAmountOfKind(body.stats, 'floorPpRestore');
+            if (!veil || !this.isMissingPp(body.id)) continue;
+            this.ppTracker.restoreEachPP(body.id, veil.amount);
+            this.addMessage('dungeon.log.item.exclusive-floor-pp', {
+                name: who(body),
+                item: veil.name,
+                amount: veil.amount,
+            });
+        }
     }
 
     /**
@@ -11469,13 +11555,17 @@ export class TurnEngine implements TurnEngineContext {
             // (doc 51 §3 E), so whoever stands on that tile is somebody
             // else — only a fresh, untracked ally gets its PP set up.
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
+            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id)) {
+                // The bag first, so a recruit it helps starts at the raised maximum.
+                this.syncExclusiveGrants();
                 this.ppTracker.initEntity(
                     recruit.id,
                     recruit.moves,
                     iqMultitalentBonus(recruit),
                     moveRankPpBonuses(recruit),
+                    itemPpBonus(recruit),
                 );
+            }
         } else if (placement === 'storage') {
             this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });
         }

@@ -20209,6 +20209,7 @@
                 "exclusive-throw-guard": "The {{item}} missed! {{name}}'s {{guard}} turned it aside!",
                 "exclusive-throw-bounce": "The {{item}} bounced off {{name}}'s {{guard}}!",
                 "exclusive-pickup": "{{name}} picked up {{item}} and put it in the bag!",
+                "exclusive-floor-pp": "{{name}}'s {{item}} gave each move {{amount}} PP back!",
                 "dropped-carried": "{{name}} dropped {{item}}!",
                 "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
                 "wild-picked-up": "{{name}} picked up {{item}}!"

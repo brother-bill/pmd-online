@@ -5350,6 +5350,14 @@ export const BALANCE = {
          * number is EoS's raised one; what it rolls for is this game's rule.
          */
         pickupFullHandsChance: 0.33,
+        /**
+         * The HP a `berryHeal` item gives back when its holder eats a Berry
+         * or an Apple (§8 EX-6e), flat, on top of what the food does. The
+         * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
+         * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
+         * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
+         */
+        berryHealHp: 10,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

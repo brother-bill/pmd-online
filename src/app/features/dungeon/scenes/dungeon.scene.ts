@@ -4787,9 +4787,7 @@ export class DungeonScene extends BaseScene {
                 if (!sheet || !isKnownSpecies(species)) return 'sheet';
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
-                const mirror = this.detachedPeerBody(from, species!, sheet, at);
-                applyCombatSheet(mirror, sheet, this.runLevelCap());
-                mirror.direction = source?.direction ?? 'down';
+                const mirror = this.itemUserBody(from, species!, sheet, at, source);
                 return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
                     this.run.floorSeed(this.dungeonTurnStore.floorNumber()), seq, !!intent.sheet);
             };
@@ -11061,6 +11059,26 @@ export class DungeonScene extends BaseScene {
         return sealed
             ? buildSealedFighter(peerId, sealed, this.sealedFighterCap(), at)
             : new RemotePeerEntity(peerId, species, sheet.level ?? BALANCE.starterLevel, { ...at });
+    }
+
+    /**
+     * The detached body a hosted item use resolves on: `source` (our leader,
+     * or a teammate's mirror) as its sheet says it is. What the bag gives it
+     * is on `source` and not in the sheet, so the record comes along (doc 88
+     * §8 EX-6e: a Berry's extra HP).
+     */
+    private itemUserBody(
+        peerId: string,
+        species: string,
+        sheet: CombatSheet,
+        at: GridPosition,
+        source: DungeonEntity | undefined,
+    ): RemotePeerEntity {
+        const body = this.detachedPeerBody(peerId, species, sheet, at);
+        body.stats.exclusiveGrant = source?.stats.exclusiveGrant;
+        applyCombatSheet(body, sheet, this.runLevelCap());
+        body.direction = source?.direction ?? 'down';
+        return body;
     }
 
     /**

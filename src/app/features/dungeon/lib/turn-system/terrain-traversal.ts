@@ -149,6 +149,11 @@ export function isLavaTile(tileType: number, secondary: SecondaryTerrainKind): b
     return tileType === 1 && secondary === 'lava';
 }
 
+/** Whether this tile is water (secondary terrain in a dungeon whose tileset draws water). */
+export function isWaterTile(tileType: number, secondary: SecondaryTerrainKind): boolean {
+    return tileType === 1 && secondary === 'water';
+}
+
 /** True when landing on this tile should burn the entity (lava dungeons only). */
 export function burnsOnTile(
     tileType: number,
@@ -172,5 +177,5 @@ export function burnsOnTile(
  * dungeon's secondary tiles, where only flyers stand, and that is left out.
  */
 export function curesBurnOnTile(tileType: number, secondary: SecondaryTerrainKind): boolean {
-    return tileType === 1 && secondary === 'water';
+    return isWaterTile(tileType, secondary);
 }

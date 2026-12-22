@@ -1,3 +1,4 @@
+import { BALANCE } from '../balance.config';
 import type { ExclusiveEffect } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import type { EosExclusiveItem } from './exclusive-item-source';
@@ -89,7 +90,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'attackerSlow': return 'an attacker that hits is sometimes slowed';
         case 'allyPassThrough': return 'moves and throws pass through teammates';
         case 'pickupUp': return 'Pickup sometimes works with full hands, into the bag';
-        case 'berryHeal': return 'Berries and Apples also heal';
+        case 'berryHeal': return `Berries and Apples also heal ${BALANCE.exclusiveItems.berryHealHp} HP`;
         case 'statusReflect': return 'status moves sometimes bounce back at their user';
         case 'invisibleWhenHit': return 'sometimes turns Invisible when hit';
         case 'speedUpWhenHit': return 'sometimes speed +1 when hit';

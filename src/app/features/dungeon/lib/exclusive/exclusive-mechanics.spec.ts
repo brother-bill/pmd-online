@@ -13,7 +13,9 @@ import {
     exclusiveCounterStatuses,
     exclusiveDamageScalar,
     exclusivePiercesScreens,
+    exclusiveAmountOfKind,
     exclusiveBoxDropScalar,
+    exclusiveItemOfKind,
     exclusivePpSaver,
     exclusiveRegenIntervalScalar,
     exclusiveWeatherSpeeds,
@@ -44,7 +46,9 @@ describe('exclusive item mechanics', () => {
     ]);
     /** EX-6d's two, checked in `exclusive-floor-kinds.verified.spec.ts`. */
     const EX_6D = new Set(['regenScale', 'pickupUp']);
-    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D]);
+    /** EX-6e's six, checked in `exclusive-entry-kinds.verified.spec.ts`. */
+    const EX_6E = new Set(['ppBoost', 'berryHeal', 'floorFullHeal', 'waterRegen', 'floorPpRestore', 'waterCure']);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D, ...EX_6E]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -81,6 +85,18 @@ describe('exclusive item mechanics', () => {
         expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['heal_pendant'] } })).toBe(0.5);
         expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['merry_scarf'] } })).toBe(1);
         expect(exclusiveRegenIntervalScalar(undefined)).toBe(1);
+    });
+
+    it('records EX-6e\'s six kinds, which are no ability mechanic: 23 items', () => {
+        const read = rows.filter(([, item]) => EX_6E.has(item.exclusive!.effect.kind));
+        expect(read).toHaveLength(23);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+        const celebi = { exclusiveGrant: { mechanics: ['chrono_veil'] } };
+        expect(exclusiveAmountOfKind(celebi, 'floorPpRestore')).toEqual({ name: 'Chrono Veil', amount: 1 });
+        expect(exclusiveAmountOfKind(celebi, 'ppBoost')).toBeNull();
+        expect(exclusiveAmountOfKind(undefined, 'ppBoost')).toBeNull();
+        expect(exclusiveItemOfKind({ exclusiveGrant: { mechanics: ['cater_belt'] } }, 'berryHeal')).toBe('Cater-Belt');
+        expect(exclusiveItemOfKind(celebi, 'berryHeal')).toBeUndefined();
     });
 
     it('gives the weather-proof items Overcoat\'s chip immunity, and the Weather Cape every affliction in Clear', () => {
