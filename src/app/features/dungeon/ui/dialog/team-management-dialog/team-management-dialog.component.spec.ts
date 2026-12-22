@@ -1700,6 +1700,153 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.box-empty')).toBeNull();
     });
 
+    // ─── the Duplicates filter (#7371) ───
+
+    /** Give storage and the party copies: `species` for each id, in its usual coat unless `shiny`. */
+    function become(species: string, ids: readonly string[], shiny = false): void {
+        for (const id of ids) Object.assign(team.find(e => e.id === id)!, { species, shiny });
+    }
+
+    /** Tick (or untick) a filter checkbox the way a click or Space does. */
+    async function toggleCheckbox(label: string): Promise<HTMLInputElement> {
+        const input = [...pane().querySelectorAll<HTMLElement>('.filter.check')]
+            .find(el => el.textContent!.trim() === label)!
+            .querySelector('input')!;
+        input.click();
+        await settle();
+        return input;
+    }
+
+    const storageIds = () => storageCells().map(el => el.dataset['memberId']);
+    const badge = (id: string) => cell(id).querySelector('.copies')?.textContent?.trim() ?? null;
+    /** The pane's row, its key and value run together (a margin parts them on screen). */
+    const copiesRow = () => pane().querySelector('[data-testid="copies"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    const filterToggle = () => pane().querySelector('.filter-toggle')!.textContent!.trim();
+    const emptyNote = () => pane().querySelector('.box-empty')?.textContent?.trim() ?? null;
+
+    it('narrows the box to duplicates, with the count on the face, in the name and in the pane', async () => {
+        // Three Zubat in storage; the leader's Bulbasaur has one copy there.
+        become('Zubat', ['mon-0008', 'mon-0009']);
+        become('Bulbasaur', ['mon-0010']);
+        await windowOf(COLS * 4);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(cell('mon-0007').getAttribute('aria-label')).not.toContain('copies');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageIds()).toEqual(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010']);
+        expect(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010'].map(badge)).toEqual(['×3', '×3', '×3', '×2']);
+        expect(cell('mon-0007').getAttribute('aria-label')).toContain('Zubat, level 16, 3 copies');
+        expect(filterToggle()).toBe('Filters (1)');
+        expect(pane().querySelector('.live')!.textContent).toContain('4 Pokémon match.');
+        cell('mon-0007').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies3');
+
+        // The party heads the page: the leader counts its copy in the box,
+        // the partner has none and wears no badge.
+        expect(badge('mon-0001')).toBe('×2');
+        expect(cell('mon-0001').getAttribute('aria-label')).toContain('2 copies');
+        expect(badge('mon-0002')).toBeNull();
+        expect(cell('mon-0002').getAttribute('aria-label')).not.toContain('copies');
+        cell('mon-0002').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies1');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(filterToggle()).toBe('Filters');
+    });
+
+    it('lists duplicate shinies with Duplicates and Shiny both on, and Clear turns both off', async () => {
+        become('Zubat', ['mon-0008']);
+        become('Zubat', ['mon-0009', 'mon-0010'], true);
+        await windowOf(COLS * 4);
+        const duplicates = await toggleCheckbox('Duplicates');
+        const shiny = await toggleCheckbox('Shiny only');
+        // Not Pikachu (mon-0003), the only shiny one of its species.
+        expect(storageIds()).toEqual(['mon-0010', 'mon-0009']);
+        expect(badge('mon-0010')).toBe('×2');
+        expect(cell('mon-0010').getAttribute('aria-label')).toContain('shiny, 2 copies');
+        expect(filterToggle()).toBe('Filters (2)');
+
+        [...pane().querySelectorAll<HTMLButtonElement>('.filters button')]
+            .find(b => b.textContent!.trim() === 'Clear filters')!
+            .click();
+        await settle();
+        expect([duplicates.checked, shiny.checked]).toEqual([false, false]);
+        expect(filterToggle()).toBe('Filters');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+    });
+
+    it('says there are no duplicates only when that is why nobody matched', async () => {
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(0);
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        // Still the reason on the Favorites tab.
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        tabs()[0].click();
+        await settle();
+
+        // There are duplicates now, but no shiny ones, and none is starred.
+        await toggleCheckbox('Duplicates');
+        become('Zubat', ['mon-0008']);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(2);
+        await toggleCheckbox('Shiny only');
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+        await toggleCheckbox('Shiny only');
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+    });
+
+    it('gives the empty line a row of its own in portrait, and keeps it through a reload', async () => {
+        const component = dialog as unknown as { store: RosterQueryStore };
+        await windowOf(COLS * 4);
+        media.set(PORTRAIT_DETAIL_QUERY, true);
+        await toggleCheckbox('Duplicates');
+        const note = () => pane().querySelector<HTMLElement>('.box-empty');
+        expect(pane().querySelectorAll('.box-empty')).toHaveLength(1);
+        expect(note()!.nextElementSibling).toBe(pane().querySelector('.detail'));
+        const lift = (el: HTMLElement) => el.style.getPropertyValue('--pmd-box-unused-rows');
+        expect(Number(lift(note()!))).toBeGreaterThan(0);
+        expect(lift(note()!)).toBe(lift(pane().querySelector<HTMLElement>('.detail')!));
+        // The window it leaves is measured and reloaded: the line must not
+        // come and go with that, or the two would chase each other.
+        const reload = component.store.reload();
+        tick();
+        expect(component.store.loading()).toBe(true);
+        expect(note()).not.toBeNull();
+        await reload;
+        // Open filters take the box's height, so nothing is lifted over them.
+        pane().querySelector<HTMLElement>('.filter-toggle')!.click();
+        await settle();
+        expect(lift(note()!)).toBe('0');
+        // Beside the box, it floats under the party's row again.
+        media.set(PORTRAIT_DETAIL_QUERY, false);
+        tick();
+        expect(note()!.closest('.box-main')).not.toBeNull();
+    });
+
+    it('counts again after a Pokémon leaves the roster', async () => {
+        become('Bulbasaur', ['mon-0009', 'mon-0010']);
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×3', '×3']);
+        team.splice(team.findIndex(e => e.id === 'mon-0010'), 1);
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×2', '×2']);
+    });
+
     // ─── Meloetta's forme, picked in town (owner 2026-12-07) ───
 
     /**

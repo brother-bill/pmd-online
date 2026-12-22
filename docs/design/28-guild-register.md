@@ -792,10 +792,11 @@ to jump. `BALANCE.rosterPageSize = 50`. A `RosterQueryStore` (signals) holds
 `{ page, pageSize, sort, filter }` and derives the visible slice from the
 RxDB query — RxDB itself does `.find().sort().skip().limit()` on the Dexie
 index, so the DB pages, not the component. Filters: species text, type,
-registered/unregistered, origin, level band, shiny, favorite; sort: level,
-name, recruited date, registered first. Favorites (a star set from a cell's
-menu at Chansey, roster schema v13, owner 2026-12-06) come first under every
-sort, the chosen sort ordering the starred and the rest, and have a
+registered/unregistered, origin, level band, shiny, favorite, duplicates (a
+checkbox at Chansey, with ×N on each cell while it is on); sort: level, name,
+recruited date, registered first. Favorites (a star set from a cell's menu at
+Chansey, roster schema v13, owner 2026-12-06) come first under every sort, the
+chosen sort ordering the starred and the rest, and have a
 Favorites tab beside All / Registered / Unregistered. The `duplicates` filter
 (#7371, `roster-duplicates.ts`) is the one RxDB cannot page: a group's size is
 counted over the whole roster, so `queryRoster` reads it all and pages it in

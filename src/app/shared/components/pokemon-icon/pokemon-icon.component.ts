@@ -23,6 +23,9 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
  *   glyph only). A different SHAPE from nothing, not a tint.
  * - **Party slot** — top left, a word chip (`LEAD`, `P1`), and ✨ beside it
  *   for a shiny, then ★ for a favorite (starred at Chansey, schema v13).
+ * - **Copies** — right edge, between the seal and the level: ×N, how many of
+ *   this Pokémon there are. Only when the adopter gives `copies` and there
+ *   are two or more (Chansey's Duplicates filter).
  * - **Selected to set free** — a ✓ over the portrait and a dashed frame.
  * - **Cannot be set free** — an ⚓ over the portrait, for the story's two
  *   anchors while the adopter is choosing who to release.
@@ -96,6 +99,10 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
         <span class="check">✓</span>
         } @else if (anchored()) {
         <span class="check anchor">⚓</span>
+        }
+        <!-- After the ✓, so its shade does not dim the count while marking. -->
+        @if ((copies() ?? 1) > 1) {
+        <span class="copies">×{{ copies() }}</span>
         }
     `,
     styles: [
@@ -212,6 +219,21 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 color: #ffe082;
             }
 
+            /* The one edge no corner marker reaches: the seal is above it, the
+               level below, and a stuck item's lock climbs the LEFT side. */
+            .copies {
+                position: absolute;
+                top: 50%;
+                right: 1px;
+                transform: translateY(-50%);
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.75);
+                border-radius: 2px;
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                color: #fff;
+            }
+
             /* Selected: a glyph over the portrait AND a dashed frame, so the
                state survives a colour-blind eye and a greyscale screen. */
             :host(.selected) {
@@ -261,6 +283,8 @@ export class PokemonIconComponent {
     readonly registered = input(false);
     /** Starred at Chansey (schema v13): a ★ in the top-left corner. */
     readonly favorite = input(false);
+    /** How many of this Pokémon there are; null, or just the one, draws no badge. */
+    readonly copies = input<number | null>(null);
     /** A party chip (`LEAD`, `P1`); empty for a Pokémon in the box. */
     readonly slot = input('');
     /** Marked to be set free (the register's select mode). */
