@@ -71,6 +71,10 @@ async function render(data: SceneEditorDialogData | null = null, backend = new M
     const el = fixture.nativeElement as HTMLElement;
     const session = fixture.debugElement.injector.get(SceneEditorSession);
     await settle(fixture);
+    // A stored story is hashed off the main thread, which can outlast a fixed
+    // number of turns on a busy machine: wait for the editor to say it opened.
+    await vi.waitFor(() => expect(el.querySelector('[data-testid="scene-editor"]')?.getAttribute('data-state')).not.toBe('loading'), { timeout: 10_000 });
+    await settle(fixture);
     return { fixture, el, session, close, dialogs, music, player, backend };
 }
 
@@ -81,6 +85,14 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
         await new Promise(resolve => setTimeout(resolve));
     }
     fixture.detectChanges();
+}
+
+/** Settle until `check` passes: for work that hashes off the main thread (a save, an export), which a fixed number of turns can miss. */
+function until(fixture: ComponentFixture<unknown>, check: () => void): Promise<void> {
+    return vi.waitFor(async () => {
+        await settle(fixture);
+        check();
+    }, { timeout: 10_000 });
 }
 
 function rowTexts(el: HTMLElement): string[] {
@@ -250,7 +262,7 @@ describe('SceneEditorComponent', () => {
         const play = el.querySelector<HTMLButtonElement>('[data-play]')!;
         expect(play.disabled).toBe(false);
         play.click();
-        await settle(fixture);
+        await until(fixture, () => expect(dialogs.openDialog).toHaveBeenCalled());
         expect(dialogs.closeAll).toHaveBeenCalled();
         expect(player.play).toHaveBeenCalledWith(expect.objectContaining({ start: { act: 'act-1', scene: 'scene-1' } }));
         const opened = dialogs.openDialog.mock.calls.at(-1) as unknown as [unknown, { data: SceneEditorDialogData }];
@@ -307,7 +319,7 @@ describe('SceneEditorComponent', () => {
                 expect(button.disabled).toBe(false);
                 expect(el.querySelector('#scene-editor-export-note')?.textContent).toContain(enText('story.playerStories.editor.export.hint'));
                 button.click();
-                await settle(fixture);
+                await until(fixture, () => expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain('Downloaded nib-and-the-well.pmdstory.json.'));
                 expect(links).toEqual([{ download: 'nib-and-the-well.pmdstory.json', href: 'blob:story/1' }]);
                 expect(texts[0]?.type).toBe('application/json');
                 expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain('Downloaded nib-and-the-well.pmdstory.json.');
@@ -323,7 +335,7 @@ describe('SceneEditorComponent', () => {
             Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
             try {
                 el.querySelector<HTMLButtonElement>('[data-field="exportCopy"]')!.click();
-                await settle(fixture);
+                await until(fixture, () => expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.export.copied')));
                 expect(writeText).toHaveBeenCalledTimes(1);
                 const file = JSON.parse(writeText.mock.calls[0]![0]) as { format: string; pack: { id: string } };
                 expect(file.format).toBe('pmd-online-scene-pack-file');
@@ -332,7 +344,7 @@ describe('SceneEditorComponent', () => {
 
                 writeText.mockRejectedValueOnce(new Error('denied'));
                 el.querySelector<HTMLButtonElement>('[data-field="exportCopy"]')!.click();
-                await settle(fixture);
+                await until(fixture, () => expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.export.copyRefused')));
                 expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.export.copyRefused'));
             } finally {
                 Reflect.deleteProperty(navigator, 'clipboard');
