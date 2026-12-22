@@ -99,7 +99,7 @@ export type ExclusiveEffect =
     | { kind: 'ppSaver' }
     /** Foes drop Treasure Boxes more often. */
     | { kind: 'boxDropUp' }
-    /** Foes drop Poké more often. */
+    /** Foes drop Poké more often (here and in EoS: only the holder's knockouts leave any). */
     | { kind: 'pokeDropUp' }
     /** Thrown items bounce off. */
     | { kind: 'thrownBounce' }
@@ -187,13 +187,13 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     regenScale: { support: 'adapt', path: 'a scalar on the natural recovery interval, as Rain Dish\'s: `exclusiveRegenIntervalScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.applyNaturalRegen`' },
     ppOnDamage: { support: 'new', path: '1 PP to one move that is missing some, on a chance, when damage leaves the holder standing: `TurnEngine.restorePpFromDamage`' },
     xpOnDamage: { support: 'adapt', path: 'beside the Joy Ribbon\'s `xpFromDamage`, a flat amount a hit: `CombatResolver.earnFromHit` (`exclusiveXpOnDamage`)' },
-    xpScale: { support: 'new', path: 'Exp. award multiplier' },
+    xpScale: { support: 'new', path: 'the item\'s share added to an Exp. award beside Exp. Elite\'s: `exclusiveXpScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.grantPartyExperience`' },
     explosionGuard: { support: 'new', path: '`guardExplosion` (`move-rules/explosion.ts`), the last step of an explosion\'s damage: on a move through `strikeDamageContext`, on its user in `CombatResolver.catchUserInBlast`, and on a trap\'s blast and Aftermath through `shieldedBlast` (`explosion-blast.ts`)' },
     weatherDamageImmunity: { support: 'adapt', path: 'ability kind `weatherChipImmunity` (Overcoat), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`' },
     physicalCounter: { support: 'adapt', path: 'the `counter` status (Counter) as a permanent share: `exclusiveCounter` (`exclusive-mechanics.ts`), answered in `CombatResolver.reflectDamage` when no reactive state answers' },
     ppSaver: { support: 'exists', path: 'IQ skill PP Saver: `iqPpSaver` in `iq-skills.ts` also answers for the bag (`exclusivePpSaver`), one `PP_SAVER_CHANCE` roll with or without the skill' },
     boxDropUp: { support: 'adapt', path: 'the Treasure Box roll\'s chance, multiplied for the Pokémon that made the knockout: `exclusiveBoxDropScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.rollTreasureBoxDrop`' },
-    pokeDropUp: { support: 'new', path: 'foes drop no Poké today; a drop roll is new' },
+    pokeDropUp: { support: 'new', path: 'a foe the holder knocks out sometimes leaves one of the floor\'s Poké piles, when it left no box: `TurnEngine.rollPokeDrop`' },
     thrownBounce: { support: 'adapt', path: '`throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the item goes back towards its thrower' },
     thrownGuard: { support: 'adapt', path: '`throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the throw misses' },
     drainFull: { support: 'new', path: 'the draining move\'s heal in `CombatResolver`: all the damage dealt in place of the move\'s share; Liquid Ooze still takes the share' },
@@ -217,7 +217,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     speedUpWhenHit: { support: 'adapt', path: 'a timed travel level, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     damageDealtScale: { support: 'adapt', path: 'a damage multiplier: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`' },
     statMovesShareParty: { support: 'new', path: 'a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove`' },
-    typeShiftResist: { support: 'new', path: 'the damage path types from the species (why Color Change is declined), so this needs that wall moved' },
+    typeShiftResist: { support: 'new', path: 'Conversion 2\'s table after each hit: `exclusive-type-shift.ts` writes the body\'s one type (`EntityStats.typeShift`), and `shiftedTypesOf` (`strike-inputs.ts`) tells `pmd-damage.ts`, which builds a body from its species' },
     moveReflect: { support: 'adapt', path: 'EoS\'s Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user' },
     absorbTeamPoison: { support: 'new', path: 'the team\'s poison off and the holder\'s HP back at the end of a turn: `TurnEngine.absorbTeamPoison`' },
 };

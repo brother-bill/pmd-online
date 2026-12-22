@@ -1,5 +1,5 @@
 import { exclusiveItemTexture } from '../exclusive-item-art.config';
-import type { ExclusiveEffectKind } from './exclusive-effects';
+import type { ExclusiveEffect, ExclusiveEffectKind } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import { exclusiveItemId } from './exclusive-item-id';
 import type { EosExclusiveItem } from './exclusive-item-source';
@@ -21,7 +21,8 @@ import type { EosExclusiveItem } from './exclusive-item-source';
  * EX-6b: the one after; EX-6c, the chances and reactions on a hit: the next
  * eleven; EX-4c, five egg items: the one after; EX-6d, recovery and the floor
  * kinds: the next four; EX-6e, PP, floor entry, water and eating: the next
- * six; EX-6f, the combat path: the last seven).
+ * six; EX-6f, the combat path: the next seven; EX-6g, Exp., Poké and a type: the
+ * last three).
  */
 export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -80,7 +81,16 @@ export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<Exc
     'allyPassThrough',
     'absorbTeamPoison',
     'statMovesShareParty',
+
+    'xpScale',
+    'pokeDropUp',
+    'typeShiftResist',
 ]);
+
+/** An effect the source names without the number it needs. */
+function lacksNumber(effect: ExclusiveEffect): boolean {
+    return effect.kind === 'xpScale' && effect.scalar === null;
+}
 
 /** An item's shape: the last word of its name. */
 function shapeOf(name: string): string {
@@ -153,8 +163,11 @@ export function exclusiveItemDef(row: EosExclusiveItem): ExclusiveItemRow {
  * 2026-12-22, added the five `boxDropUp` egg items; 842 since EX-6d,
  * 2026-12-22, added its four kinds' 20; 865 since EX-6e, 2026-12-22, added
  * its six kinds' 23; 899 since EX-6f, 2026-12-22, added its seven kinds'
- * 34).
+ * 34; 909 since EX-6g, 2026-12-22, added its three kinds' 10).
+ *
+ * Evolve Charm has none: the source gives its `xpScale` no number, and what
+ * it does is still open (doc 88 §11.2).
  */
 export const EXCLUSIVE_ITEM_DEFS: readonly ExclusiveItemRow[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
-    EXCLUSIVE_ROW_KINDS.has(row.effect.kind),
+    EXCLUSIVE_ROW_KINDS.has(row.effect.kind) && !lacksNumber(row.effect),
 ).map(exclusiveItemDef);

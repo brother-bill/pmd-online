@@ -69,6 +69,8 @@ export function replicatedHitsFromResults(
         if (result.abilityForme) hit.formeAfter = result.abilityForme;
         // A teammate's bag item sends it away (doc 88 §8 EX-6c): its owner warps it.
         if (result.warpedBy && target?.isRemotePeer) hit.warp = true;
+        // A player's bag item changed its type (doc 88 §8 EX-6g): on every copy.
+        if (result.typeShift && (target?.isRemotePeer || target?.isPlayer)) hit.typeShift = result.typeShift;
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {

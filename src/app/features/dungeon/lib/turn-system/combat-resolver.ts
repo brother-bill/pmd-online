@@ -10,6 +10,8 @@ import {
     type ExclusiveCounter,
 } from '../exclusive/exclusive-mechanics';
 import { answerStruckHolder } from '../exclusive/exclusive-on-hit';
+import { answerWithTypeShift, takeTypeShift } from '../exclusive/exclusive-type-shift';
+import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
@@ -1157,6 +1159,7 @@ export class CombatResolver {
             cured?: string[];
             formeAfter?: string;
             warp?: boolean;
+            typeShift?: ExclusiveType;
         },
         real: boolean,
         context: TurnEngineContext,
@@ -1285,6 +1288,11 @@ export class CombatResolver {
         // to pick, on this board. Only for a body that has the item.
         const exit = real && hit.warp && target.stats.hp > 0 ? exclusiveItemOfKind(target.stats, 'lowHpWarp') : undefined;
         if (exit) this.itemWarp(target, exit, context);
+        // The type our bag's item took from the hit (doc 88 §8 EX-6g): on
+        // every copy of the body, and the line on its owner's screen.
+        if (hit.typeShift && target.stats.hp > 0) {
+            takeTypeShift(target, hit.typeShift, real ? context.addMessage.bind(context) : undefined);
+        }
         return {
             ...base,
             hit: true,
@@ -3878,6 +3886,7 @@ export class CombatResolver {
         };
         let spatForme: string | undefined;
         let warpedBy: string | undefined;
+        let typeShift: ExclusiveType | undefined;
         if (!targetDefeated) {
             // Anger Point: being crit slams the survivor's offenses to the top
             // of the 0–20 scale. Before the secondaries, so a stat DROP the
@@ -4106,6 +4115,11 @@ export class CombatResolver {
             // and a team body goes back to its own form, quietly (the spit
             // has its own line). The forme rides the hit to the other copies.
             if (caught && !target.stats.gulpMissile) spatForme = this.abilityFormeAfterHit(target, context);
+            // AI Brooch (doc 88 §8 EX-6g), last of all, as in EoS: neither
+            // distance nor a status on the holder stops it. No draw.
+            if (attacker.id !== target.id && hpLost > 0 && target.stats.hp > 0) {
+                typeShift = answerWithTypeShift(target, typeless ? undefined : effectType, onHitHooks.addMessage);
+            }
         } else {
             // A knockout still pays out what the hit does for its USER: Power-
             // Up Punch's Attack, Metal Claw's chance at one. Only the effects
@@ -4132,6 +4146,7 @@ export class CombatResolver {
             boostDeltas: secondaries.boostDeltas,
             ...(spatForme ? { abilityForme: spatForme } : {}),
             ...(warpedBy ? { warpedBy } : {}),
+            ...(typeShift ? { typeShift } : {}),
             ...brokeScreens,
         };
     }

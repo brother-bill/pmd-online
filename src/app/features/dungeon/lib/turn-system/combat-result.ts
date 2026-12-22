@@ -1,4 +1,5 @@
 import type { PMDBeamShape, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
+import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
@@ -52,6 +53,12 @@ export interface CombatResult {
      * tells its owner.
      */
     warpedBy?: string;
+    /**
+     * The type the TARGET's own bag item turned it into on this hit (doc 88
+     * §8 EX-6g, `typeShiftResist`). The body here has it already;
+     * `ReplicatedHit.typeShift` tells a player's other copies.
+     */
+    typeShift?: ExclusiveType;
     /**
      * Statuses this resolution took OFF the target (a Heal Bell, Refresh,
      * Healing Wish): `ReplicatedHit.cured` on the wire, removed on every copy

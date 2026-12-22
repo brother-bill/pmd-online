@@ -5386,6 +5386,22 @@ export const BALANCE = {
          * `asm/overlay_29_022F52CC.s`). A wall or a body stops it first.
          */
         longTossRange: 99,
+        /**
+         * The chance that a foe knocked out by the holder of a `pokeDropUp`
+         * item leaves Poké (§8 EX-6g), when it left no box. EoS's
+         * `ov10_022C4650`, 10 (`asm/overlay_10_rodata_022C464C.s`), rolled at
+         * the end of `TrySpawnEnemyItemDrop` (`src/overlay_29_0230F8AC.c`).
+         * No other foe there leaves Poké either.
+         */
+        pokeDropChance: 0.1,
+        /**
+         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6g). The
+         * type AI Brooch turns its holder into when a Fairy move hits it. EoS
+         * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
+         * Fire, Poison and Steel resist Fairy; Steel is the one that table
+         * already gives for two types (Poison and Dragon).
+         */
+        fairyResistType: 'Steel' as const,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

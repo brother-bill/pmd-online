@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 11;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 1;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -63,6 +63,9 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 11;
  * `new` kinds on the combat path, with their rows, at 11 unbuilt: 34 items, 13
  * `explosionGuard`, 9 `ppOnDamage`, 5 `drainFull`, 3 `longToss`, 2
  * `allyPassThrough`, 1 `absorbTeamPoison` and 1 `statMovesShareParty`.
+ * EX-6g (doc 88 §8 EX-6) wired the last three kinds, with their rows, at 1
+ * unbuilt: 10 items, 6 `xpScale`, 3 `pokeDropUp` and 1 `typeShiftResist`. The
+ * one left is Evolve Charm, whose number is open (doc 88 §11.2).
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -114,6 +117,9 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'allyPassThrough',
     'absorbTeamPoison',
     'statMovesShareParty',
+    'xpScale',
+    'pokeDropUp',
+    'typeShiftResist',
 ]);
 
 /**
@@ -233,4 +239,9 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Slip Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
     'Purify Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
     'Lunar Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-combat-kinds.verified.spec.ts',
+    // EX-6g: one item per kind, met by a real knockout's Exp. and drops, and
+    // by real moves at a holder whose type each one changes.
+    'Growl-Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-last-kinds.verified.spec.ts',
+    'Spring Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-last-kinds.verified.spec.ts',
+    'AI Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-last-kinds.verified.spec.ts',
 };

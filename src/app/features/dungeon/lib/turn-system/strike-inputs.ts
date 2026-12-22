@@ -499,6 +499,24 @@ export function bagMatchupsOf(attacker: DungeonEntity): Pick<PMDDamageContext, '
 }
 
 /**
+ * The types a bag item turned either body into (doc 88 §8 EX-6g, `typeShift`),
+ * which the calc cannot read off the species it is handed. Written only for a
+ * body that has one, so every other strike's context is what it always was.
+ * The enemy AI's estimate reads it too.
+ */
+export function shiftedTypesOf(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): Pick<PMDDamageContext, 'attackerShiftedType' | 'defenderShiftedType'> {
+    const mine = attacker.stats.typeShift?.to;
+    const theirs = target.stats.typeShift?.to;
+    return {
+        ...(mine ? { attackerShiftedType: mine } : {}),
+        ...(theirs ? { defenderShiftedType: theirs } : {}),
+    };
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -570,6 +588,7 @@ export function strikeDamageContext(
         // Fighting moves at the type chart's own value.
         ...(isExposed(target) ? { defenderExposed: true } : {}),
         ...bagMatchupsOf(attacker),
+        ...shiftedTypesOf(attacker, target),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/

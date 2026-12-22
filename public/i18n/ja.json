@@ -19667,6 +19667,8 @@
                 "exclusive-explosion": "{{name}}の {{item}}が ばくはつから まもった！",
                 "exclusive-pp": "{{name}}の {{item}}で {{move}}の PPが {{amount}} かいふくした！",
                 "exclusive-absorb-poison": "{{name}}の {{item}}が {{target}}の どくを すいとった！",
+                "exclusive-poke": "{{name}}の {{item}}で {{amount}}ポケが おちた！",
+                "exclusive-type-shift": "{{name}}の {{item}}で タイプが {{type}}に かわった！",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"
@@ -20262,6 +20264,26 @@
                     "aegis": "この ダンジョンでは {{item}}の こうかが なかった…"
                 },
                 "sticky": "あれ？ バッグの {{item}}が ベトベトに なった！"
+            },
+            "type": {
+                "normal": "ノーマル",
+                "fire": "ほのお",
+                "water": "みず",
+                "electric": "でんき",
+                "grass": "くさ",
+                "ice": "こおり",
+                "fighting": "かくとう",
+                "poison": "どく",
+                "ground": "じめん",
+                "flying": "ひこう",
+                "psychic": "エスパー",
+                "bug": "むし",
+                "rock": "いわ",
+                "ghost": "ゴースト",
+                "dragon": "ドラゴン",
+                "dark": "あく",
+                "steel": "はがね",
+                "fairy": "フェアリー"
             }
         },
         "hud": {

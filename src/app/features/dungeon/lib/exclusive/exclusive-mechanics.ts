@@ -82,6 +82,11 @@
  * (`itemThrowPath`; `RangeResolver` for a line move) and `absorbTeamPoison`
  * (`TurnEngine.absorbTeamPoison`).
  *
+ * EX-6g (doc 88 §8) added the last three, none of them an ability mechanic:
+ * `xpScale` (`exclusiveXpScalar`, an Exp. award's multiplier), `pokeDropUp`
+ * (`TurnEngine.rollPokeDrop`) and `typeShiftResist`
+ * (`exclusive-type-shift.ts`), both `exclusiveItemOfKind`.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type {
@@ -107,8 +112,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`),
  * EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`), EX-6d's `regenScale`
  * (`exclusiveRegenIntervalScalar`) and `pickupUp`, EX-6e's six
- * (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), and EX-6f's seven (those
- * two and `exclusiveExplosionGuard`).
+ * (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), EX-6f's seven (those
+ * two and `exclusiveExplosionGuard`), and EX-6g's three (`exclusiveXpScalar`,
+ * `exclusiveItemOfKind`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -156,6 +162,9 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'allyPassThrough',
     'absorbTeamPoison',
     'statMovesShareParty',
+    'xpScale',
+    'pokeDropUp',
+    'typeShiftResist',
 ]);
 
 /**
@@ -472,7 +481,7 @@ export function exclusiveCounterStatuses(
     );
 }
 
-/** The EX-6c kinds, EX-6d's `pickupUp`, three of EX-6e's and five of EX-6f's that carry no number of their own: having the item is all there is to read. */
+/** The EX-6c kinds, EX-6d's `pickupUp`, three of EX-6e's, five of EX-6f's and two of EX-6g's that carry no number of their own: having the item is all there is to read. */
 export type ExclusivePlainKind =
     | 'thrownBounce'
     | 'thrownGuard'
@@ -491,7 +500,9 @@ export type ExclusivePlainKind =
     | 'drainFull'
     | 'longToss'
     | 'allyPassThrough'
-    | 'statMovesShareParty';
+    | 'statMovesShareParty'
+    | 'pokeDropUp'
+    | 'typeShiftResist';
 
 /**
  * The name of the bag item that gives this body `kind` (EX-6c), for the log
@@ -572,6 +583,21 @@ export function exclusiveRegenIntervalScalar(
 ): number {
     for (const { effect } of exclusiveEffectsOf(stats)) {
         if (effect.kind === 'regenScale') return 1 / effect.scalar;
+    }
+    return 1;
+}
+
+/**
+ * What the bag multiplies this body's Exp. awards by (EX-6g, `xpScale`): the
+ * item's own share, 1 without one. A row whose source gives no number (Evolve
+ * Charm, doc 88 §11.2) has no registry row, and would give 1. Two such items
+ * are one (EoS tests a flag); no Pokémon has two. Reads no RNG.
+ */
+export function exclusiveXpScalar(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): number {
+    for (const { effect } of exclusiveEffectsOf(stats)) {
+        if (effect.kind === 'xpScale') return effect.scalar ?? 1;
     }
     return 1;
 }

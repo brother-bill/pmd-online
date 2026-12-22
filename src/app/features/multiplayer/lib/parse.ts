@@ -38,6 +38,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import { pokemonType } from '../../../shared/config/type-labels.config';
 import { trapDef } from '../../../shared/config/trap-table';
 import { knownAbilityName, WEATHER_ABILITY_VERDICTS } from '../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
@@ -748,6 +749,10 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         if (ability) sheet.abilityOverride = ability;
         else delete sheet.abilityOverride;
     }
+    // The type a bag item gave the body (doc 88 §8 EX-6g): one of the 18, or
+    // none (its own types). Anything else costs the field, never the strike.
+    const typeShift = pokemonType(raw['typeShift']);
+    if (typeShift) sheet.typeShift = typeShift;
     if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
     if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
     if (statStages !== undefined) sheet.statStages = statStages;
@@ -1186,6 +1191,9 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // The target's bag item sends it away (doc 88 §8 EX-6c): only `true`
         // means anything, and only for a player. Anything else drops it.
         const warp = entry['warp'] === true && typeof targetPeerId === 'string';
+        // The type its bag item turned it into (doc 88 §8 EX-6g), by the same
+        // rule: one of the 18, and only for a player.
+        const typeShift = typeof targetPeerId === 'string' ? pokemonType(entry['typeShift']) : undefined;
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1194,8 +1202,9 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift'> = {};
         if (warp) outcome.warp = true;
+        if (typeShift) outcome.typeShift = typeShift;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
@@ -2973,6 +2982,13 @@ const PRESENCE_OPTIONAL: {
     ab: v => {
         const raw = text(v);
         return raw === null ? null : (knownAbilityName(raw) ?? '');
+    },
+    // The type a bag item turned the leader into (`PeerPresence.ty`, doc 88
+    // §8 EX-6g): one of the 18, or '' (its own). An unknown one reads as its
+    // own rather than costing the heartbeat, as `ab` does.
+    ty: v => {
+        const raw = text(v);
+        return raw === null ? null : (pokemonType(raw) ?? '');
     },
     // The leader's held item id (`PeerPresence.hi`, doc 06 §3.12): one the
     // item registry knows, or '' (holds nothing). An unknown id reads as

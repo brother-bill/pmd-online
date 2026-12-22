@@ -20188,6 +20188,8 @@
                 "exclusive-explosion": "{{name}}'s {{item}} shielded it from the blast!",
                 "exclusive-pp": "{{name}}'s {{item}} gave {{move}} {{amount}} PP back!",
                 "exclusive-absorb-poison": "{{name}}'s {{item}} drew the poison out of {{target}}!",
+                "exclusive-poke": "{{name}}'s {{item}} turned up {{amount}} Poké!",
+                "exclusive-type-shift": "{{name}}'s {{item}} changed its type to {{type}}!",
                 "dropped-carried": "{{name}} dropped {{item}}!",
                 "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
                 "wild-picked-up": "{{name}} picked up {{item}}!"
@@ -20783,6 +20785,26 @@
                     "aegis": "The {{item}} had no effect in this dungeon..."
                 },
                 "sticky": "Huh? The {{item}} in the bag turned sticky!"
+            },
+            "type": {
+                "normal": "Normal",
+                "fire": "Fire",
+                "water": "Water",
+                "electric": "Electric",
+                "grass": "Grass",
+                "ice": "Ice",
+                "fighting": "Fighting",
+                "poison": "Poison",
+                "ground": "Ground",
+                "flying": "Flying",
+                "psychic": "Psychic",
+                "bug": "Bug",
+                "rock": "Rock",
+                "ghost": "Ghost",
+                "dragon": "Dragon",
+                "dark": "Dark",
+                "steel": "Steel",
+                "fairy": "Fairy"
             }
         },
         "hud": {

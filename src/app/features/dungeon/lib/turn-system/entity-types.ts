@@ -1,6 +1,7 @@
 import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
+import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
@@ -402,7 +403,8 @@ export interface EntityStats {
      * (`exclusiveCounterStatuses`), and EX-4c's better Treasure Box chance
      * (`exclusiveBoxDropScalar`), and EX-6e's PP, floor-entry, water and
      * eating kinds (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), and
-     * EX-6f's combat-path kinds (those two and `exclusiveExplosionGuard`).
+     * EX-6f's combat-path kinds (those two and `exclusiveExplosionGuard`),
+     * and EX-6g's Exp., Poké and type kinds.
      * Nothing in the stats moves for those; `mechanicsOf` in
      * `ability-engine.ts` reads them off here, after the body's abilities,
      * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers
@@ -473,6 +475,17 @@ export interface EntityStats {
      * (`CombatSheet.abilityOverride`) and in presence (`ab`).
      */
     abilityOverride?: string;
+    /**
+     * AI Brooch (doc 88 §8 EX-6g): the one type a hit turned this body into,
+     * already IN `types`, and the types it had before (`own`), which come back
+     * when the item leaves the bag or the floor ends. Written only by
+     * `shiftBodyType`. On stats for `pinchWarped`'s reason: a leader switch
+     * keeps it, and the stairs clear it (`statsAfterRebuild`). `to` reaches
+     * the party on the combat sheet (`CombatSheet.typeShift`) and in presence
+     * (`ty`), and the damage calc as `attackerShiftedType` /
+     * `defenderShiftedType`.
+     */
+    typeShift?: { readonly to: ExclusiveType; readonly own: readonly TypeName[] };
     /**
      * Commander (#6486, part 21): set once a Commander holder near this
      * Dondozo has raised its stats on this floor (`abilityCommandedPartner`),

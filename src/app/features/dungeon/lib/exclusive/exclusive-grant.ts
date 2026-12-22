@@ -24,11 +24,12 @@
  *   read theirs (`exclusivePiercesScreens`, `exclusiveDamageScalar`,
  *   `exclusiveCounter`), and the status engine holds the speed
  *   (`exclusiveWeatherSpeeds`), so it comes off on the body's next speed
- *   tick.
+ *   tick. A type AI Brooch gave (EX-6g) goes with the item, here.
  */
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook';
+import { endTypeShiftWithoutItem } from './exclusive-type-shift';
 
 /**
  * Bring `stats` from the grant it records to `grant`. Returns whether any
@@ -60,6 +61,7 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
     if (!sameExclusiveItems(had.mechanics ?? [], mechanics)) changed = true;
     else if (had.mechanics) kept.mechanics = had.mechanics;
     if (changed) stats.exclusiveGrant = Object.keys(kept).length > 0 ? kept : undefined;
+    if (endTypeShiftWithoutItem(stats)) changed = true;
     return changed;
 }
 

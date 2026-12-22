@@ -17,6 +17,7 @@ import {
     exclusiveExplosionGuard,
     exclusiveBoxDropScalar,
     exclusiveItemOfKind,
+    exclusiveXpScalar,
     exclusivePpSaver,
     exclusiveRegenIntervalScalar,
     exclusiveWeatherSpeeds,
@@ -53,7 +54,9 @@ describe('exclusive item mechanics', () => {
     const EX_6F = new Set([
         'explosionGuard', 'ppOnDamage', 'drainFull', 'longToss', 'allyPassThrough', 'absorbTeamPoison', 'statMovesShareParty',
     ]);
-    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D, ...EX_6E, ...EX_6F]);
+    /** EX-6g's three, checked in `exclusive-last-kinds.verified.spec.ts`. */
+    const EX_6G = new Set(['xpScale', 'pokeDropUp', 'typeShiftResist']);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D, ...EX_6E, ...EX_6F, ...EX_6G]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -103,6 +106,17 @@ describe('exclusive item mechanics', () => {
         expect(exclusiveExplosionGuard(undefined)).toBeNull();
         expect(exclusiveAmountOfKind(given('purify_veil'), 'absorbTeamPoison')).toEqual({ name: 'Purify Veil', amount: 10 });
         expect(exclusiveItemOfKind(given('plant_torc'), 'drainFull')).toBe('Plant Torc');
+    });
+
+    it('records EX-6g\'s three kinds, which are no ability mechanic: 10 items', () => {
+        const read = rows.filter(([, item]) => EX_6G.has(item.exclusive!.effect.kind));
+        expect(read).toHaveLength(10);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+        const given = (id: string) => ({ exclusiveGrant: { mechanics: [id] } });
+        expect(exclusiveXpScalar(given('lava_bow'))).toBe(1.1);
+        expect(exclusiveXpScalar(given('neon_scarf'))).toBe(1);
+        expect(exclusiveXpScalar(undefined)).toBe(1);
+        expect(exclusiveItemOfKind(given('neon_scarf'), 'pokeDropUp')).toBe('Neon Scarf');
     });
 
     it('records EX-6e\'s six kinds, which are no ability mechanic: 23 items', () => {

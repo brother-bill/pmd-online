@@ -540,11 +540,14 @@ describe('the Egg (doc 91 §6, §8)', () => {
 describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
     const rows = Object.values(ITEM_REGISTRY).filter(item => item.category === 'exclusive');
 
-    it('has a row for every source item of EX-1\'s ten kinds, EX-6a\'s six, EX-3a\'s three, EX-6b\'s one, EX-6c\'s eleven, EX-4c\'s one, EX-6d\'s four, EX-6e\'s six and EX-6f\'s seven, and for no other', () => {
-        const wanted = EXCLUSIVE_ITEMS_TABLE.filter(row => EXCLUSIVE_ROW_KINDS.has(row.effect.kind));
-        expect(wanted).toHaveLength(899);
+    it('has a row for every source item of EX-1\'s ten kinds, EX-6a\'s six, EX-3a\'s three, EX-6b\'s one, EX-6c\'s eleven, EX-4c\'s one, EX-6d\'s four, EX-6e\'s six, EX-6f\'s seven and EX-6g\'s three, but Evolve Charm, and for no other', () => {
+        const wanted = EXCLUSIVE_ITEMS_TABLE.filter(
+            // Its number is an open question (doc 88 §11.2).
+            row => EXCLUSIVE_ROW_KINDS.has(row.effect.kind) && row.name !== 'Evolve Charm',
+        );
+        expect(wanted).toHaveLength(909);
         expect(rows.map(item => item.exclusive?.eosName).sort()).toEqual(wanted.map(row => row.name).sort());
-        expect(EXCLUSIVE_ITEM_DEFS).toHaveLength(899);
+        expect(EXCLUSIVE_ITEM_DEFS).toHaveLength(909);
         // Every one of them is EoS's but the Fairy family's four.
         expect(wanted.filter(row => row.addition).map(row => row.name)).toEqual([
             'Pixie Silk', 'Fairy Dust', 'Fairy Gem', 'Pixie Globe',

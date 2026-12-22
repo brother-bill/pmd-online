@@ -501,6 +501,14 @@ export interface PeerPresence {
      */
     ab?: string;
     /**
+     * The type a bag item turned the leader into on this floor (AI Brooch,
+     * doc 88 §8 EX-6g; `EntityStats.typeShift`; '' / absent = its own types).
+     * Dungeon only: the host's mirror takes it (`applyPeerPresenceToMirror`),
+     * so an enemy hit on the leader meets the type it really has. Party-only,
+     * never a world key.
+     */
+    ty?: string;
+    /**
      * The leader's held item id in a dungeon ('' = holds nothing; absent on
      * older peers, which keeps whatever the host's mirror already holds).
      * The id only, never a count or a bag slot. Dungeon only: the floor
@@ -727,6 +735,8 @@ interface PresencePayload {
     il: string;
     /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
     ab: string;
+    /** The type a bag item gave it on this floor ('' = its own) — see PeerPresence.ty. */
+    ty: string;
     /** The leader's held item id in a dungeon ('' = none) — see PeerPresence.hi. */
     hi: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
@@ -1144,6 +1154,7 @@ export class PartySessionService {
         fm: '',
         il: '',
         ab: '',
+        ty: '',
         hi: '',
         shiny: 0,
         lk: 0,
@@ -3651,6 +3662,7 @@ export class PartySessionService {
                 | 'fm'
                 | 'il'
                 | 'ab'
+                | 'ty'
                 | 'hi'
                 | 'mvs'
                 | 'wab'

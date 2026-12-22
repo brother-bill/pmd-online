@@ -683,7 +683,7 @@
             "reason": "internal 1: ID_TAKEN's lookup key, the source item name Lucky Charm matched against the table, never rendered"
         },
         "src/app/shared/config/exclusive-items/exclusive-items.tracking.ts": {
-            "count": 75,
+            "count": 76,
             "reason": "internal 55: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
         },
         "src/app/shared/config/flat-furniture-3d.config.ts": {

@@ -256,7 +256,7 @@ function computePMDDamage(
         gender: calcGender(context.attackerGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.attackerStats);
+    }, context.attackerStats, context.attackerShiftedType);
 
     // Grounded (Smack Down, doc 83 §3.11) holds the defender down as Gravity
     // does, for this body alone. The calc's own Levitate check only knows
@@ -272,7 +272,7 @@ function computePMDDamage(
         gender: calcGender(context.defenderGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.defenderStats);
+    }, context.defenderStats, context.defenderShiftedType);
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
     // (Defeatist halves when hurt; Multiscale halves only at actual full
@@ -1128,6 +1128,11 @@ const PMD_EVS = {
  * the user's Defense, Foul Play the target's Attack, Wonder Room swapping
  * the two defenses on its clone, Download comparing them, a critical hit
  * reading the stat itself.
+ *
+ * `shiftedType` is the one type a bag item turned the body into (doc 88 §8
+ * EX-6g), kept the same way and for the same reason. Laid on both the
+ * instance and its species record, it leaves one slot, and a clone takes the
+ * slots as they stand, so a `retype` of the shifted body reaches the calc.
  */
 class BodyPokemon extends Pokemon {
     constructor(
@@ -1135,17 +1140,29 @@ class BodyPokemon extends Pokemon {
         name: string,
         options: ConstructorParameters<typeof Pokemon>[2],
         private readonly live?: PMDBattleStats,
+        private readonly shiftedType?: TypeName,
     ) {
         super(gen, name, options);
         layLiveStats(this, live);
+        if (shiftedType) layTypes(this, [shiftedType]);
     }
 
     override clone(): BodyPokemon {
         const copy = Object.setPrototypeOf(super.clone(), BodyPokemon.prototype) as BodyPokemon;
         (copy as unknown as { live?: PMDBattleStats }).live = this.live;
         layLiveStats(copy, this.live);
+        if (this.shiftedType) {
+            (copy as unknown as { shiftedType?: TypeName }).shiftedType = this.shiftedType;
+            layTypes(copy, [...this.types] as Pokemon['types']);
+        }
         return copy;
     }
+}
+
+/** A body's types, on the instance and on the species record its clone is built from. */
+function layTypes(pokemon: Pokemon, types: Pokemon['types']): void {
+    pokemon.types = types;
+    (pokemon.species as { types: Pokemon['types'] }).types = types;
 }
 
 /**
@@ -1194,9 +1211,7 @@ function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void 
  * took 1 (owner report, 2026-12-07).
  */
 function retype(defender: Pokemon, swap: (type: TypeName, slot: number) => TypeName): void {
-    const types = defender.types.map(swap) as Pokemon['types'];
-    defender.types = types;
-    (defender.species as { types: Pokemon['types'] }).types = types;
+    layTypes(defender, defender.types.map(swap) as Pokemon['types']);
 }
 
 /** A side's abilities: the list when the caller gave one, else the single name. */

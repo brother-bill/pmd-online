@@ -44,8 +44,8 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 11 since EX-6f wired
-    the seven `new` kinds on the combat path, after EX-6e's six, EX-4c's `boxDropUp`, EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 1 since EX-6g wired
+    the last three `new` kinds, after EX-6f's seven on the combat path, EX-6e's six, EX-4c's `boxDropUp`, EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
     throw, EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
     `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
@@ -295,13 +295,14 @@ carries the same table with each kind's path and whether it is wired yet.
 | `statusReflect` | 1 | adapt | `typeShiftResist` | 1 | new |
 | `waterCure` | 1 | new | `weatherStatusImmunity` | 1 | adapt |
 
-Four of these need more than a hook:
+Four of these needed more than a hook:
 
-- **`typeShiftResist`** (AI Brooch): the damage path types both sides from
-  the species. That is why the ability table declines Color Change.
+- **`typeShiftResist`** (AI Brooch): the damage path typed both sides from
+  the species. EX-6g tells it a body's changed type (§8).
 - **`counterStatus`**: Seal, Constriction and a male-only infatuation were
   statuses or gates the engine did not have. EX-6b mapped all three (§8).
-- **`xpScale`**: Evolve Charm gives no number in the source (§11.2).
+- **`xpScale`**: Evolve Charm gives no number in the source (§11.2). EX-6g
+  built the kind without it (§8).
 - **`typeMatchupUp`**: the source says "more damage". EoS gives no
   multiplier: it reads the matchup as neutral (§8, EX-6c).
 
@@ -373,12 +374,12 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (11), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six and EX-6f's seven, §8), `EXCLUSIVE_ITEMS_VERIFIED` (seventy-nine: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (1), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six, EX-6f's seven and EX-6g's three, §8), `EXCLUSIVE_ITEMS_VERIFIED` (eighty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f, three EX-6g) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), an Exp. award's share (EX-6g, `exclusiveXpScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away; `exclusive-type-shift.ts` (EX-6g), the type a hit gives its holder |
 | `shared/lib/items/exclusive-floor-boosts.ts` | what a run's bags raise on its floors (§8, EX-6d): which items, whom they must help, and the raised chances |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 899 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, EX-6e's 23, EX-6f's 34, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 909 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, EX-6e's 23, EX-6f's 34, EX-6g's 10, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -1410,6 +1411,84 @@ Two items follow the source table's words where EoS's code differs:
   An area move (Earthquake) still hits a teammate, though the wiki says "the
   moves".
 
+### As built (EX-6g, 2026-12-22, parent #7096)
+
+EX-6g wires the last three `new` kinds, with their registry rows: 10 items, 6
+`xpScale`, 3 `pokeDropUp` and 1 `typeShiftResist`. `EXCLUSIVE_ITEMS_NOT_BUILT`
+is 1, and the registry has 909 exclusive rows. The one left is **Evolve
+Charm**, whose question is still open (§11.2). All ten are trades, so until the
+Swap Shop (EX-2) only the Dev tools grant gives one, and the item manifest
+lists none of them.
+
+EoS's code was read in the decompilation EX-6b used (pret/pmd-sky at
+`0952645`). The three kinds are effects 79, 98 and 39 of
+`EXCLUSIVE_ITEM_EFFECT_DATA`, and no item but these ten and Evolve Charm has
+one of them.
+
+| Kind | EoS | Where | Here |
+|---|---|---|---|
+| `xpScale` | A share of the plain award, added beside Exp. Elite's | `AddExpSpecial` (`src/dungeon_logic_2.c`), `EXCLUSIVE_ITEM_EXP_BOOST` | the source row's `scalar`, 1.1 |
+| `pokeDropUp` | 10%, for a foe the holder knocks out that left nothing else | `TrySpawnEnemyItemDrop` (`src/overlay_29_0230F8AC.c`), `ov10_022C4650` | `BALANCE.exclusiveItems.pokeDropChance` |
+| `typeShiftResist` | Conversion 2, always on: after a hit, the one type its table gives for the move's | `TryActivateConversion2` (`asm/overlay_29_022F9744.s`), `CONVERSION2_TYPE_TABLE` | `CONVERSION_2_TYPES` (`exclusive-type-shift.ts`) |
+
+- **The same record.** The hook records the three kinds' items on the grant
+  (`EXCLUSIVE_MECHANIC_KINDS`). None is an ability: Gastro Acid, Mold Breaker
+  and Neutralizing Gas leave them working.
+- **`xpScale`** adds its share to the multiplier Exp. Elite or a bright café
+  meal gives (`exclusiveXpScalar`, `TurnEngine.grantPartyExperience`): 1.2 with
+  Exp. Elite, not 1.21. Only the holder earns more. The Exp. of `xpOnDamage`
+  and the Joy Ribbon stays flat, as Exp. Elite leaves it.
+- **`pokeDropUp`** is rolled after the boxes (`TurnEngine.rollPokeDrop`), by the
+  one client that rolls them, on the runs whose foes leave Treasure Boxes. The
+  pile is one of the floor's ordinary ones, held to one stack as Pay Day's is.
+  The three items say "a higher chance", but in EoS no foe leaves Poké without
+  one, so the base chance here stays 0.
+- **`typeShiftResist`: the wall that moved.** `pmd-damage.ts` builds each body
+  from its species. It now also takes the one type a body was changed to
+  (`attackerShiftedType`, `defenderShiftedType`), in place of all its species'
+  types, so both the matchup and the same-type bonus follow. The change is also
+  written into `EntityStats.types` (`shiftBodyType`), so the AI, a status a type
+  refuses and the weather's chip read it too. `EntityStats.typeShift` keeps the
+  holder's own types.
+- **In a party** the floor host changes its mirror as it resolves the hit, and
+  the hit tells every copy (`ReplicatedHit.typeShift`). The combat sheet
+  (`CombatSheet.typeShift`) and presence (`ty`) restate it. An older client
+  ignores all three. A spar has no bag, so a seat's claim is dropped
+  (`sealed-fighter.ts`).
+- **Log lines.** Two are new, in all three packs: `exclusive-poke` and
+  `exclusive-type-shift`. The type's name has keys of its own
+  (`dungeon.log.type.*`), because a strike's log crosses the wire and only the
+  log's own keys pass `parseLogLine`. A spec holds the words to the other
+  screens'.
+- **No new draw without an item**, so both golden replays are unchanged. With
+  one, only `pokeDropUp` draws: once a knockout, and once more for the pile.
+- **Behavior (decided).**
+  - **Only a move that took HP changes the type.** EoS runs its check after a
+    status move and a miss too; the source sentence says "when hit". The regular
+    attack has no type and changes nothing, as in EoS.
+  - **The hit lands first.** The change comes after it, so a multi-hit move
+    meets the new type from its second strike on, as in EoS.
+  - **It lasts until another move changes it, the item leaves the bag or the
+    floor ends.** A leader switch keeps it. A forme change ends it.
+  - **What it can walk on does not change.** A Porygon turned into a Ghost does
+    not pass through walls.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-last-kinds.verified.spec.ts`): a real turn engine's bag hook gives
+  the item, then its own award, its own knockout or a real strike meets it, each
+  against the same floor without it. Growl-Scarf, Spring Bow and AI Brooch. The
+  party's half is `exclusive-type-shift.spec.ts`.
+
+**For the owner.** One starting value to confirm, which is not EoS's, and one
+number where the two sources differ:
+
+- **AI Brooch against a Fairy move turns its holder into Steel**
+  (`fairyResistType`). EoS has no Fairy type, so its table has no answer. Fire,
+  Poison and Steel resist Fairy, and Steel is what that table gives for two
+  other types.
+- **`xpScale` is 1.1, the source table's number.** EoS's code adds 12%
+  (`EXCLUSIVE_ITEM_EXP_BOOST`). The table was kept, as for the Speed Scarf
+  (§11.2).
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1482,11 +1561,14 @@ tickets EG-1 to EG-9 are children of #6449):
 Nothing here blocks EX-1 to EX-3. Each is settled before its own item is
 built.
 
-- none (settled in the item's own build ticket, EX-6 to EX-8) **Evolve Charm** (Eevee line, 2★). The wiki says it raises Exp. Points and
+- #7096 **Evolve Charm** (Eevee line, 2★), the one item not built. The wiki says it raises Exp. Points and
   gives no number. Serebii says Def +3 and Sp. Def +3, which is what every
   other 2★ species item does. The table keeps the wiki's `xpScale` until the
   owner pastes Bulbapedia's row. If none comes, EX-6 takes Serebii's, since
-  it fits the pattern.
+  it fits the pattern. EX-6g (2026-12-22) left it out and read the ROM, which
+  sides with the wiki: item 768 has the Exp. effect of the other six (79, the
+  same bonus as theirs) and no stat boost (`EXCLUSIVE_ITEM_EFFECT_DATA`). With
+  the owner's yes, it is a `scalar` of 1.1 in the source table like the rest.
 - none (settled in the item's own build ticket, EX-6 to EX-8) **Marine Cache** (Phione). The wiki gives it as an any-five swap, and Q5
   keeps that. Serebii lists it as "held by hatched Phione", which would make
   it an egg item. EX-8 revisits it once eggs exist. Serebii also lists the
@@ -1512,7 +1594,7 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6f are built.
+The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6g are built.
 
 - #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
   Veil's immunity (§8, "As built (EX-6b)").
@@ -1540,7 +1622,15 @@ The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6f are built.
   to confirm (§8, "As built (EX-6f)", "For the owner").
 - #7096 **PP from recoil, a crash or a Counter's answer.** EoS gives it for any
   damage (§8, "As built (EX-6f)").
-- #7091 **EX-6g**, the last of the `new` kinds (11 items), in the plan's group.
+- #7096 done: **EX-6g**, Exp., Poké and a changed type (10 of its 11 items; the
+  eleventh is Evolve Charm, §11.2), with the source's numbers (§8, "As built
+  (EX-6g)").
+- #7096 **AI Brooch's answer to a Fairy move** and **`xpScale`'s 1.1 or 12%** are
+  for the owner to confirm (§8, "As built (EX-6g)", "For the owner").
+- #7096 **Color Change** can be built now: the damage calc takes a body's changed
+  type (`EntityStats.typeShift`). Its row in `pmd-ability-effects.ts` still
+  declines it, for the reason EX-6g removed, and so does Forecast's, whose
+  sprites are a second question.
 - #7096 done: **every legend item is in its chamber** (§8, "As built (EX-5)").
   Lunar Veil was the last, and EX-6f wired it.
 

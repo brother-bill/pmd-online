@@ -30,8 +30,8 @@ describe('exclusiveGrants', () => {
         expect(grants.get('bulba')).toEqual({ spAtk: 10, def: 7, spDef: 14, maxHp: 10 });
     });
 
-    it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Evolve Charm is `xpScale`, which EX-6g wires.
+    it('helps nobody with a source item that has no row, an ordinary item or a name it does not know', () => {
+        // Evolve Charm waits on its number (doc 88 §11.2).
         const grants = exclusiveGrants(
             [{ item: 'evolve_charm' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
             [member('eevee', 'Eevee')],

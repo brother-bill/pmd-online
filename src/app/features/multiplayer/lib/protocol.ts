@@ -73,6 +73,7 @@ import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { ExclusiveType } from '../../../shared/config/exclusive-items/exclusive-effects';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
@@ -466,6 +467,14 @@ export interface CombatSheet {
      * it sends. `parseCombatSheet` keeps only an ability the dex knows.
      */
     abilityOverride?: string;
+    /**
+     * The one type a bag item turned the body into (AI Brooch, doc 88 §8
+     * EX-6g; `EntityStats.typeShift`), sent only while it has one. Whole, like
+     * `formeSpecies`: a sheet without it is a body with its own types, which
+     * is also what every build from before it sends. `parseCombatSheet` keeps
+     * only one of the 18 types.
+     */
+    typeShift?: ExclusiveType;
     heldItem?: string;
     /** The IQ skills the resolver consults, by name (`IQ_SKILLS`). */
     iqSkills?: string[];
@@ -1604,6 +1613,14 @@ export interface ReplicatedHit {
      * Only on a hit on a teammate. An older client ignores it and stays.
      */
     warp?: boolean;
+    /**
+     * The type the target's own bag item turned it into on this hit (doc 88
+     * §8 EX-6g, AI Brooch). Every copy of the body takes it
+     * (`takeTypeShift`), and its owner then says so in presence (`ty`). Only
+     * on a hit on a player, and only one of the 18 types survives the parse.
+     * An older client ignores it and keeps its own types.
+     */
+    typeShift?: ExclusiveType;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

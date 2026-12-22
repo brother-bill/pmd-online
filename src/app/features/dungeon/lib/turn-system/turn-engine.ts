@@ -285,6 +285,7 @@ import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 import {
     exclusiveAmountOfKind,
     exclusiveBoxDropScalar,
+    exclusiveXpScalar,
     exclusiveItemOfKind,
     exclusiveRegenIntervalScalar,
 } from '../exclusive/exclusive-mechanics';
@@ -6081,10 +6082,11 @@ export class TurnEngine implements TurnEngineContext {
      * `ITEM_DROPPED` replicates the box to the party. Nothing is drawn for a
      * killer without the skill, so the seeded stream is untouched for them.
      */
-    private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
-        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return;
-        if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return;
+    private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): boolean {
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return false;
+        if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return false;
         this.leaveBox(pick(COLLECTOR_BOXES), at);
+        return true;
     }
 
     /**
@@ -6093,23 +6095,46 @@ export class TurnEngine implements TurnEngineContext {
      * Rolled by the same one client as `rollCollectorDrop`, for the reasons
      * given there. The KO'ing Pokémon's own `boxDropUp` item raises the
      * chance (EX-4c, `exclusiveBoxDropScalar`), never the number of draws.
-     * Nothing is drawn at 0, or for a knockout that is not ours.
+     * Nothing is drawn at 0, or for a knockout that is not ours. Returns
+     * whether the roll was won, as `rollCollectorDrop` does.
      */
-    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
-        if (this.treasureBoxChance <= 0) return;
-        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return;
+    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition): boolean {
+        if (this.treasureBoxChance <= 0) return false;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return false;
         const dropChance = Math.min(1, this.treasureBoxChance * exclusiveBoxDropScalar(killer.stats));
-        if (chance(dropChance)) this.leaveBox(TREASURE_BOX.id, at);
+        if (!chance(dropChance)) return false;
+        this.leaveBox(TREASURE_BOX.id, at);
+        return true;
     }
 
     /**
-     * The boxes one knockout may leave. Collector rolls first, so its draws
-     * are the ones it always took; when both land, `scatterItem` puts the
+     * The Poké a `pokeDropUp` item brings (doc 88 §8 EX-6g): one of the
+     * floor's ordinary piles, held to one stack as Pay Day's is, from a foe
+     * its holder knocked out. EoS's rule: on the runs whose foes leave
+     * Treasure Boxes, and only when this one left no box. Rolled by the same
+     * one client as the boxes, whose `ITEM_DROPPED` tells the party. Nothing
+     * is drawn for a killer without the item.
+     */
+    private rollPokeDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
+        if (this.treasureBoxChance <= 0) return;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return;
+        const item = exclusiveItemOfKind(killer.stats, 'pokeDropUp');
+        if (!item || !chance(BALANCE.exclusiveItems.pokeDropChance)) return;
+        const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount)) return;
+        this.addMessage('dungeon.log.item.exclusive-poke', { name: who(killer), item, amount });
+    }
+
+    /**
+     * What one knockout may leave: the boxes, and the Poké of the killer's
+     * bag item when no box came. Collector rolls first, so its draws are the
+     * ones it always took; when both boxes land, `scatterItem` puts the
      * second on the next free tile.
      */
-    private rollBoxDrops(killer: DungeonEntity | undefined, at: GridPosition): void {
-        this.rollCollectorDrop(killer, at);
-        this.rollTreasureBoxDrop(killer, at);
+    private rollFoeDrops(killer: DungeonEntity | undefined, at: GridPosition): void {
+        const collected = this.rollCollectorDrop(killer, at);
+        const boxed = this.rollTreasureBoxDrop(killer, at);
+        if (!collected && !boxed) this.rollPokeDrop(killer, at);
     }
 
     /** Lay a box a fallen foe left, and say so. */
@@ -11593,7 +11618,7 @@ export class TurnEngine implements TurnEngineContext {
         // draws exactly what it always did. A boss already pays its own drop
         // at the clear.
         if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
-            this.rollBoxDrops(killer, recruitCandidate.position);
+            this.rollFoeDrops(killer, recruitCandidate.position);
         }
     }
 
@@ -11605,7 +11630,7 @@ export class TurnEngine implements TurnEngineContext {
      * off the board and its faint has played (`DungeonScene.takeTeammateKill`),
      * so what is left is what `defeatEntity` does after the removal, in its
      * order: the wild recruit roll (recruitment.ts NETCODE: the KO'ing
-     * player's own, on their own client), then the boxes (`rollBoxDrops`),
+     * player's own, on their own client), then the boxes (`rollFoeDrops`),
      * with the local leader as the killer. A boss rolls neither, as there.
      *
      * Only the scene calls this, once per enemy per floor, and only for a
@@ -11625,7 +11650,7 @@ export class TurnEngine implements TurnEngineContext {
     }): Promise<void> {
         if (candidate.isBoss) return;
         await this.tracked('recruit', this.tryWildRecruit(candidate));
-        if (this.running) this.rollBoxDrops(this.playerAdapter, candidate.position);
+        if (this.running) this.rollFoeDrops(this.playerAdapter, candidate.position);
     }
 
     /** The local leader's recruit bonuses as they stand right now. */
@@ -11921,7 +11946,10 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
+            // The bag's share comes on top of either (doc 88 §8 EX-6g): EoS
+            // adds each bonus to the plain award (`AddExpSpecial`).
+            const bagShare = exclusiveXpScalar(member.stats) - 1;
+            const gained = Math.max(1, Math.round((total * (xpMult + bagShare) * scale) / shares));
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the

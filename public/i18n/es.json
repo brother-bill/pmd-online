@@ -19667,6 +19667,8 @@
                 "exclusive-explosion": "¡{{item}} de {{name}} lo protegió de la explosión!",
                 "exclusive-pp": "¡{{item}} de {{name}} devolvió {{amount}} PP a {{move}}!",
                 "exclusive-absorb-poison": "¡{{item}} de {{name}} absorbió el veneno de {{target}}!",
+                "exclusive-poke": "¡{{item}} de {{name}} hizo caer {{amount}} Poké!",
+                "exclusive-type-shift": "¡{{item}} de {{name}} cambió su tipo a {{type}}!",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
@@ -20262,6 +20264,26 @@
                     "aegis": "{{item}} no tuvo efecto en esta mazmorra..."
                 },
                 "sticky": "¿Eh? ¡{{item}} de la bolsa se volvió pegajoso!"
+            },
+            "type": {
+                "normal": "Normal",
+                "fire": "Fuego",
+                "water": "Agua",
+                "electric": "Eléctrico",
+                "grass": "Planta",
+                "ice": "Hielo",
+                "fighting": "Lucha",
+                "poison": "Veneno",
+                "ground": "Tierra",
+                "flying": "Volador",
+                "psychic": "Psíquico",
+                "bug": "Bicho",
+                "rock": "Roca",
+                "ghost": "Fantasma",
+                "dragon": "Dragón",
+                "dark": "Siniestro",
+                "steel": "Acero",
+                "fairy": "Hada"
             }
         },
         "hud": {

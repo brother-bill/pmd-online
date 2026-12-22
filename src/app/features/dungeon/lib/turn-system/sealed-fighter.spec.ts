@@ -71,6 +71,12 @@ describe('sealCombatSheet: a sheet never exceeds the declaration', () => {
         expect(mirror.moveRanks).toBeUndefined();
     });
 
+    it('drops a type an exclusive item gave: a spar has no bag (doc 88 §8 EX-6g)', () => {
+        expect(sealCombatSheet({ ...inflated, typeShift: 'Ghost' }, declaration())).not.toHaveProperty('typeShift');
+        expect(sealPresence({ hp: 7, maxHp: 50, ty: 'Ghost' }, declaration()).ty).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50 }, declaration())).not.toHaveProperty('ty');
+    });
+
     it('pins the species: a seat cannot field another Pokémon', () => {
         expect(sealCombatSheet(inflated, declaration()).species).toBe('Charizard');
         // A sheet that names nothing still names the declared species, so a

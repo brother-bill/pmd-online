@@ -1902,9 +1902,10 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Color Change': {
         name: 'Color Change',
         description: 'It has no effect in this game. In the main series it takes on the type of a move that hits it.',
-        // Retyping an entity cannot reach damage here: pmd-damage.ts builds
-        // both sides from the SPECIES name, and type effectiveness is read off
-        // the species' own types, not `stats.types`. A Color Change that
+        // Declined while a retype could not reach damage: pmd-damage.ts builds
+        // both sides from the SPECIES name. Since doc 88 §8 EX-6g it takes a
+        // body's changed type beside it (`EntityStats.typeShift`), so this
+        // one can be built now (doc 88 §11.4). Until then: a Color Change that
         // flipped `stats.types` would change the AI's move scoring and the
         // weather chip immunity while every damage roll carried on as before —
         // an ability that half-works reads as a bug, so it does not fire.
@@ -1987,8 +1988,8 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Forecast: {
         name: 'Forecast',
         description: 'It has no effect in this game. In the main series it changes type with the weather.',
-        // Same wall as Color Change: the damage path types both sides from
-        // the species. Castform's three forms are also separate species rows,
+        // The same wall as Color Change's, which EX-6g moved for one changed
+        // type (doc 88 §8). Castform's three forms are also separate species rows,
         // and swapping an entity's species mid-floor is a sprite/atlas change,
         // not a stat one.
         mechanic: {
