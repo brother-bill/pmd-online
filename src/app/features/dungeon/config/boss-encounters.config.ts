@@ -172,7 +172,7 @@ import {
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../story/config/story-runs.config';
 import { MEWTWO_PAYOFF_BEAT } from '../../story/lib/campaigns/act2-epilogue.campaign';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { BIDOOF_GUARDIAN_VOICE, GUARDIAN_VOICES } from './guardian-voices.config';
+import { GUARDIAN_VOICES } from './guardian-voices.config';
 import type { GuardianVoiceId } from './guardian-voices.config';
 
 /**
@@ -377,15 +377,12 @@ export function isGuardianTemplate(script: BossEncounterScript): boolean {
 
 /**
  * Bidoof's first battle IS the template — the joke is that the first
- * guardian of the game plays it straight (owner, 2026-10-13). Two things
- * differ: three of the intro's boss lines are Bidoof's own, handing the hero
- * a business title (`BIDOOF_GUARDIAN_VOICE`, doc 60 §7 R4), and the life
- * savings carry the act's first ripple choice (doc 13 §8 `bidoof-savings`),
- * asked once, on the battle that writes it. The outro is passed no voice, so
- * it keeps the template's lines and its heartwarming track.
+ * guardian of the game plays it straight (owner, 2026-10-13). Only the outro
+ * differs: the life savings carry the act's first ripple choice
+ * (doc 13 §8 `bidoof-savings`), asked once, on the battle that writes it.
  */
 const BIDOOF_FIRST: BossEncounterScript = {
-    intro: ctx => playBossIntro(ctx, { voice: BIDOOF_GUARDIAN_VOICE }),
+    intro: playBossIntro,
     outro: ctx => playBossOutro(ctx, { savingsChoice: BIDOOF_SAVINGS_CHOICE_ID }),
 };
 

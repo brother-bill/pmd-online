@@ -114,20 +114,11 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         expect(log.slice(-4)).toEqual(['destroyAll', 'say', 'lightStairs', 'restoreCamera']);
     });
 
-    it('still names the team when the register has moved districts, in the witness\'s own voice (doc 60 §7 R8)', async () => {
+    it('still names the team when the register has moved districts', async () => {
         const { ctx, said } = context({ npcs: ['storage'] });
         await playTeamAlakazamIntro(ctx);
-        expect(said[0]).toBe('story.act1.alakazam.react.storage');
+        expect(said[0]).toBe('story.act1.alakazam.react.1');
         expect(ctx.director.emote).toHaveBeenCalledTimes(2); // one '!' and the player's '?' (no guild desk here)
-
-        const bank = context({ npcs: ['bank'] });
-        await playTeamAlakazamIntro(bank.ctx);
-        expect(bank.said[0]).toBe('story.act1.alakazam.react.bank');
-
-        // Nobody standing: Chansey's line, as before.
-        const nobody = context({ npcs: [] });
-        await playTeamAlakazamIntro(nobody.ctx);
-        expect(nobody.said[0]).toBe('story.act1.alakazam.react.1');
     });
 
     it("ends on the guild desk: the camera on Ampharos, a '!' over him, and the way in words (owner 2026-11-22)", async () => {

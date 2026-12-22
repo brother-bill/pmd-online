@@ -1,4 +1,4 @@
-import { partnerVariantKeys, speciesVariantKey, StoryScript } from './story-script';
+import { StoryScript } from './story-script';
 import type { StoryScriptCast, StoryTranslator } from './story-script';
 
 /** ngx-translate semantics: missing keys resolve to the key itself. */
@@ -50,7 +50,7 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
         const script = new StoryScript(
             translator({
                 'story.x.1': 'base line',
-                'story.x.1_species_pikachu': 'pika-specific line',
+                'story.x.1.species_pikachu': 'pika-specific line',
             }),
             cast,
         );
@@ -61,25 +61,6 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
             cast,
         );
         expect(other.partner('story.x.1').text).toBe('base line');
-    });
-
-    it('keys a variant as the line\'s sibling, never its child (a pack key cannot be a string and a node)', () => {
-        expect(speciesVariantKey('story.x.1', 'Mr. Mime')).toBe('story.x.1_species_mr-mime');
-        expect(partnerVariantKeys('story.x.1', 'Pikachu')).toEqual(['story.x.1_species_pikachu']);
-    });
-
-    it('an evolved partner falls back to the starter its line is named for, then the plain line (doc 60 §2.1)', () => {
-        expect(partnerVariantKeys('story.x.1', 'Charizard')).toEqual(['story.x.1_species_charizard', 'story.x.1_species_charmander']);
-        expect(partnerVariantKeys('story.x.1', 'Raichu')).toEqual(['story.x.1_species_raichu', 'story.x.1_species_pikachu']);
-        expect(partnerVariantKeys('story.x.1', 'Pichu')).toEqual(['story.x.1_species_pichu', 'story.x.1_species_pikachu']);
-        const charizard: StoryScriptCast = { ...cast, partner: { rosterId: 'p1', species: 'Charizard', dexNo: 6, name: 'Charizard' } };
-        const table = { 'story.x.1': 'base line', 'story.x.1_species_charmander': 'my tail says yes' };
-        expect(new StoryScript(translator(table), charizard).partner('story.x.1').text).toBe('my tail says yes');
-        const own = { ...table, 'story.x.1_species_charizard': 'big tail' };
-        expect(new StoryScript(translator(own), charizard).partner('story.x.1').text).toBe('big tail');
-        // A partner outside the starter lines (Eevee) has no line to fall back on.
-        const eevee: StoryScriptCast = { ...cast, partner: { rosterId: 'p1', species: 'Eevee', dexNo: 133, name: 'Eevee' } };
-        expect(new StoryScript(translator(table), eevee).partner('story.x.1').text).toBe('base line');
     });
 
     it('speakers carry portrait dexNo, name, and emotion (direction stays in code)', () => {
