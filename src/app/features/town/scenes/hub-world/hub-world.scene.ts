@@ -3646,6 +3646,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             if (!alive()) return;
             const received = await this.rescueThanks.receivePending();
             if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
+            if (alive()) await this.rescueThanks.announceHeld();
         } catch (error) {
             this.crashReports.reportRejection('hub/rescue-thanks-delivery')(error);
         }
@@ -5343,9 +5344,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * to tell the player (nothing when the run carried nothing).
      */
     private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
-        const { items, money } = await returnParkedGoods(state, reason, {
-            returnLootToBag: (rows, runKey) => this.save.returnLootToBag(rows, runKey),
-            earnMoney: amount => this.save.earnMoney(amount),
+        const { items, money } = await returnParkedGoods(state, {
+            returnParkedItems: parked => this.save.returnParkedItems(parked, 'bag'),
+            creditParkedRunMoney: parked => this.save.creditParkedRunMoney(parked),
             clearRunState: id => this.db.clearRunState(id),
         });
         if (items === 0 && money === 0) return [];
@@ -5401,12 +5402,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited, THEN the park is cleared. The park holds the
-     * run's whole bag, so a clear without this loses every item in it.
+     * locked money is credited (each once per park, `returnParkedItems` and
+     * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
+     * without this loses every item in it.
      */
     private async retireParkedRun(state: PmdRunState): Promise<void> {
-        await this.bankLootToStorage(state.inventory);
-        if (state.money) await this.save.earnMoney(state.money);
+        await this.bankLootToStorage(state);
+        await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
     }
 
@@ -5450,18 +5452,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * A run's locked items coming home go STRAIGHT to storage (2026-07-15):
      * the rank-capped bag can't absorb a whole expedition's haul, and run
-     * items never had home-bag copies to merge with.
+     * items never had home-bag copies to merge with. Once per park, so
+     * ending the run again after its row's delete failed banks nothing twice.
      */
-    private async bankLootToStorage(
-        inventory: { itemKey: string; count: number }[],
-        keepFraction = 1,
-    ): Promise<void> {
-        for (const item of inventory) {
-            const qty = Math.floor(item.count * keepFraction);
-            if (qty > 0) {
-                await this.save.bankToStorage(item.itemKey, qty);
-            }
-        }
+    private async bankLootToStorage(state: PmdRunState): Promise<void> {
+        await this.save.returnParkedItems(state, 'storage');
     }
 
     /**
@@ -5988,7 +5983,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 cancelLabel: this.storyText('story.hub.party.parked.cancel'),
             });
             if (!follow) return 'stayed';
-            await this.bankLootToStorage(parked.inventory);
+            await this.bankLootToStorage(parked);
             await this.db.clearRunState(parked.dungeonId);
         }
 

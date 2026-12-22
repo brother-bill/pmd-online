@@ -10,6 +10,7 @@ import { rescueCodeMissionId, rescueJobToMission } from '../../../dungeon/servic
 import type { RescueCompletionResult, RescueJob } from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { esInstant } from '../../../../../testing/es-pack';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 import { RescueTurnInService, isCompletedRescue } from './rescue-turn-in.service';
 
@@ -32,6 +33,7 @@ const codeMission = (): Mission => ({
 describe('RescueTurnInService', () => {
     let missions: PmdMissionDoc[];
     let order: string[];
+    let goods: FakePartyGoods;
     const confirm = vi.fn<RescueConfirmService['confirm']>();
     const pay = vi.fn<MissionPayoutService['pay']>();
     const showRankUps = vi.fn<MissionPayoutService['showRankUps']>();
@@ -40,6 +42,7 @@ describe('RescueTurnInService', () => {
 
     function setup(): RescueTurnInService {
         order = [];
+        goods = new FakePartyGoods();
         confirm.mockReset();
         pay.mockReset().mockImplementation(async (d, _m, extras) => {
             order.push(`pay ${d.id} ${extras.bonusItem ?? '-'}`);
@@ -57,6 +60,7 @@ describe('RescueTurnInService', () => {
                 { provide: RescueConfirmService, useValue: { confirm } },
                 { provide: MissionPayoutService, useValue: { pay, showRankUps } },
                 { provide: ItemGrantService, useValue: { drain } },
+                goods.provider(),
                 { provide: RewardSceneService, useValue: { play } },
                 { provide: TranslationService, useValue: { instant: esInstant } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
@@ -98,6 +102,23 @@ describe('RescueTurnInService', () => {
             { missionId: board.id, byCode: false },
             { missionId: code.id, byCode: true },
         ]);
+    });
+
+    it('leaves a rescue whose offered item is past the day’s limit finished, for a later day', async () => {
+        const turnIn = setup();
+        goods.left = 0;
+        const offered = rescueJobToMission(job(1));
+        const plain = rescueJobToMission(job(2));
+        missions = [doc(offered), doc(plain)];
+        confirm.mockImplementation(async id =>
+            ({ kind: 'success', job: job(id, { status: 'rescued', rewardItemId: id === 1 ? 'oran_berry' : null }), reward: 'full' }));
+
+        expect((await turnIn.turnInCompleted(() => true)).map(done => done.missionId)).toEqual([plain.id]);
+
+        goods.left = 1;
+        missions = [doc(offered)];
+        expect((await turnIn.turnInCompleted(() => true)).map(done => done.missionId)).toEqual([offered.id]);
+        expect(order).toContain(`pay ${offered.id} oran_berry`);
     });
 
     it("names the offered item in the player's language in the thank-you", async () => {

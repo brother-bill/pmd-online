@@ -62,6 +62,7 @@ import type {
 } from './floor-state';
 import { tileKey } from './floor-state';
 import { parseBoxFoe } from './floor-item-wire';
+import { floorMakes } from './party-goods';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
@@ -896,6 +897,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 count: count ?? undefined,
                 catcher: catcher ?? undefined,
                 ...parseBoxFoe(raw['boxFoe']),
+                ...(raw['spawned'] === true ? { spawned: true as const } : {}),
             };
         }
         case 'throwItem': {
@@ -1423,6 +1425,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 instanceId,
                 catcherPeerId: catcherPeerId ?? undefined,
                 ...parseBoxFoe(raw['boxFoe']),
+                ...(raw['spawned'] === true ? { spawned: true as const } : {}),
             };
         }
         case 'peerThrew': {
@@ -2007,7 +2010,9 @@ function floorItem(value: unknown): FloorItemInstance | null {
         return null;
     }
     const shopPrice = optional(value['shopPrice'], amount);
-    if (bad(shopPrice)) return null;
+    const from = optional(value['from'], v => id(v));
+    const caughtBy = optional(value['caughtBy'], v => id(v));
+    if (bad(shopPrice) || bad(from) || bad(caughtBy)) return null;
     return {
         id: instanceId,
         itemKey: key,
@@ -2018,6 +2023,11 @@ function floorItem(value: unknown): FloorItemInstance | null {
         recipientPeerId: recipientPeerId ?? undefined,
         shopPrice: shopPrice ?? undefined,
         ...parseBoxFoe(value['boxFoe']),
+        ...(from ? { from } : {}),
+        ...(caughtBy ? { caughtBy } : {}),
+        // Believed only of an item a floor makes; anything else marked so
+        // reads as a player's goods, which the trade table then judges.
+        ...(value['spawned'] === true && floorMakes(key) ? { spawned: true as const } : {}),
     };
 }
 
@@ -2261,7 +2271,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
     if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene) || bad(brokenWalls)) return null;
-    if (bad(weather)) return null;
+    const spawnedDrops = optional(raw['spawnedDrops'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
+    if (bad(weather) || bad(spawnedDrops)) return null;
     if (
         bad(enemyParticipants) ||
         bad(enemyRegularOnly) ||
@@ -2314,6 +2325,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (scene !== undefined) state.scene = scene;
     if (brokenWalls !== undefined) state.brokenWalls = brokenWalls;
     if (weather !== undefined) state.weather = weather;
+    if (spawnedDrops !== undefined) state.spawnedDrops = spawnedDrops;
     return state;
 }
 
@@ -3243,6 +3255,12 @@ function tradeRows(value: unknown): TradeRow[] | null {
     return new Set(rows.map(([itemId]) => itemId)).size === rows.length ? rows : null;
 }
 
+/** The sender's own room for goods today: for showing only, so a bad one is left out, never a refusal. */
+function tradeRoom(raw: Record<string, unknown>): { room?: number } {
+    const room = int(raw['room'], 0, BALANCE.partyGoods.itemsPerDay);
+    return room === null ? {} : { room };
+}
+
 /**
  * Total wire gate for the `trade` action. Rebuilds the message from known
  * fields only. Who sent it, and whether a `take`/`void` key matches, are the
@@ -3255,15 +3273,15 @@ export function parseTradeMessage(raw: unknown): TradeMessage | null {
     const k = raw['k'];
     switch (k) {
         case 'ask':
-            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION } : null;
+            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION, ...tradeRoom(raw) } : null;
         case 'ans': {
             const r = oneOf(raw['r'], TRADE_ANSWERS);
-            return r === null ? null : { k, id, r };
+            return r === null ? null : { k, id, r, ...tradeRoom(raw) };
         }
         case 'offer': {
             const rev = int(raw['rev'], 0, TRADE_LIMITS.rev);
             const rows = tradeRows(raw['rows']);
-            return rev === null || rows === null ? null : { k, id, rev, rows };
+            return rev === null || rows === null ? null : { k, id, rev, rows, ...tradeRoom(raw) };
         }
         case 'ready':
         case 'take': {
