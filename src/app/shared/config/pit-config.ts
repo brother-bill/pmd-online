@@ -1,4 +1,5 @@
-import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
+import { PIT_BOSS_INTERVAL, mulberry32 } from '@singularity/pmd-contracts';
+import { mixSeed } from '../lib/util/rng';
 import { MAX_LEVEL } from '../types/pokemon';
 import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY, dungeonName, rescaleFloorBand } from './dungeon-registry';
@@ -67,16 +68,21 @@ export function pitSegmentFloor(floor: number): number {
  * the deep one. Every band lands on at least one segment floor, so a
  * segment reaches its dungeon's whole table. Read against the Pit's own
  * floor number (246 and up), the bands matched only the floorless entries.
+ *
+ * `slot` is where the floor stands among the floors the bands are laid onto:
+ * the whole segment by default (a seeded run's reading, always), or a Pit
+ * segment's fighting floors when one of its floors is a rest floor
+ * (`pitSegmentSlot`).
  */
 export function pitFloorInBand(
     floor: number,
     band: readonly [number, number] | undefined,
     dungeonFloors: number,
+    slot: PitSegmentSlot = { at: pitSegmentFloor(floor), of: PIT_SEGMENT_FLOORS },
 ): boolean {
     if (!band) return true;
-    const [from, to] = rescaleFloorBand(band, dungeonFloors, PIT_SEGMENT_FLOORS);
-    const at = pitSegmentFloor(floor);
-    return at >= from && at <= to;
+    const [from, to] = rescaleFloorBand(band, dungeonFloors, slot.of);
+    return slot.at >= from && slot.at <= to;
 }
 
 /**
@@ -106,4 +112,94 @@ export function pitDungeonLevel(floor: number): number {
 /** Boss arenas land exactly on interval multiples (50, 100, …). */
 export function isPitBossFloor(floor: number): boolean {
     return floor > 0 && floor % PIT_BOSS_INTERVAL === 0;
+}
+
+/** Where the Pit's rest floors are and whether there are any (`BALANCE.pitRest`). */
+export interface PitRestRule {
+    enabled: boolean;
+    minGapFloors: number;
+    maxGapFloors: number;
+    /** How many times over the next fighting floor is stocked (`pitFoeScale`). */
+    foesAfterRest: number;
+}
+
+/** The rest floors' own stream off the run seed, so no other roll of the run moves. */
+const REST_FLOOR_SALT = 0x4e57f1;
+
+/**
+ * Whether Pit floor `floor` is a rest floor (doc 97 §1): a real, numbered
+ * floor with one safe room. The first is `minGapFloors` to `maxGapFloors`
+ * down and each later one that far below the one before it, every floor of
+ * the range as likely as the others. A trial floor (`isPitBossFloor`) is
+ * never one of the choices; a range that holds nothing else (a fixed interval
+ * landing on 50) is skipped, and the next gap counts from that trial.
+ *
+ * Pure in the run's seed and the floor number. Both are in the quicksave and
+ * in what a teammate is sent to follow or rejoin, so every client, reload and
+ * late joiner agrees with nothing sent for it.
+ */
+export function isPitRestFloor(runSeed: number, floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
+    return pitRestFloorsTo(runSeed, floor, rule).at(-1) === floor;
+}
+
+/** Every rest floor of a run from the top down to `floor`, `floor` included. */
+function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule): number[] {
+    const rests: number[] = [];
+    if (!rule.enabled) return rests;
+    const minGap = Math.max(1, Math.floor(rule.minGapFloors));
+    const maxGap = Math.max(minGap, Math.floor(rule.maxGapFloors));
+    const draw = mulberry32(mixSeed(runSeed, REST_FLOOR_SALT));
+    let last = 0;
+    while (last + minGap <= floor) {
+        const choices: number[] = [];
+        for (let at = last + minGap; at <= last + maxGap; at++) {
+            if (!isPitBossFloor(at)) choices.push(at);
+        }
+        if (choices.length === 0) {
+            last += maxGap;
+            continue;
+        }
+        last = choices[Math.floor(draw() * choices.length)];
+        if (last <= floor) rests.push(last);
+    }
+    return rests;
+}
+
+/**
+ * How many times over a Pit floor is stocked with wild Pokémon:
+ * `foesAfterRest` on the first fighting floor below a rest floor, 1 on every
+ * other. A rest floor is a floor of depth with no fight on it, so its foes
+ * wait on the next one; without them the same teams got 3 to 5 floors deeper
+ * (`pnpm sim:pit`, 2026-12-22), and the owner's rule is that rest floors must
+ * not make the Pit easier. A trial between the two has only its boss, so the
+ * floor below it takes them.
+ */
+export function pitFoeScale(runSeed: number, floor: number, rule: PitRestRule = BALANCE.pitRest): number {
+    if (isPitBossFloor(floor) || isPitRestFloor(runSeed, floor, rule)) return 1;
+    const above = isPitBossFloor(floor - 1) ? floor - 2 : floor - 1;
+    return isPitRestFloor(runSeed, above, rule) ? Math.max(1, rule.foesAfterRest) : 1;
+}
+
+/** A floor's place (1-based) among the floors its segment's spawn bands are laid onto. */
+export interface PitSegmentSlot {
+    at: number;
+    of: number;
+}
+
+/**
+ * The slot `pitFloorInBand` reads a Pit floor's spawn bands at. A segment with
+ * no rest floor is its PIT_SEGMENT_FLOORS floors, as ever. One with a rest
+ * floor lays its bands onto the floors that have wild Pokémon on them, so
+ * every band still lands on one; a trial or rest floor itself reads the
+ * nearest fighting floor above it.
+ */
+export function pitSegmentSlot(runSeed: number, floor: number, rule: PitRestRule = BALANCE.pitRest): PitSegmentSlot {
+    const at = pitSegmentFloor(floor);
+    const start = Math.max(1, Math.floor(floor)) - at + 1;
+    const floors = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i);
+    const resting = floors.filter(f => isPitRestFloor(runSeed, f, rule));
+    if (resting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
+    const fighting = floors.filter(f => !resting.includes(f) && !isPitBossFloor(f));
+    if (fighting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
+    return { at: Math.max(1, fighting.filter(f => f <= floor).length), of: fighting.length };
 }

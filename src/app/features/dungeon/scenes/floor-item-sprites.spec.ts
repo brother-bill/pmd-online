@@ -231,8 +231,7 @@ describe('floor item sprites follow the floor state', () => {
         );
         // The build draws the room's tiles into the scene it runs on.
         const tileScene = fakeTileScene('atlas', dtefAtlasFrames()).scene as unknown as object;
-        const stand = {
-            ...tileScene,
+        const stand = Object.assign(Object.create(DungeonScene.prototype) as object, tileScene, {
             dojoArena: undefined,
             bazaarStalls: [],
             clearBazaarStalls: () => undefined,
@@ -251,7 +250,7 @@ describe('floor item sprites follow the floor state', () => {
             dungeonLoader: { atlasKey: () => 'atlas', unloadAllExcept: vi.fn() },
             itemManager,
             placeStairSprites: vi.fn(),
-        };
+        });
         const build = (DungeonScene.prototype as unknown as {
             buildDetourFloor(this: unknown, map: string, floor: number, detour: string): Promise<void>;
         }).buildDetourFloor.call(stand, 'tiny_woods', 4, 'room');

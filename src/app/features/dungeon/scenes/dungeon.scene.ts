@@ -406,6 +406,7 @@ import { buildDojoArena } from '../lib/dojo/dojo-arena-builder';
 import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
+import { buildRestFloor } from '../lib/secret-room/rest-floor-builder';
 import { exclusiveChamberItems, exclusiveChamberTiles } from '../lib/secret-room/exclusive-chamber';
 import { buildSecretBazaar } from '../lib/secret-room/secret-bazaar-builder';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
@@ -472,7 +473,7 @@ import {
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
 import { NO_FLOOR_BOOSTS } from '../../../shared/lib/items/exclusive-floor-boosts';
-import { isDoughSeed, layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { extraFoeSites, isDoughSeed, layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
 import { LOOKALIKE_LOG } from '../../../shared/config/lookalike-log.config';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
@@ -1200,7 +1201,8 @@ export class DungeonScene extends BaseScene {
      * treasure room, the Secret Bazaar or a sealed chamber; all three are
      * one rectangular room with an exit staircase, so all three are a
      * `SecretRoom`. Set on the build, cleared when its exit staircase
-     * advances the run.
+     * advances the run. A Pit rest floor (doc 97 §2) is one too, on a floor
+     * number of its own (`onRestFloor`).
      */
     private secretRoom?: SecretRoom;
     /** The camera bounds `frameBoundedRoom` last set; absent while unbounded. */
@@ -1298,7 +1300,8 @@ export class DungeonScene extends BaseScene {
     private static floorWeatherHost(scene: DungeonScene): FloorWeatherHost {
         return {
             store: scene.dungeonTurnStore,
-            party: () => (scene.session.isActive() ? scene.floorSync : null),
+            // A rest floor has no weather, so no teammate's ability brings any
+            party: () => (scene.session.isActive() && !scene.onRestFloor() ? scene.floorSync : null),
             boardVerdicts: () => scene.floorWeatherBoardVerdicts(),
         };
     }
@@ -1993,13 +1996,7 @@ export class DungeonScene extends BaseScene {
         // and the opponents the east ones.
         const seededSpawn = this.dojoArena
             ? { ...this.dojoArena.westSpawns[0] }
-            : (() => {
-                  const lastStep = this.last(this.dungeonGenerationResult.generationSteps)!;
-                  return {
-                      x: lastStep.dungeon_generation_info.player_spawn_x,
-                      y: lastStep.dungeon_generation_info.player_spawn_y,
-                  };
-              })();
+            : this.builtFloorSpawn();
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
@@ -4066,6 +4063,8 @@ export class DungeonScene extends BaseScene {
             ? {
                   levelMin: floorLevel,
                   levelMax: floorLevel,
+                  // The floor below a Pit rest floor holds that floor's foes too
+                  extraTiles: this.restFloorFoeTiles(tiles),
                   // Lets the spawner fit an EoS table's absolute level to THIS
                   // dungeon's curve instead of spawning it verbatim
                   dungeonLevel: this.run.dl(),
@@ -4288,9 +4287,11 @@ export class DungeonScene extends BaseScene {
             this.enemies = [];
             this.enemyCarry = null;
             if (!this.run.isTutorial?.() && !continuesFloor) this.dungeonTurnStore.addMessage(
-                this.bazaarStalls.length > 0
-                    ? 'dungeon.log.floor.bazaar-lede'
-                    : 'dungeon.log.floor.quiet-room',
+                this.onRestFloor()
+                    ? 'dungeon.log.floor.rest-floor'
+                    : this.bazaarStalls.length > 0
+                      ? 'dungeon.log.floor.bazaar-lede'
+                      : 'dungeon.log.floor.quiet-room',
             );
         } else if (this.run.isTutorial?.()) {
             const tutorialEnemies = keepSpawns(await this.spawnTutorialEnemies(tiles));
@@ -4356,13 +4357,14 @@ export class DungeonScene extends BaseScene {
         // get no clock at all: the arena ends by annihilation and has no
         // stairs to run for, and a bout is already bounded by its ruleset's
         // turnLimit — the wind on top of that would be a second way to lose
-        // a fight that already has one. Everywhere else it is EoS's 1000,
+        // a fight that already has one. Nor a rest floor (doc 97 §2.1): the
+        // belly is what ends a stay there. Everywhere else it is EoS's 1000,
         // and the Pit's shorter sprint.
         //
         // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
         // the clock, so a carried count has to land on the far side of it.
         this.turnEngine.setFloorTurnLimit(
-            bossFloor || this.dojoArena || this.run.isTutorial?.()
+            bossFloor || this.dojoArena || this.run.isTutorial?.() || this.onRestFloor()
                 ? 0
                 : this.run.isPit() || this.run.isSeeded?.()
                   ? BALANCE.pitFloorTurnLimit
@@ -4554,8 +4556,9 @@ export class DungeonScene extends BaseScene {
             // (doc 30 §1.3.2). Both are idempotent.
             await this.spawnBazaarKeepers();
             // The sky is the floor's, rolled once on arrival: a switch rolled
-            // it again (a fresh storm, or a new one over the old).
-            if (!continuesFloor) this.rollFloorWeather();
+            // it again (a fresh storm, or a new one over the old). A rest
+            // floor has none, a weather ability's included.
+            if (!continuesFloor && !this.onRestFloor()) this.rollFloorWeather();
         }
         // The profile, the guest, the missions and the keepers are loads
         if (superseded()) return;
@@ -8628,6 +8631,26 @@ export class DungeonScene extends BaseScene {
         return new TutorialTipStaging(stage, () => (tile ? spotBody(tile) : stage.hero()));
     }
 
+    /**
+     * The entry tile of the floor just built: the hand-built room's own, or
+     * the generator's. A rest floor can be the first floor of a visit (a
+     * reload on it), where the generator has laid nothing at all.
+     */
+    private builtFloorSpawn(): GridPosition {
+        if (this.secretRoom) return { ...this.secretRoom.spawn };
+        const info = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_generation_info;
+        return { x: info.player_spawn_x, y: info.player_spawn_y };
+    }
+
+    /**
+     * Standing on a Pit rest floor (doc 97 §2). The room as well as the
+     * number: a rest floor's number is never a detour's, but the store still
+     * names the floor being left while the next one is built.
+     */
+    private onRestFloor(): boolean {
+        return !!this.secretRoom && this.run.isRestFloor?.(this.dungeonTurnStore.floorNumber()) === true;
+    }
+
     /** Build or rebuild a dungeon using a given tileset. */
     private async buildDungeon(mapName: string, floorNumber = 1) {
         // What the floor card announces — the store is still on the PREVIOUS
@@ -8676,6 +8699,12 @@ export class DungeonScene extends BaseScene {
             const detour = this.detourPending;
             this.detourPending = undefined;
             await this.buildDetourFloor(mapName, floorNumber, detour);
+            return;
+        }
+
+        // A Pit rest floor (doc 97 §2): the floor itself is the room.
+        if (this.run.isRestFloor?.(floorNumber)) {
+            await this.buildRestFloor(mapName, floorNumber);
             return;
         }
 
@@ -9037,31 +9066,8 @@ export class DungeonScene extends BaseScene {
             this.bazaarStalls = [];
         }
 
-        const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
-        seedGameplayRng(gameplaySeedForFloor(floorSeed));
-        this.dungeonState.setTrapSalt(floorSeed);
-
-        if (this.dungeonRenderer) this.dungeonRenderer.destroy();
-        this.dungeonRenderer = new SimpleDungeonRenderer(
-            this,
-            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
-            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
-            mapName,
-            this.dungeonLoader.atlasKey(mapName),
-        );
-        this.dungeonRenderer.renderTiles(this.secretRoom.tiles);
-        const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
-        // The chamber lies off the floor whose seal it opened, so its piles
-        // are worth that floor's, and its loot is that floor's pool.
-        this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() || this.run.isSeeded?.() ? 1 : floorNumber);
-        const lootKey = runFloorLootKey(this.run, floorNumber);
-        this.dungeonState.processGenerationResult(this.secretRoom.tiles, lootKey);
+        const dungeonLevel = this.layHandBuiltRoom(mapName, floorNumber, this.secretRoom);
         this.dungeonState.markDetourRoom();
-        // The last floor's item sprites go with its state, before the art wait.
-        this.itemManager?.clear();
-        if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
-            this.dungeonState.rerollFloorItems(contentsSeed, lootKey);
-        }
 
         // The chamber's whole point: one deposit box, always, on the tile
         // the builder set aside for it (doc 30 §1.3.4). Named rather than
@@ -9094,6 +9100,57 @@ export class DungeonScene extends BaseScene {
             });
         }
 
+        await this.dressHandBuiltRoom(mapName);
+    }
+
+    /**
+     * Build a Pit rest floor (doc 97 §2, `rest-floor-builder.ts`): a detour's
+     * room on a floor number of its own, with nothing lying in it. The keeper
+     * is not in it yet, so `BALANCE.pitRest` ships switched off.
+     */
+    private async buildRestFloor(mapName: string, floorNumber: number): Promise<void> {
+        this.secretRoom = buildRestFloor(this.run.floorSeed(floorNumber));
+        this.layHandBuiltRoom(mapName, floorNumber, this.secretRoom);
+        await this.dressHandBuiltRoom(mapName);
+    }
+
+    /**
+     * Lay a hand-built room (a detour's, or a rest floor's) as the floor: the
+     * gameplay stream, the traps' salt, the renderer and the floor's state
+     * with whatever its item tiles roll. Returns the dungeon level it was
+     * laid at. `dressHandBuiltRoom` finishes it, once the caller has put in
+     * what it plants by name.
+     */
+    private layHandBuiltRoom(mapName: string, floorNumber: number, room: SecretRoom): number {
+        const floorSeed = this.run.floorSeed(floorNumber) ^ 0x53c7e7;
+        seedGameplayRng(gameplaySeedForFloor(floorSeed));
+        this.dungeonState.setTrapSalt(floorSeed);
+
+        if (this.dungeonRenderer) this.dungeonRenderer.destroy();
+        this.dungeonRenderer = new SimpleDungeonRenderer(
+            this,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            mapName,
+            this.dungeonLoader.atlasKey(mapName),
+        );
+        this.dungeonRenderer.renderTiles(room.tiles);
+        const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
+        // The chamber lies off the floor whose seal it opened, so its piles
+        // are worth that floor's, and its loot is that floor's pool.
+        this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() || this.run.isSeeded?.() ? 1 : floorNumber);
+        const lootKey = runFloorLootKey(this.run, floorNumber);
+        this.dungeonState.processGenerationResult(room.tiles, lootKey);
+        // The last floor's item sprites go with its state, before the art wait.
+        this.itemManager?.clear();
+        if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
+            this.dungeonState.rerollFloorItems(this.run.floorContentsSeed(floorNumber), lootKey);
+        }
+        return dungeonLevel;
+    }
+
+    /** The hand-built room's items and stairs drawn, and the last tileset let go. */
+    private async dressHandBuiltRoom(mapName: string): Promise<void> {
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded(this.dungeonState.getItemLocations().map(loc => loc.itemKey));
             this.itemManager.clear();
@@ -15068,6 +15125,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Tiles for the foes a Pit rest floor left to this one (`pitFoeScale`,
+     * `extraFoeSites`): none on any other floor. Off the floor seed and the
+     * seeded entrance, so every client of a party stands them on the same.
+     */
+    private restFloorFoeTiles(tiles: Tile[][]): GridPosition[] {
+        const floor = this.dungeonTurnStore.floorNumber();
+        const scale = this.run.foeScaleOn?.(floor) ?? 1;
+        if (scale <= 1 || !this.mpSeededSpawn) return [];
+        return extraFoeSites(tiles, this.run.floorSeed(floor), this.mpSeededSpawn, scale);
+    }
+
+    /**
      * The spawn slots a party floor's opening roster skips — the seeded tile
      * and a full party's ring around it (`reservedSpawnTiles`), the same set
      * on every client whoever has arrived, so every client names and rolls
@@ -15618,14 +15687,7 @@ export class DungeonScene extends BaseScene {
         // New spawn from new generation — refresh the MP ring around THIS
         // floor's seeded tile (stale floor-1 assignments stacked everyone on
         // one tile and same-tile arbitration teleported the loser)
-        const steps = this.dungeonGenerationResult.generationSteps;
-        const lastStep = this.last(steps)!;
-        const seededSpawn = this.secretRoom
-            ? { ...this.secretRoom.spawn }
-            : {
-                  x: lastStep.dungeon_generation_info.player_spawn_x,
-                  y: lastStep.dungeon_generation_info.player_spawn_y,
-              };
+        const seededSpawn = this.builtFloorSpawn();
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 

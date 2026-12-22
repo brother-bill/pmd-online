@@ -20704,7 +20704,8 @@
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
-                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!",
+                "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
