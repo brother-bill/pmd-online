@@ -22944,7 +22944,8 @@
             "steelixite": "Steelixite",
             "swampertite": "Swampertite",
             "tyranitarite": "Tyranitarite",
-            "venusaurite": "Venusaurite"
+            "venusaurite": "Venusaurite",
+            "treasure_box": "Treasure Box"
         },
         "tm": "TM {{move}}",
         "wallpaper": "{{theme}} Wallpaper",

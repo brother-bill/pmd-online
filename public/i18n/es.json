@@ -22850,7 +22850,8 @@
             "steelixite": "Steelixita",
             "swampertite": "Swampertita",
             "tyranitarite": "Tyranitarita",
-            "venusaurite": "Venusaurita"
+            "venusaurite": "Venusaurita",
+            "treasure_box": "Cofre del Tesoro"
         },
         "tm": "MT {{move}}",
         "wallpaper": "Papel pintado: {{theme}}",
