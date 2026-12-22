@@ -2865,8 +2865,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120.
    *Designed 2026-12-22, not built* (§15).
-5. Renown (v1 §1.5: cosmetics only, never power). *Designed 2026-12-22, not
-   built* (§17).
+5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
+   so until the owner answers §17.2. *Designed 2026-12-22* (§17).
 
 ## §15 Your own Pokémon in the draft (roster mode)
 
@@ -3012,6 +3012,33 @@ fine (your 2026-10-27 brief). If the farm check misses, the size limits
 | 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
 
 Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+---
+
+## Open items
+
+Checked against the code on 2026-12-12. The #3120 children are built
+(§10); this is what the design still leaves undone.
+
+- #6467 done **Giant's Belt does nothing in the army run** (§9.4): bouts are
+  N v N, so no side is ever outnumbered two to one. Dropped from the army's
+  offers on 2026-12-14.
+- #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
+  the manual's as-built note): built on the run's start step, 2026-12-14.
+- #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
+  v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
+  steps, #6470 to #6473.
+- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+  designed 2026-12-22; its tickets wait on the owner's answers (§15.2).
+- #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
+  §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); its tickets
+  wait on the owner's answers (§17.2).
+- #6472 frozen **Watching a party member's run** (§8 M2), the first
+  multiplayer step: one party action, `colRun`, with its `parse*`
+  validator. Nothing of it is in the code.
+- #6473 frozen **A co-op army** (§8 M3), after spectating.
+- none (noted, not planned, §8 M4) Versus: army against army, or an async
+  ghost army that would need an api-time endpoint.
 
 ---
 
@@ -3177,32 +3204,6 @@ Not shared: ticket 4's wardrobe files, the crowd plan, and the new files.
 This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
 the army picker, the presenter or the harness, where most of §15 and §16 is
 built.
-
----
-
-## Open items
-
-Checked against the code on 2026-12-12. The #3120 children are built
-(§10); this is what the design still leaves undone.
-
-- #6467 done **Giant's Belt does nothing in the army run** (§9.4): bouts are
-  N v N, so no side is ever outnumbered two to one. Dropped from the army's
-  offers on 2026-12-14.
-- #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
-  the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
-  v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
-  steps, #6470 to #6473.
-- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
-  designed 2026-12-22; its tickets wait on the owner's answers (§15.2).
-- #6471 **Renown**, cosmetics only, never power (§17). Unfrozen and designed
-  2026-12-22; its tickets wait on the owner's answers (§17.2).
-- #6472 frozen **Watching a party member's run** (§8 M2), the first
-  multiplayer step: one party action, `colRun`, with its `parse*`
-  validator. Nothing of it is in the code.
-- #6473 frozen **A co-op army** (§8 M3), after spectating.
-- none (noted, not planned, §8 M4) Versus: army against army, or an async
-  ghost army that would need an api-time endpoint.
 
 ---
 
