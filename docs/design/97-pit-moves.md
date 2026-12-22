@@ -1,45 +1,69 @@
 # 97. Pit moves: rest floors with a relearner, and a move picker at the gate
 
-_Provenance: **a proposal waiting for the owner's approval; nothing built**
-(fleet job 11047, 2026-12-21, parent #7238). The owner wrote on 2026-12-19
-(decision page, on #7060): "a re-learner on a rest floor sounds like an
-interesting idea. maybe it costs some poke. a move picker at the gate too
-would be interesting. would have to watch out for coop". Each question in §7
-carries one recommendation, and nothing is built before the owner answers.
-The code was read at pmd-online `e491c950f` on 2026-12-21, and the counts and
-levels in §4 and §6 were measured on it that day._
+_Provenance: **a design approved by the owner on 2026-12-22 with two changes,
+both written in below; nothing built** (fleet job 11047, 2026-12-21, revised
+2026-12-22, parent #7238). The owner wrote on 2026-12-19 (decision page, on
+#7060): "a re-learner on a rest floor sounds like an interesting idea. maybe
+it costs some poke. a move picker at the gate too would be interesting. would
+have to watch out for coop". The answer on 2026-12-22: "Approve with changes:
+rest floors every 20 to 25 floors, a little unpredictable; in co-op the party
+cannot advance while a player has an open move decision, with a chat message
+naming who is being waited on. Revise the doc first." The first draft had a
+rest floor every 10 floors and nobody waiting in co-op. The code was read at
+pmd-online `e491c950f`, and the counts and levels in §4 and §6 were measured
+on it._
 
 ## §0 In one screen
 
 - **The problem:** everyone enters the Pit of 104 Trials as a level-5 copy.
   A copy that levels past a move, or turns one down, has no way back to it
   for the rest of the run.
-- **Rest floors:** floors 10, 20, 30, 40, 60, 70 and so on: every 10th floor
-  except the trial floors (50, 100, ...). A rest floor is a real, numbered
-  floor with one small safe room: no enemies, items, traps, weather or wind.
+- **Rest floors:** one every 20 to 25 floors, at a depth the run's seed
+  picks, so a player knows roughly when the next one comes but not exactly.
+  Never a trial floor (50, 100, ...). A rest floor is a real, numbered floor
+  with one small safe room: no enemies, items, traps, weather or wind.
 - **The keeper:** Electivire stands in it and teaches the run's copy a
   level-up move it could already know, for **500 Poké a move**, the town's
   price. The roster's own moves never change.
 - **The gate picker:** before the Pit, choose up to four moves for each team
   member from what its species can know by level 5. It is **free**.
-- **Co-op:** no new message, and nobody waits. A purchase is the buyer's
-  own. Gate picks are remembered on each device and also apply when
-  following a teammate in.
-- **The cost:** four floors in every 50 stop being fights, so EXP falls a
-  little behind and is re-measured in the build (§6).
-- **Unchanged:** the trials every 50 floors, pmd-contracts, the save schema,
-  the party's messages and the seeded runs (doc 87).
+- **Co-op:** the party cannot leave a floor while one of its players has a
+  move decision open. A line in the chat names who is being waited on.
+- **The cost:** two floors in every 50 or so stop being fights, so EXP falls
+  a little behind and is re-measured in the build (§6).
+- **Unchanged:** the trials every 50 floors, pmd-contracts, the save schema
+  and the seeded runs (doc 87).
 
 ## §1 Where rest floors are
 
-- **The rule:** a Pit floor is a rest floor when it is a multiple of 10 and
-  not a multiple of 50. It is one pure function beside `isPitBossFloor` in
-  `pit-config.ts` (`isPitRestFloor`), with its interval there as
-  `PIT_REST_INTERVAL`.
-- **It depends on the floor number alone**, never on the seed, the client or
-  the save. Every client, every resume and every late joiner gives the same
-  answer for the same floor.
-- **The trial wins.** Floors 50, 100 and so on stay boss arenas.
+- **The rule:** the first rest floor is 20 to 25 floors down, and each later
+  one is 20 to 25 floors below the one before it. The run's seed picks which,
+  each possible floor as likely as the others.
+- **The trial wins.** A trial floor is never one of the choices, so a pick
+  that could have been floor 50 is one of the other five floors instead. The
+  gap is always 20 to 25.
+- **What that gives:** two rest floors before the first trial and four in
+  the first 100 floors, in every run. Five sample seeds:
+
+| Run | Rest floors down to floor 124 |
+|---|---|
+| 1 | 24, 48, 68, 90, 114 |
+| 2 | 24, 48, 69, 94, 118 |
+| 3 | 22, 43, 67, 88, 108 |
+| 4 | 22, 46, 67, 87, 107 |
+| 5 | 20, 44, 64, 88, 110 |
+
+- **It depends on the run's seed and the floor number alone**, never on the
+  client, the save or the dice the floor rolls. The seed is already in the
+  quicksave and in what a teammate is sent to follow or rejoin, so every
+  client, every resume and every late joiner gives the same answer.
+- **In code:** one pure function beside `isPitBossFloor` in `pit-config.ts`,
+  `isPitRestFloor(runSeed, floor)`, with the 20 and the 25 as constants
+  there. It draws from a stream of its own (`mixSeed`), so no other roll of
+  the run moves.
+- **The player is told the range, never the floor.** The gate and the wiki
+  say "every 20 to 25 floors". Nothing names the next one ahead of time.
+- **The trials stay as they are.** Floors 50, 100 and so on stay boss arenas.
   `PIT_BOSS_INTERVAL` is in pmd-contracts because the server checks trial
   prizes against it, and it does not change. The rest interval is the
   client's alone, because a rest floor gives nothing the server checks.
@@ -47,10 +71,10 @@ levels in §4 and §6 were measured on it that day._
   shape (doc 87 §4.1), but they never ask the Pit's boss rule and will never
   ask this one. Their floors, and the weekly's pinned contents, stay as they
   are.
-- **One side effect:** the Pit wears a new dungeon every 5 floors, so a rest
-  floor is always the last floor of its segment. That segment shows its
-  first four floors of wild Pokémon and not its deepest group. Wild Pokémon
-  cannot be recruited in the Pit, so none is lost to the player.
+- **One side effect:** the Pit wears a new dungeon every 5 floors, so the
+  segment a rest floor lands in has four floors of wild Pokémon, not five,
+  and may miss one group of them. Wild Pokémon cannot be recruited in the
+  Pit, so none is lost to the player.
 
 ## §2 What a rest floor is
 
@@ -70,7 +94,7 @@ levels in §4 and §6 were measured on it that day._
 - Save & leave, the ground menu and the bag work as on any floor. A Dough
   Seed eaten earlier stays armed for the next ordinary floor.
 - The floor banner and one log line say it is a rest floor. The Pit's panel
-  on Set Out names the rule, so a player can plan Poké for it.
+  on Set Out names the range, so a player can plan Poké for it.
 
 ### §2.2 Why it is a floor of its own and not a hidden-stairs room
 
@@ -85,8 +109,8 @@ floor N's number (`advanceFloor`). That is wrong for a rest stop:
   is told the floor number and builds ordinary floor N, while the party
   stands in the room.
 
-A rest floor has its own number, so the number alone is enough to rebuild
-it. The build reuses the detours' parts (the hand-built room, and a keeper
+A rest floor has its own number, so the run's seed and that number are enough
+to rebuild it. The build reuses the detours' parts (the hand-built room, and a keeper
 that is a sprite and a tile, never an entity, so it takes no turn and cannot
 be attacked), but not their latch or their stair-vote code.
 
@@ -152,92 +176,159 @@ be attacked), but not their latch or their stair-vote code.
 
 ## §5 Co-op
 
+### §5.1 The party waits for an open move decision
+
+**The rule (owner, 2026-12-22):** the party cannot advance while a player has
+an open move decision.
+
+- **What counts as open:** Electivire's counter, from opening it to closing
+  it, and the question of which move to forget, on any floor of the Pit. That
+  includes the one a level-up or a TM asks on an ordinary floor.
+- **What it holds:** every way the party leaves a floor together: the stairs,
+  a hidden or sealed staircase, and a pitfall.
+- **How it feels:** someone takes the stairs and the usual 10-second
+  countdown runs. If a decision is still open when it ends, the party stays.
+  The moment the last open decision is answered or closed, the party goes,
+  with no second countdown. If every decision closes before the countdown
+  ends, the stairs work exactly as today.
+- **There is no time limit.** The countdown never overrules an open decision.
+  The wait ends when the player answers, closes the counter, leaves the run
+  or drops out of the party. Anyone who does not want to wait can still leave
+  the run by themselves, as today.
+- **Backing out is always possible:** closing the counter or keeping the old
+  moves is an answer, costs nothing and frees the party.
+
+### §5.2 The chat line
+
+- **When:** as soon as the party is ready to leave and somebody's decision is
+  open, and again if somebody else opens one during the wait. Once per
+  player per wait, never repeated on a timer.
+- **What it says:** the others read "Waiting for {{name}} to choose a move."
+  Two or more are named in one line. The player being waited on reads "Your
+  party is waiting for you to choose a move."
+- **Where:** in the chat panel, as a `dungeon.log.party.*` line, beside the
+  stairs countdown's own lines. Each client writes it in its own language, so
+  nothing is sent as chat text and it shows for a player who has Team Talk
+  off. A screen reader hears it as it hears the panel's other lines.
+
+### §5.3 How the clients agree
+
+- **One new shared flag**, "this player has a move decision open". On a floor
+  it goes through the host, in the floor's shared state, the way the "waiting
+  on the stairs" flag does (`atStairs`). Every client then sees it switch at
+  the same point, and a late joiner gets it with the floor.
+- **The host's order settles a close call.** Today each client ends the
+  countdown by its own clock. A decision opened in its last moment must hold
+  the whole party or nobody, so the party leaves on the host's word when a
+  flag is involved, and a new host takes the flags over with the floor. If
+  the party had already left, the counter closes and nothing is charged.
+- **A player who drops** stops counting as soon as the party counts them
+  gone, so a lost connection cannot hold a floor.
+
+### §5.4 The gate
+
+- **Picks are remembered on each device** and also apply when following a
+  teammate in (§4), so nobody is asked anything at the door.
+- **The same rule holds there.** If a teammate has the move picker open when
+  someone sets out for the Pit, the party waits for them to close it, with
+  the same line in the chat. Here the flag rides the presence the party
+  already sends, because there is no floor yet. The town's chat holds only
+  what players say today, so PM-3 adds the line there.
+
+### §5.5 Case by case
+
 | Situation | What happens |
 |---|---|
-| The party reaches a rest floor | Every client builds the same room from the floor number |
-| Someone joins late or rejoins on a rest floor | They are told the floor number, as today, and build the same room |
-| Someone buys a move | It is resolved on the buyer's client alone: their Poké, their copy. The others can walk, shop or stand at the stairs |
+| The party reaches a rest floor | Every client builds the same room from the run's seed and the floor number |
+| Someone joins late or rejoins on a rest floor | They are sent the seed and the floor number, as today, and build the same room |
+| Someone buys a move | It is resolved on the buyer's client alone: their Poké, their copy |
+| Others while someone shops | They walk about freely: with no enemies there are no rounds to wait for |
 | A teammate learns about the new move | No message is needed. In combat a player's strike already carries its own moves and stats to the host (`CombatSheet`) |
-| Two players at the counter | Electivire has no stock to run out of and no line, so both can shop at once |
-| Someone takes the stairs while another shops | The ordinary stairs vote. If the party leaves with the counter open, the counter closes and nothing is charged |
-| Someone follows a teammate into the Pit | Their own remembered picks apply (§4). Nobody is asked, so nobody waits |
-| Someone follows with no remembered pick | Today's rule applies |
+| Two players at the counter | Electivire has no stock to run out of and no line, so both can shop at once. The party waits for both |
+| Someone takes the stairs while another shops | The party waits, and the chat says for whom (§5.1) |
+| Someone follows a teammate into the Pit | Their own remembered picks apply; with none, today's rule does (§4) |
 
-- **No new message and no protocol change.** Gate picks are not sent to the
-  others.
 - **One short-lived risk:** a player whose tab is still on the build from
-  before this change builds an ordinary floor 10 while the rest of the party
-  stands in the rest room. Reloading fixes it. Any change to how a floor is
-  built has this risk in the hours after a deploy.
+  before this change builds an ordinary floor while the rest of the party
+  stands in the rest room, and does not wait for an open decision. Reloading
+  fixes it. Any change to how a floor is built has this risk in the hours
+  after a deploy.
 
 ## §6 What else moves
 
-- **EXP.** Of every 50 floors, 45 are still fights, where 49 were. A run of
-  `pit-exp.spec.ts`'s own model (four foes defeated a floor) with rest
-  floors skipped gives:
+- **EXP.** Of the first 50 floors, 47 are still fights, where 49 were. A run
+  of `pit-exp.spec.ts`'s own model (four foes defeated a floor) with the rest
+  floors skipped, over 400 seeds, gives:
 
 | | Floor 30 | Floor 49 | Floor 99 | Floor 124 | Furthest behind, floor 30 on |
 |---|---|---|---|---|---|
 | The floor's foes | 26 | 41 | 81 | 100 | |
 | Team level today | 22 | 35 | 75 | 96 | 8 levels |
-| Team level with rest floors | 21 | 35 | 75 | 95 | 9 levels |
+| Team level with rest floors | 21 to 22 | 34 to 35 | 74 to 75 | 95 to 96 | 8 or 9 levels |
 
   The catch-up pay closes most of the gap by itself. The spec promises at
-  most 8 levels behind, so the build **re-measures and re-tunes
-  `BALANCE.pitExp`** to keep that promise, and does not loosen the spec.
-- **Loot:** the same four floors in 50 hold no items or Poké.
-- **Runs already parked:** a Pit run saved on floor 10, 20 and so on before
-  the change resumes in the rest room. Its bag, copies and Poké are as
-  saved.
+  most 8 levels behind, and about two seeds in three reach 9, so the build
+  **re-measures and re-tunes `BALANCE.pitExp`** to keep that promise for
+  every seed, and does not loosen the spec.
+- **Loot:** the same two floors in 50 hold no items or Poké.
+- **Runs already parked:** a Pit run saved before the change gets rest floors
+  from the seed it already has. If the floor it was saved on is one of them,
+  it resumes in the rest room. Its bag, copies and Poké are as saved.
 - **Generator version:** no bump is expected. The Pit mints no rescue codes
   and the seeded runs do not change. `floor-purity.spec.ts` is the check.
 - **Player text** is keyed in en, es and ja, and the wiki's Pit and
   relearner pages gain the rest floors.
 
-## §7 Questions for the owner
+## §7 What the owner decided
 
-Approving the doc as it stands takes the recommendation on all seven.
+Approved on 2026-12-22 with changes to 1 and 7. The other five are the
+recommendations as they were written.
 
-1. **Where are rest floors?** **Recommended: every 10th floor except the
-   trials** (10, 20, 30, 40, 60, ...). Alternatives: every 5th floor, which
-   turns nine floors in 50 into rests; or only the floor before a trial (49,
-   99), which puts the first one 48 fighting floors down.
-2. **What is a rest floor?** **Recommended: a real, numbered floor with one
-   safe room and one keeper.** The alternative is a hidden-stairs room,
-   which a reload or a late teammate gets wrong (§2.2).
-3. **What does a move cost?** **Recommended: 500 Poké, the town's price, at
-   every depth**, from carried Poké. The alternative is a price that rises
-   with depth, as Kecleon's does.
-4. **What does the keeper teach?** **Recommended: level-up moves the copy
-   could know at its current level, for this run only.** The alternative
-   adds the town's egg and TM pages, which would make the rest floor better
-   than the TMs found on the way down.
-5. **Who is the keeper?** **Recommended: Electivire**, as in town. The
-   alternative is a new face for the Pit, who would need lines and an
-   introduction of their own.
-6. **Is there a move picker at the gate, and is it free?** **Recommended:
-   yes, and free**, up to four moves from what the species can know by level
-   5. The alternatives are to charge for it, or to build the rest floors
-   only.
-7. **How does it work in co-op?** **Recommended: purchases are the buyer's
-   own and gate picks are remembered on each device**, so nobody waits and
-   no message is added. The alternative is a ready screen where the party
-   picks together, which makes everyone wait for the slowest player.
+1. **Where are rest floors?** **Every 20 to 25 floors, a little
+   unpredictable** (owner's change; §1). The draft recommended floors 10, 20,
+   30, 40, 60 and so on.
+2. **What is a rest floor?** **A real, numbered floor with one safe room and
+   one keeper.** Not taken: a hidden-stairs room, which a reload or a late
+   teammate gets wrong (§2.2).
+3. **What does a move cost?** **500 Poké, the town's price, at every depth**,
+   from carried Poké. Not taken: a price that rises with depth, as Kecleon's
+   does.
+4. **What does the keeper teach?** **Level-up moves the copy could know at
+   its current level, for this run only.** Not taken: the town's egg and TM
+   pages, which would make the rest floor better than the TMs found on the
+   way down.
+5. **Who is the keeper?** **Electivire**, as in town. Not taken: a new face
+   for the Pit.
+6. **Is there a move picker at the gate, and is it free?** **Yes, and free**,
+   up to four moves from what the species can know by level 5. Not taken: a
+   charge for it, or the rest floors only.
+7. **How does it work in co-op?** **The party cannot advance while a player
+   has an open move decision, and a chat message names who is being waited
+   on** (owner's change; §5). Purchases are still the buyer's own, and gate
+   picks are still remembered on each device. The draft recommended that
+   nobody waits.
+
+Four details the answer did not spell out are filled in here, each by the
+plainest reading of it: every possible floor in the range is as likely as the
+others (§1), an open decision holds the party with no time limit (§5.1), the
+rule covers the "which move to forget" question on ordinary Pit floors too
+(§5.1), and it covers the picker at the gate (§5.4). Dungeons other than the
+Pit do not change.
 
 ## §8 Build tickets
 
-None starts before the owner approves this doc. Where a ticket's brief and
-this doc disagree, this doc wins.
+The doc is approved, so these can start. Where a ticket's brief and this doc
+disagree, this doc wins: a brief written before 2026-12-22 still says every
+10th floor and that nobody waits.
 
 | # | Ticket | Where | After |
 |---|---|---|---|
-| PM-1 | The rest floor: `isPitRestFloor`, the room, no wind, the banner and log line, resume and late join by floor number, the gate panel's and the wiki's line, `BALANCE.pitExp` re-measured | `shared/config/pit-config.ts`, `features/dungeon` | approval |
-| PM-2 | The keeper: Electivire's counter on the rest floor, paid from carried Poké, the run's copy only, the quicksave after a purchase | `features/dungeon` | PM-1 |
-| PM-3 | The gate picker: the picker on the Pit's panel, picks remembered per device, applied on a fresh entry and on a follow | `features/dungeon`, `features/town` | approval |
+| PM-1 | The rest floor: `isPitRestFloor` from the run's seed, the room, no wind, the banner and log line, resume and late join, the gate panel's and the wiki's line, `BALANCE.pitExp` re-measured over many seeds | `shared/config/pit-config.ts`, `features/dungeon` | none |
+| PM-2 | The keeper and the wait: Electivire's counter on the rest floor, paid from carried Poké, the run's copy only, the quicksave after a purchase; the shared "move decision open" flag, the party held on every way off a floor, the chat lines (§5.1 to §5.3) | `features/dungeon`, `features/multiplayer` | PM-1 |
+| PM-3 | The gate picker: the picker on the Pit's panel, picks remembered per device, applied on a fresh entry and on a follow, and the wait at the gate (§5.4) | `features/dungeon`, `features/town` | PM-2, for the flag and the lines |
 
 ## Open items
 
-- #7238: the owner's approval of §7. Nothing below starts before it.
 - #7238: PM-1, the rest floor (§8), with the EXP re-measure of §6.
-- #7238: PM-2, Electivire's counter on it (§8).
+- #7238: PM-2, Electivire's counter and the party's wait (§8).
 - #7238: PM-3, the move picker at the gate (§8).
