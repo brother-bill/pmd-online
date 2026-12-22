@@ -2863,10 +2863,322 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
    It needs no server for a local best. *Not built* (Open items).
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
-   built* (Open items).
-5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
-   later (Open items).
+   "your own Pokémon in the draft". That is a later lane, not #3120.
+   *Designed 2026-12-22, not built* (§15).
+5. Renown (v1 §1.5: cosmetics only, never power). *Designed 2026-12-22, not
+   built* (§17).
+
+## §15 Your own Pokémon in the draft (roster mode)
+
+_Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text._
+
+**Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
+you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
+Pokémon acquired."*
+
+### §15.1 In one screen
+
+- The run stays the run: 100 Poké in, 6 bouts, one more Pokémon after each.
+- Wherever a run already asks you to pick a Pokémon (the starter, and the
+  pick after each bout), the picker also has **Bring your own**. It lists
+  your roster and says, for each one that cannot come, why.
+- **One of yours a run**, at the pick you choose. Early in the card only a
+  small one fits; from bout 4 any size does. So the choice is whether to
+  open with your Pikachu or hold the seat for your Dragonite.
+- It fights at the army's level with **the four moves you taught it**, in its
+  own coat. What it holds, its IQ and its vitamins stay home.
+- It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
+  a dungeon meanwhile.
+
+### §15.2 Questions for the owner
+
+- **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
+  the picks the army run already has. (b) v1's Grand Exhibition: a separate
+  fight with 3 to 6 of your own. **Recommend (a).** The run's loop is
+  building a team from what you meet (your 2026-10-29 rules), and (b) needs
+  its own opponents, prizes and tuning.
+- **RM-2. How many of your own a run?** (a) One, at any pick. (b) One, as
+  the starter only. (c) Up to three. (d) No limit. **Recommend (a).** With no
+  limit, a player's best six would be the best picks every run, and taking
+  a Pokémon you just beat would stop mattering.
+- **RM-3. Which sizes fit when?** (a) The sizes Marowak's recruits come in,
+  by base stat total: under 340 as the starter, under 470 before bouts 2 and
+  3, any size from bout 4. (b) Any size at any pick. **Recommend (a).** Level
+  sync evens out levels, not species: at Lv 12 a Garchomp still has a
+  Garchomp's stats, and bout 1 is one against one.
+- **RM-4. Legendaries and mythicals?** (a) Never. (b) From bout 4, like any
+  big one. (c) For the Final only. **Recommend (a).** Marowak never offers
+  one, and the Final's own legends stay the event.
+- **RM-5. What comes with it?** (a) Its four moves and its looks; the level
+  becomes the army's, up or down. (b) Also its held item, IQ and vitamins,
+  closer to the dojo's rule. (c) Only its species and looks, with Marowak's
+  moves. **Recommend (a).** The moves are the part of a build you can see
+  working, and in the arena the kit already does the held items' job.
+- **RM-6. Does it gain or risk anything?** (a) Nothing: a copy fights. (b) A
+  little XP for each bout won. **Recommend (a).** §5.3's rule 5 says only
+  the payout leaves a run, and XP would make the arena a leveling spot.
+- **RM-7. What if its species is already on the card?** (a) It cannot come
+  this run, and the list says "One like it is already on this card". (b) Your
+  own may face its double. **Recommend (a),** your 2026-10-29 rule that no
+  species is on both sides. The cost: the line gives away that the species
+  is coming.
+- **RM-8. Is it unlocked?** (a) Open to everyone who can enter the arena.
+  (b) At 20 different species on your roster, as v1 had it. **Recommend
+  (a).** One seat needs no team of 20, and the size rule already rewards a
+  bigger roster.
+- **RM-9. Same fee and prizes?** (a) Yes. (b) A smaller purse with your own
+  along. **Recommend (a).** The ceiling of 5,400 a run and the 30,000 a day
+  still hold, and the bots measure the rest before players get it (§15.5).
+
+### §15.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **Who can come** is one pure function, `ownRefusal`, that the list and the
+  receipt both ask. It gives the first reason that applies: `spent` (this run
+  has its one), `legend` (`isLegendarySpecies`), `size` (RM-3), `army` (the
+  army has that species), `card` (RM-7), `sprite` (no PMD sheet, so it would
+  fight as the Substitute) or `moves` (no damaging move the arena's AI would
+  ever choose, so it would stand there). Null means it can come.
+- **The receipt stores a copy**, not a pointer: the roster id, the moves, the
+  nickname, and what its looks are read from (`arrivedAs`, `look`,
+  `spotSeed`), on the member as `from: 'own'`. Setting it free, evolving it or
+  teaching it a move mid-run therefore cannot change a sealed bout, which a
+  reload has to replay exactly (§1.5 R11). `colosseum.run.v3` keeps its key:
+  the field is optional, so a run in progress still reads.
+- **Moves** are the same four in every bout, as taught. They need no bank
+  row, so a species the bank never fields can come too. A move the AI never
+  picks stays, because the player can order it when they take control.
+- **The sim, the bank and `simVersion` do not change.** An own member is an
+  ordinary `ColosseumFighterSpec` with other moves.
+- **The kit treats it like any member.** A TM piece can replace its weakest
+  move and Link Cable can evolve it, for that bout's copy only.
+- **After it joins,** its species is left out of the offers, as any member's
+  is. The seat uses up the pick it is taken at: the army still grows by one a
+  bout.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
+  launch ticket, so the parts before it can merge in any order.
+- **A save edited by hand** can claim any four real moves. That is doc 38's
+  trust limit, unchanged; the run's ceiling and the daily cap bound it.
+- **The Daily Card** (#6469) should not take own Pokémon: a card everyone
+  shares is only a comparison if everyone drafts from the same offers.
+
+### §15.4 The screen
+
+- **Bring your own** is a `libGameBtn` under the offers in the army picker
+  (`data-testid="army-picker-own"`, so the offers' own test ids still count
+  the offers). It is there while the run has its seat left, and it says how
+  many of yours can come at this pick.
+- It opens a dialog in `ui/dialog/own-pokemon-dialog/`: one `lib-game-menu`
+  over `rosterPickerOrder` (party first, then by name, with typeahead), the
+  way the town's item use lists a roster. A row shows the name
+  (`pokemonName`), the species when it has a nickname, and its own level. One
+  that cannot come is disabled and carries its reason in words.
+- Choosing one closes the dialog and puts it in the offers as a fourth card,
+  already picked: its own portrait (`portraitOf`), its moves with their
+  previews, and the level it will fight at. **Confirm** is still the one
+  button that spends the pick, so changing your mind costs nothing.
+- Keyboard, pad and touch are the picker's and the menu's own. The dialog
+  opens over the HUD's input claim, as How to play does.
+
+### §15.5 What to measure first
+
+The curve was tuned for Marowak's offers and level-up moves. Two bots join
+the harness (§13.2), each otherwise `steady`:
+
+| Bot | Its own Pokémon |
+|---|---|
+| `owner` | a seeded, ordinary roster of 12, with default moves at Lv 30; brings the strongest that fits, as the starter |
+| `ownerMax` | the best case: the strongest species of the size, with four of the strongest moves it can learn, as the starter or held for bout 4, whichever its sims prefer |
+
+Before launch, every existing target still holds for the bots that bring
+nobody, and cashing out after bout 2 to start again earns less a minute than
+playing on, for `owner` and `ownerMax` as for `steady` (§5.1 E1). The opener,
+the Final and the net are reported, not capped: strong armies and profit are
+fine (your 2026-10-27 brief). If the farm check misses, the size limits
+(`ownSizeBelow`) are the knob.
+
+### §15.6 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
+| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 4. Measure | the two bots, and the size limits if they need it | 1 |
+| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+---
+
+## §17 Renown
+
+_Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §17.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text. §16 is kept for the Daily Card
+(#6469), written on a branch of its own._
+
+v1 §1.5's rule stands: Renown unlocks looks, **never power and never Poké**.
+
+### §17.1 In one screen
+
+- Every bout you win in the Colosseum earns **Renown**: 1 for bout 1, 2 for
+  bout 2, up to 5 for bout 5, and 10 for the Final. A perfect run is 25.
+- Renown only goes up. Losing, cashing out and running out of hearts take
+  none of it away.
+- It opens four looks, in order, each for good. Two change your arena and two
+  are worn in town:
+
+| Renown | Look | Where it shows |
+|---|---|---|
+| 10 | **Flag colors**: pick the color of the flags along the arena's rim | your arena |
+| 40 | **Arena Sash**, a neck piece | worn, wherever your Pokémon is |
+| 100 | **Your starter's fans**: a block of its species in the front seats | your arena |
+| 250 | **Champion's Laurel**, a hat | worn, wherever your Pokémon is |
+
+- The start panel says how much you have and what comes next. A **Renown**
+  button beside it lists all four and holds the two arena choices.
+
+### §17.2 Questions for the owner
+
+- **RN-1. What earns it?** (a) Each bout won gives its own number, and the
+  Final 10. (b) v1's rule: 1 a bout, and 5 more for winning the Final.
+  **Recommend (a).** With a flat 1, replaying bout 1 and cashing out earns
+  almost as fast as playing on (§17.3).
+- **RN-2. Kept or spent?** (a) Kept: each look opens by itself at its number.
+  (b) Spent at a counter, in any order. **Recommend (a).** There is nothing
+  to save up for or regret, and the arena gets no second currency beside the
+  purse.
+- **RN-3. What does it open?** (a) The four looks above, at 10, 40, 100 and
+  250: about 2, 5, 12 and 30 runs for an average player. (b) v1's list:
+  banner colors, a crowd emote, your team name on the board, a wall plaque.
+  (c) Also v1's special cards, such as a Legends Night. **Recommend (a).** It
+  needs no new art order. The special cards change how hard a run is, so
+  they are not cosmetics.
+- **RN-4. Who else sees it?** (a) Only the two worn pieces, as others see any
+  accessory. (b) Also your Renown number on your player card. **Recommend
+  (a).** The number lives in your own save, where an edited save can say
+  anything, and you dropped the Play Yard's titles on 2026-11-18.
+- **RN-5. Which runs count?** (a) All of them at the same rate, a Daily Card
+  run or one with your own Pokémon included. (b) Ordinary runs only.
+  **Recommend (a).** It is one arena, and a look gives nobody an edge.
+- **RN-6. What about runs already played?** (a) Everyone starts at 0. (b) A
+  one-time 10 Renown for a save that has finished a run, which opens the flag
+  colors at once. **Recommend (a).** The game kept only each player's latest
+  run, so it cannot credit the rest fairly.
+- **RN-7. What is it called?** (a) **Renown**; es **Renombre**; ja **名声**.
+  (b) Fame; es Fama; ja 人気. **Recommend (a),** the word this design has
+  used since v1.
+
+### §17.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **The record** is a new entry in `profile.settings`,
+  `colosseum.renown.v1`: a JSON string `{ points, flags, fans }`, with the
+  chosen flag color and whether the fans are seated. Which looks are open is
+  worked out from `points` and never stored. No schema bump and no new
+  collection.
+- **It is earned at the settle**, in the same `mutateProfile` that settles
+  the bout. `settleArmyBout` settles a bout once, so a reload, a double click
+  or a second tab cannot earn it twice. A card called off keeps what its bouts
+  earned.
+- **The run's receipt does not change.** The gain is read off the settled
+  bout (`last.bout` and `last.outcome`), so `colosseum.run.v3`, the sim, the
+  bank and `simVersion` stay as they are.
+- **An unreadable record is left alone.** The bout still settles and pays, no
+  Renown is added, and the Renown dialog says it cannot be read. Writing over
+  it would throw the player's points away.
+- **The two worn pieces** are ordinary earned wardrobe pieces
+  (`earnedBy: 'colosseum-sash'` and `'colosseum-laurel'`), drawn in code like
+  the café's hats. The wardrobe is a second document, so a crash can fall
+  between the two writes. Each visit to the arena therefore grants again
+  whatever the points say is owed; `grantMilestone` writes nothing when the
+  piece is already owned.
+- **The flags** are the koi flags on the north rim only. The gate banners and
+  the start lines keep Red and Blue, because they say whose side is whose.
+  The 3D view reads each prop's tint from the 2D scene, so it follows.
+- **The fans** are the species, in the coat, of the first Pokémon in the
+  run's army. Starters are small (§1.2), so they hide nobody. They take common
+  seats in the north stand's front tier and never a legend's. Both views draw
+  the one crowd plan.
+- **The numbers** are `BALANCE.colosseum.renownPerBout` ([1, 2, 3, 4, 5, 10])
+  and `renownSteps`. After launch a step may go down but not up: raising one
+  would close a look somebody already has.
+- **The switch** is `BALANCE.colosseum.renownOpen`, `false` until the launch
+  ticket. While it is off nothing is earned, nothing shows, and the two
+  pieces are not in the wardrobe.
+
+**The pace**, worked out from `steady`'s win shares and the 2 hearts (§9.6),
+not simulated:
+
+| | Renown a run | Bouts a run | Renown a bout |
+|---|---|---|---|
+| Play on, (a) | 8.4 | 4.5 | 1.9 |
+| Win bout 1, cash out, start again, (a) | 0.7 | 1 | 0.7 |
+| Play on, a flat 1 and 5 for the Final | 3.6 | 4.5 | 0.8 |
+| Win bout 1, cash out, start again, the same | 0.7 | 1 | 0.7 |
+
+### §17.4 The screen
+
+- **The start panel** gains one line, "Renown 37. Arena Sash at 40.", and a
+  **Renown** button (`libGameBtn variant="secondary"`). With all four open it
+  says only the number. Start stays the primary action and keeps the focus.
+- **The result card** gains "+3 Renown" under the prize, and "New: Arena
+  Sash" when the win opened a look. The Final says it too. The HUD's live
+  region reads both.
+- **The dialog** (`ui/dialog/renown-dialog/`, on `PmdDialogFrameComponent`)
+  lists the four looks in order. An open one says so in words; a closed one
+  says what it needs. Under Flag colors is one button per color, named in
+  words, with `aria-pressed` on the chosen one. Under the fans is an on and
+  off button. A worn piece says to put it on in the Wardrobe.
+- A choice is saved as it is pressed and shows in the arena the next time the
+  arena is built, at the next pit or the next visit.
+- Keyboard, pad and touch are the lib's. The dialog opens over the HUD's
+  input claim, as How to play does.
+
+### §17.5 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the record, earning it at the settle, and the choices, switched off | the answers to §17.2 |
+| 2. Screen | the start panel's line, the result's line, the dialog, and every string | 1 |
+| 3. Arena | the flag colors and the starter's fans, 2D and 3D | 1 |
+| 4. Wardrobe | the Arena Sash and the Champion's Laurel | 1 |
+| 5. Launch | the switch, the item manifest and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+### §17.6 Files shared with the tickets of §15 and §16
+
+Seen from the plans: §15.6's five tickets (#7561 to #7565, taken in that
+order) and the Daily Card's three lanes (#7542 run core, #7543 arena screen,
+#7544 manual). Their own `touches` could not be read from this checkout, so
+check them on the board before starting. A shared file means the two tickets
+take turns; none of them needs the other's code.
+
+| File | This plan | Also edited by |
+|---|---|---|
+| `services/colosseum-run.service.ts` and its spec | 1 | #7561, #7542 |
+| `shared/config/balance.config.ts` | 1, 5 | #7561, #7564, #7565 |
+| `ui/colosseum-phase-panel.component.ts` | 2 | #7543, #7565 |
+| `ui/colosseum-hud.component.ts`, `ui/colosseum-hud-run.component.spec.ts` | 2 | #7562, #7543 |
+| `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json`, `src/app/i18n-keys.spec.ts` | 2 | #7562, #7543, #7565 |
+| `scenes/colosseum.scene.ts` | 3 | #7562, #7563 |
+| `features/wiki/wiki.content.ts` and its spec | 5 | #7544, #7565 |
+| this document | 5 | #7565, and any lane that records what it built |
+
+Not shared: ticket 4's wardrobe files, the crowd plan, and the new files.
+This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
+the army picker, the presenter or the harness, where most of §15 and §16 is
+built.
+
+---
 
 ## Open items
 
@@ -2881,10 +3193,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
   v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
   steps, #6470 to #6473.
-- #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
-  v1 §5).
-- #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
-  §1.5).
+- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+  designed 2026-12-22; its tickets wait on the owner's answers (§15.2).
+- #6471 **Renown**, cosmetics only, never power (§17). Unfrozen and designed
+  2026-12-22; its tickets wait on the owner's answers (§17.2).
 - #6472 frozen **Watching a party member's run** (§8 M2), the first
   multiplayer step: one party action, `colRun`, with its `parse*`
   validator. Nothing of it is in the code.
