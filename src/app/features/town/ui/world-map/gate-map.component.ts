@@ -858,7 +858,7 @@ export class GateMapComponent {
         return {
             ...box,
             sheet: `url(${url})`,
-            sheetSize: `${box.w}px auto`,
+            sheetSize: `${box.w}px`,
             duration: `${drift.loopSeconds}s`,
             layers: drift.periods.map((period, i) => {
                 const travel = period * ART_SCALE;
