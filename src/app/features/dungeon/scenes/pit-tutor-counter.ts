@@ -32,8 +32,9 @@ interface Visit {
  * Resolved on the buyer's client alone, with no message: their Poké, their
  * copy. A teammate learns of the new move from presence.
  *
- * The party can leave with a counter open (the stairs vote runs out), so the
- * floor takes it away: `withdraw` closes the dialog, and whatever was still
+ * The party waits for an open counter (doc 97 §5.1, `PitPartyWait`), but can
+ * still have left with one open: the floor host's word was given first, or
+ * the host is a build from before the wait. Then the floor takes it away: `withdraw` closes the dialog, and whatever was still
  * on its way (the wallet, the stock, an order already confirmed) is dropped
  * for free. Nothing is charged after it.
  */

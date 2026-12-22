@@ -43,6 +43,7 @@ import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-ico
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService, type ChatFriend } from '../../services/chat.service';
+import { PitGateWaitService } from '../../services/pit-gate-wait.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -1980,6 +1981,7 @@ export class ChatWidgetComponent {
     protected readonly dialogService = inject(DialogService);
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly store = inject(DungeonTurnStore);
+    private readonly pitGate = inject(PitGateWaitService);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
     private readonly clock = inject(GAME_CLOCK);
@@ -2532,7 +2534,8 @@ export class ChatWidgetComponent {
         effect(() => {
             const lines = this.history.update(
                 this.chatLocked() ? [] : this.chat.entries(),
-                this.store.dungeonActive() ? this.store.messages() : [],
+                // In town, the party's own lines at the Pit's gate (doc 97 §5.4).
+                this.store.dungeonActive() ? this.store.messages() : this.pitGate.lines(),
             );
             this.transcript.set(lines);
             // Ids are monotonic, so "the last id moved" is "a line arrived" —
@@ -2651,6 +2654,17 @@ export class ChatWidgetComponent {
                 if (announced?.entry === latest && announced.line === line) return;
                 announced = { entry: latest, line };
                 this.announcement.set(line);
+            });
+        });
+
+        // The Pit gate's lines are the town chat's to say; a floor's log has
+        // its own reader (Settings → Read log aloud).
+        let heard: TurnMessage | undefined;
+        effect(() => {
+            const latest = this.pitGate.lines().at(-1);
+            untracked(() => {
+                if (latest && latest !== heard && !this.store.dungeonActive()) this.say(this.logView(latest).text);
+                heard = latest;
             });
         });
 

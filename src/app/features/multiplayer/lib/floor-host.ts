@@ -8,6 +8,7 @@ import type {
     FloorEvent,
     FloorEventBody,
     FloorIntent,
+    PartyExit,
     GridPos,
     PeerItemFlight,
     PeerSelfEffect,
@@ -28,7 +29,9 @@ import {
     enemyAt,
     escortAt,
     floorItemAt,
+    decidingPeers,
     isAtStairs,
+    isDeciding,
     isDowned,
     isEnemyDefeated,
     isSparring,
@@ -253,6 +256,40 @@ export class FloorHost {
 
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
+    }
+
+    /**
+     * A move decision opened or closed, or a stairs vote that is over (doc 97
+     * §5.3). Both are stated, never toggled, so a repeat orders nothing. The
+     * vote's end is only recorded here; `releaseLeave` lets the party go.
+     */
+    private orderExitWord(state: FloorSimState, from: string, deciding?: boolean, leave?: PartyExit): FloorEvent[] {
+        const events: FloorEvent[] = [];
+        const about = { kind: 'peerAtStairs', peerId: from, waiting: isAtStairs(state, from) } as const;
+        if (deciding !== undefined && deciding !== isDeciding(state, from)) {
+            events.push(this.emit({ ...about, deciding }));
+        }
+        if (leave !== undefined && state.partyLeave?.from !== leave.from) {
+            events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
+        }
+        return events;
+    }
+
+    /**
+     * The party's vote is over and nobody has a move decision open: it
+     * leaves. The one place that is decided, asked after every change to
+     * either half, so a decision opened in the vote's last moment holds the
+     * whole party or nobody.
+     */
+    releaseLeave(state: FloorSimState): FloorEvent[] {
+        const leave = state.partyLeave;
+        if (!leave || leave.go || decidingPeers(state).length > 0) return [];
+        return [this.emit({
+            kind: 'peerAtStairs',
+            peerId: state.hostId,
+            waiting: isAtStairs(state, state.hostId),
+            leave: { ...leave, go: true },
+        })];
     }
 
     /** Publish peer-to-host delivery watermarks on the ordered event stream. */
@@ -873,6 +910,9 @@ export class FloorHost {
                 // transition is newer than the shared watermark.
                 if (!state.peers[from]) return [];
                 if (intent.floor !== undefined && intent.floor !== state.floor) return [];
+                if (intent.deciding !== undefined || intent.leave !== undefined) {
+                    return this.orderExitWord(state, from, intent.deciding, intent.leave);
+                }
                 const seen = stairsTransitionWatermark(state, from);
                 if (
                     (intent.transitionId !== undefined && intent.transitionId <= seen) ||

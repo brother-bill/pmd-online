@@ -619,6 +619,15 @@ export interface PeerPresence {
      * ordinary floor, and the intro says the peeks. Party-only.
      */
     hsv?: number;
+    /**
+     * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
+     * the picker open", 2 "I set out for the Pit and am waiting for the ones
+     * who do". Sent whatever we are doing, so its PRESENCE is also the
+     * capability: a floor host whose record has none is a build from before
+     * the party's wait, and will never give the word to leave
+     * (`FloorSyncService.partyLeavesTogether`). Party-only.
+     */
+    md?: number;
 
     /**
      * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
@@ -760,6 +769,8 @@ interface PresencePayload {
     ssv: number;
     /** 1 = this build speaks a Hiding floor's `hiding` phase (see PeerPresence.hsv). */
     hsv: number;
+    /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
+    md: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
@@ -1168,6 +1179,7 @@ export class PartySessionService {
         dsv: 1,
         ssv: 1,
         hsv: 1,
+        md: 0,
         fs: 0,
         wid: '',
         wld: '',
@@ -3675,6 +3687,7 @@ export class PartySessionService {
                 | 'vf'
                 | 'fs'
                 | 'cs'
+                | 'md'
             >
         >,
     ): void {

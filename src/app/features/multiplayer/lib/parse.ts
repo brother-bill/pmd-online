@@ -103,6 +103,8 @@ import type {
     PeerItemAction,
     PlotDirtyPayload,
     GardenWaterPayload,
+    PartyExit,
+    PartyLeave,
     ReplicatedHit,
     ResolvedStrike,
     RunStartPayload,
@@ -824,6 +826,25 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
 
 const cueLevel = (value: unknown): number | null => int(value, 1, MAX_LEVEL);
 
+/** 0 = the floor's own exit, plus every detour this build can build. */
+const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
+const detourCode = (value: unknown): number | null =>
+    typeof value === 'number' && DETOUR_CODES.includes(value) ? value : null;
+
+/** The party's word on leaving (doc 97 §5.3): a room we can build, and whether it goes. */
+function partyLeave(value: unknown): PartyLeave | null {
+    const exit = partyExit(value);
+    const go = isRecord(value) ? flag(value['go']) : null;
+    return exit === null || go === null ? null : { ...exit, go };
+}
+
+function partyExit(value: unknown): PartyExit | null {
+    if (!isRecord(value)) return null;
+    const secret = detourCode(value['secret']);
+    const from = detourCode(value['from']);
+    return secret === null || from === null ? null : { secret, from };
+}
+
 export function parseFloorIntent(raw: unknown): FloorIntent | null {
     if (!isRecord(raw)) return null;
     switch (raw['kind']) {
@@ -973,12 +994,16 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const transitionId = optional(raw['transitionId'], v =>
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
-            if (waiting === null || bad(floor) || bad(transitionId)) return null;
+            const deciding = optional(raw['deciding'], flag);
+            const leave = optional(raw['leave'], partyExit);
+            if (waiting === null || bad(floor) || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'stairsWait',
                 waiting,
                 floor: floor ?? undefined,
                 transitionId: transitionId ?? undefined,
+                ...(deciding !== undefined ? { deciding } : {}),
+                ...(leave !== undefined ? { leave } : {}),
             };
         }
         case 'shopkeeperSwap': {
@@ -1504,12 +1529,16 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const transitionId = optional(raw['transitionId'], v =>
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
-            if (!peerId || waiting === null || bad(transitionId)) return null;
+            const deciding = optional(raw['deciding'], flag);
+            const leave = optional(raw['leave'], partyLeave);
+            if (!peerId || waiting === null || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'peerAtStairs',
                 peerId,
                 waiting,
                 transitionId: transitionId ?? undefined,
+                ...(deciding !== undefined ? { deciding } : {}),
+                ...(leave !== undefined ? { leave } : {}),
             };
         }
         case 'peerForfeited': {
@@ -2220,6 +2249,11 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             int(entry, 1, Number.MAX_SAFE_INTEGER),
         ),
     );
+    // Who has a move decision open, and whether the party is waiting to leave
+    // (doc 97 §5.3): a joiner waits for the same players. Absent is nobody.
+    const deciding = optional(raw['deciding'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
+    const leaving = optional(raw['partyLeave'], partyLeave);
+    if (bad(deciding) || bad(leaving)) return null;
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
     const escorts = optional(raw['escorts'], v =>
@@ -2309,6 +2343,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (downed !== undefined) state.downed = downed;
     if (atStairs !== undefined) state.atStairs = atStairs;
     if (stairsTransitions !== undefined) state.stairsTransitions = stairsTransitions;
+    if (deciding !== undefined && deciding.length > 0) state.deciding = [...new Set(deciding)];
+    if (leaving !== undefined) state.partyLeave = leaving;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
     if (escorts !== undefined) state.escorts = escorts;
@@ -2861,9 +2897,6 @@ export function parsePartyInviteReply(raw: unknown): PartyInviteReplyPayload | n
  */
 const MAX_FLOOR = 0xffff;
 
-/** 0 = the floor's own exit, plus every detour this build can build. */
-const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
-
 /**
  * A stair vote or readiness (`stairsVote` / `stairsRdy`). `secret` is a
  * KNOWN detour code or nothing: `detourFromWireCode` would read an unknown
@@ -2874,9 +2907,7 @@ const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
 export function parseStairsVote(raw: unknown): StairsVotePayload | null {
     if (!isRecord(raw)) return null;
     const floor = int(raw['floor'], 1, MAX_FLOOR);
-    const secret = optional(raw['secret'], v =>
-        typeof v === 'number' && DETOUR_CODES.includes(v) ? v : null,
-    );
+    const secret = optional(raw['secret'], detourCode);
     if (floor === null || bad(secret)) return null;
     return { floor, secret: secret ?? 0 };
 }
@@ -3044,6 +3075,8 @@ const PRESENCE_OPTIONAL: {
     ssv: v => int(v, 1, 1),
     // A Hiding floor's `hiding` scene phase (`PeerPresence.hsv`): one version so far.
     hsv: v => int(v, 1, 1),
+    // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
+    md: v => int(v, 0, 2),
     fs: v => int(v, 0, 2),
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).

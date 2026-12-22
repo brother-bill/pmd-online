@@ -1,8 +1,7 @@
 # 97. Pit moves: rest floors with a relearner, and a move picker at the gate
 
 _Provenance: **a design approved by the owner on 2026-12-22 with two changes,
-both written in below; the rest floors and the keeper are built and switched
-on, and the Open items say what is left** (fleet job 11047, 2026-12-21,
+both written in below; built and switched on, the party's wait included (§5)** (fleet job 11047, 2026-12-21,
 revised 2026-12-22, parent #7238). The owner wrote on 2026-12-19 (decision page, on
 #7060): "a re-learner on a rest floor sounds like an interesting idea. maybe
 it costs some poke. a move picker at the gate too would be interesting. would
@@ -229,13 +228,31 @@ an open move decision.
   it goes through the host, in the floor's shared state, the way the "waiting
   on the stairs" flag does (`atStairs`). Every client then sees it switch at
   the same point, and a late joiner gets it with the floor.
-- **The host's order settles a close call.** Today each client ends the
-  countdown by its own clock. A decision opened in its last moment must hold
-  the whole party or nobody, so the party leaves on the host's word when a
-  flag is involved, and a new host takes the flags over with the floor. If
-  the party had already left, the counter closes and nothing is charged.
+- **The host's order settles a close call.** A decision opened in the
+  countdown's last moment must hold the whole party or nobody, so in the Pit
+  every client whose countdown ends asks the host, and the party leaves on
+  the host's one ordered word (`PartyLeave`). The host gives it the moment
+  nobody is deciding. A new host takes the flags and the wait over with the
+  floor, and holds the party a few seconds so that a flag the old host never
+  passed on can be said again. If the party had already left, the counter
+  closes and nothing is charged, and a move to forget reads as the old moves
+  kept. The word names the place it is for as well as the stairs taken: a
+  detour room keeps its floor's number (§2.2), and the word that took the
+  party into one must not take anybody out of it.
 - **A player who drops** stops counting as soon as the party counts them
   gone, so a lost connection cannot hold a floor.
+- **A host that stops answering** while nobody is deciding holds nobody for
+  long: after `BALANCE.partyLeave.wordTimeoutMs` each client leaves by its own
+  clock, as it did before. That never runs while a decision is open.
+- **On the wire** both travel as optional fields of the stairs flag's own
+  messages (`stairsWait`, `peerAtStairs`), not as kinds of their own: a build
+  from before them reads such a message as "no change at the stairs" and keeps
+  its place in the host's stream. They are left out of the state hash for the
+  same reason, and they are sent and read beside the event queue, because an
+  open prompt can hold that queue for as long as it is open.
+- **In code:** `PitPartyWait` (`scenes/pit-party-wait.ts`) is the scene's half,
+  `FloorSyncService.partyExit` the shared half, `FloorHost.releaseLeave` the
+  one place that says go.
 
 ### §5.4 The gate
 
@@ -244,8 +261,13 @@ an open move decision.
 - **The same rule holds there.** If a teammate has the move picker open when
   someone sets out for the Pit, the party waits for them to close it, with
   the same line in the chat. Here the flag rides the presence the party
-  already sends, because there is no floor yet. The town's chat holds only
-  what players say today, so PM-3 adds the line there.
+  already sends, because there is no floor yet (`md`: the picker is open, or
+  "I set out and am waiting"). The town's chat shows the line beside what
+  players say (`PitGateWaitService`).
+- **Resuming a parked Pit run waits too:** the resumed copies ignore the
+  picks, but a teammate who follows in fresh uses theirs.
+- **Whoever set out can change their mind.** Opening the gate again, or
+  leaving the square, gives the wait up and starts nothing.
 
 ### §5.5 Case by case
 
@@ -262,8 +284,10 @@ an open move decision.
 
 - **One short-lived risk:** a player whose tab is still on the build from
   before this change builds an ordinary floor while the rest of the party
-  stands in the rest room, and does not wait for an open decision. Reloading
-  fixes it. Any change to how a floor is built has this risk in the hours
+  stands in the rest room, and does not wait for an open decision. While such
+  a player is the floor's host, nobody waits: the countdown takes everyone
+  down as it did before, and an open counter closes with nothing charged.
+  Neither side freezes. Reloading fixes it. Any change to how a floor is built has this risk in the hours
   after a deploy.
 
 ## §6 What else moves
@@ -385,13 +409,12 @@ disagree, this doc wins: a brief written before 2026-12-22 still says every
   the room, no wind or weather, the banner and the log line, a reload on a rest
   floor, the range on the gate's Pit panel and in the wiki, and the depth and
   EXP measures of §6.
-- #7238: PM-2, Electivire's counter and the party's wait (§8). Built: the
+- #7238 done: PM-2, Electivire's counter and the party's wait (§8): the
   counter (`pit-tutor.ts`, `scenes/pit-tutor-counter.ts`,
   `ui/dialog/pit-tutor-dialog/`), its limit (§3), the quicksave after a
-  purchase and the party told of the new move. Left: the party's wait (§5.1 to
-  §5.3). Until it is built, the stairs vote moves the party on with a counter
-  open: the counter closes and nothing is charged.
-- #7238: PM-3, the move picker at the gate (§8). Built: the rule and the
-  storage (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a
-  follower too, and the picker the Pit's panel opens
-  (`ui/dialog/pit-moves-dialog/`). Left: the wait at the gate (§5.4).
+  purchase, the party told of the new move, and the party held on every way
+  off a floor while a move decision is open (§5.1 to §5.3).
+- #7238 done: PM-3, the move picker at the gate (§8): the rule and the storage
+  (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a follower
+  too, the picker the Pit's panel opens (`ui/dialog/pit-moves-dialog/`), and
+  the wait at the gate (§5.4).

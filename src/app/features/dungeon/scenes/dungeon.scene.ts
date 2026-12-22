@@ -429,6 +429,7 @@ import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
+import { PitPartyWait } from './pit-party-wait';
 import { PitTutorCounter } from './pit-tutor-counter';
 import type { TutorMember } from '../lib/progression/pit-tutor';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
@@ -1242,6 +1243,8 @@ export class DungeonScene extends BaseScene {
     private carriedInLoadout: RunLoadout | null = null;
     /** The Pit relearner's counter on a rest floor (doc 97 §3), built on the first walk up to him. */
     private pitTutor?: PitTutorCounter;
+    /** The party waiting for an open move decision (doc 97 §5.1), once this scene needs it (`moveWait`). */
+    private pitWait?: PitPartyWait;
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one. */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
@@ -1256,6 +1259,8 @@ export class DungeonScene extends BaseScene {
      * dungeon-detour.ts`).
      */
     private detourPending?: DungeonDetour;
+    /** The detour room this build is (its wire code), 0 the floor itself: they share a number (`PartyExit.from`). */
+    private exitPlace = 0;
     /**
      * Intro (cutscene or classic) already shown for this boss-floor visit.
      * Mid-fight rebuilds (leader-faint cascade → switchPokemon) must NOT
@@ -3573,6 +3578,7 @@ export class DungeonScene extends BaseScene {
             this.run.sparring() ?? undefined,
             {
                 joiningInProgress,
+                place: this.exitPlace,
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
                 escorts: this.floorEscortSnapshots(),
                 missionItems: [...(this.missionItemTiles ?? [])].map(
@@ -3636,6 +3642,8 @@ export class DungeonScene extends BaseScene {
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
+        this.floorSync.onPartyExit = () => this.moveWait().review();
+        this.pitWait?.floorStarted();
         // The party's story scene, as the floor host orders it (scene-sync.ts).
         this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
         // The floor's sky is the host's (floor-weather.ts): ours goes out if
@@ -5945,6 +5953,8 @@ export class DungeonScene extends BaseScene {
     private stairsVoteSecondsLeft(): number | undefined {
         const vote = this.stairsVote;
         if (!vote || vote.floor !== this.dungeonTurnStore.floorNumber()) return undefined;
+        // Over, and the party waits for a move decision: no countdown to give.
+        if (this.pitWait?.holding()) return undefined;
         return (vote.endsAt - Date.now()) / 1000;
     }
 
@@ -6107,17 +6117,48 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Vote over (all ready or its timer ran out): the whole party moves on together. */
+    /**
+     * Vote over (all ready or its timer ran out): the whole party moves on
+     * together. In the Pit it goes on the floor host's word, which waits for
+     * an open move decision (doc 97 §5.1, `PitPartyWait`); the vote stays
+     * open until then, so another player at the stairs joins it.
+     */
     private async resolveStairsVote(): Promise<void> {
         const vote = this.stairsVote;
         if (!vote) return;
         if (vote.timer) clearTimeout(vote.timer);
+        if (this.moveWait().hold(this.detourPending ? DETOUR_WIRE_CODE[this.detourPending] : 0)) return;
+        await this.leaveWithParty();
+    }
+
+    /** This floor's wait for open move decisions (doc 97 §5.1). */
+    private moveWait(): PitPartyWait {
+        this.pitWait ??= new PitPartyWait({
+            sync: this.floorSync,
+            applies: () => this.session.isActive() && this.run.isPit?.() === true,
+            selfId: () => this.session.selfId,
+            nameOf: peerId => this.session.peers().find(peer => peer.peerId === peerId)?.name ?? A_TEAMMATE,
+            say: line => this.dungeonTurnStore.addMessage(line),
+            // Not inside the floor event that said so: leaving tears its queue down.
+            leave: secret => queueMicrotask(() => {
+                this.detourPending = detourFromWireCode(secret);
+                void this.leaveWithParty();
+            }),
+        });
+        return this.pitWait;
+    }
+
+    /** The party is going, from this floor, now. */
+    private async leaveWithParty(): Promise<void> {
+        if (this.stairsVote?.timer) clearTimeout(this.stairsVote.timer);
         this.stairsVote = null;
         // The party is going: a question about leaving still open here is
         // moot, and its answer would land on the next floor (ticket
         // stairs-prompt-party).
         this.withdrawLeavingQuestion();
-        // So is the Pit's counter: an order not yet paid for is dropped.
+        // So is a move decision, the Pit's counter included: an order not yet
+        // paid for is dropped, and a move nobody answered for is not learned.
+        this.pitWait?.withdrawAll();
         this.pitTutor?.withdraw();
         // A vote that outlived the scene (left the run, a disconnect back
         // to town) has no floor to leave: the camera, the board and the
@@ -6195,6 +6236,7 @@ export class DungeonScene extends BaseScene {
         this.closeSparResult();
         this.retireLeavingQuestion();
         this.clearStairsVote();
+        this.pitWait?.stop(sameFloor);
         // Read before `stopFloor` clears the outbox they are still in.
         this.refundUnsentItems(sameFloor);
         this.floorSync.stopFloor(preserveMissionItemClaims);
@@ -8807,6 +8849,7 @@ export class DungeonScene extends BaseScene {
         // expedition's turn system (which reads `dojoArena?.tiles` first).
         this.dojoArena = undefined;
         this.secretRoom = undefined;
+        this.exitPlace = 0;
         this.clearBazaarStalls();
 
         if (this.run.isTutorial?.() && floorNumber === 2) {
@@ -8822,6 +8865,7 @@ export class DungeonScene extends BaseScene {
         if (this.detourPending) {
             const detour = this.detourPending;
             this.detourPending = undefined;
+            this.exitPlace = DETOUR_WIRE_CODE[detour];
             await this.buildDetourFloor(mapName, floorNumber, detour);
             return;
         }
@@ -9452,7 +9496,8 @@ export class DungeonScene extends BaseScene {
                 if (this.session.isActive()) this.partyPresence.publishSoon();
             },
         });
-        return this.pitTutor.open();
+        const counter = this.pitTutor;
+        return this.moveWait().decide(() => counter.open(), () => counter.withdraw());
     }
 
     /**
@@ -15722,7 +15767,11 @@ export class DungeonScene extends BaseScene {
             role: 'alertdialog',
             disableClose: true,
         });
-        const forgotten = await firstValueFrom(ref.closed);
+        const answer = () => firstValueFrom(ref.closed);
+        // On a Pit floor the party waits for it (doc 97 §5.1).
+        const forgotten = this.run.isPit?.()
+            ? await this.moveWait().decide(answer, () => ref.close(null))
+            : await answer();
         return forgotten ?? null;
     }
 
