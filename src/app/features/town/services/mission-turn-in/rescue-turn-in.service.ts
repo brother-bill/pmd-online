@@ -4,6 +4,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { PartyGoodsService } from '../../../../core/services/party-goods/party-goods.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
@@ -49,6 +50,10 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  * `reward: 'points-only'`: it pays the rank points alone
  * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why. One
  * past the pair caps (`rpWon: false`, #6390) pays no rank points at all.
+ *
+ * A rescue whose offered item has no room left in today's limit on goods
+ * from other players (doc 100 §4.8) waits, finished, for a later visit:
+ * api-time answers the same confirmation again. The board's Turn in says so.
  */
 @Injectable({ providedIn: 'root' })
 export class RescueTurnInService {
@@ -56,6 +61,7 @@ export class RescueTurnInService {
     private readonly confirmer = inject(RescueConfirmService);
     private readonly payout = inject(MissionPayoutService);
     private readonly grants = inject(ItemGrantService);
+    private readonly goods = inject(PartyGoodsService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
@@ -98,6 +104,8 @@ export class RescueTurnInService {
                 // The offer the completion's own copy names (`rescueOfferPaid`),
                 // as the board's turn-in pays it.
                 bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
+                if (bonusItem && (await this.goods.refresh()) < 1) continue;
+                if (!alive()) break;
                 // Past the pair caps (#6390): the rescue counts, the rank points do not.
                 rpWithheld = rescuePointsWithheld(result.job);
                 mission = rescueMissionAsPaid(mission, rpWithheld);

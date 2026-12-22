@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import type { OnInit } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { TRANSFER_CONFIG } from '@singularity/pmd-contracts';
+import { TRANSFER_CONFIG, TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -1053,7 +1053,12 @@ export class TravellingPokemonPaneComponent implements OnInit {
                         : state,
                 );
             } else {
-                this.notice.set(this.t(refusalKey(outcome.reason), { species: mon.species }));
+                this.notice.set(
+                    this.t(refusalKey(outcome.reason), {
+                        species: mon.species,
+                        count: TRAVEL_RULES.sendsPerDay,
+                    }),
+                );
             }
         } finally {
             this.busy.set(false);
@@ -1179,7 +1184,11 @@ export class TravellingPokemonPaneComponent implements OnInit {
         this.busy.set(true);
         try {
             const outcome = await move();
-            if (!outcome.ok) this.notice.set(this.t(minecraftRefusalKey(outcome.reason), { name }));
+            if (!outcome.ok) {
+                this.notice.set(
+                    this.t(minecraftRefusalKey(outcome.reason), { name, count: TRAVEL_RULES.sendsPerDay }),
+                );
+            }
             return outcome;
         } finally {
             this.busy.set(false);

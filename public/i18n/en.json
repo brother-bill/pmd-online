@@ -1794,7 +1794,8 @@
                 "offer-sent": "Your SOS offer, {{item}}, already went to your rescuer with the rescue. You can add one more gift if you like.",
                 "nothing": "You have nothing to give right now, and that's all right. Your rescuer still earns the board's rescue reward.",
                 "nothing-offered": "Your SOS offer, {{item}}, already went to your rescuer. There's nothing else to give right now, and that's all right.",
-                "nothing-ok": "OK"
+                "nothing-ok": "OK",
+                "held": "You've already taken {{max}} items from other players today, the most in one day. Thank-you gifts still waiting for you: {{count}}. They'll arrive on a later day."
             },
             "sos": {
                 "title": "Send an SOS?",
@@ -4741,6 +4742,7 @@
                 "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
                 "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
                 "out-of-stock": "The brothers are out of that for today.",
+                "unit-cap": "That's all of this item the brothers will sell you today. Come back tomorrow.",
                 "vault-full": "Your vault is full. Withdraw something to make room.",
                 "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
@@ -5246,7 +5248,17 @@
                 "unselect_page_done": "Marks on this page cleared.",
                 "button_count": "Set free ({{count}})",
                 "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
-                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}.",
+                "show_duplicates": "Show duplicates",
+                "select_duplicates": "Select all duplicates",
+                "unselect_duplicates": "Unmark all duplicates",
+                "select_hint_duplicates": "Select mode: press a marked Pokémon to keep it this time. A favorite (★) is kept every time.",
+                "select_duplicates_done": "{{count}} spare Pokémon marked to set free, on every page. One of each was left.",
+                "select_duplicates_done_others": "{{count}} spare Pokémon marked to set free, on every page. One of each was left. The marks you made on others stay.",
+                "select_duplicates_none": "No spare duplicates to mark here. One of each stays, and favorites, the party, starters, partners, raid prizes and gifts are never marked at once.",
+                "unselect_duplicates_done": "{{count}} spare Pokémon unmarked.",
+                "starter_unmarkable": "{{species}} joined you as a starter or a partner, so it can never be marked. You can still set it free from its own menu.",
+                "starters_left": "Starters and partners are never marked."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -5355,7 +5367,9 @@
                 "sealed": "Carries the guild seal",
                 "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
                 "yes": "Set free",
-                "no": "Keep"
+                "no": "Keep",
+                "shiny": "Shiny",
+                "one_of_each": "These are all spare duplicates: one of each stays with you."
             },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
@@ -12362,6 +12376,12 @@
                 "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
                 "item": "{{count}} {{item}}",
                 "nothing": "nothing"
+            },
+            "limit": {
+                "mine": "Too many for today. This brings you {{items}}, and you can still take {{room}} from other players today, out of {{max}} a day. {{name}} has to offer fewer before you can press Ready.",
+                "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
+                "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
+                "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
             }
         },
         "tradeSummary": {
@@ -18128,7 +18148,8 @@
                 "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
-                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
+                "goods-limit": "You've already taken {{max}} items from other players today, the most in one day. This rescue comes with {{item}}, so turn it in on a later day. The job waits for you."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",
@@ -20826,7 +20847,10 @@
                     "intent-unreconciled": "the host never confirmed your last actions",
                     "round-gap": "a round went missing",
                     "handover": "the floor host did not hand the floor over"
-                }
+                },
+                "own-floor": "Only you can see the {{item}} here. It can't be handed to a teammate.",
+                "goods-limit": "You've already taken {{max}} items from other players today, so the {{item}} stays on the floor.",
+                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players."
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
@@ -21700,7 +21724,8 @@
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
             "failed": "Something went wrong and nothing moved. Try again.",
-            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first."
+            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow."
         },
         "link": {
             "button": "Link Twitch account",
@@ -21998,7 +22023,8 @@
             "inProgress": "{{name}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
-            "failed": "Something went wrong and nothing moved. Try again."
+            "failed": "Something went wrong and nothing moved. Try again.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
         }
     },
     "capacity": {

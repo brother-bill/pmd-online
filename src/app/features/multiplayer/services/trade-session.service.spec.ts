@@ -23,6 +23,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { TradeLedgerService, type TradeLedgerCommand } from './trade-ledger.service';
 import { TRADE_SECRET_STORAGE_KEY, TradeSessionService } from './trade-session.service';
 import { TurnCredentialsService } from './turn-credentials.service';
+import { FakePartyGoods } from '../../../../testing/fake-party-goods';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
@@ -262,6 +263,7 @@ interface Player {
     ledger: FakeLedger;
     busy: { run: WritableSignal<boolean> };
     muted: Set<string>;
+    goods: FakePartyGoods;
     incoming: TradeView[];
     injector: ReturnType<typeof createEnvironmentInjector>;
 }
@@ -300,6 +302,7 @@ describe('TradeSessionService over the party room', () => {
         localStorage.setItem(TRADE_SECRET_STORAGE_KEY, SECRETS[name]);
         const busy = { run: signal(false) };
         const muted = new Set<string>();
+        const goods = new FakePartyGoods();
         const injector = createEnvironmentInjector(
             [
                 {
@@ -312,6 +315,7 @@ describe('TradeSessionService over the party room', () => {
                 },
                 PartySessionService,
                 { provide: TradeLedgerService, useValue: ledger },
+                goods.provider(),
                 { provide: ChatService, useValue: { isMuted: (team: string) => muted.has(team) } },
                 {
                     provide: DungeonRunService,
@@ -331,7 +335,7 @@ describe('TradeSessionService over the party room', () => {
         const incoming: TradeView[] = [];
         trade.onIncoming = view => incoming.push(view);
         const player: Player = {
-            name, peerId: room.peerId, room, session, trade, ledger, busy, muted, incoming, injector,
+            name, peerId: room.peerId, room, session, trade, ledger, busy, muted, goods, incoming, injector,
         };
         players.push(player);
         return player;
@@ -426,6 +430,43 @@ describe('TradeSessionService over the party room', () => {
 
         await ann.trade.dismiss();
         expect(ann.trade.live()).toBeNull();
+    });
+
+    it('holds a trade to what each may still take in today, and says so on both tables first', async () => {
+        const ann = await boot('Ann', new FakeLedger({ [ORAN]: 9 }));
+        const bob = await boot('Bob', new FakeLedger({ [APPLE]: 3 }));
+        await party(ann, bob);
+        bob.goods.left = 2;
+
+        await negotiate(ann, bob, [[ORAN, 3]], [[APPLE, 1]]);
+        expect(phase(ann)).toBe('open');
+        expect(ann.trade.live()).toMatchObject({ myReady: false, overLimit: { side: 'theirs', items: 3, room: 2 } });
+        expect(bob.trade.live()).toMatchObject({ myReady: false, overLimit: { side: 'mine', items: 3, room: 2 } });
+
+        await ann.trade.offer([[ORAN, 2]]);
+        await settle();
+        await ann.trade.ready();
+        await bob.trade.ready();
+        await settle();
+        expect(phase(ann)).toBe('done');
+        expect(bob.ledger.bagOf()).toEqual({ [APPLE]: 2, [ORAN]: 2 });
+    });
+
+    it('asks again at Ready: room used up since the table opened counts', async () => {
+        const ann = await boot('Ann', new FakeLedger({ [ORAN]: 9 }));
+        const bob = await boot('Bob', new FakeLedger({}));
+        await party(ann, bob);
+        expect(await ann.trade.request(bob.peerId)).toBe('asked');
+        await settle();
+        await bob.trade.accept();
+        await settle();
+        await ann.trade.offer([[ORAN, 3]]);
+        await settle();
+        expect(bob.trade.live()!.overLimit).toBeNull();
+        bob.goods.left = 1;
+        await bob.trade.ready();
+        await settle();
+        expect(bob.trade.live()).toMatchObject({ myReady: false, overLimit: { side: 'mine', items: 3, room: 1 } });
     });
 
     it('hands over a gift: the same flow with one side empty', async () => {

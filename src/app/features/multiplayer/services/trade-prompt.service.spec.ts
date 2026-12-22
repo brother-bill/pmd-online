@@ -43,6 +43,7 @@ function view(id: string, phase: TradePhase, extra: Partial<TradeView> = {}): Tr
         canCancel: ['asking', 'asked', 'open'].includes(phase),
         handingOver: false,
         readyDeadline: null,
+        overLimit: null,
         lastChange: null,
         ...extra,
     };

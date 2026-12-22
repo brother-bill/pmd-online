@@ -791,8 +791,20 @@ export type FloorIntent =
      * so a catcher who is gone, full or never hears of it loses nothing.
      *
      * `boxFoe`: a Treasure Box's foe (`floor-item-wire.ts`).
+     *
+     * `spawned`: the floor made it (what a beaten foe left), so it is no
+     * player's goods (`party-goods.ts`). Absent, it left a player's bag, and
+     * the host refuses an item a trade refuses.
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string; boxFoe?: string }
+    | {
+          kind: 'dropItem';
+          at: GridPos;
+          itemKey: string;
+          count?: number;
+          catcher?: string;
+          boxFoe?: string;
+          spawned?: true;
+      }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -1228,6 +1240,8 @@ export type FloorEventBody =
           catcherPeerId?: string;
           /** A Treasure Box's foe (see the `dropItem` intent). */
           boxFoe?: string;
+          /** The floor made it (see the `dropItem` intent). */
+          spawned?: true;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the

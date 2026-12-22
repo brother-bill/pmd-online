@@ -437,6 +437,7 @@ export const pmdBagSchema = {
          * until a Cleanse Orb frees them, and that has to survive a save.
          * Absent means none, which is exactly what a pre-v1 bag held.
          */
+        // A parked run's bag coming home leaves its receipts here too (`SaveService.returnParkedItems`).
         tutorialSkipReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
         stickyQty: {
             type: 'number',

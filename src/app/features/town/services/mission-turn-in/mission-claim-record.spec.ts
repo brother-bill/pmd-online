@@ -14,6 +14,7 @@ import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unloc
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService } from '../egg.service';
 import type { EggReceipt } from '../egg.service';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 
 /**
@@ -67,6 +68,7 @@ describe('the mission claim record (doc 82 §9)', () => {
         eggAnswer = 'storage';
         TestBed.configureTestingModule({
             providers: [
+                new FakePartyGoods().provider(),
                 { provide: DatabaseService, useValue: db },
                 { provide: ItemGrantService, useValue: { grant: async () => undefined } },
                 { provide: EggService, useValue: { receive: async () => eggAnswer } },

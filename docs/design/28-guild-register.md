@@ -775,6 +775,30 @@ instead of hiding the option. Freeing is a
 soft delete on the server (status), a hard delete locally (the RxDB row goes;
 the save is the player's).
 
+**Spare duplicates, all at once** (#7371, owner 2026-12-21). The select mode has
+one button for them beside "Select this page". With the Duplicates filter (§7)
+off it reads "Show duplicates" and turns the filter on. With it on it reads
+"Select all duplicates" and marks every spare of the view, on every page; once
+they are all marked it unmarks them. Marks made on anyone else stay either way.
+
+- **What a spare is**: `spareDuplicates` (`roster-duplicates.ts`), read through
+  `SaveService.spareDuplicates(filters)`. Copies share a species, a coat and an
+  arrived form. They are grouped over the whole roster, party included, and one
+  copy of each group is kept before the view's filters narrow the answer, so one
+  of each always stays. Favorites, the party, raid prizes and gifts are never
+  marked this way, though the player can still mark them one by one.
+- **Keeping one out**: a press on a marked cell unmarks it for this time. The
+  favorite star keeps it out every time. There is no second flag.
+- **Who can never be marked** (`permanentReason`): the hero, the partner, the
+  leader, and any Pokémon that joined as a starter or a partner, which quiz
+  retakes can make many of. Neither a press, nor "Select this page", nor the
+  duplicates button takes them; they carry the ⚓, and a press says why. This is
+  stricter than what can be freed: a retake's starter can still be set free from
+  its own cell's menu.
+- **The confirmation** says which ones are shiny in words, and says that one of
+  each stays when every mark is a spare (over the whole roster, whatever the
+  view). Its list scrolls between the title and the two buttons, on a phone too.
+
 ---
 
 ## §7 Pagination: a thousand rows on a retro list

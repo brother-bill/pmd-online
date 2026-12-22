@@ -717,6 +717,14 @@ export class TurnEngine implements TurnEngineContext {
     }) => Promise<'party' | 'storage' | null>;
 
     /**
+     * Whether the local roster can take one more, asked once a wild would
+     * join (doc 93 §5.3). At the cap it does not ask, so the "wants to join"
+     * line is not logged; `onWildRecruit` still hears of it and says what
+     * became of it. Unset means there is room.
+     */
+    hasRecruitRoom?: () => Promise<boolean>;
+
+    /**
      * The team-rank recruit bonus (doc 04), set by the scene when the floor
      * starts. Rank cannot change mid-floor, so a stored value is safe. The
      * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
@@ -1373,6 +1381,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
 
+    /** Party floors: see `TurnEngineContext.floorItemRefusal`. The scene sets it; solo has none. */
+    floorItemRefusal?: (at: GridPosition) => LogLine | null;
+
+    /** Party floors: did what lies on `at` come out of a player's bag? Solo has none. */
+    floorItemIsGoods?: (at: GridPosition) => boolean;
+
+    /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
+    private readonly carriesGoods = new WeakSet<DungeonEntity>();
+
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
@@ -1450,7 +1467,9 @@ export class TurnEngine implements TurnEngineContext {
         // A full bag reaches a ware only on a hostile carpet (a calm one
         // refuses with its own line): swapped off the shelf, it is stolen
         // all the same (`TileInteractionHandler.pickUpTileItem`).
-        const stolenPrice = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice;
+        const taken = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        const stolenPrice = taken?.shopPrice;
+        const own = taken?.own ? { own: true as const } : {};
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
@@ -1462,6 +1481,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             count,
             missionId,
+            ...own,
         });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             x: pos.x,
@@ -1667,9 +1687,10 @@ export class TurnEngine implements TurnEngineContext {
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
      * a foe's box and an ally's or a foe's fall leave it off.
      * `count` is the stack laid down (a Pay Day pile's Poké); the event
-     * carries it only above 1, where an absent count reads as 1.
+     * carries it only above 1, where an absent count reads as 1. `spawned`
+     * marks what a beaten foe left, which is nobody's goods.
      */
-    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1, spawned = false): boolean {
         const pos = this.freeFloorItemTile(from);
         if (!pos) return false;
         this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
@@ -1679,6 +1700,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             ...(count > 1 ? { count } : {}),
             ...(fromBag ? { fromBag: true as const } : {}),
+            ...(spawned ? { spawned: true as const } : {}),
         });
         return true;
     }
@@ -3060,7 +3082,9 @@ export class TurnEngine implements TurnEngineContext {
         const itemKey = defeated.heldItem;
         if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
         defeated.heldItem = null;
-        if (!this.scatterItem(itemKey, at)) return;
+        // Off a teammate's drop it is still a player's goods; anything else a
+        // foe held is what the floor made.
+        if (!this.scatterItem(itemKey, at, false, 1, !this.carriesGoods.has(defeated))) return;
         this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
@@ -3087,7 +3111,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!isPayDay(killingMove) || !candidate.isEnemy || candidate.isBoss) return;
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || this.isPuppet()) return;
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
-        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount, true)) return;
         this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
     }
 
@@ -6213,7 +6237,7 @@ export class TurnEngine implements TurnEngineContext {
         const item = exclusiveItemOfKind(killer.stats, 'pokeDropUp');
         if (!item || !chance(BALANCE.exclusiveItems.pokeDropChance)) return;
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
-        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount)) return;
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount, true)) return;
         this.addMessage('dungeon.log.item.exclusive-poke', { name: who(killer), item, amount });
     }
 
@@ -6231,7 +6255,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Lay a box a fallen foe left, and say so. */
     private leaveBox(box: string, at: GridPosition): void {
-        if (!this.scatterItem(box, at)) return;
+        if (!this.scatterItem(box, at, false, 1, true)) return;
         // "The Nifty Box fell to the ground." — the line a thrown item's
         // landing prints, said here of the box the foe left.
         this.addMessage('dungeon.log.item.throw-landed', { item: getItemDef(box)?.name ?? box });
@@ -6889,7 +6913,8 @@ export class TurnEngine implements TurnEngineContext {
         // of the bag (`TrapEffectHandler.trip`); an ally's or a foe's out of
         // a hand, which no co-op refund pays back (#6482).
         if (result.droppedItemKey) {
-            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer);
+            const foes = isEnemy(entity) && !this.carriesGoods.has(entity);
+            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer, 1, foes);
         }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
@@ -7270,6 +7295,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.wildPicksUpAt(entity, pos)) return;
         const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
         if (!item || !this.dungeonState.pickUpItem(pos.x, pos.y)) return;
+        if (this.floorItemIsGoods?.(pos)) this.carriesGoods.add(entity);
         const { itemKey, count } = item;
         entity.heldItem = itemKey;
         entity.heldItemSticky = false;
@@ -7280,6 +7306,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, {
             tiles: [{ x: pos.x, y: pos.y, itemKey, count }],
+            byWild: true,
             cause: seen ? 'pickup' : 'unseen-pickup',
         });
     }
@@ -8548,6 +8575,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             const nearest = this.dungeonState
                 .getItemLocations()
+                .filter(item => !this.floorItemRefusal?.(item))
                 .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
@@ -8595,7 +8623,8 @@ export class TurnEngine implements TurnEngineContext {
             .getItemLocations()
             .filter(item => {
                 const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
-                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined
+                    && !this.floorItemRefusal?.(item);
             })
             .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
         if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
@@ -8652,7 +8681,7 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         this.dungeonState.setItemAt(feet.x, feet.y, itemKey, count);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count, spawned: true });
         await this.handleFullBag(itemKey, feet, count, undefined, 'trawl');
     }
 
@@ -10206,9 +10235,10 @@ export class TurnEngine implements TurnEngineContext {
      * the same `ITEM_PICKED_UP` and so the same host claim as walking onto
      * it, which is what keeps it in exactly one bag. Nothing is eaten.
      *
-     * A full bag, a KO or a tile that no longer holds that item (somebody
-     * got there first) leaves it where it is: on the floor, pickable by
-     * anyone, never lost. Returns whether we caught it.
+     * A full bag, a KO, the daily limit on goods from other players or a
+     * tile that no longer holds that item (somebody got there first) leaves
+     * it where it is: on the floor, pickable by anyone, never lost. Returns
+     * whether we caught it.
      */
     catchThrownItem(at: GridPosition, itemKey: string, count = 1): boolean {
         const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
@@ -10219,6 +10249,11 @@ export class TurnEngine implements TurnEngineContext {
             item.shopPrice !== undefined ||
             this.playerAdapter.stats.hp <= 0
         ) {
+            return false;
+        }
+        const refusal = this.floorItemRefusal?.(at);
+        if (refusal) {
+            this.addMessage(refusal);
             return false;
         }
         const name = getItemDef(itemKey)?.name ?? itemKey;
@@ -11822,15 +11857,18 @@ export class TurnEngine implements TurnEngineContext {
         const roll = gameplayRng();
         if (!candidate.shiny && roll >= chance) return;
 
-        this.addMessage(
-            logLine(
-                candidate.shiny
-                    ? 'dungeon.log.recruit.offer-shiny'
-                    : 'dungeon.log.recruit.offer',
-                // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
-                { name: entityRef('neutral', candidate.species) },
-            ),
-        );
+        // After the draw, so a full roster spends exactly what one with room does.
+        if ((await this.hasRecruitRoom?.()) ?? true) {
+            this.addMessage(
+                logLine(
+                    candidate.shiny
+                        ? 'dungeon.log.recruit.offer-shiny'
+                        : 'dungeon.log.recruit.offer',
+                    // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
+                    { name: entityRef('neutral', candidate.species) },
+                ),
+            );
+        }
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage('dungeon.log.recruit.joined', { name: entityRef('ally', candidate.species) });
