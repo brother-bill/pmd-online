@@ -10,7 +10,7 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
-import { chamberPlacements } from '../../../shared/config/exclusive-items/exclusive-chamber-placements';
+import { builtChamberPlacements } from '../../../shared/config/exclusive-items/exclusive-chamber-placements';
 import { DEPOSIT_BOX_IDS } from '../../../shared/config/deposit-box.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -21,9 +21,9 @@ import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
 
 /**
- * Doc 88 §5.1, EX-3b, through the scene: a type Silk's floor always has a
- * sealed staircase, and the chamber behind it always holds the box AND the
- * Silk; on an expedition only. The rule itself is `exclusive-chamber.spec.ts`.
+ * Doc 88 §5.1, EX-3b and EX-5, through the scene: a type Silk's or built
+ * legend item's floor always has a sealed staircase, and the chamber behind
+ * it always holds the box AND the item; on an expedition only. The rule itself is `exclusive-chamber.spec.ts`.
  */
 
 const SIDE_PATH = 'side-path';
@@ -133,14 +133,13 @@ describe("a Silk's floor is always sealed", () => {
         expect(addMessage).toHaveBeenCalledExactlyOnceWith(SEALED_LINE);
     });
 
-    it('every chamber Silk\'s floor finds a tile for its seal', () => {
-        const silks = chamberPlacements().filter(entry => entry.item.endsWith('Silk'));
-        expect(silks).toHaveLength(18);
-        for (const { item, dungeonId, floor } of silks) {
+    it('every built chamber floor finds a tile for its seal, a legend\'s included', () => {
+        const floors = new Map(builtChamberPlacements().map(entry => [`${entry.dungeonId} B${entry.floor}F`, entry]));
+        for (const [where, { dungeonId, floor }] of floors) {
             for (const seed of unsealedSeeds(3, floor)) {
                 const built = floorScene({ dungeonId, seed });
                 built.placeSeal(floor);
-                expect(built.seals(), `${item}, seed ${seed}`).toHaveLength(1);
+                expect(built.seals(), `${where}, seed ${seed}`).toHaveLength(1);
             }
         }
     });
@@ -161,7 +160,7 @@ describe("a Silk's floor is always sealed", () => {
     it('a free-roam floor is not sealed', () => {
         // Free roam rolls on the floor NUMBER, so take a Silk floor whose
         // number rolls no seal.
-        const { dungeonId, floor } = chamberPlacements().find(
+        const { dungeonId, floor } = builtChamberPlacements().find(
             entry => entry.item.endsWith('Silk') && !floorHasSealedStairs(entry.floor),
         )!;
         const { placeSeal, seals } = floorScene({ active: false, dungeonId });
@@ -216,5 +215,30 @@ describe('the chamber behind it', () => {
     it('holds no Silk on the floor beside it, and nor does the treasure room', async () => {
         expect((await chamberItems(SILK_FLOOR - 1)).ids).not.toContain(SILK);
         expect((await chamberItems(SILK_FLOOR, {}, 'room')).ids).not.toContain(SILK);
+    });
+});
+
+describe('a chamber with two legends', () => {
+    const DUNGEON = 'water-maze';
+    const FLOOR = 3;
+    const LEGENDS = ['seabed_veil', 'air_blade'];
+
+    it('holds both on different tiles, beside the box and the rolled items it had', async () => {
+        const { items, ids, loadedArt } = await chamberItems(FLOOR, { dungeonId: DUNGEON });
+        const plain = await chamberItems(FLOOR, { dungeonId: DUNGEON, kind: 'pit' });
+        const tiles = [...items].filter(([, id]) => LEGENDS.includes(id));
+        expect(tiles.map(([, id]) => id).sort()).toEqual([...LEGENDS].sort());
+        expect(new Set(tiles.map(([at]) => at)).size).toBe(LEGENDS.length);
+        expect(ids).toContain(chamberTreasure(SEED, 40));
+        expect(ids).toHaveLength(BALANCE.sealedChamberItems + 1 + LEGENDS.length);
+        expect(loadedArt).toEqual(expect.arrayContaining(LEGENDS));
+        for (const [at] of tiles) items.delete(at);
+        expect([...items].sort()).toEqual([...plain.items].sort());
+    });
+
+    it.each(OTHER_KINDS)('holds neither on a %s run', async kind => {
+        const { ids } = await chamberItems(FLOOR, { dungeonId: DUNGEON, kind });
+        expect(ids).toContain(chamberTreasure(SEED, 40));
+        for (const legend of LEGENDS) expect(ids).not.toContain(legend);
     });
 });

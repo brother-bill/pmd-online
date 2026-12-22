@@ -105,61 +105,62 @@ Items by what their effect needs: **629** exist, **213** adapt, **68** new.
 ## Locked-chamber placements
 
 Where each chamber item sits in this game (owner 2026-12-12, doc 88 §5.1): our deepest dungeon whose theme matches
-the item's type, at the EoS floor number.
+the item's type, at the EoS floor number. An item lies in its chamber once the engine reads its effect from the bag
+(`builtChamberPlacements`); until then its place waits.
 
-| Item | Type | EoS location | Theme | Here |
-|---|---|---|---|---|
-| Freeze Veil | Ice | Zero Isle North B19F | ice | Ice Maze B19F |
-| Thunder Veil | Electric | Zero Isle North B19F | electric | Sealed Ruin B19F |
-| Fire Veil | Fire | Zero Isle North B19F | fire | Golden Chamber B19F |
-| Havoc Robe | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F |
-| Life Ring | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F |
-| Bolt Fang | Electric | Zero Isle South B25F | electric | Sealed Ruin B25F |
-| Flare Fang | Fire | Zero Isle South B25F | fire | Golden Chamber B25F |
-| Aqua Mantle | Water | Zero Isle South B25F | water | Water Maze B25F |
-| Silver Veil | Psychic | Miracle Sea (Deep Miracle Sea 3) | space | Future Temporal Tower B3F |
-| Rainbow Veil | Fire | Zero Isle South B25F | fire | Golden Chamber B25F |
-| Chrono Veil | Psychic | Zero Isle South B15F | space | Future Temporal Tower B15F |
-| Rock Sash | Rock | Concealed Ruins B29F | rock | Rock Path B29F |
-| Ice Sash | Ice | Concealed Ruins B29F | ice | Ice Maze B29F |
-| Steel Sash | Steel | Concealed Ruins B29F | steel | Future Temporal Tower B29F |
-| Heart Brooch | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F |
-| Eon Veil | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F |
-| Seabed Veil | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F |
-| Terra Ring | Ground | Zero Isle West B25F | desert | Desert Region B25F |
-| SkyHigh Veil | Dragon | Spacial Rift (Deep Spacial Rift 9) | sky | Hidden Highland B9F |
-| Wish Mantle | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F |
-| Revive Robe | Psychic | Zero Isle North B22F | space | Future Temporal Tower B22F |
-| Shadow Veil | Ghost | Zero Isle North B22F | spooky | Silent Chasm B22F |
-| Plasma Veil | Electric | Spacial Rift (Deep Spacial Rift 9) | electric | Sealed Ruin B9F |
-| Edify Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
-| Charity Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
-| Hope Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F |
-| Time Shield | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F |
-| Air Blade | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F |
-| Searing Ring | Fire | Zero Isle West B25F | fire | Golden Chamber B25F |
-| Ancient Ring | Normal | Concealed Ruins B29F | meadow | Side Path B29F |
-| Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F |
-| Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F |
-| Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F |
-| White Silk | Normal | Zero Isle East B40F | meadow | Side Path B40F |
-| Red Silk | Fire | Midnight Forest B15F | fire | Golden Chamber B15F |
-| Blue Silk | Water | Lake Afar B15F | water | Water Maze B15F |
-| Grass Silk | Grass | Mt. Mistral B15F | grass | Uproar Forest B15F |
-| Yellow Silk | Electric | Shimmer Hill B15F | electric | Sealed Ruin B15F |
-| Clear Silk | Ice | Zero Isle North B16F | ice | Ice Maze B16F |
-| Orange Silk | Fighting | Zero Isle North B26F | mountain | Northern Range Peak B26F |
-| Pink Silk | Poison | Zero Isle West B9F | poison | Silent Chasm B9F |
-| Brown Silk | Ground | Zero Isle North B10F | desert | Desert Region B10F |
-| Sky Silk | Flying | Zero Isle North B13F | sky | Hidden Highland B13F |
-| Gold Silk | Psychic | Zero Isle West B13F | space | Future Temporal Tower B13F |
-| Green Silk | Bug | Zero Isle North B30F | forest | Uproar Forest B30F |
-| Gray Silk | Rock | Zero Isle West B21F | rock | Rock Path B21F |
-| Purple Silk | Ghost | Zero Isle West B29F | spooky | Silent Chasm B29F |
-| Royal Silk | Dragon | Zero Isle East B20F | sky | Hidden Highland B20F |
-| Black Silk | Dark | Zero Isle West B33F | spooky | Silent Chasm B33F |
-| Iron Silk | Steel | Zero Isle North B35F | steel | Future Temporal Tower B35F |
-| Pixie Silk | Fairy | none (addition; B15F, as the Silks outside Zero Isle) | meadow | Side Path B15F |
+| Item | Type | EoS location | Theme | Here | In the chamber |
+|---|---|---|---|---|---|
+| Freeze Veil | Ice | Zero Isle North B19F | ice | Ice Maze B19F | waits for its effect |
+| Thunder Veil | Electric | Zero Isle North B19F | electric | Sealed Ruin B19F | waits for its effect |
+| Fire Veil | Fire | Zero Isle North B19F | fire | Golden Chamber B19F | waits for its effect |
+| Havoc Robe | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F | lies there |
+| Life Ring | Psychic | Zero Isle West B17F | space | Future Temporal Tower B17F | lies there |
+| Bolt Fang | Electric | Zero Isle South B25F | electric | Sealed Ruin B25F | lies there |
+| Flare Fang | Fire | Zero Isle South B25F | fire | Golden Chamber B25F | lies there |
+| Aqua Mantle | Water | Zero Isle South B25F | water | Water Maze B25F | lies there |
+| Silver Veil | Psychic | Miracle Sea (Deep Miracle Sea 3) | space | Future Temporal Tower B3F | lies there |
+| Rainbow Veil | Fire | Zero Isle South B25F | fire | Golden Chamber B25F | waits for its effect |
+| Chrono Veil | Psychic | Zero Isle South B15F | space | Future Temporal Tower B15F | waits for its effect |
+| Rock Sash | Rock | Concealed Ruins B29F | rock | Rock Path B29F | lies there |
+| Ice Sash | Ice | Concealed Ruins B29F | ice | Ice Maze B29F | lies there |
+| Steel Sash | Steel | Concealed Ruins B29F | steel | Future Temporal Tower B29F | lies there |
+| Heart Brooch | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F | waits for its effect |
+| Eon Veil | Dragon | Zero Isle West B17F | sky | Hidden Highland B17F | waits for its effect |
+| Seabed Veil | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F | lies there |
+| Terra Ring | Ground | Zero Isle West B25F | desert | Desert Region B25F | lies there |
+| SkyHigh Veil | Dragon | Spacial Rift (Deep Spacial Rift 9) | sky | Hidden Highland B9F | lies there |
+| Wish Mantle | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F | waits for its effect |
+| Revive Robe | Psychic | Zero Isle North B22F | space | Future Temporal Tower B22F | lies there |
+| Shadow Veil | Ghost | Zero Isle North B22F | spooky | Silent Chasm B22F | lies there |
+| Plasma Veil | Electric | Spacial Rift (Deep Spacial Rift 9) | electric | Sealed Ruin B9F | waits for its effect |
+| Edify Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
+| Charity Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
+| Hope Robe | Psychic | Zero Isle East B15F | space | Future Temporal Tower B15F | waits for its effect |
+| Time Shield | Steel | Zero Isle South B15F | steel | Future Temporal Tower B15F | lies there |
+| Air Blade | Water | Miracle Sea (Deep Miracle Sea 3) | water | Water Maze B3F | lies there |
+| Searing Ring | Fire | Zero Isle West B25F | fire | Golden Chamber B25F | waits for its effect |
+| Ancient Ring | Normal | Concealed Ruins B29F | meadow | Side Path B29F | lies there |
+| Nether Veil | Ghost | Zero Isle West B25F | spooky | Silent Chasm B25F | waits for its effect |
+| Lunar Veil | Psychic | Spacial Rift (Deep Spacial Rift 9) | space | Future Temporal Tower B9F | waits for its effect |
+| Eclipse Robe | Dark | Zero Isle North B22F | spooky | Silent Chasm B22F | waits for its effect |
+| White Silk | Normal | Zero Isle East B40F | meadow | Side Path B40F | lies there |
+| Red Silk | Fire | Midnight Forest B15F | fire | Golden Chamber B15F | lies there |
+| Blue Silk | Water | Lake Afar B15F | water | Water Maze B15F | lies there |
+| Grass Silk | Grass | Mt. Mistral B15F | grass | Uproar Forest B15F | lies there |
+| Yellow Silk | Electric | Shimmer Hill B15F | electric | Sealed Ruin B15F | lies there |
+| Clear Silk | Ice | Zero Isle North B16F | ice | Ice Maze B16F | lies there |
+| Orange Silk | Fighting | Zero Isle North B26F | mountain | Northern Range Peak B26F | lies there |
+| Pink Silk | Poison | Zero Isle West B9F | poison | Silent Chasm B9F | lies there |
+| Brown Silk | Ground | Zero Isle North B10F | desert | Desert Region B10F | lies there |
+| Sky Silk | Flying | Zero Isle North B13F | sky | Hidden Highland B13F | lies there |
+| Gold Silk | Psychic | Zero Isle West B13F | space | Future Temporal Tower B13F | lies there |
+| Green Silk | Bug | Zero Isle North B30F | forest | Uproar Forest B30F | lies there |
+| Gray Silk | Rock | Zero Isle West B21F | rock | Rock Path B21F | lies there |
+| Purple Silk | Ghost | Zero Isle West B29F | spooky | Silent Chasm B29F | lies there |
+| Royal Silk | Dragon | Zero Isle East B20F | sky | Hidden Highland B20F | lies there |
+| Black Silk | Dark | Zero Isle West B33F | spooky | Silent Chasm B33F | lies there |
+| Iron Silk | Steel | Zero Isle North B35F | steel | Future Temporal Tower B35F | lies there |
+| Pixie Silk | Fairy | none (addition; B15F, as the Silks outside Zero Isle) | meadow | Side Path B15F | lies there |
 
 ## Type items
 

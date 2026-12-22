@@ -9,8 +9,9 @@ of Sky's exclusive items" and TRACKS adherence. This is that redesign, written
 the same day by fleet job 9129. It was renumbered 88 because two other
 documents took 87 (move ranks #2651, seeded runs #2653). The fidelity rule in
 §1 is the owner's, from the Bulbapedia page they pasted. The source table, the
-engine map and the tracking are this job's, and they are built. No item is in
-the game yet: content lands through the tickets in §8.
+engine map and the tracking are this job's, and they are built. The items land
+through the tickets in §8, and each one's status is in
+`docs/audit/exclusive-items.md`.
 **The owner answered §10 on 2026-12-12 with changes** (fleet job 9193): Q1
 and Q5 as recommended; eggs get a hatching plan and a ticket instead of being left
 unbuilt (EX-8, §11); a Fairy family after mainline (§2.5); and the swap rule
@@ -49,6 +50,11 @@ written out in plain words (§2.3). This revision carries those answers._
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
+- **Three sources give items today** (§8): sealed chambers hold the 18 type
+  Silks (EX-3b) and each legend item whose effect works (EX-5), 5★ daily
+  notices pay the type Dusts (EX-3c), and a hatched Egg can bring its egg
+  item (EX-8). The Swap Shop (EX-2) and foe-dropped Treasure Boxes (EX-4)
+  are not built.
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
   - Q1 (the set): all 910 items, in waves.
   - Q2 (co-op): the bag helps the whole team, as EoS's helps escort clients.
@@ -342,7 +348,8 @@ Where they land: Future Temporal Tower 14 (Psychic and Steel), Silent Chasm
 6 (Ghost, Dark and Poison), Golden Chamber 5, Hidden Highland 5, Sealed Ruin
 4, Water Maze 4, Ice Maze 3, Side Path 3, Desert Region 2, Rock Path 2,
 Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
-"Locked-chamber placements". EX-3 and EX-5 build the chambers there.
+"Locked-chamber placements", which also says whether the item lies there yet
+(§8, "As built (EX-5)").
 
 ## §6 Bag impact
 
@@ -363,7 +370,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 |---|---|
 | `shared/config/exclusive-items/eos-exclusive-items.generated.ts` | the source table, 906 rows (§2) |
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
-| `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
+| `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (186), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, and EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`), `EXCLUSIVE_ITEMS_VERIFIED` (thirty-four: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a) |
 | `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) or a weather's speed (EX-3a, `exclusiveWeatherSpeeds`), and `weatherHolds`, the weather rows' test with Clear in it |
@@ -881,6 +888,31 @@ gets one is the rest of EX-3 (§11.5).
   (alone and beside the Red Armlet). Dual types: Marill's two Gems and
   Bulbasaur's two Globes.
 
+### As built (EX-5, 2026-12-22, ticket #7096)
+
+The legend items lie in their sealed chambers, beside the type Silks EX-3b
+placed. A legend item lies there once its effect works from the bag: 17 of
+the 33 on this date. The other 16 wait for their effect kinds (§11.4).
+
+- **One list.** `builtChamberPlacements()` is `chamberPlacements()` without
+  the items whose effect kind is not in `EXCLUSIVE_EFFECT_KINDS_WIRED`. An
+  item of an unwired kind has no registry row, so it is never laid. When
+  EX-6 wires a kind, its legends appear on their floors with no edit here.
+  `exclusiveChamberItems` reads this list, and the scene did not change.
+- **Behavior (decided).**
+  - EX-3b's rules hold for legends. They lie there on an expedition only, on
+    every visit, for one Key a visit. They are extra to the deposit box and
+    the rolled items. There is no RNG draw and no `GENERATOR_VERSION` change.
+  - Some floors hold two (Future Temporal Tower B17F: Havoc Robe and Life
+    Ring; Water Maze B3F: Seabed Veil and Air Blade), and one Key gives both.
+    The fullest, Future Temporal Tower B15F, will hold six once all 33 are
+    built, and the chamber has room for them.
+  - Shadow Veil lies at Silent Chasm B22F although this game has no Seal
+    status yet, because the tracking counts it as built (EX-1c).
+- **Tracked.** The audit's "Locked-chamber placements" table has a column,
+  "In the chamber", read from the same list. `EXCLUSIVE_ITEMS_NOT_BUILT`
+  stays 186: it counts effects, and this wires none.
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -990,11 +1022,21 @@ The plan is in §8 ("EX-6: the plan"); EX-6a is built.
   rates and what Heal Dew's "while walking" means in a turn.
 - #7091 **EX-6e** to **EX-6g**, the `new` kinds (68 items), in the plan's
   three groups.
+- #7096 **The 16 legend items not in their chambers yet** (§8, "As built
+  (EX-5)"). Each appears on its floor when its effect kind is wired:
+  - EX-6b, `counterStatus`: Plasma Veil, Nether Veil and Eclipse Robe.
+  - EX-6c, `endureChance`: Freeze Veil, Thunder Veil and Fire Veil;
+    `lowHpWarp`: Edify Robe, Charity Robe and Hope Robe; `statusReflect`:
+    Rainbow Veil; `invisibleWhenHit`: Heart Brooch; `speedUpWhenHit`: Eon
+    Veil.
+  - EX-6e, `floorFullHeal`: Wish Mantle and Searing Ring; `floorPpRestore`:
+    Chrono Veil.
+  - EX-6f, `statMovesShareParty`: Lunar Veil.
 
 ### 11.5 The rest of EX-3
 
-The type families' effects are built (§8, EX-3a).
+EX-3 is built: the type families' effects (§8, EX-3a), the Silks in their
+sealed chambers (EX-3b, §5.1) and the Dusts on 5★ daily notices (EX-3c, §5).
 
-- #7091 **EX-3, the sources**: the chamber Silks where §5.1 puts them, and
-  the Dusts on 5★ notices. Until those and the Swap Shop (EX-2) land, only
-  the Dev tools grant gives a player a Gem or a Globe.
+- #7091 **The Gems and Globes** are trades, so until the Swap Shop (EX-2)
+  lands only the Dev tools grant gives a player one.

@@ -10,7 +10,8 @@
  * Everything is read off code, never restated: the source table
  * (`EXCLUSIVE_ITEMS_TABLE`: EoS's items and the Fairy family), the engine map (`EXCLUSIVE_EFFECT_ENGINE`) and
  * the computed statuses (`exclusiveItemStatuses`) and the chamber
- * placements (`chamberPlacements`). The effect lines are the game's own
+ * placements (`chamberPlacements`, and `builtChamberPlacements` for the
+ * ones that lie there now). The effect lines are the game's own
  * words for each kind (`describeExclusiveEffect`, which the items' Info text
  * reads too).
  */
@@ -18,7 +19,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chamberPlacements } from '../src/app/shared/config/exclusive-items/exclusive-chamber-placements';
+import { builtChamberPlacements, chamberPlacements } from '../src/app/shared/config/exclusive-items/exclusive-chamber-placements';
 import { EXCLUSIVE_ITEMS_TABLE } from '../src/app/shared/config/exclusive-items/exclusive-item-additions';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry';
 import { EXCLUSIVE_EFFECT_ENGINE } from '../src/app/shared/config/exclusive-items/exclusive-effects';
@@ -114,18 +115,20 @@ export function report(): string {
         '## Locked-chamber placements',
         '',
         'Where each chamber item sits in this game (owner 2026-12-12, doc 88 §5.1): our deepest dungeon whose theme matches',
-        'the item\'s type, at the EoS floor number.',
+        'the item\'s type, at the EoS floor number. An item lies in its chamber once the engine reads its effect from the bag',
+        '(`builtChamberPlacements`); until then its place waits.',
         '',
-        '| Item | Type | EoS location | Theme | Here |',
-        '|---|---|---|---|---|',
+        '| Item | Type | EoS location | Theme | Here | In the chamber |',
+        '|---|---|---|---|---|---|',
     );
     const dungeonName = new Map(DUNGEON_REGISTRY.map(def => [def.id, def.displayName]));
+    const laid = new Set(builtChamberPlacements().map(entry => entry.item));
     for (const entry of chamberPlacements()) {
         const added = rows.find(row => row.name === entry.item)?.addition !== undefined;
         const eos = added
             ? `none (addition; B${entry.eosFloor}F, as the Silks outside Zero Isle)`
             : /^\d+$/.test(entry.eosFloor) ? `${entry.eosDungeon} B${entry.eosFloor}F` : `${entry.eosDungeon} (${entry.eosFloor})`;
-        out.push(`| ${cell(entry.item)} | ${entry.type} | ${cell(eos)} | ${entry.theme} | ${cell(dungeonName.get(entry.dungeonId) ?? entry.dungeonId)} B${entry.floor}F |`);
+        out.push(`| ${cell(entry.item)} | ${entry.type} | ${cell(eos)} | ${entry.theme} | ${cell(dungeonName.get(entry.dungeonId) ?? entry.dungeonId)} B${entry.floor}F | ${laid.has(entry.item) ? 'lies there' : 'waits for its effect'} |`);
     }
     out.push('');
 

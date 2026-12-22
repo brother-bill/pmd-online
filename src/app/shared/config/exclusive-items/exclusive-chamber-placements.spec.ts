@@ -1,6 +1,7 @@
 import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
 import {
+    builtChamberPlacements,
     chamberPlacements,
     deepestDungeonFor,
     eosChamberFloor,
@@ -8,6 +9,8 @@ import {
     TYPE_THEME,
 } from './exclusive-chamber-placements';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
+import { exclusiveItemStatuses } from './exclusive-items-status';
+import { EXCLUSIVE_EFFECT_KINDS_WIRED } from './exclusive-items.tracking';
 
 /**
  * Doc 88 §5.1, owner Q1 (2026-12-12): every locked-chamber item goes to our
@@ -56,6 +59,22 @@ describe('exclusive items: locked-chamber placements', () => {
         expect(eosChamberFloor('Deep Miracle Sea 3')).toBe(3);
         expect(eosChamberFloor('Deep Spacial Rift 9')).toBe(9);
         expect(eosChamberFloor('the summit')).toBeNull();
+    });
+});
+
+/** Which of those items lie there now (EX-5): no total, so an EX-6 wave leaves this alone. */
+describe('exclusive items: the chamber placements built today', () => {
+    const kindOf = new Map(EXCLUSIVE_ITEMS_TABLE.map(row => [row.name, row.effect.kind]));
+
+    it('are the placements whose effect kind works from the bag, each in its own place', () => {
+        const wired = chamberPlacements().filter(entry => EXCLUSIVE_EFFECT_KINDS_WIRED.has(kindOf.get(entry.item)!));
+        expect(builtChamberPlacements()).toEqual(wired);
+    });
+
+    it('are the chamber items the tracking counts as built', () => {
+        const built = new Set(exclusiveItemStatuses().filter(entry => entry.status !== 'not-started').map(entry => entry.name));
+        const expected = chamberPlacements().map(entry => entry.item).filter(item => built.has(item));
+        expect(builtChamberPlacements().map(entry => entry.item)).toEqual(expected);
     });
 });
 

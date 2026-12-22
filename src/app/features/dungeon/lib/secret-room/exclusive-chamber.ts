@@ -1,15 +1,15 @@
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { chamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
-import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
+import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import type { SecretRoom } from './secret-room-builder';
 
 /**
  * The exclusive items that lie in a sealed chamber at a fixed floor (doc 88
- * §5.1, EX-3b): which ones a floor's chamber holds, and on which tiles.
+ * §5.1, EX-3b and EX-5): which ones a floor's chamber holds, and on which tiles.
  *
- * Where each item sits is `chamberPlacements()`'s answer, never a list here.
+ * Where each item sits is `builtChamberPlacements()`'s answer, never a list here:
+ * the type Silks, and each legend item whose effect works from the bag.
  *
  * Decided:
  *  - The floor always has a sealed staircase, whatever its seed rolls
@@ -30,18 +30,12 @@ import type { SecretRoom } from './secret-room-builder';
  */
 
 /**
- * The placed rows a chamber holds today: the 18 type Silks. The legend
- * items are EX-5's, and this is the one place that leaves them out.
- */
-const CHAMBER_ROWS = EXCLUSIVE_ITEMS_TABLE.filter(row => row.group === 'type');
-
-/**
  * The item ids in the chamber of this dungeon's floor (1-based), in table
- * order; empty on every other floor. A list, because EX-5 puts several on
- * one floor.
+ * order; empty on every other floor. A list, because several legends share
+ * a floor.
  */
 export function exclusiveChamberItems(dungeonId: string, floor: number): string[] {
-    return chamberPlacements(CHAMBER_ROWS)
+    return builtChamberPlacements()
         .filter(placement => placement.dungeonId === dungeonId && placement.floor === floor)
         .map(placement => exclusiveItemId(placement.item));
 }
