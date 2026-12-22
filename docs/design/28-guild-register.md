@@ -776,7 +776,11 @@ registered/unregistered, origin, level band, shiny, favorite; sort: level,
 name, recruited date, registered first. Favorites (a star set from a cell's
 menu at Chansey, roster schema v13, owner 2026-12-06) come first under every
 sort, the chosen sort ordering the starred and the rest, and have a
-Favorites tab beside All / Registered / Unregistered. The store is one
+Favorites tab beside All / Registered / Unregistered. The `duplicates` filter
+(#7371, `roster-duplicates.ts`) is the one RxDB cannot page: a group's size is
+counted over the whole roster, so `queryRoster` reads it all and pages it in
+memory, and while it is on the order is favorites, then most copies, then copies
+side by side, then the chosen sort. The store is one
 shared piece used by all three dialogs. CDK virtual scroll is deliberately not used: it fights the
 cursor model and the `--ui-magnification` pane sizing (doc 22 §5.4 makes the same
 call for the palette).
