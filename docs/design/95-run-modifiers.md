@@ -1,8 +1,7 @@
 # 95. Run modifiers on the Weekly Trial: Hallucination and Trawl first
 
 _Provenance: **a design approved by the owner on 2026-12-21, with the
-recommended answer to every question in §7; RM-1 to RM-3 built, Hallucination
-(RM-4) not yet** (written by
+recommended answer to every question in §7; RM-1 to RM-4 built** (written by
 fleet job 10618 on 2026-12-20, epic #85; the decisions recorded by fleet job
 10939 on 2026-12-21). The player request is painnodanna's "Run
 Modifiers" thread on Discord (2026-12-10): nine "ribbons", each with one
@@ -179,6 +178,34 @@ the team could hold.
 - Nothing in `combat-resolver.ts` changes. The hit that drops a guise
   already exists.
 
+### §3.4 As built (RM-4, fleet job 11055, 2026-12-22)
+
+- **The guise**: `wildIllusionGuise` takes `anySpecies`. A holder of Illusion
+  is asked for its own guise first, on Illusion's own stream, so a Zorua
+  wears the same face with the omen or without. Every other body, and a
+  holder whose floor has nobody else on it, draws from the whole table on the
+  omen's salt. `hallucination.spec.ts` pins the draws.
+- **The hook**: `SpawnOptions.hallucination`, set by the scene from the run's
+  omen. `wildSpawnLook` reads it, so the opening spawn, a Monster House wave
+  and every later spawn (reinforcements, trap summons) are all covered. The
+  scene builds the Kecleon shopkeeper and his hunters itself, without a
+  guise, and the function refuses their ids as well. The Bazaar keeper is
+  not a wild spawn.
+- **The reveal**: `revealFloorMap` (`reveal-floor-map.ts`), called by the orb
+  and by the floor-entry sequence. An arrival prints no line, since the
+  floor-1 line already says it. It reveals what the orb does and no more: a
+  hidden staircase stays hidden.
+- **Spinda**: a Spinda drawn as another species loads that species' sheets
+  with no spot seed, and shows its own spots when the guise drops. A species
+  drawn as a Spinda wears the stock spots, as an Illusion holder does.
+- **The drop's line** always names Illusion. It used to name the body's
+  first ability when the body did not hold Illusion ("Its Run Away wore
+  off!"), which no body in a guise could show before this omen. That is the
+  one change in `combat-resolver.ts`.
+- **A body in its own species' guise** still drops it on the first damaging
+  hit, with Illusion's line ("Geodude was really Geodude! ..."). The line is
+  unchanged (§3.2).
+
 ## §4 Trawl
 
 ### §4.1 The rule
@@ -318,8 +345,7 @@ yet (Open items).
 ## Open items
 
 - none (proposed by fleet job 10939 on 2026-12-21 as fleet tickets `rm-1`
-  to `rm-4`, ids not known here): the build of §8. RM-1, RM-2 and RM-3 are
-  built; RM-4 (Hallucination) is left.
+  to `rm-4`, ids not known here) done: the build of §8, RM-1 to RM-4.
 - none (the pmd-shared half of RM-3, fleet job 11053): the `libs/pmd-shared`
   pin to the commit with the `T` token. Until it moves, the Trawl pick
   reaches the recorder and is dropped (§4.4).

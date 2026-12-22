@@ -400,6 +400,17 @@ describe('Illusion', () => {
         expect(messages.some(line => line.startsWith('Pikachu took'))).toBe(true);
     });
 
+    it("drops a Hallucination guise the same way, off a body with no Illusion (doc 95 §3)", () => {
+        const leader = leaderOf('Machop');
+        const rattata = foeOf('Rattata');
+        rattata.stats.illusion = { species: 'Pikachu', name: 'Pikachu' };
+        const { context, messages, dropped } = makeEngine(leader, [rattata]);
+        strike(leader, context);
+        expect(rattata.stats.illusion).toBeUndefined();
+        expect(dropped).toEqual(['foe']);
+        expect(messages).toContain('Pikachu was really Rattata! Its Illusion wore off!');
+    });
+
     it('drops it on every copy the hit is told to', () => {
         const copy = foeOf('Zoroark');
         copy.stats.illusion = { species: 'Pikachu', name: 'Pikachu' };

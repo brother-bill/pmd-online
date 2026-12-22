@@ -188,6 +188,7 @@ import {
     COLLECTOR_BOXES,
     permanentTravelSpeed,
 } from './iq-skills';
+import { revealFloorMap } from './reveal-floor-map';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
@@ -1795,7 +1796,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     /**
      * The floor's spawn table as the scene handed it over
-     * (`setSpawnerContext`): what a wild Illusion holder's guise is picked
+     * (`setSpawnerContext`): what a wild body's guise is picked
      * from (#6486, part 19), on a follower's roster repair too. Empty before
      * the floor has one.
      */
@@ -1958,6 +1959,10 @@ export class TurnEngine implements TurnEngineContext {
                 // The floor was torn down while the prompt stood open.
                 if (!this.running) return;
             }
+            // Hallucination (doc 95 §3): the layout is known on arrival, as
+            // a Luminous Orb leaves it. No line of its own: the omen's own,
+            // as the run begins, says it.
+            if (this.seededModifierId === 'hallucination') revealFloorMap(this.store);
             this.applyScreenCleaner(this.everyoneOnFloor());
             this.applyFloorEntryTerrain();
             this.applyFloorEntryAbilities(this.everyoneOnFloor());
@@ -7668,8 +7673,9 @@ export class TurnEngine implements TurnEngineContext {
      * outside a Weekly Trial or before the first omen week. Set by the scene
      * as each floor starts (`DungeonRunService.seededModifier`). Each omen
      * is a guarded branch on this value where its effect runs: Trawl in the
-     * floor-entry sequence (`applyTrawl`). Hallucination, in the spawner and
-     * the floor reveal, is RM-4's and changes nothing yet.
+     * floor-entry sequence (`applyTrawl`), and Hallucination's revealed
+     * layout beside it (`revealFloorMap`). Hallucination's guises are the
+     * spawner's (`SpawnOptions.hallucination`, which the scene sets).
      */
     private seededModifierId: SeededModifierId | null = null;
 

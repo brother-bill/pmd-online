@@ -62,7 +62,7 @@ import { markSupport } from './replicated-hits';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
-import { wholeFloorTiles } from './whole-floor-tiles';
+import { revealFloorMap } from './reveal-floor-map';
 import { moveRankPpBonus } from './body-move-ranks';
 import { runLookalikeEffect } from './lookalike-effects';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
@@ -1847,15 +1847,7 @@ export class ItemUseHandler {
 
         switch (effect) {
             case 'reveal-map': {
-                const terrain = this.store.terrainData();
-                // WALLS INCLUDED (`wholeFloorTiles`): the minimap draws
-                // explored walls and nothing else.
-                if (terrain) this.store.markExplored(wholeFloorTiles(terrain));
-                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
-                // well as a map: the field itself stays lit for the rest of
-                // the floor. Said separately, because "revealed" is about the
-                // minimap and this is about what you can see in front of you.
-                const lit = this.store.lightFloor?.() ?? false;
+                const lit = revealFloorMap(this.store);
                 context.addMessage('dungeon.log.item.map-revealed');
                 if (lit) context.addMessage('dungeon.log.item.floor-lit');
                 return true;

@@ -3989,7 +3989,9 @@ export class CombatResolver {
             logLine('dungeon.log.ability.illusion-broke', {
                 guise,
                 name: whoAsItIs(target),
-                ability: abilityNamed(target, 'illusion') || 'Illusion',
+                // Never the body's own ability: under the Hallucination omen
+                // (doc 95 §3) one without Illusion wears a guise too.
+                ability: 'Illusion',
             }),
         );
         if (context.dropIllusion) context.dropIllusion(target);

@@ -157,6 +157,7 @@ import {
     statsAfterRebuild,
     switchDungeonLeader,
     townEntryForme,
+    drawnSpotSeed,
     wildIllusionGuise,
 } from '../lib/turn-system';
 import type {
@@ -4013,6 +4014,9 @@ export class DungeonScene extends BaseScene {
                   // stream off the floor's layout seed (`wild-moveset.ts`):
                   // the same on every client and every visit, salt or none.
                   movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
+                  // The Hallucination omen (doc 95 §3): every wild Pokémon
+                  // wears a guise off this floor's table.
+                  hallucination: this.seededModifier() === 'hallucination',
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
                   // 2026-12-06 and 2026-12-10), on the coat salt a resume
@@ -12546,7 +12550,12 @@ export class DungeonScene extends BaseScene {
         this.enemyBodiesLoading.add(spawn.enemyId);
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
-            const seeded = this.run.isActive() ? { movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()) } : undefined;
+            const seeded = this.run.isActive()
+                ? {
+                      movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
+                      hallucination: this.seededModifier() === 'hallucination',
+                  }
+                : undefined;
             // Same order as the host's own spawn path: moveset first, because
             // it names the animations this enemy can play. Same moves too:
             // the host rolled them off this floor's seed and this id.
@@ -12555,7 +12564,7 @@ export class DungeonScene extends BaseScene {
             // off the same seed, id and spawn table (`wildSpawnLook`).
             const guise = isKecleonShopEnemy(spawn.enemyId)
                 ? undefined
-                : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId);
+                : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId, seeded?.hallucination);
             // A Spinda's spots (doc 94 §7): the host's seed, derived from the
             // same floor seed and id (`wildSpotSeed`), so none rides the wire.
             const spotSeed = wildSpotSeed(spawn.species, spawn.enemyId, seeded);
@@ -12563,7 +12572,7 @@ export class DungeonScene extends BaseScene {
                 this,
                 guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
                 guise ? guise.species : spawn.species,
-                { shiny: spawn.shiny, spots: spotSeed, animations: animationsForMoves(moves) },
+                { shiny: spawn.shiny, spots: drawnSpotSeed(guise?.species ?? spawn.species, spotSeed), animations: animationsForMoves(moves) },
             );
             if (!manager) {
                 this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
@@ -13247,6 +13256,8 @@ export class DungeonScene extends BaseScene {
         this.pokemonLoader
             .loadPokemon(this, enemy.pokemonId, enemy.speciesName, {
                 shiny: enemy.isShiny === true,
+                // A Spinda the Hallucination omen disguised shows its own spots.
+                spots: enemy.spotSeed,
                 animations: animationsForMoves(enemy.moves),
             })
             .then(manager => {
