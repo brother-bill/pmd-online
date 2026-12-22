@@ -20,8 +20,8 @@ import type { LogLine, Translate } from '../log-line/log-line';
  *  - `kitchen.<id>` for the ingredients only the café has.
  *
  * A piece of furniture is `FurnitureDef.nameKey`, the row the home editor
- * already reads. An Explorers of Sky exclusive item has no row yet (doc 88)
- * and shows its English name.
+ * already reads. An Explorers of Sky exclusive item has an `id.<itemId>` row
+ * like any other: doc 88 §2.6 says where its Spanish name comes from.
  */
 
 /** An item name before translation. Narrower than `LogLine`: a param is plain text or one nested line. */
@@ -39,7 +39,7 @@ const englishName = ingredientName;
 export function itemNameLine(id: string): ItemNameLine | string {
     if (isKitchenIngredient(id)) return { key: `item_names.kitchen.${id}` };
     const def = getItemDef(id);
-    if (!def || def.category === 'exclusive') return englishName(id);
+    if (!def) return englishName(id);
     if (def.effect.kind === 'teach-move') return { key: 'item_names.tm', params: { move: def.effect.move } };
     const swatch = getSwatchDef(id);
     if (swatch) {
@@ -86,16 +86,18 @@ export function ingredientNameText(item: string, t: (key: string) => string): st
 let idsByEnglishName: ReadonlyMap<string, string> | null = null;
 
 /**
- * The item each English name belongs to, built once. Only items with a row:
- * the garden's Lucky Charm and Chansey's exclusive one share a name, and
- * the translated one answers for it.
+ * The item each English name belongs to, built once. The garden's Lucky
+ * Charm and Chansey's exclusive one share a name in English and not in
+ * Spanish, so the item that is not exclusive answers for it.
  */
 function idByEnglishName(name: string): string | undefined {
-    idsByEnglishName ??= new Map(
-        Object.values(ITEM_REGISTRY)
-            .filter(def => typeof itemNameLine(def.id) !== 'string')
-            .map(def => [def.name, def.id]),
-    );
+    if (!idsByEnglishName) {
+        const ids = new Map<string, string>();
+        for (const def of Object.values(ITEM_REGISTRY)) {
+            if (def.category !== 'exclusive' || !ids.has(def.name)) ids.set(def.name, def.id);
+        }
+        idsByEnglishName = ids;
+    }
     return idsByEnglishName.get(name);
 }
 

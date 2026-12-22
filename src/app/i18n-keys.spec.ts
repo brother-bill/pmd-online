@@ -532,10 +532,10 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
     // ── item names (`itemNameLine`, item-name.ts) ──
     // Every item with a row of its own: a TM, a swatch and a piece of furniture
-    // are named another way, and the exclusive items have no rows yet.
+    // are named another way.
     'item_names.id.*': one(
         Object.values(ITEM_REGISTRY)
-            .filter(item => !['tm', 'furniture', 'exclusive'].includes(item.category))
+            .filter(item => !['tm', 'furniture'].includes(item.category))
             .map(item => item.id),
     ),
     'item_names.kitchen.*': one(Object.keys(KITCHEN_INGREDIENTS)),

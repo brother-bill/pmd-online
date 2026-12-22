@@ -70,8 +70,9 @@ export function resolveItemId(labels: PostLabelContext, text: string): string {
  * is an item filter, and anything else is taken for a species.
  *
  * A name counts in the player's language and in English, with case and
- * accents folded. The name the shelf shows goes first: in Spanish, "Lucky
- * Charm" is Chansey's, the only item still shown by that name.
+ * accents folded. The name the shelf shows goes first, then the English one.
+ * "Lucky Charm" is two items' English name, and means the garden's; in
+ * Spanish each has its own.
  */
 export function matchItemId(labels: PostLabelContext, text: string): string | null {
     const needle = foldSearchText(text);

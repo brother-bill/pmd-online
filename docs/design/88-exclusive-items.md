@@ -239,6 +239,41 @@ The names are mainline's where it has one (the Fairy Gem, from generation
 family takes no species items: mainline has no exclusive items to copy, and
 EoS's species lines stay EoS's.
 
+### 2.6 The Spanish names
+
+Every exclusive item with a registry row has `item_names.id.<itemId>` in
+`en.json` (the registry's `name`) and `es.json`. Explorers of Sky came out in
+Spanish, and WikiDex's "Objeto característico (Pokémon Mundo misterioso)"
+lists its names per species with their stars
+(<https://www.wikidex.net/wiki/Objeto_caracter%C3%ADstico_(Pok%C3%A9mon_Mundo_misterioso)>,
+revision 3439773, read 2026-12-22). It has all 906. No second source was found
+to check it against.
+
+Of the 909 names, 889 are the game's own:
+
+- 758 as WikiDex writes them. The game shortens a species its own way
+  (Persian Claw is "Siangarra", Clefairy's is "Fairygarra"), and that stays.
+- 125 with a word the DS screen cut short written out: "Pañ." is "Pañuelo",
+  "Alh." is "Alhaja", "Elec." is "Eléctrico" or "Eléctrica".
+- 6 with the spelling put right: Alhaja Algodón, Gema Lodo, Lazo Antojo, Lazo
+  Cellisca, Lazo Vigilia, Toga Huida.
+
+The other 20 are this game's:
+
+- 15 where the Spanish game has a second word for a shape, and one shape is
+  one word here (`item-name.spec.ts`, `SHAPES`). Eleven Capes are "Sayo" there
+  and "Capa" here, as the other Capes are: Bouquet, Frozen, Glacier, Gliscor,
+  Honch, Mirage, Rigid, Sala, Skar, Straw and Tenta. The rest are Banda Dragón
+  ("Fajar Dragón" on WikiDex), Collar Pooch ("Dije Pooch"), Corona Gotas
+  ("Florón Gotas") and Diente Oscuro ("Fauce Oscura").
+- 1 WikiDex has wrong: it gives Zubat's Dodge Bow the name of Golbat's Absorb
+  Scarf ("Pañ. Succión"). It is Lazo Esquiva here.
+- 4 Fairy items (§2.5), which the Spanish game never had: Seda Duende, Ceniza
+  Hada, Joya Hada and Globo Duende ("Duende" is the Pixie Plate's Spanish name).
+
+Evolve Charm has no registry row yet (§11.2), so it has no name row either.
+The Spanish game calls it "Amuleto Muda".
+
 ## §3 How bag items work
 
 - **From the bag.** A copy in the player's bag works, and one that is held

@@ -664,7 +664,7 @@
         },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
-            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): species, dungeon and episode names under #5348; exclusive item names have no item_names row yet and stay English (item-name.ts, #7288); nothing renders it yet"
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): species, dungeon and episode names under #5348; exclusive item names are the English source of item_names.id.* (item-name.ts)"
         },
         "src/app/shared/config/exclusive-items/exclusive-effect-text.ts": {
             "count": 44,
@@ -676,7 +676,7 @@
         },
         "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
             "count": 14,
-            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): exclusive item names, which have no item_names row yet (item-name.ts, #7288), and the addition note; nothing renders it yet"
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): exclusive item names, the English source of item_names.id.* (item-name.ts), and the addition note"
         },
         "src/app/shared/config/exclusive-items/exclusive-item-id.ts": {
             "count": 1,

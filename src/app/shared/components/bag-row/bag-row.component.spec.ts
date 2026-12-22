@@ -87,11 +87,11 @@ describe('BagRowComponent (doc 85 §4)', () => {
         expect(sticky()).toBe(pack.instant('story.bag.sticky.marker'));
         expect(sticky()).not.toBe(spanish);
 
-        // An exclusive item has no Spanish name yet (doc 88).
+        // An exclusive item has a Spanish name like any other (doc 88 §2.6).
         pack.language.set('es');
         fixture.componentInstance.itemId.set('grass_silk');
         fixture.detectChanges();
-        expect(name.getAttribute('lang')).toBe('en');
+        expect(name.hasAttribute('lang')).toBe(false);
     });
 
     it('sizes the sprite to the text by default (the town Bag), with no inline size', () => {

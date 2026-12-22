@@ -171,10 +171,12 @@ describe('Trade Post labels', () => {
             expect(matchItemId(spanish, 'lampara de cristal')).toBe('crystal_lamp');
         });
 
-        it('takes the name the shelf shows before an English one it replaced', () => {
+        it('tells the two Lucky Charms apart by their Spanish names', () => {
             expect(matchItemId(labels, 'Lucky Charm')).toBe('lucky_charm');
             expect(itemName(spanish, 'lucky_charm')).toBe('Amuleto de la Suerte');
-            expect(matchItemId(spanish, 'Lucky Charm')).toBe('chansey_lucky_charm');
+            expect(matchItemId(spanish, 'Amuleto de la Suerte')).toBe('lucky_charm');
+            expect(matchItemId(spanish, 'Amuleto Azar')).toBe('chansey_lucky_charm');
+            expect(matchItemId(spanish, 'Lucky Charm')).toBe('lucky_charm');
         });
 
         it('leaves text that names no item to the species search, and sends it as typed', () => {
