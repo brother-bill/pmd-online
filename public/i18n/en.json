@@ -7242,6 +7242,7 @@
                 "tickets": "Whiscash hands over {{n}} pond ticket(s).",
                 "contest": "Today's contest catch: a {{species}}! Bonus {{n}} tickets!",
                 "storageFull": "The {{species}} thrashes free. The team storage is full, so Whiscash releases it gently.",
+                "shinyHeld": "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
                 "rodUnlocked": {
                     "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",

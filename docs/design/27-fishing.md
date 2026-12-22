@@ -633,6 +633,10 @@ provenance — doc 24). Recruitment's netcode comment (`recruitment.ts:5-13`)
 applies verbatim: owner-authoritative, private roster, **no `caught` event
 and none should be added**.
 
+> **A shiny is held since 2026-12-22** (doc 93 §5.3): at the storage cap the
+> pond's shiny catch waits at the Guild Register and counts as caught. Every
+> other catch is refused as below.
+
 **Full storage.** `getStorageUsage()` (`save.service.ts:418`) is checked
 *before* the cast. If storage is at cap, Whiscash says so and the cast still
 happens — junk, records and the contest still count — but a Pokémon bite is

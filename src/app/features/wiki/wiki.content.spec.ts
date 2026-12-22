@@ -1942,6 +1942,13 @@ describe('Fishing at Whiscash Pond', () => {
         expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
     });
 
+    it('says a catch is let go when storage is full, except a shiny (doc 93 §5.3)', () => {
+        const bites = section('fishing').topics.find(topic => topic.title === 'What bites')?.paragraphs?.join(' ');
+        expect(bites).toContain(
+            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+        );
+    });
+
     it('names rods, tiers, junk and prizes as the game does', () => {
         for (const rod of FISHING_RODS) expect(FISHING_ROD_NAMES[rod.id], rod.id).toBe(enText(rod.nameKey));
         for (const tier of FISH_TIERS) expect(FISH_TIER_NAMES[tier], tier).toBe(enText(`story.fishing.ui.tier.${tier}`).toLowerCase());
