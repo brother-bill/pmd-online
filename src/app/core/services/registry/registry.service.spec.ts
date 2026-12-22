@@ -1218,6 +1218,33 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
     });
 
+    describe('what a raid claim paid into the Post Vault (doc 100 §6)', () => {
+        const paid = { paid: 2000, reason: null };
+
+        async function told(answer: Record<string, unknown> | 'offline') {
+            serve(async () => (answer === 'offline' ? answer : {
+                body: { pokemon: pokemon('uuid-1', { origin: 'raid', species: 'Rayquaza', dexNo: 384, shiny: true }), ...answer },
+            }));
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry } = setup([raid]);
+            const onPostCredit = vi.fn();
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' }, onPostCredit);
+            return onPostCredit;
+        }
+
+        it('is told once, from the claim’s own answer', async () => {
+            expect(await told({ alreadyMinted: false, postCredit: paid })).toHaveBeenCalledExactlyOnceWith(paid);
+        });
+
+        it('is not told by an older server, a replay, or no answer at all', async () => {
+            expect(await told({ alreadyMinted: false })).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+            expect(await told({ alreadyMinted: true, postCredit: paid })).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+            expect(await told('offline')).not.toHaveBeenCalled();
+        });
+    });
+
     it('does not send or queue ordinary wild and boss recruits', async () => {
         const server = fakeRegister();
         server.install();

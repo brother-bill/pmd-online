@@ -210,6 +210,8 @@ describe('RescueTurnInService', () => {
             expect(scenes[1]).toEqual({
                 thankers: [], narration: [esInstant('story.board.vault-credit', { poke: 750 })], rewards: [],
             });
+            // The claim record keeps it, as a board job's does (doc 82 §9).
+            expect(pay.mock.calls[0][2].vaultPoke).toBe(750);
             // The rank-ups still come last.
             expect(order.at(-1)).toBe('rank-ups 0');
         });

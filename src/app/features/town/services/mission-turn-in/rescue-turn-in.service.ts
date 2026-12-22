@@ -101,6 +101,7 @@ export class RescueTurnInService {
             let pointsOnly = false;
             let rpWithheld = false;
             let credit = '';
+            let vaultPoke: number | undefined;
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
                 const result = await this.confirmer.confirm(jobId);
@@ -118,8 +119,9 @@ export class RescueTurnInService {
                 rpWithheld = rescuePointsWithheld(result.job);
                 mission = rescueMissionAsPaid(mission, rpWithheld);
                 credit = postCreditLine(result.job.postCredit, text);
+                vaultPoke = result.job.postCredit?.paid;
             }
-            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival' });
+            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival', vaultPoke });
             if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed, credit });
         }
         if (paid.length === 0) return [];

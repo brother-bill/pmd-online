@@ -233,6 +233,22 @@ describe('MissionTurnInService', () => {
             expect(await turnIns.turnIn(docOf(plain, TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', recruit: null });
         });
 
+        it("carries the server's own word on the vault credit, and records the Poké it says", async () => {
+            completion = { kind: 'recorded', credited: true, postCredit: { paid: 123, reason: null } };
+            const paidOne = await service().turnIn(daily(TODAY), { via: 'board' });
+            expect(paidOne).toMatchObject({ kind: 'paid', vaultCredited: true, postCredit: { paid: 123, reason: null } });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ vaultPoke: 123 }));
+
+            TestBed.resetTestingModule();
+            completion = { kind: 'recorded', credited: false, postCredit: { paid: 0, reason: 'no-run' } };
+            const unpaid = await service().turnIn(daily(TODAY), { via: 'board' });
+            // The job itself is paid; only the vault is not.
+            expect(unpaid).toMatchObject({ kind: 'paid', vaultCredited: false, postCredit: { paid: 0, reason: 'no-run' } });
+            expect(pay).toHaveBeenLastCalledWith(
+                expect.anything(), expect.anything(), expect.not.objectContaining({ vaultPoke: expect.anything() }),
+            );
+        });
+
         it('a daily job whose completion was a replay, refused or never sent is paid without the vault line', async () => {
             for (const answer of [
                 { kind: 'recorded', credited: false },

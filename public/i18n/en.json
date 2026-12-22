@@ -5278,7 +5278,13 @@
                 "claim": "Claim",
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
-                "no_room": "Your roster is still full. {{species}} will keep waiting."
+                "no_room": "Your roster is still full. {{species}} will keep waiting.",
+                "credit": "{{poke}} Poké went to your Post wallet.",
+                "no-credit": {
+                    "no-run": "No Post credit: the Post has no record of this raid run.",
+                    "daily-cap": "No Post credit: you have earned all a day allows.",
+                    "other": "This raid paid no Post credit."
+                }
             },
             "panel": {
                 "back": "Back to the list"
@@ -18334,6 +18340,18 @@
                 "playtester": {
                     "name": "Playtester",
                     "about": "Tries new parts of the game before they ship."
+                },
+                "rescue-regular": {
+                    "name": "Rescue Regular",
+                    "about": "Completed 25 rescues, for 15 different players."
+                },
+                "board-regular": {
+                    "name": "Board Regular",
+                    "about": "Turned in a board job on 30 different days."
+                },
+                "raid-veteran": {
+                    "name": "Raid Veteran",
+                    "about": "Cleared the weekly raid in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}"

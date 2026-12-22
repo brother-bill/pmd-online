@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { PostCredit, UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -163,6 +163,12 @@ import type {
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
+
+/** Why a raid claim paid no Post credit, for the reasons a raid can have; any other reads "other". */
+const RAID_NO_CREDIT_KEYS: Readonly<Partial<Record<string, string>>> = {
+    'no-run': 'story.register.prize.no-credit.no-run',
+    'daily-cap': 'story.register.prize.no-credit.daily-cap',
+};
 
 /**
  * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
@@ -3537,7 +3543,15 @@ export class BossFloor {
             run: this.prizeRun(def.id),
         });
         await this.host.saveService.markRaidClaimed(weekKey);
-        void this.host.guildRegistry.register(entry, 'raid', { weekKey });
+        // What the claim paid into the Post Vault, once the register answers;
+        // null when it never says (an older server, no answer).
+        let answered = false;
+        const credit = new Promise<PostCredit | null>(resolve => {
+            void this.host.guildRegistry
+                .register(entry, 'raid', { weekKey }, resolve)
+                .finally(() => resolve(null));
+        });
+        void credit.then(() => (answered = true));
         // Nothing here reads it any more, but older clients still do.
         this.host.session.updateLocalStatus({ rc: 1 });
 
@@ -3552,6 +3566,23 @@ export class BossFloor {
                 },
                 ...STORY_DIALOG_BACKDROP,
             },
+        );
+        await firstValueFrom(ref.closed);
+        // Usually answered while that box was read. A slow answer never holds
+        // the run's end up: its line comes when it comes, if this floor stands.
+        const told = credit.then(paid => this.tellRaidCredit(paid));
+        if (answered) await told;
+    }
+
+    /** One line on what a raid claim paid into the Post Vault, or that it paid nothing (doc 100 §6). */
+    private async tellRaidCredit(credit: PostCredit | null): Promise<void> {
+        if (!credit || !this.host.stage.scene.isActive()) return;
+        const line = credit.paid > 0
+            ? this.registerText('story.register.prize.credit', { poke: String(credit.paid) })
+            : this.registerText(RAID_NO_CREDIT_KEYS[credit.reason ?? ''] ?? 'story.register.prize.no-credit.other');
+        const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            { data: { lines: [line] }, ...STORY_DIALOG_BACKDROP },
         );
         await firstValueFrom(ref.closed);
     }

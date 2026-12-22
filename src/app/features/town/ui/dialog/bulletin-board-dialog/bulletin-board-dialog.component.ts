@@ -1,6 +1,6 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, turnInCreditLine } from '../../../lib/missions/turn-in-lines';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
@@ -2328,6 +2328,7 @@ export class BulletinBoardDialogComponent {
                 bonusItem: pointsOnly ? null : rescueOfferPaid(result.job),
                 pointsOnly,
                 rpWithheld,
+                postCredit: result.job.postCredit,
             };
             // Today's limit on goods from other players has no room for the
             // offered item (doc 100 §4.8): the job stays finished, and turns
@@ -2380,7 +2381,7 @@ export class BulletinBoardDialogComponent {
                 : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
-                (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
+                this.creditLine(paid) +
                 this.eggReceiptLine(payment.egg),
         );
 
@@ -2425,9 +2426,10 @@ export class BulletinBoardDialogComponent {
         if (recruit) await this.recruitOffers.ask(recruit).catch(this.crashReports.reportRejection('board/recruit'));
     }
 
-    /** The vault half of a first completion (`turn-in-lines.ts`). */
-    private vaultCreditLine(mission: Mission): string {
-        return vaultCreditLine(mission, (key, params) => this.t(key, params));
+    /** What the turn-in paid into the vault, or why nothing, led by a space, or '' (`turn-in-lines.ts`). */
+    private creditLine(paid: TurnInPaid): string {
+        const line = turnInCreditLine(paid, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
     }
 
     /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */

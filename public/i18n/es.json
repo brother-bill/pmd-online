@@ -3446,7 +3446,13 @@
                 "claim": "Reclamar",
                 "claim_aria": "Reclamar el {{species}} variocolor que espera en el registro",
                 "claimed": "✨ {{species}} se ha enviado al Almacén de Kangaskhan.",
-                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando."
+                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando.",
+                "credit": "{{poke}} Pokés fueron a tu monedero de la Oficina.",
+                "no-credit": {
+                    "no-run": "Sin crédito de la Oficina: no consta esta incursión.",
+                    "daily-cap": "Sin crédito de la Oficina: ya has ganado todo el de hoy.",
+                    "other": "Esta incursión no ha dado crédito de la Oficina."
+                }
             },
             "panel": {
                 "back": "Volver a la lista"
@@ -17385,6 +17391,18 @@
                 "playtester": {
                     "name": "Probador",
                     "about": "Prueba partes nuevas del juego antes de que salgan."
+                },
+                "rescue-regular": {
+                    "name": "Rescatador habitual",
+                    "about": "Ha completado 25 rescates, de 15 jugadores distintos."
+                },
+                "board-regular": {
+                    "name": "Habitual del tablón",
+                    "about": "Ha entregado un trabajo del tablón en 30 días distintos."
+                },
+                "raid-veteran": {
+                    "name": "Veterano de incursiones",
+                    "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}"
