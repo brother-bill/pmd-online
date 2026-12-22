@@ -2,10 +2,10 @@
 
 _For [doc 41](../../design/41-world-map.md) §4.4, parent ticket #7156. The
 map's painting has ten clouds and none of them moves. This is the order for
-the operator, who draws with PixelLab. **Status: the picture is missing.**
-The guide tiles and the scripts are committed, and no raw frame has been
-drawn yet. Nothing under `src/` changes here: `WORLD_MAP_STRIPS.sky` stays
-`shipped: false` until ticket `ship-art`._
+the operator, who draws with PixelLab. **Status: drawn on 2026-12-22,
+waiting for the owner's yes.** It is not on the CDN. Nothing under `src/`
+changes here: `WORLD_MAP_STRIPS.sky` stays `shipped: false` until ticket
+`ship-art`._
 
 ## The piece
 
@@ -43,29 +43,30 @@ repaints under them, with the untouchable part as a checkerboard (bottom).
 
 | Tile | Cloud, px | At, source px | PixelLab job id | Seed | Pick |
 |---|---|---|---|---|---|
-| `cloud-01.png` | 23×6 | (176, 61) | not drawn | | |
-| `cloud-02.png` | 29×8 | (199, 23) | not drawn | | |
-| `cloud-03.png` | 43×10 | (242, 37) | not drawn | | |
-| `cloud-04.png` | 29×7 | (287, 62) | not drawn | | |
-| `cloud-05.png` | 25×7 | (319, 16) | not drawn | | |
-| `cloud-06.png` | 50×11 | (356, 42) | not drawn | | |
-| `cloud-07.png` | 29×8 | (433, 27) | not drawn | | |
-| `cloud-08.png` | 41×10 | (501, 49) | not drawn | | |
-| `cloud-09.png` | 34×9 | (562, 18) | not drawn | | |
-| `cloud-10.png` | 27×8 | (600, 57) | not drawn | | |
+| `cloud-01.png` | 23×6 | (176, 61) | `23ae097e-8953-4773-9b3d-199b63b17c8d` | 7475 | returned frames 0 to 3 |
+| `cloud-02.png` | 29×8 | (199, 23) | `d4af967d-aeeb-42d6-8c1f-ed80d5c80b26` | 7475 | returned frames 0 to 3 |
+| `cloud-03.png` | 43×10 | (242, 37) | `4ac8023b-1e76-4266-9ed3-a53a80c14708` | 7475 | returned frames 0 to 3 |
+| `cloud-04.png` | 29×7 | (287, 62) | `7050dff8-48fb-4bef-a0d0-0a82a6d6d7b3` | 7475 | returned frames 0, 1, 0, 1: the later ones drifted |
+| `cloud-05.png` | 25×7 | (319, 16) | `d73c2d03-2c5b-43f9-8d3b-848a1c6047f5` | 7475 | returned frames 0, 1, 0, 1: the later ones drifted |
+| `cloud-06.png` | 50×11 | (356, 42) | `be37c79f-79e1-435d-a8e1-5c24f2b3a7ad` | 7475 | returned frames 0 to 3 |
+| `cloud-07.png` | 29×8 | (433, 27) | `d17de839-fb9b-4aeb-b8c7-7d8ec19951f2` | 7475 | returned frames 0 to 3 |
+| `cloud-08.png` | 41×10 | (501, 49) | `b952ba4e-8519-4fcb-a9d4-4c260ae376d5` | 7475 | returned frames 0 to 3 |
+| `cloud-09.png` | 34×9 | (562, 18) | `d253011b-1eff-467e-b174-7d57486d0e91` | 7475 | returned frames 0 to 3 |
+| `cloud-10.png` | 27×8 | (600, 57) | `fa18dde5-2c43-42fa-bbc8-a5f3df0c7af4` | 7475 | returned frames 0, 1, 0, 1: the later ones drifted |
 
 ## The prompt (PixelLab)
 
-One `animate-with-text-v3` job a tile, ten in all. The tile goes in as both
-the first and the last frame, which is what makes the loop close:
+One `animate-with-text-v3` job a tile (the operator's tool calls it
+`animate_image`), ten in all. The tile goes in as both the first and the
+last frame, which is what makes the loop close. The tool has no
+`drift_threshold` setting, so the API's default stood:
 
 | Field | Value |
 |---|---|
 | `first_frame`, `last_frame` | the tile, both times |
 | `frame_count` | 4 |
 | `no_background` | true |
-| `drift_threshold` | 0 (every frame's colors are held to the first) |
-| `seed` | any fixed number, written in the table above |
+| `seed` | 7475 |
 
 `action`:
 
@@ -96,6 +97,10 @@ docs/reference/world-map-art/motion/sky/raw/cloud-10/frame-1.png … frame-4.png
 - `frame-1.png` is the still picture. If a job returns more than four frames,
   commit the four that make the best loop, in order.
 - Fill in the job id, the seed and the pick in the table above.
+
+`frame-1.png` of every cloud is the guide frame as the job returned it.
+Clouds 04, 05 and 10 repeat their first two returned frames, because the
+later ones drifted.
 
 ## The clean-up
 
