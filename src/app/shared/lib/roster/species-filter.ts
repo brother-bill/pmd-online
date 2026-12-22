@@ -43,6 +43,14 @@ export function speciesOfType(type: string): string[] {
     return index().byType.get(type.toLowerCase()) ?? [];
 }
 
+/**
+ * The type filter as `matchesRosterFilters` and `applyRosterQuery` take it:
+ * the species of that type, or null when no type is set.
+ */
+export function typeMembersFor(filters: RosterFilters): ReadonlySet<string> | null {
+    return filters.type ? new Set(speciesOfType(filters.type)) : null;
+}
+
 /** The type names that actually have species, for the filter's picker. */
 export function filterableTypes(): string[] {
     return [...index().byType.keys()]

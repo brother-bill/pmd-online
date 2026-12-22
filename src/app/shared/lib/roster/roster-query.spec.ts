@@ -23,7 +23,7 @@ const ORIGINS = ['quiz', 'partner', 'wild', 'boss', 'raid'] as const;
  * A full roster at the cap — the size the register actually has to survive.
  * Deterministic (index-derived, no RNG) so a failure is reproducible.
  */
-function fullRoster(count = BALANCE.rosterCap): PmdRosterEntry[] {
+function fullRoster(count: number = BALANCE.rosterCap): PmdRosterEntry[] {
     return Array.from({ length: count }, (_, i) => ({
         id: `mon-${String(i).padStart(4, '0')}`,
         species: SPECIES[i % SPECIES.length],
@@ -260,6 +260,129 @@ describe('favorites (starred at Chansey, owner 2026-12-06)', () => {
         const base = { ...defaultRosterFilters(), shelf: 'storage' as const };
         expect(activeFilterCount({ ...base, favorite: true }, base)).toBe(1);
         expect(activeFilterCount(base, base)).toBe(0);
+    });
+});
+
+describe('duplicates (#7371)', () => {
+    const only = (overrides: Partial<RosterFilters> = {}): RosterFilters => ({
+        ...defaultRosterFilters(),
+        duplicates: true,
+        ...overrides,
+    });
+    const mon = (id: string, overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
+        ...fullRoster(1)[0],
+        partySlot: -1,
+        registered: undefined,
+        shiny: undefined,
+        origin: 'wild',
+        id,
+        ...overrides,
+    });
+    const small = [
+        mon('pika-party', { partySlot: 1 }),
+        mon('pika-box', { level: 40 }),
+        mon('pika-shiny-1', { shiny: true }),
+        mon('pika-shiny-2', { shiny: true, level: 30 }),
+        mon('eevee-1', { species: 'Eevee', level: 3 }),
+        mon('eevee-2', { species: 'Eevee', level: 9 }),
+        mon('eevee-3', { species: 'Eevee', level: 6 }),
+        mon('mew', { species: 'Mew', level: 100 }),
+    ];
+
+    it('is off by default, and then carries no counts', () => {
+        expect(defaultRosterFilters().duplicates).toBe(false);
+        const result = applyRosterQuery(small, query());
+        expect(result.total).toBe(small.length);
+        expect(result.copies).toBeUndefined();
+    });
+
+    it('orders by most copies, then keeps copies together, then the chosen sort', () => {
+        const result = applyRosterQuery(small, query({ sort: 'level-desc', filters: only() }));
+        expect(result.rows.map(r => r.id)).toEqual([
+            'eevee-2',
+            'eevee-3',
+            'eevee-1',
+            'pika-box',
+            'pika-party',
+            'pika-shiny-2',
+            'pika-shiny-1',
+        ]);
+        expect(result.copies?.get('eevee-1')).toBe(3);
+        expect(result.copies?.get('pika-shiny-1')).toBe(2);
+        expect(result.copies?.has('mew')).toBe(false);
+    });
+
+    it('puts favorites first, whatever their group size', () => {
+        const starred = small.map(r => (r.id === 'pika-box' ? { ...r, favorite: true as const } : r));
+        for (const sort of ROSTER_SORTS) {
+            const { rows } = applyRosterQuery(starred, query({ sort, filters: only() }));
+            expect(rows[0].id).toBe('pika-box');
+            expect(rows[1].species).toBe('Eevee');
+        }
+    });
+
+    it('keeps two Unown forms of one group size apart', () => {
+        const unown = (id: string, form: string) =>
+            mon(id, { species: 'Unown', arrivedAs: { id: `unown${form}`, name: `Unown-${form}` } });
+        const { rows } = applyRosterQuery(
+            [unown('1', 'c'), unown('2', 'b'), unown('3', 'c'), unown('4', 'b'), unown('5', 'd')],
+            query({ filters: only() }),
+        );
+        expect(rows.map(r => r.id)).toEqual(['2', '4', '1', '3']);
+    });
+
+    it('counts the whole roster before the other filters narrow the rows', () => {
+        // The party copy is off this shelf and still makes the stored one a x2.
+        const storage = applyRosterQuery(
+            small,
+            query({ filters: only({ shelf: 'storage', shiny: false, species: 'pika' }) }),
+        );
+        expect(storage.rows.map(r => r.id)).toEqual(['pika-box']);
+        expect(storage.copies?.get('pika-box')).toBe(2);
+
+        const shiny = applyRosterQuery(small, query({ filters: only({ shiny: true }) }));
+        expect(shiny.rows.map(r => r.id).sort()).toEqual(['pika-shiny-1', 'pika-shiny-2']);
+    });
+
+    it('pages 1,000 entries under every sort with no repeats and none missing', () => {
+        const roster = fullRoster(1_000).map((r, i) => ({
+            ...r,
+            // One recruit date and few levels: ties everywhere, for the id to settle.
+            recruitedAt: '2026-11-01T00:00:00.000Z',
+            level: (i % 4) + 1,
+            ...(i % 13 === 0 ? { favorite: true as const } : {}),
+            ...(i % 100 === 99 ? { species: `Loner ${i}` } : {}),
+        }));
+        const expected = roster.filter(r => !r.species.startsWith('Loner')).map(r => r.id).sort();
+        for (const sort of ROSTER_SORTS) {
+            const seen: string[] = [];
+            const { pageCount } = applyRosterQuery(roster, query({ sort, filters: only() }));
+            for (let page = 0; page < pageCount; page++) {
+                // A different input order per page: only a total order survives it.
+                const rows = page % 2 === 0 ? roster : [...roster].reverse();
+                const result = applyRosterQuery(rows, query({ sort, page, filters: only() }));
+                expect(result.copies?.size).toBe(result.rows.length);
+                seen.push(...result.rows.map(r => r.id));
+            }
+            expect(seen).toHaveLength(expected.length);
+            expect([...seen].sort()).toEqual(expected);
+        }
+    });
+
+    it('counts as one active filter', () => {
+        expect(activeFilterCount(only())).toBe(1);
+        const base = { ...defaultRosterFilters(), shelf: 'storage' as const };
+        expect(activeFilterCount({ ...base, duplicates: true, shiny: true }, base)).toBe(2);
+    });
+
+    it('reaches the store as `copies`, which empties when the filter goes off', async () => {
+        const store = RosterQueryStore.fromEntries(small);
+        await store.reload();
+        expect(store.copies().size).toBe(0);
+        await store.patchFilters({ duplicates: true });
+        expect(store.copies().get('eevee-2')).toBe(3);
+        await store.clearFilters();
+        expect(store.copies().size).toBe(0);
     });
 });
 
