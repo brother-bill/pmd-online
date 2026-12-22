@@ -9,7 +9,9 @@
  * (default 4), PIT_SIM_GAPS the gap between rest floors ("20-25", the
  * default is the shipped one), PIT_SIM_FOES_AFTER a comma list of
  * what-if `foesAfterRest` values (1 is none), PIT_SIM_CARELESS=1 a player who never picks a
- * move (`PitSimOptions.careless`), PIT_SIM_PARTIES a comma list of the rows'
+ * move (`PitSimOptions.careless`), PIT_SIM_SALES a comma list of what-if
+ * limits on what the keeper sells, each `perFloor:perRun:maxPower:fromRest`
+ * with `-` for no limit ("1:-:-:1,1:1:60:1"), PIT_SIM_PARTIES a comma list of the rows'
  * numbers in `PARTIES` ("2,3"), PIT_SIM_SHARD ("1/3") plays a share of the
  * teams, so the run can be split over processes: each writes its runs to
  * `node_modules/.cache/pit-sim/` (PIT_SIM_OUT overrides) and the last one to
@@ -28,7 +30,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const SEEDS = Number(env['PIT_SIM_SEEDS'] ?? 4);
 const [SHARD, SHARDS] = (env['PIT_SIM_SHARD'] ?? '1/1').split('/').map(Number);
 const [MIN_GAP, MAX_GAP] = (env['PIT_SIM_GAPS'] ?? `${BALANCE.pitRest.minGapFloors}-${BALANCE.pitRest.maxGapFloors}`).split('-').map(Number);
-const TAG = `${MIN_GAP}-${MAX_GAP}${env['PIT_SIM_CARELESS'] === '1' ? '-careless' : ''}`;
+const TAG = `${MIN_GAP}-${MAX_GAP}${env['PIT_SIM_CARELESS'] === '1' ? '-careless' : ''}${env['PIT_SIM_SALES'] ? '-sales' : ''}`;
 const OUT = resolve(env['PIT_SIM_OUT'] ?? 'node_modules/.cache/pit-sim');
 const CARELESS = env['PIT_SIM_CARELESS'] === '1';
 const WANTED = env['PIT_SIM_PARTIES']?.split(',').map(Number);
@@ -37,19 +39,36 @@ const RULE: PitRestRule = { enabled: true, minGapFloors: MIN_GAP, maxGapFloors: 
 /** What-if values of `foesAfterRest`, each a walked and a healed row. */
 const FOE_SCALES = env['PIT_SIM_FOES_AFTER']?.split(',').map(Number);
 
+/** What-if limits on the keeper's sales, each a row of its own. */
+const SALES = env['PIT_SIM_SALES']?.split(',').map(limits => {
+    const [perFloor, perRun, maxPower, fromRest = 1] = limits.split(':').map(n => (n === '-' ? Infinity : Number(n)));
+    return { perFloor, perRun, maxPower, fromRest };
+});
+const upTo = (n: number) => (n === Infinity ? 'any' : `${n}`);
+
 const ARMS: Readonly<Record<string, PitSimOptions['rest']>> = FOE_SCALES ? {
     'no rest floors': null,
     ...Object.fromEntries(FOE_SCALES.flatMap(foesAfterRest => (['cross', 'heal'] as const).map(use => [
         `${use === 'cross' ? 'walked through' : 'healed to full'}, x${foesAfterRest} foes after`,
         { rule: { ...RULE, foesAfterRest }, use },
     ]))),
+} : SALES ? {
+    'no rest floors': null,
+    ...Object.fromEntries(SALES.map(sales => [
+        `moves sold: ${upTo(sales.perFloor)} a floor, ${upTo(sales.perRun)} a run, power ${upTo(sales.maxPower)}, from rest floor ${sales.fromRest}`,
+        { rule: RULE, use: 'heal-and-relearn' as const, sales },
+    ])),
 } : {
     'no rest floors': null,
     'rest floors, walked through': { rule: RULE, use: 'cross' },
     'rest floors, healed to full': { rule: RULE, use: 'heal' },
     // A player who picks moves already has the best their level offers, so
-    // these two came out run for run the same as the row above for them
+    // these two came out run for run the same as the healed row for them
     // (2026-12-22): only the careless player's table has them.
+    'rest floors, healed, the keeper as shipped': {
+        rule: RULE, use: 'heal-and-relearn',
+        sales: { perFloor: Infinity, perRun: BALANCE.pitRest.movesPerRun, maxPower: BALANCE.pitRest.maxMovePower, fromRest: 1 },
+    },
     ...(CARELESS
         ? {
               'rest floors, healed, leader buys one move': { rule: RULE, use: 'heal-and-one-move' },
@@ -98,8 +117,8 @@ function table(runs: Runs): string {
         const met = base.map(run => run.reached >= MIN_GAP);
         lines.push(
             `### ${party} (${base.length} runs, ${met.filter(Boolean).length} of them reach floor ${MIN_GAP} without rest floors)`, '',
-            '| | mean floor | median | best tenth from | reach 25 | reach 50 | beat 50 | vs none, floors | vs none, floors fought | turns waited per rest floor |',
-            '|---|---|---|---|---|---|---|---|---|---|',
+            '| | mean floor | median | best tenth from | reach 25 | reach 50 | beat 50 | vs none, floors | vs none, floors fought | turns waited per rest floor | moves bought a run |',
+            '|---|---|---|---|---|---|---|---|---|---|---|',
         );
         for (const [arm, played] of Object.entries(arms)) {
             const floors = played.map(run => run.reached);
@@ -109,7 +128,7 @@ function table(runs: Runs): string {
             const signed = (xs: number[]) => (arm === BASE ? '' : `${mean(xs) >= 0 ? '+' : ''}${mean(xs).toFixed(2)} ± ${margin(xs).toFixed(2)}`);
             const rests = played.reduce((sum, run) => sum + run.restFloors, 0);
             const turns = played.reduce((sum, run) => sum + run.turnsRested, 0);
-            lines.push(`| ${[arm, mean(floors).toFixed(2), quantile(floors, 0.5), quantile(floors, 0.9), share(25), share(50), share(51), signed(gained), signed(fought), rests ? Math.round(turns / rests) : ''].join(' | ')} |`);
+            lines.push(`| ${[arm, mean(floors).toFixed(2), quantile(floors, 0.5), quantile(floors, 0.9), share(25), share(50), share(51), signed(gained), signed(fought), rests ? Math.round(turns / rests) : '', mean(played.map(run => run.bought)).toFixed(2)].join(' | ')} |`);
         }
         lines.push('');
     }

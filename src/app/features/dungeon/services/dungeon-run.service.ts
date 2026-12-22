@@ -413,6 +413,8 @@ export class DungeonRunService implements RunInPlay {
      * outside a run and in a dojo bout or a spar.
      */
     private _moveRanks = new MoveRankLedger();
+    /** Moves bought from the Pit's relearner this run (`tutorMovesLeft`). */
+    private _tutorMoves = 0;
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
     /**
      * The floor a Dough Seed was eaten on (#6643), or null: the next floor
@@ -1212,6 +1214,7 @@ export class DungeonRunService implements RunInPlay {
         // The rank points the run earned before it was parked and had not
         // banked yet come back with it (doc 87 §5).
         this._moveRanks = new MoveRankLedger({}, resume.moveRankPoints);
+        this._tutorMoves = resume.pitParty?.[0]?.tutorMoves ?? 0;
     }
 
     /**
@@ -1259,6 +1262,22 @@ export class DungeonRunService implements RunInPlay {
         this._cafeMeal.set(null);
         this._doughEatenOn = null;
         this._moveRanks = new MoveRankLedger();
+        this._tutorMoves = 0;
+    }
+
+    /** Moves the Pit's relearner has taught this run (doc 97 §3), as a park records them. */
+    tutorMovesBought(): number {
+        return this._tutorMoves;
+    }
+
+    /** Moves he will still teach this player before the run is over (`BALANCE.pitRest.movesPerRun`). */
+    tutorMovesLeft(): number {
+        return Math.max(0, BALANCE.pitRest.movesPerRun - this._tutorMoves);
+    }
+
+    /** One was bought. The caller parks the run straight after. */
+    noteTutorMove(): void {
+        this._tutorMoves++;
     }
 
     /**

@@ -16,7 +16,7 @@ import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/tra
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
 import { canBreakWall } from './wall-break/wall-break';
-import type { BazaarServiceKind } from '../config/secret-bazaar.config';
+import type { KeeperKind } from '../config/secret-bazaar.config';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 /**
@@ -96,7 +96,7 @@ export interface TileState {
      */
     hasBazaarStall?: {
         /** Which counter: the input log's stall too (`PlayerInput`'s `bazaar`). */
-        kind: BazaarServiceKind;
+        kind: KeeperKind;
         species: string;
     };
     hasTrap?: {
@@ -738,7 +738,7 @@ export class DungeonStateManager {
     }
 
     /** Where this floor's Secret Bazaar keepers stand (doc 30 §1.3.2). */
-    setBazaarStall(x: number, y: number, stall: { kind: BazaarServiceKind; species: string }): void {
+    setBazaarStall(x: number, y: number, stall: { kind: KeeperKind; species: string }): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasBazaarStall = stall;

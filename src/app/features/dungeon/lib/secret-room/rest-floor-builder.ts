@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { GridPosition } from '../../../../shared/types/grid';
+import type { BazaarStallPlacement } from './secret-bazaar-builder';
 import { buildSecretRoom, type SecretRoom } from './secret-room-builder';
 
 /**
@@ -13,9 +13,12 @@ import { buildSecretRoom, type SecretRoom } from './secret-room-builder';
  * rebuild it on a reload or for a late teammate.
  */
 export interface RestFloor extends SecretRoom {
-    /** Where the keeper stands: north of the walk from the entrance to the stairs. */
-    keeper: GridPosition;
+    /** The keeper and where he stands: north of the walk from the entrance to the stairs. */
+    keeper: BazaarStallPlacement;
 }
+
+/** The town's relearner, and Explorers of Sky's (doc 97 §3). */
+export const REST_FLOOR_KEEPER = 'Electivire';
 
 /** Its own salt, so a rest floor and a detour off one seed never share a stream. */
 const REST_FLOOR_ROOM_SALT = 0x4e570f;
@@ -30,7 +33,12 @@ export function buildRestFloor(seed: number): RestFloor {
     // Two tiles off the walk, as the Secret Bazaar's keepers are: a keeper
     // speaks to whoever stands next to them, and crossing the room to the
     // stairs must not be a conversation.
-    const keeper = { x: Math.floor(room.width / 2), y: Math.max(1, room.spawn.y - 2) };
+    const keeper: BazaarStallPlacement = {
+        kind: 'tutor',
+        species: REST_FLOOR_KEEPER,
+        x: Math.floor(room.width / 2),
+        y: Math.max(1, room.spawn.y - 2),
+    };
     // Nothing is planted here: the free tile is a sealed chamber's.
     return { ...room, treasure: null, keeper };
 }

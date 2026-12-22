@@ -360,6 +360,7 @@
                 "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
+                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
                 "items": "Items are real: your bag goes in and comes out like any other run."
             },
             "first_clear": {
@@ -9167,6 +9168,9 @@
                 "blew-out": "The wind blew you out of the dungeon!",
                 "banner-label": "Floor warning"
             },
+            "rest-floor": {
+                "banner": "A rest floor"
+            },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
                 "xray-active": "X-Ray Specs: items, foes and buried items shown",
@@ -9940,6 +9944,32 @@
                 "scroll": "{{where}}; recipe from a scroll"
             },
             "tm-others": "Your other Pokémon that can learn it: {{names}}."
+        },
+        "pit-tutor": {
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "run-only": "A move learned here lasts for this run only.",
+            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
+            "left": "Moves you can still buy this run: {{left}}.",
+            "none-left": "You have bought all the moves I sell in one run.",
+            "member": "{{name}}, Lv {{level}}",
+            "hint": {
+                "member": "Who wants a move back?",
+                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
+                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
+            },
+            "move": {
+                "known": "already knows it",
+                "too-strong": "too strong for this counter",
+                "poor": "not enough Poké",
+                "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
+            }
         },
         "moves": {
             "link": {
@@ -20732,7 +20762,8 @@
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
-                "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows."
+                "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
+                "tutor-refused": "Electivire could not teach that move. Nothing was charged."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -20934,6 +20965,7 @@
                 "quiet": "The water here has gone quiet.",
                 "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
                 "shiny": "✨ Its coat glitters… a shiny!",
+                "held": "You landed {{species}}! ({{size}} cm) The team storage is full, so it is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
                 "tickets": "Pond tickets earned: {{n}}.",
                 "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
