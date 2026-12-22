@@ -184,9 +184,8 @@ has nothing to compare a report against. Mute applies to both channels.
 - The switch is ngx-ui's `lib-button-toggle-group` in its game look (a
   radio group of native buttons; one `libGameBtn` until #7270): Tab and the
   arrows, Home and End move in it, Enter and Space press, and the game focus
-  ring draws on each option. While the panel rests it is out of the tab
-  order (`tabindex="-1"`, #7270): there is no line to aim until the composer
-  opens. A pad reaches it through the Quick Chat menu (RB), whose last row
+  ring draws on each option. It is a tab stop while the panel rests as well,
+  like every other control there (owner 2026-12-09). A pad reaches it through the Quick Chat menu (RB), whose last row
   opens the channels, since the composer's d-pad is the on-screen keyboard's.
 - Each option's accessible name starts with its visible word (2.5.3 Label in
   Name), then says who hears the next line: "Team: only your party hears
@@ -384,9 +383,8 @@ connected to Zosma. Guests have no account and so no friends.
     tokens, the selected option drawn as an `aria-pressed` `libGameBtn` is,
     the app's global focus ring left to draw, and the 24 CSS px hit-area
     floor kept (2.5.8).
-  - **A `tabindex` input** applied to every option, so the resting panel
-    can take the group out of the tab order (`tabindex="-1"`) as it does
-    every other control.
+  - **A `tabindex` input** applied to every option, so a host can
+    take the group out of the tab order. The chat does not use it (§3.4).
 - The picker lists only the friends in `friendsOnline` (the ones a line
   would reach), in a `lib-game-menu` (`ChatFriendPickerComponent`) that
   stands where the log was. With nobody reachable the Friends option still

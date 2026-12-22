@@ -425,13 +425,12 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      each option's word opens its name (2.5.3), which says
                      who hears the next line. A press keeps focus where it
                      was, as the fold arrow's does, so a half-typed line
-                     survives a switch. Out of the tab order while the panel
-                     rests: there is no line to aim until it opens. -->
+                     survives a switch. A tab stop at rest as well (owner
+                     2026-12-09: the whole HUD can be tabbed through). -->
                 <lib-button-toggle-group
                     class="channel-group"
                     variant="game"
                     [aria-label]="t('story.chat.channel.label')"
-                    [tabindex]="chat.panelOpen() ? null : -1"
                     [value]="chat.channel()"
                     (mousedown)="$event.preventDefault()"
                     (valueChange)="pickChannel($event)">

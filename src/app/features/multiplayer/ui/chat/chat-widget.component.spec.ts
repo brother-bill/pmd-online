@@ -688,7 +688,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
     it('world and party: Team and Town, a radio group that says who hears the next line', async () => {
         worldTalk(true);
         const ui = await openIn('worldParty');
-        expect(options(ui).map(option => option.tabIndex), 'resting: out of the tab order (#7270)').toEqual([-1, -1]);
+        expect(options(ui).map(option => option.tabIndex), 'resting: a tab stop too (owner 2026-12-09)').toEqual([0, 0]);
 
         ui.pill()?.click();
         ui.detect();
