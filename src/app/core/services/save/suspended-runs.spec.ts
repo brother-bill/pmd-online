@@ -7,6 +7,7 @@ import {
     cloudRunsToAdopt,
     isKeepableSuspendedRun,
     mergeSuspendedRuns,
+    parkedRunMoneyFlag,
     parkedRunOf,
     suspendedRunFate,
     suspendedRunsForBlob,
@@ -52,6 +53,12 @@ describe('suspended runs across a restore', () => {
 
     it('a later park of the same run is a different key', () => {
         expect(suspendedRunKey(run())).not.toBe(suspendedRunKey(run({ updatedAt: '2026-12-09T14:00:00.000Z' })));
+    });
+
+    it("the Poké receipt names one park, in a key the cloud save accepts", () => {
+        expect(parkedRunMoneyFlag(run())).toBe(`parked.money.${suspendedRunKey(run())}`);
+        // The longest id a row holds (`pmdRunStateSchema`)
+        expect(parkedRunMoneyFlag(run({ dungeonId: 'x'.repeat(32) })).length).toBeLessThanOrEqual(SAVE_LIMITS.recordKeyMax);
     });
 
     it('notes the floor and every item in the bag', () => {

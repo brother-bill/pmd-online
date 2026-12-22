@@ -73,8 +73,8 @@ describe('returnParkedGoods', () => {
             returnLootToBag: vi.fn(async (rows: { itemId: string; qty: number; stickyQty: number }[], key: string) => {
                 log.push(`bag ${rows.map(r => `${r.itemId}x${r.qty}/${r.stickyQty}`).join(',')} @${key}`);
             }),
-            earnMoney: vi.fn(async (amount: number) => {
-                log.push(`money ${amount}`);
+            creditParkedRunMoney: vi.fn(async (state: PmdRunState) => {
+                log.push(`money ${state.money} of ${state.dungeonId}`);
             }),
             clearRunState: vi.fn(async (id: string) => {
                 log.push(`clear ${id}`);
@@ -89,7 +89,7 @@ describe('returnParkedGoods', () => {
         expect(out).toEqual({ items: 5, money: 120 });
         expect(p.log).toEqual([
             'bag oran_berryx4/0,reviver_seedx1/0 @parked-unknown-dungeon:tiny-woods:7',
-            'money 120',
+            'money 120 of tiny-woods',
             'clear tiny-woods',
         ]);
     });

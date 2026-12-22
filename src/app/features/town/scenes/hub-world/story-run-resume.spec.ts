@@ -168,7 +168,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             },
             save: {
                 returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
-                earnMoney: async () => 0,
+                creditParkedRunMoney: async () => false,
             },
             sayStory: async (lines: string[]) => { said.push(lines); },
             storyText: (key: string) => key,
