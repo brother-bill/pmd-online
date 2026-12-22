@@ -273,8 +273,8 @@ export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
     'weekly',
 ];
 
-/** One animated strip over the painting (§4.4). */
-export interface WorldMapStrip {
+/** One moving picture over the painting (§4.4): its file, and the region it covers. */
+interface WorldMapOverlay {
     /** CDN-relative path. */
     readonly file: string;
     /**
@@ -289,23 +289,46 @@ export interface WorldMapStrip {
     readonly y: number;
     readonly w: number;
     readonly h: number;
-    /** Frames in its vertical stack, and their rate. */
+}
+
+/** An animated strip: a vertical stack of full-region frames, and their rate. */
+export interface WorldMapStrip extends WorldMapOverlay {
     readonly frames: number;
     readonly fps: number;
 }
 
 /**
- * The animated strips (§4.4): the file, the region each one covers, and its
- * frame count and rate. Mounted only once the strip has loaded — the
- * backdrop already paints sea and sky under them. Neither is made (motion is
- * W3, doc 41 §9), so neither is shipped and the map asks for neither: until
- * 2026-11-28 both 404'd on every session that opened the map.
+ * Still pictures that drift sideways: a vertical stack of full-region rows.
+ * Row 0 is the sky without its clouds, clear wherever the painting is not
+ * sky, and it is the mask the rows after it are seen through. Those are the
+ * cloud layers, back to front.
  */
-export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapStrip } = {
+export interface WorldMapDrift extends WorldMapOverlay {
+    /** Every layer is back where it started after this long. */
+    readonly loopSeconds: number;
+    /**
+     * How far each layer moves right in one loop, in SOURCE px. It is drawn
+     * twice, that far apart, so it must be wider than the open sky plus a
+     * cloud. Different distances are what give the layers different speeds.
+     */
+    readonly periods: readonly number[];
+}
+
+/**
+ * The moving pictures (§4.4). Mounted only once the file has loaded — the
+ * backdrop already paints sea and sky under them. Neither is on the CDN, so
+ * neither is shipped and the map asks for neither: until 2026-11-28 both
+ * 404'd on every session that opened the map.
+ */
+export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapDrift } = {
     /** 276x480: 8-frame vertical stack over the southern sea. */
     sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: false, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
-    /** 640x336: 4-frame vertical stack over the sky band. */
-    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, frames: 4, fps: 3 },
+    /**
+     * 640x336: the sky band, then its far, middle and near clouds. The owner
+     * wants them slow and never changing shape (2026-12-22). The art's own
+     * check holds the same numbers (`world-map-art/motion/sky/sky.mjs`).
+     */
+    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, loopSeconds: 240, periods: [560, 640, 720] },
 };
 
 /** The "you are here" flag's sheet (§4.3): frames side by side. */

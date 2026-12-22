@@ -78,6 +78,11 @@ own build, check and preview scripts are in `motion/sea/`. The strip was drawn
 with PixelLab that day and the owner approved it as drawn. It is not on the
 CDN yet; the order file has the upload command.
 
+_`sky.png` is made too_, the same day
+(`docs/art/orders/2026-12-22-world-map-sky-strip.md`): the painting's own
+clouds, cut out so the map can drift them. Its scripts and check are in
+`motion/sky/`. The owner approved it, and it is not on the CDN yet.
+
 ## Verification
 
 `pipeline/verify.mjs` writes `pipeline/verify-report.json`. All **92 checks

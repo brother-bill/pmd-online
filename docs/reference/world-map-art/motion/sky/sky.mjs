@@ -1,7 +1,7 @@
-// What the sky strip's scripts share: the band's size, the sky without its
-// clouds, which pixels of the shipped backdrop are sky, and where its ten
-// painted clouds stand. All of it is read from the shipped backdrop, so a
-// re-cut backdrop is measured again and never assumed.
+// What the sky sheet's scripts share: the band's size, the drift, the sky
+// without its clouds, which pixels of the shipped backdrop are sky, and where
+// its ten painted clouds stand. The pictures are read from the shipped
+// backdrop, so a re-cut backdrop is measured again and never assumed.
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPng } from '../../pipeline/png.mjs';
@@ -16,8 +16,24 @@ export const STRIP = resolve(PKG, 'feature/world-map/sky.png');
 /** `WORLD_MAP_STRIPS.sky` in world-map.config.ts: the rect is at (0, 0). */
 export const W = 640;
 export const H = 84;
-export const FRAMES = 4;
-export const FPS = 3;
+/** The map shows the painting at x3. */
+export const S = 3;
+/** Every layer comes back to where it started after this many seconds. */
+export const LOOP_SECONDS = 240;
+/**
+ * The cloud layers, back to front; layer i is row i + 1 of the sheet, under
+ * row 0, the sky. A layer moves right by `period` source px a loop and is
+ * drawn twice, `period` apart, so a cloud that leaves on the right comes back
+ * on the left, behind the torn edge. Only the periods differ, so the layers
+ * drift at slightly different speeds and still close the loop together.
+ * `WORLD_MAP_STRIPS.sky` holds the same numbers.
+ */
+export const LAYERS = [
+    { name: 'far', period: 560, clouds: ['cloud-01', 'cloud-04', 'cloud-10'] },
+    { name: 'middle', period: 640, clouds: ['cloud-02', 'cloud-05', 'cloud-07', 'cloud-09'] },
+    { name: 'near', period: 720, clouds: ['cloud-03', 'cloud-06', 'cloud-08'] },
+];
+export const ROWS = 1 + LAYERS.length;
 /** A guide tile's side. Each cloud gets one, 1:1, on transparency. */
 export const TILE = 64;
 /** How many clouds `dress-backdrop.mjs` paints in the band. */
@@ -31,9 +47,6 @@ export const rgbAt = (image, x, y) => pack(image.data.subarray((y * image.width 
 
 export const CLOUD_RAMP = RAMPS.cloud.map(h => pack(hex(h)));
 const SKY_RAMP = RAMPS.sky.map(h => pack(hex(h)));
-/** The cloud ramp's light lavender is also the sky's color at the horizon. */
-export const SKY_ONLY = SKY_RAMP.filter(c => !CLOUD_RAMP.includes(c));
-
 /** The sky with no cloud on it: `paint-backdrop.mjs`'s own gradient and dither. */
 export function skyPlate() {
     const plate = new Int32Array(W * H);
@@ -120,5 +133,52 @@ export function readBand(backdrop = readPng(BACKDROP)) {
                 tileY: box.y - Math.floor((TILE - box.h) / 2),
             };
         }),
+    };
+}
+
+/** How far each layer has moved `seconds` in, in screen px (the browser's `steps()`). */
+export const shiftsAt = seconds => LAYERS.map(({ period }) => Math.floor((period * S * (seconds % LOOP_SECONDS)) / LOOP_SECONDS));
+
+/**
+ * The band as the map shows it at x3, one packed color a screen px: the
+ * painting, the sheet's sky over it, then the layers at their `shifts`, which
+ * show only where row 0 is painted (the page's mask).
+ */
+export function drawBand(sheet, backdrop) {
+    const width = W * S;
+    const height = H * S;
+    const paint = (row, x, y) => (sheet.data[((row * H + y) * W + x) * 4 + 3] ? pack(sheet.data.subarray(((row * H + y) * W + x) * 4)) : -1);
+    const ground = new Int32Array(width * height);
+    const open = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const [sx, sy] = [Math.floor(x / S), Math.floor(y / S)];
+            const over = paint(0, sx, sy);
+            open[y * width + x] = over >= 0 ? 1 : 0;
+            ground[y * width + x] = over >= 0 ? over : rgbAt(backdrop, sx, sy);
+        }
+    }
+    // Every painted screen px of a layer at rest: [x, y, color].
+    const layers = LAYERS.map((_, i) => {
+        const dots = [];
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const color = paint(i + 1, Math.floor(x / S), Math.floor(y / S));
+                if (color >= 0) dots.push([x, y, color]);
+            }
+        }
+        return dots;
+    });
+    return shifts => {
+        const band = ground.slice();
+        layers.forEach((dots, i) => {
+            for (const copy of [0, -LAYERS[i].period * S]) {
+                for (const [x, y, color] of dots) {
+                    const px = x + shifts[i] + copy;
+                    if (px >= 0 && px < width && open[y * width + px]) band[y * width + px] = color;
+                }
+            }
+        });
+        return band;
     };
 }

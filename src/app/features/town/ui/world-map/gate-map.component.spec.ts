@@ -269,3 +269,73 @@ describe('GateMapComponent: motion and the party marker', () => {
         expect(style.animationTimingFunction).toBe('steps(2)');
     });
 });
+
+/** The clouds over the painting (doc 41 §4.4): still pictures that drift, never frames. */
+describe('GateMapComponent: the drifting sky', () => {
+    const drift = WORLD_MAP_STRIPS.sky;
+
+    beforeEach(() => {
+        const urls = { [WORLD_MAP_ART.backdrop]: 'backdrop.png', [WORLD_MAP_ART.nodeFrame]: null, [drift.file]: 'sky.png' };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: ProgressService, useValue: { isRegionArrived: () => false, isCleared: () => false, isUnlocked: () => false } },
+                { provide: ProgressionService, useValue: { whyRegionLocked: () => ({ kind: 'rank' as const, tier: 2 }) } },
+                { provide: WorldMapArtService, useValue: { status: signal('ready'), snapshot: () => urls, ensureLoaded: () => undefined } },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        setReducedMotionOverride(undefined);
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    async function render() {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        // The painted stage waits two frames after the map mounts.
+        const root = fixture.nativeElement as HTMLElement;
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.querySelector('.roads')).not.toBeNull();
+        });
+        return { fixture, root };
+    }
+
+    it('moves each layer by its own period in whole stage px, over one shared loop', async () => {
+        setReducedMotionOverride(false);
+        const { root } = await render();
+        expect(root.querySelector<HTMLElement>('.sky')!.style.animationDuration).toBe(`${drift.loopSeconds}s`);
+        const layers = [...root.querySelectorAll<HTMLElement>('.sky .clouds')];
+        expect(layers.map(el => el.style.getPropertyValue('--cloud-travel'))).toEqual(drift.periods.map(period => `${period * 3}px`));
+        expect(layers.map(el => el.style.left)).toEqual(drift.periods.map(period => `${-period * 3}px`));
+        // Each layer keeps to its one row of the sheet: no frame ever changes a cloud.
+        expect(layers.map(el => el.style.backgroundPosition)).toEqual(
+            drift.periods.map((period, i) => `0px ${-(i + 1) * 252}px, ${period * 3}px ${-(i + 1) * 252}px`),
+        );
+    });
+
+    it('leaves the painting alone under reduced motion, also when it is turned on with the map open', async () => {
+        setReducedMotionOverride(false);
+        const { fixture, root } = await render();
+        expect(root.querySelector('.sky')).not.toBeNull();
+        setReducedMotionOverride(true);
+        fixture.detectChanges();
+        expect(root.querySelector('.sky')).toBeNull();
+        expect(root.querySelector('img.backdrop')).not.toBeNull();
+    });
+
+    it('follows an OS "reduce", and an in-game "motion on" beats it', async () => {
+        vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+        const { fixture, root } = await render();
+        expect(root.querySelector('.sky')).toBeNull();
+
+        setReducedMotionOverride(false);
+        fixture.detectChanges();
+        const layers = [...root.querySelectorAll('.sky .clouds')];
+        expect(layers).toHaveLength(drift.periods.length);
+        for (const layer of layers) expect(getComputedStyle(layer).animationName).toContain('gate-map-drift');
+    });
+});

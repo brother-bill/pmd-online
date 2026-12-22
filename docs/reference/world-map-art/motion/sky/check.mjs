@@ -1,29 +1,29 @@
 /* global process, console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // The gate for feature/world-map/sky.png:
 //
-//   node motion/sky/check.mjs [strip.png]       (default the strip itself)
+//   node motion/sky/check.mjs [sheet.png]       (default the sheet itself)
 //
 // Prints one line a check and exits 1 when any of them fails.
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadObjectPalette } from '../../pipeline/finish.mjs';
 import { readPng } from '../../pipeline/png.mjs';
-import { FRAMES, H, SKY_ONLY, STRIP, W, at, pack, readBand, unpack } from './sky.mjs';
+import { H, LAYERS, LOOP_SECONDS, ROWS, S, STRIP, W, at, drawBand, pack, readBand, rgbAt, shiftsAt } from './sky.mjs';
 
 const MAX_COLORS = 64;
 const MAX_BYTES = 45 * 1024;
-/** How far a cloud may move from where frame 1 has it, in source px. */
-const MAX_DRIFT = 2;
-/** The share of the band that may change from one frame to the next. */
-const MAX_CHANGE = 0.1;
+/** The fastest a cloud may drift, in source px a second. */
+const MAX_SPEED = 4;
+/** The share of the band that may change in one step of the drift. */
+const MAX_CHANGE = 0.02;
 
 const path = resolve(process.argv[2] ?? STRIP);
 if (!existsSync(path)) {
-    console.error(`FAIL  no strip at ${path}: the raw frames are not drawn, or compose.mjs has not run`);
+    console.error(`FAIL  no sheet at ${path}: compose.mjs has not run`);
     process.exit(1);
 }
-const strip = readPng(path);
-const { plate, sky, clouds, backdrop } = readBand();
+const sheet = readPng(path);
+const { backdrop, plate, sky, clouds } = readBand();
 
 let failed = 0;
 const check = (name, ok, detail) => {
@@ -32,110 +32,100 @@ const check = (name, ok, detail) => {
 };
 /** A count of pixels that must be none, with the first few named. */
 const none = (name, bad) => {
-    const first = bad.slice(0, 5).map(([f, x, y]) => `frame ${f + 1} (${x}, ${y})`);
+    const first = bad.slice(0, 5).map(([row, x, y]) => `row ${row} (${x}, ${y})`);
     check(name, !bad.length, bad.length ? `${bad.length} px, first ${first.join(', ')}` : 'none');
 };
 
-const sized = strip.width === W && strip.height === H * FRAMES;
-check('size', sized, `${strip.width}x${strip.height}, expected ${W}x${H * FRAMES} (${FRAMES} frames of ${W}x${H})`);
+const sized = sheet.width === W && sheet.height === H * ROWS;
+check('size', sized, `${sheet.width}x${sheet.height}, expected ${W}x${H * ROWS} (${ROWS} rows of ${W}x${H})`);
 if (!sized) process.exit(1);
 const bytes = statSync(path).size;
 check('bytes', bytes <= MAX_BYTES, `${bytes} of ${MAX_BYTES}`);
 
+// What every row must hold, from the painting: -1 is clear.
+const wanted = Array.from({ length: ROWS }, () => new Int32Array(W * H).fill(-1));
+for (let i = 0; i < W * H; i++) if (sky[i]) wanted[0][i] = plate[i];
+LAYERS.forEach((layer, i) => {
+    for (const cloud of clouds.filter(c => layer.clouds.includes(c.id))) {
+        for (const [x, y] of cloud.pixels) wanted[i + 1][at(x, y)] = rgbAt(backdrop, x, y);
+    }
+});
+
 const palette = new Set(loadObjectPalette().map(c => pack(c.rgb)));
 const used = new Set();
-const bad = { alpha: [], matte: [], palette: [], land: [], dither: [] };
-/** Per frame and band pixel: the strip's color, or -1 where it is clear. */
-const frames = Array.from({ length: FRAMES }, () => new Int32Array(W * H).fill(-1));
-for (let f = 0; f < FRAMES; f++) {
+const bad = { alpha: [], matte: [], palette: [], land: [], sky: [], cloud: [] };
+for (let row = 0; row < ROWS; row++) {
     for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
-            const o = ((f * H + y) * W + x) * 4;
-            const alpha = strip.data[o + 3];
-            const rgb = pack(strip.data.subarray(o, o + 3));
-            if (alpha !== 0 && alpha !== 255) bad.alpha.push([f, x, y]);
-            if (alpha === 0) {
-                if (rgb !== 0) bad.matte.push([f, x, y]);
-                continue;
+            const o = ((row * H + y) * W + x) * 4;
+            const alpha = sheet.data[o + 3];
+            const rgb = pack(sheet.data.subarray(o, o + 3));
+            if (alpha !== 0 && alpha !== 255) bad.alpha.push([row, x, y]);
+            if (alpha === 0 && rgb !== 0) bad.matte.push([row, x, y]);
+            if (alpha !== 0) {
+                used.add(rgb);
+                if (!palette.has(rgb)) bad.palette.push([row, x, y]);
+                if (!sky[at(x, y)]) bad.land.push([row, x, y]);
             }
-            frames[f][at(x, y)] = rgb;
-            used.add(rgb);
-            if (!palette.has(rgb)) bad.palette.push([f, x, y]);
-            if (!sky[at(x, y)]) bad.land.push([f, x, y]);
-            if (SKY_ONLY.includes(rgb) && rgb !== plate[at(x, y)]) bad.dither.push([f, x, y]);
+            if ((alpha ? rgb : -1) !== wanted[row][at(x, y)]) (row ? bad.cloud : bad.sky).push([row, x, y]);
         }
     }
 }
 none('alpha other than 0 or 255', bad.alpha);
 none('color left under a clear pixel', bad.matte);
 none('color outside the Object palette', bad.palette);
-check('colors', used.size > 0 && used.size <= MAX_COLORS, `${used.size}, at most ${MAX_COLORS} and not an empty strip`);
+check('colors', used.size > 0 && used.size <= MAX_COLORS, `${used.size}, at most ${MAX_COLORS} and not an empty sheet`);
 none('paint over the void, the land or the pillars', bad.land);
-none('repainted sky off the backdrop’s gradient (a seam)', bad.dither);
+none('row 0 off the backdrop’s own sky (a seam, or a cloud left behind)', bad.sky);
+none('a cloud that is not the painting’s own drawing', bad.cloud);
+const homes = clouds.map(c => LAYERS.filter(l => l.clouds.includes(c.id)).length);
+check('clouds, each in one layer', homes.every(n => n === 1), `${homes.filter(n => n === 1).length} of ${clouds.length}`);
 
-// A painted cloud is replaced whole in every frame, or left alone in all of
-// them. Anything between shows part of it beside its moving copy.
-const doubled = clouds.filter(({ pixels, box }) => {
-    if (frames.every(frame => pixels.every(([x, y]) => frame[at(x, y)] >= 0))) return false;
-    return frames.some(frame => {
-        for (let y = Math.max(0, box.y - MAX_DRIFT); y < Math.min(H, box.y + box.h + MAX_DRIFT); y++) {
-            for (let x = Math.max(0, box.x - MAX_DRIFT); x < Math.min(W, box.x + box.w + MAX_DRIFT); x++) {
-                if (frame[at(x, y)] >= 0) return true;
-            }
-        }
-        return false;
-    });
+const speeds = LAYERS.map(l => l.period / LOOP_SECONDS);
+check(
+    'slow, at different speeds',
+    speeds.every(v => v > 0 && v <= MAX_SPEED) && new Set(speeds).size === speeds.length,
+    `${LAYERS.map((l, i) => `${l.name} ${speeds[i].toFixed(2)}`).join(', ')} source px a second, at most ${MAX_SPEED}`,
+);
+
+// A period shorter than the open sky plus the cloud would show a cloud
+// leaving on the right and coming back on the left at once.
+const twins = clouds.filter(cloud => {
+    const { period } = LAYERS.find(l => l.clouds.includes(cloud.id));
+    let left = W;
+    for (let y = cloud.box.y; y < cloud.box.y + cloud.box.h; y++) for (let x = 0; x < left; x++) if (sky[at(x, y)]) left = x;
+    return period < W - left + cloud.box.w;
 });
-check('painted clouds shown twice', !doubled.length, doubled.map(c => c.id).join(', ') || 'none');
+check('a cloud on both sides at once', !twins.length, twins.map(c => c.id).join(', ') || 'none');
 
-const isCloud = (f, x, y) => frames[f][at(x, y)] >= 0 && frames[f][at(x, y)] !== plate[at(x, y)];
-const near = (f, x, y) => {
-    for (let ny = Math.max(0, y - MAX_DRIFT); ny <= Math.min(H - 1, y + MAX_DRIFT); ny++) {
-        for (let nx = Math.max(0, x - MAX_DRIFT); nx <= Math.min(W - 1, x + MAX_DRIFT); nx++) if (isCloud(f, nx, ny)) return true;
-    }
-    return false;
-};
-const strayed = [];
-for (let f = 1; f < FRAMES; f++) {
-    for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-            if ((isCloud(f, x, y) && !near(0, x, y)) || (isCloud(0, x, y) && !near(f, x, y))) strayed.push([f, x, y]);
-        }
+// What the player sees, over one whole loop.
+const draw = drawBand(sheet, backdrop);
+const rest = draw(shiftsAt(0));
+let offPainting = 0;
+for (let y = 0; y < H * S; y++) {
+    for (let x = 0; x < W * S; x++) if (rest[y * W * S + x] !== rgbAt(backdrop, Math.floor(x / S), Math.floor(y / S))) offPainting++;
+}
+check('at rest it is the painting', offPainting === 0, `${offPainting} screen px differ`);
+
+const step = LOOP_SECONDS / (Math.max(...LAYERS.map(l => l.period)) * S);
+const changedBetween = (a, b) => a.reduce((n, color, i) => n + (color !== b[i] ? 1 : 0), 0) / a.length;
+let most = 0;
+let overLand = 0;
+const TIMES = 48;
+for (let k = 0; k < TIMES; k++) {
+    // Off the grid of whole seconds, so the samples see every phase.
+    const t = (LOOP_SECONDS * (k + 0.37)) / TIMES;
+    const now = draw(shiftsAt(t));
+    most = Math.max(most, changedBetween(now, draw(shiftsAt(t + step))));
+    for (let i = 0; i < now.length; i++) {
+        const [x, y] = [Math.floor((i % (W * S)) / S), Math.floor(i / (W * S) / S)];
+        if (!sky[at(x, y)] && now[i] !== rgbAt(backdrop, x, y)) overLand++;
     }
 }
-none(`cloud more than ${MAX_DRIFT} px from where frame 1 has it`, strayed);
-
-// What the player sees: the strip over the backdrop, frame to frame, with
-// the loop's own step from the last frame back to the first.
-const shown = (f, x, y) => (frames[f][at(x, y)] >= 0 ? frames[f][at(x, y)] : pack(backdrop.data.subarray(at(x, y) * 4, at(x, y) * 4 + 3)));
-const light = rgb => {
-    const [r, g, b] = unpack(rgb).map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const steps = frames.map((_, f) => {
-    const next = (f + 1) % FRAMES;
-    let changed = 0;
-    let shift = 0;
-    for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-            const [a, b] = [shown(f, x, y), shown(next, x, y)];
-            if (a !== b) changed++;
-            shift += light(b) - light(a);
-        }
-    }
-    return { name: `${f + 1}→${next + 1}`, changed: changed / (W * H), shift: shift / (W * H) };
-});
+check('a cloud over the void, the land or the pillars as it drifts', overLand === 0, `${overLand} screen px in ${TIMES} moments of the loop`);
+const seam = changedBetween(draw(shiftsAt(LOOP_SECONDS - step / 2)), rest);
 const percent = v => `${(v * 100).toFixed(2)}%`;
-check(
-    'motion',
-    steps.some(s => s.changed > 0),
-    steps.map(s => `${s.name} ${percent(s.changed)} of the band`).join(', '),
-);
-check(
-    'no flashing',
-    steps.every(s => s.changed <= MAX_CHANGE && Math.abs(s.shift) <= 0.01),
-    `at most ${percent(MAX_CHANGE)} of the band a step, mean light ${steps.map(s => percent(s.shift)).join(', ')}`,
-);
+check('no jump', most > 0 && most <= MAX_CHANGE && seam <= MAX_CHANGE, `a step changes at most ${percent(most)} of the band, the loop's own seam ${percent(seam)}, limit ${percent(MAX_CHANGE)}`);
 
 console.log(failed ? `${failed} check(s) failed` : 'every check passes');
 process.exit(failed ? 1 : 0);

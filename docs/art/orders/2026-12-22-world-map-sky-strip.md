@@ -1,44 +1,97 @@
 # The world map's sky, in motion: the art order (2026-12-22)
 
 _For [doc 41](../../design/41-world-map.md) §4.4, parent ticket #7156. The
-map's painting has ten clouds and none of them moves. This is the order for
-the operator, who draws with PixelLab. **Status: drawn on 2026-12-22,
-waiting for the owner's yes.** It is not on the CDN. Nothing under `src/`
-changes here: `WORLD_MAP_STRIPS.sky` stays `shipped: false` until ticket
+map's painting has ten clouds and none of them moves. **Status: second
+version, approved by the owner on 2026-12-22 as shown (#7475).** It is not on
+the CDN yet, and `WORLD_MAP_STRIPS.sky` stays `shipped: false` until ticket
 `ship-art`._
+
+The first version was drawn with PixelLab: four frames a cloud, puffing where
+it stood. The owner turned it down on 2026-12-22: "They should slowly be
+moving and looping, not changing sizes in place, it's very jarring." The
+second version needs no new drawing. It moves the painting's own clouds.
 
 ## The piece
 
 | | |
 |---|---|
 | CDN key | `feature/world-map/sky.png` |
-| Sheet | 640×336: four 640×84 frames stacked top to bottom, 3 fps, looped |
+| Sheet | 640×336: four 640×84 rows. Row 0 is the sky with no clouds, rows 1 to 3 are the far, middle and near clouds |
 | Where | Over the painting at source rect (0, 0), 640×84, shown at ×3 |
+| Loop | 240 seconds, closed: every cloud is back where it started |
 | Pixels | Alpha 0 or 255, clear pixels carry no RGB, at most 64 colors, all from `docs/reference/world-map-art/pipeline/object-palette.json`, at most 45 KB. No text. |
 | Records | `docs/reference/world-map-art/motion/sky/` |
 
 ## The brief
 
-- **A drift of a pixel or two that comes back.** The four frames repeat every
-  1.3 seconds, so no cloud crosses the sky. Each one breathes where it
-  stands: the lobes swell a little, the light on the top edge slides, the
-  whole cloud leans at most 2 px and returns.
-- **Frame 1 is the still picture.** Reduced motion keeps it, so it has to be
-  a good cloud on its own.
-- **No flashing.** The colors hold from frame to frame. Only the shapes move.
-- **PixelLab draws the clouds and nothing else.** The sky is not drawn again:
-  the backdrop's gradient and dither come from a formula, and
-  `compose.mjs` repaints them exactly where a painted cloud stood. So a cloud
-  is never shown twice, and the strip has no edge that could show.
+- **One still drawing per cloud.** Each cloud is the painting's own pixels,
+  moved whole. It never changes size, shape or color.
+- **A slow drift to the right.** A cloud leaves at the right edge of the map
+  and comes back on the left, from behind the torn edge of the world.
+- **Three layers for depth.** The nearer the clouds, the faster, but only
+  slightly:
+
+  | Row | Clouds | Moves in one loop | Speed on a 1920 px wide map |
+  |---|---|---|---|
+  | 1, far: low over the horizon | 01, 04, 10 | 560 source px | 7 px a second |
+  | 2, middle: the small high ones | 02, 05, 07, 09 | 640 source px | 8 px a second |
+  | 3, near: the three large ones | 03, 06, 08 | 720 source px | 9 px a second |
+
+- **Reduced motion keeps the painting.** At rest the sheet is the painting
+  again, pixel for pixel, so the map leaves the sheet out. It follows the
+  in-game setting (`prefersReducedMotion()`), not a media query.
 - **The void, the torn edge, the land, the pillars and the isles stay
-  clear.** `compose.mjs` cuts off anything that would land on them, and
-  `check.mjs` fails a strip that has it.
+  clear.** Row 0 is painted only where the backdrop is sky, and the clouds
+  are seen only through it.
+
+A strip of frames cannot do this. At one source pixel a frame the loop would
+be at least 560 frames of 640×84, over 100 MB once decoded. So the sheet
+holds the still layers and `gate-map.component.ts` moves them
+(`WorldMapDrift` in `world-map.config.ts`).
+
+## Making it
+
+From `docs/reference/world-map-art/`:
+
+```bash
+node motion/sky/compose.mjs     # the painting → feature/world-map/sky.png
+node motion/sky/check.mjs       # the gate, exit 1 on any fault
+node motion/sky/previews.mjs    # one whole loop at the real speed, and stills, at x3
+```
+
+- `compose.mjs` cuts the clouds out of `backdrop.png` and repaints the sky
+  behind them from the painting's own formula, so no cloud is shown twice.
+- `check.mjs` checks the size, bytes, alpha, palette and color count, that no
+  row paints over anything that is not sky, that every cloud is the
+  painting's own drawing and in one layer only, and that the sheet at rest is
+  the painting. It then plays the loop: the clouds are slow, no two layers
+  share a speed, no cloud crosses the land or shows on both sides at once,
+  and neither a step nor the loop's own seam jumps.
+- `pipeline/verify.mjs` is not the gate for this file.
+
+## Before it ships
+
+1. Judge it in the running game. Done on 2026-12-22 with a local e2e build
+   (the row set to `shipped: true` there and not committed): the layers moved
+   at 7, 8 and 9 px a second, passed behind the torn edge, and were gone under
+   reduced motion.
+2. The owner approves the picture (parent ticket, 2026-12-21). Done on
+   2026-12-22.
+3. The operator uploads `feature/world-map/sky.png` to the CDN, purges the
+   URL if the edge still holds the old 404, and confirms that
+   `https://assets.tahatime.com/feature/world-map/sky.png` answers 200 with
+   the committed bytes.
+4. Ticket `ship-art` sets `shipped: true`.
+
+# The first version, turned down
+
+Kept as the record of what was drawn. Nothing here goes into the sheet.
 
 ## The guide tiles
 
 `motion/sky/guides/`, written by `node motion/sky/guides.mjs`. Each is one of
 the painting's own clouds, cut out on transparency at 1:1 and centered on a
-64×64 tile. `band-x3.png` shows where they stand (top) and the sky the strip
+64×64 tile. `band-x3.png` shows where they stand (top) and the sky the sheet
 repaints under them, with the untouchable part as a checkerboard (bottom).
 
 | Tile | Cloud, px | At, source px | PixelLab job id | Seed | Pick |
@@ -76,62 +129,9 @@ last frame, which is what makes the loop close. The tool has no
 > its place and its colors. Very subtle, slow idle motion. No travel across
 > the picture, no new clouds, no rain, no lightning, no sparkles, no outline.
 
-Draw a tile again when a cloud loses its flat base, splits in two, grows an
-outline, changes brightness between frames, or wanders more than 2 px. If
-`cloud-06`, the largest, comes out well, run the rest with the same settings.
-Another PixelLab tool is fine if this one does not hold the shape. What
-counts is four 64×64 frames a cloud, with the cloud where the tile has it.
+## The raw frames
 
-## Handing over the raw frames
-
-Commit the frames exactly as they came back, with no resizing, recoloring or
-cropping:
-
-```text
-docs/reference/world-map-art/motion/sky/raw/cloud-01/frame-1.png … frame-4.png
-…
-docs/reference/world-map-art/motion/sky/raw/cloud-10/frame-1.png … frame-4.png
-```
-
-- 64×64 PNG, 8 bits a channel, transparent around the cloud.
-- `frame-1.png` is the still picture. If a job returns more than four frames,
-  commit the four that make the best loop, in order.
-- Fill in the job id, the seed and the pick in the table above.
-
-`frame-1.png` of every cloud is the guide frame as the job returned it.
-Clouds 04, 05 and 10 repeat their first two returned frames, because the
-later ones drifted.
-
-## The clean-up
-
-From `docs/reference/world-map-art/`, once all 40 frames are there:
-
-```bash
-node motion/sky/compose.mjs     # raw frames → feature/world-map/sky.png
-node motion/sky/check.mjs       # the gate, exit 1 on any fault
-node motion/sky/previews.mjs    # still, before and after, and the loop, at x3
-```
-
-- `compose.mjs` cuts alpha at 128, snaps each cloud pixel to the nearest of
-  the painting's four cloud colors (`#8787A7`, `#B7B7E7`, `#DFDFF7`,
-  `#FFFFFF`), puts the cloud back where its tile was cut from and repaints
-  the sky around it. It writes nothing while a frame is missing.
-- `check.mjs` checks the size and frame count, bytes, alpha, palette and
-  color count, and that no frame paints over anything that is not sky. It
-  also fails sky repainted off the backdrop's dither, a painted cloud left
-  showing beside its moving copy, a cloud that strays more than 2 px from
-  frame 1, a strip that does not move, and a step that changes more than a
-  tenth of the band.
-- `pipeline/verify.mjs` is not the gate for this file.
-
-## Before it ships
-
-1. Judge it in the running game: the art served from a local assets folder,
-   the row set to `shipped: true` locally and not committed, the Dungeon Gate
-   opened once with motion and once with reduced motion.
-2. The owner approves the picture (parent ticket, 2026-12-21).
-3. The operator uploads `feature/world-map/sky.png` to the CDN, purges the
-   URL if the edge still holds the old 404, and confirms that
-   `https://assets.tahatime.com/feature/world-map/sky.png` answers 200 with
-   the committed bytes.
-4. Ticket `ship-art` sets `shipped: true`.
+`motion/sky/raw/cloud-NN/frame-1.png` to `frame-4.png`, exactly as they came
+back. `frame-1.png` of every cloud is the guide frame as the job returned it,
+which is the painting's own cloud. Clouds 04, 05 and 10 repeat their first two
+returned frames, because the later ones drifted.

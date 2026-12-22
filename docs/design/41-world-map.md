@@ -381,7 +381,7 @@ it leaves the stage for the letterbox instead.
 
 ```
  ┌──────────────────────── the stage: 1920 × 1080 design px ─────────────────────────┐
- │ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky strip, 4 frames, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  │
+ │ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky, 3 cloud layers, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  │
  │                                                                                   │
  │              ◇World's Edge                                                        │
  │                ╲                                                                  │
@@ -531,26 +531,33 @@ A node is two sprites, drawn centered on the node's source coordinate:
 ### 4.4 Animated strips — optional, and the map works without them
 
 Same shape as the Landing's sea (`public/maps/south.json`'s `animLayers`): a
-**vertical stack of N full-region frames**, a region rect, a frame length. Two
-of them, both opt-in:
+**vertical stack of N full-region frames**, a region rect, a frame length. The
+sea is one, and it is opt-in:
 
 | File | Region (source px) | Sheet | Frames | Rate |
 |---|---|---|---|---|
 | `feature/world-map/sea.png` | `{x:156, y:300, w:276, h:60}` | 276×480 | 8 | 8 fps |
-| `feature/world-map/sky.png` | `{x:0, y:0, w:640, h:84}` | 640×336 | 4 | 3 fps |
 
-**The owner's answers, 2026-12-22.** The sea's drawing is approved (#7474).
-The sky is being redrawn (#7475): each cloud keeps its shape and drifts
-sideways in a loop, and none of them puffs up or shrinks. The sky's row above
-is what is wired today; its frames and rate follow the new drawing if they
-change.
+**The owner's answers, 2026-12-22.** The sea's drawing is approved (#7474),
+and so are the drifting clouds, as shown (#7475).
 
-Rendered as a `<div>` at the region rect with `background-image` and
+The sea is rendered as a `<div>` at the region rect with `background-image` and
 `background-position-y` stepped by `animation: … steps(frames) infinite` —
 no per-frame JavaScript. Reduced motion drops the animation, leaving frame 0.
 Since 2026-12-22 (#7470) that is `prefersReducedMotion()`
 (`shared/lib/motion/reduced-motion.ts`), not a media query, so the in-game
 setting reaches it too (§8).
+
+**The sky drifts instead** (owner, 2026-12-22: clouds "should slowly be moving
+and looping, not changing sizes in place"). `feature/world-map/sky.png` covers
+`{x:0, y:0, w:640, h:84}`, and its 640×336 sheet is four still rows: the sky
+without its clouds, then the far, middle and near clouds. Each layer is moved
+sideways by `transform`, 560, 640 and 720 source px in one 240 s loop, and is
+drawn twice that far apart, so the loop closes. The first row is also the
+mask that keeps the clouds behind the torn edge, the pillars and the isles.
+Under reduced motion (`prefersReducedMotion()` again) the layers are left out:
+at rest they are the painting again. The order, the numbers and the check are in
+`docs/art/orders/2026-12-22-world-map-sky-strip.md`.
 
 A missing strip is not a hole: the backdrop already paints sea and sky under
 it, so the overlay checks the image loaded and simply does not mount the
@@ -938,8 +945,9 @@ not as a dimmed color"* — made specific.
   wins over the OS in either direction. The map reads
   `prefersReducedMotion()` and follows a change while it is open. One `still`
   class holds the strips, the node idle and the party marker on their first
-  frame, and stills the story route's bright beacon; the traveling highlight
-  and the loading bar are not drawn. No media query decides any of it, since
+  frame, and stills the story route's bright beacon; the traveling highlight,
+  the drifting clouds (the painting has them, still) and the loading bar are
+  not drawn. No media query decides any of it, since
   one could not hear an in-game "motion on". The list's slide (§7.2) follows
   the same setting through `--ui-motion-shift`.
 - **Reflow (1.4.10).** The stage fits rather than crops, so there is no
@@ -1043,12 +1051,12 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the motion's code is in. Left are three pictures and the
-marker's word.
+State on 2026-12-22: the motion's code is in. Left are two uploads, the
+marker's picture and its word.
 
-- `sea.png` and `sky.png` strips (§4.4). **Waits on art**: wired in
-  `WORLD_MAP_STRIPS`, `shipped: false`. The sea's drawing is approved and
-  waits for its upload (#7474); the sky is being redrawn (#7475).
+- The `sea.png` strip and the drifting `sky.png` (§4.4). **Waits on the
+  upload**: wired in `WORLD_MAP_STRIPS`, `shipped: false`. The owner approved
+  both on 2026-12-22 (#7474, #7475).
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
 - `marker-party.png` on the current node. **Waits on art**: wired in
@@ -1086,7 +1094,7 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 | 2 | `node-frame.png` | 240×40 | 6 frames: locked/open/cleared × 2 |
 | 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
 | 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
-| 16 | `sky.png` | 640×336 | 4-frame vertical stack, W3 |
+| 16 | `sky.png` | 640×336 | the sky and three still cloud layers, W3 |
 | 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional; a curved arrow, no word in it (§4.3) |
 
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
@@ -1259,7 +1267,7 @@ W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 69's Set Out dialog first, with this map one press inside it (doc 69 G1).
 
 - #7474 W3's `sea.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sea` with `shipped: false`. The owner approved the drawing on 2026-12-22. Left: the upload, and flipping the row.
-- #7475 W3's `sky.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sky` with `shipped: false`. Being redrawn: still clouds that drift sideways and loop, no puffing. Left: the new drawing, the owner's approval, the upload, and flipping the row.
+- #7475 W3's `sky.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sky` with `shipped: false`. The owner approved the drifting clouds on 2026-12-22: still clouds that move sideways and loop, no puffing. Left: the upload, and flipping the row.
 - #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`; the CSS flag stands in until it ships. This bullet used to call the file dropped, because the marker is drawn in CSS; the owner's decision of 2026-12-21 (#7156) supersedes that. Being redrawn: a curved arrow, no flag, with YOU in bold red as translated text the game draws, never baked into the picture. Left: the new drawing, the owner's approval, the upload, the text, and flipping the row.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
 - none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.

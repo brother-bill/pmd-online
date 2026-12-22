@@ -52,6 +52,17 @@ import {
     type PlaceRequestCounts,
 } from '../../../dungeon/ui/dialog/set-out-dialog/detail/place-requests';
 
+/** Stage px per source px of the painting. */
+const ART_SCALE = WORLD_MAP.stageW / WORLD_MAP.artW;
+
+/** A region of the painting, in stage px. */
+const onStage = (region: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) => ({
+    x: region.x * ART_SCALE,
+    y: region.y * ART_SCALE,
+    w: region.w * ART_SCALE,
+    h: region.h * ART_SCALE,
+});
+
 /** One node of the map, resolved for the template. */
 export interface GateMapNode {
     readonly id: string;
@@ -143,7 +154,28 @@ const MIN_HIT_PX = 24;
             } @else {
             <div class="placeholder-sky"></div>
             }
-            @for (strip of strips(); track strip.key) {
+            @if (sky(); as sky) {
+            <div
+                class="sky"
+                [style.left.px]="sky.x"
+                [style.top.px]="sky.y"
+                [style.width.px]="sky.w"
+                [style.height.px]="sky.h"
+                [style.--sky-sheet]="sky.sheet"
+                [style.animation-duration]="sky.duration">
+                @for (layer of sky.layers; track layer.row) {
+                <div
+                    class="clouds"
+                    [style.width.px]="sky.w + layer.travel"
+                    [style.left.px]="-layer.travel"
+                    [style.background-position]="layer.position"
+                    [style.background-size]="sky.sheetSize"
+                    [style.--cloud-travel]="layer.travel + 'px'"
+                    [style.animation-timing-function]="layer.steps"></div>
+                }
+            </div>
+            }
+            @if (sea(); as strip) {
             <div
                 class="strip"
                 [style.left.px]="strip.x"
@@ -371,6 +403,34 @@ const MIN_HIT_PX = 24;
                 }
                 to {
                     background-position: 0 var(--strip-travel);
+                }
+            }
+
+            /* The sheet's first row is the open sky: the ground the clouds
+               drift over, and the mask that keeps them off the land. */
+            .sky {
+                position: absolute;
+                overflow: hidden;
+                image-rendering: pixelated;
+                background: var(--sky-sheet) 0 0 / 100% auto no-repeat;
+                mask: var(--sky-sheet) 0 0 / 100% auto no-repeat;
+            }
+
+            /* Moved whole, by transform, so a cloud never changes shape. */
+            .clouds {
+                position: absolute;
+                top: 0;
+                height: 100%;
+                background-image: var(--sky-sheet), var(--sky-sheet);
+                background-repeat: no-repeat;
+                animation-name: gate-map-drift;
+                animation-duration: inherit;
+                animation-iteration-count: infinite;
+            }
+
+            @keyframes gate-map-drift {
+                to {
+                    transform: translateX(var(--cloud-travel));
                 }
             }
 
@@ -675,8 +735,9 @@ const MIN_HIT_PX = 24;
 
             /* Reduced motion, from still() alone: the in-game setting wins over
                the OS in either direction, which a media query here would
-               break. Strips, node idle and the party marker hold frame 0; the
-               next road is brighter in place of its traveling highlight. */
+               break. The sea, node idle and the party marker hold frame 0; the
+               drifting clouds are not drawn (the painting has them, still);
+               the next road is brighter in place of its traveling highlight. */
             :host(.still) .strip,
             :host(.still) .marker.framed,
             :host(.still) .party-marker {
@@ -771,40 +832,52 @@ export class GateMapComponent {
 
     protected readonly frameUrl = computed(() => this.drawn()?.[WORLD_MAP_ART.nodeFrame] ?? null);
 
-    protected readonly strips = computed(() => {
-        const shown = this.drawn();
-        if (!shown) return [];
-        const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
-        return (['sea', 'sky'] as const).flatMap(key => {
-            const strip = WORLD_MAP_STRIPS[key];
-            const url = shown[strip.file];
-            if (!url) return [];
-            return [
-                {
-                    key,
-                    url,
-                    x: strip.x * scale,
-                    y: strip.y * scale,
-                    w: strip.w * scale,
-                    h: strip.h * scale,
-                    travel: `${-strip.h * scale * strip.frames}px`,
-                    duration: `${strip.frames / strip.fps}s`,
-                    steps: `steps(${strip.frames})`,
-                },
-            ];
-        });
+    protected readonly sea = computed(() => {
+        const strip = WORLD_MAP_STRIPS.sea;
+        const url = this.drawn()?.[strip.file];
+        if (!url) return null;
+        return {
+            ...onStage(strip),
+            url,
+            travel: `${-strip.h * ART_SCALE * strip.frames}px`,
+            duration: `${strip.frames / strip.fps}s`,
+            steps: `steps(${strip.frames})`,
+        };
+    });
+
+    /**
+     * The drifting clouds. Under reduced motion they are left out: at rest
+     * they are the painting again, pixel for pixel, so the painting is the
+     * still picture.
+     */
+    protected readonly sky = computed(() => {
+        const drift = WORLD_MAP_STRIPS.sky;
+        const url = this.drawn()?.[drift.file];
+        if (!url || this.still()) return null;
+        const box = onStage(drift);
+        return {
+            ...box,
+            sheet: `url(${url})`,
+            sheetSize: `${box.w}px auto`,
+            duration: `${drift.loopSeconds}s`,
+            layers: drift.periods.map((period, i) => {
+                const travel = period * ART_SCALE;
+                const y = -(i + 1) * box.h;
+                // Two copies a loop apart. One step is one stage px.
+                return { row: i + 1, travel, position: `0 ${y}px, ${travel}px ${y}px`, steps: `steps(${travel})` };
+            }),
+        };
     });
 
     /** The party marker's art, or null: the CSS flag stands in its place. */
     protected readonly markerArt = computed(() => {
         const url = this.drawn()?.[WORLD_MAP_MARKER.file];
         if (!url) return null;
-        const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
         const { w, h, frames, fps } = WORLD_MAP_MARKER;
         return {
             url,
-            sheet: `${w * scale * frames}px ${h * scale}px`,
-            travel: `${-w * scale * frames}px`,
+            sheet: `${w * ART_SCALE * frames}px ${h * ART_SCALE}px`,
+            travel: `${-w * ART_SCALE * frames}px`,
             duration: `${frames / fps}s`,
             steps: `steps(${frames})`,
         };
