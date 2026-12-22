@@ -9,6 +9,8 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { aprilFoolsTranslate } from '../../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../../../shared/types/turn-message';
 import { PmdPageCueComponent, injectPageCue } from '../../../../../shared/components/cursor-list/pmd-page-cue.component';
@@ -94,6 +96,7 @@ export function injectLanguageChanges() {
 })
 export class DungeonLogPagesComponent {
     private readonly trans = inject(TranslationService);
+    private readonly clock = inject(GAME_CLOCK);
 
     /** Oldest first, as the store keeps them. */
     readonly lines = input.required<readonly TurnMessage[]>();
@@ -121,11 +124,12 @@ export class DungeonLogPagesComponent {
     protected readonly pageLines = computed(() => {
         this.lang();
         const size = this.pageSize();
+        const translate = aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay());
         return this.lines()
             .slice(this.page() * size, (this.page() + 1) * size)
             .map(line => ({
                 turn: this.t('story.dungeon.logPages.turn', { turn: line.turn }),
-                text: translateLine(line, (key, params) => this.t(key, params)),
+                text: translateLine(line, translate),
             }));
     });
 

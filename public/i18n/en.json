@@ -20577,6 +20577,7 @@
             },
             "floor": {
                 "reinforcement": "Something is stirring...",
+                "reinforcement-april-fools": "your taking too long",
                 "conquered": "Victory! The dungeon has been conquered!",
                 "passed": "The guardian let you pass.",
                 "resumed": "Resumed the expedition on B{{floor}}F.",

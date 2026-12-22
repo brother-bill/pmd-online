@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import {
     DungeonRunService,
@@ -128,6 +129,23 @@ describe('the hub "Last Expedition" log', () => {
         gamepad.setVirtualButton(button, false);
         tick();
     }
+
+    it("reads April Fools' words on April 1 over a log that keeps the ordinary key (doc 99)", () => {
+        const today = vi.spyOn(TestBed.inject(GAME_CLOCK), 'gameDay').mockReturnValue('2027-04-01');
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon('Tiny Woods');
+        store.addMessage('dungeon.log.floor.reinforcement');
+        store.endDungeon();
+        open();
+        expect(items().at(-1)).toContain('your taking too long');
+        expect(TestBed.inject(DungeonRunService).lastRunLog()!.lines.map(line => line.key))
+            .toEqual(['dungeon.log.floor.reinforcement']);
+        dialogs.closeAll();
+        today.mockReturnValue('2027-04-02');
+        open();
+        expect(items().at(-1)).toContain('Something is stirring...');
+        today.mockRestore();
+    });
 
     it('opens on an empty state before any run, with a way out', () => {
         open();

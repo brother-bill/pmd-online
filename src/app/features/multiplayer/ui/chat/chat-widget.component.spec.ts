@@ -30,6 +30,7 @@ import { PORTRAIT_QUERY } from '../../../dungeon/services/phone-layout/phone-lay
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 import { baseQuickChatIds } from '../../config/quick-chat.config';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerProfileService, type WorldPeerProfileResult } from '../../services/player-profile.service';
@@ -1092,6 +1093,20 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         );
         expect(ui.chat.entries()).toEqual([]);
         expect(ui.input()!.value).toBe('こんにちは');
+    });
+
+    it("prints the April Fools' words on April 1, in the ordinary line's tone (doc 99)", async () => {
+        const ui = await setup(Scenes.Dungeon);
+        const today = vi.spyOn(TestBed.inject(GAME_CLOCK), 'gameDay').mockReturnValue('2027-04-01');
+        ui.store.startDungeon();
+        ui.store.addMessage('dungeon.log.floor.reinforcement');
+        ui.detect();
+        const line = ui.root.querySelector('.message');
+        expect(line?.getAttribute('aria-label')).toBe('dungeon.log.floor.reinforcement-april-fools');
+        expect(line?.textContent?.trim()).toBe('dungeon.log.floor.reinforcement-april-fools');
+        expect(line?.getAttribute('data-tone')).toBe('danger');
+        expect(ui.store.messages().map(message => message.key)).toEqual(['dungeon.log.floor.reinforcement']);
+        today.mockRestore();
     });
 
     it('prints combat and chat into one quiet log, with the same panel surviving Escape', async () => {

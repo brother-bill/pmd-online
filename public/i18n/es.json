@@ -20061,6 +20061,7 @@
             },
             "floor": {
                 "reinforcement": "Algo se está moviendo...",
+                "reinforcement-april-fools": "estas tardando demasiado",
                 "conquered": "¡Victoria! ¡Has conquistado la mazmorra!",
                 "passed": "El guardián te dejó pasar.",
                 "resumed": "Reanudaste la expedición en el piso B{{floor}}.",

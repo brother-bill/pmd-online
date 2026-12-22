@@ -40,6 +40,7 @@ import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
 import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService, type ChatFriend } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -88,6 +89,7 @@ import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
+import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fools';
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
@@ -1955,6 +1957,7 @@ export class ChatWidgetComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
+    private readonly clock = inject(GAME_CLOCK);
     private readonly gamepad = inject(LibGamepadService);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -3278,7 +3281,7 @@ export class ChatWidgetComponent {
 
     /** The line as drawn: sentence, tone and segments (doc 69 §5.2). */
     protected logView(message: TurnMessage): DungeonLogView {
-        return dungeonLogView(message, (key, params) => this.t(key, params));
+        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()));
     }
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───

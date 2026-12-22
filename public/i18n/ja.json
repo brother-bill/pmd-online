@@ -20061,6 +20061,7 @@
             },
             "floor": {
                 "reinforcement": "なにかが うごめいている…",
+                "reinforcement-april-fools": "じかん かけすぎだよ",
                 "conquered": "やった！ ダンジョンを とうはした！",
                 "passed": "守護者が通してくれた。",
                 "resumed": "ちか{{floor}}かいから たんけんを さいかいした。",
