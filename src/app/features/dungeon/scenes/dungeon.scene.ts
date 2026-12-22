@@ -218,6 +218,7 @@ import { canZoomDungeon, getItemDef, isEggItem, POKE_MONEY_ITEM_ID, SEALED_KEY_I
 import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
+import { itemNameLine } from '../../../shared/lib/items/item-name';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
@@ -273,7 +274,8 @@ import {
     isRunObjectiveDone,
     unfinishedFloorObjectives,
 } from '../../../shared/lib/mission-ledger/run-missions';
-import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
+import { isTreasureHunt, missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
+import { TreasureHunts } from '../lib/missions/treasure-hunts';
 import type { PmdMissionDoc, PmdRunPartyMember, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -984,7 +986,10 @@ export class DungeonScene extends BaseScene {
     private lastMoveCommitAt = 0;
     /** Host: last enemy HP broadcast per id — our strikes and onRoundCompleted diff against it. */
     private lastEnemyHpSync = new Map<string, number>();
-    /** Escort completions reached during floor construction, reported after the floor ledger starts. */
+    /**
+     * Completions reached between two floors' ledgers (an escort's arrival, a
+     * treasure carried off), reported after the next one starts.
+     */
     private pendingEscortCompletions: string[] = [];
     /** Scene time the last host-resolved action's lines print here (`noteStrikeLog`). */
     private strikeLogAt?: number;
@@ -1474,6 +1479,7 @@ export class DungeonScene extends BaseScene {
             captureCarryOver: () => scene.captureCarryOver(),
             cleanupTurnSystem: (preserveMissionItemClaims, preserveBossBackdrop) =>
                 scene.cleanupTurnSystem(preserveMissionItemClaims, preserveBossBackdrop),
+            carryTreasuresOut: () => void DungeonScene.treasures(scene).leftFloor(),
             clearBazaarStalls: () => scene.clearBazaarStalls(),
             bossArenaAmbienceObservation: () => scene.bossArenaAmbienceObservation(),
             resolveMpSpawn: (x, y) => scene.resolveMpSpawn(x, y),
@@ -1538,6 +1544,40 @@ export class DungeonScene extends BaseScene {
     private pendingRescueCompletions = new Map<string, Promise<void>>();
     /** Find-item evidence carried by this run; a final collapse clears it. */
     private foundMissionItems = new Set<string>();
+    /** This run resumed a parked or frozen one, so its bag is that run's. */
+    private runResumed = false;
+    /** Each scene's clients' boxes (#7152). Through `treasures`, never read directly. */
+    private static readonly treasureHunts = new WeakMap<DungeonScene, TreasureHunts<PmdMissionDoc>>();
+    /** Static, and off the instance: the scene specs settle runs on stand-ins with neither methods nor fields. */
+    private static treasures(scene: DungeonScene): TreasureHunts<PmdMissionDoc> {
+        const known = DungeonScene.treasureHunts.get(scene);
+        if (known) return known;
+        const treasures = new TreasureHunts<PmdMissionDoc>({
+            missions: () => scene.activeMissions ?? [],
+            found: () => (scene.foundMissionItems ??= new Set<string>()),
+            bagHolds: itemKey => scene.dungeonTurnStore.inventory().some(i => i.itemKey === itemKey && i.count > 0),
+            takeFromBag: itemKey => scene.dungeonTurnStore.takeMissionItem(itemKey),
+            teammateHolds: missionId => {
+                const holder = scene.settledMissionItemClaims?.get(missionId)?.recipientPeerId;
+                return holder !== undefined && holder !== scene.session.selfId;
+            },
+            say: (key, params) => scene.dungeonTurnStore.addMessage(key, params),
+            complete: missionId => scene.saveService.completeMission(missionId, { found: true })
+                .catch(scene.crashReports.reportRejection('dungeon/treasure-out')),
+            writeFound: (missionId, found) => scene.saveService.updateMissionProgress(missionId, { found })
+                .catch(scene.crashReports.reportRejection('dungeon/treasure-mark')),
+            markDone: missionId => scene.markMissionObjectiveDone(missionId),
+            refreshTracker: () => scene.publishMissionObjectives(),
+            askToLeave: missionId => scene.requestLeave.queue('done', missionId),
+            tellParty: (missionId, leaving) => {
+                if (!scene.session.isActive()) return;
+                if (leaving) scene.floorSync.reportMissionCompleted(missionId);
+                else (scene.pendingEscortCompletions ??= []).push(missionId);
+            },
+        });
+        DungeonScene.treasureHunts.set(scene, treasures);
+        return treasures;
+    }
     /** Last quest recipient applied per mission (snapshot/replay dedupe). */
     private settledMissionItemClaims = new Map<
         string,
@@ -3752,6 +3792,9 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
+            this.runResumed = resume !== null;
+            // The scene outlives a visit: no box of the last run's is in this bag
+            DungeonScene.treasures(this).reset();
             this.seededResumedEntry = resume !== null && this.run.isSeeded?.() === true;
             if (resume) {
                 // Quicksave resume (doc 05 §4): the saved floor, belly and
@@ -4726,6 +4769,9 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('dungeon.log.party.lost-item-race');
+                    for (const [missionId, item] of this.missionItemTiles ?? []) {
+                        if (item.at.x === at.x && item.at.y === at.y) DungeonScene.treasures(this).refused(missionId);
+                    }
                 }
                 // Whoever won it, the tile is spent — clear it here too, or
                 // we walk back onto our own stale copy and try again
@@ -6116,11 +6162,16 @@ export class DungeonScene extends BaseScene {
             if (this.attackerStands(mission.id) && this.guardedClient(mission.id)) staged.add(mission.id);
             else staged.delete(mission.id);
         }
+        // A client's box picked up and put down again is still to be fetched.
+        const found = new Set(this.foundMissionItems ?? []);
+        for (const missionId of [...found]) {
+            if (DungeonScene.treasures(this).leftOnFloor(missionId)) found.delete(missionId);
+        }
         return unfinishedFloorObjectives(
             this.activeMissions ?? [],
             staged,
             this.sharedMissionsDone ?? new Set(),
-            this.foundMissionItems ?? new Set(),
+            found,
         );
     }
 
@@ -6684,6 +6735,9 @@ export class DungeonScene extends BaseScene {
             // stuck item (owner, 2026-12-04; doc 30 §1.4): the parked bag
             // and the team's held items alike.
             this.dungeonTurnStore.cleanseStickyItems();
+            // A client's box goes back to its floor first, also one a frozen
+            // run brought back, which is no gain of this floor's.
+            await DungeonScene.treasures(this).giveBack();
             // Save & leave keeps nothing the team gained on THIS floor
             // (owner ruling 2026-12-09/10, `floor-gains.ts`): the resume
             // rerolls the floor's items and Kecleon's wares, so a found,
@@ -7124,6 +7178,11 @@ export class DungeonScene extends BaseScene {
         // the bag is read (#6482): `cleanupTurnSystem` would refund them
         // too, but only after the settlement had banked the bag without them.
         this.refundUnsentItems();
+        // A client's box leaves the bag before the bag is read too (#7152):
+        // a live exit carries it out, which completes its job, and one held
+        // for an absent owner is nobody's here to bring home.
+        const treasures = DungeonScene.treasures(this);
+        const treasuresSettled = endReason === 'defeat' ? treasures.giveBack('helped') : treasures.leftFloor(true);
         // Stacks fold back into saved rows here (doc 30 §1.4): the bag
         // that walked out as slots is stored as "how many, how many of
         // them stuck".
@@ -7283,7 +7342,14 @@ export class DungeonScene extends BaseScene {
                     ? await this.maybePostRescue(def)
                     : false;
             results.outcome = runFrozen ? 'sos' : 'collapse';
-            if (!runFrozen) {
+            if (runFrozen) {
+                await treasures.frozen();
+            } else {
+                // The client's box is lost whole, before the bag's own cut
+                if (treasures.carrying) {
+                    await treasures.giveBack();
+                    inventory = collapseStacks(this.dungeonTurnStore.inventory());
+                }
                 results.moneyLost = await this.applyCollapsePenalty();
                 // Collapse loses a fraction of carried items (doc 03 §4)
                 const loss = applyCollapseItemLoss(inventory);
@@ -7310,10 +7376,12 @@ export class DungeonScene extends BaseScene {
         // 05 §1) — awaited so the credits below see the final statuses.
         // Plan-item evidence may survive a parked run, but the collapse
         // branch above removes it before another attempt can inherit it.
+        // A treasure hunt was settled above, by the box and not the mark.
+        await treasuresSettled;
         if (endReason !== 'defeat') {
             const fresh = await this.saveService.getMissions();
             for (const { doc, mission } of this.activeMissions) {
-                if (mission.type !== 'find-item' || doc?.status !== 'accepted') continue;
+                if (mission.type !== 'find-item' || doc?.status !== 'accepted' || isTreasureHunt(mission)) continue;
                 if (
                     this.foundMissionItems?.has(mission.id) ||
                     fresh.find(m => m.id === mission.id)?.progress['found']
@@ -12824,7 +12892,8 @@ export class DungeonScene extends BaseScene {
             // either. The live bag keeps them until the stairs.
             inventory: dropFloorGains(
                 this.dungeonTurnStore.floorArrivalItems(),
-                this.dungeonTurnStore.inventory(),
+                // …nor a client's box, which the resumed floor lays out again
+                DungeonScene.treasures(this).bagWithout(this.dungeonTurnStore.inventory()),
                 DungeonScene.teamItemHolders(this),
             ).inventory.map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
             // The entry save (`carryBagIn`) runs before the floor's leader
@@ -12867,6 +12936,7 @@ export class DungeonScene extends BaseScene {
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
         });
+        if (DungeonScene.treasures(this).carrying) await DungeonScene.treasures(this).parked();
         // A saved run holds the bag now, the carried rows included
         this.carriedBagCustody?.release();
         return true;
@@ -13109,7 +13179,8 @@ export class DungeonScene extends BaseScene {
      * rescue can carry.
      */
     private async pickRescueOffer(): Promise<RescueOfferResult> {
-        const inventory = this.dungeonTurnStore.inventory()
+        // A client's box is not the player's to give away.
+        const inventory = DungeonScene.treasures(this).bagWithout(this.dungeonTurnStore.inventory())
             .map(i => ({ itemKey: i.itemKey, count: i.count, ...(i.sticky ? { sticky: true } : {}) }));
         const options = await this.rescueOffers.options(inventory);
         if (options.length === 0) return null;
@@ -13757,9 +13828,11 @@ export class DungeonScene extends BaseScene {
 
     /** Restore parked-run find evidence from the accepted ledger. */
     private restoreFoundMissionItems(): void {
+        void DungeonScene.treasures(this).restore(this.runResumed);
         for (const { doc, mission } of this.activeMissions) {
             if (
                 mission.type === 'find-item' &&
+                !isTreasureHunt(mission) &&
                 doc?.status === 'accepted' &&
                 doc.progress['found']
             ) {
@@ -13806,7 +13879,8 @@ export class DungeonScene extends BaseScene {
                 done: isRunObjectiveDone(
                     entry,
                     this.sharedMissionsDone,
-                    this.foundMissionItems ?? new Set(),
+                    // A client's box is only done with once it is off the floor
+                    isTreasureHunt(entry.mission) ? new Set() : this.foundMissionItems ?? new Set(),
                 ),
             })),
         );
@@ -13814,19 +13888,29 @@ export class DungeonScene extends BaseScene {
 
     /** The leader picked an item up: its party claim, and any find-item job it satisfies. */
     private onItemPickedUp(data: EventMap[typeof AppEvents.ITEM_PICKED_UP]): void {
+        const tagged = data.missionId
+            ? this.activeMissions.find(entry => entry.mission.id === data.missionId)
+            : undefined;
+        const treasure = tagged !== undefined && isTreasureHunt(tagged.mission);
+        // A solo run's client's box is tagged on this floor alone. Its
+        // player can be in a party all the same (one joined mid-run), whose
+        // ledger knows the tile only as an ordinary item.
+        const ownTag = treasure && !tagged.ownerPeerIds?.length;
+        // Before the claim, which a tile already spent refuses on the spot
+        if (treasure) DungeonScene.treasures(this).received(tagged.mission.id, data.itemKey);
         // MP first-claim arbitration (doc 10 §2): optimistic + rollback
         if (this.session.isActive()) {
             this.floorSync.claimItem(
                 { x: data.x, y: data.y },
                 data.itemKey,
                 data.count,
-                data.missionId,
+                ownTag ? undefined : data.missionId,
             );
         }
         // Owner-routed plan items settle only after the host confirms
         // the exact physical instance. Solo has no arbitration step.
         if (data.missionId) {
-            if (!this.session.isActive()) {
+            if (ownTag || !this.session.isActive()) {
                 this.recordFoundMissionItem(data.missionId, data.itemKey);
             }
             return;
@@ -13844,7 +13928,7 @@ export class DungeonScene extends BaseScene {
             data.itemKey,
         );
         // The same record as a tagged quest item's, "Leave the
-        // dungeon?" included. A solo job's item is staged untagged, so
+        // dungeon?" included. A solo find-item's is staged untagged, so
         // this is the path every solo find-item takes; it used to write
         // the evidence here by hand and never ask (Discord 2026-12-19).
         if (satisfied) this.recordFoundMissionItem(satisfied.mission.id, data.itemKey);
@@ -13862,17 +13946,26 @@ export class DungeonScene extends BaseScene {
             return;
         }
         (this.foundMissionItems ??= new Set<string>()).add(missionId);
+        const treasure = isTreasureHunt(entry.mission);
         if (entry.doc?.status === 'accepted') {
             entry.doc = {
                 ...entry.doc,
                 progress: { ...entry.doc.progress, found: true },
             };
-            this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
-            // Durable across a parked/resumed run. A terminal collapse
-            // clears it below, so only carrying the item to a live exit pays.
-            void this.saveService.updateMissionProgress(missionId, { found: true });
+            if (treasure) {
+                // Not written yet: no parked run keeps the box, except a
+                // frozen one, which writes its own mark (`treasure-hunts.ts`).
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.treasure-found', { item: itemNameLine(itemKey) });
+            } else {
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
+                // Durable across a parked/resumed run. A terminal collapse
+                // clears it below, so only carrying the item to a live exit pays.
+                void this.saveService.updateMissionProgress(missionId, { found: true });
+            }
         }
         this.publishMissionObjectives();
+        // A client's box has only to leave this floor, and asks once it has.
+        if (treasure) return;
         // The item has to leave the dungeon alive to count, so its question
         // says that rather than promising the reward.
         this.requestLeave.queue('found');
@@ -13923,7 +14016,8 @@ export class DungeonScene extends BaseScene {
             recipientPeerId !== selfId &&
             (previouslyHeld || (previous === undefined && claimantPeerId === selfId))
         ) {
-            this.dungeonTurnStore.removeFromInventory(itemKey, count);
+            if (isTreasureHunt(entry.mission)) DungeonScene.treasures(this).handedOver(missionId);
+            else this.dungeonTurnStore.removeFromInventory(itemKey, count);
         }
         if (
             recipientPeerId === selfId &&
@@ -13933,6 +14027,7 @@ export class DungeonScene extends BaseScene {
             (!alreadyFound || previous?.needsCopy === true)
         ) {
             this.dungeonTurnStore.receiveMissionItem(itemKey, count);
+            if (isTreasureHunt(entry.mission)) DungeonScene.treasures(this).received(missionId, itemKey);
         }
         // This device's accepted ledger is the final ownership proof after
         // Trystero assigns it a new peer id. Until that request is ordered,
@@ -14075,7 +14170,11 @@ export class DungeonScene extends BaseScene {
             pending.set(missionId, completion);
             return;
         }
-        if (owned) {
+        if (owned && isTreasureHunt(entry.mission)) {
+            // A co-owner carried the one box out (`TreasureHunts.leftFloor`).
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.treasure-out', { name: entry.mission.client });
+            void this.saveService.completeMission(missionId, { found: true });
+        } else if (owned) {
             this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
             void this.saveService.completeMission(
                 missionId,
@@ -14319,16 +14418,25 @@ export class DungeonScene extends BaseScene {
                 // this reads the same stream — skipping the draw would hand two
                 // party clients different skies. Only the placement is gated.
                 const pos = this.findFreeMissionTile();
-                if (pos && mayStageMissionItem(entry)) {
+                const treasure = isTreasureHunt(mission);
+                if (treasure && DungeonScene.treasures(this).carries(mission.id) && !this.session.isActive()) {
+                    // A rescued run still has the client's box: no second one.
+                    // (A party lays it out for everybody, so its floors stay
+                    // one floor, and `TreasureHunts.received` refuses ours.)
+                    this.floorObjectiveIds.add(mission.id);
+                } else if (pos && mayStageMissionItem(entry)) {
                     // A plan objective is seeded into the shared claim ledger
                     // below. The legacy starter-list bridge lacks owner data,
                     // so only its local owner stages the untagged old shape.
+                    // A client's box is always tagged, solo too: no other box
+                    // of its kind may answer the job.
                     const ownerPeerIds = entry.ownerPeerIds ?? [];
-                    const missionId = ownerPeerIds.length > 0 ? mission.id : undefined;
+                    const shared = ownerPeerIds.length > 0;
+                    const missionId = shared || treasure ? mission.id : undefined;
                     this.dungeonState.setItemAt(pos.x, pos.y, mission.target, 1, missionId);
                     this.floorObjectiveIds.add(mission.id);
-                    if (missionId) {
-                        (this.missionItemTiles ??= new Map()).set(missionId, {
+                    if (shared) {
+                        (this.missionItemTiles ??= new Map()).set(mission.id, {
                             at: { ...pos },
                             itemKey: mission.target,
                             ownerPeerIds: [...ownerPeerIds],
@@ -15431,6 +15539,9 @@ export class DungeonScene extends BaseScene {
         this.captureCarryOver();
         // Clean up turn system
         this.cleanupTurnSystem(true);
+        // …which hands back what the party never heard of: the bag is final
+        // now, so a client's box in it is off its floor (#7152).
+        void DungeonScene.treasures(this).leftFloor();
 
         this.player?.destroy();
 

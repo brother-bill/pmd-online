@@ -25,6 +25,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
 import type { CarriedItemCounts } from '../floor-gains';
+import { takeOneStacked } from '../missions/treasure-hunts';
 import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 
@@ -962,6 +963,16 @@ export const DungeonTurnStore = signalStore(
                 Number.MAX_SAFE_INTEGER,
             );
             patchState(store, { inventory: result.stacks });
+        },
+        /**
+         * A client's box leaves the bag (`treasure-hunts.ts`): one of them,
+         * a stuck one when that is all there is. False when it holds none.
+         */
+        takeMissionItem(itemKey: string): boolean {
+            const left = takeOneStacked(store.inventory(), itemKey);
+            if (!left) return false;
+            patchState(store, { inventory: left });
+            return true;
         },
         /**
          * Put a PREPARED stack in the bag — the home bag being carried into

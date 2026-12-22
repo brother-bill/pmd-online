@@ -1,4 +1,4 @@
-import { gameDayKey, isUnfinishableEscort, type Mission } from '@singularity/pmd-contracts';
+import { gameDayKey, isUnfinishableEscort, missionVariantOf, type Mission } from '@singularity/pmd-contracts';
 import { previousDayKey } from './board-claim-window';
 
 /**
@@ -61,6 +61,11 @@ export function compareMissionAge(a: MissionDocLike, b: MissionDocLike): number 
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/** Is this the job of carrying a client's box off its floor (#7152)? */
+export function isTreasureHunt(mission: Mission): boolean {
+    return missionVariantOf(mission) === 'treasure-hunt';
+}
+
 /**
  * Which ONE of this run's jobs a picked-up `itemKey` satisfies: the oldest
  * accepted find-item job of ours that wants it and has not been satisfied yet,
@@ -68,6 +73,10 @@ export function compareMissionAge(a: MissionDocLike, b: MissionDocLike): number 
  *
  * Only our own jobs (`doc` set) are candidates — a teammate's shared job is
  * theirs to be paid for (doc 10 §2), and their own client counts their pickup.
+ *
+ * Never a treasure hunt: only the client's own box, tagged with the job,
+ * answers one (`treasure-hunts.ts`), not a box of the same kind out of a
+ * sealed chamber.
  */
 export function missionForPickup<D extends MissionDocLike>(
     entries: readonly { doc: D | null; mission: Mission }[],
@@ -79,6 +88,7 @@ export function missionForPickup<D extends MissionDocLike>(
             entry.doc.status === 'accepted' &&
             !entry.doc.progress['found'] &&
             entry.mission.type === 'find-item' &&
+            !isTreasureHunt(entry.mission) &&
             entry.mission.target === itemKey,
     );
     return candidates.sort((a, b) => compareMissionAge(a.doc, b.doc))[0] ?? null;

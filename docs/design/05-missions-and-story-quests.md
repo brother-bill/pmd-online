@@ -47,6 +47,7 @@ Mission types at launch (each maps to generator + runtime behavior):
 | Rescue | Client Pokémon spawns on a tile ("Help me!") | Player reaches it → warps out with them |
 | Defeat outlaw | Stronger hostile with outlaw marker (+3 levels, slight stat boost) | Outlaw defeated |
 | Find item | Mission item guaranteed in floor item pool | Item picked up + dungeon exited (any direction) |
+| Treasure hunt (a find-item whose `target` is the Deluxe Box, #7152) | The client's box lies on a tile, tagged with the job; any other Deluxe Box is the player's own and never counts | Box carried off that floor: stairs, pitfall, detour or a live exit. The box leaves the bag with the job, so the player never keeps it. Leaving without it, or a collapse, keeps the job; an SOS freeze keeps the box; Save & leave puts it back on its floor |
 | Deliver item | Client waits on floor | Hand over the requested item from bag |
 | Escort | Client joins as fragile ally on floor 1 | Client alive at target floor destination |
 | Bodyguard (an escort with a `target`, #7152) | The client stands beside the leader and one attacker of the target species is staged as an outlaw is | Attacker beaten while the client stands. A fallen client, or leaving the floor first, ends the attempt and keeps the job |

@@ -256,6 +256,8 @@ export function deliveryItemsLeftHome(
  * are concerned? Our own job is settled once its doc leaves `accepted`; a
  * teammate's once its ordered completion reached us; a find-item once the
  * item is in hand (it still has to be carried out, but not from THIS floor).
+ * For a treasure hunt, `found` says only that there is nothing left to fetch
+ * here: the tracker passes none, since its box counts once off the floor.
  */
 export function isRunObjectiveDone<D extends { status: string }>(
     entry: RunMission<D>,

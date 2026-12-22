@@ -257,6 +257,8 @@ export interface BossFloorHost {
     beginFloorEntry(floor: number): void;
     captureCarryOver(): void;
     cleanupTurnSystem(preserveMissionItemClaims?: boolean, preserveBossBackdrop?: boolean): void;
+    /** The floor is left: a client's box in the bag is carried out (#7152). */
+    carryTreasuresOut(): void;
     clearBazaarStalls(): void;
     bossArenaAmbienceObservation(): BossArenaBackdropObservation | null;
     resolveMpSpawn(x: number, y: number): { x: number; y: number };
@@ -1188,6 +1190,7 @@ export class BossFloor {
         this.resetFormes();
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
         this.host.cleanupTurnSystem(true);
+        this.host.carryTreasuresOut();
 
         this.host.player?.destroy();
 
