@@ -1,15 +1,24 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { WORLD_MAP_ROOT, worldMapEdges } from '../../../../shared/config/town/world-map.config';
+import {
+    WORLD_MAP_ART,
+    WORLD_MAP_MARKER,
+    WORLD_MAP_ROOT,
+    WORLD_MAP_STRIPS,
+    worldMapEdges,
+} from '../../../../shared/config/town/world-map.config';
+import { REGIONS } from '../../../../shared/config/regions/regions.config';
+import { setReducedMotionOverride } from '../../../../shared/lib/motion/reduced-motion';
 import { enInstant, enText } from '../../../../../testing/en-pack';
 import { ProgressionService } from '../../../story/services/progression.service';
-import { WorldMapArtService } from '../../services/world-map-art.service';
+import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
 import { WorldMapHereService } from '../../services/world-map-here.service';
 import { GateMapComponent } from './gate-map.component';
+import type { StoryLayerView } from './story-layer';
 
 /**
  * "You are here" on the gate's map (doc 41 §5, §9 W4): the region the
@@ -107,5 +116,156 @@ describe('GateMapComponent: you are here', () => {
         expect(root.querySelector('button.node[tabindex="0"]')?.getAttribute('data-node')).toBe(SEALED_COAST);
         expect(root.querySelector('button.node[aria-current="location"]')?.getAttribute('data-node')).toBe(WORLD_MAP_ROOT);
         expect(fixture.componentInstance.picked).toEqual([]);
+    });
+});
+
+/**
+ * Motion on the map (doc 41 §4.3, §4.5, §8): the next road's highlight, the
+ * party marker's slot, and one answer for Reduce motion.
+ */
+
+@Component({
+    imports: [GateMapComponent],
+    template: `<app-gate-map [story]="story" />`,
+})
+class PaintedHostComponent {
+    /** One bright beacon, the story layer's only animation. */
+    readonly story: StoryLayerView = {
+        segments: [],
+        beacons: [{ regionId: SEALED_COAST, x: 639, y: 945, bright: true }],
+        flags: [],
+        summary: '',
+        nodeFacts: new Map(),
+    };
+}
+
+describe('GateMapComponent: motion and the party marker', () => {
+    const PAINTED: WorldMapArtUrls = {
+        [WORLD_MAP_ART.backdrop]: 'cdn/backdrop.png',
+        [WORLD_MAP_ART.nodeFrame]: 'cdn/node-frame.png',
+        [WORLD_MAP_STRIPS.sea.file]: 'cdn/sea.png',
+        [WORLD_MAP_STRIPS.sky.file]: 'cdn/sky.png',
+    };
+    const MARKER_URL = 'cdn/marker-party.png';
+
+    afterEach(() => {
+        setReducedMotionOverride(undefined);
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    async function paint(options: { arrived?: readonly string[]; art?: WorldMapArtUrls } = {}) {
+        const arrived = options.arrived ?? ARRIVED;
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                {
+                    provide: ProgressService,
+                    useValue: {
+                        isRegionArrived: (id: string) => arrived.includes(id),
+                        isCleared: () => false,
+                        isUnlocked: () => false,
+                    },
+                },
+                { provide: ProgressionService, useValue: { whyRegionLocked: () => ({ kind: 'rank' as const, tier: 2 }) } },
+                {
+                    provide: WorldMapArtService,
+                    useValue: { status: signal('ready'), snapshot: () => options.art ?? PAINTED, ensureLoaded: () => undefined },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(PaintedHostComponent);
+        fixture.detectChanges();
+        // The painted stage waits two frames after the map mounts.
+        const root = fixture.nativeElement as HTMLElement;
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.querySelector('.roads')).not.toBeNull();
+        });
+        const animation = (selector: string): string => {
+            const element = root.querySelector(selector);
+            expect(element, selector).not.toBeNull();
+            const style = getComputedStyle(element!);
+            // jsdom keeps the shorthand and the longhand apart: the rule that
+            // turns an idle off sets the longhand over the shorthand.
+            return style.animationName || style.animation;
+        };
+        const highlights = () => [...root.querySelectorAll('path.road-highlight')].map(path => path.getAttribute('d'));
+        const nextRoads = () => [...root.querySelectorAll('path.road-next')].map(path => path.getAttribute('d'));
+        return { fixture, root, animation, highlights, nextRoads };
+    }
+
+    /** Every looping piece of the map, by the selector that carries its animation. */
+    const MOVING = ['.strip', '.marker.framed', '.party-marker', '.beacon.bright .halo'];
+    const WITH_MARKER: WorldMapArtUrls = { ...PAINTED, [WORLD_MAP_MARKER.file]: MARKER_URL };
+
+    it('the highlight runs over the next road, along the same curve, and over no other road', async () => {
+        const { root, highlights, nextRoads, animation } = await paint();
+        expect(nextRoads()).toHaveLength(worldMapEdges().filter(e => e.from === SEALED_COAST && !ARRIVED.includes(e.to)).length);
+        expect(nextRoads().length).toBeGreaterThan(0);
+        expect(highlights()).toEqual(nextRoads());
+        expect(root.querySelectorAll('path.road').length).toBeGreaterThan(nextRoads().length);
+        expect(animation('path.road-highlight')).toContain('gate-map-next-road');
+    });
+
+    it('no highlight when no road is next', async () => {
+        const { root, highlights, nextRoads } = await paint({ arrived: REGIONS.map(region => region.id) });
+        expect(root.querySelectorAll('path.road-arrived').length).toBeGreaterThan(0);
+        expect(nextRoads()).toEqual([]);
+        expect(highlights()).toEqual([]);
+    });
+
+    it('Reduce motion stops the highlight, the strips, the node idle, the marker and the beacon, live', async () => {
+        const { fixture, root, animation, highlights, nextRoads } = await paint({ art: WITH_MARKER });
+        for (const selector of MOVING) expect(animation(selector), selector).toMatch(/gate-map-|story-beacon/);
+        const moving = getComputedStyle(root.querySelector('path.road-next')!).stroke;
+
+        setReducedMotionOverride(true);
+        fixture.detectChanges();
+        for (const selector of MOVING) expect(animation(selector), selector).toBe('none');
+        expect(highlights()).toEqual([]);
+        // The next road is still told apart, by a brighter stroke.
+        expect(nextRoads().length).toBeGreaterThan(0);
+        expect(getComputedStyle(root.querySelector('path.road-next')!).stroke).not.toBe(moving);
+    });
+
+    it('follows an OS "reduce", and an in-game "motion on" beats it', async () => {
+        vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+        const { fixture, root, animation, highlights } = await paint({ art: WITH_MARKER });
+        for (const selector of MOVING) expect(animation(selector), selector).toBe('none');
+        expect(highlights()).toEqual([]);
+
+        setReducedMotionOverride(false);
+        fixture.detectChanges();
+        for (const selector of MOVING) expect(animation(selector), selector).toMatch(/gate-map-|story-beacon/);
+        expect(highlights().length).toBeGreaterThan(0);
+        // jsdom skips @media rules, so the sheets themselves are read: one
+        // left here would hold the map still over the player's own choice.
+        expect(root.querySelector('app-story-route-layer')).not.toBeNull();
+        const css = [...document.querySelectorAll('style')].map(style => style.textContent ?? '');
+        const own = css.filter(text => /gate-map-idle|story-beacon/.test(text));
+        expect(own.length).toBeGreaterThanOrEqual(2);
+        for (const text of own) expect(text).not.toContain('prefers-reduced-motion');
+    });
+
+    it('draws the CSS flag on the current node only, while the snapshot holds no marker', async () => {
+        const { root } = await paint();
+        expect(root.querySelectorAll('.party-marker')).toHaveLength(0);
+        const flags = [...root.querySelectorAll('.marker .flag')];
+        expect(flags.map(flag => flag.closest('.marker')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
+    });
+
+    it('draws the marker art in place of the CSS flag once the snapshot holds it, at x3', async () => {
+        const { root } = await paint({ art: WITH_MARKER });
+        expect(root.querySelectorAll('.marker .flag')).toHaveLength(0);
+        const markers = [...root.querySelectorAll<HTMLElement>('.party-marker')];
+        expect(markers.map(marker => marker.closest('.marker')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
+        const { style } = markers[0];
+        expect(style.backgroundImage).toContain(MARKER_URL);
+        // Two 72x96 frames side by side, one a half second: 2 fps.
+        expect(style.backgroundSize).toBe('144px 96px');
+        expect(style.getPropertyValue('--marker-travel')).toBe('-144px');
+        expect(style.animationDuration).toBe('1s');
+        expect(style.animationTimingFunction).toBe('steps(2)');
     });
 });

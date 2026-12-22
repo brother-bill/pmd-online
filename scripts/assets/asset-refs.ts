@@ -32,7 +32,7 @@
  * Two kinds of reference are not held to the CDN key list:
  *
  * - a key in an object literal that also says `shipped: false` (the art
- *   rows of `exit-marker-art.config.ts` and `WORLD_MAP_STRIPS`): the code
+ *   rows of `exit-marker-art.config.ts`, `WORLD_MAP_STRIPS` and `WORLD_MAP_MARKER`): the code
  *   never asks for it until the row is flipped, and flipping it is what
  *   puts the key under the check;
  * - a key on `PENDING_UPLOAD`: asked for today, 404 today, and waiting on

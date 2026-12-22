@@ -4,6 +4,8 @@ import { computeUiScaleVars } from '../ui-scale.config';
 import {
     WORLD_MAP,
     WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_MARKER,
+    WORLD_MAP_MARKER_AT,
     WORLD_MAP_NODES,
     WORLD_MAP_ROOT,
     worldMapCurrentRegion,
@@ -182,6 +184,41 @@ describe('world-map.config (doc 41 §2.4)', () => {
         const offset = worldMapOffset(1000, 2000);
         expect(offset.x).toBeCloseTo(0, 9);
         expect(offset.y).toBeCloseTo((2000 - 1080 * (1000 / 1920)) / 2, 9);
+    });
+});
+
+describe('the party marker (doc 41 §4.3)', () => {
+    const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
+    const size = { w: WORLD_MAP_MARKER.w * scale, h: WORLD_MAP_MARKER.h * scale };
+    const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+    it('stands clear of the emblem, the request pins, a teammate flag and the label, from either side', () => {
+        expect(size).toEqual({ w: 72, h: 96 });
+        // Boxes from the node's centre, in stage px.
+        const emblem: Rect = { x: -48, y: -48, w: 96, h: 96 };
+        // gate-map.component.ts, .pins: from -120, -96; two pins tall, and wide enough for a two-digit count.
+        const pins: Rect = { x: -120, y: -96, w: 126, h: 142 };
+        // story-layer.ts: a flag from +48, -48 with its name under it, more of them fanning right.
+        const teammates: Rect = { x: 48, y: -48, w: 400, h: 72 };
+        for (const label of ['above', 'below'] as const) {
+            const box: Rect = { ...WORLD_MAP_MARKER_AT[label], ...size };
+            for (const [name, other] of Object.entries({ emblem, pins, teammates })) {
+                expect(overlap(box, other), `${label}: ${name}`).toBe(false);
+            }
+            // The plate starts past the hit box, on the label's side only.
+            if (label === 'below') expect(box.y + box.h).toBeLessThanOrEqual(0);
+            else expect(box.y).toBeGreaterThanOrEqual(0);
+        }
+    });
+
+    it('stays on the stage at every region node', () => {
+        for (const node of REGION_NODES) {
+            const at = WORLD_MAP_MARKER_AT[node.label];
+            expect(node.x + at.x, node.id).toBeGreaterThanOrEqual(0);
+            expect(node.y + at.y, node.id).toBeGreaterThanOrEqual(0);
+            expect(node.x + at.x + size.w, node.id).toBeLessThanOrEqual(WORLD_MAP.stageW);
+            expect(node.y + at.y + size.h, node.id).toBeLessThanOrEqual(WORLD_MAP.stageH);
+        }
     });
 });
 

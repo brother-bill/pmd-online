@@ -238,9 +238,10 @@ export const WORLD_MAP_ROOT = 'the-hometown-wilds';
  * that is missing keeps its CSS placeholder, so a blank map is never a
  * possible outcome (§9 W2).
  *
- * The party flag (§4.3, a 24x32 `marker-party.png`) was never made, and the
- * "you are here" marker is drawn in CSS, so the game names no key for it:
- * until 2026-11-28 it asked for one on every session and got a 404.
+ * The party flag (§4.3, `marker-party.png`) has its row below
+ * (`WORLD_MAP_MARKER`), beside the strips and under their rule: it is not
+ * made yet, so it is never asked for, and the "you are here" marker is the
+ * CSS flag until it is.
  */
 export const WORLD_MAP_ART_BASE = 'feature/world-map';
 
@@ -305,6 +306,47 @@ export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: Worl
     sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: false, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
     /** 640x336: 4-frame vertical stack over the sky band. */
     sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, frames: 4, fps: 3 },
+};
+
+/** The "you are here" flag's sheet (§4.3): frames side by side. */
+export interface WorldMapMarker {
+    /** CDN-relative path. */
+    readonly file: string;
+    /** As a strip's (`WorldMapStrip.shipped`): false is never asked for. */
+    readonly shipped: boolean;
+    /** One frame, in SOURCE px of the painting. */
+    readonly w: number;
+    readonly h: number;
+    /** Frames in its horizontal row, and their rate. */
+    readonly frames: number;
+    readonly fps: number;
+}
+
+/**
+ * The party marker on the current node (§4.3): a 48x32 sheet, two 24x32
+ * frames of a waving flag. Not made yet, so not shipped: the map draws its
+ * CSS flag in the same place instead.
+ */
+export const WORLD_MAP_MARKER: WorldMapMarker = {
+    file: `${WORLD_MAP_ART_BASE}/marker-party.png`,
+    shipped: false,
+    w: 24,
+    h: 32,
+    frames: 2,
+    fps: 2,
+};
+
+/**
+ * Where the marker's 72x96 box stands: its top left corner from the node's
+ * centre, in stage px, by the side the node's label plate is on. The plate
+ * always shows on the current node, so the marker takes the other side: up
+ * on the ring over a plate below, beside the ring's foot under a plate
+ * above. Both clear the emblem, the request pins (top left) and a teammate's
+ * flag with its name (`storyLayer`: from +48, -48). The spec holds all of it.
+ */
+export const WORLD_MAP_MARKER_AT: Readonly<Record<WorldMapNodeDef['label'], { readonly x: number; readonly y: number }>> = {
+    below: { x: 12, y: -144 },
+    above: { x: 60, y: 24 },
 };
 
 // ─── The graph (doc 41 §2) ───

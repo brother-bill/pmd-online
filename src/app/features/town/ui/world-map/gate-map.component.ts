@@ -25,6 +25,8 @@ import type { WorldMapNodeDef, WorldMapNodeState } from '../../../../shared/conf
 import {
     WORLD_MAP,
     WORLD_MAP_ART,
+    WORLD_MAP_MARKER,
+    WORLD_MAP_MARKER_AT,
     WORLD_MAP_NODES,
     WORLD_MAP_STRIPS,
     getWorldMapNode,
@@ -129,6 +131,7 @@ const MIN_HIT_PX = 24;
     imports: [LibProgressBarComponent, PmdCursorListDirective, PmdCursorRowDirective, RegionIconComponent, StoryRouteLayerComponent],
     host: {
         '[style.--map-fit]': 'fit()',
+        '[class.still]': 'still()',
         '[attr.aria-busy]': "drawn() ? null : 'true'",
         '(keydown)': 'onKeydown($event)',
     },
@@ -165,6 +168,16 @@ const MIN_HIT_PX = 24;
                 @for (road of roads(); track road.id) {
                 <path [class]="'road road-' + road.state" [attr.d]="road.d" />
                 }
+                <!-- The next road's highlight: a bright dash running from the
+                     arrived end to the shut one, over the same curve. Under
+                     reduced motion the road itself is brighter instead. -->
+                @if (!still()) {
+                @for (road of roads(); track road.id) {
+                @if (road.state === 'next') {
+                <path class="road-highlight" pathLength="100" [attr.d]="road.d" />
+                }
+                }
+                }
             </svg>
             <div class="square" [style.left.px]="stage.squareAnchor.x" [style.top.px]="stage.squareAnchor.y"></div>
             @for (node of nodes(); track node.id) {
@@ -179,7 +192,19 @@ const MIN_HIT_PX = 24;
                 [style.background-image]="frameUrl() ? 'url(' + frameUrl() + ')' : null">
                 <span class="emblem"><app-region-icon [region]="node.def.emblemKey" [size]="48" /></span>
                 @if (node.current) {
-                <span class="flag"></span>
+                <span class="here" [style.left.px]="hereAt(node).x" [style.top.px]="hereAt(node).y">
+                    @if (markerArt(); as art) {
+                    <span
+                        class="party-marker"
+                        [style.background-image]="'url(' + art.url + ')'"
+                        [style.background-size]="art.sheet"
+                        [style.--marker-travel]="art.travel"
+                        [style.animation-duration]="art.duration"
+                        [style.animation-timing-function]="art.steps"></span>
+                    } @else {
+                    <span class="flag"></span>
+                    }
+                </span>
                 }
                 @if (requests().get(node.id); as pins) {
                 <!-- Requests here, story first: a gold "!" for a story quest,
@@ -199,7 +224,7 @@ const MIN_HIT_PX = 24;
             }
         </div>
         @if (story(); as view) {
-        <app-story-route-layer [view]="view" [transform]="stageTransform()" />
+        <app-story-route-layer [view]="view" [transform]="stageTransform()" [still]="still()" />
         }
         } @else {
         <div class="stage stage-loading" aria-hidden="true" [style.transform]="stageTransform()"></div>
@@ -381,6 +406,24 @@ const MIN_HIT_PX = 24;
                 stroke: var(--pmd-gold, #ffd76a);
             }
 
+            .road-highlight {
+                fill: none;
+                stroke: #fffbe6;
+                stroke-width: 18;
+                /* On a path measured as 100: one dash, and a gap as long as
+                   the road, so there is only ever one of it. */
+                stroke-dasharray: 14 100;
+                stroke-dashoffset: 14;
+                animation: gate-map-next-road 2s linear infinite;
+            }
+
+            /* One whole dash-and-gap a lap, so the repeat has no seam. */
+            @keyframes gate-map-next-road {
+                to {
+                    stroke-dashoffset: -100;
+                }
+            }
+
             .road-shut {
                 stroke: #9aa0a6;
                 stroke-opacity: 0.45;
@@ -487,10 +530,35 @@ const MIN_HIT_PX = 24;
                 filter: brightness(0) invert(0.45);
             }
 
+            /* "You are here": the marker's 72x96 box (WORLD_MAP_MARKER_AT). */
+            .here {
+                position: absolute;
+                width: 72px;
+                height: 96px;
+            }
+
+            .party-marker {
+                position: absolute;
+                inset: 0;
+                background-repeat: no-repeat;
+                image-rendering: pixelated;
+                animation-name: gate-map-marker;
+                animation-iteration-count: infinite;
+            }
+
+            @keyframes gate-map-marker {
+                from {
+                    background-position: 0 0;
+                }
+                to {
+                    background-position: var(--marker-travel) 0;
+                }
+            }
+
             .flag {
                 position: absolute;
-                right: -12px;
-                top: -24px;
+                left: 0;
+                bottom: 0;
                 width: 36px;
                 height: 60px;
                 background:
@@ -498,7 +566,7 @@ const MIN_HIT_PX = 24;
                     linear-gradient(#e53935, #e53935) 6px 0 / 30px 24px no-repeat;
             }
 
-            /* Request pins, top left of the marker (the flag is top right). */
+            /* Request pins, top left of the marker (the flag never is). */
             /* Stage px: the map is fitted at about a third, so these are big. */
             .pins {
                 position: absolute;
@@ -605,11 +673,18 @@ const MIN_HIT_PX = 24;
                 border: 0;
             }
 
-            @media (prefers-reduced-motion: reduce) {
-                .strip,
-                .marker.framed {
-                    animation: none;
-                }
+            /* Reduced motion, from still() alone: the in-game setting wins over
+               the OS in either direction, which a media query here would
+               break. Strips, node idle and the party marker hold frame 0; the
+               next road is brighter in place of its traveling highlight. */
+            :host(.still) .strip,
+            :host(.still) .marker.framed,
+            :host(.still) .party-marker {
+                animation-name: none;
+            }
+
+            :host(.still) .road-next {
+                stroke: #fffbe6;
             }
         `,
     ],
@@ -687,7 +762,11 @@ export class GateMapComponent {
     /** What the stage draws now, or null while it is loading (the loading state). */
     protected readonly drawn = computed<WorldMapArtUrls | null>(() => (this.staged() ? this.artShown() : null));
 
-    /** Reduced motion (the in-game setting or the OS): the loading bar is left out, the line stays. */
+    /**
+     * Reduced motion (the in-game setting or the OS), for every animation on
+     * the map: the loading bar is left out (its line stays), and the `still`
+     * class holds the rest.
+     */
     protected readonly still = signal(prefersReducedMotion());
 
     protected readonly frameUrl = computed(() => this.drawn()?.[WORLD_MAP_ART.nodeFrame] ?? null);
@@ -714,6 +793,21 @@ export class GateMapComponent {
                 },
             ];
         });
+    });
+
+    /** The party marker's art, or null: the CSS flag stands in its place. */
+    protected readonly markerArt = computed(() => {
+        const url = this.drawn()?.[WORLD_MAP_MARKER.file];
+        if (!url) return null;
+        const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
+        const { w, h, frames, fps } = WORLD_MAP_MARKER;
+        return {
+            url,
+            sheet: `${w * scale * frames}px ${h * scale}px`,
+            travel: `${-w * scale * frames}px`,
+            duration: `${frames / fps}s`,
+            steps: `steps(${frames})`,
+        };
     });
 
     // ─── nodes ───
@@ -902,6 +996,12 @@ export class GateMapComponent {
 
     protected frameRow(node: GateMapNode): number {
         return FRAME_ROW[node.state];
+    }
+
+    /** The marker box's corner inside the node's own hit box (which is centred on the node). */
+    protected hereAt(node: GateMapNode): { x: number; y: number } {
+        const at = WORLD_MAP_MARKER_AT[node.def.label];
+        return { x: at.x + WORLD_MAP.hitBox / 2, y: at.y + WORLD_MAP.hitBox / 2 };
     }
 
     protected chromeX(node: GateMapNode): number {
