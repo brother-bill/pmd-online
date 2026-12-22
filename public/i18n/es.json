@@ -747,7 +747,7 @@
                 "bag": "Fabricaste {{qty}} {{item}}.",
                 "storage": "Fabricaste {{qty}} {{item}}. Fue al almacén.",
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
-                "declined": "Fabricaste {{qty}} {{item}} y lo dejaste atrás.",
+                "declined": "Fabricaste {{qty}} {{item}} y dejaste atrás lo fabricado.",
                 "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario."
             },
             "refused": {
@@ -2489,7 +2489,7 @@
                     "bodyShort": "¿Comprar {{good}} a {{seller}} por {{total}} Pokés? Tu monedero de la Oficina tiene {{wallet}} Pokés, así que Pelipper lo rechazará y no llegará nada a tu cámara.",
                     "bodyUnknown": "¿Comprar {{good}} a {{seller}} por {{total}} Pokés del monedero de la Oficina? La Oficina aún no ha dicho cuánto hay en el monedero. Si la compra sale adelante, {{good}} irá a tu cámara."
                 },
-                "ok": "{{good}} ya está en tu cámara. Sácalo cuando quieras.",
+                "ok": "{{good}} ya está en tu cámara. Haz la retirada cuando quieras.",
                 "fail": "Ese anuncio ya no está. Alguien se te adelantó, o el mensajero no llegó.",
                 "button": "Comprar por {{price}} Pokés"
             },
@@ -2541,7 +2541,7 @@
                 },
                 "ok": {
                     "item": "{{good}} está en tu bolsa.",
-                    "item-storage": "{{good}} no cabía en tu bolsa. Kangaskhan te lo guarda.",
+                    "item-storage": "{{good}} no cabía en tu bolsa. Se queda a cargo de Kangaskhan.",
                     "pokemon": "{{good}} se ha unido a tu equipo y espera en el almacén.",
                     "poke": "{{amount}} Pokés han ido a tu cuenta del banco."
                 },
@@ -2560,7 +2560,7 @@
                     "pokemon": "Un Pokémon guardado en la Oficina, del Registro del Gremio."
                 },
                 "confirm": {
-                    "body": "{{good}} sale de tu cámara de la Oficina. {{lands}} Una vez sacado, no puede volver a entrar."
+                    "body": "{{good}} sale de tu cámara de la Oficina. {{lands}} Una vez fuera, no puede volver a entrar."
                 },
                 "detail": {
                     "cap": "Hasta {{max}} por retirada.",
@@ -2594,9 +2594,9 @@
                     "aria": "Sacar {{good}}",
                     "item": {
                         "all": "Sacar todo ×{{count}}",
-                        "allAria": "Sacar los {{count}} {{name}}",
+                        "allAria": "Sacar todo: {{count}} × {{name}}",
                         "one": "Sacar uno",
-                        "oneAria": "Sacar un {{name}}",
+                        "oneAria": "Sacar uno: {{name}}",
                         "some": "Sacar ×{{count}}",
                         "someAria": "Sacar {{count}} {{name}}"
                     },
@@ -2642,7 +2642,7 @@
                     "buy": "{{good}}, {{price}} Pokés la unidad, quedan {{count}} hoy",
                     "sell": "{{good}} ×{{count}} en tu cámara. Los hermanos pagan {{price}} Pokés la unidad",
                     "soldout": "{{good}}, {{price}} Pokés la unidad. Agotado por hoy",
-                    "unpriced": "{{good}} ×{{count}} en tu cámara. Los hermanos no lo compran"
+                    "unpriced": "{{good}} ×{{count}} en tu cámara. Los hermanos no compran este objeto"
                 },
                 "detail": {
                     "affords": "Tu monedero de la Oficina alcanza para {{count}} a este precio.",
@@ -3237,7 +3237,7 @@
                 "party_refused": "El líder siempre está en el equipo",
                 "give": "Dar un objeto",
                 "give_hint": "Elige uno de la mochila",
-                "take": "Quitar el {{item}}",
+                "take": "Quitar: {{item}}",
                 "take_hint": "De vuelta a la mochila",
                 "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
                 "free": "Liberar",
@@ -3375,7 +3375,7 @@
                 "registered": "registrado",
                 "unregistered": "sin registrar",
                 "holding": "lleva {{item}}",
-                "holding_stuck": "lleva {{item}}, pegado",
+                "holding_stuck": "lleva {{item}}, que no se despega",
                 "anchor": "sostiene tu historia, no se puede liberar",
                 "selected": "marcado para liberar",
                 "unselected": "sin marcar",
@@ -4317,7 +4317,7 @@
                 "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
                 "selected": "{{item}} en la mano.",
-                "placed": "{{item}}: colocado.",
+                "placed": "Colocaste: {{item}}.",
                 "set-complete": "Conjunto completo: {{set}} ({{effect}})",
                 "sets": {
                     "progress": "{{placed}} / {{needed}}",
@@ -4329,24 +4329,24 @@
                     "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
                     "none-owned": "No tienes en el almacén ni en la bolsa ninguna pieza que le falte a {{set}}."
                 },
-                "lifted": "{{item}}: levantado. Llévalo a otra casilla y pulsa Colocar, o vuelve atrás para dejarlo donde estaba.",
+                "lifted": "Levantaste: {{item}}. Elige otra casilla y pulsa Colocar, o vuelve atrás para dejar todo como estaba.",
                 "lift-cancelled": "{{item}}: de vuelta en su sitio.",
                 "lift-loaded": "Hay algo encima de {{item}}. Muévelo primero.",
-                "newer-rules": "{{item}} se colocó con una versión más reciente del juego. Recarga para actualizar y podrás moverlo.",
-                "moved": "{{item}}: movido.",
-                "picked-up": "{{item}}: guardado.",
-                "rotated": "{{item}}: girado.",
-                "rotated-free": "{{item}}: girado a {{degrees}}°.",
+                "newer-rules": "{{item}} se colocó con una versión más reciente del juego. Recarga para actualizar y ya se podrá mover.",
+                "moved": "Moviste: {{item}}.",
+                "picked-up": "Guardaste: {{item}}.",
+                "rotated": "Giraste: {{item}}.",
+                "rotated-free": "Giraste {{item}} a {{degrees}}°.",
                 "no-rotation": "{{item}} solo puede mirar hacia un lado.",
                 "free-on": "Colocación libre activada. Las flechas mueven la pieza un píxel y Girar la gira 15°.",
                 "free-off": "Colocación libre desactivada. Las flechas mueven una casilla entera y Girar gira un cuarto de vuelta.",
                 "nothing-held": "No tienes nada en la mano.",
                 "nothing-here": "Aquí no hay nada que levantar ni guardar.",
-                "none-left": "No te quedan más {{item}} para colocar.",
+                "none-left": "Te has quedado sin {{item}} para colocar.",
                 "reconcile-refused": "No se pudo identificar con seguridad parte de los muebles guardados. Se han conservado en tu casa; no se devolvió nada al almacén.",
                 "reconciled": "{{count}} muebles ya no cabían y volvieron al almacén.",
                 "reconciled-doorway": "Tu cuarto del fondo ya tiene su propia puerta. {{count}} muebles estaban en medio y volvieron al almacén.",
-                "no-storage-room": "No hay dónde guardar {{item}}: tu almacén y tu bolsa están llenos. Haz sitio y vuelve a guardarlo.",
+                "no-storage-room": "No hay dónde guardar {{item}}: tu almacén y tu bolsa están llenos. Haz sitio e inténtalo de nuevo.",
                 "stuck-in-storage": "{{item}} espera en el depósito bloqueado de entregas que superan el límite, y tu bolsa está llena, así que no puede salir. Haz sitio en tu bolsa o en tu almacén e inténtalo de nuevo.",
                 "nothing-to-undo": "No queda nada que deshacer.",
                 "undone": "Deshecho.",
@@ -5368,14 +5368,14 @@
                 "berry": "¡Has pescado: {{item}}! Va a la bolsa.",
                 "berryStored": "¡Has pescado: {{item}}! La bolsa está llena, así que va al Almacén de Kangaskhan.",
                 "furniture": {
-                    "hauled": "Sacas del agua: {{item}}, empapado pero entero. Whiscash lo seca y va a tu bolsa.",
-                    "stored": "Sacas del agua: {{item}}, empapado pero entero. Whiscash lo seca y lo envía al Almacén de Kangaskhan."
+                    "hauled": "Sacas del agua: {{item}}. Chorrea, pero está de una pieza. Whiscash seca el hallazgo, que va a tu bolsa.",
+                    "stored": "Sacas del agua: {{item}}. Chorrea, pero está de una pieza. Whiscash seca el hallazgo y lo envía al Almacén de Kangaskhan."
                 },
                 "furnitureDup": "Más restos que ya tienes. Whiscash te los cambia por {{n}} Poké.",
                 "material": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va a la bolsa.",
                 "materialStored": "¡Restos para el taller! Has pescado: {{item}} ×{{n}}. Va al Almacén de Kangaskhan.",
                 "lines": "Un enredo de sedal viejo… ¡uno de los de Whiscash! ({{n}}/{{total}} encontrados)",
-                "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda. Haz sitio y será tuyo."
+                "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te guarda el hallazgo. Haz sitio y será tuyo."
             },
             "rod": {
                 "old": {
@@ -5415,7 +5415,7 @@
                 "bought": "Whiscash lo envuelve en hojas mojadas. Es tuyo.",
                 "boughtFurniture": "Whiscash lo envuelve en hojas mojadas. Ya está en tu bolsa, listo para colocarlo en casa.",
                 "boughtOwed": "Es tuyo, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda hasta que tengas sitio.",
-                "held": "Whiscash te está guardando: {{items}}. Haz sitio en tu bolsa o en el Almacén de Kangaskhan y será tuyo.",
+                "held": "Whiscash te está guardando: {{items}}. Haz sitio en tu bolsa o en el Almacén de Kangaskhan y todo será tuyo.",
                 "cannotAfford": "Aún no tienes suficientes boletos.",
                 "cast": "Lanzar el sedal",
                 "leave": "Salir",
@@ -5995,8 +5995,8 @@
             },
             "log": {
                 "action-held": "El piso se está poniendo al día con el anfitrión. No se ha gastado nada: inténtalo de nuevo en un momento.",
-                "revive-unanswered": "La reanimación de {{name}} nunca llegó al anfitrión. El {{item}} vuelve a estar en tu bolsa.",
-                "revive-unanswered-full": "La reanimación de {{name}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperar el {{item}}!"
+                "revive-unanswered": "La reanimación de {{name}} nunca llegó al anfitrión. La {{item}} vuelve a estar en tu bolsa.",
+                "revive-unanswered-full": "La reanimación de {{name}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperar la {{item}}!"
             }
         },
         "settings": {
@@ -6782,9 +6782,9 @@
                 "acceptAria": "Aceptar el paquete: {{items}}",
                 "declineAria": "Rechazar el paquete: {{items}}",
                 "toBag": "En tu bolsa: {{items}}.",
-                "toStorage": "Enviado al Almacén de Kangaskhan: {{items}}.",
+                "toStorage": "Al Almacén de Kangaskhan: {{items}}.",
                 "owed": "Aún no hay sitio para {{items}}. Te esperará en el pueblo hasta que hagas sitio.",
-                "leftBehind": "Dejado atrás: {{items}}."
+                "leftBehind": "Se queda atrás: {{items}}."
             }
         },
         "storage": {
@@ -6798,7 +6798,7 @@
             "deposit": "Guardar",
             "deposit-one": "Guardar {{item}}",
             "deposit-all": "Guardar todo ×{{count}}",
-            "deposit-all-aria": "Guardar los {{count}} {{item}}",
+            "deposit-all-aria": "Guardar todo: {{count}} × {{item}}",
             "filter": {
                 "empty": "{{kind}}: no hay objetos que coincidan.",
                 "label": "Mostrar",
@@ -6814,7 +6814,7 @@
             "withdraw": "Retirar",
             "withdraw-one": "Retirar {{item}}",
             "withdraw-all": "Retirar todo",
-            "withdraw-all-aria": "Retirar los {{count}} {{item}}",
+            "withdraw-all-aria": "Retirar todo: {{count}} × {{item}}",
             "lists": "Listas del almacén",
             "bag": "Tu bolsa",
             "vault": "En el almacén",
@@ -6998,7 +6998,7 @@
             },
             "sell": {
                 "title": "El mostrador de Kecleon",
-                "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
+                "offer": "Kecleon le da dos vueltas a {{item}}. «Te doy {{price}} Poké a cambio.»",
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
             },
@@ -7178,7 +7178,7 @@
                 "bought": "¡Has comprado: {{item}}!",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
                 "sold": "Has vendido: {{item}} por {{price}} Pokés.",
-                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a ser tuyo por {{price}} Pokés.»"
+                "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»"
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
@@ -7208,7 +7208,7 @@
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
                 "orb-thrown": "¡No afecta a {{name}}! El orbe se consumió. Usa los orbes para activar sus efectos.",
                 "no-effect": "No pasó nada.",
-                "speed-boost": "¡{{name}} comió la {{item}}! ¡Se volvió más veloz!",
+                "speed-boost": "¡{{name}} tomó {{item}}! ¡Se volvió más veloz!",
                 "speed-already": "¡{{name}} ya se mueve rápido!",
                 "team-protect": "¡Un escudo envolvió a todo el equipo!",
                 "team-invisible": "¡Todo el equipo se desvaneció!"
@@ -7254,7 +7254,7 @@
             },
             "deliver": {
                 "title": "{{name}} te espera",
-                "body": "{{name}} pidió un {{item}} y llevas uno en la bolsa. ¿Se lo das?",
+                "body": "{{name}} pidió {{item}}, y justo llevas eso en la bolsa. ¿Se lo das?",
                 "give": "Dar {{item}}",
                 "keep": "Ahora no"
             },
@@ -7296,7 +7296,7 @@
             },
             "allyRevive": {
                 "title": "¡{{name}} se debilitó!",
-                "body": "¿Usar {{item}} para reanimar a {{name}}?",
+                "body": "¿Usar una {{item}} para reanimar a {{name}}?",
                 "confirm": "Usar la semilla",
                 "cancel": "Guardarla"
             },
@@ -7307,9 +7307,9 @@
             },
             "sealedStairs": {
                 "title": "¡Una escalera sellada!",
-                "body": "Un candado del tamaño de tu cabeza, y en tu bolsa llevas {{item}}, que encaja. ¿Usar {{item}}?",
-                "confirm": "Girar {{item}}",
-                "cancel": "Guardar {{item}}"
+                "body": "Un candado del tamaño de tu cabeza, y en tu bolsa llevas una {{item}} que encaja. ¿Usar la {{item}}?",
+                "confirm": "Girar la {{item}}",
+                "cancel": "Guardar la {{item}}"
             },
             "stairs": {
                 "title": "Escaleras",
@@ -9585,7 +9585,7 @@
                 "source": {
                     "bag": "en tu bolsa",
                     "storage": "en el almacén",
-                    "storageLocked": "bloqueado en el almacén"
+                    "storageLocked": "bajo llave en el almacén"
                 },
                 "effect": {
                     "stat": "sube {{stat}} en {{amount}}",
@@ -9616,7 +9616,7 @@
                     "kept": "{{name}} no aprendió {{move}}.",
                     "iq": "¡CI +{{gain}} (ahora {{iq}})!"
                 },
-                "lastOne": "Era el último {{item}} {{source}}.",
+                "lastOne": "Ya no queda {{item}} {{source}}.",
                 "refused": {
                     "unusable": "Spinda no puede licuar {{item}}.",
                     "noMember": "Ese Pokémon ya no está en tu equipo.",
@@ -9643,7 +9643,7 @@
                     },
                     "memberLabel": "{{name}} y el zumo de {{item}}",
                     "statSub": "Nv. {{level}} · {{fact}}",
-                    "refused": "{{name}} ya está en Nv. {{max}}, así que el {{item}} no le haría nada.",
+                    "refused": "{{name}} ya está en Nv. {{max}}, así que {{item}} no le haría nada.",
                     "give": "Dar el zumo a {{name}}",
                     "giveMany": "Dar {{count}} zumos a {{name}}",
                     "role": {
@@ -17279,15 +17279,15 @@
             },
             "fact": {
                 "iq": "CI {{iq}}, +{{gain}}",
-                "evolves": "con él, evoluciona a {{into}} en el Manantial Luminoso",
-                "evolves_iq": "con él, evoluciona a {{into}} en el Manantial Luminoso cuando su CI llegue a {{need}} (ahora {{iq}})",
-                "not_its_item": "no evoluciona con él (su evolución pide: {{items}})"
+                "evolves": "con este objeto, evoluciona a {{into}} en el Manantial Luminoso",
+                "evolves_iq": "con este objeto, evoluciona a {{into}} en el Manantial Luminoso cuando su CI llegue a {{need}} (ahora {{iq}})",
+                "not_its_item": "no evoluciona con este objeto (su evolución pide: {{items}})"
             },
             "done": {
                 "learned": "¡{{name}} aprendió {{move}}!",
                 "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!"
             },
-            "none-left": "Era el último: {{item}}.",
+            "none-left": "Ya no te queda más {{item}}.",
             "refused": {
                 "knows": "Ya sabe {{move}}.",
                 "cannot": "No puede aprender {{move}}.",
@@ -19326,7 +19326,7 @@
                 "kept": "Te quedaste {{item}}.",
                 "sold": "Vendiste {{item}} por {{amount}} Poké.",
                 "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»",
-                "still-owed": "Kecleon: “¡Un momento! No está todo el {{item}}. Tendrás que pagarlo.”",
+                "still-owed": "Kecleon: “¡Un momento! {{item}} no está al completo. Tendrás que pagar.”",
                 "wont-buy": "Kecleon no quiere comprar {{item}}."
             },
             "iq": {
@@ -19375,7 +19375,7 @@
                 "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!",
                 "unnerved": "¡{{ability}} de {{source}} pone tan nervioso a {{name}} que no puede comerse {{item}}!",
                 "ripen": "¡{{ability}} de {{name}} hizo madurar {{item}}!",
-                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!",
+                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Comió por segunda vez!",
                 "quick-move-turned": "¡{{ability}} de {{source}} apartó el rápido {{move}} de {{name}}!",
                 "quick-move-dark": "¡{{name}} es de tipo Siniestro, así que {{move}} con {{ability}} de {{source}} no le afectó!",
                 "quick-move": "¡{{ability}} de {{name}} hizo rápido {{move}}! ¡Puede actuar otra vez!",
@@ -19428,8 +19428,8 @@
                 "nothing-to-spoil": "¡No hay nada en la bolsa que se pueda estropear!",
                 "nothing-to-stick": "¡No hay nada en la bolsa que se pueda pegar!",
                 "grimy": "¡{{item}} se convirtió en Comida Mugrienta!",
-                "sticky-bag": "¡{{item}} quedó pegajoso! Un objeto pegajoso no se puede usar, dar ni soltar hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
-                "sticky-held": "¡{{item}} se quedó pegado a {{name}}! No se despegará hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
+                "sticky-bag": "¡{{item}} se cubrió de algo pegajoso! Un objeto pegajoso no se puede usar, dar ni soltar hasta que un Orbe Limpieza lo limpie o salgas de la mazmorra.",
+                "sticky-held": "¡{{item}} se pegó a {{name}}! No se despegará hasta que un Orbe Limpieza haga efecto o salgas de la mazmorra.",
                 "nothing-to-seal": "¡A {{name}} no le queda nada que sellar!",
                 "sealed": "¡{{move}} de {{name}} quedó sellado!",
                 "no-pp-to-lose": "¡{{name}} no tenía PP que perder!",
@@ -19462,13 +19462,13 @@
                 "rescue-away": "¡{{name}} fue puesto a salvo!",
                 "deliver-thanks": "{{name}}: «¡Gracias, colega! ¡Justo lo que necesitaba!»",
                 "deliver-ask": "{{name}}: «¿Tienes mi {{item}}? Te espero aquí mismo.»",
-                "deliver-ask-left-in-bag": "{{name}}: «¿Mi {{item}}? El tuyo se quedó en casa: tu bolsa iba demasiado llena para llevarlo. Haz sitio en la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
-                "deliver-ask-stored": "{{name}}: «¿Mi {{item}}? El tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa. Retíralo a la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
-                "deliver-ask-stuck": "{{name}}: «¡Ese {{item}} está pegado a tu bolsa! Un Orbe Limpieza lo soltaría. Te espero aquí mismo.»",
+                "deliver-ask-left-in-bag": "{{name}}: «¿Mi {{item}}? Se quedó en tu casa: tu bolsa iba demasiado llena. Haz sitio en la bolsa y tráeme el encargo la próxima vez. Te espero aquí mismo.»",
+                "deliver-ask-stored": "{{name}}: «¿Mi {{item}}? Lo que me traías está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa. Pasa mi encargo a la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
+                "deliver-ask-stuck": "{{name}}: «¡{{item}} no se despega de tu bolsa! Con un Orbe Limpieza se soltaría. Te espero aquí mismo.»",
                 "deliver-declined": "{{name}}: «¿Todavía no? No pasa nada. Aléjate y vuelve cuando estés listo.»",
-                "deliver-given": "Le diste el {{item}} a {{name}}.",
-                "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
-                "deliver-left-in-bag": "{{name}} espera un {{item}}, pero tu bolsa iba demasiado llena para llevar el tuyo y se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
+                "deliver-given": "Le diste {{item}} a {{name}}.",
+                "deliver-in-storage": "{{name}} espera {{item}}, pero el encargo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: pásalo a la bolsa antes de la próxima expedición.",
+                "deliver-left-in-bag": "{{name}} espera {{item}}, pero tu bolsa iba demasiado llena y el encargo se quedó en casa. Haz sitio en la bolsa antes de la próxima expedición.",
                 "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
                 "escort-revived": "¡La persona escoltada vuelve a estar en pie! La misión sigue adelante.",
                 "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
@@ -19626,16 +19626,16 @@
                 "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",
                 "level-down-banked": "{{name}} se comió {{item}}... Su nivel real bajó a {{level}}.",
                 "level-max": "{{name}} se comió {{item}}... Pero no puede subir más allá del nivel {{level}}.",
-                "revive-passive": "No puedes usar {{item}} directamente. Se activa sola cuando un miembro del equipo se debilita.",
+                "revive-passive": "No puedes usar la {{item}} directamente. Se activa sola cuando un miembro del equipo se debilita.",
                 "escape": "¡{{name}} usó {{item}}! Escapando de la mazmorra...",
                 "gummi": "¡{{name}} se comió {{item}}! Su barriga se llenó un poco.",
                 "cleanse-none": "Una luz limpia bañó al equipo… no había nada pegado.",
                 "cleanse-one": "¡Una luz limpia bañó al equipo! Se despegó 1 objeto.",
                 "cleanse-many": "¡Una luz limpia bañó al equipo! Se despegaron {{count}} objetos.",
-                "held-at-hub": "{{item}} hay que dárselo a un miembro del equipo en el centro.",
-                "sealed-key": "{{item}} encaja en una escalera sellada. Pisa una y girará.",
+                "held-at-hub": "Dale {{item}} a un miembro del equipo en el centro.",
+                "sealed-key": "La {{item}} encaja en una escalera sellada. Pisa una y girará.",
                 "deposit-box": "{{item}} está bien cerrado. Xatu, en el gremio, puede abrirlo.",
-                "link-box": "{{item}} se gasta en el menú de Movimientos, en los dos movimientos que enlaces.",
+                "link-box": "La {{item}} se gasta en el menú de Movimientos, en los dos movimientos que enlaces.",
                 "unusable": "Ahora mismo no puedes usar {{item}}.",
                 "map-revealed": "¡Se reveló todo el piso!",
                 "floor-lit": "La oscuridad se disipó. ¡El piso está iluminado!",
@@ -19647,16 +19647,16 @@
                 "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
                 "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
                 "tm-kept-home": "¡{{name}} conservará {{move}} después de la Sima!",
-                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega.",
+                "stuck-in-bag": "¡{{item}} no se despega de tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo arregla.",
                 "not-held": "¡No tienes ese objeto!",
-                "stuck-held": "¡{{item}} está pegado a {{name}}! Un Orbe Limpieza o salir de la mazmorra lo despega.",
+                "stuck-held": "¡{{item}} no se despega de {{name}}! Un Orbe Limpieza o salir de la mazmorra lo arregla.",
                 "traded-held": "¡{{name}} cambió {{returned}} por {{item}}!",
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
                 "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
                 "give-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{name}} no puede cambiar {{held}} por {{item}}. Haz sitio en la bolsa primero.",
                 "take-nothing": "{{name}} no lleva ningún objeto.",
-                "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
+                "revived": "¡La {{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
                 "tunnel-one": "¡Se abrió un túnel a través de 1 muro!",
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
@@ -19666,7 +19666,7 @@
                 "exclusive": "{{item}} funciona desde la bolsa. No se puede usar, equipar ni arrojar.",
                 "exclusive-counter": "¡{{item}} de {{source}} devolvió el golpe! ¡{{name}} recibió {{amount}} de daño!",
                 "exclusive-exp": "¡{{item}} de {{name}} convirtió el golpe en {{amount}} puntos de Exp.!",
-                "exclusive-throw-guard": "¡{{item}} falló! ¡{{guard}} de {{name}} lo desvió!",
+                "exclusive-throw-guard": "¡{{item}} falló! ¡{{guard}} de {{name}} desvió el lanzamiento!",
                 "exclusive-throw-bounce": "¡{{item}} rebotó en {{guard}} de {{name}}!",
                 "exclusive-pickup": "¡{{name}} recogió {{item}} para la bolsa!",
                 "exclusive-floor-pp": "¡{{item}} de {{name}} devolvió {{amount}} PP a cada movimiento!",
@@ -20004,8 +20004,8 @@
                 "learned": "¡{{name}} aprendió {{move}}!",
                 "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
                 "linked-chain": "¡{{name}} desató una cadena de movimientos enlazados: {{chain}}!",
-                "link-box-spent": "{{item}} se cierra con un clic. ¡Ahora {{first}} se encadena con {{second}}!",
-                "link-no-box": "Necesitas {{item}} para enlazar movimientos.",
+                "link-box-spent": "La {{item}} se cierra con un clic. ¡Ahora {{first}} se encadena con {{second}}!",
+                "link-no-box": "Necesitas una {{item}} para enlazar movimientos.",
                 "disabled": "¡{{move}} de {{name}} está anulado!",
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
@@ -20017,7 +20017,7 @@
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
                 "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
-                "sticky": "¡{{item}} está pegado a tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo despega."
+                "sticky": "¡{{item}} no se despega de tu bolsa! Un Orbe Limpieza o salir de la mazmorra lo arregla."
             },
             "trawl": {
                 "kept": "Arrastre: te has quedado con {{item}}.",
@@ -20113,7 +20113,7 @@
                 "a-teammate": "Un compañero",
                 "plain-attack": "ataque",
                 "peer-fallen": "{{name}} ha caído aquí… ¡una Semilla Revivir podría reanimarlo!",
-                "peer-revive-sent": "¡Usaste {{item}} con {{name}}!",
+                "peer-revive-sent": "¡Usaste una {{item}} con {{name}}!",
                 "revived-by": "¡{{name}} te reanimó! ¡Vuelves a estar en pie!",
                 "lost-poke-race": "¡Un compañero cogió los Poké antes que tú!",
                 "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
@@ -20182,7 +20182,7 @@
                 "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
                 "reconnecting": "Tus acciones aún no han llegado al anfitrión. Reconectando…",
                 "refunded": "Tu {{item}} nunca llegó al anfitrión. Vuelve a estar en tu bolsa.",
-                "refund-full": "Tu {{item}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperarlo! Se ha perdido.",
+                "refund-full": "Tu {{item}} nunca llegó al anfitrión, ¡pero ya no cabe en tu bolsa! Se ha perdido.",
                 "desync-reason": {
                     "scene-replay": "un evento del piso no se pudo reproducir",
                     "own-gap": "el anfitrión perdió la pista de sus propios eventos del piso",
@@ -20293,7 +20293,7 @@
                     "next-floor": "¡En este piso hay más Poké de lo normal!",
                     "aegis": "{{item}} no tuvo efecto en esta mazmorra..."
                 },
-                "sticky": "¿Eh? ¡{{item}} de la bolsa se volvió pegajoso!"
+                "sticky": "¿Eh? ¡{{item}} se cubrió de algo pegajoso en la bolsa!"
             },
             "type": {
                 "normal": "Normal",
@@ -20347,7 +20347,7 @@
                     "rescue": "Rescatar a {{name}} en el piso S{{floor}}",
                     "defeat-outlaw": "Derrotar al forajido {{name}} en el piso S{{floor}}",
                     "deliver-item": "Llevar {{item}} a {{name}} en el piso S{{floor}}",
-                    "find-item": "Encontrar {{item}} en el piso S{{floor}} (y llevarlo hasta la salida)",
+                    "find-item": "Encontrar {{item}} en el piso S{{floor}} (y conservar hasta la salida)",
                     "escort": "Escoltar a {{name}} hasta el piso S{{floor}}",
                     "other": "Un encargo en el piso S{{floor}}",
                     "item-unknown": "el objeto",
@@ -20459,7 +20459,7 @@
                 "menu": "Menú",
                 "slot_count": "{{item}}, {{count}}",
                 "slot_stuck": "{{item}}, {{marker}}",
-                "slot_none_left": "{{item}}, no queda ninguno",
+                "slot_none_left": "{{item}}, ya no queda",
                 "slot_empty": "Ranura rápida {{slot}}, vacía",
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Elige un objeto",
@@ -20650,8 +20650,8 @@
         },
         "swap": {
             "title": "¡Bolsa llena!",
-            "body": "Has pisado {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
-            "body_trawl": "Te has quedado con {{item}}, pero tu bolsa no tiene espacio. ¿Lo cambias por algo?",
+            "body": "Has pisado {{item}}, pero tu bolsa no tiene espacio. ¿Quieres dejar otra cosa en su lugar?",
+            "body_trawl": "Te has quedado con {{item}}, pero tu bolsa no tiene espacio. ¿Quieres dejar otra cosa en su lugar?",
             "leave": "Dejar {{item}}",
             "ariaLabel": "Cambiar {{name}} por {{item}}",
             "label": "La bolsa está llena",

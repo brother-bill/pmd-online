@@ -1016,7 +1016,7 @@ describe('team & guild register — the party as the first cells of one box of i
         inSpanish();
         const pikachu = cell('mon-0003');
         await pressCell(pikachu);
-        expect(menuLabels()).toContain('Quitar el Baya Aranja');
+        expect(menuLabels()).toContain('Quitar: Baya Aranja');
         expect(detailText()).toContain('Baya Aranja');
         expect(pikachu.getAttribute('aria-label')).toContain('Baya Aranja');
         menuItems()[menuLabels().indexOf('Información')].click();
