@@ -254,7 +254,7 @@ describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
 
     it('says what a box that remembers its foe holds, from the tuned numbers, beside the older rule', () => {
         const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
-        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of these boxes hold an ordinary item`);
+        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of the newer boxes hold an ordinary item`);
         expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxFoeShare)} of the time the item is one that helps the Pokémon that left the box`);
         for (const paragraphs of [topic('Deposit boxes').paragraphs!, WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!.paragraphs!]) {
             expect(paragraphs.indexOf(TREASURE_BOX_FOE_TEXT)).toBe(paragraphs.indexOf(TREASURE_BOX_TEXT) + 1);
