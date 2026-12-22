@@ -278,6 +278,8 @@ export class FloorSyncService {
     private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
     private pendingWork: (() => void)[] = [];
+    /** The entries of `pendingWork` that replay a `roundAdvanced` (`isFarBehind`). */
+    private readonly roundWork = new WeakSet<() => void>();
     private pendingEffects = 0;
     private draining = false;
     private floorGeneration = 0;
@@ -434,6 +436,28 @@ export class FloorSyncService {
             this.coldJoinPending();
     }
 
+    /**
+     * Off the floor host: are enough of its rounds queued behind the one
+     * replaying now that the replay should stop waiting for animations
+     * (`TurnEngine.replayFarBehind`, doc 51 §3.2)? Counted from the queue
+     * itself, so it falls as the backlog drains and cannot stick.
+     */
+    isFarBehind(): boolean {
+        if (this.host) return false;
+        let rounds = 0;
+        for (const work of this.pendingWork) {
+            if (this.roundWork.has(work) && ++rounds >= BALANCE.coopReplayFarBehindRounds) return true;
+        }
+        return false;
+    }
+
+    /** The queued replay of one ordered event. */
+    private replayOf(event: FloorEvent, fromPeerId?: string): () => void {
+        const work = () => this.applyIncoming(event, fromPeerId);
+        if (event.body.kind === 'roundAdvanced') this.roundWork.add(work);
+        return work;
+    }
+
     private enqueue(work: () => void): void {
         if (this._desync() || !this.state) return;
         this.pendingWork.push(work);
@@ -578,7 +602,7 @@ export class FloorSyncService {
         this.recoveryTimer = null;
         recovery.waiting = false;
         this.latestSeenSeq = Math.max(this.latestSeenSeq, page.throughSeq);
-        this.pendingWork.push(...page.events.map(event => () => this.applyIncoming(event, fromPeerId)), () => {
+        this.pendingWork.push(...page.events.map(event => this.replayOf(event, fromPeerId)), () => {
             if (!this.state || this.recovery !== recovery) return;
             if (this.state.seq < this.latestSeenSeq) {
                 if (page.events?.length === 0) {
@@ -1753,11 +1777,11 @@ export class FloorSyncService {
                     mplog('resync', `recovery host ${sid(this.recovery.hostId)} replaced by ${sid(fromPeerId)}`);
                     this.clearRecovery();
                     this.onRecoveryChanged?.(false);
-                    this.enqueue(() => this.applyIncoming(event, fromPeerId));
+                    this.enqueue(this.replayOf(event, fromPeerId));
                 }
                 return;
             }
-            this.enqueue(() => this.applyIncoming(event, fromPeerId));
+            this.enqueue(this.replayOf(event, fromPeerId));
         };
         this.session.onFloorHistoryRequest = (request, fromPeerId) => {
             if (!this.host || !this.state || this._desync() || request.floor !== this.state.floor) return;

@@ -1180,6 +1180,13 @@ export const BALANCE = {
      */
     turnGateWakeBoundMs: 1_000,
     /**
+     * A co-op guest with this many of the host's world rounds still queued
+     * replays them without waiting for animations (doc 51 §3.2). Ordinary
+     * play queues one, two at most: the host cannot finish a round before
+     * its own animations have played.
+     */
+    coopReplayFarBehindRounds: 3,
+    /**
      * Unstuck's cooldown (co-op ticket 2026-10-06): the tab menu's "my
      * controls stopped answering" button. Long enough that it cannot be
      * pressed in a loop (each use is an event-log entry, and its last step

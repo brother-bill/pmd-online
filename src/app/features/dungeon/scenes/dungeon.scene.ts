@@ -5044,6 +5044,7 @@ export class DungeonScene extends BaseScene {
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            this.turnEngine.replayFarBehind = () => this.floorSync.isFarBehind();
             // …and the sky is the host's too (floor-weather.ts): a guest's
             // weather move says what it did, and the host's word changes it.
             this.turnEngine.weatherFromHost = () => !this.floorSync.isHosting();
