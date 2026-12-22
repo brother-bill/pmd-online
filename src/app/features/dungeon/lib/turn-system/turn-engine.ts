@@ -205,6 +205,7 @@ import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } fro
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
+import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     felledByRegularOnly,
@@ -830,7 +831,7 @@ export class TurnEngine implements TurnEngineContext {
      * purchase is a command the player made, and a seeded attempt's input
      * log would otherwise show the step onto the counter and nothing bought.
      */
-    onBazaarStall?: (kind: string) => Promise<string | null | undefined>;
+    onBazaarStall?: (kind: BazaarServiceKind) => Promise<string | null | undefined>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -10744,7 +10745,7 @@ export class TurnEngine implements TurnEngineContext {
      * ending a run by walking out with unpaid wares is theft, which the
      * Escape Orb's own branch already spells out. One rule, one place.
      */
-    private async visitBazaarStall(kind: string): Promise<boolean> {
+    private async visitBazaarStall(kind: BazaarServiceKind): Promise<boolean> {
         const offer = await this.onBazaarStall?.(kind);
         if (offer !== undefined) this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());

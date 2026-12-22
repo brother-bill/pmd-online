@@ -10,6 +10,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { DIR_ORDER } from '../../../../shared/lib/grid/grid-util';
+import { BAZAAR_STALLS } from '../../config/secret-bazaar.config';
 import type { EntityAction, EntityActionType } from '../turn-system/entity-types';
 import type { PlayerInput, PlayerYesNoPrompt } from '../turn-system/player-input';
 import { SeededInputRecorder, seededLogEntryOf } from './seeded-input-recorder';
@@ -76,23 +77,37 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         expect(seededLogEntryOf(choice)).toEqual(choice);
     });
 
-    it('drops a Secret Bazaar answer until pmd-contracts has its token, and keeps the log readable', () => {
-        // The engine hears the keeper's sheet (`TurnEngine.onBazaarStall`);
-        // the log has no token for it yet, so the recorder drops it rather
-        // than write one the end route's schema would refuse.
+    it('writes a Secret Bazaar answer: the stall and the offer taken there, or none', () => {
         const bought: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'wares', offer: 'buy:oran_berry' };
         const left: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'heal', offer: null };
-        expect(seededLogEntryOf(bought)).toBeNull();
-        expect(seededLogEntryOf(left)).toBeNull();
+        expect(seededLogEntryOf(bought)).toEqual(bought);
+        expect(seededLogEntryOf(left)).toEqual(left);
         const recorder = new SeededInputRecorder(KEY);
         recorder.arrive(1, false);
         recorder.hear(action({ type: 'move', direction: 'right' }));
         recorder.hear(bought);
         recorder.hear(left);
-        expect(recorder.log().stream).toBe('#1s2');
+        const log = recorder.log();
+        expect(log.names).toEqual(['buy:oran_berry']);
+        expect(log.stream).toBe('#1s2Z2.0Z0-');
+        const wire = EndSeededAttemptRequestSchema.parse(JSON.parse(JSON.stringify({ floor: 1, turns: 1, outcome: 'fainted', log })));
+        expect(wire.log && entries(wire.log)).toEqual([
+            { kind: 'floor', floor: 1 },
+            { kind: 'action', type: 'move', direction: 'right' },
+            bought,
+            left,
+        ]);
     });
 
-    it('hands a Trawl pick to the log, which stays readable on a pin that has no token for it', () => {
+    it('has a token for every stall the Secret Bazaar keeps', () => {
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        const visits = BAZAAR_STALLS.map(({ key }): PlayerInput => ({ kind: 'choice', prompt: 'bazaar', stall: key, offer: null }));
+        for (const visit of visits) recorder.hear(visit);
+        expect(entries(recorder.log()).slice(1)).toEqual(visits);
+    });
+
+    it('writes a Trawl pick: the item kept, or none', () => {
         const kept: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: 'oran_berry' };
         const none: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: null };
         expect(seededLogEntryOf(kept)).toEqual(kept);
@@ -102,9 +117,7 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         recorder.hear(kept);
         recorder.hear(none);
         recorder.hear(action({ type: 'move', direction: 'right' }));
-        // The first is the log on a pin before the `T` token, the second on
-        // one that has it. Drop the first when the pin moves.
-        expect(['#1s2', '#1T.0T-s2']).toContain(recorder.log().stream);
+        expect(recorder.log().stream).toBe('#1T.0T-s2');
         expect(SeededInputLogSchema.safeParse(recorder.log()).success).toBe(true);
     });
 

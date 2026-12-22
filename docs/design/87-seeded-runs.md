@@ -577,9 +577,11 @@ bag nor the purse enters it.
   `onBazaarStall` now resolves to the offer taken (`BazaarOffer.id`, such as
   `buy:oran_berry`), null for a stall left with nothing, or undefined when
   no sheet opened. The engine passes the first two to `onPlayerInput` as a
-  `bazaar` choice with the stall's key. The log has no token for it yet, so
-  `SeededInputRecorder` drops it, as it drops `placeItem`. The token is a
-  pmd-contracts change; see Open items.
+  `bazaar` choice with the stall's key. The log writes it as `Zk.n` or `Zk-`
+  (fleet job 11056, 2026-12-22): `k` is the stall's digit in pmd-contracts'
+  `SEEDED_LOG_BAZAAR_STALLS`, `n` the offer's name, `-` none taken. api-time
+  has to run the contract that reads `Z` before a client that writes it
+  ships, or it refuses that log.
 - **The Trawl omen's pick** (doc 95 §4.4, 2026-12-21): a `trawl` choice with
   the kept item's key, or null, written `T.n` or `T-`. It follows the floor's
   `#n`, since the pick is asked as the floor begins.
@@ -1749,15 +1751,9 @@ What that settles, from §11.3's row for (d):
   rather than what a table guessed ahead of time.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
-- none (proposed by fleet job 9681 on 2026-12-14; its pmd-online half built
-  by fleet job 10990 on 2026-12-21, which proposed the rest as two fleet
-  tickets in its final message, ids not yet assigned): a Secret Bazaar
-  purchase in the input log. The engine now hears the keeper's answer
-  (§5.3.2, "A Secret Bazaar counter"), and the recorder drops it. Still
-  needed: a `Z` token in pmd-contracts' `seeded-input-log.ts` (the stall as
-  a digit over the five stall keys, then `.n` for the offer's name or `-`
-  for none) with `summarizeSeededInputLog` counting it, then pmd-online's
-  `libs/pmd-shared` pin and the recorder passing the choice through.
+- none (built 2026-12-22 by fleet job 11056, after fleet job 10990's engine
+  half and the contract's `Z` token): a Secret Bazaar purchase in the input
+  log (§5.3.2, "A Secret Bazaar counter").
 - none (planned by fleet job 9471 on 2026-12-13, four tickets proposed in
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's

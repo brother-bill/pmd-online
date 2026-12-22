@@ -346,6 +346,5 @@ yet (Open items).
 
 - none (proposed by fleet job 10939 on 2026-12-21 as fleet tickets `rm-1`
   to `rm-4`, ids not known here) done: the build of §8, RM-1 to RM-4.
-- none (the pmd-shared half of RM-3, fleet job 11053): the `libs/pmd-shared`
-  pin to the commit with the `T` token. Until it moves, the Trawl pick
-  reaches the recorder and is dropped (§4.4).
+- none (built 2026-12-22: the `libs/pmd-shared` pin has the `T` token, and
+  the recorder writes the Trawl pick, §4.4).

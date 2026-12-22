@@ -413,6 +413,7 @@ import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-d
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
+import type { BazaarServiceKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
@@ -9028,7 +9029,7 @@ export class DungeonScene extends BaseScene {
      * shelf every peer sees comes from the floor's contents seed either way
      * (the floor seed, unless a rescue visit or a resume restocked it).
      */
-    private async openBazaarStall(kind: string): Promise<string | null | undefined> {
+    private async openBazaarStall(kind: BazaarServiceKind): Promise<string | null | undefined> {
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return undefined;
         // The wallet as the save holds it now, as Kecleon's sheet reads it
