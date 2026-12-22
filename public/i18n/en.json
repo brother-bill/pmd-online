@@ -20812,6 +20812,7 @@
                 "revived-by": "{{name}} revived you! Back on your feet!",
                 "lost-poke-race": "A teammate grabbed the Poké first!",
                 "lost-item-race": "A teammate snatched that item first!",
+                "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "lost-tile-race": "A teammate got there first!",
                 "swapped": "You swapped places with a teammate!",
                 "swap-bump": "{{name}} is in the way. To swap places, both walk into each other on the same turn.",

@@ -208,8 +208,9 @@ describe('real rescue marker acknowledgment boundary', () => {
     });
     it('joins shared floor completions to the same in-flight owner acknowledgment', async () => {
         const h = setup();
-        Object.assign(h.scene, { reconcileReplicatedEscorts: async () => {}, stepOffOccupiedSpawn: vi.fn() });
-        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        Object.assign(h.scene, { reconcileReplicatedEscorts: async () => {}, stepOffOccupiedSpawn: vi.fn(),
+            floorSync: { memberTiles: () => [{ x: 3, y: 3 }] } });
+        invoke(h.scene, 'partySaysJobDone', mission.id, 'mate');
         invoke(h.scene, 'adoptSharedFloor', { completedMissions: [mission.id], defeatedEnemies: [], reinforcements: [] }, 'resync');
         expect(h.complete).toHaveBeenCalledTimes(1);
         expect(h.completeMission).not.toHaveBeenCalled();
