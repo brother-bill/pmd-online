@@ -1391,6 +1391,37 @@ export const BALANCE = {
         catchUp: { levelsPerDoubling: 2, maxMultiplier: 64 },
     },
     /**
+     * The Pit's rest floors (doc 97 §1 and §2; `isPitRestFloor`): a numbered
+     * floor with one small safe room, no enemies, items, weather or wind.
+     *
+     * - `enabled`: OFF until the keeper stands in the room (doc 97 PM-2). Off,
+     *   every Pit floor is built exactly as before.
+     * - `minGapFloors` / `maxGapFloors`: the first rest floor is this many
+     *   floors down and each later one this many below the one before it, the
+     *   run's seed picking which (owner 2026-12-22: "every 20 to 25 floors, a
+     *   little unpredictable"). Two equal numbers make a fixed interval. A
+     *   trial floor is never picked.
+     * - `foesAfterRest`: how many times over the next fighting floor is
+     *   stocked with wild Pokémon (`pitFoeScale`): the ones the rest floor
+     *   would have held wait below it.
+     * - `relearnCost`: the keeper's price a move, the town's `relearnCost`
+     *   (`pit-config.spec.ts` holds the two equal).
+     * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     *
+     * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
+     * same teams and seeds with and without these floors: run it again before
+     * changing a number here or turning the switch on.
+     */
+    pitRest: {
+        enabled: false,
+        minGapFloors: 20,
+        maxGapFloors: 25,
+        foesAfterRest: 2,
+        relearnCost: 500,
+        roomWidth: 11,
+        roomHeight: 7,
+    },
+    /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
      * `scale`, and the share slides linearly from there to

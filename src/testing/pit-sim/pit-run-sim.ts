@@ -1,0 +1,243 @@
+/**
+ * The Pit of 104 Trials on the opening sim's fight loop (`OpeningRunSim`: the
+ * shipped combat parts, no `TurnEngine`; its header says what is modeled).
+ * What a Pit run changes is replaced floor by floor: the segment's dungeon,
+ * its spawn bands (`pitFloorInBand`), the level ramp (`pitEnemyLevel`), the
+ * EXP (`BALANCE.pitExp`, catch-up included) and a trial every
+ * `PIT_BOSS_INTERVAL` floors, with the guardian kit a trial's boss has.
+ *
+ * It answers one question: how deep does the same team get on the same seed
+ * with rest floors (doc 97) and without them. Every floor starts its own dice
+ * off the run seed and the floor number, so the two runs of a pair meet the
+ * same foes on every floor they both fight on.
+ *
+ * The player picks moves: the best four at the gate (the Pit's move picker)
+ * and a better attack whenever a level-up offers one. `careless` turns both
+ * off, for the player a relearner has the most to offer.
+ *
+ * A Max Elixir in the bag is drunk on arrival by whoever has under a fifth of
+ * their PP, which the opening sim's short dungeons never needed.
+ *
+ * Belly is not modeled, as in the opening sim, and neither is the 500 Poké a
+ * relearned move costs. Both would hold a team back at a rest floor, so the
+ * rest-floor rows are the most those floors can give.
+ */
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { BALANCE, getEnemyBpCap } from '../../app/shared/config/balance.config';
+import type { SpawnEntry } from '../../app/shared/config/dungeon-registry';
+import {
+    PIT_ENTRY_LEVEL,
+    isPitBossFloor,
+    isPitRestFloor,
+    pitBossLevel,
+    pitDungeonLevel,
+    pitEnemyLevel,
+    pitFloorInBand,
+    pitFoeScale,
+    pitSegmentDef,
+    pitSegmentSlot,
+    type PitRestRule,
+} from '../../app/shared/config/pit-config';
+import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
+import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
+import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
+import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
+import { getPMDMove } from '../../app/shared/lib/pokemon-data';
+import { floorSeedFrom } from '../../app/shared/lib/util/rng';
+import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
+import { makeBody, OpeningRunSim, type SimPlayer } from '../opening-sim/opening-run-sim';
+
+/** What a team does on a rest floor. */
+export type RestFloorUse =
+    /** Crosses the room to the stairs. */
+    | 'cross'
+    /** Waits until everyone standing is at full HP. */
+    | 'heal'
+    /** Waits, then the leader buys the one best move on sale. */
+    | 'heal-and-one-move'
+    /** Waits, then every member buys every better attack on sale. */
+    | 'heal-and-relearn';
+
+export interface PitSimOptions {
+    seed: number;
+    players: readonly Omit<SimPlayer, 'level'>[];
+    /** Null: the Pit without rest floors. */
+    rest: { rule: PitRestRule; use: RestFloorUse } | null;
+    /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
+    careless?: boolean;
+    /** The run stops, unbeaten, past this floor. */
+    lastFloor: number;
+}
+
+export interface PitSimRun {
+    /** The floor the run ended on (`lastFloor` + 1 when nothing ended it). */
+    reached: number;
+    restFloors: number;
+    /** Turns waited on rest floors: at `BALANCE.bellyDrainPerTurnThousandths`, the belly they cost. */
+    turnsRested: number;
+    /** The leader's level when the run ended. */
+    level: number;
+}
+
+/** The share of its PP a member drinks a Max Elixir under. */
+const DRINK_AT = 0.2;
+/** Steps from a rest floor's entrance to its stairs. */
+const CROSSING = BALANCE.pitRest.roomWidth - 3;
+
+export class PitRunSim extends OpeningRunSim {
+    private restFloors = 0;
+    private turnsRested = 0;
+
+    constructor(private readonly pit: PitSimOptions) {
+        super({
+            dungeonId: pitSegmentDef(1).id,
+            seed: pit.seed,
+            players: pit.players.map(player => ({ ...player, level: PIT_ENTRY_LEVEL })),
+        });
+    }
+
+    async descend(): Promise<PitSimRun> {
+        await this.buildTeams();
+        if (!this.pit.careless) for (const member of this.teamBodies()) await this.relearn(member);
+        let reached = this.pit.lastFloor + 1;
+        for (let floor = 1; floor <= this.pit.lastFloor; floor++) {
+            this.enter(floor);
+            this.arriveOnFloor();
+            this.drinkElixirs();
+            if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule)) {
+                await this.restFloor(this.pit.rest.use);
+                continue;
+            }
+            this.rollLoot();
+            const survived = isPitBossFloor(floor) ? this.encounter(await this.bossGroup()) : await this.fightFloor(floor);
+            if (!survived) {
+                reached = floor;
+                break;
+            }
+        }
+        return { reached, restFloors: this.restFloors, turnsRested: this.turnsRested, level: this.finish().endLevels[0] ?? 0 };
+    }
+
+    private enter(floor: number): void {
+        this.floor = floor;
+        this.def = pitSegmentDef(floor);
+        this.dl = pitDungeonLevel(floor);
+        this.stream = mulberry32(floorSeedFrom(this.pit.seed, floor));
+    }
+
+    private drinkElixirs(): void {
+        const bag = this.teams[0]!.bag;
+        for (const member of this.teamBodies()) {
+            const slots = this.pp.getMoveSlotsForEntity(member.id) ?? [];
+            const left = slots.reduce((sum, slot) => sum + slot.currentPp, 0);
+            const full = slots.reduce((sum, slot) => sum + slot.maxPp, 0);
+            if (left >= full * DRINK_AT || !(bag['max_elixir']! > 0)) continue;
+            bag['max_elixir']!--;
+            this.pp.restoreAllPP(member.id);
+        }
+    }
+
+    private async restFloor(use: RestFloorUse): Promise<void> {
+        this.restFloors++;
+        this.walk(CROSSING);
+        if (use === 'cross') return;
+        const missing = () => Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
+        const turns = missing() * BALANCE.naturalRegenEveryTurns;
+        this.walk(turns);
+        this.turnsRested += turns;
+        if (use === 'heal-and-relearn') for (const member of this.teamBodies()) await this.relearn(member);
+        const leader = this.teams[0]!.leader;
+        if (use === 'heal-and-one-move' && leader.stats.hp > 0) await this.relearn(leader, 1);
+    }
+
+    /** The best attacks this member could know at its level, each in place of a weaker one, `limit` at most. */
+    private async relearn(member: DungeonEntity, limit = Infinity): Promise<void> {
+        const stock = (await relearnableMoves(member.speciesName, member.stats.level))
+            .filter(move => !member.moves.includes(move))
+            .sort((a, b) => attackValue(member, b) - attackValue(member, a));
+        let bought = 0;
+        for (const move of stock) if (bought >= limit || !this.take(member, move)) return; else bought++;
+    }
+
+    /** Learn `move` if it beats an attack this member has, or fills a free slot. */
+    private take(member: DungeonEntity, move: string): boolean {
+        const value = attackValue(member, move);
+        if (value <= 0 || member.moves.includes(move)) return false;
+        if (member.moves.length < 4) {
+            member.moves.push(move);
+            this.pp.addMove(member.id, move);
+            return true;
+        }
+        const weakest = member.moves.reduce((a, b) => (attackValue(member, b) < attackValue(member, a) ? b : a));
+        if (value <= attackValue(member, weakest)) return false;
+        member.moves[member.moves.indexOf(weakest)] = move;
+        this.pp.replaceMove(member.id, weakest, move);
+        return true;
+    }
+
+    protected override learnMoves(member: DungeonEntity, level: number): void {
+        if (this.pit.careless) return super.learnMoves(member, level);
+        // The newest moves of the level's own kit are what the level-up offers
+        void getDefaultMoveset(member.speciesName, level).then(moves => {
+            for (const move of moves) this.take(member, move);
+        });
+    }
+
+    protected override levelOn(floor: number): number {
+        return pitEnemyLevel(floor);
+    }
+
+    /** A floor stocked twice over is met twice over. */
+    protected override metOn(floor: number): number {
+        const scale = this.pit.rest ? pitFoeScale(this.pit.seed, floor, this.pit.rest.rule) : 1;
+        return Math.round(super.metOn(floor) * scale);
+    }
+
+    protected override poolOn(floor: number): SpawnEntry[] {
+        const slot = this.pit.rest ? pitSegmentSlot(this.pit.seed, floor, this.pit.rest.rule) : undefined;
+        return (DUNGEON_SPAWN_TABLES[this.def.id] ?? []).filter(e => pitFloorInBand(floor, e.floors, this.def.floors, slot));
+    }
+
+    protected override entryLevel(_entry: SpawnEntry, _floor: number, floorLevel: number): number {
+        return floorLevel;
+    }
+
+    protected override expShare(defeated: DungeonEntity, member: DungeonEntity): number {
+        const { scale, catchUp } = BALANCE.pitExp;
+        return scale * experienceCatchUp(defeated.stats.level, member.stats.level, catchUp);
+    }
+
+    /** A trial's bosses, as `boss-floor.ts` builds them in the Pit. */
+    protected override async bossGroup(): Promise<DungeonEntity[]> {
+        const { species, count = 1 } = this.def.boss;
+        const level = pitBossLevel(this.floor);
+        const isSwarm = count > 1;
+        const scale = bossHpMultiplier({ extraMembers: this.teamBodies().length - 1, isSwarm, isRaid: false });
+        const moves = isSwarm
+            ? await getDefaultMoveset(species, level)
+            : await getBossMoveset(species, level, 9, Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.dl)));
+        const out: DungeonEntity[] = [];
+        for (let i = 0; i < count; i++) {
+            const boss = await makeBody(`boss-${this.floor}-${i}`, species, level, 'wild', false);
+            boss.moves = [...moves];
+            boss.isBoss = true;
+            boss.stats.maxHp = Math.round(boss.stats.maxHp * scale);
+            boss.stats.hp = boss.stats.maxHp;
+            out.push(boss);
+        }
+        return out;
+    }
+}
+
+/** How good an attack is in this body's hands, before a target's types. A move that deals no damage is worth nothing here. */
+function attackValue(member: DungeonEntity, name: string): number {
+    try {
+        const move = getPMDMove(name);
+        if (move.category === 'Status' || !(move.basePower > 0)) return 0;
+        const stab = member.stats.types.includes(move.type) ? 1.5 : 1;
+        return move.basePower * stab * (move.accuracy > 0 ? move.accuracy / 100 : 1);
+    } catch {
+        return 0;
+    }
+}

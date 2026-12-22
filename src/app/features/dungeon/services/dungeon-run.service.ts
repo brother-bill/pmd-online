@@ -52,12 +52,16 @@ import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
+    isPitRestFloor,
     pitDungeonLevel,
     pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
+    pitFoeScale,
     pitSegmentDef,
+    pitSegmentSlot,
     PIT_ID,
+    type PitRestRule,
 } from '../../../shared/config/pit-config';
 import {
     RAID_DUNGEON_LEVEL,
@@ -1680,6 +1684,20 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * Whether `floor` of this run is a rest floor (doc 97 §1,
+     * `isPitRestFloor`): the Pit's alone. A seeded run borrows the Pit's
+     * shape and never this rule. Off while `BALANCE.pitRest.enabled` is.
+     */
+    isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
+        return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+    }
+
+    /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */
+    foeScaleOn(floor: number, rule: PitRestRule = BALANCE.pitRest): number {
+        return this.isPit() ? pitFoeScale(this._runSeed(), floor, rule) : 1;
+    }
+
+    /**
      * The floor of the run's dungeon in that dungeon's OWN floor count. A raid
      * keeps its source's id (and so its bands and sections) at RAID_FLOORS
      * deep, and a story descent its own dungeon's at the descent's depth, so
@@ -1716,7 +1734,8 @@ export class DungeonRunService implements RunInPlay {
      * EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
      * A raid or story descent reads its source's bands at the matching floor
      * (`bandFloorFor`); the Pit reads its segment dungeon's bands across the
-     * segment's floors and keeps its own levels (`pitFloorInBand`).
+     * segment's floors and keeps its own levels (`pitFloorInBand`), over its
+     * fighting floors alone when one of them is a rest floor (`pitSegmentSlot`).
      *
      * Async because the generated tables load on demand (#4924). The load is
      * awaited FIRST, before the tutorial's and story run's early answers, so
@@ -1724,7 +1743,10 @@ export class DungeonRunService implements RunInPlay {
      * worker has it cached for the next run, offline included. It draws no
      * RNG, so the floor's draws keep their order.
      */
-    async buildEnemyPool(floor?: number): Promise<WeightedPokemonConfig[]> {
+    async buildEnemyPool(
+        floor?: number,
+        rest: PitRestRule = BALANCE.pitRest,
+    ): Promise<WeightedPokemonConfig[]> {
         const tables = await this.spawnTables.load();
         if (this.isTutorial()) return [];
         const def = this._dungeon();
@@ -1739,9 +1761,10 @@ export class DungeonRunService implements RunInPlay {
         // A seeded run's segments are the Pit's 5 floors (pmd-contracts'
         // `SEEDED_SEGMENT_FLOORS`), so the same reading fits them.
         const pit = this.isPit() || this.isSeeded();
+        const slot = this.isPit() && floor !== undefined ? pitSegmentSlot(this._runSeed(), floor, rest) : undefined;
         const inBand = (entry: SpawnEntry): boolean => {
             if (!entry.floors || floor === undefined) return true;
-            if (pit) return pitFloorInBand(floor, entry.floors, def.floors);
+            if (pit) return pitFloorInBand(floor, entry.floors, def.floors, slot);
             return band !== undefined && band >= entry.floors[0] && band <= entry.floors[1];
         };
         return table

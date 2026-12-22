@@ -1,12 +1,17 @@
 import { TestBed } from '@angular/core/testing';
+import { seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DungeonRunService } from './dungeon-run.service';
 import { DUNGEON_SPAWN_TABLES } from '../config/dungeon-spawn-tables.generated';
 import { spawnLevelFor } from '../lib/turn-system/enemy-spawner';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import {
     PIT_SEGMENT_FLOORS,
+    isPitBossFloor,
+    pitFloorInBand,
     pitEnemyLevel,
     pitSegmentDef,
+    type PitRestRule,
 } from '../../../shared/config/pit-config';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 
@@ -140,5 +145,90 @@ describe('the Pit reads each segment dungeon\'s whole spawn table', () => {
         expect(ralts?.level).toBe(31);
         const last = await run.buildEnemyPool(run.totalFloors());
         expect(last.some(cfg => cfg.name === 'Ralts')).toBe(false);
+    });
+});
+
+describe('rest floors in a run (doc 97 §1)', () => {
+    const ON: PitRestRule = { ...BALANCE.pitRest, enabled: true };
+    const EVERY_TEN: PitRestRule = { enabled: true, minGapFloors: 10, maxGapFloors: 10, foesAfterRest: 2 };
+    const DAY = '2026-12-28';
+    const WEEK = '2026-W53';
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+    });
+
+    const upTo = (floors: number) => Array.from({ length: floors }, (_, i) => i + 1);
+    const names = (pool: readonly { name: string }[]) => pool.map(cfg => cfg.name).sort();
+
+    it('a Pit run has them where its own seed puts them', () => {
+        run.startPitRun(7);
+        const first = upTo(130).filter(floor => run.isRestFloor(floor, ON));
+        expect(first.length).toBeGreaterThanOrEqual(5);
+        expect(first.some(isPitBossFloor)).toBe(false);
+        // The same run again, as a reload or a teammate starts it
+        run.startPitRun(7);
+        expect(upTo(130).filter(floor => run.isRestFloor(floor, ON))).toEqual(first);
+    });
+
+    it('no other run has one: not an expedition, a daily or a weekly', () => {
+        run.startRun(getDungeonById('treeshroud-forest')!, 7);
+        expect(upTo(99).some(floor => run.isRestFloor(floor, EVERY_TEN))).toBe(false);
+        for (const seeded of [seededRunFor(DAY), seededWeekFor(WEEK)]) {
+            // After a Pit run, so a flag left standing would show
+            run.startPitRun(7);
+            expect(run.startSeededRun(seeded!)).toBeNull();
+            expect(upTo(99).some(floor => run.isRestFloor(floor, EVERY_TEN))).toBe(false);
+            expect(upTo(99).every(floor => run.foeScaleOn(floor, EVERY_TEN) === 1)).toBe(true);
+        }
+    });
+
+    it('a seeded run reads the same pools with the rule on or off', async () => {
+        expect(run.startSeededRun(seededRunFor(DAY)!)).toBeNull();
+        for (const floor of upTo(50)) {
+            run.seededAdvanceTo(floor);
+            expect(await run.buildEnemyPool(floor, EVERY_TEN)).toEqual(await run.buildEnemyPool(floor, { ...ON, enabled: false }));
+        }
+    });
+
+    it('every species of a segment with a rest floor still turns up on a floor with fights', async () => {
+        const gaps: string[] = [];
+        for (const rule of [ON, EVERY_TEN]) {
+            run.startPitRun(7);
+            for (const [slot, def] of DUNGEON_REGISTRY.entries()) {
+                const segment = upTo(PIT_SEGMENT_FLOORS).map(floor => slot * PIT_SEGMENT_FLOORS + floor);
+                if (!segment.some(floor => run.isRestFloor(floor, rule))) continue;
+                const seen = new Set<string>();
+                for (const floor of segment) {
+                    if (run.isRestFloor(floor, rule) || isPitBossFloor(floor)) continue;
+                    run.pitAdvanceTo(floor);
+                    for (const cfg of await run.buildEnemyPool(floor, rule)) seen.add(cfg.name);
+                }
+                for (const entry of DUNGEON_SPAWN_TABLES[def.id] ?? []) {
+                    if (getPMDSpriteInfo(entry.species).spriteId !== '0000' && !seen.has(entry.species)) {
+                        gaps.push(`${def.id}: ${entry.species}`);
+                    }
+                }
+            }
+        }
+        expect(gaps).toEqual([]);
+    });
+
+    it('a segment without one keeps its pools, and so does every segment with the switch off', async () => {
+        run.startPitRun(7);
+        for (const floor of upTo(60)) {
+            run.pitAdvanceTo(floor);
+            const start = floor - ((floor - 1) % PIT_SEGMENT_FLOORS);
+            const rests = upTo(PIT_SEGMENT_FLOORS).some(n => run.isRestFloor(start + n - 1, ON));
+            const def = pitSegmentDef(floor);
+            const today = DUNGEON_SPAWN_TABLES[def.id]
+                .filter(entry => pitFloorInBand(floor, entry.floors, def.floors) && getPMDSpriteInfo(entry.species).spriteId !== '0000')
+                .map(entry => entry.species)
+                .sort();
+            expect(names(await run.buildEnemyPool(floor, { ...ON, enabled: false }))).toEqual(today);
+            if (!rests) expect(names(await run.buildEnemyPool(floor, ON))).toEqual(today);
+        }
     });
 });

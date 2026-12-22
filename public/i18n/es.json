@@ -20159,7 +20159,8 @@
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
-                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
+                "rest-floor": "Un piso de descanso. Aquí no llegan Pokémon salvajes ni sopla el viento."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
