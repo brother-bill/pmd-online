@@ -1033,7 +1033,8 @@ before the client (v1 §6.5's order). Spectators emote and Quick-Chat and
 cannot affect the bout. There is no commit–reveal, because there is no bet
 to protect.
 
-**M3 — Co-op army, later.** Two players build **one army**:
+**M3 — Co-op army, later.** *Designed 2026-12-22, not built: §19, which wins
+where the two differ.* Two players build **one army**:
 
 - They alternate draft and recruit picks, and each controls their own
   squads under hop-in.
@@ -2868,6 +2869,239 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    later (Open items).
 
+## §19 A run for two (the co-op army)
+
+_Planned 2026-12-22 for #6473 by fleet job 11254, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §19.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text. §15 is your own Pokémon (#6470), §16
+the Daily Card (#6469), §17 Renown (#6471) and §18 watching a run (#6472),
+each written on a branch of its own. This section builds on §18 and replaces
+§8's M3 where the two differ._
+
+### §19.1 In one screen
+
+- Two party members are in the Colosseum. One presses **Play together** and
+  picks the other, who says yes.
+- It is one run with one army: 6 bouts, 2 hearts, one kit, one pouch and one
+  purse, all shared.
+- You each pick a starter, so bout 1 is two against two. After that you take
+  turns: one of you picks the new Pokémon, the other picks the Spoils, and
+  you swap after every bout. Each of you ends up with three.
+- You place your own Pokémon, and at the bell you can take control of one of
+  your own. Both of you can be in control in the same turn.
+- You both see the same bout, turn by turn.
+- You each pay the fee, and at the end you are each paid the whole purse.
+- If your teammate leaves, you can go on alone with the whole army.
+
+### §19.2 Questions for the owner
+
+- **CA-1. How many play?** (a) Two. The rest of the party can watch (§18).
+  (b) Up to four. **Recommend (a).** An army is six at most, so two players
+  have three each. With four, somebody has one.
+- **CA-2. How does it start?** (a) You each pick a starter. Bout 1 is 2v2,
+  and the team reaches 6v6 at bout 5. (b) As in a solo run: one starter, and
+  1v1 in bout 1. **Recommend (a).** In (b) the second player has nothing on
+  the sand in bout 1. The cost of (a) is that the opponents have to be
+  measured again for the bigger teams (§19.5).
+- **CA-3. Who picks what?** (a) You take turns: one picks the new Pokémon,
+  the other picks the Spoils, and you swap after every bout. Both of you see
+  the choices. Either of you can buy at Kecleon's stall. (b) You both have to
+  agree on every pick. **Recommend (a).** It is quick, and half the team is
+  yours.
+- **CA-4. Who can you control?** (a) Only the Pokémon you picked, when the
+  bell rings, for two bouts a run each: the solo rule, once for each of you.
+  (b) The same, but from turn 1 of every bout. **Recommend (a).** Every turn
+  under control is a turn your teammate waits through.
+- **CA-5. How long does the game wait for your teammate's order or pick?**
+  (a) As long as it takes, with a line that names who it is waiting for.
+  (b) 30 seconds, then the AI plays the turn. **Recommend (a),** your answer
+  of 2026-12-22 for the Pit's rest floors (doc 97). A lost connection is not
+  waited for in the same way (CA-8).
+- **CA-6. What does it cost, and what does it pay?** (a) You each pay the 100
+  fee and you are each paid the whole purse. It counts toward each player's
+  own daily limit. (b) One fee and one purse, split in half, as §8 had it.
+  **Recommend (a).** With (b), playing with a friend pays half of what
+  playing alone does. (a) mints no more than two solo runs would.
+- **CA-7. Who decides on cashing out and on the Final's bet?** (a) Each of
+  you, for your own purse. If one cashes out, the other can play on alone.
+  (b) Both have to say yes. **Recommend (a).** Nobody can hold you in a run
+  or bet your Poké. It needs CA-6 (a): with a split purse, both must agree.
+- **CA-8. What if your teammate leaves or loses the connection?** (a) You
+  choose: wait for them, or go on alone with the whole army. They keep the
+  run too, and can finish it alone. (b) The run ends and you are both paid
+  the purse. **Recommend (a).** A dropped connection should not end a good
+  run. Once either of you goes on alone, the two runs stay separate.
+- **CA-9. What if you already have a run open?** (a) Finish it or cash it out
+  first: one run at a time. (b) It waits while you play together.
+  **Recommend (a),** as recommended for the Daily Card (§16). A run is about
+  ten minutes, and with two open every screen has to say which one it means.
+- **CA-10. Do the other new parts work in it?** (a) Renown does, for each of
+  you as in a solo run. The Daily Card and bringing your own Pokémon stay
+  solo. (b) All three do. **Recommend (a).** The Daily Card compares one
+  player's choices, and your own Pokémon can be added once both have been
+  played.
+- **CA-11. What is it called?** (a) **Play together**; es **Jugar juntos**;
+  ja **いっしょに挑戦**. (b) Co-op run; es Partida cooperativa; ja
+  協力プレイ. **Recommend (a).** It says what the button does. "Partner" is
+  avoided, because in this game that is your Pokémon.
+
+### §19.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **Two seats.** The player who asked is the first seat, the other the
+  second. The first seat's game decides the order of things, from the start
+  to the end. There is no election (M3 had `electHost`): with two players, if
+  the first seat is gone there is nobody left to elect for.
+- **One run, two copies.** Each save holds the whole run in
+  `colosseum.run.v3`, with `coop: { id, seat, name, alone? }` beside it. The
+  fee, the payout, the Final bet and the day's counter are each save's own
+  and never travel. So nothing can be paid twice, and either copy is a
+  complete run if the other is lost.
+- **Each game believes its own rules, not the other's word.** A pick or a
+  purchase travels as the step ("recruit offer 2"), not as its result. Both
+  games run it through the same receipt functions, which refuse what a solo
+  run would. Both simulate every bout, and each settles on its own result.
+- **If the two ever disagree** (a refused step, or a turn whose hash
+  differs), the run splits: each player goes on alone from their own copy,
+  with a line saying so. Both must be on the same combat code to start
+  (`colosseumSimVersion()`), so this should not happen.
+- **What still rests on trust:** the first seat's game draws the run seed and
+  each bout's seed, so an edited game could draw until it liked one. That
+  gains a player no more than editing their own save does (doc 38).
+- **The bout is §18's.** The second seat's arena is the watcher's: it gets
+  the bout, and a word before each turn that the turn may play. The rest of
+  the party can watch the first seat's run with no more work.
+- **A turn waits for the second seat only when it has to**: when they have a
+  Pokémon under control, or have asked to take control or to use an item.
+  Every other turn plays at once, so a slow connection does not slow the
+  bout.
+- **Two orders in one turn.** The sim already takes them (`order` is by
+  fighter); the saved record does not, because its orders are one a turn. The
+  second seat's orders get a record of their own beside the first's, with the
+  same bell and the same rules. Each order is saved on both sides before its
+  turn is shown (§1.5 R11).
+- **Whose Pokémon is whose** is stored on the member (`by`), not worked out
+  from its place, because a run goes on without a pick when nothing is on
+  offer (§1.3). A reinforcement belongs to whoever owns the Pokémon it
+  copies.
+- **Seeds and orbs** keep the solo cap for the army: two a bout, one a turn.
+  If both ask for the same turn, the first seat's goes first and the other's
+  is asked again at the next turn.
+- **Six starters, three each.** They are drawn together, so no species is
+  offered twice, and you both pick at the same time.
+- **The lost connection.** The first seat's bout stops at the next turn and
+  the other's stops where it is. Both see "Waiting for Nina" and **Go on
+  alone**. When the link comes back the two compare `coop.id` and `rev`, the
+  last step is sent again if it was missed, and an open bout is sent whole. A
+  reload is the same case. If one has already gone on alone, the other is
+  told so.
+- **Going on alone** gives you every Pokémon and every choice. The run keeps
+  its own card, two against two at the start, because the opponents were
+  drawn for it.
+- **Party only.** The action is not in `WORLD_ACTIONS`, so the relay does not
+  change, and being in a party already means passing the online-play gate.
+- **The switch** is `BALANCE.colosseum.coopOpen`, `false` until the launch
+  ticket. While it is off nothing is sent or answered, and nothing shows.
+
+**Messages.** One party action beside §18's `colRun`: `colCoop`, always to one
+peer.
+
+| `k` | From | Carries |
+|---|---|---|
+| `invite`, `answer` | either | the sim version; yes, or why not (`version`, `closed`, `run`, `fee`, `cap`, `busy`) |
+| `start` | first | the run's id and seed |
+| `ask` | second | the step it wants to take, and the `rev` it was looking at |
+| `step` | first | a step taken: its `rev`, whose it was, and what it was |
+| `tiles`, `ready` | both | where your own Pokémon stand; ready or not |
+| `want`, `input` | second | asking for control or an item; then the turn, and its order or use |
+| `pause` | either | paused or not, and the speed |
+| `hello` | both, on every connection | the run's id and `rev`, and whether it went on alone |
+| `alone` | either | nothing: this player goes on alone |
+
+§18's `turn` carries one order. For a run for two it carries both, so that a
+watcher plays the same bout.
+
+### §19.4 The screen
+
+- **Play together** is a `libGameBtn` on the start panel, under Start, shown
+  while a party member is in the arena. It opens
+  `ui/dialog/play-together-dialog/`, one `lib-game-menu` with a row for each
+  of them. A member who cannot join is disabled, with the reason in words.
+- **The invitation** is a dialog for the other player: who is asking, the
+  fee, Yes and No.
+- **The army picker** marks each Pokémon with its owner's name. When it is
+  not your turn the choices are there to read, Confirm is not, and a line
+  says "Nina is picking a Pokémon".
+- **The Spoils and the stall** work the same way. At the stall both of you
+  have the buttons, and each has to press Done.
+- **Placement.** Both of you move your own Pokémon at the same time and see
+  the other's move. A tile your teammate stands on is taken. The bout starts
+  when both have pressed Ready; moving again takes your Ready back.
+- **The bout.** The fighter you control is in gold as today; your teammate's
+  has their name over it. While the bout waits, the top bar says for whom.
+  Either of you can pause, resume or change the speed.
+- **The top bar** shows your teammate's name, and their link when it is poor
+  or lost.
+- **The result card** is the solo one. Cash out and the Final's bet are each
+  player's own, and a line says what your teammate chose.
+- The live region says whose turn it is, who is being waited for, and when a
+  teammate leaves or is back. Party chat is §18's ticket 5.
+
+### §19.5 What to measure first
+
+The army and the opponents field 2, 3, 4, 5, 6 and 6 instead of 1 to 6
+(`coopArmyCap`, `coopOpponentCap`). The army has two small starters and one
+giant fewer than a solo army of six, so §9.6's numbers say nothing about it.
+
+- `pnpm sim:colosseum curve` and `runs` gain the shape for two, played by the
+  same bots.
+- `coopOpponentLevelGap` is tuned until `steady` meets the solo targets of
+  §13.2: the Final reached in 35 to 55% of runs and won in 15 to 30%, and the
+  opener won 60 to 75% of the time.
+- Cashing out early to start again must still earn less a minute than playing
+  on (§5.1 E1).
+- The bank and `simVersion` do not change: the shipped rows already have
+  enough fighters on a side.
+
+### §19.6 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the shape for two, the seats, the steps and the second player's orders, switched off | the answers to §19.2 |
+| 2. Wire | the `colCoop` action and its validator, and both orders in §18's `turn` | #6472 |
+| 3. Session | both ends as a service: invite, steps, inputs, the lost connection, going on alone | 1, 2 |
+| 4. Arena | placement for two, and a bout that waits for the right player | 3 |
+| 5. Screen | the button, the invitation, whose turn it is, and every string | 3 |
+| 6. Measure | the shape for two in the harness, and its level gaps | 1 |
+| 7. Launch | the switch, the two-player browser test and the manual | 4, 5, 6 |
+
+Ticket 1 does not need §18 and can start as soon as the questions are
+answered. Ticket 6 can run beside 2 to 5. Tickets 4 and 5 share no file, so
+they can run side by side.
+
+### §19.7 Files shared with §15 to §18
+
+A shared file means the two tickets take turns. The other plans were read
+from their branches, so check their tickets' `touches` on the board.
+
+| File | This plan | Also edited by |
+|---|---|---|
+| `lib/colosseum-army-receipt.ts` and its spec | 1 | §15's core, §16's run core, §18's core |
+| `lib/colosseum-army.ts` and its spec | 1 | §15's core |
+| `shared/config/balance.config.ts` | 1, 6, 7 | §15, §17 and §18, first and last tickets |
+| `multiplayer/lib/parse.ts`, `services/party-session.service.ts` | 2 | §18's wire |
+| `services/colosseum-run.service.ts` and its spec | 3 | §15, §16, §17 and §18, core tickets |
+| `scenes/colosseum.scene.ts`, `scenes/colosseum-presenter.ts` | 4 | §15's looks, §17's arena, §18's arena |
+| `ui/colosseum-hud.component.ts`, `ui/colosseum-phase-panel.component.ts` | 5 | §15, §16, §17 and §18, screen tickets |
+| `ui/army-picker/` | 5 | §15's screen |
+| `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json` | 5 | every screen ticket |
+| `src/testing/colosseum/colosseum-harness.run.ts` | 6 | §15's measuring |
+| `features/wiki/wiki.content.ts` and its spec | 7 | the last ticket of each plan |
+
+---
+
 ## Open items
 
 Checked against the code on 2026-12-12. The #3120 children are built
@@ -2888,7 +3122,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6472 frozen **Watching a party member's run** (§8 M2), the first
   multiplayer step: one party action, `colRun`, with its `parse*`
   validator. Nothing of it is in the code.
-- #6473 frozen **A co-op army** (§8 M3), after spectating.
+- #6473 **A co-op army** (§19), after watching a run (#6472). Unfrozen and
+  designed 2026-12-22; its tickets wait on the owner's answers (§19.2).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 
