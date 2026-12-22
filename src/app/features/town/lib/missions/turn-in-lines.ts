@@ -1,7 +1,8 @@
 import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { EggReceipt } from '../../services/egg.service';
-import { postCreditPoke } from '../../services/mission-turn-in/mission-turn-in.service';
+import { postCreditLine, postCreditPoke } from '../../services/mission-turn-in/mission-turn-in.service';
+import type { TurnInPaid } from '../../services/mission-turn-in/mission-turn-in.service';
 import type { MissionTitleText } from './mission-title';
 
 /**
@@ -16,6 +17,23 @@ export function vaultCreditLine(mission: Mission, t: MissionTitleText): string {
         mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty ? 'story.board.vault-credit-item' : 'story.board.vault-credit',
         { poke },
     );
+}
+
+/**
+ * What a paid turn-in says of the Post Vault (doc 100 §6): what the server
+ * says it paid, or why it paid nothing. A daily notice hard enough to mint an
+ * item names that too. An older server says neither, so a first completion
+ * reads as it always did (`vaultCreditLine`), and anything else says nothing.
+ */
+export function turnInCreditLine(
+    paid: Pick<TurnInPaid, 'mission' | 'vaultCredited' | 'postCredit'>,
+    t: MissionTitleText,
+): string {
+    const { mission, postCredit } = paid;
+    if (!postCredit) return paid.vaultCredited ? vaultCreditLine(mission, t) : '';
+    return postCredit.paid > 0 && mission.kind === 'daily' && mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty
+        ? t('story.board.vault-credit-item', { poke: postCredit.paid })
+        : postCreditLine(postCredit, t);
 }
 
 /**

@@ -2744,7 +2744,8 @@
                 "total": {
                     "buy": "Total: {{total}} P del monedero de la Oficina",
                     "sell": "Recibes {{total}} P en el monedero de la Oficina"
-                }
+                },
+                "day-limit": "Los hermanos te venden como mucho {{max}} unidades de un mismo objeto al día."
             },
             "parcels": {
                 "accept": "Aceptar",
@@ -2891,6 +2892,11 @@
                 },
                 "toolbar": {
                     "label": "Mostrar en el mostrador de Paquetes"
+                },
+                "fee": {
+                    "note": "Los objetos y los Pokémon viajan gratis. Los Pokés enviados en un paquete pagan a la Oficina una tarifa del {{percent}} %, que se descuenta de lo enviado.",
+                    "received": "Te enviaron {{poke}} Pokés. La tarifa del {{percent}} % de la Oficina se queda con {{fee}}, así que te llegan {{net}} Pokés.",
+                    "sent": "La tarifa del {{percent}} % de la Oficina se queda con {{fee}} de tus {{poke}} Pokés, así que llegan {{net}}. Si el paquete vuelve, la tarifa también."
                 }
             },
             "seller": {
@@ -3440,7 +3446,13 @@
                 "claim": "Reclamar",
                 "claim_aria": "Reclamar el {{species}} variocolor que espera en el registro",
                 "claimed": "✨ {{species}} se ha enviado al Almacén de Kangaskhan.",
-                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando."
+                "no_room": "Tu lista sigue llena. {{species}} seguirá esperando.",
+                "credit": "{{poke}} Pokés fueron a tu monedero de la Oficina.",
+                "no-credit": {
+                    "no-run": "Sin crédito de la Oficina: no consta esta incursión.",
+                    "daily-cap": "Sin crédito de la Oficina: ya has ganado todo el de hoy.",
+                    "other": "Esta incursión no ha dado crédito de la Oficina."
+                }
             },
             "panel": {
                 "back": "Volver a la lista"
@@ -11741,6 +11753,12 @@
             },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque.",
+            "no-credit": {
+                "no-run": "Este no ha dado crédito de la Oficina: no consta ninguna expedición que encaje con él. Una expedición jugada sin conexión no deja registro.",
+                "daily-cap": "Este no ha dado crédito de la Oficina: ya has ganado todo el que se puede en un día con este tipo de trabajo.",
+                "pair-cap": "Este no ha dado crédito de la Oficina: por ahora ya os habéis rescatado mutuamente tantas veces como dan crédito.",
+                "reward-taken": "Este no ha dado crédito de la Oficina: la recompensa fue para rescatadores que salieron antes."
+            },
             "action": {
                 "abandon": "Abandonar",
                 "accept": "Aceptar",
@@ -17373,6 +17391,18 @@
                 "playtester": {
                     "name": "Probador",
                     "about": "Prueba partes nuevas del juego antes de que salgan."
+                },
+                "rescue-regular": {
+                    "name": "Rescatador habitual",
+                    "about": "Ha completado 25 rescates, de 15 jugadores distintos."
+                },
+                "board-regular": {
+                    "name": "Habitual del tablón",
+                    "about": "Ha entregado un trabajo del tablón en 30 días distintos."
+                },
+                "raid-veteran": {
+                    "name": "Veterano de incursiones",
+                    "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}"

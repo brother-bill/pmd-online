@@ -321,6 +321,22 @@ describe('PlayerCardComponent', () => {
             ]);
         });
 
+        it('shows the service badges (doc 100 §6), each named in words with its own info button', async () => {
+            const ids = ['rescue-regular', 'board-regular', 'raid-veteran'];
+            const h = await setup({ profile: profile({ card: badged(ids) }) });
+            await h.open();
+            expect(h.badgeIds()).toEqual(ids);
+            const list = h.popover()!.querySelector('app-player-badges ul')!;
+            expect([...list.querySelectorAll('.player-badge-name')].map(name => name.textContent!.trim())).toEqual(
+                ids.map(id => `story.player-card.badges.${id}.name`),
+            );
+            const triggers = [...list.querySelectorAll<HTMLButtonElement>('.lib-info-tip__trigger')];
+            expect(triggers.map(b => b.getAttribute('aria-label'))).toEqual(
+                ids.map(id => `story.player-card.badges.badge story.player-card.badges.${id}.name`),
+            );
+            for (const trigger of triggers) expect(trigger.tabIndex).toBe(0);
+        });
+
         it('shows none, and no error, for a card from an api-time without badges', async () => {
             const h = await setup({ profile: profile() });
             await h.open();
