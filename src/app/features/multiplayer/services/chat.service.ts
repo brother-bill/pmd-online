@@ -375,6 +375,9 @@ export class ChatService {
     private readonly _directReceived = new Subject<ChatEntry>();
     /** Each direct message as it lands in the log: the widget's announcement, whatever channel is up. */
     readonly directReceived: Observable<ChatEntry> = this._directReceived.asObservable();
+    private readonly _openRequested = new Subject<void>();
+    /** Open the composer on the channel picked now (`openFriendChat`): the widget's to do, which owns the panel. */
+    readonly openRequested: Observable<void> = this._openRequested.asObservable();
     private readonly _directFailed = new Subject<ChatFriend>();
     /** A line to this friend was not delivered; the relay never says why (doc 84 §4.2). */
     readonly directFailed: Observable<ChatFriend> = this._directFailed.asObservable();
@@ -516,6 +519,33 @@ export class ChatService {
     /** Pick who the Friends channel talks to, or nobody. */
     setFriend(userId: number | null): void {
         this.pickedFriend.set(userId);
+    }
+
+    /**
+     * Would Message reach this friend now (doc 84 §4.3)? They are online, the
+     * Friends channel is offered, and there is a chat to open: a player who
+     * hid it (Settings → Chat) has none.
+     */
+    canMessage(userId: number): boolean {
+        return (
+            this.uiSettings.chatUi() === 'show' &&
+            this.channels().includes('friends') &&
+            this.onlineFriends().some(friend => friend.userId === userId)
+        );
+    }
+
+    /**
+     * The Message button of the friends list and the player card: the Friends
+     * channel, this friend picked, and the composer open on them. The caller
+     * takes its own surface down first, since the composer never opens under
+     * a dialog. False, and nothing moves, when they cannot be messaged.
+     */
+    openFriendChat(userId: number): boolean {
+        if (!this.canMessage(userId)) return false;
+        this.setChannel('friends');
+        this.setFriend(userId);
+        this._openRequested.next();
+        return true;
     }
 
     /**
@@ -1167,6 +1197,11 @@ export class ChatService {
         this.mutedHashes.set(next);
         this.log.setMutes(next);
         void this.patchSettings({ [SETTING_MUTES]: [...next].join(',') });
+    }
+
+    /** Mute `name`, or leave them muted: Block's half of the mute list, which a toggle could undo. */
+    mute(name: string): void {
+        if (!this.isMuted(name)) this.toggleMute(name);
     }
 
     // ─── Team Talk switch (doc 23 §7) ───

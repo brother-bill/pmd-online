@@ -12756,6 +12756,34 @@
                 "title": "Friends",
                 "signed-out": "Friends need an account. Sign in to see your friends and answer friend requests.",
                 "sign-in": "Sign in"
+            },
+            "online": "Online",
+            "message": {
+                "label": "Message",
+                "name": "Message {{team}}"
+            },
+            "block": {
+                "label": "Block",
+                "name": "Block {{team}}",
+                "title": "Block {{team}}?",
+                "body": "Blocking {{team}} ends your friendship and stops their messages, friend requests and party invites. It also mutes and hides them in Zosma. They are not told.",
+                "body-stranger": "Blocking {{team}} stops their messages, friend requests and party invites. It also mutes and hides them in Zosma. They are not told.",
+                "confirm": "Block",
+                "cancel": "Cancel",
+                "done": "You blocked {{team}}. You can unblock them under Blocked players in your Friends list.",
+                "unblock": "Unblock",
+                "unblock-name": "Unblock {{team}}",
+                "undone": "You unblocked {{team}}. To be friends again, one of you sends a new request.",
+                "undone-muted": "You unblocked {{team}}. They are still muted in Zosma: unmute them in Who's here."
+            },
+            "blocked": {
+                "title": "Blocked players",
+                "row": "Blocked",
+                "none": "You have not blocked anyone.",
+                "loading": "Checking who you blocked…",
+                "unknown": "Your blocked players have not loaded yet.",
+                "stale": "Could not refresh your blocked players. Showing the last list we had.",
+                "loaded": "Your blocked players are up to date."
             }
         },
         "journal": {

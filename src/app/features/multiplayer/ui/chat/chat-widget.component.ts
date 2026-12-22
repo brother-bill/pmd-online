@@ -2596,6 +2596,7 @@ export class ChatWidgetComponent {
             });
         });
 
+        this.chat.openRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openOnFriend());
         this.chat.directReceived
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(entry => this.say(this.withChannel(entry, this.lineSpeech(entry))));
@@ -3209,6 +3210,15 @@ export class ChatWidgetComponent {
     protected onFriendPicked(friend: ChatFriend): void {
         this.chat.setFriend(friend.userId);
         this.closeFriendPicker();
+        this.say(this.channelSays('friends'));
+    }
+
+    /** Message, pressed on a friend's row or card: the composer on the conversation just picked. */
+    private openOnFriend(): void {
+        if (!this.visible()) return;
+        this.actionsFor.set(null);
+        this.pickerOpen.set(false);
+        this.openPanel(this.inputDevice.device() === 'gamepad');
         this.say(this.channelSays('friends'));
     }
 

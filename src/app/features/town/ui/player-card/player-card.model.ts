@@ -1,5 +1,6 @@
 import {
     PLAYER_REPORT_REASONS,
+    type Friend,
     type GuildSummary,
     type PlayerProfileStats,
     type PlayerReportReason,
@@ -10,7 +11,7 @@ import type { LibIconName } from '@singularity/ngx-ui';
 import { ACCESSORIES, canWearAccessory, selectAccessories, wardrobeKey } from '../../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS, type AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
 import { accessoryPreview, type AccessoryPreview } from '../../../../shared/lib/wardrobe/accessory-preview';
-import type { WorldPeerProfileResult } from '../../../multiplayer/services/player-profile.service';
+import type { WorldPeerProfile, WorldPeerProfileResult } from '../../../multiplayer/services/player-profile.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
 import type { PlayerReportOutcome } from '../../services/player-card/player-report.service';
 
@@ -167,6 +168,20 @@ export function playerCardWorldActions(
 ): PlayerCardWorldActions {
     const stranger = !target.own && !target.partyMate && target.worldPeerId !== null && relation !== 'self';
     return { invite: stranger && !muted, mute: stranger };
+}
+
+/**
+ * Which friend this card is, by account id. The server's card leaves the id
+ * out for everyone (a stranger's never reaches the client), so a friend is
+ * found on the friends list by the name and pseudonym portrait both carry.
+ * Null for anyone else, with no list yet, and unless exactly one friend
+ * fits: a message must never open on the wrong one.
+ */
+export function playerCardFriendId(card: WorldPeerProfile | null, friends: readonly Friend[] | null): number | null {
+    if (card?.relation !== 'friend') return null;
+    const { alias, aliasAvatar } = card.card;
+    const matches = (friends ?? []).filter(friend => friend.alias === alias && friend.aliasAvatar === aliasAvatar);
+    return matches.length === 1 ? matches[0].userId : null;
 }
 
 /** The profile, when it is a card (a guest, a pure-P2P peer, an outage: none). */

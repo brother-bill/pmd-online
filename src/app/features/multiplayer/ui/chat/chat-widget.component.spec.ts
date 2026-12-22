@@ -4360,6 +4360,21 @@ describe('ChatWidgetComponent — the Friends channel', () => {
         expect(ui.status()).toBe('story.chat.friends.pickFirst');
     });
 
+    it('Message from the friends list opens the resting composer on that friend, ready to type, and says who hears', async () => {
+        const ui = await onFriends();
+        ui.press('Escape');
+        await ui.settle();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.openFriendChat(43)).toBe(true);
+        await ui.settle();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.picker()).toBeNull();
+        expect(document.activeElement).toBe(ui.input());
+        expect(ui.status()).toBe('nowFriends(Team Bea)');
+        ui.type('hi Bea');
+        expect(ui.messages.sent.map(({ to }) => to)).toEqual([43]);
+    });
+
     it('says so when nobody is online', async () => {
         const ui = await onFriends({ online: [] });
         ui.option('friends').click();

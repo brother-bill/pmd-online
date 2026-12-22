@@ -1642,6 +1642,39 @@ describe('ChatService — the Friends channel', () => {
         }
     });
 
+    it('Message picks the channel and the friend, and asks for the composer, only while they can be reached', async () => {
+        const ui = await setup();
+        try {
+            let asked = 0;
+            ui.chat.openRequested.subscribe(() => asked++);
+            ui.session.enterWorld();
+            ui.messages.onlineFriendIds.set([42]);
+            expect(ui.chat.openFriendChat(42), 'Friends chat off').toBe(false);
+            ui.messages.enabled.set(true);
+            expect(ui.chat.openFriendChat(43), 'offline').toBe(false);
+            expect([asked, ui.chat.channel(), ui.chat.friend()]).toEqual([0, 'town', null]);
+            expect(ui.chat.openFriendChat(42)).toBe(true);
+            expect([asked, ui.chat.channel(), ui.chat.friend()?.userId]).toEqual([1, 'friends', 42]);
+            const settings = TestBed.inject(UiSettingsService);
+            settings.setChatUi('hide');
+            expect(ui.chat.canMessage(42), 'the chat is hidden').toBe(false);
+            settings.setChatUi('show');
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('mute() mutes a name once, and never undoes it', async () => {
+        const ui = await setup();
+        try {
+            ui.chat.mute('Calm Bea #0043');
+            ui.chat.mute('Calm Bea #0043');
+            expect(ui.chat.isMuted('Calm Bea #0043')).toBe(true);
+        } finally {
+            ui.release();
+        }
+    });
+
     it('sends Team Talk and Quick Chat to the friend alone, filtered, with no bubble over anybody', async () => {
         const ui = await withAna();
         try {

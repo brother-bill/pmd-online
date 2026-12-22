@@ -340,6 +340,13 @@ connected to Zosma. Guests have no account and so no friends.
   - Unblocking deletes the caller's own row and nothing else: it does not
     restore the friendship.
   - Mute stays as it is for Team and Town.
+  - **Behavior (decided, #7271): a block mutes too.** The relay drops a
+    blocked player's party invite only while it holds the blocker's friends
+    token, and it holds none with "Friends can message me" off, the default.
+    So a block, from the friends list or a card, also puts the existing mute
+    on the pseudonym they carry in Zosma, which hides their ghost and
+    declines their invites whatever the setting. An unblock leaves that mute
+    on and says so: Who's here is where it comes off.
 - **Rate limits.** A `dm` bucket on the relay (1/s, burst 3, a strike on
   overrun, like `chat`), sharing the client's one send throttle, plus at
   most 10 distinct recipients a minute, so an account cannot spray every
@@ -411,6 +418,18 @@ connected to Zosma. Guests have no account and so no friends.
   nor read back, and their Quick Chat keeps its glyph, as in the rooms.
 - Block sits in the player card and in the friends list, with a confirm
   that says it also removes the friend.
+- **Behavior (decided, #7271):**
+  - A friend a message would reach reads "Online" in words, first on their
+    row's detail line, and gets a Message button. Message closes the list or
+    the card and opens the chat on them (`ChatService.openFriendChat`). A
+    player who hid the chat in Settings gets no Message button.
+  - "Blocked players" is a toggle under the friends list that swaps the one
+    list for the blocked players, each with Unblock. It is not a second list
+    under the first: there may be 200, and a windowed-list dialog owns no
+    scroller (doc 29 §7b).
+  - The player card offers Block wherever it offers Report. api-time's card
+    names no account, so a friend's card finds the friend on the friends list
+    by pseudonym and portrait, and offers no Message unless exactly one fits.
 
 ### §4.4 Local history
 
@@ -514,6 +533,11 @@ contract #7263, then one ticket per row below.
   unreachable, Report), `chat-widget.component.spec.ts` ("the Friends
   channel": the picker, the warning, focus, what is announced, the pad's
   way) and `settings-dialog.component.spec.ts` ("Settings Friends chat").
+- Block, Online and Message (#7271): `friends.service.spec.ts` ("blocks"),
+  `friend-messages.service.spec.ts` (what an unfriend, a block and an unblock
+  do to the history and the token), `home-visit-dialog.component.spec.ts`
+  ("who is online, and Message", "Block and the Blocked list") and
+  `player-card.component.spec.ts` ("Message and Block").
 - No e2e: the routing is the engine's, and the browser adds nothing a unit
   spec does not see (the app's rule, "a browser test has to need a browser").
 
@@ -563,5 +587,6 @@ contract #7263, then one ticket per row below.
 - #7270 done: the Friends channel (§4.3, §4.4, §6 2d): the setting and its
   warning, Clear, the channel and picker, the conversation in the log and
   Report. It ships after the relay and api-time halves (2a, 2b).
-- #7271 pmd-online: Block in the player card and the friends list, who is
-  online, and Message on a friend's row.
+- #7271 done: Block and Unblock, in the player card and the friends list, who
+  is online, and Message on a friend's row and card (§4.2, §4.3). It ships
+  after the relay and api-time halves (2a, 2b), as #7270 does.

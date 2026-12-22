@@ -10923,6 +10923,34 @@
                 "title": "Amigos",
                 "signed-out": "Los amigos requieren una cuenta. Inicia sesión para ver a tus amigos y responder solicitudes de amistad.",
                 "sign-in": "Iniciar sesión"
+            },
+            "online": "En línea",
+            "message": {
+                "label": "Escribir",
+                "name": "Escribir a {{team}}"
+            },
+            "block": {
+                "label": "Bloquear",
+                "name": "Bloquear a {{team}}",
+                "title": "¿Bloquear a {{team}}?",
+                "body": "Si bloqueas a {{team}}, dejaréis de ser amigos y no te llegarán sus mensajes, solicitudes de amistad ni invitaciones de equipo. También quedará en silencio y oculto en Zosma. No se le avisa.",
+                "body-stranger": "Si bloqueas a {{team}}, no te llegarán sus mensajes, solicitudes de amistad ni invitaciones de equipo. También quedará en silencio y oculto en Zosma. No se le avisa.",
+                "confirm": "Bloquear",
+                "cancel": "Cancelar",
+                "done": "Has bloqueado a {{team}}. Puedes desbloquearlo en Jugadores bloqueados, en tu lista de amigos.",
+                "unblock": "Desbloquear",
+                "unblock-name": "Desbloquear a {{team}}",
+                "undone": "Has desbloqueado a {{team}}. Para volver a ser amigos, uno de los dos debe enviar una nueva solicitud.",
+                "undone-muted": "Has desbloqueado a {{team}}. Sigue en silencio en Zosma: quítale el silencio en Quién está aquí."
+            },
+            "blocked": {
+                "title": "Jugadores bloqueados",
+                "row": "Bloqueado",
+                "none": "No has bloqueado a nadie.",
+                "loading": "Consultando a quién bloqueaste…",
+                "unknown": "Tus jugadores bloqueados aún no se han cargado.",
+                "stale": "No se pudo actualizar tu lista de bloqueados. Se muestra la última que teníamos.",
+                "loaded": "Tu lista de bloqueados está al día."
             }
         },
         "journal": {
