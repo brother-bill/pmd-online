@@ -507,8 +507,15 @@ A node is two sprites, drawn centered on the node's source coordinate:
   — one sprite, one filter, no second art file.
 
 - **`feature/world-map/marker-party.png`** — a 48×32 sheet: two 24×32 frames
-  side by side (a small standing flag with the team's colors, gently waving).
-  Optional, phase W3.
+  side by side. Optional, phase W3. It was designed as a small standing flag
+  with the team's colors, gently waving.
+
+  **The owner's picture, 2026-12-22 (#7476): no flag.** The marker is a curved
+  arrow with the word YOU in bold red. The arrow is the picture. The word is
+  **translated text the game draws**, never part of the PNG (§4.2's "Text:
+  none" rule), and that text is not built yet. The arrow is being redrawn, so
+  the sheet's size and frames below are what is wired today, and the row
+  follows the new picture if they change.
 
   **Wired 2026-12-22, the picture still to come.** Its row is
   `WORLD_MAP_MARKER` in `world-map.config.ts` (file, frame size, 2 frames at
@@ -531,6 +538,12 @@ of them, both opt-in:
 |---|---|---|---|---|
 | `feature/world-map/sea.png` | `{x:156, y:300, w:276, h:60}` | 276×480 | 8 | 8 fps |
 | `feature/world-map/sky.png` | `{x:0, y:0, w:640, h:84}` | 640×336 | 4 | 3 fps |
+
+**The owner's answers, 2026-12-22.** The sea's drawing is approved (#7474).
+The sky is being redrawn (#7475): each cloud keeps its shape and drifts
+sideways in a loop, and none of them puffs up or shrinks. The sky's row above
+is what is wired today; its frames and rate follow the new drawing if they
+change.
 
 Rendered as a `<div>` at the region rect with `background-image` and
 `background-position-y` stepped by `animation: … steps(frames) infinite` —
@@ -648,7 +661,8 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
     (`worldMapCurrentRegion`). The next road still leaves the furthest
     region, wherever the player stands.
   - *How it is drawn.* The marker of §4.3: the CSS flag until
-    `marker-party.png` ships.
+    `marker-party.png` ships, then the curved arrow and the word YOU. The
+    flag in the sketch above is the first design.
 
 ---
 
@@ -1029,14 +1043,18 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the code is all in, and three pictures are what is left.
+State on 2026-12-22: the motion's code is in. Left are three pictures and the
+marker's word.
 
 - `sea.png` and `sky.png` strips (§4.4). **Waits on art**: wired in
-  `WORLD_MAP_STRIPS`, `shipped: false`.
+  `WORLD_MAP_STRIPS`, `shipped: false`. The sea's drawing is approved and
+  waits for its upload (#7474); the sky is being redrawn (#7475).
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
 - `marker-party.png` on the current node. **Waits on art**: wired in
   `WORLD_MAP_MARKER`, `shipped: false`, with the CSS flag in its place (§4.3).
+  It is being redrawn as a curved arrow (#7476), and the word YOU beside it is
+  text the game has yet to draw.
 - The panel's dock-side slide (§7.2). **Built** 2026-12-22 (#7472) as the
   slide of the gate's list, since the panel itself is gone.
 - Reduced motion from the in-game setting, for all of it. **Built** 2026-12-22
@@ -1052,8 +1070,8 @@ Only "you are here" is built. The other three are ideas, not approved work.
   beat the player's story record has not seen.
 - A real "you are here" (§5). **Built**: on 2026-11-18 for the session, from
   the gate's answer; on 2026-12-22 (#7156) kept across a reload, and stamped
-  by every run launched from the square, a followed one included. Only the
-  marker's picture is left, and that is W3's.
+  by every run launched from the square, a followed one included. Only how
+  the marker looks is left, and that is W3's.
 - Per-region music sting on focus, from `music-registry.ts`.
 
 ### The art list the owner generates
@@ -1069,7 +1087,7 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 | 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
 | 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
 | 16 | `sky.png` | 640×336 | 4-frame vertical stack, W3 |
-| 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional |
+| 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional; a curved arrow, no word in it (§4.3) |
 
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
 puts them in the running game at ×3, which is the only size the judgment
@@ -1240,9 +1258,9 @@ the one picture to make first.
 W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 69's Set Out dialog first, with this map one press inside it (doc 69 G1).
 
-- #7156 W3's `sea.png` strip (§4.4), ordered by the owner on 2026-12-21 (#7156). It is wired in `WORLD_MAP_STRIPS.sea` with `shipped: false`. Left: the owner's approval of the picture, the upload, and flipping the row.
-- #7156 W3's `sky.png` strip (§4.4), ordered with it (#7156). It is wired in `WORLD_MAP_STRIPS.sky` with `shipped: false`. Left: the same three steps.
-- #7156 W3's `marker-party.png`, the "you are here" flag (§4.3). This bullet used to call it dropped, because the marker is drawn in CSS; the owner's decision of 2026-12-21 (#7156) supersedes that, and the picture is wanted. It is wired in `WORLD_MAP_MARKER` with `shipped: false`, and the CSS flag stands in until it ships. Left: the same three steps.
+- #7474 W3's `sea.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sea` with `shipped: false`. The owner approved the drawing on 2026-12-22. Left: the upload, and flipping the row.
+- #7475 W3's `sky.png` strip (§4.4), wired in `WORLD_MAP_STRIPS.sky` with `shipped: false`. Being redrawn: still clouds that drift sideways and loop, no puffing. Left: the new drawing, the owner's approval, the upload, and flipping the row.
+- #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`; the CSS flag stands in until it ships. This bullet used to call the file dropped, because the marker is drawn in CSS; the owner's decision of 2026-12-21 (#7156) supersedes that. Being redrawn: a curved arrow, no flag, with YOU in bold red as translated text the game draws, never baked into the picture. Left: the new drawing, the owner's approval, the upload, the text, and flipping the row.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
 - none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.
 - none (no art commissioned; the owner's art call) §12's regional maps for the Lantern Marches, the Riftfall Isles, the Sunless Span and the Hometown Wilds, and a drawn Alakazam's map.
