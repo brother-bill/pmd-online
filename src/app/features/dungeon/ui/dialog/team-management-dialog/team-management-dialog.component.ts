@@ -58,6 +58,9 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
@@ -146,7 +149,7 @@ interface MemberDetails {
     xp: string;
     weak: MemberTypeWords[];
     resist: MemberTypeWords[];
-    held: string;
+    held: { itemId: string; name: string; effect: string } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -353,6 +356,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MovePreviewDirective,
         MovePreviewComponent,
         TypeIconComponent,
+        ItemIconComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -505,7 +509,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
+                <!-- The effect text is English in every language, so only it says so. -->
+                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -602,6 +607,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
+                        @if (showsIcon(entry.itemId)) {
+                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
+                        }
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -819,6 +827,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
+                                        [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
@@ -910,10 +919,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.ability') }}</span>{{ abilityOf(m) }}
                     </p>
-                    <p class="detail-row" appAutoScrollLine>
+                    <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        {{ itemName(held) }}@if (isHeldStuck(m)) {
+                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -1581,6 +1590,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             .matchup-badge {
                 --type-icon-size: 1.1em;
+            }
+
+            /* A held item's picture beside its name (the pane, Info, the give
+               picker). The negative margins leave the line box to the text,
+               so a row is as tall with a picture as without one. */
+            .held-art {
+                display: inline-flex;
+                flex: none;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            /* Info's lines are set tighter than the pane's (no line-height of
+               their own) and the effect wraps under the name, so the picture
+               is no taller than the line and centered on it. */
+            .detail-line .held-art {
+                position: relative;
+                top: -0.08em;
+                width: 0.95em;
+                height: 0.95em;
+            }
+
+            /* The pane's rows give way when it is full (they clip, so a flex
+               column may shrink them), which would cut the picture's foot
+               off. This one keeps its line, holding something or not, so the
+               pane reads the same for every Pokémon. */
+            .held-row {
+                flex-shrink: 0;
             }
 
             .detail-footer {
@@ -2667,6 +2707,7 @@ export class TeamManagementDialogComponent {
                 // The words name it: its nickname, else the species.
                 species: this.nameOf(member),
                 level: member.level,
+                heldItemId: member.heldItem ?? null,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
             })),
@@ -3000,8 +3041,12 @@ export class TeamManagementDialogComponent {
         });
 
         const held = member.heldItem
-            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
-            : '';
+            ? {
+                  itemId: member.heldItem,
+                  name: this.itemName(member.heldItem),
+                  effect: describeItem(member.heldItem),
+              }
+            : null;
 
         const footer = [
             this.t('story.register.detail.footer-dex', { number: member.dexNo }),
@@ -3419,7 +3464,18 @@ export class TeamManagementDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**

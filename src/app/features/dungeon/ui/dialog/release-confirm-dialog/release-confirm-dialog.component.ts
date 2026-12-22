@@ -1,17 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 
 /** One Pokémon the player is about to set free, as the confirm names it. */
 export interface ReleaseConfirmMember {
     /** What the team calls it: its nickname, else the species (words only). */
     species: string;
     level: number;
-    /** The held item's display name, or null when it holds nothing. */
+    /** The held item, for its picture; null when it holds nothing. */
+    heldItemId: string | null;
+    /** The held item's name in the player's language, or null when it holds nothing. */
     heldItemName: string | null;
     /** Carries the guild seal, which a release loses for good (doc 28 §4). */
     registered: boolean;
@@ -43,7 +47,7 @@ export interface ReleaseConfirmData {
     selector: 'app-release-confirm-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
@@ -54,7 +58,7 @@ export interface ReleaseConfirmData {
                     <span class="name">{{
                         t('story.register.release.row', { species: member.species, level: member.level })
                     }}</span>
-                    <span class="held" [class.nothing]="!member.heldItemName">{{ holds(member) }}</span>
+                    <span class="held" [class.nothing]="!member.heldItemName">@if (iconOf(member); as id) {<app-item-icon class="held-art" [itemId]="id" (failed)="iconFailed(id)" />}{{ holds(member) }}</span>
                     @if (member.registered) {
                     <span class="sealed">{{ t('story.register.release.sealed') }}</span>
                     }
@@ -129,6 +133,17 @@ export interface ReleaseConfirmData {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
 
+            /* Decoration beside the words. The negative margins leave the
+               line box to the text, so a row is as tall with it as without. */
+            .held-art {
+                display: inline-flex;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
             .held.nothing {
                 opacity: 0.75;
             }
@@ -162,6 +177,18 @@ export class ReleaseConfirmDialogComponent {
     );
 
     protected readonly anySealed = this.data.members.some(member => member.registered);
+
+    /** Items whose every icon link failed: the words stand alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected iconOf(member: ReleaseConfirmMember): string | null {
+        const id = member.heldItemId;
+        return id && hasItemIcon(id) && !this.brokenIcons().has(id) ? id : null;
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
+    }
 
     protected holds(member: ReleaseConfirmMember): string {
         return member.heldItemName

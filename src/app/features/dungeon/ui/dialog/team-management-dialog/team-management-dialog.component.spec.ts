@@ -21,6 +21,7 @@ import type { RosterQueryStore } from '../../../../../shared/lib/roster/roster-q
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../../../../shared/lib/roster/roster-query';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { describeItem } from '../../../../../shared/config/item-registry';
 import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
@@ -31,6 +32,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -648,7 +650,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // Pikachu: shiny, holding, sealed — three markers, none of them a tint.
         const pikachu = cell('mon-0003');
         expect(pikachu.querySelector('.shiny')).not.toBeNull();
-        expect(pikachu.querySelector('.held svg')).not.toBeNull();
+        expect(pikachu.querySelector('.held app-item-icon')).not.toBeNull();
         expect(pikachu.querySelector('app-registered-seal')).not.toBeNull();
     });
 
@@ -993,6 +995,99 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(text).toContain('+2 from vitamins');
         // Under the panel's own h3, so its sections are level 4.
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
+    });
+
+    // ─── A held item's name in the player's language, and its picture (#7288) ───
+
+    /** Everything from here on in Spanish, as the pack ships it. */
+    function inSpanish(): void {
+        const spy = vi.spyOn(transStub, 'instant').mockImplementation(esInstant);
+        onTestFinished(() => spy.mockRestore());
+    }
+
+    /** One held item in the bag, for the give picker. */
+    async function bagHolds(itemId: string, qty: number): Promise<void> {
+        save['getBag'] = () => Promise.resolve([{ itemId, qty }]);
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+    }
+
+    it('names a held item in Spanish in the pane, the cell, Take, Info and the release', async () => {
+        inSpanish();
+        const pikachu = cell('mon-0003');
+        await pressCell(pikachu);
+        expect(menuLabels()).toContain('Quitar el Baya Aranja');
+        expect(detailText()).toContain('Baya Aranja');
+        expect(pikachu.getAttribute('aria-label')).toContain('Baya Aranja');
+        menuItems()[menuLabels().indexOf('Información')].click();
+        await settle();
+
+        const line = pane().querySelector<HTMLElement>('[data-testid="panel-held"]')!;
+        // Only the effect is English: the name is the page's own language.
+        const english = [...line.querySelectorAll<HTMLElement>('[lang]')];
+        expect(english.map(el => el.lang)).toEqual(['en']);
+        expect(english[0].textContent).toBe(describeItem('oran_berry'));
+        expect(line.textContent).toContain(`Baya Aranja — ${describeItem('oran_berry')}`);
+        expect(line.querySelectorAll('app-item-icon')).toHaveLength(1);
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
+
+        const asked = answerRelease(true);
+        await chooseFromMenu(cell('mon-0003'), 'Liberar');
+        expect(asked[0].members[0]).toMatchObject({ heldItemId: 'oran_berry', heldItemName: 'Baya Aranja' });
+        expect(pane().querySelector('.notice')!.textContent).toContain('Baya Aranja');
+    });
+
+    it('lists the give picker in Spanish, each row with one picture', async () => {
+        inSpanish();
+        await bagHolds('power_band', 2);
+        await chooseFromMenu(cell('mon-0012'), 'Dar un objeto');
+        const name = esInstant('item_names.id.power_band');
+        expect(name).not.toBe('Power Band');
+        const rows = [...pane().querySelectorAll<HTMLElement>('.give-picker button')];
+        expect(rows.map(row => row.textContent!.trim())).toEqual([`${name} ×2`]);
+        expect(rows[0].querySelectorAll('app-item-icon')).toHaveLength(1);
+        // The visible name is in the spoken one (2.5.3).
+        expect(rows[0].getAttribute('aria-label')).toContain(name);
+    });
+
+    it('draws one picture per held item: on the cell and in the pane, and none for empty hands', async () => {
+        expect(box().querySelectorAll('app-item-icon')).toHaveLength(1);
+        expect(cell('mon-0003').querySelectorAll('app-item-icon')).toHaveLength(1);
+        cell('mon-0003').focus();
+        tick();
+        const pictures = pane().querySelectorAll<HTMLElement>('.detail app-item-icon');
+        expect(pictures).toHaveLength(1);
+        expect(pictures[0].querySelector('img')!.getAttribute('alt')).toBe('');
+
+        // A picture that will not load leaves the name alone.
+        pictures[0].querySelector('img')!.dispatchEvent(new Event('error'));
+        await settle();
+        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+        expect(detailText()).toContain('Oran Berry');
+
+        cell('mon-0004').focus();
+        tick();
+        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+    });
+
+    it('takes no height for the picture: out of flow on the cell, inside the line beside a name', () => {
+        // jsdom has no layout, so this is the arithmetic: the cell's marker
+        // is absolute, and a line's picture is 1.2em tall less 1em of
+        // margin, under any line height the pane sets.
+        const marker = cell('mon-0003').querySelector('.held')!;
+        expect(getComputedStyle(marker).position).toBe('absolute');
+        cell('mon-0003').focus();
+        tick();
+        const art = getComputedStyle(pane().querySelector('.detail .held-art')!);
+        expect(art.height).toBe('1.2em');
+        expect(art.marginBlock).toBe('-0.5em');
+        // The same row for empty hands, so the pane never moves under the cursor.
+        const heldRow = () => pane().querySelector<HTMLElement>('.detail .held-row')!;
+        expect(getComputedStyle(heldRow()).flexShrink).toBe('0');
+        cell('mon-0004').focus();
+        tick();
+        expect(getComputedStyle(heldRow()).flexShrink).toBe('0');
     });
 
     // ─── The Info panel's moves as rows, and its matchups as badges (doc 85 §3, BM-5) ───
@@ -1969,7 +2064,7 @@ describe('team & guild register — the party as the first cells of one box of i
         await chooseFromMenu(cell('mon-0003'), 'Set free');
 
         expect(asked).toEqual([
-            { members: [{ species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true }] },
+            { members: [{ species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true }] },
         ]);
         expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003']);
         expect(release).toHaveBeenCalledWith(['mon-0003']);
@@ -2066,7 +2161,7 @@ describe('team & guild register — the party as the first cells of one box of i
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
         expect(asked[0].members).toEqual([
-            { species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true },
+            { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true },
         ]);
         expect(save.releaseFromRoster).not.toHaveBeenCalled();
         // Kept: the mark and the mode stay, to adjust and ask again.

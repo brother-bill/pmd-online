@@ -1,6 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../../testing/es-pack';
 import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import {
     hasNotices,
@@ -52,6 +53,16 @@ describe('place requests (G4)', () => {
         expect(rows[2].aria).toBe(
             t('set_out.requests.row_aria', { title: rows[2].title, detail: rows[2].detail, state: rows[2].stateText }),
         );
+    });
+
+    it('names the item of a find and a deliver request in the player\'s language', () => {
+        const find = { ...mission('f', TINY, 'find-item'), target: 'oran_berry' } as Mission;
+        const deliver = { ...mission('d', TINY, 'deliver-item'), target: 'oran_berry' } as Mission;
+        expect(requestTitle(esInstant, find)).toBe('Encontrar Baya Aranja para Pidgey');
+        expect(requestTitle(esInstant, deliver)).toBe('Entregar Baya Aranja a Pidgey');
+        expect(requestTitle(t, find)).toContain('Oran Berry');
+        // The row's spoken name carries the same title.
+        expect(placeRequests(esInstant, TINY, [find], [])[0].aria).toContain('Encontrar Baya Aranja para Pidgey');
     });
 
     it('counts per place; a claimed doc is neither taken nor on the board', () => {

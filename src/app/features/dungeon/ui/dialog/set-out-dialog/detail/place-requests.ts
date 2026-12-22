@@ -1,7 +1,6 @@
 import { localizeMissionClient } from '../../../../lib/rescue-code/rescue-code-client';
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getDungeonById, missionFloorFor } from '../../../../../../shared/config/dungeon-registry';
-import { getItemDef } from '../../../../../../shared/config/item-registry';
 import { itemNameText } from '../../../../../../shared/lib/items/item-name';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 
@@ -58,8 +57,8 @@ export interface PlaceStoryQuest {
     readonly mission: { readonly dungeonId: string };
 }
 
-function itemName(id: string | undefined): string {
-    return (id && getItemDef(id)?.name) || id || '';
+function itemName(t: GateTranslate, id: string | undefined): string {
+    return id ? itemNameText(id, t) : '';
 }
 
 /** Each special job's row title (#7152), in place of its base type's. */
@@ -88,9 +87,9 @@ export function requestTitle(t: GateTranslate, mission: Mission): string {
         case 'defeat-outlaw':
             return t('set_out.requests.type.outlaw', { target: mission.target ?? '' });
         case 'find-item':
-            return t('set_out.requests.type.find', { client: localizeMissionClient(mission.client, t), item: itemName(mission.target) });
+            return t('set_out.requests.type.find', { client: localizeMissionClient(mission.client, t), item: itemName(t, mission.target) });
         case 'deliver-item':
-            return t('set_out.requests.type.deliver', { client: localizeMissionClient(mission.client, t), item: itemName(mission.target) });
+            return t('set_out.requests.type.deliver', { client: localizeMissionClient(mission.client, t), item: itemName(t, mission.target) });
         case 'escort':
             return t('set_out.requests.type.escort', { client: localizeMissionClient(mission.client, t) });
         default:
