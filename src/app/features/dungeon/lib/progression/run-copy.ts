@@ -37,7 +37,7 @@ import { readPitMovePick } from './pit-move-picks';
  */
 
 /** @pkmn's `toID`: the identity a move name is compared by. */
-function moveId(name: string): string {
+export function moveId(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 

@@ -358,6 +358,7 @@
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
                 "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
+                "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run."
             },
@@ -710,6 +711,35 @@
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
+        },
+        "pit_moves": {
+            "open": "Choose Pit moves",
+            "title": "Pit moves",
+            "lede": "Choose up to {{max}} moves for each Lv {{level}} copy, from what its species can know by then.",
+            "note_device": "Your pick is remembered on this device.",
+            "note_party": "In a party, each player's pick is their own, and yours also applies when you follow a teammate in.",
+            "note_parked": "A Pit run already under way keeps the moves it has.",
+            "members": "Team members",
+            "none": "There is nobody on your team to choose moves for.",
+            "enters_picked": "{{name}} goes in with your pick: {{moves}}.",
+            "enters_usual": "{{name}} goes in with its usual moves: {{moves}}.",
+            "list": "Moves {{name}} can know by Lv {{level}}",
+            "details": "Move details",
+            "chosen": "Chosen",
+            "join": "{{a}}, {{b}}",
+            "count": "{{count}} of {{max}} chosen: {{moves}}.",
+            "count_none": "No moves chosen.",
+            "unsaved": "Not saved yet.",
+            "fixed": "{{name}} can know no more than {{max}} moves by Lv {{level}}, so there is nothing to choose.",
+            "refuse_full": "A copy can take {{max}} moves at most. Take one off first to choose {{move}}.",
+            "refuse_none": "Choose at least one move to save, or use the usual moves.",
+            "save": "Save",
+            "usual": "Use the usual moves",
+            "saved": "Saved. {{name}} will enter the Pit with {{moves}}.",
+            "cleared": "Pick cleared. {{name}} will enter the Pit with its usual moves: {{moves}}.",
+            "not_kept": "This device would not store the pick, so nothing was saved.",
+            "is_pick": "This is your saved pick.",
+            "is_usual": "These are its usual moves."
         }
     },
     "world_map": {

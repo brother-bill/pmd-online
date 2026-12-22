@@ -301,6 +301,7 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
         rules: [
             t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
+            t('dungeon_select.info.pit_rule.picked'),
             t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
             t('dungeon_select.info.pit_rule.items'),
         ],

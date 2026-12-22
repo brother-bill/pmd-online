@@ -711,6 +711,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                             (takeStoryQuests)="acceptStoryQuests()"
                             (openWiki)="openWiki($event)"
                             (openSeededBoard)="openSeededBoard($event)"
+                            (openPitMoves)="openPitMoves()"
                             (openRequest)="openRequest($event)" />
                     </div>
                     <!-- "There is more below": the owner could not tell the
@@ -2711,6 +2712,17 @@ export class SetOutDialogComponent {
                 this.dialogs.open<unknown, SeededBoardData>(SeededBoardDialogComponent, { data });
             })
             .catch(this.crashReports.reportRejection('SetOutDialog.openSeededBoard'));
+    }
+
+    /**
+     * The Pit's "Choose Pit moves" (doc 97 §4), over the gate, its own chunk
+     * like the seeded board. Nothing comes back: a pick is on the device, and
+     * the run reads it there when it starts.
+     */
+    protected openPitMoves(): void {
+        import('../pit-moves-dialog/pit-moves-dialog.component')
+            .then(({ PitMovesDialogComponent }) => this.dialogs.open(PitMovesDialogComponent))
+            .catch(this.crashReports.reportRejection('SetOutDialog.openPitMoves'));
     }
 
     /** The event panel's "Read more": the handbook, over the gate, at that section. */

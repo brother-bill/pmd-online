@@ -27,6 +27,7 @@ import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, type SetOutDialogData, type SetOutResult } from './set-out-dialog.component';
+import { PitMovesDialogComponent } from '../pit-moves-dialog/pit-moves-dialog.component';
 import { setOutLayoutFor } from './set-out-layout';
 import { WORLD_MAP, WORLD_MAP_NODES } from '../../../../../shared/config/town/world-map.config';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
@@ -572,6 +573,29 @@ describe('SetOutDialogComponent', () => {
             expect(row(/daily descent/i).getAttribute('tabindex')).toBe('0');
             expect(pane().querySelector('[data-set-out-event="seeded-daily"]')).not.toBeNull();
             ref.close();
+        });
+
+        it('Choose Pit moves is on the Pit alone, and opens the picker over the gate (doc 97 §4)', async () => {
+            const pitMoves = () => pane().querySelector<HTMLButtonElement>('[data-set-out-pit-moves]');
+            const { closed } = await openFree();
+            expect(pitMoves()).toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            for (const kind of ['raid', 'daily', 'weekly']) {
+                pane().querySelector<HTMLButtonElement>(`.place-list button[data-kind="${kind}"]`)!.click();
+                await settle();
+                expect(pitMoves(), kind).toBeNull();
+            }
+            pane().querySelector<HTMLButtonElement>('.place-list button[data-kind="pit"]')!.click();
+            await settle();
+            expect(pitMoves()!.textContent!.trim()).toBe(enText('set_out.pit_moves.open'));
+
+            // The picker itself is its own spec's; here, that it is what opens.
+            const opens = vi.spyOn(service, 'open').mockReturnValue({} as never);
+            pitMoves()!.click();
+            await vi.waitFor(() => expect(opens).toHaveBeenCalledWith(PitMovesDialogComponent), 10_000);
+            expect(closed).not.toHaveBeenCalled();
+            expect(reported).not.toHaveBeenCalled();
         });
 
         it('the Pit and an ordinary place carry no event panel', async () => {

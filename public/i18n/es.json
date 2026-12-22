@@ -356,6 +356,7 @@
             "pit_rule": {
                 "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
                 "moves": "Una copia conserva tus movimientos si podría conocerlos todos a Nv {{level}}; si no, lucha con los movimientos propios de ese nivel.",
+                "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
             },
@@ -21855,6 +21856,35 @@
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
                 "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
             }
+        },
+        "pit_moves": {
+            "open": "Elegir movimientos del Pozo",
+            "title": "Movimientos del Pozo",
+            "lede": "Elige hasta {{max}} movimientos para cada copia de Nv {{level}}, entre los que su especie puede conocer a ese nivel.",
+            "note_device": "Tu elección se recuerda en este dispositivo.",
+            "note_party": "En grupo, la elección de cada jugador es solo suya, y la tuya también vale cuando sigues a alguien de tu grupo.",
+            "note_parked": "Una expedición al Pozo ya empezada conserva sus movimientos.",
+            "members": "Miembros del equipo",
+            "none": "No hay nadie en tu equipo para quien elegir movimientos.",
+            "enters_picked": "{{name}} entra con tu elección: {{moves}}.",
+            "enters_usual": "{{name}} entra con sus movimientos habituales: {{moves}}.",
+            "list": "Movimientos que {{name}} puede conocer a Nv {{level}}",
+            "details": "Detalles del movimiento",
+            "chosen": "Elegido",
+            "join": "{{a}}, {{b}}",
+            "count": "{{count}} de {{max}} elegidos: {{moves}}.",
+            "count_none": "Ningún movimiento elegido.",
+            "unsaved": "Sin guardar.",
+            "fixed": "{{name}} no puede conocer más de {{max}} movimientos a Nv {{level}}, así que no hay nada que elegir.",
+            "refuse_full": "Una copia lleva {{max}} movimientos como máximo. Quita uno antes de elegir {{move}}.",
+            "refuse_none": "Elige al menos un movimiento para guardar, o usa los movimientos habituales.",
+            "save": "Guardar",
+            "usual": "Usar los movimientos habituales",
+            "saved": "Guardado. {{name}} entrará al Pozo con {{moves}}.",
+            "cleared": "Elección borrada. {{name}} entrará al Pozo con sus movimientos habituales: {{moves}}.",
+            "not_kept": "Este dispositivo no permitió guardar la elección, así que no se guardó nada.",
+            "is_pick": "Es tu elección guardada.",
+            "is_usual": "Son sus movimientos habituales."
         }
     },
     "devTools": {

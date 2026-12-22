@@ -336,5 +336,5 @@ disagree, this doc wins: a brief written before 2026-12-22 still says every
   dialog, the quicksave after a purchase, and the party's wait (§5.1 to §5.3).
 - #7238: PM-3, the move picker at the gate (§8). Built: the rule and the
   storage (`pit-move-picks.ts`, `pitCopyOf` in `run-copy.ts`), which cover a
-  follower too. Left: the picker on the Pit's panel and the wait at the gate
-  (§5.4).
+  follower too, and the picker the Pit's panel opens
+  (`ui/dialog/pit-moves-dialog/`). Left: the wait at the gate (§5.4).
