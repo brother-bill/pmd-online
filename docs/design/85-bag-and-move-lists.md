@@ -171,6 +171,17 @@ slot through the same component). The choices made while building it:
 **The hub's Moves page** draws the same rows. It gains the PP column and the
 link brackets it never had, and stays read-only in town.
 
+**Built (BM-3, fleet job 11051):** `entries()` in `hub-menu.component.ts`
+hands each move to `app-move-row`, with the bracket (`chainGlyph`) outside
+the row and the rank meter in its marks.
+
+- **Behavior (decided):** PP is the leader's saved PP over the move's own
+  max, full where the save has none. A save can hold more than that max (a
+  rank or an IQ skill raises it in a dungeon), and the row stops at the max.
+- **Behavior (decided):** a move at 0 says "No PP" in the row and in its
+  name, as the dungeon's and the Team box's rows do. Choosing it still plays
+  its flourish: town spends no PP.
+
 ![The hub Tab menu, proposed](85-bag-and-move-lists/03-hub-menu.svg)
 
 **The Team box's Info panel** turns its prose move list into four move rows.
@@ -566,8 +577,8 @@ wiki's pictures in `public/wiki-media/` do:
 - none (built by fleet job 10989, see §3 "Built") BM-2, the move box in
   place of `menu-info` on every move page, with `story.moveDetails.*`
   words (§3, §10).
-- none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
-  on `app-move-row`, with PP and brackets (§10).
+- none (built by fleet job 11051, see §3) BM-3, the hub Moves
+  page on `app-move-row`, with PP and brackets (§10).
 - none (built by fleet job 10823, see §4 "Built") BM-4, `app-bag-row` and
   the item box with category word keys, on the dungeon Items and Throw
   pages, the hub Bag and the TM facts and learners (§4, §5, §10).

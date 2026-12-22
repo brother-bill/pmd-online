@@ -121,6 +121,8 @@ function harness(options: {
     travelRows?: (sceneKey: string | undefined) => Promise<readonly TownTravelRow[]>;
     /** The save's egg item bindings (doc 91 §6); the token's default (none) when absent. */
     itemBindings?: EggItemBinding[];
+    /** What the leader's roster row holds beside `PARTY`'s (its moves, links, PP). */
+    leader?: { moves?: string[]; moveLinks?: boolean[]; pp?: number[] };
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -132,7 +134,7 @@ function harness(options: {
                 moveRanks: options.moveRanks,
             }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
-            getParty: async () => PARTY,
+            getParty: async () => [{ ...PARTY[0], ...options.leader }, PARTY[1]],
         } },
         { provide: TutorialSkipState, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
@@ -234,7 +236,7 @@ describe('hub move menu', () => {
             const list = fixture.debugElement.query(By.directive(PmdCursorListDirective)).injector.get(PmdCursorListDirective);
             expect(list.windowSize()).toBe(4);
             expect(list.pageCount()).toBe(1);
-            expect([...root.querySelectorAll('.item-name')].map(el => el.textContent?.trim())).toEqual(MOVES);
+            expect([...root.querySelectorAll('app-move-row .name')].map(el => el.textContent?.trim())).toEqual(MOVES);
             expect(root.querySelectorAll('.item-entry[tabindex="0"]')).toHaveLength(1);
             key('ArrowDown');
             pad.next({ type: 'down', action: 'hubMenuDown' });
@@ -2285,12 +2287,14 @@ describe('hub menu — Friends', () => {
 });
 
 describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87 §7)', () => {
-    async function openMoves() {
+    async function openMoves(leader?: { moves?: string[]; moveLinks?: boolean[]; pp?: number[] }) {
         const pad = new Subject<{ type: string; action: string }>();
+        const useMove = vi.fn();
         const fixture = harness({
             pad,
+            leader,
             scene: sceneStream(Scenes.HubWorld),
-            hubMenu: { onUseMove: vi.fn() },
+            hubMenu: { onUseMove: useMove },
             instant: enInstant,
             moveRanks: { tackle: 32, ember: 250, growl: 99 },
         });
@@ -2309,7 +2313,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         fixture.detectChanges();
         const row = (name: string) =>
             [...root.querySelectorAll<HTMLButtonElement>('.item-entry')].find(
-                b => b.querySelector('.item-name')?.textContent?.trim() === name,
+                b => b.querySelector('app-move-row .name')?.textContent?.trim() === name,
             )!;
         /** The move box's rank line (doc 85 §3), which took the info line's place. */
         const rankLine = () => root.querySelector('app-move-box.menu-info.move-box .rank')?.textContent?.trim() ?? '';
@@ -2317,7 +2321,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
             fixture.detectChanges();
         };
-        return { fixture, root, row, rankLine, key, pad };
+        return { fixture, root, row, rankLine, key, pad, useMove };
     }
 
     it('draws the chip and bar from the profile\'s points, and puts the words in the button\'s name', async () => {
@@ -2325,9 +2329,8 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         const tackle = row('Tackle').querySelector('app-move-rank-meter')!;
         expect(tackle.querySelector('.chip')!.textContent!.trim()).toBe('R2');
         expect((tackle.querySelector('.fill') as HTMLElement).style.width).toBe('48.6%');
-        // The button is named by its content: the move, then the rank in words.
-        expect(row('Tackle').textContent!.replace(/\s+/g, ' ')).toContain('Tackle');
-        expect(tackle.querySelector('.sr-only')!.textContent!.trim()).toBe(', Rank 2 of 5, 32 of 50 points');
+        // The button's own name ends in the rank in words.
+        expect(row('Tackle').getAttribute('aria-label')).toMatch(/^Tackle, .*, Rank 2 of 5, 32 of 50 points$/);
         expect(tackle.querySelector('[role="meter"]')).toBeNull();
         const ember = row('Ember').querySelector('app-move-rank-meter')!;
         expect(ember.querySelector('.max-word')!.textContent!.trim()).toBe('Max');
@@ -2365,9 +2368,9 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
             expect(box().querySelector('[data-stat="pp"] .value')!.textContent!.trim()).toBe(String(moveDetails('Tackle').maxPp));
             expect(described()).toEqual([active()]);
             expect(active().getAttribute('aria-describedby')).toBe(box().id);
-            const first = active().querySelector('.item-name')!.textContent!.trim();
+            const first = active().querySelector('app-move-row .name')!.textContent!.trim();
             key('ArrowDown');
-            const second = active().querySelector('.item-name')!.textContent!.trim();
+            const second = active().querySelector('app-move-row .name')!.textContent!.trim();
             expect(second).not.toBe(first);
             expect(box().getAttribute('data-move')).toBe(second);
             expect(described()).toEqual([active()]);
@@ -2379,6 +2382,118 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
             fixture.destroy();
             TestBed.resetTestingModule();
         }
+    });
+
+    describe('each move as app-move-row (doc 85 §3)', () => {
+        const text = (row: Element, selector: string) => row.querySelector(selector)?.textContent?.trim() ?? '';
+        const names = (root: HTMLElement) =>
+            [...root.querySelectorAll('.item-entry')].map(b => b.getAttribute('aria-label'));
+        const brackets = (root: HTMLElement) =>
+            [...root.querySelectorAll('.item-entry')].map(b => text(b, '.link-mark'));
+
+        it('draws the type badge, category, power and full PP of every move, and says them', async () => {
+            const { root, row } = await openMoves();
+            expect(root.querySelectorAll('.item-entry app-move-row')).toHaveLength(MOVES.length);
+            for (const move of MOVES) {
+                const facts = moveDetails(move);
+                const drawn = row(move).querySelector('app-move-row')!;
+                expect(drawn.getAttribute('data-type')).toBe(facts.type);
+                expect(drawn.querySelector('app-type-icon')).not.toBeNull();
+                expect(drawn.querySelector('app-move-category-icon')!.getAttribute('data-category')).toBe(facts.category);
+                expect(text(drawn, '.power')).toBe(facts.category === 'Status' ? '—' : String(facts.basePower));
+                expect(text(drawn, '.pp')).toBe(`${facts.maxPp}/${facts.maxPp}`);
+                expect(text(drawn, '.state')).toBe('');
+            }
+            const ember = moveDetails('Ember');
+            expect(row('Ember').getAttribute('aria-label')).toBe(
+                `Ember, Fire, Special, power ${ember.basePower}, ${ember.maxPp} of ${ember.maxPp} PP, Rank 5 of 5, Max`,
+            );
+            // Growl is a Status move that does not rank: no power, no rank.
+            const growl = moveDetails('Growl').maxPp;
+            expect(row('Growl').getAttribute('aria-label')).toBe(`Growl, Normal, Status, ${growl} of ${growl} PP`);
+        });
+
+        it("reads the leader's saved PP, says No PP at zero, and stops at the move's own max", async () => {
+            const max = (move: string) => moveDetails(move).maxPp;
+            // Ember's is over its own max, as a rank's bonus leaves it; the
+            // last slot has none saved, which is full.
+            const { row } = await openMoves({ pp: [3, 0, max('Ember') + 2] });
+            expect(text(row('Tackle'), '.pp')).toBe(`3/${max('Tackle')}`);
+            expect(text(row('Growl'), '.pp')).toBe(`0/${max('Growl')}`);
+            expect(text(row('Growl'), '.state')).toBe('No PP');
+            expect(row('Growl').getAttribute('aria-label')).toContain(`0 of ${max('Growl')} PP, No PP`);
+            expect(text(row('Ember'), '.pp')).toBe(`${max('Ember')}/${max('Ember')}`);
+            expect(text(row('Quick Attack'), '.pp')).toBe(`${max('Quick Attack')}/${max('Quick Attack')}`);
+        });
+
+        it('brackets a linked pair outside the row, and says the link in both names', async () => {
+            const { root, row } = await openMoves({ moveLinks: [false, true, false] });
+            expect(brackets(root)).toEqual(['', '┌', '└', '']);
+            expect(root.querySelector('app-move-row .link-mark')).toBeNull();
+            expect(row('Growl').querySelector('.link-mark')!.getAttribute('aria-hidden')).toBe('true');
+            expect(names(root).map(name => /linked to the [a-z ]+/.exec(name!)?.[0] ?? '')).toEqual([
+                '', 'linked to the next move', 'linked to the move before', '',
+            ]);
+        });
+
+        it('draws a middle for a chain of three, and no bracket with nothing linked', async () => {
+            const linked = await openMoves({ moveLinks: [true, true, false] });
+            expect(brackets(linked.root)).toEqual(['┌', '├', '└', '']);
+            linked.fixture.destroy();
+            TestBed.resetTestingModule();
+
+            const { root } = await openMoves();
+            expect(root.querySelector('.link-mark')).toBeNull();
+            expect(names(root).join()).not.toContain('linked');
+        });
+
+        it('ignores a link flag past the last move (a save older than its moveset)', async () => {
+            const { root } = await openMoves({ moves: ['Tackle', 'Ember'], moveLinks: [false, true, true] });
+            expect(root.querySelectorAll('.item-entry')).toHaveLength(2);
+            expect(root.querySelector('.link-mark')).toBeNull();
+        });
+
+        it('walks the rows by arrow keys and by pad, clamped at both ends', async () => {
+            const { root, key, pad, fixture } = await openMoves({ moveLinks: [true] });
+            const at = () => text(root.querySelector('.item-entry.selected')!, 'app-move-row .name');
+            const press = (action: string) => {
+                pad.next({ type: 'down', action });
+                fixture.detectChanges();
+            };
+            key('ArrowUp');
+            expect(at()).toBe('Tackle');
+            key('ArrowDown');
+            expect(at()).toBe('Growl');
+            press('hubMenuDown');
+            press('hubMenuDown');
+            expect(at()).toBe('Quick Attack');
+            press('hubMenuDown');
+            expect(at()).toBe('Quick Attack');
+            press('hubMenuUp');
+            key('ArrowUp');
+            expect(at()).toBe('Growl');
+        });
+
+        it('uses the cursor row on Enter, on Space at its keyup, and on A, a dry or linked move too', async () => {
+            for (const how of ['Enter', ' ', 'pad'] as const) {
+                const { root, key, pad, fixture, useMove } = await openMoves({ moveLinks: [true], pp: [5, 0, 5, 5] });
+                key('ArrowDown');
+                if (how === 'pad') {
+                    pad.next({ type: 'down', action: 'hubMenuConfirm' });
+                } else {
+                    key(how);
+                    if (how === ' ') {
+                        expect(useMove).not.toHaveBeenCalled();
+                        fixture.componentInstance.onGlobalKeyup(new KeyboardEvent('keyup', { key: ' ' }));
+                    }
+                }
+                fixture.detectChanges();
+                expect(useMove).toHaveBeenCalledExactlyOnceWith('Growl');
+                expect(root.querySelector('.ground-menu')).toBeNull();
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        });
     });
 });
 

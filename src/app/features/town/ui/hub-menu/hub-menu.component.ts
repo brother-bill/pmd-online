@@ -58,21 +58,30 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
-import { moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
+import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
+import {
+    moveRowAriaLabel,
+    moveRowFacts,
+    type MoveRowChain,
+    type MoveRowFacts,
+    type MoveRowPp,
+} from '../../../../shared/components/move-row/move-row-label';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import { learnerNamesOf, tmLearners, type TmLearners } from '../../lib/tm-learners';
-import { rankForRp } from '../../../dungeon/lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -81,19 +90,28 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../shared/config/rank.config';
-import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../../shared/lib/team/team-name';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
+/** What a Moves page row hands `app-move-row` (doc 85 §3), and where the move sits in a chain. */
+interface HubMoveRow extends MoveRowFacts {
+    /** The leader's PP as the save has it, full where it has none. */
+    pp: MoveRowPp;
+    /** The chain bracket drawn outside the row, or '' for a move in no chain. */
+    bracket: string;
+    /** The same bracket in words, for the row's name. */
+    chain: MoveRowChain;
+}
+
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
     key: string;
     label: string;
-    /** The right-hand column: a stack count, or '' for a move. */
-    aside: string;
+    /** A move's row; none for an item. */
+    move?: HubMoveRow;
     /** A bag stack's count, drawn by its bag row (doc 85 §4). */
     count?: number;
     /** A bag item town can use or give (`isTownUsable`): the row's Usable marker. */
@@ -366,7 +384,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdCursorRailComponent,
         RankBadgeComponent,
         PokePurseComponent,
-        AutoScrollOverflowDirective,
         PmdBandSheetDirective,
         LibGameCountComponent,
         HudDockItemDirective,
@@ -375,6 +392,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         BagRowComponent,
         ItemBoxComponent,
         MoveBoxComponent,
+        MoveRowComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -676,7 +694,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             [class.selected]="slot.active"
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
-                            [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : null"
+                            [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : moveRowLabel(entry)"
                             [attr.aria-describedby]="slot.active ? (menuState() === 'items' ? itemBoxId : moveBoxId) : null"
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
@@ -692,17 +710,29 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                                 [name]="entry.label"
                                 [count]="entry.count ?? 0"
                                 [townUse]="!!entry.townUse" />
-                            } @else {
-                            <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
-                            <!-- A move's rank (doc 87 §7). The button takes
-                                 its name from its content, so the meter's
-                                 hidden words join it. -->
-                            @if (entry.rank; as rank) {
-                            <app-move-rank-meter [progress]="rank" />
-                            }
-                            @if (entry.aside) {
-                            <span class="item-count">{{ entry.aside }}</span>
-                            }
+                            } @else if (entry.move; as move) {
+                            <!-- The move row (doc 85 §3), as the dungeon's
+                                 Moves page draws it: the chain bracket
+                                 outside the row, the rank (doc 87 §7) in its
+                                 marks. The button's aria-label says all of
+                                 it in words (moveRowLabel). -->
+                            <span class="move-entry">
+                                @if (move.bracket) {
+                                <span class="link-mark" aria-hidden="true">{{ move.bracket }}</span>
+                                }
+                                <app-move-row
+                                    [name]="entry.label"
+                                    [type]="move.type"
+                                    [category]="move.category"
+                                    [power]="move.power"
+                                    [pp]="move.pp"
+                                    [state]="moveStateWord(move)"
+                                    [stateAlert]="move.pp.now <= 0">
+                                    @if (entry.rank; as rank) {
+                                    <app-move-rank-meter [progress]="rank" />
+                                    }
+                                </app-move-row>
+                            </span>
                             }
                         </button>
                     </li>
@@ -845,13 +875,29 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 }
             }
 
-            /* One line, panned rather than ellipsed (appAutoScrollLine,
-               which owns the overflow): a hub station's name is the only
-               thing distinguishing one menu row from the next, and the row
-               may not grow a second line without breaking the window. */
+            /* One line: the row may not grow a second. */
             .item-name {
                 min-width: 0;
                 white-space: nowrap;
+            }
+
+            /* A move's row (doc 85 §3): the chain bracket, then app-move-row
+               across the rest, on the row's own line box (line-height 1), so
+               the badge and the glyphs never make one row taller. */
+            .move-entry {
+                display: flex;
+                align-items: center;
+                flex: 1 1 auto;
+                min-width: 0;
+                --move-row-block-size: 1em;
+            }
+
+            /* The chain bracket, as the dungeon's Moves page draws it. */
+            .link-mark {
+                flex: none;
+                width: 1em;
+                margin-right: 2px;
+                color: var(--pmd-gold);
             }
 
             /* The Travel row's right-hand side: You are here and the room's
@@ -885,6 +931,12 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                markers are no smaller than the sheet's 14px floor. */
             .ground-menu.sheet {
                 --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
+            }
+
+            /* A move row's PP and state word are 0.86 of its type, which has
+               to come out at the sheet's 14px floor. */
+            .ground-menu.sheet .move-entry {
+                font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
             }
 
             /* The rail's chevrons are the only way to page a windowed list
@@ -1104,6 +1156,10 @@ export class HubMenuComponent {
         max: this.bagCap(),
     }));
     protected readonly moves = signal<string[]>([]);
+    /** The leader's saved PP, one per move; undefined on a save that has none, which is fully rested. */
+    private readonly movePp = signal<readonly number[] | undefined>(undefined);
+    /** The leader's move links, one flag per gap in `moves` (`normalizeMoveLinks`). */
+    private readonly moveLinks = signal<readonly boolean[]>([]);
     /** The team's move rank points (the profile's `moveRanks`), read with the moves on open. */
     private readonly rankPoints = signal<Record<string, number>>({});
     /**
@@ -1219,7 +1275,6 @@ export class HubMenuComponent {
             return this.shownBag().map(item => ({
                 key: item.itemId,
                 label: this.getItemName(item.itemId),
-                aside: '',
                 count: item.qty,
                 townUse: isTownUsable(item.itemId),
                 exclusive: isExclusiveItem(item.itemId),
@@ -1227,15 +1282,55 @@ export class HubMenuComponent {
         }
         if (this.menuState() === 'moves') {
             const points = this.rankPoints();
-            return this.moves().map(move => ({
+            return this.moves().map((move, i) => ({
                 key: move,
                 label: move,
-                aside: '',
+                move: this.moveRow(move, i),
                 rank: moveRankProgressFor(move, points[moveRankKey(move)] ?? 0) ?? undefined,
             }));
         }
         return [];
     });
+
+    /**
+     * Slot `index` as its row draws it. The save's PP can be over the move's
+     * own max (a rank or an IQ skill raises it in a dungeon), and town shows
+     * the move's own, so it stops there.
+     */
+    private moveRow(name: string, index: number): HubMoveRow {
+        const { maxPp } = getPMDMove(name);
+        const links = this.moveLinks();
+        return {
+            ...moveRowFacts(name),
+            pp: { now: Math.min(this.movePp()?.[index] ?? maxPp, maxPp), max: maxPp },
+            bracket: chainGlyph(links, index),
+            chain: links[index] ? 'next' : links[index - 1] ? 'previous' : null,
+        };
+    }
+
+    /** "No PP" on a dry move, the word beside its red PP, or ''. */
+    protected moveStateWord(move: HubMoveRow): string {
+        return move.pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
+    }
+
+    /**
+     * A move row's accessible name (`moveRowAriaLabel`): "Ember, Fire,
+     * Special, power 40, 25 of 25 PP, linked to the next move, Rank 2 of 5,
+     * 32 of 50 points".
+     */
+    protected moveRowLabel({ label, move, rank }: MenuEntry): string | null {
+        if (!move) return null;
+        const rankWords = rank ? moveRankAria(rank) : null;
+        return moveRowAriaLabel(
+            {
+                ...move,
+                name: label,
+                states: [this.moveStateWord(move)],
+                rank: rankWords ? this.t(rankWords.key, rankWords.params) : '',
+            },
+            (key, params) => this.t(key, params),
+        );
+    }
 
     /** The move box's id, which the Moves page's cursor row is described by. */
     protected readonly moveBoxId = `hub-move-box-${nextMoveBoxId++}`;
@@ -1638,7 +1733,10 @@ export class HubMenuComponent {
             this.banked.set(profile.bankMoney ?? 0);
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
-            this.moves.set(leader?.moves ?? []);
+            const moves = leader?.moves ?? [];
+            this.moves.set(moves);
+            this.movePp.set(leader?.pp);
+            this.moveLinks.set(BALANCE.linkedMovesEnabled ? normalizeMoveLinks(moves, leader?.moveLinks) : []);
             this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
             this.eggBindings.set(bindings);
