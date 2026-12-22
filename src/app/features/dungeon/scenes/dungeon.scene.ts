@@ -4506,6 +4506,7 @@ export class DungeonScene extends BaseScene {
         // awaited: the row waits for the rod's read, the floor does not.
         void this.floorFishing.beginFloor(continuesFloor);
         this.turnEngine.onFish = () => this.floorFishing.cast();
+        this.turnEngine.hasRecruitRoom = () => this.saveService.canAddToRoster();
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
@@ -10126,10 +10127,27 @@ export class DungeonScene extends BaseScene {
     }): Promise<'party' | 'storage' | null> {
         // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
         // roster never turns into a Pokémon that agreed to join and then
-        // vanished, and before the slot, so it never spends one. The
-        // refusal names the remedy — Set free at the team desk — and the
-        // wild Pokémon simply stays wild.
+        // vanished, and before the slot, so it never spends one. A shiny is
+        // not lost to it: it waits at the register like a raid prize (doc 93
+        // §5.3). A plain one stays wild, and the line names the remedy.
         if (!(await this.saveService.canAddToRoster())) {
+            if (recruit.shiny === true) {
+                await this.guildRegistry.holdPrize({
+                    species: recruit.species,
+                    level: recruit.level,
+                    moves: recruit.moves,
+                    shiny: true,
+                    isBossRecruit: false,
+                    ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+                    origin: 'wild',
+                    prizeSource: null,
+                });
+                this.dungeonTurnStore.addMessage(
+                    'story.register.cap.prize_held',
+                    { species: recruit.species, cap: BALANCE.rosterCap },
+                );
+                return null;
+            }
             this.dungeonTurnStore.addMessage(
                 'story.register.cap.wild',
                 { species: recruit.species, cap: BALANCE.rosterCap },
