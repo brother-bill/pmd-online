@@ -62,7 +62,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'statusImmunity': return `immune to ${effect.statuses.map(status => STATUS_NAME[status]).join(', ')}`;
         case 'weatherStatusImmunity': return `immune to status in ${WEATHER_NAME[effect.weather]}`;
         case 'statDropImmunity': return 'stats cannot be lowered';
-        case 'regenScale': return `HP recovery ×${effect.scalar}${effect.walking ? ' while walking' : ''}`;
+        case 'regenScale': return `natural HP recovery ×${effect.scalar}`;
         case 'ppOnDamage': return effect.oneMove ? 'sometimes PP back to one move when hit' : 'sometimes PP back when hit';
         case 'xpOnDamage': return `${effect.amount} Exp. Points when hit`;
         case 'xpScale': return effect.scalar === null ? 'extra Exp. Points (amount not given)' : `Exp. Points ×${effect.scalar}`;
@@ -88,7 +88,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'waterCure': return 'status cured on water';
         case 'attackerSlow': return 'an attacker that hits is sometimes slowed';
         case 'allyPassThrough': return 'moves and throws pass through teammates';
-        case 'pickupUp': return 'Pickup works more often';
+        case 'pickupUp': return 'Pickup sometimes works with full hands, into the bag';
         case 'berryHeal': return 'Berries and Apples also heal';
         case 'statusReflect': return 'status moves sometimes bounce back at their user';
         case 'invisibleWhenHit': return 'sometimes turns Invisible when hit';

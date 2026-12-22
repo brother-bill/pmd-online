@@ -23,6 +23,11 @@
  * floor a code promises, and it did not need a bump: no unsalted floor
  * moved, so every v16 code still lays the same pools on the same tiles.
  *
+ * A run's `FloorBoosts` (doc 88 §8, EX-6d) are not part of the promise
+ * either: they raise the shop's and the hidden staircase's chance for a team
+ * that carries the item, a code does not name them, and a rescuer takes
+ * none. The list below pins the floor with no boost, which did not move.
+ *
  * ## When to bump
  *
  * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`

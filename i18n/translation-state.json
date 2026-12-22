@@ -932,6 +932,7 @@
         "dungeon.log.item.exclusive": ["ee3bbe813c9664e1","ee3bbe813c9664e1"],
         "dungeon.log.item.exclusive-counter": ["8385ee5dce2d54bb","8385ee5dce2d54bb"],
         "dungeon.log.item.exclusive-exp": ["9dbdbb5681564ec4","9dbdbb5681564ec4"],
+        "dungeon.log.item.exclusive-pickup": ["c5d571a98071c639","c5d571a98071c639"],
         "dungeon.log.item.exclusive-throw-bounce": ["85c84c222e2083b4","85c84c222e2083b4"],
         "dungeon.log.item.exclusive-throw-guard": ["4694fb79982b94a9","4694fb79982b94a9"],
         "dungeon.log.item.floor-lit": ["a4161473f85638ab","a4161473f85638ab"],

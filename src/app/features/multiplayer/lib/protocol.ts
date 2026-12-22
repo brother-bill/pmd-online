@@ -75,6 +75,7 @@ import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 
 export interface GridPos {
     x: number;
@@ -162,6 +163,14 @@ export interface RunStartPayload {
      * build that predates the field: nobody in the party stages one.
      */
     storyFloors?: string[];
+    /**
+     * What the team's bags raise on this run's floors (doc 88 §8, EX-6d):
+     * likelier Hidden Stairs, likelier Kecleon Shops. The starter works it
+     * out once, and every member and rejoiner builds with it, because a
+     * floor built with another chance is another floor. Absent means none,
+     * as from a starter on an older build. Never sent empty.
+     */
+    floorBoosts?: FloorBoosts;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
@@ -179,6 +188,13 @@ export interface MissionPlanResponse extends MissionPlanRequest {
      * absent (an older build) counts as not cleared (doc 55 §5.1).
      */
     cleared?: boolean;
+    /**
+     * This member's leader and the exclusive items in its bag that change a
+     * floor (doc 88 §8, EX-6d), for the starter to work out the run's
+     * `floorBoosts`. Absent on an older build,
+     * and then neither its bag nor its leader counts.
+     */
+    floorOffer?: FloorBoostOffer;
 }
 
 /**

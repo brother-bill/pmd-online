@@ -44,9 +44,9 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 88 since EX-4c wired
-    `boxDropUp`, after EX-6c's eleven kinds that answer a hit or a throw,
-    EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 68 since EX-4c wired
+    `boxDropUp`, after EX-6d's recovery and floor kinds, EX-6c's eleven that answer a hit or a
+    throw, EX-6b's `counterStatus`, EX-1b to EX-1d wired EX-1's ten kinds, EX-6a six
     `adapt` kinds and EX-3a the type families' last three) that fails when an item loses its
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
@@ -373,11 +373,12 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (88), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, and EX-4c's `boxDropUp`, §8), `EXCLUSIVE_ITEMS_VERIFIED` (fifty-seven: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (68), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp` and EX-6d's four, §8), `EXCLUSIVE_ITEMS_VERIFIED` (sixty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away |
+| `shared/lib/items/exclusive-floor-boosts.ts` | what a run's bags raise on its floors (§8, EX-6d): which items, whom they must help, and the raised chances |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 822 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-4c's 5, §8) and on no other |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 842 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, EX-6b's 58, EX-6c's 35, EX-6d's 20, EX-4c's 5, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/treasure-box.config.ts`, `shared/lib/items/treasure-box.ts` | the Treasure Box (§8, EX-4a): its id, name and sprite, and what is inside it with the draw |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
@@ -1179,6 +1180,87 @@ The last column's plain names are in `BALANCE.exclusiveItems`.
 The departures from EoS are the foes-only Chatot Scarf and the bounced throw
 that spares its thrower.
 
+### As built (EX-6d, 2026-12-22, parent #7096)
+
+EX-6d wires recovery and the three floor kinds, with their registry rows: 20
+items, 9 `regenScale`, 5 `hiddenStairsUp`, 4 `kecleonShopUp` and 2 `pickupUp`.
+`EXCLUSIVE_ITEMS_NOT_BUILT` is 68 with EX-4c's five beside them, and the registry has 842 exclusive rows.
+Mantyke's Heal Dew can now hatch with it (EX-8).
+
+EoS's rates were read off the decompilation EX-6b used (pret/pmd-sky at
+`0952645`). All 20 items carry the effect there that the source table gives
+them (`EXCLUSIVE_ITEM_EFFECT_DATA`, effects 73, 94, 95 and 97).
+
+| Kind | EoS | Where | Here |
+|---|---|---|---|
+| `regenScale` | 100 off a recovery interval of 200: twice as fast | `TickStatusAndHealthRegen` (`asm/overlay_29_02311088.s`), `ov10_022C4674` | the source row's `scalar` |
+| `kecleonShopUp` | The floor's chance × 0x133 / 0x100 (about 1.2), rounded down | `GetFinalKecleonShopSpawnChance`, `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER` | `kecleonShopChanceScale`: 20% is 23% |
+| `hiddenStairsUp` | The same multiplier | `GetHiddenStairsType`, `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER` | `hiddenStairsChanceScale`: 5% is 6% |
+| `pickupUp` | 25% a floor becomes 33% (× 0x159 / 0x100) | `InitTeamMember`, `ov10_022C4520`, `ov10_022C4858` | no chance here to raise: `pickupFullHandsChance`, below |
+
+The last column's plain names are in `BALANCE.exclusiveItems`.
+
+- **"While walking" (Heal Dew) is every turn that passes.** The ROM gives Heal
+  Dew the same effect as the other eight, and that effect has no test for a
+  step. Natural recovery counts turns, so a turn spent waiting counts as a
+  step does. What pauses recovery still does: an empty Belly, poison, a burn,
+  Heal Block, and the leader's own attack. Its Info text now says "natural HP
+  recovery ×2", as the others' does.
+- **`regenScale`** is one more scalar on the recovery interval
+  (`exclusiveRegenIntervalScalar`), beside Quick Healer's and Rain Dish's, so
+  they multiply. EoS adds its bonuses and stops at 30, near seven times as
+  fast. Wish recovers by a share of max HP instead, and the item leaves it
+  alone, as Quick Healer does.
+- **The floor kinds are decided once a run.** A floor is built from its seed on
+  every screen of a party, and again on a resume, so it cannot read one
+  player's bag as it is built. The run's starter works the boosts out before
+  the first floor (`startingFloorBoosts`, `FloorBoosts`), the run holds them
+  (`DungeonRunService.floorBoosts`), and the run start carries them to every
+  member and rejoiner (`RunStartPayload.floorBoosts`), as it does the contents
+  salt.
+  - Each member tells the starter its leader and its floor items as it answers
+    for its missions (`MissionPlanResponse.floorOffer`). Anyone's copy counts
+    for everyone (§3).
+  - As in EoS, a boost is a yes or no for the team: two such items raise the
+    chance once.
+  - Neither kind adds a draw. The shop's roll and the staircase's hash are the
+    ones a floor always had, compared with a higher number. So a floor that
+    has a hidden staircase keeps it, and most floors come out tile for tile
+    the same.
+- **Behavior (decided).**
+  - EoS works its two floor boosts out again on each floor. Here a member
+    recruited or fainted during the run changes nothing until the next run
+    starts.
+  - A resume works them out again, from the parked bag and the team still
+    standing. The parked row does not keep them, which would be a save schema
+    bump. So a bag or a team that changed during the run can bring the parked
+    floor back with another layout.
+  - A rescue takes none: the rescuer walks the floors of the fallen team's
+    seed. A seeded run, the tutorial, a dojo bout and a spar take none either.
+  - Members are asked for an expedition only. In a party's Pit, raid or story
+    run, the starter's own bag and leader decide.
+  - An escort client does not count for the floor kinds.
+  - A hidden staircase's chance keeps its fraction. EoS keeps whole percents,
+    and there 5% raised and rounded down is 5% again.
+  - None of these is an ability: Gastro Acid, Mold Breaker and Neutralizing
+    Gas leave the items working. Pickup itself is one, so a suppressed holder
+    finds nothing.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-floor-kinds.verified.spec.ts`): Heal Pendant and Heal Dew (8 HP in
+  the turns that gave 4, no draw), Merry Scarf (a real floor entry), Lively
+  Scarf and Kecleon Torc (real floors, with and without the boost). Both golden
+  replays are unchanged.
+
+**For the owner.** One starting value to confirm, and the rule it belongs to.
+Neither is EoS's:
+
+- **`pickupUp`: with full hands, a 33% chance to send the nearest item to the
+  Treasure Bag** (`pickupFullHandsChance`). In EoS Pickup is a chance, and the
+  item raises it. Here Pickup always works when the holder's hands are empty,
+  so the item adds the one case where it never does. The number is EoS's
+  raised chance. It leaves Poké, Kecleon's wares and a request's item alone,
+  and needs room in the bag.
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1281,8 +1363,7 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a, EX-6b and
-EX-6c are built.
+The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6d are built.
 
 - #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
   Veil's immunity (§8, "As built (EX-6b)").
@@ -1292,8 +1373,13 @@ EX-6c are built.
   skipped for a holder that is asleep, paralyzed, cringing and so on
   (`ov29_02300D50`). EX-6c follows that; the 58 `counterStatus` items still
   answer.
-- #7091 **EX-6d**, `regenScale` and the floor kinds (20 items), with EoS's
-  rates and what Heal Dew's "while walking" means in a turn.
+- #7096 done: **EX-6d**, `regenScale` and the floor kinds (20 items), with
+  EoS's rates (§8, "As built (EX-6d)").
+- #7096 **`pickupUp`'s rule and its 33%** are this game's, for the owner to
+  confirm (§8, "As built (EX-6d)", "For the owner").
+- #7096 **A parked run's floor boosts** are worked out again on the resume
+  rather than kept on the row (§8, "As built (EX-6d)"). Keeping them is one
+  optional field and a `pmdRunState` bump.
 - #7091 **EX-6e** to **EX-6g**, the `new` kinds (68 items), in the plan's
   three groups.
 - #7096 **The 4 legend items not in their chambers yet** (§8, "As built

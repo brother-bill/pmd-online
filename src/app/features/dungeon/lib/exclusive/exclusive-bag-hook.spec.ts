@@ -31,12 +31,23 @@ describe('exclusiveGrants', () => {
     });
 
     it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Heal Pendant is `regenScale`, which EX-6d wires.
+        // Shocker Cape is `ppBoost`, which EX-6e wires.
         const grants = exclusiveGrants(
-            [{ item: 'heal_pendant' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('skitty', 'Skitty')],
+            [{ item: 'shocker_cape' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('pika', 'Pikachu')],
         );
-        expect(grants.get('skitty')).toEqual({});
+        expect(grants.get('pika')).toEqual({});
+    });
+
+    it('records EX-6d\'s recovery and Pickup items on a body, and never its two floor kinds, which are the run\'s', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'heal_pendant' }, { item: 'merry_scarf' }, { item: 'lively_scarf' }, { item: 'kecleon_torc' }],
+            [member('skitty', 'Skitty'), member('ziggy', 'Zigzagoon'), member('natu', 'Natu'), member('kec', 'Kecleon')],
+        );
+        expect(grants.get('skitty')).toEqual({ mechanics: ['heal_pendant'] });
+        expect(grants.get('ziggy')).toEqual({ mechanics: ['merry_scarf'] });
+        expect(grants.get('natu')).toEqual({});
+        expect(grants.get('kec')).toEqual({});
     });
 
     it('records the type families\' Gems and Globes for every body of their type, a dual type both families\'', () => {

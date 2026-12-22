@@ -842,10 +842,10 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   and `egg-items.spec.ts` sweeps every built egg item.
 - #7094 done: EG-7's five `boxDropUp` egg items (Fallen Star, Fluff Dust,
   Laugh Dust, White Jewel, Brave Dust), built with EX-4c (doc 88 §8).
-- #7096 EG-7's last egg item, Heal Dew (`regenScale`), waits on EX-6d. The
-  other four on EX-6's kinds (Heroic Medal, Chic Shard, Purple Jewel, Egg
-  Shard) are built (EX-6c). `egg-items.spec.ts` holds each to the binding
-  rule once built.
+- #7096 done: EG-7's five egg items on EX-6's kinds: Heroic Medal, Chic
+  Shard and Purple Jewel (`typeMatchupUp`), Egg Shard (`thrownBounce`) and
+  Heal Dew (`regenScale`, EX-6d). `egg-items.spec.ts` holds each to the
+  binding rule.
 - #6574 done EG-8, the art: drawn, wired, published and attributed, and
   the registry `texture` is `Egg_Spotted.None`, so the dungeon floor draws
   it too (§4, "As built (EG-8)"; `docs/art/eggs/README.md`). The rest

@@ -81,7 +81,7 @@ export type ExclusiveEffect =
     | { kind: 'weatherStatusImmunity'; weather: ExclusiveWeather }
     /** Stats cannot be lowered. */
     | { kind: 'statDropImmunity' }
-    /** Natural HP recovery runs `scalar` times as fast (`walking`: while walking). */
+    /** Natural HP recovery runs `scalar` times as fast (`walking`: the source's words for it on Heal Dew; EoS gives it the same effect). */
     | { kind: 'regenScale'; scalar: number; walking?: true }
     /** PP comes back after taking damage, sometimes (`oneMove`: to one move). */
     | { kind: 'ppOnDamage'; oneMove?: true }
@@ -133,7 +133,7 @@ export type ExclusiveEffect =
     | { kind: 'attackerSlow' }
     /** Its moves and thrown items pass through teammates. */
     | { kind: 'allyPassThrough' }
-    /** Pickup activates more often. */
+    /** Pickup activates more often (here: sometimes with full hands too). */
     | { kind: 'pickupUp' }
     /** Eating a Berry or an Apple also restores some HP. */
     | { kind: 'berryHeal' }
@@ -184,7 +184,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     statusImmunity: { support: 'exists', path: 'ability kind `statusImmunity`, given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`; `all` is every affliction a body does not lay on itself, and Seal, no `StatusType`, is `exclusiveBlocksSeal`, read by `seal-move.ts`' },
     weatherStatusImmunity: { support: 'adapt', path: 'ability kind `statusImmunity` over `all` with the item\'s weather, given by the bag (`exclusive-mechanics.ts`); `abilityBlocksStatus` reads a `clear` row through `weatherHolds`' },
     statDropImmunity: { support: 'exists', path: 'ability kind `statDropImmunity` (Clear Body), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts`' },
-    regenScale: { support: 'adapt', path: 'natural regen interval (ability kind `weatherRegen` scales it in a weather)' },
+    regenScale: { support: 'adapt', path: 'a scalar on the natural recovery interval, as Rain Dish\'s: `exclusiveRegenIntervalScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.applyNaturalRegen`' },
     ppOnDamage: { support: 'new', path: 'a PP restore on the damage-taken path' },
     xpOnDamage: { support: 'adapt', path: 'beside the Joy Ribbon\'s `xpFromDamage`, a flat amount a hit: `CombatResolver.earnFromHit` (`exclusiveXpOnDamage`)' },
     xpScale: { support: 'new', path: 'Exp. award multiplier' },
@@ -197,8 +197,8 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     thrownBounce: { support: 'adapt', path: '`throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the item goes back towards its thrower' },
     thrownGuard: { support: 'adapt', path: '`throwReach` (`exclusive-throw-guard.ts`), read by both halves of a throw in `item-use-handler.ts`: the throw misses' },
     drainFull: { support: 'new', path: 'HP-drain heal share in the move resolver' },
-    hiddenStairsUp: { support: 'adapt', path: 'hidden staircase chance (doc 30 §1.3)' },
-    kecleonShopUp: { support: 'adapt', path: '`kecleon_shop_chance` in `dungeon-generator.ts`' },
+    hiddenStairsUp: { support: 'adapt', path: 'the hidden staircase\'s seeded hash against a higher chance: `floorHasHiddenStairs`, told by the run\'s `FloorBoosts` (`exclusive-floor-boosts.ts`)' },
+    kecleonShopUp: { support: 'adapt', path: 'a higher `kecleon_shop_chance` in `dungeon-generator.ts` (`kecleonShopBoost`), told by the run\'s `FloorBoosts` (`exclusive-floor-boosts.ts`)' },
     damageTakenScale: { support: 'adapt', path: 'the `reflect` / `lightScreen` halving, as a permanent source: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`, which Brick Break and a pierce do not pass' },
     endureChance: { support: 'adapt', path: 'the Endure status\'s 1 HP, on a chance and from any HP, where `CombatResolver` settles a fatal hit' },
     lowHpWarp: { support: 'adapt', path: 'Emergency Exit\'s warp (`warpEntity`), on a chance at low HP: `answerStruckHolder` (`exclusive-on-hit.ts`), made by `CombatResolver.itemWarp` once the strike is over' },
@@ -210,7 +210,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     waterCure: { support: 'new', path: 'status cure on a water tile' },
     attackerSlow: { support: 'adapt', path: 'a timed travel level off the attacker, on a chance: `answerStruckHolder` (`exclusive-on-hit.ts`)' },
     allyPassThrough: { support: 'new', path: 'friendly-fire filter on moves and throws' },
-    pickupUp: { support: 'adapt', path: 'ability kind `floorEntryPickup` (Pickup) chance' },
+    pickupUp: { support: 'adapt', path: 'Pickup (`floorEntryPickup`) with full hands, on a chance, into the Treasure Bag: `TurnEngine.applyFullHandsPickup`' },
     berryHeal: { support: 'new', path: 'eat handler: an HP top-up on Berries and Apples' },
     statusReflect: { support: 'adapt', path: 'Magic Bounce\'s bounce of a `reflectable` status move, on a chance: `CombatResolver.itemTurnsMove` (EoS bounces the move, not a status already taken)' },
     invisibleWhenHit: { support: 'adapt', path: 'the `invisible` status, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`)' },

@@ -684,4 +684,12 @@ describe('MissionPlanResponse.cleared (doc 55 §4.7)', () => {
         expect(parseMissionPlanResponse({ ...response, cleared: 'yes' })).toBeNull();
         expect(parseMissionPlanResponse({ ...response, cleared: 1 })).toBeNull();
     });
+
+    it('keeps a member\'s floor offer, and refuses one that is not a leader and names (doc 88 §8, EX-6d)', () => {
+        const floorOffer = { leader: 'Kecleon', items: ['kecleon_torc'] };
+        expect(parseMissionPlanResponse({ ...response, floorOffer })).toEqual({ ...response, floorOffer });
+        for (const bad of [null, 'Kecleon', { items: [] }, { leader: 'Kecleon' }, { leader: 'Kecleon', items: [3] }]) {
+            expect(parseMissionPlanResponse({ ...response, floorOffer: bad })).toBeNull();
+        }
+    });
 });

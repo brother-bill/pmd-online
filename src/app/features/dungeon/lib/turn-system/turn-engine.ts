@@ -279,7 +279,11 @@ import type { PlayerInput } from './player-input';
 import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
-import { exclusiveBoxDropScalar } from '../exclusive/exclusive-mechanics';
+import {
+    exclusiveBoxDropScalar,
+    exclusiveItemOfKind,
+    exclusiveRegenIntervalScalar,
+} from '../exclusive/exclusive-mechanics';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 import {
     exclusiveSetFor,
@@ -5082,13 +5086,15 @@ export class TurnEngine implements TurnEngineContext {
             // interval SCALARS on the same number, so a Ludicolo with Quick
             // Healer in the rain heals four times as often rather than
             // twice — which is what both descriptions promise separately.
+            // A bag item's rate (EX-6d) is one more scalar on it.
             const regenEvery = Math.max(
                 1,
                 Math.ceil(
                     (iqQuickHealer(member)
                         ? BALANCE.naturalRegenEveryTurns / 2
                         : BALANCE.naturalRegenEveryTurns) *
-                        abilityRegenIntervalScalar(member, weather) /
+                        abilityRegenIntervalScalar(member, weather) *
+                        exclusiveRegenIntervalScalar(member.stats) /
                         terrainScale,
                 ),
             );
@@ -8160,7 +8166,8 @@ export class TurnEngine implements TurnEngineContext {
      *
      * Deterministic (nearest tile, ties broken by the scan order the state
      * already returns) so it draws nothing from the seeded stream, and local:
-     * a puppet's own allies are its own to equip.
+     * a puppet's own allies are its own to equip. The one draw is a bag
+     * item's (`applyFullHandsPickup`), never without one.
      */
     private applyFloorEntryPickup(): void {
         if (this.floorEntryPickupDisabled) return;
@@ -8168,7 +8175,12 @@ export class TurnEngine implements TurnEngineContext {
         // make one pickup sound rather than two on the same frame.
         const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
-            if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
+            if (ally.isRemotePeer || !abilityPicksUpOnFloorEntry(ally)) continue;
+            if (ally.heldItem) {
+                const found = this.applyFullHandsPickup(ally);
+                if (found) taken.push(found);
+                continue;
+            }
             const nearest = this.dungeonState
                 .getItemLocations()
                 .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
@@ -8201,6 +8213,35 @@ export class TurnEngine implements TurnEngineContext {
             });
             EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: find.item, returnedItemKey: null });
         }
+    }
+
+    /**
+     * Pickup with full hands (doc 88 §8 EX-6d, `pickupUp`): Aipom's Revenge
+     * Ruff and Zigzagoon's Merry Scarf let a holder that already carries
+     * something pick up the nearest item too, on a chance, into the Treasure
+     * Bag. Empty hands always find something, so this is the only case left
+     * for "more often". It leaves what a walk-over has its own rules for:
+     * Poké piles, Kecleon's wares and a request's item. Draws once, and only
+     * for a holder of the item with something to take and room for it.
+     */
+    private applyFullHandsPickup(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | null {
+        if (exclusiveItemOfKind(ally.stats, 'pickupUp') === undefined) return null;
+        const nearest = this.dungeonState
+            .getItemLocations()
+            .filter(item => {
+                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined;
+            })
+            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+        if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
+        if (!chance(BALANCE.exclusiveItems.pickupFullHandsChance)) return null;
+        this.dungeonState.pickUpItem(nearest.x, nearest.y);
+        this.store.addToInventory(nearest.itemKey, nearest.count);
+        this.addMessage('dungeon.log.item.exclusive-pickup', {
+            name: who(ally),
+            item: indefiniteItem(nearest.itemKey),
+        });
+        return nearest;
     }
 
     /**

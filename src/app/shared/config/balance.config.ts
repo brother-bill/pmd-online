@@ -5327,6 +5327,29 @@ export const BALANCE = {
          * (`src/dungeon_parameters_1.c`).
          */
         moveBounceChance: 0.2,
+        /**
+         * How much likelier a Kecleon Shop is on every floor of a run whose
+         * team has a `kecleonShopUp` item (§8 EX-6d): EoS's
+         * `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER`, 0x133 in 8.8 fixed point,
+         * about ×1.2 (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        kecleonShopChanceScale: 0x133 / 0x100,
+        /**
+         * The same for Hidden Stairs (`hiddenStairsUp`): EoS's
+         * `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER`, 0x133 too. It scales
+         * `hiddenStairsChance`.
+         */
+        hiddenStairsChanceScale: 0x133 / 0x100,
+        /**
+         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6d).
+         * With a `pickupUp` item, the chance that Pickup also works for a
+         * holder whose hands are full, sending its find to the Treasure Bag.
+         * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
+         * `ov10_022C4858`, 0x159, ×1.35), but this game's Pickup always
+         * works with empty hands, so there is no chance here to raise. The
+         * number is EoS's raised one; what it rolls for is this game's rule.
+         */
+        pickupFullHandsChance: 0.33,
     },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level

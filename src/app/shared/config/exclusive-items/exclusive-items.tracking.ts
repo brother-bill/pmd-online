@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 88;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 68;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -53,7 +53,10 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 88;
  * `thrownBounce`, 4 `thrownGuard`, 3 `endureChance`, 3 `lowHpWarp`, 2
  * `attackerSlow`, and 1 each of `invisibleWhenHit`, `speedUpWhenHit`,
  * `statusReflect` and `moveReflect`. EX-4c (doc 88 §8 EX-4) wired
- * `boxDropUp`, with its rows, at 88 unbuilt: 5 egg items.
+ * `boxDropUp`, with its rows, at 88 unbuilt: 5 egg items. EX-6d (doc 88 §8
+ * EX-6) wired the recovery and the floor kinds, with their rows, at 68
+ * unbuilt: 20 items, 9 `regenScale` (Heal Dew, an egg item, among them), 5
+ * `hiddenStairsUp`, 4 `kecleonShopUp` and 2 `pickupUp`.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -88,6 +91,10 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'statusReflect',
     'moveReflect',
     'boxDropUp',
+    'regenScale',
+    'pickupUp',
+    'hiddenStairsUp',
+    'kecleonShopUp',
 ]);
 
 /**
@@ -177,4 +184,12 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     // EX-4c: the bound Cleffa's knockouts, through a real turn engine's
     // `defeatEntity` and its Treasure Box roll.
     'Fallen Star': 'src/app/features/dungeon/lib/exclusive/exclusive-box-drop.verified.spec.ts',
+    // EX-6d: a recovery item and the egg item with the same effect, met by
+    // the engine's own recovery clock; both Pickup items' rule, met by a real
+    // floor entry; and one item of each floor kind, met by real floors.
+    'Heal Pendant': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
+    'Heal Dew': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
+    'Merry Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
+    'Lively Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
+    'Kecleon Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-floor-kinds.verified.spec.ts',
 };

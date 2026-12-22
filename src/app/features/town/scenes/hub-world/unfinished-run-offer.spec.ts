@@ -65,6 +65,7 @@ function gateHub(states: PmdRunState[], answer: boolean | undefined) {
         claimedRescueSeed: vi.fn(async () => null),
         storyDirector: { bossBeatAt: async () => null },
         run: { startRun: vi.fn(), startPitRun: vi.fn(), applyStoryDescent: vi.fn(), rerollFloorContents: vi.fn(), hasPinnedSeed: () => false },
+        settleFloorBoosts: vi.fn(async () => undefined),
         layoutSeeds: { takeFresh: vi.fn(async () => ({ publicSeed: 1, layoutSeed: 1, layoutSource: 'offline' })) },
         changeScene: vi.fn(async () => undefined),
     }) as Record<string, ReturnType<typeof vi.fn> & Record<string, ReturnType<typeof vi.fn>>>;
@@ -98,6 +99,18 @@ describe('a new entry while an unfinished run exists', () => {
         expect(hub['launchFrozenRun']).not.toHaveBeenCalled();
         expect(hub['run']['startRun']).toHaveBeenCalledOnce();
         expect(cleared).toEqual([]);
+    });
+
+    it('a fresh run settles its floor boosts, and a rescue takes none: it walks the fallen team\'s floors (doc 88 §8, EX-6d)', async () => {
+        const fresh = gateHub([], undefined);
+        await fresh.call('launchRun', TARGET_DEF as DungeonDef);
+        expect(fresh.hub['settleFloorBoosts']).toHaveBeenCalledOnce();
+
+        const rescue = gateHub([], undefined);
+        rescue.hub['claimedRescueSeed'].mockResolvedValue({ seeds: { publicSeed: 7, layoutSeed: 7, layoutSource: 'offline' } });
+        await rescue.call('launchRun', TARGET_DEF as DungeonDef);
+        expect(rescue.hub['run']['startRun']).toHaveBeenCalledOnce();
+        expect(rescue.hub['settleFloorBoosts']).not.toHaveBeenCalled();
     });
 
     it('closing the question starts neither', async () => {

@@ -130,6 +130,7 @@ import {
     MAX_EXCLUSIVE_BAG_ENTRIES,
     type ExclusiveBagEntry,
 } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
@@ -2343,8 +2344,38 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
     // Doc 55 §4.7: a real boolean, or absent (an older build, which the
     // starter counts as not cleared). Anything else refuses, per rule 1.
     const cleared = optional(raw['cleared'], flag);
-    if (!missions || bad(cleared)) return null;
-    return cleared === undefined ? { ...request, missions } : { ...request, missions, cleared };
+    const floorOffer = optional(raw['floorOffer'], floorBoostOffer);
+    if (!missions || bad(cleared) || bad(floorOffer)) return null;
+    return {
+        ...request,
+        missions,
+        ...(cleared === undefined ? {} : { cleared }),
+        ...(floorOffer === undefined ? {} : { floorOffer }),
+    };
+}
+
+/**
+ * A member's word on the run's floor boosts (doc 88 §8, EX-6d): a leader's
+ * species and item names, labels only. The starter asks the source table
+ * what each name does, so a name it does not know raises nothing.
+ */
+function floorBoostOffer(raw: unknown): FloorBoostOffer | null {
+    if (!isRecord(raw)) return null;
+    const leader = id(raw['leader']);
+    const items = list(raw['items'], MAX_EXCLUSIVE_BAG_ENTRIES, item => id(item));
+    return leader === null || items === null ? null : { leader, items };
+}
+
+/** The run's floor boosts: each a real `true` or absent. A `false` reads as absent. */
+function floorBoosts(raw: unknown): FloorBoosts | null {
+    if (!isRecord(raw)) return null;
+    const hiddenStairs = optional(raw['hiddenStairs'], flag);
+    const kecleonShop = optional(raw['kecleonShop'], flag);
+    if (bad(hiddenStairs) || bad(kecleonShop)) return null;
+    return {
+        ...(hiddenStairs === true ? { hiddenStairs } : {}),
+        ...(kecleonShop === true ? { kecleonShop } : {}),
+    };
 }
 
 /**
@@ -2359,7 +2390,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor. So is
- * `coatSalt` (a resume's kept coats), on the same rule.
+ * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
+ * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
+ * staircase.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2375,6 +2408,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
+    const boosts = optional(raw['floorBoosts'], floorBoosts);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2386,7 +2420,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2394,6 +2428,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
+    if (boosts !== undefined) payload.floorBoosts = boosts;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;

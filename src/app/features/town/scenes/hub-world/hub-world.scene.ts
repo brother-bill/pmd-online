@@ -86,7 +86,8 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -207,6 +208,8 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { mayFieldLocalAllies } from '../../../dungeon/scenes/coop-allies';
+import { NO_FLOOR_BOOSTS, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
 import {
     parkedItemCount,
@@ -4623,7 +4626,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
         if (this.session.isActive() && this.session.hasCompany()) {
-            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined);
+            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
+        } else {
+            await this.settleFloorBoosts({ parked: state });
         }
         await this.changeScene();
     }
@@ -5232,7 +5237,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private resumeParkedRun(state: PmdRunState, rescued = false): void {
         if (state.dungeonId === PIT_ID) {
-            this.launchFrozenPit(state);
+            void this.launchFrozenPit(state);
         } else if (state.dungeonId === RAID_ID) {
             void this.launchFrozenRaid(state);
         } else if (storyRun(state.dungeonId)) {
@@ -5434,18 +5439,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
-    private launchFrozenPit(state: PmdRunState): void {
+    private async launchFrozenPit(state: PmdRunState): Promise<void> {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5477,12 +5483,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
+        await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -5492,10 +5499,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * The run start's word on this visit's contents and coat salts
      * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
      * through `startPartyRun`, so every member rolls the starter's items and
-     * shiny coats: nothing when the run replays its contents.
+     * shiny coats: nothing when the run replays its contents. With them, the
+     * run's floor boosts (`floorBoostExtra`), so every member builds the
+     * starter's floors.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
-        return saltExtras(this.run);
+    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'floorBoosts'> {
+        return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
+    }
+
+    /**
+     * Settle what the bags that set out raise on this run's floors (doc 88
+     * §8, EX-6d, `startingFloorBoosts`), after the run started and before
+     * its first floor is built or announced. `offers` are the members'
+     * words, when they were asked. A read that fails leaves the run with no
+     * boost rather than keeping the team in town.
+     */
+    private async settleFloorBoosts(
+        from: { parked?: PmdRunState; offers?: readonly FloorBoostOffer[] } = {},
+    ): Promise<void> {
+        try {
+            this.run.setFloorBoosts(await startingFloorBoosts({
+                save: this.save,
+                leadersOnly: !mayFieldLocalAllies({
+                    partyRun: this.run.partyRun(),
+                    sessionActive: this.session.isActive(),
+                    peerCount: this.session.peers().length,
+                }),
+                ...from,
+            }));
+        } catch (error) {
+            this.crashReports.reportRejection('hub/floor-boosts')(error);
+        }
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5531,7 +5565,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // whoever is here now, never read back from the parked run. The
         // descent is not: it is the parked run's, and the starter's word
         // carries it so every member walks the same floors (doc 71 §16.1).
-        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat });
+        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
+        else await this.settleFloorBoosts({ parked: state });
         void this.changeScene();
     }
 
@@ -5962,6 +5997,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // …and the starter's coat salt, when a resume kept its coats apart.
         this.run.setCoatSalt(payload.coatSalt ?? null);
+        // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
+        this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -5990,15 +6027,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
-            this.launchFrozenPit(parked);
+            await this.launchFrozenPit(parked);
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         this.run.startPitRun();
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -6034,11 +6072,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        await this.settleFloorBoosts();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
-                ...this.contentsSaltExtra(),
+                ...this.floorExtras(),
             });
         }
         void this.changeScene();
@@ -6111,7 +6150,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
-        if (this.session.isActive()) await this.startPartyRun(def.id);
+        // A rescue walks the fallen team's floors, so the rescuer's own bag
+        // raises nothing on them (doc 88 §8, EX-6d).
+        if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null);
+        else if (rescueSeed === null) await this.settleFloorBoosts();
         void this.changeScene();
     }
 
@@ -6120,9 +6162,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * then broadcast the one owner-aware plan and the run's one first-clear
      * cap (`party-run-start.ts`). Distinct story quests cannot both advance:
      * the starter gets an inline, keyboard/gamepad/screen-reader operable
-     * choice and only that story enters the plan.
+     * choice and only that story enters the plan. `floors` is the parked run
+     * a resume's floor boosts are read off (`settleFloorBoosts`), or null
+     * for a run that takes none.
      */
-    private startPartyRun(dungeonId: string, resume?: PartyRunResume): Promise<void> {
+    private startPartyRun(
+        dungeonId: string,
+        resume?: PartyRunResume,
+        floors: { parked?: PmdRunState } | null = {},
+    ): Promise<void> {
         return startPartyRun(
             {
                 session: this.session,
@@ -6130,6 +6178,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 run: this.run,
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
+                ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([
                         {

@@ -465,6 +465,7 @@ import {
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
+import { NO_FLOOR_BOOSTS } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { isDoughSeed, layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
 import { LOOKALIKE_LOG } from '../../../shared/config/lookalike-log.config';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
@@ -8601,10 +8602,13 @@ export class DungeonScene extends BaseScene {
         // peer's copy of the floor has one in the same place or none at all.
         // Never on a floor whose stairs already lead somewhere special — the
         // boss run-in is the floor's own event.
+        // What the team's exclusive items raise (doc 88 §8, EX-6d) is the
+        // run's, settled at its start, so every screen builds this floor.
+        const boosts = this.run.floorBoosts?.() ?? NO_FLOOR_BOOSTS;
         const hiddenStairs =
             seeded && !tutorial &&
             !this.run.stairsLeadToBoss(floorNumber) &&
-            floorHasHiddenStairs(floorSeed);
+            floorHasHiddenStairs(floorSeed, boosts.hiddenStairs === true);
         // The salt above is already armed, so the generator can ask which
         // trap tiles would warp the walker off the only way to the stairs
         // and move those (player report 2026-12-03).
@@ -8612,6 +8616,7 @@ export class DungeonScene extends BaseScene {
             storeAllSteps: false,
             seed: floorSeed,
             hiddenStairs,
+            kecleonShopBoost: boosts.kecleonShop === true,
             trapBlocksWay: (x, y) => trapBlocksWayOut(this.dungeonState.trapTypeAt(x, y)),
             ...(tutorial ? { floorProperties: tutorialFloorProperties() } :
                 seeded

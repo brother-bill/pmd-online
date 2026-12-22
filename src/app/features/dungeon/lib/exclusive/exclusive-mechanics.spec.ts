@@ -15,6 +15,7 @@ import {
     exclusivePiercesScreens,
     exclusiveBoxDropScalar,
     exclusivePpSaver,
+    exclusiveRegenIntervalScalar,
     exclusiveWeatherSpeeds,
     weatherHolds,
 } from './exclusive-mechanics';
@@ -41,7 +42,9 @@ describe('exclusive item mechanics', () => {
         'typeMatchupUp', 'xpOnDamage', 'thrownBounce', 'thrownGuard', 'endureChance', 'lowHpWarp',
         'attackerSlow', 'invisibleWhenHit', 'speedUpWhenHit', 'statusReflect', 'moveReflect',
     ]);
-    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C]);
+    /** EX-6d's two, checked in `exclusive-floor-kinds.verified.spec.ts`. */
+    const EX_6D = new Set(['regenScale', 'pickupUp']);
+    const READ_ELSEWHERE = new Set(['ppSaver', 'weatherSpeed', 'counterStatus', 'boxDropUp', ...EX_6A, ...EX_6C, ...EX_6D]);
     /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
@@ -69,6 +72,15 @@ describe('exclusive item mechanics', () => {
         const read = rows.filter(([, item]) => EX_6C.has(item.exclusive!.effect.kind));
         expect(read).toHaveLength(35);
         for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+    });
+
+    it('records EX-6d\'s two body kinds, which are no ability mechanic: 11 items', () => {
+        const read = rows.filter(([, item]) => EX_6D.has(item.exclusive!.effect.kind));
+        expect(read).toHaveLength(11);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+        expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['heal_pendant'] } })).toBe(0.5);
+        expect(exclusiveRegenIntervalScalar({ exclusiveGrant: { mechanics: ['merry_scarf'] } })).toBe(1);
+        expect(exclusiveRegenIntervalScalar(undefined)).toBe(1);
     });
 
     it('gives the weather-proof items Overcoat\'s chip immunity, and the Weather Cape every affliction in Clear', () => {

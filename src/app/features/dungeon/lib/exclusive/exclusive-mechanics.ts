@@ -58,6 +58,12 @@
  * EX-4c (doc 88 §8) added `boxDropUp`, no ability mechanic either:
  * `exclusiveBoxDropScalar`, which `TurnEngine.rollTreasureBoxDrop` reads off
  * the Pokémon that knocked the foe out.
+ * EX-6d (doc 88 §8) added two read here: `regenScale`
+ * (`exclusiveRegenIntervalScalar`, the natural recovery's clock) and
+ * `pickupUp` (`exclusiveItemOfKind`, Pickup with full hands). Its other two,
+ * `hiddenStairsUp` and `kecleonShopUp`, change the floor before any body
+ * stands on it, so they are never on a grant: the run holds them
+ * (`FloorBoosts`, `shared/lib/items/exclusive-floor-boosts.ts`).
  *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
@@ -81,8 +87,9 @@ import type { StatusType } from '../../../../shared/types/status';
  * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`),
  * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`), EX-6b's
  * `counterStatus` (`exclusiveCounterStatuses`), EX-6c's eleven
- * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`)
- * and EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`).
+ * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`),
+ * EX-4c's `boxDropUp` (`exclusiveBoxDropScalar`) and EX-6d's `regenScale`
+ * (`exclusiveRegenIntervalScalar`) and `pickupUp`.
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -115,6 +122,8 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'statusReflect',
     'moveReflect',
     'boxDropUp',
+    'regenScale',
+    'pickupUp',
 ]);
 
 /**
@@ -431,7 +440,7 @@ export function exclusiveCounterStatuses(
     );
 }
 
-/** The EX-6c kinds that carry no number of their own: having the item is all there is to read. */
+/** The EX-6c kinds, and EX-6d's `pickupUp`, that carry no number of their own: having the item is all there is to read. */
 export type ExclusivePlainKind =
     | 'thrownBounce'
     | 'thrownGuard'
@@ -441,7 +450,8 @@ export type ExclusivePlainKind =
     | 'invisibleWhenHit'
     | 'speedUpWhenHit'
     | 'statusReflect'
-    | 'moveReflect';
+    | 'moveReflect'
+    | 'pickupUp';
 
 /**
  * The name of the bag item that gives this body `kind` (EX-6c), for the log
@@ -463,6 +473,23 @@ export function exclusiveXpOnDamage(
         if (effect.kind === 'xpOnDamage') return { name, amount: effect.amount };
     }
     return null;
+}
+
+/**
+ * The bag's scalar on this body's natural-recovery INTERVAL (EX-6d,
+ * `regenScale`): one over the item's rate, 1 without one. Heal Dew's
+ * "while walking" is the same rate: Explorers of Sky gives it the effect the
+ * other eight carry, and natural recovery is the recovery a body has as
+ * turns go by, which waiting a turn passes as a step does. Two such items
+ * are one (EoS tests a flag); no Pokémon has two. Reads no RNG.
+ */
+export function exclusiveRegenIntervalScalar(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): number {
+    for (const { effect } of exclusiveEffectsOf(stats)) {
+        if (effect.kind === 'regenScale') return 1 / effect.scalar;
+    }
+    return 1;
 }
 
 /** A type this body's moves no longer lose power to (`PMDDamageContext.attackerMatchups`). */

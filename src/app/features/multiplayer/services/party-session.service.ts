@@ -284,6 +284,7 @@ import type {
 import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -344,6 +345,8 @@ export interface MissionOfferCollection {
     offers: DungeonMissionOffer[];
     /** False when any member has not cleared it, did not answer, or answered without `cleared`. */
     membersCleared: boolean;
+    /** Each other member's word on the run's floor boosts (doc 88 §8, EX-6d); one that said nothing is not here. */
+    floorOffers?: FloorBoostOffer[];
 }
 
 /**
@@ -1661,7 +1664,7 @@ export class PartySessionService {
         {
             dungeonId: string;
             expected: Set<string>;
-            offers: Map<string, { missions: Mission[]; cleared?: boolean }>;
+            offers: Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>;
             finish: () => void;
         }
     >();
@@ -2011,10 +2014,10 @@ export class PartySessionService {
             // square, because a silence caps the whole party (§5.1).
             void this.missionPlans
                 .answer(request.dungeonId)
-                .then(({ missions, cleared }) => {
+                .then(({ missions, cleared, floorOffer }) => {
                     if (!isCurrentRoom()) return;
                     this.sendMissionPlanResponseAction?.(
-                        { ...request, missions, cleared },
+                        { ...request, missions, cleared, ...(floorOffer ? { floorOffer } : {}) },
                         context.peerId,
                     );
                 })
@@ -2038,6 +2041,7 @@ export class PartySessionService {
             collector.offers.set(context.peerId, {
                 missions: response.missions,
                 cleared: response.cleared,
+                floorOffer: response.floorOffer,
             });
             if (collector.offers.size === collector.expected.size) collector.finish();
         };
@@ -4088,10 +4092,11 @@ export class PartySessionService {
         }
         const requestId = ++this.missionPlanRequestSeq;
         return new Promise(resolve => {
-            const offers = new Map<string, { missions: Mission[]; cleared?: boolean }>();
+            const offers = new Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>();
             const finish = () => {
                 if (!this.missionPlanCollectors.delete(requestId)) return;
                 clearTimeout(timer);
+                const floorOffers = [...offers.values()].flatMap(offer => offer.floorOffer ?? []);
                 resolve({
                     offers: [
                         { peerId: this.selfId, missions: ownMissions },
@@ -4104,6 +4109,7 @@ export class PartySessionService {
                         expected,
                         new Map([...offers].map(([peerId, offer]) => [peerId, offer.cleared])),
                     ),
+                    ...(floorOffers.length > 0 ? { floorOffers } : {}),
                 });
             };
             this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });

@@ -19687,6 +19687,7 @@
                 "exclusive-exp": "¡{{item}} de {{name}} convirtió el golpe en {{amount}} puntos de Exp.!",
                 "exclusive-throw-guard": "¡{{item}} falló! ¡{{guard}} de {{name}} lo desvió!",
                 "exclusive-throw-bounce": "¡{{item}} rebotó en {{guard}} de {{name}}!",
+                "exclusive-pickup": "¡{{name}} recogió {{item}} para la bolsa!",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
