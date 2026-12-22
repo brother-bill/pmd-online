@@ -7858,6 +7858,7 @@
         "story.fishing.msg.rodUnlocked.good": ["22f7abac362b19eb","22f7abac362b19eb"],
         "story.fishing.msg.rodUnlocked.super": ["d27bd9a3c8b14fec","d27bd9a3c8b14fec"],
         "story.fishing.msg.shiny": ["5ccfcd8730a2fc67","5ccfcd8730a2fc67"],
+        "story.fishing.msg.shinyHeld": ["4592690d7bd66cce","4592690d7bd66cce"],
         "story.fishing.msg.storageFull": ["2bae0b57b4d7e614","2bae0b57b4d7e614"],
         "story.fishing.msg.ticketCapHit": ["bf40691d5e74658d","bf40691d5e74658d"],
         "story.fishing.msg.ticketCapReached": ["e08117aa36b9d409","e08117aa36b9d409"],

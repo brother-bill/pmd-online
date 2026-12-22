@@ -356,7 +356,7 @@ does not.
 | Trade Post / parcel Pokémon withdrawal | **none** (`applyVaultWithdrawal`, `save.service.ts:4204`) | Nothing | No, but it **can pass 1,000**. |
 | Quiz tent retake | **none** (`completeQuiz`, `save.service.ts:1072`) | Nothing | No, but it **can pass 1,000**. |
 | Minecraft / brobot bring | `minecraft-transfer.service.ts:190`, `brobot-transfer.service.ts:170` | `…refusal.rosterFull` | No: it stays away. |
-| Pond catch | `fishing.service.ts:626`, `rosterStorageCap` (500 stored) | Log: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…" | **Yes**, a shiny too, from 500 stored. |
+| Pond catch | `CatchLandingService`, `rosterStorageCap` (500 stored) | Log: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…". A shiny: `story.fishing.msg.shinyHeld`, "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register…" | **Yes**, from 500 stored. A shiny is not: since 2026-12-22 it is held in `pendingPrizes`, claimed at the register. |
 
 The count shows in one place: the team desk's header meter, "{{used}} /
 {{cap}}", with `story.register.cap.full_hint` at the cap. There is no warning
@@ -407,6 +407,12 @@ string in en, es and ja, and no number changes. **(decided)**
    held in `pendingPrizes` like a raid prize and claimed at the register,
    with `story.register.cap.prize_held`. A shiny pond catch at the storage
    cap is held the same way.
+   *Built 2026-12-22, the pond half:* `CatchLandingService.landOrHoldShiny`
+   holds it with origin `pond` and no prize source. It counts as caught (Log,
+   tickets, contest bonus). The pond has its own line,
+   `story.fishing.msg.shinyHeld`, because `prize_held` says the roster is
+   full, and at 500 stored it need not be: Chansey hands it over at once when
+   the roster has room.
 3. **Warn before the wall.** At 950 and at each 10 after it, entering the
    square shows one notice: "Your roster holds {{used}} of {{cap}} Pokémon.
    Set some free at Chansey's desk to make room for new recruits." The team
@@ -516,7 +522,8 @@ raised. Whatever raises one decides the other in the same change.
 - none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
 - #7071 done: §7 ticket 3's warning, §5.3 item 3 (the meter and the square's notice), built on 2026-12-22
-- none (§7 ticket 3's other half and ticket 4, §5.3 items 2 and 5: proposed from this doc's pull request)
+- #7071 done: §7 ticket 3's hold for the pond, §5.3 item 2 (a shiny catch at 500 stored waits at the Guild Register), built on 2026-12-22
+- none (the rest of §7 ticket 3, and ticket 4, §5.3 items 2 and 5: proposed from this doc's pull request)
 - none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
 - none (§7 ticket 6, the production distribution: proposed; it needs the read-only production database, which this job could not reach)

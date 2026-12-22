@@ -3479,6 +3479,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/fishing/fishing.config.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/features/fishing/services/fishing.service.ts',
+            'src/app/features/fishing/services/catch-landing.service.ts',
             'src/app/features/fishing/lib/reel-sim.ts',
             'src/app/shared/lib/fishing-records/fishing-records.ts',
         ],
@@ -3499,6 +3500,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
