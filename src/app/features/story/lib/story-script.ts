@@ -4,7 +4,6 @@ import type {
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
-import { starterHomeTheme } from '../../../shared/config/home/starter-home.config';
 
 /** What the script needs to know about anyone who speaks. */
 export interface StorySpeakerInfo {
@@ -59,40 +58,11 @@ export interface StoryTranslator {
     instant(key: string, params?: object): unknown;
 }
 
-/** A species as a key segment: `Mr. Mime` → `mr-mime`. */
-function speciesSlug(species: string): string {
-    return species.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-}
-
-/**
- * One species' variant of a line (doc 13 §13): the line's SIBLING,
- * `<key>_species_<slug>`. Never `<key>.species_<slug>`: a line's key is a
- * leaf, and a pack cannot hold a string and a child at one key (nor a key
- * segment with a dot in it, `flattenPack` in pmd-contracts).
- */
-export function speciesVariantKey(key: string, species: string): string {
-    return `${key}_species_${speciesSlug(species)}`;
-}
-
-/**
- * The Partner's garnish for one line, most specific first (doc 60 §2.1):
- * its own species, then the starter its line is named for
- * (`STARTER_HOME_FAMILIES`), so a Charizard partner still does the
- * Charmander bit and a Raichu or a Pichu the Pikachu one. The caller tries
- * each, then the plain line.
- */
-export function partnerVariantKeys(key: string, species: string): string[] {
-    const own = speciesVariantKey(key, species);
-    const line = starterHomeTheme(species);
-    const named = line ? speciesVariantKey(key, line) : own;
-    return named === own ? [own] : [own, named];
-}
-
 /**
  * Keyed dialog pipeline (doc 14 §3): cutscene scripts pass i18n keys, this
  * resolves them with the standard params injected once ({{player}},
  * {{partner}} — doc 13 §14 rule 2). Partner lines try the species cute-
- * variant sibling first (`<key>_species_<slug>`, doc 13 §13) and fall back
+ * variant sibling first (`<key>.species_<slug>`, doc 13 §13) and fall back
  * to the base key. A missing key renders AS the key — authors see the gap
  * instead of a silent blank.
  */
@@ -139,17 +109,15 @@ export class StoryScript {
         return this.speak(this.cast.hero, key, emotion, extra, 'hero');
     }
 
-    /** The Partner speaks — with the species cute-variant fallback (`partnerVariantKeys`). */
+    /** The Partner speaks — with the species cute-variant fallback. */
     partner(key: string, emotion = 'Normal', extra?: Record<string, string>): StoryLine {
-        let text: string | null = null;
-        for (const variantKey of partnerVariantKeys(key, this.cast.partner.species)) {
-            const variant = this.trans.instant(variantKey, { ...this.params, ...extra });
-            if (typeof variant === 'string' && variant !== variantKey) {
-                text = variant;
-                break;
-            }
-        }
-        text ??= this.t(key, extra);
+        const slug = this.slug(this.cast.partner.species);
+        const variantKey = `${key}.species_${slug}`;
+        const variant = this.trans.instant(variantKey, { ...this.params, ...extra });
+        const text =
+            typeof variant === 'string' && variant !== variantKey
+                ? variant
+                : this.t(key, extra);
         return {
             text,
             speaker: speakerOf(this.cast.partner, emotion, 'partner'),
@@ -236,4 +204,7 @@ export class StoryScript {
         };
     }
 
+    private slug(species: string): string {
+        return species.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    }
 }
