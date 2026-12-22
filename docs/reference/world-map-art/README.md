@@ -72,6 +72,11 @@ Optional `sea.png`, `sky.png` and `marker-party.png` are **deliberately not
 made**. The backdrop paints its own sea and sky, the overlay mounts a strip
 only once it loads, and the brief excludes motion.
 
+_Since 2026-12-22 `sea.png` is on order_
+(`docs/art/orders/2026-12-22-world-map-sea-strip.md`). Its guide tiles and its
+own build, check and preview scripts are in `motion/sea/`. The picture itself
+is not drawn yet.
+
 ## Verification
 
 `pipeline/verify.mjs` writes `pipeline/verify-report.json`. All **92 checks
