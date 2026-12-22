@@ -33,7 +33,10 @@ import {
     type MoveRowPp,
 } from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import {
@@ -75,6 +78,14 @@ interface RelearnerMoveRow extends MoveRowFacts {
     readonly state: string;
     /** What it costs on this page ("500 Poké", "5 × Plank, 5 × Nails"), or '' (known, or the keep-4 page). */
     readonly price: string;
+    /** The TM page's price, material by material, for their pictures; none on a Poké page. */
+    readonly materials: readonly MaterialPart[];
+}
+
+/** One material of a price: "5 × Plank". */
+interface MaterialPart {
+    readonly itemId: string;
+    readonly text: string;
 }
 
 /** Each open counter's details panel gets its own DOM id. */
@@ -173,6 +184,7 @@ let nextDetailsId = 0;
         LibGameMenuRowDirective,
         MoveDetailsComponent,
         MoveRowComponent,
+        ItemIconComponent,
     ],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
@@ -180,7 +192,7 @@ let nextDetailsId = 0;
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
             <p class="hint">{{ hint() }}</p>
 
-            <div class="counter" [class.with-details]="shownMove() !== null">
+            <div class="counter" [class.with-details]="shownMove() !== null" [class.tm-stock]="onTmStock()">
                 <!-- The list owns Up/Down (the dialog's walk stands down and
                      forwards the d-pad to it as arrow keys); Left/Right hand
                      focus back to the walk, so the pad reaches Back. -->
@@ -198,6 +210,7 @@ let nextDetailsId = 0;
                              other page keeps its label. -->
                         <ng-template [libGameMenuRow]="options()" let-row let-i="index">
                             @if (moveRows()[i]; as move) {
+                            <span class="move-cell">
                             <app-move-row
                                 [name]="move.name"
                                 [type]="move.type"
@@ -205,12 +218,29 @@ let nextDetailsId = 0;
                                 [power]="move.power"
                                 [pp]="move.pp"
                                 [state]="move.state">
-                                @if (move.price) {
+                                @if (move.price && move.materials.length === 0) {
                                 <span class="price">{{ move.price }}</span>
                                 }
                             </app-move-row>
+                            <!-- The TM page's price is a line of its own: beside
+                                 the name it left the name no room. A move
+                                 already known keeps the line, empty, so the
+                                 rows stay one height. -->
+                            @if (onTmStock()) {
+                            <span class="price materials">
+                                @for (part of move.materials; track part.itemId) {
+                                <span class="material">@if (hasIcon(part.itemId)) {<app-item-icon class="item-art" [itemId]="part.itemId" (failed)="iconFailed(part.itemId)" />}{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
+                                }
+                            </span>
+                            }
+                            </span>
                             } @else {
-                            <span>{{ row.label }}</span>
+                            <span>
+                                @for (itemId of rowArt(row.value); track itemId) {
+                                <app-item-icon class="item-art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                                }
+                                {{ row.label }}
+                            </span>
                             }
                         </ng-template>
                     </lib-game-menu>
@@ -326,6 +356,45 @@ let nextDetailsId = 0;
                 font-size: max(var(--ui-text-floor, 0px), 0.86em);
                 white-space: nowrap;
             }
+
+            .move-cell {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            /* Under the move, in line with its badge. Whole materials wrap
+               when a narrow pane has no room for all three. */
+            .materials {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 0.4em;
+                min-height: 1.3em;
+                line-height: 1.3;
+            }
+
+            /* Three materials on one line: a wider list, and less of the
+               menu's own inset. */
+            .counter.with-details.tm-stock .list {
+                flex-basis: 330px;
+            }
+
+            .tm-stock lib-game-menu {
+                --lib-game-menu-item-padding: 12px 8px 12px 28px;
+            }
+
+            /* A material's picture beside its name. The negative margins
+               leave the line box to the text, so a row is as tall with a
+               picture as without one. */
+            .item-art {
+                display: inline-flex;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
         `,
     ],
 })
@@ -333,6 +402,8 @@ export class MoveRelearnerDialogComponent {
     protected readonly dialogRef = inject(DialogRef);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
     private readonly sync = inject(SyncService);
 
@@ -371,6 +442,9 @@ export class MoveRelearnerDialogComponent {
     /** The TM page's stock, confirm or keep-4 page is up: its purse is materials. */
     protected readonly onTmPage = computed(() => this.page() === 'tm' && this.step() !== 'member' && this.step() !== 'page');
 
+    /** The TM page's stock is up: each row carries its price on a second line. */
+    protected readonly onTmStock = computed(() => this.page() === 'tm' && this.step() === 'move');
+
     constructor() {
         void this.reload();
         effect(() => {
@@ -403,6 +477,7 @@ export class MoveRelearnerDialogComponent {
     }
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -585,14 +660,13 @@ export class MoveRelearnerDialogComponent {
      */
     private stockRow(move: string): RelearnerMoveRow {
         if (this.member()?.moves.includes(move)) return this.moveRow(move, this.knownWord(move), '');
-        const price =
-            this.page() === 'tm' ? this.materialsLabel(move) : this.t('common_units.poke', { amount: this.cost() });
-        return this.moveRow(move, '', price);
+        if (this.page() !== 'tm') return this.moveRow(move, '', this.t('common_units.poke', { amount: this.cost() }));
+        return this.moveRow(move, '', this.materialsLabel(move), this.materialParts(tmTutorCost(move)));
     }
 
-    private moveRow(name: string, state: string, price: string): RelearnerMoveRow {
+    private moveRow(name: string, state: string, price: string, materials: readonly MaterialPart[] = []): RelearnerMoveRow {
         const full = getPMDMove(name).pp;
-        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price };
+        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price, materials };
     }
 
     /**
@@ -619,14 +693,43 @@ export class MoveRelearnerDialogComponent {
     }
 
     private ingredientsLabel(inputs: readonly CraftIngredient[]): string {
-        return inputs
-            .map(input =>
-                this.t('story.relearner.materials.part', {
-                    qty: input.qty,
-                    name: getItemDef(input.itemId)?.name ?? input.itemId,
-                }),
-            )
-            .join(this.t('story.relearner.materials.separator'));
+        return this.materialParts(inputs)
+            .map(part => part.text)
+            .join(this.materialsSeparator());
+    }
+
+    private materialParts(inputs: readonly CraftIngredient[]): MaterialPart[] {
+        return inputs.map(({ itemId, qty }) => ({
+            itemId,
+            text: this.t('story.relearner.materials.part', { qty, name: this.itemName(itemId) }),
+        }));
+    }
+
+    protected materialsSeparator(): string {
+        return this.t('story.relearner.materials.separator');
+    }
+
+    /** The pictures before a plain row's label: the materials that teaching the chosen TM move spends. */
+    protected rowArt(value: string | undefined): readonly string[] {
+        if (value !== TEACH || this.step() !== 'confirm' || this.page() !== 'tm') return [];
+        return tmTutorCost(this.pending())
+            .map(input => input.itemId)
+            .filter(itemId => this.hasIcon(itemId));
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected hasIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** The TM page's purse: how many of each tutor material the bag and storage hold. */
@@ -687,7 +790,7 @@ export class MoveRelearnerDialogComponent {
             .filter(cost => !canPayTutor(cost, held));
         const short = tmShortfall(unpaid, held);
         if (short.length === 0) return hint;
-        const list = short.map(source => this.sourceLabel(source)).join(this.t('story.relearner.materials.separator'));
+        const list = short.map(source => this.sourceLabel(source)).join(this.materialsSeparator());
         return `${hint} ${this.t('story.relearner.sources.line', { list })}`;
     }
 
@@ -696,15 +799,14 @@ export class MoveRelearnerDialogComponent {
      * "Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll)".
      */
     private sourceLabel(source: TmMaterialSource): string {
-        const name = (itemId: string): string => getItemDef(itemId)?.name ?? itemId;
         const params = {
             station: this.t(`story.crafting.station.${source.station}`),
-            tools: source.tools.map(name).join(this.t('story.relearner.materials.separator')),
+            tools: source.tools.map(id => this.itemName(id)).join(this.materialsSeparator()),
             inputs: this.ingredientsLabel(source.inputs),
         };
         const made = this.t(source.tools.length ? 'story.relearner.sources.where-tools' : 'story.relearner.sources.where', params);
         const where = source.learn === 'scroll' ? this.t('story.relearner.sources.scroll', { where: made }) : made;
-        return this.t('story.relearner.sources.part', { item: name(source.itemId), where });
+        return this.t('story.relearner.sources.part', { item: this.itemName(source.itemId), where });
     }
 
     /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */

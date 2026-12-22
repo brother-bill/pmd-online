@@ -7,7 +7,9 @@ import { matchesStorageKind, type StorageKind } from '../../../../shared/lib/ite
  * "Held items" plus "band" is the held items whose name says band.
  *
  * The name searched is the one the tile shows, in the player's language,
- * so whatever the dialog draws is what a query is matched against.
+ * and whatever else the dialog says a row answers to (`textOf`): the item's
+ * English name, for a player who learned "Oran" before the names were
+ * translated.
  */
 
 /** What the dialog narrows its lists by. */
@@ -61,18 +63,20 @@ export function matchesStorageSearch(name: string, query: string): boolean {
 /**
  * One side's rows after the door, the kind and the search, in their own
  * order. `accepts` is the door's rule (the home chest takes only what is
- * kept at home; Kangaskhan's counter everything).
+ * kept at home; Kangaskhan's counter everything). `textOf` is what a row is
+ * searched by, its name unless the caller has more names for it.
  */
 export function filterStorageList<T extends { readonly itemId: string; readonly name: string }>(
     rows: readonly T[],
     filter: StorageListFilter,
     accepts: (itemId: string) => boolean = () => true,
+    textOf: (row: T) => string = row => row.name,
 ): T[] {
     const terms = searchTerms(filter.query);
     return rows.filter(row => {
         if (!accepts(row.itemId) || !matchesStorageKind(row.itemId, filter.kind)) return false;
         if (terms.length === 0) return true;
-        const folded = foldSearchText(row.name);
+        const folded = foldSearchText(textOf(row));
         return terms.every(term => folded.includes(term));
     });
 }

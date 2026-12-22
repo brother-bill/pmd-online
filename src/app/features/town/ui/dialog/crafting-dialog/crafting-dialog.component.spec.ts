@@ -13,6 +13,7 @@ import type { CraftRecipeDef } from '../../../../../shared/config/craft-recipes.
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 // The real English pack, so the spec reads the sentences a player hears.
 function instant(key: string, params?: Record<string, string | number>): string {
@@ -117,6 +118,23 @@ describe('CraftingDialogComponent', () => {
         TestBed.inject(ApplicationRef).tick();
         await settle();
     }
+
+    it("names outputs, materials and tools in the player's language, through a switch", async () => {
+        const pack = switchablePack('es');
+        for (const provider of pack.providers) TestBed.configureTestingModule({ providers: [provider] });
+        bag = [{ itemId: 'wood', qty: 1 }];
+        await open();
+        const needNames = () => [...document.querySelectorAll('.need-name')].map(node => node.textContent!.trim());
+        expect(rowNames()[0]).toBe('Tablón');
+        expect(detailName()).toBe('Tablón');
+        expect(needNames()).toEqual(['Madera', 'Sierra']);
+        expect(why()).toBe('Necesitas: Sierra. No tienes suficiente: Madera (1 de 2).');
+        pack.language.set('en');
+        await settle();
+        expect(rowNames()[0]).toBe('Plank');
+        expect(needNames()).toEqual(['Wood', 'Saw']);
+        expect(why()).toContain('Saw');
+    });
 
     describe('layout', () => {
         it('opens on the station pressed, with a tab per station in table order', async () => {

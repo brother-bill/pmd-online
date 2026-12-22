@@ -97,8 +97,9 @@ describe('KecleonShopDialogComponent — who can learn a TM', () => {
         ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
     ];
     const flag = (cell: HTMLElement): string => cell.querySelector('.flag')?.textContent?.trim() ?? '';
-    /** The disc's move, read back off the cell's name ("TM Flamethrower"). */
-    const moveOf = (cell: HTMLElement): string => cell.querySelector('.name')!.textContent!.trim().replace(/^TM\s+/, '');
+    /** The disc's move, read back off the cell's name: the stub echoes the `item_names.tm` line with its params. */
+    const moveOf = (cell: HTMLElement): string =>
+        /"move":"([^"]+)"/.exec(cell.querySelector('.name')!.textContent!)![1];
 
     it('marks a disc your Pokémon can learn, says how many in its label, and names them in the Buy panel', async () => {
         save.roster = [mon('magi', 'Magikarp'), mon('mew', 'Mew', { partySlot: 0 })];

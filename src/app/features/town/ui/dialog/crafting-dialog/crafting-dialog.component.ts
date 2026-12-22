@@ -9,7 +9,8 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../../../shared/config/craft-recipes.config';
@@ -602,6 +603,8 @@ export class CraftingDialogComponent {
 
     protected readonly data = injectDialogData(CRAFTING_DIALOG);
     private readonly trans = inject(TranslationService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -756,6 +759,7 @@ export class CraftingDialogComponent {
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
@@ -890,7 +894,7 @@ export class CraftingDialogComponent {
     }
 
     private itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected hasIcon(itemId: string): boolean {

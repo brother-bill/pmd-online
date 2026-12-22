@@ -29,10 +29,11 @@ import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
-import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
-import { EGG_ITEM_ID, describeItem, isEggItem } from '../../../../../shared/config/item-registry';
+import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
 import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { EGG_ART } from '../../../../../shared/config/egg-art.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -676,7 +677,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                         } @else { ? }
                     </span>
                     <div class="egg-words">
-                        <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName }}</h3>
+                        <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName() }}</h3>
                         @for (line of eggLines(); track $index) {
                         <p class="egg-state">{{ line }}</p>
                         }
@@ -1190,6 +1191,8 @@ export class StorageDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1267,6 +1270,7 @@ export class StorageDialogComponent {
         ` + ${SHORT_SHELF_FOOT_REAL_PX} * var(--ui-real-px, 1px))`;
 
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         return this.trans.instant(key, params) as string;
     }
 
@@ -1392,7 +1396,7 @@ export class StorageDialogComponent {
      */
     protected readonly eggTabArt = inject(AssetService).getAssetUrl(EGG_ART.tab);
     protected readonly eggTabArtFailed = signal(false);
-    protected readonly eggName = this.itemName(EGG_ITEM_ID);
+    protected readonly eggName = computed(() => this.itemName(EGG_ITEM_ID));
     /** The waiting Egg's state in words (doc 91 §9), one string a line. */
     protected readonly eggLines = computed(() => {
         const egg = this.egg();
@@ -1458,12 +1462,12 @@ export class StorageDialogComponent {
      * cell's label, under the tile's name and in the detail pane.
      */
     protected readonly bag = signal<
-        { itemId: string; name: string; qty: number; stacks: number; stickyQty: number }[]
+        { itemId: string; qty: number; stacks: number; stickyQty: number }[]
     >([]);
     protected readonly storage = signal<
-        { itemId: string; name: string; qty: number; stacks: number }[]
+        { itemId: string; qty: number; stacks: number }[]
     >([]);
-    protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
+    protected readonly locked = signal<{ itemId: string; lockedQty: number }[]>([]);
     /** Every limit's use, cap and waiting copies (doc 57), as the vault header counts them. */
     private readonly usage = signal<StorageUsage>(perPool({ used: 0, cap: 0, locked: 0 }));
     /** Every limit (doc 57): a deposit is held to its own item's. */
@@ -1561,10 +1565,10 @@ export class StorageDialogComponent {
      * cell instead, and the cell says "Locked" in its label.
      */
     protected readonly vaultCells = computed<StorageCell[]>(() => [
-        ...this.storage().map(row => ({ ...row, stickyQty: 0, locked: false })),
+        ...this.storage().map(row => ({ ...row, name: this.itemName(row.itemId), stickyQty: 0, locked: false })),
         ...this.locked().map(row => ({
             itemId: row.itemId,
-            name: row.name,
+            name: this.itemName(row.itemId),
             qty: row.lockedQty,
             stacks: 1,
             stickyQty: 0,
@@ -1577,10 +1581,15 @@ export class StorageDialogComponent {
         if (this.side() === 'eggs') return [];
         const all =
             this.side() === 'bag'
-                ? this.bag().map(row => ({ ...row, locked: false }))
+                ? this.bag().map(row => ({ ...row, name: this.itemName(row.itemId), locked: false }))
                 : this.vaultCells();
-        return filterStorageList(all, { kind: this.kind(), query: this.query() }, itemId =>
-            this.accepts(itemId),
+        // Searched by the name on the tile and by the English one, so a
+        // player who learned "Oran" still finds the Baya Aranja.
+        return filterStorageList(
+            all,
+            { kind: this.kind(), query: this.query() },
+            itemId => this.accepts(itemId),
+            cell => `${cell.name} ${getItemDef(cell.itemId)?.name ?? ''}`,
         );
     });
 
@@ -1623,6 +1632,7 @@ export class StorageDialogComponent {
             title: cell.name,
             sub: this.cellDetail(cell),
             description: describeItem(cell.itemId),
+            descriptionLang: 'en',
         };
     });
 
@@ -2236,7 +2246,7 @@ export class StorageDialogComponent {
     }
 
     private itemName(itemId: string): string {
-        return ITEM_CONFIGS[itemId]?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     private async refresh(): Promise<void> {
@@ -2245,7 +2255,6 @@ export class StorageDialogComponent {
         await this.save.normalizeStorageOverflow();
         const toRow = (entry: { itemId: string; qty: number }) => ({
             itemId: entry.itemId,
-            name: this.itemName(entry.itemId),
             qty: entry.qty,
             stacks: slotsForQty(entry.itemId, entry.qty),
         });
@@ -2267,7 +2276,6 @@ export class StorageDialogComponent {
                 .filter(s => s.lockedQty > 0)
                 .map(s => ({
                     itemId: s.itemId,
-                    name: this.itemName(s.itemId),
                     lockedQty: s.lockedQty,
                 })),
         );

@@ -14,6 +14,7 @@ import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -143,7 +144,7 @@ function flushMicrotasks(): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-async function open(save: ReturnType<typeof makeSave>) {
+async function open(save: ReturnType<typeof makeSave>, pack?: ReturnType<typeof switchablePack>) {
     TestBed.configureTestingModule({
         // The details panel (`app-move-details`) reads its words through the
         // translate pipe, so the real pack goes there too.
@@ -153,6 +154,7 @@ async function open(save: ReturnType<typeof makeSave>) {
             { provide: TranslationService, useValue: transStub },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            ...(pack?.providers ?? []),
         ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -509,6 +511,7 @@ describe('each move is its row (doc 85 §3, §10)', () => {
         }));
     }
 
+    const icons = (within: Element) => within.querySelectorAll('app-item-icon').length;
     const fullPp = (move: string) => ({ now: getPMDMove(move).pp, max: getPMDMove(move).pp });
 
     it('keeps the member and page lists as plain labels', async () => {
@@ -556,9 +559,54 @@ describe('each move is its row (doc 85 §3, §10)', () => {
         await ui.pick('tm');
 
         const rest = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Rest')!;
-        expect(rest.row!.querySelector('.price')!.textContent!.trim()).toBe('5 × Plank, 5 × Nails');
+        // On its own line, so the move's name keeps the row.
+        expect(rest.row!.querySelector('.price')).toBeNull();
+        expect(rest.item.querySelector('.price')!.textContent!.trim()).toBe('5 × Plank, 5 × Nails');
         expect(rest.row!.querySelector('app-move-category-icon')!.getAttribute('data-category')).toBe('Status');
         expect(rest.aria).toContain('5 × Plank, 5 × Nails');
+        // One decorative picture a material, on the price and on Teach it.
+        expect(icons(rest.item.querySelector('.price')!)).toBe(2);
+    });
+
+    it('keeps the price line, empty, on a TM row it already knows, so rows stay one height', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Rest'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        const all = rows(ui);
+        expect(all.every(row => row.item.querySelectorAll('.price.materials').length === 1)).toBe(true);
+        const rest = all.find(row => row.row?.getAttribute('data-move') === 'Rest')!;
+        expect(rest.item.querySelector('.price')!.textContent!.trim()).toBe('');
+        expect(rest.row!.querySelector('.state')!.textContent!.trim()).toBe('already knows it');
+    });
+
+    it('draws no picture beside a Poké price', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        expect(icons(ui.fixture.nativeElement as HTMLElement)).toBe(0);
+        await ui.pick('Ember');
+        expect(icons(ui.fixture.nativeElement as HTMLElement)).toBe(0);
+    });
+
+    it("names the materials in the player's language, through a switch, with their pictures on Teach it", async () => {
+        const pack = switchablePack('es');
+        const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }] }), pack);
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        const price = () => rows(ui).find(row => row.row?.getAttribute('data-move') === 'Rest')!.item.querySelector('.price')!;
+        expect(price().textContent!.trim()).toBe('5 × Tablón, 5 × Clavos');
+        expect(ui.component.hint()).toContain('Lingote de Hierro');
+        expect(ui.component.hint()).not.toContain('Iron Ingot');
+        pack.language.set('en');
+        expect(rows(ui).length).toBeGreaterThan(0);
+        expect(price().textContent!.trim()).toBe('5 × Plank, 5 × Nails');
+        pack.language.set('es');
+
+        await ui.pick('Rest');
+        const [teach, other] = rows(ui);
+        expect(teach.text).toBe('Enseñarlo: 5 × Tablón, 5 × Clavos');
+        expect(icons(teach.item)).toBe(2);
+        expect(icons(other.item)).toBe(0);
     });
 
     it('keeps the confirm page plain, and draws the keep-4 page\'s moves as rows with no price', async () => {

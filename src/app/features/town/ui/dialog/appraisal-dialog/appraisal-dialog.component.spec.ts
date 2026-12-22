@@ -5,8 +5,10 @@ import type { BagRow } from '../../../../../core/services/save/save.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { TREASURE_BOX } from '../../../../../shared/config/treasure-box.config';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { depositBoxPrizesFor } from '../../../../../shared/lib/items/deposit-box';
 import { TREASURE_BOX_PRIZES, treasureBoxPrizesFor } from '../../../../../shared/lib/items/treasure-box';
+import { packText, switchablePack } from '../../../../../../testing/switchable-pack';
 import { AppraisalDialogComponent } from './appraisal-dialog.component';
 
 /**
@@ -44,12 +46,13 @@ function fakeSave(rows: BagRow[], opts: { cap?: number; team?: string[] } = {}) 
 
 const row = (itemId: string, qty = 1, stickyQty = 0): BagRow => ({ itemId, qty, stickyQty });
 
-async function render(save: ReturnType<typeof fakeSave>) {
+async function render(save: ReturnType<typeof fakeSave>, pack?: ReturnType<typeof switchablePack>) {
     TestBed.configureTestingModule({
         imports: [AppraisalDialogComponent],
         providers: [
             { provide: SaveService, useValue: save },
             { provide: TranslationService, useValue: { instant } },
+            ...(pack?.providers ?? []),
         ],
     });
     const fixture = TestBed.createComponent(AppraisalDialogComponent);
@@ -63,6 +66,9 @@ async function render(save: ReturnType<typeof fakeSave>) {
     const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('button.action')];
     const words = (node: Element | null) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
     return {
+        root,
+        buttons,
+        settle,
         labels: () => buttons().map(words),
         note: () => words(root.querySelector('.note')),
         open: async (name: string) => {
@@ -102,6 +108,42 @@ describe('AppraisalDialogComponent', () => {
         const { open } = await render(save);
         await open('Treasure Box');
         expect(save.writes[1]).toBe(`+${TREASURE_BOX_PRIZES[TREASURE_BOX_PRIZES.length - 1].itemId}`);
+    });
+
+    it('draws one decorative picture a row, and the prize beside what he found', async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const { root, buttons, open } = await render(fakeSave([row('box_nifty'), row(TREASURE_BOX.id, 2)]));
+        expect(buttons().map(button => button.querySelectorAll('.item-art[aria-hidden="true"] app-item-icon').length)).toEqual([1, 1]);
+        expect([...root.querySelectorAll('.action img')].every(img => img.getAttribute('alt') === '')).toBe(true);
+        expect(root.querySelector('.note')).toBeNull();
+        await open('Nifty Box');
+        expect(root.querySelectorAll('.note app-item-icon')).toHaveLength(1);
+    });
+
+    it('keeps the picture\'s box on a row whose art will not load, so rows stay one height', async () => {
+        const { buttons, settle } = await render(fakeSave([row('box_nifty')]));
+        for (let i = 0; i < 5; i++) {
+            buttons()[0].querySelector('img')?.dispatchEvent(new Event('error'));
+            await settle();
+        }
+        expect(buttons()[0].querySelector('app-item-icon')).toBeNull();
+        expect(buttons()[0].querySelectorAll('.item-art')).toHaveLength(1);
+    });
+
+    it("names the boxes and the prize in the player's language, through a switch", async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const pack = switchablePack('es');
+        const { labels, note, open, settle } = await render(fakeSave([row('box_nifty'), row(TREASURE_BOX.id)]), pack);
+        expect(labels()).toEqual(['Abrir Cofre Gracia', 'Abrir Cofre del Tesoro']);
+        await open('Cofre Gracia');
+        const prize = depositBoxPrizesFor('box_nifty')[0];
+        const prizeEs = itemNameText(prize, (key, params) => packText('es', key, params));
+        expect(prizeEs).not.toBe(getItemDef(prize)!.name);
+        expect(note()).toBe(`Has abierto Cofre Gracia: ¡dentro había ${prizeEs}!`);
+        pack.language.set('en');
+        await settle();
+        expect(labels()).toEqual(['Open the Treasure Box']);
+        expect(note()).toBe(`Nifty Box opened: a ${getItemDef(prize)!.name} was inside!`);
     });
 
     it('refuses on a full bag and keeps the box', async () => {
