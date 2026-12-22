@@ -20,3 +20,10 @@ export function recipesTaughtBy({ beats, rankTier }: CraftTeachingState): string
         recipe => recipe.id,
     );
 }
+
+/** The ids of the recipes reaching rank `tier` itself teaches, for its ceremony; most ranks teach none. */
+export function recipesTaughtAtRank(tier: number): string[] {
+    return CRAFT_RECIPES.filter(({ taughtBy }) => taughtBy?.kind === 'rank' && taughtBy.tier === tier).map(
+        recipe => recipe.id,
+    );
+}

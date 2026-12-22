@@ -50,6 +50,7 @@ import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
+import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
@@ -528,6 +529,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
+    private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -3518,6 +3520,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /** Learn and name the recipes the story and the ranks have taught (`TaughtRecipesNoticeService`). */
+    private async noticeTaughtRecipes(): Promise<void> {
+        await this.taughtRecipesNotice.noticeIfTaught().catch(this.crashReports.reportRejection('hub/taught-recipes'));
+    }
+
     private async performHubEntryFlow(): Promise<void> {
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
@@ -3683,9 +3690,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/egg-hatch')(error);
         }
         if (!alive()) return;
+        // Recipes the story or a rank taught (doc 53 §15) are named in one
+        // notice. After the Egg's, whose notice is said once a session and
+        // would be lost under this one; these keep until a notice is free.
+        await this.noticeTaughtRecipes();
+        if (!alive()) return;
         // A roster close to its cap gets one notice per step (doc 93 §5.3).
-        // One notice is up at a time, so the Egg's goes first and this one
-        // keeps, unrecorded, until the next entry.
+        // One notice is up at a time, so the Egg's and the recipes' go first
+        // and this one keeps, unrecorded, until the next entry.
         try {
             if (!eggNoticeShown) await this.rosterCapNotice.noticeIfNear();
         } catch (error) {
@@ -3717,6 +3729,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
+        // The recipes again, for one the beat just played teaches.
+        if (alive()) await this.noticeTaughtRecipes();
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the

@@ -1925,6 +1925,10 @@
             "haul": {
                 "learned": "📜 Learned: {{name}}"
             },
+            "taught": {
+                "learned": "📜 Learned: {{names}}",
+                "dismiss": "OK"
+            },
             "title": "Crafting",
             "stations": "Crafting stations",
             "station": {
@@ -18091,7 +18095,8 @@
                 "now": "You are now a {{rank}} Rank rescue team!",
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "bag": "Bag expanded to {{slots}} slots.",
-                "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots."
+                "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
+                "recipe": "📜 New recipe: {{name}}"
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",

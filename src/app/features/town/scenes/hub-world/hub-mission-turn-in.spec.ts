@@ -54,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; recipesThrow?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -74,6 +74,11 @@ describe('the square entry: where the turn-in step sits', () => {
         const noticeIfNear = vi.fn(async () => {
             order.push('roster-cap');
             if (options.capThrows) throw new Error('cap broke');
+            return false;
+        });
+        const noticeIfTaught = vi.fn(async () => {
+            order.push('recipes');
+            if (options.recipesThrow) throw new Error('recipes broke');
             return false;
         });
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
@@ -99,6 +104,7 @@ describe('the square entry: where the turn-in step sits', () => {
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
             eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
             rosterCapNotice: { noticeIfNear },
+            taughtRecipesNotice: { noticeIfTaught },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
             refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
@@ -110,10 +116,10 @@ describe('the square entry: where the turn-in step sits', () => {
         return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the roster cap, the Old Well and the story beat', async () => {
+    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the taught recipes, the roster cap, the Old Well and the story beat, then the recipes again', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'roster-cap', 'old-well', 'beat', 'old-well']);
+        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 
     it('the roster cap notice waits for another entry when the Egg has said its own', async () => {
@@ -127,7 +133,14 @@ describe('the square entry: where the turn-in step sits', () => {
         const { crashReports, order, run } = entry({ eggThrows: true, capThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/egg-hatch', 'hub/roster-cap-notice']);
-        expect(order.slice(order.indexOf('roster-cap'))).toEqual(['roster-cap', 'old-well', 'beat', 'old-well']);
+        expect(order.slice(order.indexOf('roster-cap'))).toEqual(['roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('a taught-recipes notice that throws is reported each time, and the entry carries on', async () => {
+        const { crashReports, order, run } = entry({ recipesThrow: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/taught-recipes', 'hub/taught-recipes']);
+        expect(order.slice(order.indexOf('recipes'))).toEqual(['recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 
     it('holds the walker while it works and hands it back', async () => {
@@ -155,7 +168,7 @@ describe('the square entry: where the turn-in step sits', () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'roster-cap', 'old-well', 'beat', 'old-well']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 });
 

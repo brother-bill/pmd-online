@@ -3,13 +3,18 @@ import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { craftOutputName } from '../../../../shared/lib/craft-resolver/craft-output-name';
+import { recipesTaughtAtRank } from '../../../../shared/lib/craft-resolver/craft-teaching';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService, type EggReceipt } from '../egg.service';
+import { TaughtRecipesNoticeService } from '../taught-recipes-notice.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -55,6 +60,9 @@ export class MissionPayoutService {
     private readonly dialogService = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly eggs = inject(EggService);
+    private readonly crafting = inject(CraftingService);
+    private readonly taughtNotice = inject(TaughtRecipesNoticeService);
+    private readonly crashReports = inject(CrashReportService);
 
     /**
      * Pay a completed mission, or null when the ledger refused it (already
@@ -196,9 +204,11 @@ export class MissionPayoutService {
 
     /**
      * The rank-up ceremony, one story box per tier crossed. Resolves when
-     * the last one closes.
+     * the last one closes. A tier that teaches a recipe says so on a last
+     * line (doc 53 §15), the first time only.
      */
     async showRankUps(crossed: readonly RankUp[]): Promise<void> {
+        const learned = await this.learnRankRecipes(crossed);
         const closings = crossed.map(tier => {
             const lines = [
                 this.t('story.board.rank-up.congrats'),
@@ -215,6 +225,9 @@ export class MissionPayoutService {
                     : tier.rewardMoney > 0
                         ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
                         : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
+                ...taughtBy(tier)
+                    .filter(id => learned.has(id))
+                    .map(id => this.t('story.board.rank-up.recipe', { name: craftOutputName(id, (key, params) => this.t(key, params)) })),
             ];
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
                 StoryTextDialogComponent,
@@ -225,6 +238,27 @@ export class MissionPayoutService {
         await Promise.all(closings);
     }
 
+    /**
+     * Learn what the crossed tiers teach before the ceremony names it, so the
+     * square's notice (`TaughtRecipesNoticeService`) does not say it again,
+     * and return the ids that were new. `learnTaught` learns the story's
+     * recipes too: what no line here names is handed to that notice. A write
+     * that fails costs the line, never the ceremony, and leaves the recipe
+     * for the notice.
+     */
+    private async learnRankRecipes(crossed: readonly RankUp[]): Promise<ReadonlySet<string>> {
+        const named = new Set(crossed.flatMap(taughtBy));
+        if (named.size === 0) return named;
+        try {
+            const learned = await this.crafting.learnTaught();
+            this.taughtNotice.hold(learned.filter(id => !named.has(id)));
+            return new Set(learned);
+        } catch (error) {
+            this.crashReports.reportRejection('rank-up/taught-recipes')(error);
+            return new Set();
+        }
+    }
+
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
     }
@@ -233,6 +267,11 @@ export class MissionPayoutService {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
+}
+
+/** The recipes a crossed tier teaches; none when it is climbed back into. */
+function taughtBy(tier: RankUp): string[] {
+    return tier.repeat ? [] : recipesTaughtAtRank(tier.tier);
 }
 
 /**

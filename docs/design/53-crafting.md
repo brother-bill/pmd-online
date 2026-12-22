@@ -1480,6 +1480,15 @@ haul never drops one and the Workshop never sells one:
   tier, or a higher `rank-paid:<tier>` flag), so a Kecleon theft takes no
   recipe back.
 - A recipe learned from a scroll before this stays known: `known` only grows.
+- **Said when learned (2026-12-22).** A first-time rank's ceremony adds a
+  line ("📜 New recipe: Bronze Trophy", `MissionPayoutService.showRankUps`).
+  Everything else is one screen notice in the square ("📜 Learned: …",
+  `TaughtRecipesNoticeService`), asked after the owed grants are placed and
+  again after the entry's story beat. That covers a beat, a rank reached with
+  no ceremony (a first clear's points) and a save already past either. While
+  another notice is up nothing is learned there, so the recipes are named on
+  the next call. The crafting dialog still learns in silence, for a player who
+  opens it first: its list shows the recipe.
 - An undiscovered rank recipe names its rank. A story one says only that it is
   learned as the story goes on, so the silhouette gives nothing away.
 
