@@ -9,7 +9,7 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
  * owns every press and the line that follows:
  *
  * - `VowPen`, the clock: it writes the answer one letter at a time, asks for
- *   one pen stroke per tick that wrote a letter, finishes on the first press
+ *   a pen stroke while letters are being written, one at a time, finishes on the first press
  *   and sends the page away on the next, the typewriter's rule. Under Reduce
  *   motion it writes at once with a single stroke and the page does not
  *   slide.
@@ -30,6 +30,8 @@ export interface VowPenOptions {
     letterMs: number;
     /** The slide away (`BALANCE.vowPage.slideMs`). */
     slideMs: number;
+    /** How long one stroke's sound lasts (`BALANCE.vowPage.strokeMs`): the next waits for it, so they never pile up. */
+    strokeMs: number;
     /** Play one pen stroke. */
     stroke: () => void;
     /** The page has gone: the box reads on. Called once. */
@@ -66,9 +68,9 @@ export class VowPen {
 
     /**
      * Start writing. The count comes from ELAPSED time, as the text crawl's
-     * does: a late tick on a busy main thread writes every letter it owes,
-     * with one stroke for them all, so the pen never falls behind the clock
-     * and never strokes faster than once a tick.
+     * does: a late tick on a busy main thread writes every letter it owes, so
+     * the pen never falls behind the clock. One stroke's sound covers the
+     * letters written while it lasts (`strokeMs`).
      */
     start(): void {
         this.stop();
@@ -82,12 +84,16 @@ export class VowPen {
         this._shown.set(0);
         this._phase.set('writing');
         const startedAt = performance.now();
+        let strokedAt = -Infinity;
         this.writeTimer = setInterval(() => {
             const owed = Math.min(total, Math.floor((performance.now() - startedAt) / this.options.letterMs));
             const at = this._shown();
             if (owed <= at) return;
             this._shown.set(owed);
-            if (this.letters.slice(at, owed).some(isStroke)) this.options.stroke();
+            if (performance.now() - strokedAt >= this.options.strokeMs && this.letters.slice(at, owed).some(isStroke)) {
+                strokedAt = performance.now();
+                this.options.stroke();
+            }
             if (owed >= total) {
                 this.stopWriting();
                 this._phase.set('written');
