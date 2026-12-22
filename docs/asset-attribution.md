@@ -228,17 +228,6 @@ in the run's `publish.json` (records `review/guild-entrance-h2-ship/`).
 | The banner | Square v5's own lamp post (`objects/lamp-w-hedge-s-208-393.png`) with a pennant cut from Xatu's carpet in the square v5 painting, the square's lantern on the cloth | Square v5's own art, recut; its corners and outline are hand edits made in PixelLab's pixelart_workbench, which the script replays (`BANNER_CORNERS`). Credited as square v5 is (below) |
 | The grass lip | The grass blades off Ampharos's sand pad in the square v5 painting | Square v5's own art, recut. Credited as square v5 is (below) |
 
-**The stairs' foot in the guild hall** (`feature/district/guild-hall-stair-foot.png`,
-doc 87 §3.5.4, cut 2026-12-19 and waiting on its upload) is cut by the same
-script's `hall` from two sources, with nothing drawn new: the hall's own
-painting, Explorers of Sky's guild middle level
-(`feature/zone/eos/g01p03a-png-878/frame0.png`, its own `manual.json` row,
-an original-game render with no reuse license established), for its colors,
-its roof band and its brick, and the earth stairs above (`p01p03a`, the same
-sha256) for its steps. The sha256 of the
-inputs and the sheet are in the run's `publish.json` (records
-`review/guild-hall-stair-foot/`).
-
 **Square v5 itself has no row in this inventory today.** It has been every
 player's square since 2026-10-23 (doc 42 §13), and neither `manual.json` nor
 this document records who made its export, its painting or its sheets, or
