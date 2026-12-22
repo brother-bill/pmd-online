@@ -217,7 +217,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     speedUpWhenHit: { support: 'adapt', path: 'travel level step, on a chance when hit' },
     damageDealtScale: { support: 'adapt', path: 'a damage multiplier in `calculatePMDDamage`' },
     statMovesShareParty: { support: 'new', path: 'stat-move targeting' },
-    typeShiftResist: { support: 'new', path: 'the damage path types from the species (why Color Change is declined), so this needs that wall moved' },
+    typeShiftResist: { support: 'new', path: 'a type chosen by the hit has no co-op wire field (why Color Change is declined; doc 98 §2)' },
     moveReflect: { support: 'adapt', path: 'Magic Coat\'s reflect, on a chance' },
     absorbTeamPoison: { support: 'new', path: 'team status transfer' },
 };

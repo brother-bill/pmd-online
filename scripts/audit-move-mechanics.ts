@@ -493,6 +493,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     selfKo: 'self-KO',
     explosion: 'explosion',
     hpCost: 'HP cost',
+    typeCost: 'type cost',
     charge: 'charge',
     recharge: 'recharge',
     repeatLockout: 'repeat lockout',

@@ -143,6 +143,13 @@ const EFFECTS: readonly EffectRow[] = [
     // Rows for their dungeon price's description (doc 83 §3.16): each plays
     // the sheet named after it, as the adapter infers it.
     ['Misty Explosion', 'special', 'Misty_Explosion'],
+    // The live type changes' descriptions (doc 98): the looks the adapter
+    // infers for them.
+    ['Double Shock', 'melee', 'Double_Shock', { beamFallback: 'Lightning' }],
+    ['Soak', 'status', 'Soak'],
+    ['Magic Powder', 'status', 'Magic_Powder'],
+    ["Forest's Curse", 'status', "Forest's_Curse"],
+    ['Trick-or-Treat', 'status', 'Trick-or-Treat'],
     ['Mind Blown', 'special', 'Mind_Blown'],
     ['Steel Beam', 'projectile', 'Steel_Beam'],
     // Its teammate heal's description (move-rules/ally-heal.ts): the sheet

@@ -188,6 +188,7 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    MoveTypeCost,
     StageRider,
     StageSteps,
 } from './move-rules/move-rule';

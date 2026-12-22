@@ -188,6 +188,15 @@ export interface PMDDamageContext {
     defenderLevel: number;
     attackerTypes: TypeName[];
     defenderTypes: TypeName[];
+    /**
+     * The attacker's types when a state changed them (doc 98: Double Shock,
+     * Roost, Soak and the rest), read for the same-type bonus and by every
+     * rule that asks its type. An empty list is a typeless body. Absent: the
+     * species' own types.
+     */
+    attackerRetyped?: TypeName[];
+    /** The defender's, the same way: every type step reads them, a third type included. */
+    defenderRetyped?: TypeName[];
     weather?: string;
     /**
      * The terrain on the floor (#6486, part 15), read by Quark Drive as

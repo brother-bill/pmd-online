@@ -85,6 +85,7 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
+import { lacksTypeCost } from './live-types';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import {
     strikeDamageContext,
@@ -368,6 +369,8 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // on a solo floor its cast is the trap, which the status scorer weighs.
     if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
+    // Double Shock with no Electric left to spend fails (doc 98).
+    if (lacksTypeCost(entity, moveName)) return false;
     return true;
 }
 

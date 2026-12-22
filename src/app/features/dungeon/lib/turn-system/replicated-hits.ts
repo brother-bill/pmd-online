@@ -95,7 +95,7 @@ export function replicatedHitsFromResults(
 /** A status that is done TO its holder; an unknown name is neither. */
 function isAffliction(status: string): boolean {
     const meta = Object.hasOwn(STATUS_META, status) ? STATUS_META[status as keyof typeof STATUS_META] : undefined;
-    return meta !== undefined && meta.beneficial !== true;
+    return meta !== undefined && meta.beneficial !== true && meta.ownPrice !== true;
 }
 
 /**

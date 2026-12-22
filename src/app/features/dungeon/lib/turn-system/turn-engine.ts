@@ -233,6 +233,7 @@ import {
 } from './move-support';
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+import { liveTypes } from './live-types';
 
 /**
  * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
@@ -241,7 +242,7 @@ import { isDamagingWeather, weatherChipImmune } from './weather-rules';
  */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
     return (
-        weatherChipImmune(entity.stats.types, weather) ||
+        weatherChipImmune(liveTypes(entity), weather) ||
         abilityBlocksWeatherChip(entity) ||
         heldBonuses(entity)?.weatherProof === true
     );

@@ -15,6 +15,7 @@ import {
     type FloorConditionType,
 } from './floor-condition-type';
 import { abilitiesNeutralized, type NeutralizingGasCloud } from './held-abilities';
+import { hasLiveType } from './live-types';
 
 /**
  * The slice of a body these rules read. Structural rather than
@@ -42,7 +43,8 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
  */
 
 /**
- * Does this body fly or float, by its own nature? A Flying type, a Levitate
+ * Does this body fly or float, by its own nature? A Flying type right now
+ * (`liveTypes`: not one roosting, or Soaked to pure Water), a Levitate
  * holder, or a Magnet Rise floater. Levitate under Gastro Acid, or beside
  * another body's Neutralizing Gas (`abilitiesNeutralized`), is no Levitate.
  * No floor condition is read: `isGrounded` adds Gravity and Grounded on top,
@@ -50,7 +52,7 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
  * to, since there is nothing to knock down.
  */
 export function isAloft(entity: FloorBody): boolean {
-    if (entity.stats.types.includes('Flying')) return true;
+    if (hasLiveType(entity, 'Flying')) return true;
     const levitates = entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate';
     if (levitates && !holds(entity, 'gastroAcid') && !abilitiesNeutralized(entity)) return true;
     return holds(entity, 'magnetRise');

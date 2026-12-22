@@ -29,6 +29,7 @@ import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+import { hasLiveType, liveTypes } from './live-types';
 import { exclusiveMechanicsOf, weatherHolds } from '../exclusive/exclusive-mechanics';
 
 export { heldAbilities } from './held-abilities';
@@ -859,7 +860,7 @@ export function abilityTeamVeilAgainstStatus(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatusImmunity' || !mechanic.statuses.includes(status)) continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             if (mechanic.fromOthers && ownDoing) continue;
             return { holder, ability: name };
         }
@@ -882,7 +883,7 @@ export function abilityTeamVeilAgainstStatDrop(
         if (moldBreaker && holder.id !== target.id) continue;
         for (const { name, mechanic } of mechanicsOf(holder)) {
             if (mechanic.kind !== 'teamStatDropImmunity') continue;
-            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.onlyType && !hasLiveType(target, mechanic.onlyType)) continue;
             return { holder, ability: name };
         }
     }
@@ -1093,7 +1094,7 @@ export function abilityTurnsQuickMove(
     const move = dexMove(moveName);
     if (!move) return undefined;
     const quickened = abilityQuickensMove(user, moveName);
-    if (quickened?.mechanic.darkImmune && move.category === 'Status' && target.stats.types.includes('Dark')) {
+    if (quickened?.mechanic.darkImmune && move.category === 'Status' && hasLiveType(target, 'Dark')) {
         return { kind: 'dark', holder: user, ability: quickened.name };
     }
     if (move.priority <= 0 && !quickened) return undefined;
@@ -1718,7 +1719,7 @@ function reactToHit(
             // Arena Trap (grounded attackers), Magnet Pull (Steel attackers),
             // Shadow Tag (any): a chance to immobilise whoever struck the holder.
             const t = mechanic.onlyType;
-            const types = attacker.stats.types;
+            const types = liveTypes(attacker);
             const applies = !t
                 ? true
                 : t === 'Ground'

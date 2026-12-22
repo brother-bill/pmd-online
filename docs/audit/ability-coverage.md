@@ -56,10 +56,10 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
-| Color Change | 1 | 1 | 1 | The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll. |
-| Forecast | 1 | 1 | 1 | Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts. |
+| Color Change | 1 | 1 | 1 | It takes on the type of whatever hit it, and a type chosen in play has no field to travel to the other players in a party. |
+| Forecast | 1 | 1 | 1 | Its weather forms are not built: each is a form of its own, with its own look, that would have to follow the sky. |
 | Multitype | 0 | 1 | 1 | Explorers of Sky never made it work either: the ability is there only as an unused placeholder, and there are no plates to hold. |
-| RKS System | 0 | 1 | 1 | Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll. |
+| RKS System | 0 | 1 | 1 | Its type comes from a held Memory, and this game has no Memory items to hold. |
 
 ## A second damage ability the calculator never sees
 

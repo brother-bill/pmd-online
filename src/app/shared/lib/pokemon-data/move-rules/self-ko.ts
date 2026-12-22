@@ -7,6 +7,7 @@ import {
     type MoveHpCost,
     type MoveRuleInput,
     type MoveSelfKo,
+    type MoveTypeCost,
     type Resolved,
 } from './move-rule';
 import { EOS_EXPLOSIONS, explosionOf } from './explosion';
@@ -97,6 +98,18 @@ export const DEX_HP_COSTS: Readonly<Record<string, MoveHpCost>> = Object.freeze(
     filletaway: Object.freeze({ kind: 'max-hp', share: HALF, when: 'up-front' } as const),
 });
 
+/**
+ * The moves paid for with one of the user's types, by dex id (doc 98). No
+ * Mystery Dungeon game has one, and the dex keeps the main series' rule in
+ * callbacks, so it is transcribed here: Double Shock fails unless its user
+ * is Electric, and a use that lands leaves the user without Electric. (Burn
+ * Up is the same with Fire; gen 9 has no learner for it, so it is not in
+ * this game.)
+ */
+export const DEX_TYPE_COSTS: Readonly<Record<string, MoveTypeCost>> = Object.freeze({
+    doubleshock: Object.freeze({ type: 'Electric', status: 'discharged' } as const),
+});
+
 const MIND_BLOWN_COST: MoveHpCost = Object.freeze({ kind: 'max-hp', share: HALF, when: 'always' } as const);
 const FAINTS_IF_IT_WORKS: MoveHpCost = Object.freeze({ kind: 'to-one-hp', when: 'if-hit' } as const);
 
@@ -147,6 +160,15 @@ export function resolveHpCost(input: MoveRuleInput): Resolved<MoveHpCost | null>
     return resolveLayers({ override: input.mechanics?.hpCost, eos, rule, dex: null });
 }
 
+/** The type price (doc 98): override, then the transcribed main-series rule (`DEX_TYPE_COSTS`). */
+export function resolveTypeCost(input: MoveRuleInput): Resolved<MoveTypeCost | null> {
+    return resolveLayers({
+        override: input.mechanics?.typeCost,
+        rule: byId(DEX_TYPE_COSTS, input.id),
+        dex: null,
+    });
+}
+
 /**
  * What an HP price takes from a user at `hp` of `maxHp`, never leaving it
  * below 1 HP. `0` is nothing to pay. An `'up-front'` price the user cannot
@@ -173,6 +195,7 @@ export const selfKoRule: MoveCategoryRule = {
         fields.selfKo !== null ||
         fields.explosion !== null ||
         fields.hpCost !== null ||
+        fields.typeCost !== null ||
         !!input.dex?.mindBlownRecoil ||
         HP_COST_MOVE_IDS.includes(input.id),
 };

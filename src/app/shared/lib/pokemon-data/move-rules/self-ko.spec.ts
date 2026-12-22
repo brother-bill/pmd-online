@@ -7,6 +7,7 @@ import {
     resolveExplosion,
     resolveHpCost,
     resolveSelfKo,
+    resolveTypeCost,
     selfKoRule,
 } from './self-ko';
 
@@ -69,6 +70,16 @@ describe('move rules: self-KO', () => {
         expect(resolveHpCost(moveRuleInput('Substitute')).value).toBeNull();
         // Explosion's price is its blast, not an HP cost.
         expect(resolveHpCost(moveRuleInput('Explosion')).value).toBeNull();
+    });
+
+    it("names the type Double Shock is paid for with, and no other move's (doc 98)", () => {
+        expect(resolveTypeCost(moveRuleInput('Double Shock'))).toEqual({
+            value: { type: 'Electric', status: 'discharged' },
+            source: 'rule',
+        });
+        expect(resolveTypeCost(moveRuleInput('Thunderbolt'))).toEqual({ value: null, source: 'dex' });
+        const taken = { ...moveRuleInput('Double Shock'), mechanics: { typeCost: null } };
+        expect(resolveTypeCost(taken)).toEqual({ value: null, source: 'override' });
     });
 
     it('takes an override over EoS', () => {

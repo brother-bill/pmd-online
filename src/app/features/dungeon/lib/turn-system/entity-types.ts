@@ -841,7 +841,8 @@ export interface TurnEngineContext {
     isLavaAt?(pos: GridPosition): boolean;
     /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —
      *  without this a non-host's thrown seed slept the enemy on their
-     *  screen only while the host's authoritative AI kept attacking. */
+     *  screen only while the host's authoritative AI kept attacking. Also
+     *  the type a wild Pokémon's own move spent (Double Shock, doc 98). */
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
     /**
      * MP: replicate stat changes an ABILITY put on an enemy that was not

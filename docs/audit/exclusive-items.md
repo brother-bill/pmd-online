@@ -96,7 +96,7 @@ What stays open is in doc 88 §11.
 | `statDropImmunity` | 1 | exists | ability kind `statDropImmunity` (Clear Body), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts` | yes |
 | `statMovesShareParty` | 1 | new | stat-move targeting | no |
 | `statusReflect` | 1 | adapt | ability kind `synchronize`, onto the attacker | no |
-| `typeShiftResist` | 1 | new | the damage path types from the species (why Color Change is declined), so this needs that wall moved | no |
+| `typeShiftResist` | 1 | new | a type chosen by the hit has no co-op wire field (why Color Change is declined; doc 98 §2) | no |
 | `waterCure` | 1 | new | status cure on a water tile | no |
 | `weatherStatusImmunity` | 1 | adapt | ability kind `statusImmunity`, gated on Clear | no |
 

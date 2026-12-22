@@ -256,7 +256,7 @@ function computePMDDamage(
         gender: calcGender(context.attackerGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.attackerStats);
+    }, context.attackerStats, context.attackerRetyped);
 
     // Grounded (Smack Down, doc 83 §3.11) holds the defender down as Gravity
     // does, for this body alone. The calc's own Levitate check only knows
@@ -272,7 +272,7 @@ function computePMDDamage(
         gender: calcGender(context.defenderGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.defenderStats);
+    }, context.defenderStats, context.defenderRetyped);
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
     // (Defeatist halves when hurt; Multiscale halves only at actual full
@@ -554,7 +554,11 @@ function computePMDDamage(
     // Freeze-Dry into a Water type is the chart's super effective (1.4), not
     // the main-series ×2 left on top of the chart's resist.
     const slotFactors = chartTypes.map(mainlineFactor);
-    const mainlineTypeEff = slotFactors.reduce((total, eff, i) => total * (neutralSlots[i] ? 1 : eff), 1);
+    // A third type (Forest's Curse, Trick-or-Treat: doc 98) is the chart's
+    // alone: the calc never rolled it, so there is nothing of it to undo.
+    const mainlineTypeEff = slotFactors
+        .slice(0, CALC_TYPE_SLOTS)
+        .reduce((total, eff, i) => total * (neutralSlots[i] ? 1 : eff), 1);
     const pmdTypeEff = pmdCompositeEffectiveness(slotFactors, hasErratic);
 
     // Replace mainline type effectiveness. The calc rolled every halved slot
@@ -1118,6 +1122,10 @@ const PMD_EVS = {
  * the user's Defense, Foul Play the target's Attack, Wonder Room swapping
  * the two defenses on its clone, Download comparing them, a critical hit
  * reading the stat itself.
+ *
+ * Its types are the body's too when a state changed them (`retyped`, doc
+ * 98). The library's clone merges the species record by index, so a shorter
+ * list would get the species' second type back: `clone` lays them again.
  */
 class BodyPokemon extends Pokemon {
     constructor(
@@ -1125,15 +1133,18 @@ class BodyPokemon extends Pokemon {
         name: string,
         options: ConstructorParameters<typeof Pokemon>[2],
         private readonly live?: PMDBattleStats,
+        retyped?: readonly TypeName[],
     ) {
         super(gen, name, options);
         layLiveStats(this, live);
+        if (retyped) layTypes(this, retyped);
     }
 
     override clone(): BodyPokemon {
         const copy = Object.setPrototypeOf(super.clone(), BodyPokemon.prototype) as BodyPokemon;
         (copy as unknown as { live?: PMDBattleStats }).live = this.live;
         layLiveStats(copy, this.live);
+        layTypes(copy, this.types);
         return copy;
     }
 }
@@ -1184,10 +1195,21 @@ function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void 
  * took 1 (owner report, 2026-12-07).
  */
 function retype(defender: Pokemon, swap: (type: TypeName, slot: number) => TypeName): void {
-    const types = defender.types.map(swap) as Pokemon['types'];
-    defender.types = types;
-    (defender.species as { types: Pokemon['types'] }).types = types;
+    layTypes(defender, defender.types.map(swap));
 }
+
+/** The calc's own name for no type: no chart row, so neutral, and no same-type bonus. */
+const TYPELESS = '???' as TypeName;
+
+/** Write a body's types over the calc's own, on the instance and its own copy of the species record. */
+function layTypes(pokemon: Pokemon, types: readonly TypeName[]): void {
+    const laid = (types.length > 0 ? [...types] : [TYPELESS]) as Pokemon['types'];
+    pokemon.types = laid;
+    (pokemon.species as { types: Pokemon['types'] }).types = laid;
+}
+
+/** The calc rolls a defender's first two types and reads no third (`gen789`). */
+const CALC_TYPE_SLOTS = 2;
 
 /** A side's abilities: the list when the caller gave one, else the single name. */
 function abilityList(list: readonly string[] | undefined, single: string | undefined): readonly string[] {

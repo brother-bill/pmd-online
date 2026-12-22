@@ -1902,15 +1902,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Color Change': {
         name: 'Color Change',
         description: 'It has no effect in this game. In the main series it takes on the type of a move that hits it.',
-        // Retyping an entity cannot reach damage here: pmd-damage.ts builds
-        // both sides from the SPECIES name, and type effectiveness is read off
-        // the species' own types, not `stats.types`. A Color Change that
-        // flipped `stats.types` would change the AI's move scoring and the
-        // weather chip immunity while every damage roll carried on as before —
-        // an ability that half-works reads as a bug, so it does not fire.
+        // A type change with one fixed result is a status (doc 98,
+        // `liveTypes`), and reaches every damage roll and every screen. This
+        // one's result is the type of whatever hit the holder, which no
+        // status can name and no co-op field carries yet.
         mechanic: {
             kind: 'declined',
-            reason: 'The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll.',
+            reason: 'It takes on the type of whatever hit it, and a type chosen in play has no field to travel to the other players in a party.',
         },
     },
     'Compound Eyes': {
@@ -1987,13 +1985,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Forecast: {
         name: 'Forecast',
         description: 'It has no effect in this game. In the main series it changes type with the weather.',
-        // Same wall as Color Change: the damage path types both sides from
-        // the species. Castform's three forms are also separate species rows,
-        // and swapping an entity's species mid-floor is a sprite/atlas change,
-        // not a stat one.
+        // Castform's three weather forms are species rows of their own, so
+        // this is a forme change (`battle-formes.ts`) that follows the sky,
+        // not a type state like Soak's (doc 98 §1). Not built.
         mechanic: {
             kind: 'declined',
-            reason: 'Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts.',
+            reason: 'Its weather forms are not built: each is a form of its own, with its own look, that would have to follow the sky.',
         },
     },
     Forewarn: {
@@ -3421,7 +3418,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: "It has no effect in this game. In the main series it changes Silvally's type to match the Memory it holds, and no Memory exists here.",
         mechanic: {
             kind: 'declined',
-            reason: 'Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll.',
+            reason: 'Its type comes from a held Memory, and this game has no Memory items to hold.',
         },
     },    // ─── Neutralizing Gas (#7033): Koffing and Weezing's second ability ───
     'Neutralizing Gas': {

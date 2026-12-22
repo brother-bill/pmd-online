@@ -69,6 +69,7 @@ import {
 } from './iq-skills';
 import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
+import { liveTypes, retypedContext } from './live-types';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -298,7 +299,7 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const attackerTypes = attacker.stats.types;
+    const attackerTypes = [...liveTypes(attacker)];
     // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
     const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
@@ -516,7 +517,9 @@ export function strikeDamageContext(
         defenderHp: target.stats.hp,
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
-        defenderTypes: target.stats.types,
+        defenderTypes: [...liveTypes(target)],
+        // Both sides' types, when a state changed them (doc 98).
+        ...retypedContext(attacker, target),
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,

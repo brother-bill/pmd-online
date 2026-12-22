@@ -83,7 +83,7 @@ export const EXCLUSIVE_ALL_STATUSES: readonly StatusType[] = [
     'petrified', 'immobilized', 'leechSeed', 'curse', 'taunt', 'encore', 'infatuation', 'perishSong',
     'torment', 'disable', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed', 'whiffer',
     'sleepless', 'embargo', 'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'dropeye', 'throatChop',
-    'grounded',
+    'grounded', 'soaked', 'magicPowdered', 'forestCursed', 'trickOrTreated',
 ];
 
 /** EoS's status names (`ExclusiveImmunity`) as this game's `StatusType`s. */
