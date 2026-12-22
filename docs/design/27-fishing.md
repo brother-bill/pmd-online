@@ -140,9 +140,10 @@ Whiscash is *there* — a gray prop by the water, no NPC — and the sign reads
 ## §2 Spots
 
 A `FishingSpot` is the unit everything else keys on. Three kinds, one shipped
-at T3, one at doc 22's yard upgrade, and dungeon water, proposed in §2.3 and
-planned under #7155. (As built, the code has no `FishingSpot` type: the pond
-reads `FISHING_POOLS` directly, and §2.3 proposes no spot type either.)
+at T3, one at doc 22's yard upgrade, and dungeon water, approved in §2.3 and
+being built under #7155. (As built, the code has no `FishingSpot` type: the pond
+reads `FISHING_POOLS` directly. §2.3's `DungeonFishingSpot` is one cast's
+dungeon, floor and seed, not this type.)
 
 ```ts
 // shared/config/fishing/fishing.config.ts
@@ -174,16 +175,16 @@ pool as the hub and no contest flag. It exists so a player decorating their
 home has a reason to *be* there; it is not a second economy. Doc 22 owns the
 upgrade gate; this document owns what happens when you cast.
 
-### 2.3 Dungeon water — proposed, awaiting the owner (#7155)
+### 2.3 Dungeon water — approved, being built (#7155)
 
-> **Status 2026-12-21: proposed, not approved.** The design below is design
-> (A) of the #7155 planning run: one turn, the result in the combat log.
-> The owner reviews new mechanics before they are built, so the first build
-> ticket opens with the owner gate "Confirm dungeon fishing design (A:
-> one-turn cast, 30% bite, 2 per floor) before building", and every other
-> build ticket depends on it. Two other designs were weighed and not
-> proposed: opening the pond's 3D lake over the floor (it pauses the turn
-> loop, which stalls a co-op party), and a line left out over several turns.
+> **Status 2026-12-22: approved by the owner as written.** The design below is
+> design (A) of the #7155 planning run: a one-turn cast, a 30% bite, 2 catches
+> per floor, the result in the combat log. Built so far: the contract
+> (`core/services/fishing/dungeon-fishing.ts`) and the two `BALANCE` numbers.
+> No player can fish in a dungeon until the other #7155 tickets land. Two
+> other designs were weighed and not proposed: opening the pond's 3D lake over
+> the floor (it pauses the turn loop, which stalls a co-op party), and a line
+> left out over several turns.
 >
 > **Dungeon water generates since 2026-11-18.** `dungeon-generator.ts` sets
 > `f_secondary_terrain_generation: true` (doc 30 §1.3): rivers and lakes
@@ -520,7 +521,7 @@ tier 3 and catchable; he has opinions about that ("A relative. Distant.").
 
 The generated file is `Record<poolId, FishingPoolEntry[]>` with
 `{ species, dexNo, tier }`; pool `pond` is the whole list, and the dungeon
-pools (§2.3, proposed under #7155) are theme-filtered subsets by the same
+pools (§2.3, not generated yet, #7155) are theme-filtered subsets by the same
 `TAG_TYPES` table. A spec asserts every entry has a sprite and every tier is non-empty.
 
 ### 5.2 The freed-Keeper rule
@@ -959,7 +960,7 @@ pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
-- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Proposed as design (A) on 2026-12-21 and planned into build tickets under #7155, the first of them gated on the owner confirming the design. The water half shipped (dungeons generate water since 2026-11-18).
+- #7155 Fishing in dungeon water (§2.3): a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. The `DUNGEON_FISHING` contract and the two `BALANCE` numbers are in; the pools, the real provider, the engine action and the menu row are not. The water half shipped (dungeons generate water since 2026-11-18).
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and

@@ -7475,6 +7475,15 @@ export const BALANCE = {
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
     fishContestBonus: 5,
+    /**
+     * Fishing in dungeon water (doc 27 §2.3, owner 2026-12-22): a cast spends
+     * one turn, and this is its chance of a bite. A bite then rolls as the
+     * pond's does, junk included, and junk reads as no bite: about 22% of
+     * casts land a Pokémon.
+     */
+    dungeonFishBiteChance: 0.3,
+    /** Pokémon landed per dungeon floor before its water goes quiet (doc 27 §2.3). */
+    dungeonFishCatchesPerFloor: 2,
     // ─── Lakeside 3D presentation (doc 44) ───
     /** The catch's leap from the bobber to the jetty (ms). */
     fish3dLeapMs: 800,
