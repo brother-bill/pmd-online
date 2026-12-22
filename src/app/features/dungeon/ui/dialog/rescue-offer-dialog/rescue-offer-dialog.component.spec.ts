@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import {
     RescueOfferDialogComponent,
     type RescueOfferData,
@@ -31,10 +32,12 @@ describe('RescueOfferDialogComponent', () => {
         tick();
     }
 
-    beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [{ provide: TranslationService, useValue: { instant: lookup } }] });
+    function setUp(instant: typeof lookup): void {
+        TestBed.configureTestingModule({ providers: [{ provide: TranslationService, useValue: { instant } }] });
         service = TestBed.inject(DialogService);
-    });
+    }
+
+    beforeEach(() => setUp(lookup));
 
     afterEach(() => {
         service.closeAll();
@@ -66,5 +69,32 @@ describe('RescueOfferDialogComponent', () => {
         open({ options });
         cards()[0].click();
         expect(closed).toBeNull();
+    });
+
+    it('draws one decorative icon per item, and none for "No item"', () => {
+        open({ options });
+        const icons = cards().map(card => [...card.querySelectorAll('app-item-icon img')]);
+        expect(icons.map(found => found.length)).toEqual([0, 1, 1]);
+        expect(icons.flat().every(img => img.getAttribute('alt') === '')).toBe(true);
+        // The slot is there on every row, so the names line up.
+        expect(cards().every(card => card.querySelector('.card-art') !== null)).toBe(true);
+    });
+
+    it('names the items in Spanish, shown and announced, and still answers with the id', () => {
+        TestBed.resetTestingModule();
+        setUp(esInstant);
+        open({ options });
+        const name = esInstant('item_names.id.oran_berry');
+        expect(name).not.toBe('Oran Berry');
+        expect(cards()[1].querySelector('.card-name')?.textContent).toBe(name);
+        expect(cards()[1].getAttribute('aria-label')).toBe(`${name}, ${esInstant('story.rescue.offer.from-bag', { count: 3 })}`);
+        cards()[1].click();
+        expect(closed).toEqual({ itemId: 'oran_berry', from: 'bag' });
+    });
+
+    it('prints the id of an item it does not know, with no picture', () => {
+        open({ options: [{ itemId: 'not_an_item', from: 'bag', count: 1 }] });
+        expect(cards()[1].querySelector('.card-name')?.textContent).toBe('not_an_item');
+        expect(cards()[1].querySelector('app-item-icon')).toBeNull();
     });
 });
