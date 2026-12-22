@@ -81,12 +81,13 @@ describe('offers', () => {
         expect(isOfferable(anyFive('Marine Cache'), () => true)).toBe(true);
     });
 
-    it("leaves today's row-less outputs out (the Grass Gem's kind is EX-3's) and grows with the rows", () => {
+    it("leaves today's one row-less output out (Evolve Charm, doc 88 §11.2) and grows with the rows", () => {
         const offered = offeredSwaps();
         expect(offered.length).toBeGreaterThan(0);
         expect(offered.every(r => isExclusiveItem(r.outputId))).toBe(true);
-        expect(findSwap('grass_gem')).toBeUndefined();
-        expect(findSwap('grass_gem', () => true)?.outputId).toBe('grass_gem');
+        expect(findSwap('evolve_charm')).toBeUndefined();
+        expect(findSwap('evolve_charm', () => true)?.outputId).toBe('evolve_charm');
+        expect(findSwap('grass_gem')?.kind).toBe('named');
         expect(findSwap('steel_charm')?.kind).toBe('named');
         expect(offeredSwaps(() => true)).toHaveLength(SWAP_RECIPES.length);
     });

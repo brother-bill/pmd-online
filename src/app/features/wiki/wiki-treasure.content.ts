@@ -21,6 +21,10 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../shared/config/balance.config';
 import { DEPOSIT_BOXES, type DepositBoxTier } from '../../shared/config/deposit-box.config';
 import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
+import { chamberPlacements } from '../../shared/config/exclusive-items/exclusive-chamber-placements';
+import { describeExclusiveEffect } from '../../shared/config/exclusive-items/exclusive-effect-text';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../shared/config/exclusive-items/exclusive-item-additions';
+import type { EosExclusiveItem, ExclusiveSource } from '../../shared/config/exclusive-items/exclusive-item-source';
 import { EVOLUTION_BANDS, type EvolutionBand } from '../../shared/config/evolution-band.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
@@ -371,6 +375,42 @@ export const TREASURE_BOX_TEXT =
 export const BOX_DIFFERENCE =
     `Only the ${TREASURE_BOX.name} holds exclusive items, as the boxes in Explorers of Sky do. A deposit box holds items you cannot find on a floor.`;
 
+/**
+ * The type items (doc 88 §8, EX-3): 18 families of a Silk, a Dust, a Gem and
+ * a Globe, read off the source table by how each is obtained. No category
+ * table lists an exclusive item yet (EX-4), so this topic is their page.
+ */
+const TYPE_ITEMS: readonly EosExclusiveItem[] = EXCLUSIVE_ITEMS_TABLE.filter(row => row.group === 'type');
+const SILK_PLACES = new Map(chamberPlacements().map(({ item: name, dungeonId, floor }) => [name, `${dungeonName(dungeonId)}, B${floor}F`]));
+
+/** The fewest stars of a daily job that can pay a Dust, as the table has it. */
+const DUST_STARS = Math.min(...TYPE_ITEMS.flatMap(row =>
+    row.sources.flatMap(source => (source.kind === 'job-reward' ? [source.minDifficulty] : []))));
+
+/** One family's row: what each item is, and where the Silk lies or what the Gem and the Globe do. */
+function typeFamilyRow(family: string): string[] {
+    const from = (kind: ExclusiveSource['kind'], stars: number): EosExclusiveItem =>
+        TYPE_ITEMS.find(row => row.family === family && row.stars === stars && row.sources.some(source => source.kind === kind))!;
+    const withEffect = (row: EosExclusiveItem): string => `${row.name}: ${describeExclusiveEffect(row.effect)}`;
+    const silk = from('locked-chamber', 1);
+    return [
+        'type' in silk.appliesTo ? silk.appliesTo.type : family,
+        `${silk.name}: ${SILK_PLACES.get(silk.name)}`,
+        from('job-reward', 1).name,
+        withEffect(from('swap', 2)),
+        withEffect(from('swap', 3)),
+    ];
+}
+
+export const TYPE_ITEM_TABLE: WikiTable = {
+    wholeWords: true,
+    caption: 'The four items of each type',
+    headings: ['Type', 'Silk, and where it lies', 'Dust', 'Gem, and what it does', 'Globe, and what it does'],
+    rows: [...new Set(TYPE_ITEMS.map(row => row.family))].map(typeFamilyRow),
+};
+
+const TYPE_ITEMS_TITLE = 'Type items: Silks, Dusts, Gems and Globes';
+
 /** The boxes a floor can hold (`onFloors`), and the tier-2 ones among them. */
 const FLOOR_BOXES = DEPOSIT_BOXES.filter(box => loot.boxPerItemTile[box.id] !== undefined);
 const FLOOR_TIER2 = FLOOR_BOXES.filter(box => box.tier === 2);
@@ -585,6 +625,11 @@ export const TREASURE_SECTION: WikiSection = {
         'src/app/shared/config/treasure-box.config.ts',
         'src/app/shared/lib/items/treasure-box.ts',
         'src/app/shared/lib/dungeon-detour/dungeon-detour.ts',
+        'src/app/shared/config/exclusive-items/exclusive-chamber-placements.ts',
+        'src/app/shared/config/exclusive-items/exclusive-effect-text.ts',
+        'src/app/features/dungeon/lib/secret-room/exclusive-chamber.ts',
+        'src/app/features/town/lib/missions/board-dust.ts',
+        'src/app/features/town/lib/swap-shop/swap-shop.ts',
         'src/app/shared/lib/items/treasure-rates.ts',
         'src/app/features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component.ts',
     ],
@@ -599,6 +644,7 @@ export const TREASURE_SECTION: WikiSection = {
             `About ${percent(chamber.perFloor)} of floors have a sealed staircase: a way down you can see, with a lock on it. Step onto it with a Key in your bag and the game asks whether to use it.`,
             `It leads to a sealed chamber: a room with one deposit box and ${chamber.itemsBesideBox} other items. The stairs out of it take you on to the next floor, as the plain stairs would.`,
             'Without a Key it stays shut, so keep the one you find for the next sealed staircase.',
+            `Some floors always have one on an expedition: each floor named in the table under “${TYPE_ITEMS_TITLE}”, and each floor where a legendary Pokémon’s item lies. The item is in the chamber on every visit, beside the deposit box.`,
         ], table: CHAMBER_BOX_TABLE,
         more: { paragraphs: [
             `The tier is the same at every depth: tier 1 ${percent(TREASURE_RATES.chamberBox.byTier[1])}, tier 2 ${percent(TREASURE_RATES.chamberBox.byTier[2])} and tier 3 ${percent(TREASURE_RATES.chamberBox.byTier[3])}. Only which tier-2 box it is changes with the dungeon’s level, moving evenly between level ${shallowLevel} and level ${deepLevel}.`,
@@ -616,5 +662,13 @@ export const TREASURE_SECTION: WikiSection = {
             `On a floor, about ${chanceText(loot.anyBoxPerItemTile)} items is a box: ${withArticle(listOr(FLOOR_BOXES.map(box => box.name)))}. The others are never found lying there.`,
         ] },
         difference: BOX_DIFFERENCE },
+        { title: TYPE_ITEMS_TITLE, paragraphs: [
+            `Each of the ${TYPE_ITEM_TABLE.rows.length} types has four items of its own. They work just by being in your bag, and no Pokémon holds them. Each one helps every Pokémon of its type on your team, even one with a second type. Different items add up, but a second copy of the same item adds nothing.`,
+            'A Silk or a Dust raises two stats, and its Info says which. The table says what each Gem and Globe does.',
+        ], bullets: [
+            'A Silk lies in a sealed chamber, on the one floor the table names. On an expedition that floor always has a sealed staircase, so bring a Key.',
+            `A Dust is an extra on some daily jobs of ${DUST_STARS} stars or more, and the notice shows it before you take the job. Jobs that already bring an Egg, a treasure or a new teammate never have one, and neither do jobs from a Pokémon that has Treasure Box items of its own. About ${percent(BALANCE.exclusiveItems.boardDustChance)} of the rest do, and it can be the Dust of any type.`,
+            'Croagunk’s Swap Shop in the square gives a Gem for two items, the Silk and the Dust of its type. It gives a Globe for three, the Silk, the Dust and the Gem. He keeps what you hand over and asks for no Poké.',
+        ], table: TYPE_ITEM_TABLE },
     ],
 };

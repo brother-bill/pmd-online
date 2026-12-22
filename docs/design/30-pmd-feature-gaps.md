@@ -306,6 +306,9 @@ The row the audit called "enum only". Now:
   itself, and returns a `treasure` tile the caller names an item on — the
   next tile its Fisher-Yates prefix would have dealt, so no extra draw and no
   tile holding two items.
+- **the guaranteed ones** — on an expedition, a floor that holds a type Silk or
+  a legend item always has its sealed staircase, whatever its seed rolls, and
+  the item lies beside the box (doc 88 §5.1, §8 EX-3b and EX-5).
 
 #### 1.3.4 Deposit boxes (G9, 2026-09-21)
 

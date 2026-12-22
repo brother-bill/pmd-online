@@ -439,13 +439,14 @@ export function buildItemManifest(
 }
 
 /**
- * Some of Explorers of Sky's exclusive items (doc 88 §8 EX-1a) have registry
- * rows before anything hands them out: the Swap Shop's trades (EX-2) are not
- * built. Until a source in `grant-tables.ts` gives one, it stays out of the
- * manifest rather than reading as a row somebody forgot. One a source does
- * give (an egg item handed over at a hatch, a Treasure Box's 1★ item, a Silk
- * or legend item in its sealed chamber, a Dust on a 5★ daily notice) is in,
- * like any other item. The wiki and the site leave out all of them.
+ * An exclusive item (doc 88 §8 EX-1a) is listed only when a source in
+ * `grant-tables.ts` gives it: a Silk or legend item in its sealed chamber, a
+ * Dust on a 5★ daily notice, a Gem or Globe from Croagunk's Swap Shop, an egg
+ * item handed over at a hatch, or a Treasure Box's 1★ item. The rest are the
+ * Swap Shop's species items, which EX-4 lists (doc 88 §11.6): they stay out
+ * rather than read as rows somebody forgot. In the wiki the type items
+ * have a topic of their own, and no per-category item table, there or on the
+ * site, has an exclusive item until EX-4.
  */
 function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
     return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);

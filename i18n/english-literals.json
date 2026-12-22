@@ -115,7 +115,7 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
-            "count": 24,
+            "count": 25,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
@@ -623,7 +623,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 153,
+            "count": 164,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {

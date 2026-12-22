@@ -73,11 +73,11 @@ afterEach(() => TestBed.resetTestingModule());
 
 describe('SwapShopService — refusals write nothing', () => {
     it('refuses an item no offered swap gives (no such item, or a row-less output)', async () => {
-        const h = setup({ bag: [{ itemId: 'grass_silk', qty: 1 }], storage: [{ itemId: 'grass_dust', qty: 1 }] });
+        const h = setup({ bag: [{ itemId: 'eevee_tail', qty: 1 }], storage: [{ itemId: 'eevee_card', qty: 1 }] });
         const before = snapshot(h.collections);
         expect(await h.shop.swap('no_such_item')).toEqual({ ok: false, reason: 'unknown' });
-        // The Grass Gem's kind is EX-3's, so it has no registry row yet.
-        expect(await h.shop.swap('grass_gem')).toEqual({ ok: false, reason: 'unknown' });
+        // Evolve Charm has no registry row: the source gives no number for its effect (doc 88 §11.2).
+        expect(await h.shop.swap('evolve_charm')).toEqual({ ok: false, reason: 'unknown' });
         expect(snapshot(h.collections)).toBe(before);
     });
 

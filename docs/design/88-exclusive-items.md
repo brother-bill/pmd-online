@@ -51,11 +51,12 @@ written out in plain words (§2.3). This revision carries those answers._
     implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
-- **Four sources give items today** (§8): sealed chambers hold the 18 type
+- **Five sources give items today** (§8): sealed chambers hold the 18 type
   Silks (EX-3b) and each legend item whose effect works (EX-5), 5★ daily
   notices pay the type Dusts (EX-3c), and a hatched Egg can bring its egg
   item (EX-8). Foes on an expedition leave Treasure Boxes, whose 220 species
-  1★ items Xatu appraises (EX-4). The Swap Shop (EX-2) is not built.
+  1★ items Xatu appraises (EX-4). Croagunk's Swap Shop trades them up
+  (EX-2). The 72 type items are in the item manifest and the wiki (EX-3d).
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
   - Q1 (the set): all 910 items, in waves.
   - Q2 (co-op): the bag helps the whole team, as EoS's helps escort clients.
@@ -345,12 +346,12 @@ Four of these needed more than a hook:
 
 | EoS source | Items | Here |
 |---|---|---|
-| Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
-| "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
+| Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Built (§8, EX-3b and EX-5): each lies in the sealed chamber (doc 30 §1.3.3) of one fixed floor, and that floor always has a sealed staircase on an expedition. None of the ten EoS dungeons can hold its items here, so the floor is §5.1's rule |
+| "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts, the Fairy Dust | Built (§8, EX-3c): half of the 5★ daily notices that can carry one also pay a Dust, `boardDust`. Client-side like `boardTreasure`, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
 | Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c) |
-| Croagunk's Swap Shop, named inputs | 264 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
+| Croagunk's Swap Shop, named inputs | 264 | Built (§8, EX-2): a Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4). The Fairy Gem's and Pixie Globe's swaps make 266 |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
-| Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
+| Hatched from an Egg | 15 | Built: a hatchling can bring its item (EX-8, [doc 91](91-eggs.md) §6) |
 | Special Episode | 1 (Sun Scarf, also any-five) | No Special Episodes; the swap is enough |
 
 ### 5.1 Where the chamber items go (owner, 2026-12-12)
@@ -411,6 +412,9 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (1), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six, EX-6f's seven and EX-6g's three, §8), `EXCLUSIVE_ITEMS_VERIFIED` (eighty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f, three EX-6g) |
 | `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), an Exp. award's share (EX-6g, `exclusiveXpScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away; `exclusive-type-shift.ts` (EX-6g), the type a hit gives its holder |
+| `features/dungeon/lib/secret-room/exclusive-chamber.ts` | which exclusive items a floor's sealed chamber holds, and on which tiles (§8, EX-3b and EX-5) |
+| `features/town/lib/missions/board-dust.ts` | which daily notices pay a type Dust, and which Dust (§8, EX-3c) |
+| `features/town/lib/swap-shop/swap-shop.ts` | the Swap Shop's recipes, which are offered and what a swap spends (§8, EX-2a) |
 | `shared/lib/items/exclusive-floor-boosts.ts` | what a run's bags raise on its floors (§8, EX-6d): which items, whom they must help, and the raised chances |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
@@ -423,6 +427,10 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `docs/audit/exclusive-items.md` | every item with its family, ROM id, ★, who it helps, effect, source and status; `pnpm run audit:exclusive-items -- --write`, `--check` in `scripts/audit-exclusive-items.spec.ts` |
 
 **Statuses.** These are computed, never written by hand:
+
+These statuses count effects, not sources: where a player gets an item is the
+item manifest's to say (`features/dev-tools/lib/item-manifest/`, doc 43 M1),
+and its spec holds each of the 72 type items to a source (§8, EX-3d).
 
 - **Not started:** no registry row, or a row that differs from the source,
   or an effect kind the engine does not read from the bag yet.
@@ -452,8 +460,8 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | # | Ticket | Depends on |
 |---|---|---|
 | EX-1 | The `exclusive` category (doc 53 §1.3's sites), the bag hook (§3), the co-op name set, and the `exists` kinds wired (`statBoost`, `typeAbsorb`, `maxHpBoost`, `statusImmunity`, `weatherEvasion`, `critImmunity`, `weatherDoubleStrike`, `extraPpCost`, `ppSaver`, `statDropImmunity`: 627 items' effects) | owner approval |
-| EX-2 | Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
-| EX-3 | The type families (72, Fairy included): chamber Silks where §5.1 puts them, Dusts on 5★ notices, `weatherSpeed`, `weatherStatusGuard`, `typeGuard` | EX-2 |
+| EX-2 | **Done** (as built below). Croagunk's Swap Shop: the counter, EoS's recipes, any-five | EX-1 |
+| EX-3 | **Done** (as built below). The type families (72, Fairy included): `weatherSpeed`, `weatherStatusGuard` and `typeGuard` (EX-3a), chamber Silks where §5.1 puts them (EX-3b), Dusts on 5★ notices (EX-3c), and the item manifest and the wiki (EX-3d) | EX-2 |
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first. EX-4a is the box and its appraisal, EX-4b the foes that drop it, EX-4c the egg items that raise the chance (all built, below) | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
@@ -493,11 +501,12 @@ is still 910: an item is built only when its kind is wired as well.
   and what it does, in this game's words (`exclusive-effect-text.ts`, which
   the audit reads too). While its kind is unwired it adds "Its effect is not
   in the game yet."
-- **The wiki and the site leave them out** (the item tables, `/wiki/items/`)
-  until a way to get them exists, EX-2 to EX-5. So does the item manifest
-  (doc 43 M1, `item-manifest.ts`): an exclusive row no source hands out is
-  not listed. The five egg items below are, under their hatch, and since
-  EX-5b so is each item in a sealed chamber and each Dust a daily notice pays
+- **The wiki's item tables and `/wiki/items/` leave them out** until EX-4
+  lists the species lines (§11.6). The type items have a wiki topic of their
+  own (EX-3d). The item manifest (doc 43 M1, `item-manifest.ts`) lists an
+  exclusive row only when a source hands it out: the five egg items below
+  under their hatch, since EX-5b each item in a sealed chamber and each Dust
+  a daily notice pays, and since EX-3d the type Gems and Globes
   (`grant-tables.ts`).
 - **The rows do nothing until their kind is wired** (EX-1's bag hook, then
   EX-6).
@@ -875,7 +884,7 @@ rows: 57 items, 26 `weatherSpeed`, 13 `weatherStatusGuard` and 18
 Globe among them, and 21 species items of the same kinds (Kindle Scarf,
 Bright Tiara and so on). `EXCLUSIVE_ITEMS_NOT_BUILT` is 186, and the registry
 has 724 exclusive rows. All 72 type items now work from the bag; how a player
-gets one is the rest of EX-3 (§11.5).
+gets one is EX-3b, EX-3c and EX-2 (below).
 
 - **The same record.** The hook records the three kinds' items on the grant
   (`EXCLUSIVE_MECHANIC_KINDS`), as EX-1c's, so they ride the same carries
@@ -928,6 +937,85 @@ gets one is the rest of EX-3 (§11.5).
   Tackle as before), Pixie Globe (Clefairy and Sludge) and Defend Globe
   (alone and beside the Red Armlet). Dual types: Marill's two Gems and
   Bulbasaur's two Globes.
+
+### As built (EX-3b, 2026-12-21, #7091)
+
+Each of the 18 type Silks lies in the sealed chamber of one fixed floor, by
+§5.1's rule (`exclusive-chamber.ts`). It wires no effect, so the ratchet did
+not move.
+
+- **Which floor.** `exclusiveChamberItems(dungeonId, floor)` answers from the
+  placement table (`builtChamberPlacements` since EX-5), never a list of its
+  own. It is a list because several legends share a floor.
+- **The floor always has a sealed staircase**, whatever its seed rolls
+  (`DungeonScene.placeSealedStairs`). The tile is still the floor seed's
+  (`sealedStairsSite`), and a resumed floor keeps the seal it had.
+- **Behavior (decided).**
+  - The item is extra: the chamber keeps its deposit box and its rolled items.
+  - It is there on every visit, and each visit costs a Key.
+  - It depends on the dungeon and the floor alone, never on
+    `floorContentsSeed`, so every party member sees the same item.
+  - It lies there on an expedition only (`chamberExclusives`). The Pit, a
+    raid, the dojo, a story, tutorial or seeded run and free roam get neither
+    the guaranteed seal nor the item. Those keep the seal their seed rolls.
+- **The tile.** `exclusiveChamberTiles` takes the free plain floor nearest
+  the box, in scan order on a tie: never the entry, the exit, a rolled item's
+  tile or the box's.
+- **Nothing else moves.** There is no gameplay RNG draw and the room is not
+  changed, so no tile, item or trap moved and `GENERATOR_VERSION` stays.
+- **Held by** `exclusive-chamber.spec.ts` (the rule) and
+  `exclusive-chamber-wiring.spec.ts` (through the scene).
+
+### As built (EX-3c, 2026-12-21, #7091)
+
+Some 5★ daily notices also pay one of the 18 type Dusts (`boardDust`,
+`board-dust.ts`). It wires no effect, so the ratchet did not move.
+
+- **Built like `boardTreasure`.** The Dust is the client's extra and no part of
+  the notice's own reward, which api-time re-runs to check a claim. The
+  notice alone decides it: every player sees the same Dust on it, the board
+  shows it before the job is taken, and the thank-you scene hands it over.
+  Its grant id is fixed (`mission:<id>:exclusive`), so a second turn-in press
+  adds nothing.
+- **Behavior (decided).**
+  - **Which Dusts, and how many stars.** The table's rows with a `job-reward`
+    source, whose `minDifficulty` (5) is the star rule. No list of its own.
+  - **Which notices.** Daily ones whose client's species has no 1★ species
+    item, as in EoS. That is 11 of the board's 16 clients: Wooper, Shroomish,
+    Whismur, Budew, Buneary, Petilil, Sunkern, Sentret, Hoothoot, Poochyena
+    and Spearow.
+  - **Which Dust.** Any of the 18, evenly, by the notice's id. It is not
+    matched to the client's type: those 11 clients cover only 7 types, and
+    the other 11 families could never be finished.
+  - **One surprise a notice.** None on a notice that already carries an Egg, a
+    treasure or a rescued Pokémon who asks to join. The hash salts are this
+    file's own, so those three stayed what they were.
+- **Held by** `board-dust.spec.ts`, over made notices and a year of real
+  boards.
+
+A starting value, the owner's to tune (EoS's rate is not in the source):
+
+| What | Value | Where |
+|---|---|---|
+| How often a notice that can carry a Dust does | 50%, about one Dust every two days over the real boards of 2026 to 2031 | `BALANCE.exclusiveItems.boardDustChance` |
+
+### As built (EX-3d, 2026-12-22, #7091)
+
+The type families are listed as things a player can get. No game behavior
+changed.
+
+- **The item manifest** lists all 72, each with its source: a Silk's chamber
+  (`builtChamberPlacements`), a Dust's daily notice, and a Gem's or Globe's
+  swap with what it takes (`offeredSwaps`, the counter's own list). EX-5b had
+  added the first two. The species items Croagunk swaps for are left out
+  (§11.6).
+- **The wiki** has one topic, "Type items: Silks, Dusts, Gems and Globes", in
+  "Keys, sealed chambers & deposit boxes", and so on that section's public
+  page. Its table (`TYPE_ITEM_TABLE`) has a row for each type, built from the
+  source table, `chamberPlacements` and `describeExclusiveEffect`. The Dust
+  rate is read from `BALANCE`. "Sealed staircases" says these floors always
+  have one. The table draws no icons: some of the looks are still waiting for
+  their upload (EX-7).
 
 ### As built (EX-5, 2026-12-22, ticket #7096)
 
@@ -1451,9 +1539,8 @@ Two items follow the source table's words where EoS's code differs:
 EX-6g wires the last three `new` kinds, with their registry rows: 10 items, 6
 `xpScale`, 3 `pokeDropUp` and 1 `typeShiftResist`. `EXCLUSIVE_ITEMS_NOT_BUILT`
 is 1, and the registry has 909 exclusive rows. The one left is **Evolve
-Charm**, whose question is still open (§11.2). All ten are trades, so until the
-Swap Shop (EX-2) only the Dev tools grant gives one, and the item manifest
-lists none of them.
+Charm**, whose question is still open (§11.2). All ten are Croagunk's trades
+(EX-2), and the item manifest lists none of them yet (§11.6).
 
 EoS's code was read in the decompilation EX-6b used (pret/pmd-sky at
 `0952645`). The three kinds are effects 79, 98 and 39 of
@@ -1568,10 +1655,10 @@ all three on 2026-12-21, each from what this doc already said:
   is ever an output. (§5's table said 263 named swaps until this count; the table has 264.)
 - **What is offered.** A swap is offered only when this build has a registry
   row for its output and for each named input (`offeredSwaps`). An item
-  without a row cannot be held or handed over. Today that is the swaps of
-  EX-1's ten kinds: 104 two-item swaps, 63 three-item swaps and 191 any-five
-  items. The Gems and Globes join when EX-3 gives them rows, with no edit
-  here.
+  without a row cannot be held or handed over. With EX-3's and EX-6's rows
+  that is 127 two-item swaps (the 18 Gems among them), 130 three-item swaps
+  (the 18 Globes among them) and 340 any-five items. The nine left are Evolve
+  Charm's own and the eight that take it (§11.2).
 - **Who it helps.** `swapHelpsTeam` asks the bag hook's own test
   (`exclusiveItemHelps`) whether an output helps one of the team's species.
   It is what decides §5's any-five list.
@@ -1589,10 +1676,9 @@ all three on 2026-12-21, each from what this doc already said:
   deliver through `ItemGrantService`. A refusal writes nothing. Of two
   racing swaps, only one pays. A failed delivery leaves the item owed for
   the next drain.
-- **Nothing to trade yet.** Until EX-3 and EX-4 no 1★ item can be found,
-  so the wiki and the item manifest still leave the swap items out. The
-  ratchet does not move: a status counts a registry row and a wired kind,
-  and EX-2 adds neither.
+- **What there is to trade.** Silks (EX-3b), Dusts (EX-3c) and the Treasure
+  Box's 1★ items (EX-4a). The ratchet does not move: a status counts a
+  registry row and a wired kind, and EX-2 adds neither.
 
 ### As built (EX-2b and EX-2c, 2026-12-21, #7092)
 
@@ -1721,6 +1807,9 @@ built.
   sides with the wiki: item 768 has the Exp. effect of the other six (79, the
   same bonus as theirs) and no stat boost (`EXCLUSIVE_ITEM_EFFECT_DATA`). With
   the owner's yes, it is a `scalar` of 1.1 in the source table like the rest.
+  Until then nobody can get the Eevee line's eight 3★ items either (Prism Ruff
+  and the seven Collars): they are built, but each swap takes an Evolve Charm,
+  so Croagunk does not offer it.
 - none (settled in the item's own build ticket, EX-6 to EX-8) **Marine Cache** (Phione). The wiki gives it as an any-five swap, and Q5
   keeps that. Serebii lists it as "held by hatched Phione", which would make
   it an egg item. EX-8 revisits it once eggs exist. Serebii also lists the
@@ -1794,16 +1883,21 @@ The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6g are built.
 
 ### 11.5 The rest of EX-3
 
-EX-3 is built: the type families' effects (§8, EX-3a), the Silks in their
-sealed chambers (EX-3b, §5.1) and the Dusts on 5★ daily notices (EX-3c, §5).
+EX-3 is built (§8): the type families' effects (EX-3a), the Silks in their
+sealed chambers (EX-3b), the Dusts on 5★ daily notices (EX-3c), and the item
+manifest and the wiki (EX-3d).
 
-- #7091 **The Gems and Globes** are trades, so until the Swap Shop (EX-2)
-  lands only the Dev tools grant gives a player one.
+- #7091 done: **the Gems and Globes** are trades at Croagunk's Swap Shop (§8,
+  "As built (EX-2a)").
 
 ### 11.6 The rest of EX-4
 
 The box and its appraisal (§8, EX-4a), the foes that leave it (§8, EX-4b) and
 the egg items that raise the chance (§8, EX-4c) are built.
 
+- #7091 **The species items in the manifest and the wiki.** The item manifest
+  leaves out the species items Croagunk swaps for, by name and for any five,
+  and the wiki's item tables and `/wiki/items/` leave out every exclusive
+  item. The 1★ items those swaps take do come out of Treasure Boxes now.
 - #7091 done: **EX-4c**, `boxDropUp` (5 items), raises the chance that a foe
   leaves a Treasure Box (§8, "As built (EX-4c)").

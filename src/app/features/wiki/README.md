@@ -58,6 +58,12 @@ trade or friendship (@pkmn's `evoType`), beside what the Spring takes
 instead: a Link Cable, the held item, an IQ or a Luminous Ribbon. A new evolution-item source
 belongs in `itemSources` first, so the Spring and this page learn it together.
 
+The treasure section's last topic is the 72 type items (doc 88 §8, EX-3):
+`TYPE_ITEM_TABLE` has a row for each type, built from
+`EXCLUSIVE_ITEMS_TABLE`, `chamberPlacements` and `describeExclusiveEffect`.
+The per-category item tables and /wiki/items/ leave exclusive items out until
+EX-4 lists the species lines.
+
 ## Friend Areas
 
 `wiki-friend-areas.content.ts` writes the `friend-areas` section (player

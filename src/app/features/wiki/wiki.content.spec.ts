@@ -699,8 +699,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table. Exclusive items get none until a way
-            // to get them exists (doc 88 §8, EX-2 to EX-5).
+            // not a row in an item table. Exclusive items get none until EX-4
+            // lists the species lines (doc 88 §11.6); the type items have a
+            // topic of their own (`TYPE_ITEM_TABLE`).
             Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.

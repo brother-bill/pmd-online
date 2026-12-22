@@ -31,6 +31,7 @@ import { CLUB_BAR } from '../../../rhythm/config/rhythm.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { TUTORIAL_FLOOR, TUTORIAL_REWARD } from '../../../story/config/tutorial.config';
 import { YARD_PRIZES } from '../../../town/config/yard-prizes';
+import { offeredSwaps } from '../../../town/lib/swap-shop/swap-shop';
 import type { ManifestSourceKind } from './manifest-entry';
 
 /**
@@ -293,6 +294,26 @@ function boardDusts(): GrantTableSource[] {
     );
 }
 
+/**
+ * The type Gems and Globes Croagunk swaps for (doc 88 §5, EX-2): exactly the
+ * recipes his counter offers (`offeredSwaps`), each naming what it takes.
+ *
+ * Type items only. The counter swaps for species items too, by name and for
+ * any five; listing those is EX-4's (doc 88 §11.6). The 1★ species items they
+ * take come out of Treasure Boxes, which `treasureBox` lists.
+ */
+function swapShop(): GrantTableSource[] {
+    return offeredSwaps().flatMap(recipe =>
+        recipe.kind === 'named' && recipe.output.group === 'type'
+            ? [{
+                key: itemKey(recipe.outputId),
+                kind: 'shop' as const,
+                via: `Croagunk's Swap Shop, for ${recipe.inputs.map(id => ITEM_REGISTRY[id].name).join(' + ')}`,
+            }]
+            : [],
+    );
+}
+
 /** The Treasure Box a defeated foe leaves (doc 88 §5), and what Xatu finds in one. */
 function treasureBox(): GrantTableSource[] {
     return [
@@ -328,6 +349,7 @@ export function grantTableSources(): GrantTableSource[] {
         ...eggHatch(),
         ...chamberItems(),
         ...boardDusts(),
+        ...swapShop(),
         ...treasureBox(),
     ];
 }

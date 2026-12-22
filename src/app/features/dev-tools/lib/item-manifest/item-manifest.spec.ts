@@ -8,7 +8,7 @@ import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry'
 import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
-import type { ExclusiveSource } from '../../../../shared/config/exclusive-items/exclusive-item-source';
+import type { ExclusiveGroup, ExclusiveSource } from '../../../../shared/config/exclusive-items/exclusive-item-source';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
@@ -55,9 +55,11 @@ describe('the item manifest', () => {
     });
 
     it('lists an exclusive item only once something hands it out (doc 88 §8 EX-1a)', () => {
-        // Four ways, each computed from the table the game reads, so wiring an
+        // Five ways, each computed from the table the game reads, so wiring an
         // effect kind (EX-6) only regenerates the JSON: a hatch, a Treasure Box
-        // (EX-4a), a sealed chamber (EX-3b, EX-5) and a 5★ daily notice (EX-3c).
+        // (EX-4a), a sealed chamber (EX-3b, EX-5), a 5★ daily notice (EX-3c) and
+        // the Swap Shop's type items (EX-2, EX-3d). Its species items are EX-4's
+        // to list (§11.6), so they are the rows still left out.
         const withSource = (kind: ExclusiveSource['kind']): string[] =>
             EXCLUSIVE_ITEMS_TABLE.filter(row => row.sources.some(source => source.kind === kind))
                 .map(row => exclusiveItemId(row.name))
@@ -71,11 +73,28 @@ describe('the item manifest', () => {
         give(withSource('treasure-box'), 'loot');
         give(builtChamberPlacements().map(entry => exclusiveItemId(entry.item)), 'loot');
         give(withSource('job-reward'), 'board');
+        const typeRows = new Set(EXCLUSIVE_ITEMS_TABLE.filter(row => row.group === 'type').map(row => exclusiveItemId(row.name)));
+        give(withSource('swap').filter(id => typeRows.has(id)), 'shop');
 
         const listed = manifest.filter(entry => entry.kind === 'item' && entry.group === 'exclusive');
         expect(new Map(listed.map(entry => [entry.id, entry.sources.map(source => source.kind).sort()]))).toEqual(expected);
         const rows = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive');
         expect(rows.length).toBeGreaterThan(listed.length);
+    });
+
+    it('lists all 72 type items and the 15 egg items, each with where it comes from (doc 88 §8 EX-3d)', () => {
+        const listed = (group: ExclusiveGroup) => EXCLUSIVE_ITEMS_TABLE.filter(row => row.group === group)
+            .map(row => ({ row, sources: byKey.get(`item:${exclusiveItemId(row.name)}`)?.sources ?? [] }));
+        const types = listed('type');
+        expect(types).toHaveLength(72);
+        expect(types.filter(({ sources }) => sources.length === 0).map(({ row }) => row.name)).toEqual([]);
+        expect(listed('egg')).toHaveLength(15);
+        expect(listed('egg').filter(({ sources }) => sources.length === 0).map(({ row }) => row.name)).toEqual([]);
+        const via = (name: string) => types.find(({ row }) => row.name === name)!.sources.map(source => source.via);
+        expect(via('Grass Silk')).toEqual(['sealed chamber in Uproar Forest, B15F']);
+        expect(via('Grass Dust')).toEqual(['can be paid by a 5-star daily notice']);
+        expect(via('Grass Gem')).toEqual(["Croagunk's Swap Shop, for Grass Silk + Grass Dust"]);
+        expect(via('Soothe Globe')).toEqual(["Croagunk's Swap Shop, for Grass Silk + Grass Dust + Grass Gem"]);
     });
 
     it('leaves out only the wallet', () => {
