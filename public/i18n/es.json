@@ -393,6 +393,7 @@
         }
     },
     "world_map": {
+        "you": "TÚ",
         "list": "Mapa del mundo, {{total}} lugares",
         "loading": "Cargando el mapa…",
         "node_name": ", {{name}}. {{details}}",

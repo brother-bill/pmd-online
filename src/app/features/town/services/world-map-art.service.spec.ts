@@ -103,7 +103,7 @@ describe('WorldMapArtService', () => {
         byPath(WORLD_MAP_ART.backdrop).load();
         byPath(WORLD_MAP_ART.nodeFrame).load();
         await flush();
-        // 2026-11-28: the unmade strips (and the party flag) 404'd on every open.
+        // 2026-11-28: the unmade strips (and the party marker) 404'd on every open.
         const strips = [...Object.values(WORLD_MAP_STRIPS), WORLD_MAP_MARKER];
         const asked = FakeImage.all.map(image => image.src);
         for (const strip of strips) expect(asked.includes(`cdn/${strip.file}`)).toBe(strip.shipped);

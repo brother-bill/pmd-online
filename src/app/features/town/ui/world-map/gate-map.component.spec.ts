@@ -248,18 +248,48 @@ describe('GateMapComponent: motion and the party marker', () => {
         for (const text of own) expect(text).not.toContain('prefers-reduced-motion');
     });
 
-    it('draws the CSS flag on the current node only, while the snapshot holds no marker', async () => {
+    it('draws the arrow in CSS at the current region, and no flag, while the snapshot holds no marker', async () => {
         const { root } = await paint();
-        expect(root.querySelectorAll('.party-marker')).toHaveLength(0);
-        const flags = [...root.querySelectorAll('.marker .flag')];
-        expect(flags.map(flag => flag.closest('.marker')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
+        expect(root.querySelectorAll('.party-marker, .marker .flag')).toHaveLength(0);
+        const arrows = [...root.querySelectorAll('.here .arrow')];
+        expect(arrows.map(arrow => arrow.closest('.here')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
     });
 
-    it('draws the marker art in place of the CSS flag once the snapshot holds it, at x3', async () => {
+    it('says YOU upright at the arrow, as text a screen reader skips: the node already says "You are here"', async () => {
+        for (const art of [PAINTED, WITH_MARKER]) {
+            const { root } = await paint({ art });
+            const words = [...root.querySelectorAll<HTMLElement>('.you')];
+            expect(words.map(word => word.textContent)).toEqual([enInstant('world_map.you')]);
+            expect(words[0].getAttribute('aria-hidden')).toBe('true');
+            expect(words[0].style.transform).not.toContain('rotate');
+            expect(root.querySelector('button[aria-current="location"]')?.textContent).toContain(enInstant('world_map.state.current'));
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('turns the arrow about its tip where a region has no room above it', async () => {
+        const turns: Record<string, string> = {};
+        for (const region of ['the-sealed-coast', 'the-northern-reach', 'the-worlds-edge']) {
+            const upTo = REGIONS.slice(0, REGIONS.findIndex(row => row.id === region) + 1).map(row => row.id);
+            const { root } = await paint({ arrived: upTo, art: WITH_MARKER });
+            const here = root.querySelector<HTMLElement>('.here')!;
+            expect(here.getAttribute('data-node')).toBe(region);
+            expect(here.style.transformOrigin).toBe('36px 90px');
+            turns[region] = here.style.transform;
+            TestBed.resetTestingModule();
+        }
+        expect(turns).toEqual({
+            'the-sealed-coast': 'rotate(0deg)',
+            'the-northern-reach': 'rotate(180deg)',
+            'the-worlds-edge': 'rotate(45deg)',
+        });
+    });
+
+    it('draws the marker art in place of the CSS arrow once the snapshot holds it, at x3', async () => {
         const { root } = await paint({ art: WITH_MARKER });
-        expect(root.querySelectorAll('.marker .flag')).toHaveLength(0);
+        expect(root.querySelectorAll('.here .arrow')).toHaveLength(0);
         const markers = [...root.querySelectorAll<HTMLElement>('.party-marker')];
-        expect(markers.map(marker => marker.closest('.marker')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
+        expect(markers.map(marker => marker.closest('.here')?.getAttribute('data-node'))).toEqual([SEALED_COAST]);
         const { style } = markers[0];
         expect(style.backgroundImage).toContain(MARKER_URL);
         // Two 72x96 frames side by side, one a half second: 2 fps.

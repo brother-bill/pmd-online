@@ -743,6 +743,7 @@
         }
     },
     "world_map": {
+        "you": "YOU",
         "list": "World map, {{total}} places",
         "loading": "Loading the map…",
         "node_name": ", {{name}}. {{details}}",

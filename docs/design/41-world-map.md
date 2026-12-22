@@ -507,26 +507,34 @@ A node is two sprites, drawn centered on the node's source coordinate:
   — one sprite, one filter, no second art file.
 
 - **`feature/world-map/marker-party.png`** — a 48×32 sheet: two 24×32 frames
-  side by side. Optional, phase W3. It was designed as a small standing flag
-  with the team's colors, gently waving.
+  side by side, 247 bytes. A straight red arrow with a light rim, drawn
+  pointing down. Frame 2 is frame 1 one pixel lower, so the arrow nods at the
+  region. The owner's pick of 2026-12-22 (#7476), after turning down a flag
+  ("confusing if people don't know what it is") and three curved arrows ("more
+  straight and not curve as much"). The brief, the prompts, the two other
+  arrows and the measured fit are in
+  [the art order](../art/orders/2026-12-22-world-map-party-marker.md).
 
-  **The owner's picture, 2026-12-22 (#7476): no flag.** The marker is a curved
-  arrow with the word YOU in bold red. The arrow is the picture. The word is
-  **translated text the game draws**, never part of the PNG (§4.2's "Text:
-  none" rule), and that text is not built yet. The arrow is being redrawn, so
-  the sheet's size and frames below are what is wired today, and the row
-  follows the new picture if they change.
+  **The word is text.** YOU / TÚ / きみ (`world_map.you`), bold red on the
+  arrow's light rim, is drawn by the map in its chrome layer and never part of
+  the PNG (§4.2's "Text: none" rule). It stays upright, and it is hidden from
+  a screen reader, because the node's own name already says "You are here".
 
-  **Wired 2026-12-22, the picture still to come.** Its row is
-  `WORLD_MAP_MARKER` in `world-map.config.ts` (file, frame size, 2 frames at
-  2 fps), under the strips' rule (§4.4): `shipped: false` until the file is on
-  the CDN, so the game never asks for a key that would 404. Once flipped,
-  `WorldMapArtService` asks for it after the backdrop has loaded, and the map
-  never waits for it. Until then, or if it fails to load, the map draws the
-  **CSS flag** in the same place. That place is `WORLD_MAP_MARKER_AT`, by the
-  side the node's label is on: up on the ring when the label is below, beside
-  the ring's foot when it is above. Both keep clear of the emblem, the label,
-  the request pins and a teammate's flag.
+  **Where it stands** (`worldMapMarkerPlace`). The tip stops 96 stage px from
+  the node's center, outside the scope ring and the story halo, and the map
+  turns the arrow about it. It points down everywhere but in two regions,
+  which have no room above for the word: down-left at the World's Edge, and up
+  at the Northern Reach. When the label plate is on the arrow's side, the
+  arrow stands past the plate. It keeps clear of the emblem, the request pins
+  and a teammate's flag.
+
+  **Wired; the upload is left.** Its row is `WORLD_MAP_MARKER` in
+  `world-map.config.ts` (file, frame size, tip, 2 frames at 2 fps), under the
+  strips' rule (§4.4): `shipped: false` until the file is on the CDN, so the
+  game never asks for a key that would 404. Once flipped, `WorldMapArtService`
+  asks for it after the backdrop has loaded, and the map never waits for it.
+  Until then, or if it fails to load, the map draws the **same arrow in CSS**
+  in the same place, with the word.
 
 ### 4.4 Animated strips — optional, and the map works without them
 
@@ -627,11 +635,11 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
         SHUT                     OPEN                    CLEARED                CURRENT
    ┌───────────┐            ┌───────────┐            ┌───────────┐          ┌───────────┐
    │   ▄▄▄▄▄   │            │  ╭─────╮  │            │  ╭──★──╮  │          │  ╭─────╮  │
-   │  █ ▓▓▓ █  │            │  │ ▟▓▙ │  │            │  │ ▟▓▙ │  │          │  │ ▟▓▙ │⚑ │
+   │  █ ▓▓▓ █  │            │  │ ▟▓▙ │  │            │  │ ▟▓▙ │  │          │  │ ▟▓▙ │↙ │
    │  █ ▓▓▓ █  │            │  │ ▜▓▛ │  │            │  │ ▜▓▛ │  │          │  │ ▜▓▛ │  │
    │  ███████  │            │  ╰──┬──╯  │            │  ╰──┬──╯  │          │  ╰──┬──╯  │
    └───────────┘            └───────────┘            └───────────┘          └───────────┘
-   gray cairn,              brass ring,              ring + star            ring + party flag
+   gray cairn,              brass ring,              ring + star            ring + YOU arrow
    padlock notch,           emblem in color          in the top arc         (marker-party)
    emblem as silhouette
         ·····                    ─────                    ─────                  ─────
@@ -667,9 +675,9 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
     furthest region in config order that `isRegionArrived()` reports
     (`worldMapCurrentRegion`). The next road still leaves the furthest
     region, wherever the player stands.
-  - *How it is drawn.* The marker of §4.3: the CSS flag until
-    `marker-party.png` ships, then the curved arrow and the word YOU. The
-    flag in the sketch above is the first design.
+  - *How it is drawn.* The marker of §4.3: a red arrow that points at the
+    region, with the word YOU. The flag in the sketch above is the first
+    design.
 
 ---
 
@@ -1051,17 +1059,17 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-State on 2026-12-22: the motion is in, sea and clouds included. Left are the
-marker's picture and its word.
+State on 2026-12-22: the motion is in, sea and clouds included, and so is the
+marker's word. Left is the marker's picture: approved, waiting for its upload.
 
 - The `sea.png` strip and the drifting `sky.png` (§4.4). **Shipped**
   2026-12-22 (#7474, #7475): the owner approved both, and both are on the CDN.
 - The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
   its static form (§4.5).
-- `marker-party.png` on the current node. **Waits on art**: wired in
-  `WORLD_MAP_MARKER`, `shipped: false`, with the CSS flag in its place (§4.3).
-  It is being redrawn as a curved arrow (#7476), and the word YOU beside it is
-  text the game has yet to draw.
+- `marker-party.png` on the current node. **Waits on the upload**: wired in
+  `WORLD_MAP_MARKER`, `shipped: false`, with the same arrow in CSS in its
+  place, and the word YOU beside it (§4.3). The owner approved it on
+  2026-12-22 (#7476).
 - The panel's dock-side slide (§7.2). **Built** 2026-12-22 (#7472) as the
   slide of the gate's list, since the panel itself is gone.
 - Reduced motion from the in-game setting, for all of it. **Built** 2026-12-22
@@ -1077,8 +1085,8 @@ Only "you are here" is built. The other three are ideas, not approved work.
   beat the player's story record has not seen.
 - A real "you are here" (§5). **Built**: on 2026-11-18 for the session, from
   the gate's answer; on 2026-12-22 (#7156) kept across a reload, and stamped
-  by every run launched from the square, a followed one included. Only how
-  the marker looks is left, and that is W3's.
+  by every run launched from the square, a followed one included. How the
+  marker looks is W3's.
 - Per-region music sting on focus, from `music-registry.ts`.
 
 ### The art list the owner generates
@@ -1094,7 +1102,7 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 | 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
 | 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
 | 16 | `sky.png` | 640×336 | the sky and three still cloud layers, W3 |
-| 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional; a curved arrow, no word in it (§4.3) |
+| 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional; a straight arrow, no word in it (§4.3) |
 
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
 puts them in the running game at ×3, which is the only size the judgment
@@ -1267,7 +1275,7 @@ W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 
 - #7474 done W3's `sea.png` strip (§4.4): approved, uploaded and switched on, 2026-12-22.
 - #7475 done W3's drifting `sky.png` (§4.4): approved, uploaded and switched on, 2026-12-22.
-- #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`; the CSS flag stands in until it ships. This bullet used to call the file dropped, because the marker is drawn in CSS; the owner's decision of 2026-12-21 (#7156) supersedes that. Being redrawn: a curved arrow, no flag, with YOU in bold red as translated text the game draws, never baked into the picture. Left: the new drawing, the owner's approval, the upload, the text, and flipping the row.
+- #7476 W3's `marker-party.png`, "you are here" (§4.3), wired in `WORLD_MAP_MARKER` with `shipped: false`. The owner approved the straight arrow and its upload on 2026-12-22, and the map draws it in CSS, with the word YOU as translated text, until the file is up. Left: the upload, and flipping the row.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
 - none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.
 - none (no art commissioned; the owner's art call) §12's regional maps for the Lantern Marches, the Riftfall Isles, the Sunless Span and the Hometown Wilds, and a drawn Alakazam's map.

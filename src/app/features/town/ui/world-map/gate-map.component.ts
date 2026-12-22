@@ -26,7 +26,6 @@ import {
     WORLD_MAP,
     WORLD_MAP_ART,
     WORLD_MAP_MARKER,
-    WORLD_MAP_MARKER_AT,
     WORLD_MAP_NODES,
     WORLD_MAP_STRIPS,
     getWorldMapNode,
@@ -34,6 +33,7 @@ import {
     worldMapEdges,
     worldMapFit,
     worldMapFurthestRegion,
+    worldMapMarkerPlace,
     worldMapOffset,
     worldMapRegionState,
     worldMapRoadCurve,
@@ -72,7 +72,7 @@ export interface GateMapNode {
     /** The full name: the accessible name's start. */
     readonly name: string;
     readonly state: WorldMapNodeState;
-    /** "You are here" (§5): drawn as a flag on the marker. */
+    /** "You are here" (§5): the arrow and its word point at it. */
     readonly current: boolean;
     /** The state in words, so it is never the marker's shape alone (1.4.1). */
     readonly status: string;
@@ -223,21 +223,6 @@ const MIN_HIT_PX = 24;
                 [style.--frame-row]="frameRow(node)"
                 [style.background-image]="frameUrl() ? 'url(' + frameUrl() + ')' : null">
                 <span class="emblem"><app-region-icon [region]="node.def.emblemKey" [size]="48" /></span>
-                @if (node.current) {
-                <span class="here" [style.left.px]="hereAt(node).x" [style.top.px]="hereAt(node).y">
-                    @if (markerArt(); as art) {
-                    <span
-                        class="party-marker"
-                        [style.background-image]="'url(' + art.url + ')'"
-                        [style.background-size]="art.sheet"
-                        [style.--marker-travel]="art.travel"
-                        [style.animation-duration]="art.duration"
-                        [style.animation-timing-function]="art.steps"></span>
-                    } @else {
-                    <span class="flag"></span>
-                    }
-                </span>
-                }
                 @if (requests().get(node.id); as pins) {
                 <!-- Requests here, story first: a gold "!" for a story quest,
                      a sheet for the board's and the taken ones. Shape and
@@ -251,6 +236,21 @@ const MIN_HIT_PX = 24;
                     <span class="pin pin-board" data-pin="board">▤{{ pins.board + pins.taken }}</span>
                     }
                 </span>
+                }
+            </div>
+            }
+            @if (youAreHere(); as at) {
+            <div class="here" [style.left.px]="at.x" [style.top.px]="at.y" [style.transform-origin]="at.origin" [style.transform]="at.turn" [attr.data-node]="at.id">
+                @if (markerArt(); as art) {
+                <span
+                    class="party-marker"
+                    [style.background-image]="'url(' + art.url + ')'"
+                    [style.background-size]="art.sheet"
+                    [style.--marker-travel]="art.travel"
+                    [style.animation-duration]="art.duration"
+                    [style.animation-timing-function]="art.steps"></span>
+                } @else {
+                <span class="arrow"></span>
                 }
             </div>
             }
@@ -272,6 +272,15 @@ const MIN_HIT_PX = 24;
             }
             }
         </div>
+
+        <!-- The marker's word, upright at the arrow's tail and under the name
+             plates. Hidden from a screen reader: the node's own name says
+             "You are here". -->
+        @if (drawn() && youAreHere(); as at) {
+        <span class="you" aria-hidden="true" [style.left.px]="at.wordX" [style.top.px]="at.wordY" [style.transform]="at.wordShift">{{
+            t('world_map.you')
+        }}</span>
+        }
 
         <ul
             class="nodes"
@@ -590,7 +599,7 @@ const MIN_HIT_PX = 24;
                 filter: brightness(0) invert(0.45);
             }
 
-            /* "You are here": the marker's 72x96 box (WORLD_MAP_MARKER_AT). */
+            /* "You are here": one 72x96 frame, turned about the arrow's tip. */
             .here {
                 position: absolute;
                 width: 72px;
@@ -615,18 +624,23 @@ const MIN_HIT_PX = 24;
                 }
             }
 
-            .flag {
+            /* The arrow in CSS, at the art's own size, until the art has
+               loaded: the rim is on the box, the red on the clipped shape. */
+            .arrow {
                 position: absolute;
-                left: 0;
-                bottom: 0;
-                width: 36px;
-                height: 60px;
-                background:
-                    linear-gradient(#e8e0c8, #e8e0c8) 0 0 / 6px 100% no-repeat,
-                    linear-gradient(#e53935, #e53935) 6px 0 / 30px 24px no-repeat;
+                inset: 0;
+                filter: drop-shadow(3px 0 0 #f8f8e8) drop-shadow(-3px 0 0 #f8f8e8) drop-shadow(0 3px 0 #f8f8e8) drop-shadow(0 -3px 0 #f8f8e8);
             }
 
-            /* Request pins, top left of the marker (the flag never is). */
+            .arrow::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: #f03848;
+                clip-path: polygon(21px 6px, 51px 6px, 51px 51px, 69px 51px, 36px 87px, 3px 51px, 21px 51px);
+            }
+
+            /* Request pins, top left of the marker (the arrow never is). */
             /* Stage px: the map is fitted at about a third, so these are big. */
             .pins {
                 position: absolute;
@@ -719,6 +733,21 @@ const MIN_HIT_PX = 24;
 
             .node-label.quiet {
                 visibility: hidden;
+            }
+
+            /* 16px is the game font's own grid. Red on its own light rim
+               (5.5:1), so the contrast is the rim's and not the painting's. */
+            .you {
+                position: absolute;
+                color: #c8102e;
+                font-size: 16px;
+                font-weight: bold;
+                line-height: 0.75;
+                white-space: nowrap;
+                -webkit-text-stroke: 3px #f8f8e8;
+                paint-order: stroke fill;
+                filter: drop-shadow(0 0 0.5px #393142);
+                pointer-events: none;
             }
 
             .sr-only {
@@ -869,7 +898,7 @@ export class GateMapComponent {
         };
     });
 
-    /** The party marker's art, or null: the CSS flag stands in its place. */
+    /** The party marker's art, or null: the same arrow in CSS stands in its place. */
     protected readonly markerArt = computed(() => {
         const url = this.drawn()?.[WORLD_MAP_MARKER.file];
         if (!url) return null;
@@ -959,6 +988,24 @@ export class GateMapComponent {
         const nodes = this.nodes();
         const id = this.cursor() ?? this.currentRegion();
         return Math.max(0, nodes.findIndex(node => node.id === id));
+    });
+
+    /** The arrow's frame on the stage and its word over it (`worldMapMarkerPlace`), on the current node. */
+    protected readonly youAreHere = computed(() => {
+        const node = this.nodes().find(candidate => candidate.current);
+        if (!node) return null;
+        const place = worldMapMarkerPlace(node.def, this.fit(), this.hitPx());
+        const tip = { x: WORLD_MAP_MARKER.tip.x * ART_SCALE, y: WORLD_MAP_MARKER.tip.y * ART_SCALE };
+        return {
+            id: node.id,
+            x: node.def.x + place.tip.x - tip.x,
+            y: node.def.y + place.tip.y - tip.y,
+            origin: `${tip.x}px ${tip.y}px`,
+            turn: `rotate(${place.turn}deg)`,
+            wordX: this.chromeX(node) + place.word.x * this.fit(),
+            wordY: this.chromeY(node) + place.word.y * this.fit(),
+            wordShift: place.word.shift,
+        };
     });
 
     // ─── roads ───
@@ -1069,12 +1116,6 @@ export class GateMapComponent {
 
     protected frameRow(node: GateMapNode): number {
         return FRAME_ROW[node.state];
-    }
-
-    /** The marker box's corner inside the node's own hit box (which is centred on the node). */
-    protected hereAt(node: GateMapNode): { x: number; y: number } {
-        const at = WORLD_MAP_MARKER_AT[node.def.label];
-        return { x: at.x + WORLD_MAP.hitBox / 2, y: at.y + WORLD_MAP.hitBox / 2 };
     }
 
     protected chromeX(node: GateMapNode): number {

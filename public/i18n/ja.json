@@ -393,6 +393,7 @@
         }
     },
     "world_map": {
+        "you": "きみ",
         "list": "ワールドマップ、全{{total}}か所",
         "loading": "マップを読み込み中…",
         "node_name": "、{{name}}。{{details}}",
