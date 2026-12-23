@@ -1119,6 +1119,17 @@ Y-Ray map.
   while no cap is held, so a floor without one keeps its stream. The bag is
   the player's own, so in a party only the holder's player rolls, as with
   Collector's box.
+  - **Explorers of Sky's rate (2026-12-23), proposed: 0.02 → 0.27.** Sky
+    does not roll a flat chance. The holder counts its turns since the last
+    item stuck, and the chance climbs with the count: 6% on the first turn,
+    50% by the fourth, certain on the seventh, then the count starts over.
+    That is one item every 3.7 turns on average, and 1 / 3.73 = 0.268 is the
+    flat chance with the same average. What a hit does is what ours does:
+    one random clean item in the bag, and Klutz turns it off. Ours sticks
+    one every 50 turns, 13 times slower. Source: `TickNoSlipCap` in
+    [pret/pmd-sky](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/src/overlay_29_02311010.c)
+    and the chance table it reads (`ov10_022C4BE4`). `BALANCE` still holds
+    0.02 until the proposal is answered.
 - **Y-Ray Specs.** On the leader, `markerShows` (the minimap's one
   visibility rule) refuses every family in `minimapHidesFor`, which is
   items and foes, on explored ground too, and the cursor's spoken line
@@ -1262,8 +1273,8 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: the held lookalikes' readers (Gaggle targeting, No-Slip
   stickiness, the Y-Ray Specs on the minimap and on a non-leader holder),
   and the Reviser Seed held by an Item Master ally.
-- #6643 The No-Slip Cap's real Explorers of Sky rate, to replace the
-  assumed `BALANCE.noSlipCapStickyChancePerTurn`.
+- #6643 The No-Slip Cap's rate: Explorers of Sky's is found (above), and
+  `BALANCE.noSlipCapStickyChancePerTurn` 0.02 → 0.27 waits for a yes.
 - #6643 done: a party peer's held item on presence, so the floor host's
   mirror draws attacks with Gaggle Specs before that peer's first strike.
   Presence `hi` carries the item's id ('' for none; an id this build does
