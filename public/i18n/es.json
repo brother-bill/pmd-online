@@ -21637,6 +21637,9 @@
             "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
             "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo.",
             "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio.",
+            "rosterOverCap": "Tu lista tiene más de {{cap}} Pokémon, así que tu partida no se puede guardar en la nube. Tu progreso está a salvo en este dispositivo. Libera a {{over}} Pokémon en el mostrador del equipo y se volverá a guardar.",
+            "rowsFullOne": "{{count}} Pokémon no está guardado en la nube: tu lista de la nube está llena ({{cap}}). Está a salvo en este dispositivo. Libera a un Pokémon en el mostrador del equipo para hacer sitio.",
+            "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida y ya la tienes de vuelta.",
@@ -21652,7 +21655,6 @@
             "signedOutNew": "Sesión cerrada. La partida de tu cuenta se guarda en este dispositivo para cuando vuelvas a iniciar sesión, y aquí empieza una partida nueva de invitado.",
             "signedOutNotMoved": "Sesión cerrada, pero este dispositivo no tiene espacio para guardar una copia de la partida de tu cuenta, así que por ahora se queda aquí. Vuelve a iniciar sesión para guardarla en la nube.",
             "changedElsewhereReload": "La cuenta cambió en otra pestaña, así que el juego se reinició para abrir la partida que le corresponde.",
-            "rosterOverCap": "Tu lista tiene más de {{cap}} Pokémon, así que tu partida no se puede guardar en la nube. Tu progreso está a salvo en este dispositivo. Libera a {{over}} Pokémon en el mostrador del equipo y se volverá a guardar.",
             "registeredElsewhereOne": "1 Pokémon está registrado en otra cuenta, así que tu partida en la nube no lo incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlo a esta cuenta.",
             "registeredElsewhereMany": "{{count}} Pokémon están registrados en otra cuenta, así que tu partida en la nube no los incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlos a esta cuenta."
         }

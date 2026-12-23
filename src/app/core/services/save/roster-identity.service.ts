@@ -26,4 +26,17 @@ export class RosterIdentityService {
     publish(change: RosterIdentityChange): void {
         this.changed.next(change);
     }
+
+    private readonly adopted = new Subject<string>();
+    /**
+     * The local id of an entry about to be re-keyed to its register id
+     * (`SaveService.adoptRegisteredId`): its document is removed next, and
+     * that is not a Pokémon leaving the roster. The roster rows' push names
+     * the delete `adopted` by it.
+     */
+    readonly adoptions = this.adopted.asObservable();
+
+    publishAdoption(localId: string): void {
+        this.adopted.next(localId);
+    }
 }
