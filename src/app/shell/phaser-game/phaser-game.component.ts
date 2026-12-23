@@ -128,6 +128,7 @@ import {
     type RenderFailure,
     type ShaderFailure,
 } from './webgl-support';
+import { guardJsonFiles } from './json-file-guard';
 import { framebufferFailureReport, guardFramebuffers, type FramebufferFailure } from './webgl-framebuffer-guard';
 import { loopStoppedReport, watchGameLoop } from './game-loop-watch';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
@@ -498,6 +499,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseTextureGuard?: () => void;
     private releaseShaderGuard?: () => void;
     private releaseFramebufferGuard?: () => void;
+    private releaseJsonGuard?: () => void;
     /** Shader failures already reported this page (`shaderFailureReport`). */
     private readonly shaderFailuresReported = new Set<string>();
     /** Framebuffer failures already reported this page (`framebufferFailureReport`). */
@@ -514,6 +516,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseTextureGuard?.();
         this.releaseShaderGuard?.();
         this.releaseFramebufferGuard?.();
+        this.releaseJsonGuard?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -707,6 +710,12 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.injectableService.createInjectableClass(MainMenuScene),
         ]);
         this.config.scene = new BootScene(preloader, this.assetService);
+        // A JSON file that arrives cut off fails like any other file, with
+        // `loaderror`, instead of a SyntaxError nobody answers. Before the
+        // game, whose first scene starts loading at once; kept until the
+        // component goes, and the last start's undone first.
+        this.releaseJsonGuard?.();
+        this.releaseJsonGuard = guardJsonFiles(Phaser.Loader?.FileTypes?.JSONFile?.prototype);
         const built = createGameOrFailure(() => new Phaser.Game({ ...this.config, type }));
         if ('failure' in built) {
             this.showRenderFailure(built.failure);
