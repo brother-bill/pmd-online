@@ -1196,6 +1196,12 @@ export type FloorEventBody =
           level: number;
           at: GridPos;
           shiny?: boolean;
+          /**
+           * The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`),
+           * so every member records the shiny as taken once it is knocked out
+           * (owner 2026-12-23). Absent: a plain one, or an older host.
+           */
+          coatDraw?: number;
       }
     /**
      * Host-authoritative enemy turn (doc 10 §2 upgrade): the host's sim is

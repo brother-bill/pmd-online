@@ -553,6 +553,15 @@ describe('parse gate — floor events', () => {
                 shiny: false,
             },
             {
+                kind: 'enemyReinforced',
+                enemyId: 'e2',
+                species: 'Caterpie',
+                level: 12,
+                at: { x: 6, y: 5 },
+                shiny: true,
+                coatDraw: 0,
+            },
+            {
                 kind: 'enemyActed',
                 enemyId: 'e',
                 action: 'attack',
@@ -719,8 +728,10 @@ describe('parse gate — floor snapshots', () => {
             defeatedEnemies: ['enemy-1'],
             reinforcements: [
                 { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
+                { enemyId: 'enemy-10', species: 'Caterpie', level: 7, at: { x: 3, y: 2 }, shiny: true, coatDraw: 11 },
             ],
             enemies: {
+                'enemy-10': { pos: { x: 3, y: 2 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true, coatDraw: 11 },
                 'enemy-2': { pos: { x: 4, y: 9 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true },
                 // Minted by an event before anybody told us who it is.
                 'enemy-3': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1, species: '', level: 0, shiny: false },
@@ -738,6 +749,23 @@ describe('parse gate — floor snapshots', () => {
         const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
         expect(parsed).toEqual(state);
         expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('a coat draw out of the parked row\'s range refuses the snapshot, and one never moves the hash (owner 2026-12-23)', () => {
+        const wire = () => JSON.parse(JSON.stringify(sampleState())) as FloorSimState;
+        for (const bad of [-1, 1.5, 100001, '3', null]) {
+            const live = wire();
+            Object.assign(live.enemies!['enemy-10'], { coatDraw: bad });
+            expect(parseFloorSnapshot(live), String(bad)).toBeNull();
+            const announced = wire();
+            Object.assign(announced.reinforcements[1], { coatDraw: bad });
+            expect(parseFloorSnapshot(announced), String(bad)).toBeNull();
+        }
+        // An older host names none, and its floor is still the same floor
+        const older = wire();
+        delete older.enemies!['enemy-10'].coatDraw;
+        delete older.reinforcements[1].coatDraw;
+        expect(floorStateHash(older)).toBe(floorStateHash(sampleState()));
     });
 
     it('round-trips a sparring snapshot, match and all', () => {

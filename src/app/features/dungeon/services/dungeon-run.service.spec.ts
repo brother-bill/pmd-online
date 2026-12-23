@@ -312,6 +312,38 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             expect(service.coatSalt()).toBeNull();
         });
 
+        it('a boss already taken is parked and resumed, until the run is past its floor (owner 2026-12-23)', () => {
+            service.startRun(def(), 4242);
+            expect(service.bossTakenOn(3)).toBe(false);
+            expect(service.coatRecord(3)).not.toHaveProperty('bossTakenFloor');
+            service.noteBossTaken(3);
+            expect(service.bossTakenOn(3)).toBe(true);
+            const row = parkedRow({ ...service.coatRecord(3) });
+            expect(row.bossTakenFloor).toBe(3);
+            // The Pit goes on below its trial: the next floor's park drops it
+            expect(service.coatRecord(4)).not.toHaveProperty('bossTakenFloor');
+
+            service.startRun(def(), 4242);
+            expect(service.bossTakenOn(3)).toBe(false);
+            service.setResume(parkedRunResume(row, 3));
+            expect(service.bossTakenOn(3)).toBe(true);
+            // A resume that parks again before the boss keeps it
+            expect(service.coatRecord(3).bossTakenFloor).toBe(3);
+            service.noteBossTaken(3, false);
+            expect(service.bossTakenOn(3)).toBe(false);
+
+            service.noteBossTaken(3);
+            service.endRun();
+            expect(service.bossTakenOn(3)).toBe(false);
+        });
+
+        it('a run whose contents replay (no salt) still parks the boss it took', () => {
+            service.startRun(def(), 4242);
+            service.setContentsSalt(null);
+            service.noteBossTaken(3);
+            expect(service.coatRecord(3)).toEqual({ bossTakenFloor: 3 });
+        });
+
         it('a follower takes the starter\'s coat salt, and an authored run parks none', () => {
             service.startRun(def(), 4242);
             service.setResume(parkedRunResume(parkedRow({ coatSalt: 0x51a7 }), 3));
