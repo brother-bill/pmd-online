@@ -138,6 +138,7 @@ import {
     MAX_EXCLUSIVE_BAG_ENTRIES,
     type ExclusiveBagEntry,
 } from '../../../shared/lib/items/exclusive-bag-set';
+import { FLOOR_TAKEN_MAX, TRAP_USES_MAX, isSharedEntry, isTileKey, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
@@ -2474,6 +2475,14 @@ function floorBoosts(raw: unknown): FloorBoosts | null {
     };
 }
 
+/** What a resumed run took on its floor (`RunStartPayload.floorTaken`), every entry one this build can apply. */
+function floorTaken(raw: unknown): FloorTaken | null {
+    if (!isRecord(raw)) return null;
+    const lootedTiles = list(raw['lootedTiles'], FLOOR_TAKEN_MAX, v => (typeof v === 'string' && isSharedEntry(v) ? v : null));
+    const trapUses = map(raw['trapUses'], FLOOR_TAKEN_MAX, (uses, at) => (isTileKey(at) ? int(uses, 1, TRAP_USES_MAX) : null));
+    return lootedTiles === null || trapUses === null ? null : { lootedTiles, trapUses };
+}
+
 /**
  * A shared-seed run start. `missions` is the starter's word about their OWN
  * job board, and `spawnMissionObjectives` honours `find-item` by placing the
@@ -2488,7 +2497,7 @@ function floorBoosts(raw: unknown): FloorBoosts | null {
  * other contents than the party's would play a different floor. So is
  * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
- * staircase.
+ * staircase, and `floorTaken`, which decides what still lies on the first.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2505,6 +2514,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const boosts = optional(raw['floorBoosts'], floorBoosts);
+    const taken = optional(raw['floorTaken'], floorTaken);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2516,7 +2526,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2525,6 +2535,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (boosts !== undefined) payload.floorBoosts = boosts;
+    if (taken !== undefined) payload.floorTaken = taken;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;

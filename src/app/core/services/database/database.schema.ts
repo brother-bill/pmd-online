@@ -1247,7 +1247,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 10,
+    version: 11,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1372,6 +1372,14 @@ export const pmdTownRecordsSchema = {
          * row. Added in v10.
          */
         eggs: {
+            type: 'object',
+        },
+        /**
+         * Bosses already given on a run that may be resumed (owner
+         * 2026-12-23): `{ v: 1, marks }`, bounded by its writer. Opaque like
+         * `crafting` — `boss-taken.ts` reads it. Added in v11.
+         */
+        bossesTaken: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */

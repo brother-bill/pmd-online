@@ -91,6 +91,7 @@ export const SAVE_SAMPLES: Record<string, Doc> = {
             v: 1,
             eggs: [{ id: 'mission:d1:egg', species: 'Pichu', gender: 'M', floor: 3, receivedAt: null, place: 'bag', steps: 12, state: 'waiting', rosterId: null, itemId: null, hatchedAt: null }],
         },
+        bossesTaken: { v: 1, marks: ['mt-thunder:7919:4242:10'] },
         pendingRegistrations: [],
         pendingReleases: [],
         pendingRunReports: [],

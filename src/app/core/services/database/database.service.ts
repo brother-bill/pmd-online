@@ -45,6 +45,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import type { StoredRestaurantRecord } from '../../../shared/types/records/restaurant';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
+import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
@@ -697,6 +698,12 @@ export interface PmdTownRecords {
      */
     eggs?: PmdEggsRecord;
     /**
+     * Bosses that joined, or whose Pit trial paid, per run and floor (schema
+     * v11). Outlives the parked run. Written only through
+     * `SaveService.noteBossTaken`; read with `wasBossTaken`.
+     */
+    bossesTaken?: PmdBossesTakenRecord;
+    /**
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
@@ -919,6 +926,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // device). Absent = no play counted yet — identity.
             // v10 added optional `eggs` (doc 91 §8). Absent = no Egg
             // ever received — identity.
+            // v11 added optional `bossesTaken` (owner 2026-12-23, bosses a
+            // resumed run may not give twice). Absent = none noted — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -930,6 +939,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 8: (d: unknown) => d,
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
+                11: (d: unknown) => d,
             },
         },
         pmdBag: {

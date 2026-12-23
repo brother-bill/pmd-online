@@ -10,6 +10,7 @@ import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine'
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
+import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { parkedRunResume, type RunResume } from './parked-resume';
 import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
@@ -357,6 +358,12 @@ export class DungeonRunService implements RunInPlay {
      * offers and pays that boss no second time (owner 2026-12-23).
      */
     private _bossTakenFloor: number | null = null;
+
+    /**
+     * What the run had taken on the floor it was resumed on, as the whole
+     * party is told it (`RunStartPayload.floorTaken`), or null.
+     */
+    private _floorTaken: { floor: number; taken: FloorTaken } | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
@@ -564,6 +571,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._floorTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
@@ -816,6 +824,10 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
         // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
+        // …and finds the resumed floor as short as the party did; what was
+        // taken since is in the host's floor snapshot.
+        const taken = this.floorTakenOn(floor);
+        if (taken) payload.floorTaken = taken;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
@@ -1115,6 +1127,16 @@ export class DungeonRunService implements RunInPlay {
         return this._bossTakenFloor === floor;
     }
 
+    /** A follower with no parked copy of the run takes the starter's record (`RunStartPayload.floorTaken`). */
+    setFloorTaken(floor: number, taken: FloorTaken | null): void {
+        this._floorTaken = taken && { floor, taken };
+    }
+
+    /** What the run had taken on `floor` when it was resumed there; null on any other floor or run. */
+    floorTakenOn(floor: number): FloorTaken | null {
+        return this._floorTaken?.floor === floor ? this._floorTaken.taken : null;
+    }
+
     /** The coat draws spent on `floor`, ascending; none for any other floor. */
     coatsTakenOn(floor: number): number[] {
         if (this._coatsTaken?.floor !== floor) return [];
@@ -1204,6 +1226,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._floorTaken = null;
         this._resume = null;
         this._followingParty = false;
         this._joiningInProgress = false;
@@ -1228,6 +1251,8 @@ export class DungeonRunService implements RunInPlay {
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
+        // A row parked before the ledger says nothing, and so do we
+        this.setFloorTaken(resume.floor, resume.lootedTiles || resume.trapUses ? sharedFloorTaken(resume) : null);
         this._doughEatenOn = null;
         this._restedArmed = false;
         this._mealArmed = false;

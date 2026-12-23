@@ -152,6 +152,7 @@ import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
+import { bossWasTaken, withBossTaken, type BossMet } from '../../../shared/lib/boss-taken/boss-taken';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -2004,6 +2005,23 @@ export class SaveService {
      */
     async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
         return (await this.commitTownRecords(() => ({ patch, result: null }))).records;
+    }
+
+    /**
+     * `boss` joined this save, or its Pit trial paid (`boss-taken.ts`): said
+     * apart from the parked run, so giving the run up does not forget it.
+     * `taken` false takes it back, for a hand-over that then failed.
+     */
+    async noteBossTaken(boss: BossMet, taken: boolean): Promise<void> {
+        await this.mutateTownRecords(current => ({
+            patch: { bossesTaken: withBossTaken(current.bossesTaken, boss, taken) },
+            result: undefined,
+        }));
+    }
+
+    /** Was this save already given `boss`, on this very run? */
+    async wasBossTaken(boss: BossMet): Promise<boolean> {
+        return bossWasTaken((await this.getTownRecords()).bossesTaken, boss);
     }
 
     private commitTownRecords<T>(

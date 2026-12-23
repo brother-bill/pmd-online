@@ -140,7 +140,12 @@ bossRecruitChance = 20%                        // base, per user spec
   names the boss as taken (`PmdRunState.bossTakenFloor`) before the roster
   does (`BossFloor.payBossOnce`), and the resumed fight offers nothing. A
   Pit trial's prize follows the same rule, held at the register or not. A
-  declined offer is not a recruit and may come again on the resume.
+  declined offer is not a recruit and may come again on the resume. The save
+  keeps the same mark apart from the row (`PmdTownRecords.bossesTaken`,
+  `boss-taken.ts`, the newest 64), so a guest who gives its parked run up and
+  follows the host's resume of that run is not asked twice either. The mark
+  names the run by its seed and its coat salt: a seed played again is a fresh
+  run, and its boss asks as ever.
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 
