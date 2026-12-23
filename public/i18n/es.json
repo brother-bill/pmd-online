@@ -7025,10 +7025,12 @@
                 "marker": "Funciona en la bolsa",
                 "helps": "Ayuda a: {{names}}.",
                 "helps_nobody": "No ayuda a nadie de este equipo.",
-                "who_line": "Toda evolución puede usarlo:",
-                "who_one": "Solo puede usarlo este Pokémon:",
-                "who_egg": "Solo puede usarlo quien nació con él:",
-                "who_type": "Puede usarlo todo Pokémon de este tipo:"
+                "who_family": "{{name}} y sus evoluciones pueden usarlo.",
+                "who_family_except": "{{name}} y sus evoluciones pueden usarlo, salvo {{except}}.",
+                "who_one": "Solo {{name}} puede usarlo.",
+                "who_named": "{{names}} pueden usarlo.",
+                "who_egg": "Solo el {{name}} que nació con él puede usarlo.",
+                "who_type": "Cualquier Pokémon de tipo {{type}} puede usarlo."
             },
             "target": {
                 "title": "Usar {{item}} en…",

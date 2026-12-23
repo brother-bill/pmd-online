@@ -8857,10 +8857,12 @@
                 "marker": "Works from bag",
                 "helps": "Helps: {{names}}.",
                 "helps_nobody": "Helps nobody on this team.",
-                "who_line": "Every evolution can use it:",
-                "who_one": "Only this Pokémon can use it:",
-                "who_egg": "Only the one it hatched with can use it:",
-                "who_type": "Any Pokémon of this type can use it:"
+                "who_family": "{{name}} and its evolutions can use it.",
+                "who_family_except": "{{name}} and its evolutions can use it, except {{except}}.",
+                "who_one": "Only {{name}} can use it.",
+                "who_named": "{{names}} can use it.",
+                "who_egg": "Only the {{name}} that hatched with it can use it.",
+                "who_type": "Any {{type}}-type Pokémon can use it."
             },
             "target": {
                 "title": "Use the {{item}} on…",

@@ -93,6 +93,7 @@ import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../shared/config/rank.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../../shared/lib/team/team-name';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
@@ -417,7 +418,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         <!-- In place over the canvas, or on a portrait phone a sheet in the
              band under it (PmdBandSheetDirective; the class docblock). -->
         <ng-template [appPmdBandSheet]="sheet()">
-        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid data-hud-obstacle [class.sheet]="sheet()">
+        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid data-hud-obstacle [class.sheet]="sheet()"
+            [class.bag-sheet]="sheet() && menuState() === 'items'"
+            [class.over-map]="sheet() && menuState() === 'items' && mapFills()">
             @if (sheet()) {
             <!-- The deck's B is under the sheet, so the sheet carries its
                  own way out: Back on a sub-page, Close on the main page. -->
@@ -782,6 +785,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss'],
     styles: [
         `
+            @use '../hub-clock/hub-clock-geometry' as clock;
+
             /* Hub-only additions over the shared pmd-menu-panel rules */
 
             .menu-title {
@@ -792,17 +797,12 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             }
 
             /* The Bag's title strip: the slot count and Sort together at the
-               right end. In the band sheet Sort takes the sheet's 44px,
-               wide as well as tall (ui-scale-probe's portrait phone). */
+               right end. In the band sheet Sort takes the sheet's 44px
+               (pmd-menu-panel.scss). */
             .title-tools {
                 display: inline-flex;
                 align-items: center;
                 gap: 8px;
-            }
-
-            .sheet app-bag-sort-button {
-                --bag-sort-min-h: 44px;
-                --bag-sort-min-w: 44px;
             }
 
             .rank-line {
@@ -836,11 +836,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .pane {
                 display: flex;
                 flex-direction: column;
-                /* Two fifths of the box, less on a short one (a phone held
-                   upright draws the menu in a strip under 600 design px):
-                   the title and the item box, 384px together, come first,
-                   and one row and the rail are the least it can be. */
-                height: max(140px, min(calc(var(--ui-box-h, 1080px) * 0.4), calc(var(--ui-box-h, 1080px) - 384px)));
+                height: calc(var(--ui-box-h, 1080px) * 0.4);
             }
 
             /* Moves are a bounded set of four, not a viewport-sized bag.
@@ -925,30 +921,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 white-space: nowrap;
             }
 
-            /* The sheet (portrait phone; the shared sheet rules are in
-               pmd-menu-panel.scss). The Bag's window takes what the band
-               leaves after the title and the info slot, and still has to be
-               DEFINITE for pageSize auto, which a flex basis of 0 in a
-               column of definite height is. A 44px row and the 44px rail at
-               least (a 390x844 phone showed one row in the three rows'
-               height this was, and the sheet scrolled for the rest): under
-               that the sheet scrolls. */
-            .ground-menu.sheet .pane {
-                flex: 1 1 0;
-                height: auto;
-                min-height: calc(2 * 44px + 8px);
-            }
-
+            /* The sheet's own pane, rail, title and Back button are shared
+               (pmd-menu-panel.scss): the dungeon's bag is a sheet too. */
             .ground-menu.sheet .pane.short {
                 flex: none;
                 min-height: 0;
-            }
-
-            /* The Bag in the sheet (doc 85 §5): its rows are the sheet's
-               44px rows (pmd-menu-panel.scss), and the row's count and
-               markers are no smaller than the sheet's 14px floor. */
-            .ground-menu.sheet {
-                --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
             }
 
             /* A move row's PP and state word are 0.86 of its type, which has
@@ -957,38 +934,85 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
             }
 
-            /* The rail's chevrons are the only way to page a windowed list
-               by touch, so in the sheet they are 44px targets, and its
-               counter is no smaller than the rows' 14px floor. The rail
-               sizes both off two inherited multipliers (its own styles), so
-               the sheet sets those rather than reaching inside it: a font
-               scale 7/6 of the sheet's (12px x 7/6 = 14px) and a chrome
-               factor that brings its 24px chevron box to 44. */
-            .ground-menu.sheet app-pmd-cursor-rail {
-                --ui-font-scale: calc(max(1, var(--ui-magnification, 1)) * 7 / 6);
-                --ui-chrome: max(1, calc(44 / (24 * var(--ui-font-scale))));
+            /* A map that fills the screen above the deck (the square, the districts):
+               the title and the list stand on the map, from under the town clock down to
+               the button row; the rail and the description are under it. One grid, whose
+               third row is the gap, painted by the two halves behind it. */
+            .ground-menu.sheet.bag-sheet.over-map {
+                @include clock.vars;
+                --bag-sheet-low: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+                --bag-sheet-rail: 52px;
+                top: calc(var(--hub-clock-foot) + 4px);
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows:
+                    auto minmax(0, 1fr) var(--bag-sheet-gap) var(--bag-sheet-rail)
+                    /* The band's rest; with the deck put away (a controller or
+                       a keyboard in use) there is hardly a band, and the
+                       description takes its height from the map instead. */
+                    max(
+                        calc(100dvh - var(--bag-sheet-low) - var(--bag-sheet-rail)),
+                        calc(var(--sheet-item-box-h) + 8px + env(safe-area-inset-bottom, 0px))
+                    );
+                padding: 0;
+                background: none;
+                border: 0;
+                box-shadow: none;
+                pointer-events: none;
+                isolation: isolate;
+
+                > * {
+                    grid-column: 1;
+                    pointer-events: auto;
+                }
+
+                .pane {
+                    display: contents;
+                }
+
+                .menu-title {
+                    grid-row: 1;
+                }
+
+                .menu-scroll {
+                    grid-area: 2 / 1;
+                    min-height: 0;
+                    pointer-events: auto;
+                }
+
+                app-pmd-cursor-rail {
+                    grid-area: 4 / 1;
+                    align-self: center;
+                    pointer-events: auto;
+                }
+
+                .menu-info {
+                    grid-row: 5;
+                    margin-top: 0;
+                }
+
+                &::before,
+                &::after {
+                    content: '';
+                    z-index: -1;
+                    grid-column: 1;
+                    background: var(--pmd-panel-bg);
+                    background: var(--pmd-panel-surface);
+                    border: 1px solid var(--pmd-panel-frame);
+                    border-radius: 12px;
+                    pointer-events: auto;
+                }
+
+                &::before {
+                    grid-row: 1 / 3;
+                }
+
+                &::after {
+                    grid-row: 4 / 6;
+                }
             }
 
             .ground-menu.sheet .rank-line {
-                font-size: calc(14px * var(--ui-font-scale, 1));
-            }
-
-            /* Back / Close, top right of the sheet, over the title row's
-               end: the title reserves its width, and is as tall as it. */
-            .ground-menu.sheet .menu-title {
-                box-sizing: border-box;
-                /* 44px of row under the sheet's old 8px top padding, which
-                   the header strip now covers (pmd-menu-panel.scss). */
-                min-height: 52px;
-                align-items: center;
-                padding-right: calc(24px + 5em);
-            }
-
-            .sheet-dismiss {
-                position: absolute;
-                top: 8px;
-                right: 12px;
-                min-height: 44px;
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
@@ -1141,6 +1165,12 @@ export class HubMenuComponent {
      * 23px tall, ~10px text). Landscape and desktop keep the centered panel.
      */
     protected readonly sheet = inject(TouchDeviceService).isPortraitTouch;
+    /**
+     * On an upright phone this map fills the screen above the deck (the
+     * square and its two districts), so the Bag's list has the map to stand
+     * on; anywhere else the game is a strip and the room is under it.
+     */
+    protected readonly mapFills = computed(() => PORTRAIT_FILL_SCENES.has(this.sceneKey() ?? ''));
     /** The panel, wherever it is drawn: the sheet scrolls its cursor row into view. */
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
     protected readonly selectedIndex = signal(0);

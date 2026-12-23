@@ -2,7 +2,9 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -42,7 +44,7 @@ function body(id: string, speciesName: string, extra: Record<string, unknown>) {
     } as never;
 }
 
-function render(bag: string[], team: ExclusiveTeamView = TEAM) {
+function render(bag: string[], team: ExclusiveTeamView = TEAM, portrait = false) {
     const pad = new Subject<{ type: string; action: string }>();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -53,6 +55,7 @@ function render(bag: string[], team: ExclusiveTeamView = TEAM) {
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: enInstant } },
+            { provide: TouchDeviceService, useValue: { isPortraitTouch: signal(portrait), isTouchDevice: signal(portrait) } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
@@ -89,7 +92,7 @@ function render(bag: string[], team: ExclusiveTeamView = TEAM) {
     // used to say, in that order (doc 85 §4 put the box in its place).
     const boxLine = (part: string) => host().querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
     const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
-    const who = () => host().querySelector('app-item-box app-exclusive-who')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const who = () => host().querySelector('app-item-box .who')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     return { fixture, store, key, openBag, rows, info, who };
 }
 
@@ -127,8 +130,8 @@ describe('ground menu — exclusive items in the bag (doc 88 §6)', () => {
         view.openBag();
         // Bulbasaur goes by its nickname.
         expect(view.info().startsWith('Helps: Sprout. ')).toBe(true);
-        // Then everyone who can use it (owner 2026-12-22).
-        expect(view.who()).toBe('Any Pokémon of this type can use it:Grass');
+        // Then who can use it (owner 2026-12-22).
+        expect(view.who()).toBe('Any Grass-type Pokémon can use it.');
         view.key('ArrowDown');
         expect(view.info().startsWith('Helps: Charmander. ')).toBe(true);
         view.key('ArrowDown');
@@ -155,5 +158,44 @@ describe('ground menu — exclusive items in the bag (doc 88 §6)', () => {
         expect(view.rows()[0].querySelector('app-bag-row .mark.exclusive')?.textContent?.replace('🎒', '').trim()).toBe('Works from bag');
         expect(view.rows()[0].getAttribute('aria-label')).toBe('Grass Silk, 1, Works from bag');
         expect(view.info().startsWith('Helps nobody on this team. ')).toBe(true);
+    });
+});
+
+// Owner 2026-12-22: on a phone held upright the bag showed one item a page,
+// in the 200px strip the game is there. The rows are measured in a browser
+// (scripts/capture-exclusive-who.cjs); this holds the wiring.
+describe('ground menu — the bag on a phone held upright', () => {
+    afterEach(() => TestBed.resetTestingModule());
+    const sheet = () => document.querySelector<HTMLElement>('.cdk-overlay-container .pmd-band-sheet-pane .ground-menu.sheet');
+
+    it('opens the bag and the item’s own pages as a sheet out of the strip, with a Back of its own', () => {
+        const view = render(['oran_berry'], TEAM, true);
+        view.openBag();
+        expect(view.rows(), 'still drawn in the strip').toEqual([]);
+        expect(sheet()!.classList).toContain('bag-sheet');
+        expect(sheet()!.querySelectorAll('app-bag-row').length).toBe(1);
+
+        sheet()!.querySelector<HTMLButtonElement>('.item-entry')!.click();
+        view.fixture.detectChanges();
+        expect(sheet()!.querySelector('.menu-title')!.textContent).toContain('Oran Berry');
+
+        // Back to the bag, then to the main page, which stays in the strip.
+        const back = () => {
+            sheet()!.querySelector<HTMLButtonElement>('.sheet-dismiss')!.click();
+            view.fixture.detectChanges();
+        };
+        back();
+        expect(sheet()!.querySelectorAll('app-bag-row').length).toBe(1);
+        back();
+        expect(sheet()).toBeNull();
+        expect((view.fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).not.toBeNull();
+        view.fixture.destroy();
+    });
+
+    it('stays in place on a desktop or a phone on its side', () => {
+        const view = render(['oran_berry']);
+        view.openBag();
+        expect(view.rows().length).toBe(1);
+        expect(sheet()).toBeNull();
     });
 });

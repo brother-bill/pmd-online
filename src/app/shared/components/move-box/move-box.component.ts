@@ -14,8 +14,9 @@ let nextDetailsId = 0;
  * `.menu-info.move-box` rule in `pmd-menu-panel.scss` reads it as
  * `--move-box-lines`, which `move-box.component.spec.ts` holds to this).
  *
- * The compact box is five, one more than the four-line info line it
- * replaces: a line for the type chip and category, one for the four values, and three for the rank line and
+ * The compact box is five, the item box's height (`ITEM_BOX_LINES`), one
+ * more than the four-line info line it replaces: a line for the type chip
+ * and category, one for the four values, and three for the rank line and
  * the effect, which the info line ran together into four. The full panel
  * (owner question Q3's alternative) needs the taller slot the Q3 preview
  * measured. Every move gets its size's one height: the cursor swaps what

@@ -401,18 +401,20 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 - **The bag row** (doc 85's `app-bag-row`) gets a "works from the bag"
   marker, in glyph and word. The item box names who it helps on the current
   team.
-- **Who can use it** (owner, 2026-12-22, on marks for the icons: "we don't
-  need a sprite/portrait on the item. We could have it in the description
-  though"). No mark on the icon or by the name. The description lists every
-  Pokémon of the item's `appliesTo`, a small portrait and the name each, or
-  the type's icon and name, after one sentence: "Every evolution can use
-  it:", "Only this Pokémon can use it:", "Only the one it hatched with can
-  use it:" or "Any Pokémon of this type can use it:" (`app-exclusive-who`,
-  `exclusiveItemWho`). It is in the bags' item box, the shared detail pane
+- **Who can use it** (owner, 2026-12-22): one plain line in the description,
+  no portrait and no type icon, and no mark on the item's icon or by its
+  name. A family is its base Pokémon alone ("Torchic and its evolutions can
+  use it."), one species is "Only Lapras can use it.", an egg item "Only the
+  Elekid that hatched with it can use it.", a type item "Any Water-type
+  Pokémon can use it." Explorers of Sky stops at its own Pokédex, so an
+  evolution the item does not help is named: "Eevee and its evolutions can
+  use it, except Sylveon." Two items list Pokémon of no one family and name
+  them all. `exclusiveWhoLine` says it, held to the bag hook's test for every
+  item by its spec. It is in the bags' item box, the shared detail pane
   (`app-pmd-item-shelf`: storage, the shops, the Trade Post, trades) and
-  Croagunk's Swap Shop. The list says whom, so the item box's description
-  is the effect alone, and the pane's is "Works from bag" and the effect.
-  Pictures:
+  Croagunk's Swap Shop. That line says whom, so the item box's description is
+  the effect alone, and the pane's and the Swap Shop's is "Works from bag"
+  and the effect. Pictures:
   [`previews/exclusive-who/`](previews/exclusive-who/).
 
 ## §7 Tracking (built)

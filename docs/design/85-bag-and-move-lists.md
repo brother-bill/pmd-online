@@ -146,7 +146,7 @@ until the owner answers; `'full'` draws `app-move-details` in its taller
 slot through the same component). The choices made while building it:
 
 - **Behavior (decided):** the box is five lines of the info line's type
-  tall (`MOVE_BOX_LINES.compact`), one more than
+  tall (`MOVE_BOX_LINES.compact`), the item box's height and one more than
   the four-line info line: the chip and category, the four values, then
   three lines the rank line (doc 87 §7, `moveRankDetail`, kept from the
   info line) and the effect share, the rank first. A page with a hint of
@@ -232,12 +232,10 @@ info line's place there and on the item's own submenu pages (actions, quick
 slot, give, use). Restore PP, the shops and storage are unchanged (§8.7).
 The choices made while building it:
 
-- **Behavior (decided):** the box is six lines of the info line's type
-  tall (`ITEM_BOX_LINES`), two more than the four-line info line, so a TM in
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`ITEM_BOX_LINES`), one more than the four-line info line, so a TM in
   town has a line each for its name and category, its description, its
-  move, who can learn it and the town cue. (It was five until 2026-12-23,
-  when an exclusive item's list of who can use it needed the sixth, doc 88
-  §6.) It is still one fixed height for
+  move, who can learn it and the town cue. It is still one fixed height for
   every item. The name, the TM line, the learners and the cue are one line
   each with an ellipsis; the description takes whole lines of what is left.
 - **Behavior (decided):** the row words are "Stuck" (today's marker word)
@@ -257,6 +255,15 @@ The choices made while building it:
   A long name takes two lines in the town Bag, whose rows have the height;
   the dungeon's nine-a-page rows end it in an ellipsis, and the box says it
   whole. Sticky stays by the name.
+- **The Bag on a phone held upright takes the screen on both sides of the
+  L / START / R row** (owner, 2026-12-22: "only one list item per page which
+  is odd"). In the square and the districts the title and the list stand on
+  the map, from under the town clock down to that row, and the pager and the
+  description are under it: nine rows at 390x844, four at 360x640. On a
+  dungeon floor the game is a strip, so the bag's pages leave it for the same
+  sheet in the free screen below: eight rows at 390x844, five at 360x640,
+  where the description stands over the strip. The row itself stays clear and
+  live. Desktop and a phone on its side are unchanged.
 - **Behavior (decided):** the learners line is the purple counter's
   (`story.shop.tm-learners.*`): who in the party can learn the disc, then
   who already knows it, or "Checking…" while the learnset is read.

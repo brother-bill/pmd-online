@@ -1,7 +1,8 @@
 /**
  * Who can use an exclusive item, in the item's description, and the bag
  * lists' "Works from bag" column (owner 2026-12-22). Four screens in one
- * language: 1920x1080, 1280x720, an 844x390 phone and a 390x844 phone.
+ * language: 1920x1080, 1280x720, an 844x390 phone, a 390x844 phone and a
+ * 360x640 one.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-exclusive-who.cjs http://localhost:4201 [outDir] [en|es|ja] [screen,screen] [storage]
@@ -10,7 +11,9 @@
  * and `description-<screen>.png` (Kangaskhan's storage), and prints what it
  * measured on each bag page: the left edges of the markers, how far each
  * marker's middle is from its name's, the lines each name takes, and whether
- * the panel or its item box holds more than it shows. No assertions: run it,
+ * the panel or its item box holds more than it shows. On a phone it also
+ * prints the rows a page shows, whether the panel touches the town clock, and
+ * which of the deck's top row buttons a finger still reaches. No assertions: run it,
  * read it and look. `storage` stops after the storage pane. About a minute a
  * language.
  */
@@ -26,11 +29,14 @@ const ONLY = process.argv[5]?.split(',');
 /** The language's own words for the two buttons it presses. */
 const PACK = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n', `${LANG}.json`), 'utf8'));
 
+const ITEMS = new RegExp(`^\\s*${PACK.dungeon.hud.menu.items}`);
+
 const SCREENS = [
     { name: 'desktop', viewport: { width: 1920, height: 1080 }, touch: false },
     { name: '1280', viewport: { width: 1280, height: 720 }, touch: false },
     { name: 'landscape', viewport: { width: 844, height: 390 }, touch: true },
     { name: 'phone', viewport: { width: 390, height: 844 }, touch: true },
+    { name: 'phone-360', viewport: { width: 360, height: 640 }, touch: true },
 ].filter(screen => !ONLY || ONLY.includes(screen.name));
 /** Short and long names, one Pokémon to eight, a type item, and ordinary piles beside them. */
 const BAG = [
@@ -39,7 +45,7 @@ const BAG = [
 ];
 /** The town menu: over the canvas, or on a phone held upright a sheet in its own overlay pane. */
 const HUB = ':is(app-hub-menu .ground-menu, .pmd-band-sheet-pane .ground-menu.sheet)';
-const GROUND = 'app-dungeon-ground-menu .ground-menu';
+const GROUND = ':is(app-dungeon-ground-menu .ground-menu, .pmd-band-sheet-pane .ground-menu.sheet)';
 const STORAGE = 'app-storage-dialog';
 
 const frames = (page, n = 4) =>
@@ -51,8 +57,7 @@ const frames = (page, n = 4) =>
 async function settle(page, selector) {
     await page
         .waitForFunction(
-            sel => [...document.querySelectorAll(`${sel} img`)].every(img => img.complete)
-                && ![...document.querySelectorAll(`${sel} app-exclusive-who .face`)].some(face => !face.querySelector('img')),
+            sel => [...document.querySelectorAll(`${sel} img`)].every(img => img.complete),
             selector,
             { timeout: 15_000 },
         )
@@ -81,10 +86,22 @@ const measure = (page, selector) =>
         });
         const box = root.querySelector('app-item-box');
         const body = box?.querySelector('.body');
+        const inner = body?.getBoundingClientRect();
+        const last = body?.lastElementChild.getBoundingClientRect();
+        const clock = document.querySelector('.hub-clock')?.getBoundingClientRect();
+        const title = root.querySelector('.menu-title').getBoundingClientRect();
+        // What a finger at the middle of each deck button would press.
+        const reach = [...document.querySelectorAll('app-touch-controls .top-row button')].map(button => {
+            const b = button.getBoundingClientRect();
+            const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+            return `${button.textContent.trim()}${button.contains(hit) ? '' : ' COVERED'}`;
+        });
         return {
             rows,
             panel: { top: round(root.getBoundingClientRect().top), bottom: round(root.getBoundingClientRect().bottom), hidden: root.scrollHeight - root.clientHeight },
-            box: box && { height: round(box.getBoundingClientRect().height), hidden: body.scrollHeight - body.clientHeight },
+            box: box && { height: round(box.getBoundingClientRect().height), hidden: body.scrollHeight - body.clientHeight, offScreen: Math.max(0, round(last.bottom - Math.min(innerHeight, inner.bottom))) },
+            clockGap: clock ? round(title.top - clock.bottom) : null,
+            reach,
         };
     }, selector);
 
@@ -97,7 +114,8 @@ function report(where, pages) {
             `off the middle ${set(rows.map(row => row.offMiddle).filter(off => off !== null))}, row heights ${set(rows.map(row => row.height))}, ` +
             `two lines ${set(rows.filter(row => row.lines > 1).map(row => row.name))}, cut ${set(rows.filter(row => row.cut).map(row => row.name))}, ` +
             `panel ${set(pages.map(page => `${page.panel.top}..${page.panel.bottom} hides ${page.panel.hidden}`))}, ` +
-            `box ${set(pages.map(page => `${page.box.height} hides ${page.box.hidden}`))}`,
+            `box ${set(pages.map(page => `${page.box.height} hides ${page.box.hidden} off screen ${page.box.offScreen}`))}, ` +
+            `rows a page ${set(pages.map(page => page.rows.length))}, under the clock by ${set(pages.map(page => page.clockGap))}, deck ${set(pages.flatMap(page => page.reach))}`,
     );
 }
 
@@ -152,6 +170,8 @@ async function run(browser, screen) {
         });
     }, BAG);
     await fill();
+    // The starting save's own notice, off the pictures.
+    await page.locator('[data-screen-notice] button').click({ timeout: 2_000 }).catch(() => undefined);
 
     // Storage first: its bag tab shows the pane over the same piles.
     await page.evaluate(() => window.__pmdTestApi.openHubStation('storage'));
@@ -178,7 +198,13 @@ async function run(browser, screen) {
     }
     await page.locator(`${HUB} button.menu-item`, { hasText: new RegExp(`^\\s*${PACK.story.hub_menu.bag}\\s*$`) }).click({ timeout: 8_000 });
     await readBag(page, `${where} town`, HUB, file('bag'));
-    for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
+    // A key press would put a phone's deck away: START closes the menu there, through the sheet.
+    // One press at a time: Escape leaves the page, then the menu, and once more would open it again.
+    for (let press = 0; press < 4 && (await page.evaluate(() => window.__pmdTestApi.hubMenu().open)); press++) {
+        if (screen.touch) await start.tap();
+        else await page.keyboard.press('Escape');
+        await frames(page);
+    }
 
     await enterDungeon(page, 'tiny-woods', { seed: 2211 });
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
@@ -187,7 +213,10 @@ async function run(browser, screen) {
     }, BAG);
     await page.waitForFunction(() => window.__pmdTestApi.dungeonState()?.phase === 'player', null, { timeout: 30_000 }).catch(() => undefined);
     for (let press = 0; press < 5 && !(await page.locator(`${GROUND} app-bag-row`).count()); press++) {
-        await page.keyboard.press('i');
+        if (screen.touch) {
+            if (!(await page.locator(GROUND).count())) await start.tap();
+            await page.locator(`${GROUND} button`, { hasText: ITEMS }).first().click({ timeout: 3_000 }).catch(() => undefined);
+        } else await page.keyboard.press('i');
         await page.locator(`${GROUND} app-bag-row`).first().waitFor({ timeout: 2_000 }).catch(() => undefined);
     }
     await readBag(page, `${where} dungeon`, GROUND, file('dungeon-bag'));

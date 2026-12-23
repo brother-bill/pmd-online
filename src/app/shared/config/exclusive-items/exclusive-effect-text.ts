@@ -134,8 +134,7 @@ const NOT_BUILT = 'Its effect is not in the game yet.';
 
 /**
  * What the item does and nothing else ("Water damage heals instead."), for
- * a small box that already lists who can use it (`app-item-box`, beside
- * `app-exclusive-who`) and has no room to say it twice.
+ * a description that already says who can use it (`exclusiveWhoLine`).
  */
 export function describeExclusiveEffectOnly(facts: Pick<ExclusiveFacts, 'effect'>): string {
     const effect = describeExclusiveEffect(facts.effect);

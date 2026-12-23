@@ -66,7 +66,8 @@ export function exclusiveHelpsLine(
     return t(EXCLUSIVE_BAG_KEYS.helps, { names: joinNames(names, locale) });
 }
 
-function joinNames(names: readonly string[], locale: string): string {
+/** Names as one phrase in the player's language ("Bulbasaur and Oddish"). */
+export function joinNames(names: readonly string[], locale: string): string {
     try {
         return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
     } catch {

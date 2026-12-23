@@ -14,10 +14,11 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { describeExclusiveEffectOnly } from '../../../../../shared/config/exclusive-items/exclusive-effect-text';
+import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts } from '../../../../../shared/lib/craft-resolver/craft-resolver';
-import { ExclusiveWhoComponent } from '../../../../../shared/components/exclusive-who/exclusive-who.component';
-import { exclusiveHelpsLine } from '../../../../../shared/lib/items/exclusive-team-helps';
+import { exclusiveWhoLine } from '../../../../../shared/lib/items/exclusive-item-who';
+import { EXCLUSIVE_BAG_KEYS, exclusiveHelpsLine } from '../../../../../shared/lib/items/exclusive-team-helps';
 import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-item-helps';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
@@ -110,7 +111,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         ItemIconComponent,
-        ExclusiveWhoComponent,
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
@@ -237,8 +237,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                         }
                         <!-- What it needs first, then whom it helps and what it does. -->
                         <p class="helps">{{ helpsLine(row) }}</p>
-                        <app-exclusive-who class="who" [itemId]="row.outputId" />
-                        <p class="effect">{{ effectLine(row.outputId) }}</p>
+                        <p class="who">{{ whoLine(row.outputId) }}</p>
+                        <p class="effect">{{ t(worksFromBagKey) }} · <span lang="en">{{ effectLine(row.output) }}</span></p>
                         }
                         </div>
                         </app-pmd-scroll-shell>
@@ -438,10 +438,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .helps {
                 color: var(--pmd-info);
-            }
-
-            .who {
-                --exclusive-who-face: 1.6em;
             }
 
             .why {
@@ -716,10 +712,17 @@ export class SwapShopDialogComponent {
         return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
     }
 
-    /** What the item does: its Info text, the bag's and storage's own. */
-    protected effectLine(itemId: string): string {
-        return describeItem(itemId);
+    /** Who can use it, whoever is on the team: "Torchic and its evolutions can use it." */
+    protected whoLine(itemId: string): string {
+        return exclusiveWhoLine(itemId, (key, params) => this.t(key, params), documentLocale(this.doc));
     }
+
+    /** What the item does, in the words the bag and storage say it in. */
+    protected effectLine(output: SwapRecipe['output']): string {
+        return describeExclusiveEffectOnly(output);
+    }
+
+    protected readonly worksFromBagKey = EXCLUSIVE_BAG_KEYS.marker;
 
     protected itemName(itemId: string): string {
         return getItemDef(itemId)?.name ?? itemId;
