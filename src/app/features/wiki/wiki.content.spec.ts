@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    ACQUISITION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -38,7 +38,8 @@ import { ReelSim, reelParamsFor } from '../fishing/lib/reel-sim';
 import { fishingEmotes } from '../../shared/config/emotes/emote-registry';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
-import { enText } from '../../../testing/en-pack';
+import { enInstant, enText } from '../../../testing/en-pack';
+import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
@@ -1665,19 +1666,20 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest the BOARD
-            // rolls at the highest: never the mission schema's cap (99 since
-            // pmd-contracts #103), which only a player rescue reaches.
-            const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + (BOARD_MAX_TARGET_FLOOR - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            // The shallowest floor at the lowest step, and at the highest the
+            // last floor of the longest dungeon with that many stars: never the
+            // mission schema's cap (99), which only a player rescue reaches.
+            const deepest = Math.max(...DUNGEON_REGISTRY.filter(def => boardDifficultyFor(def.index) === star).map(def => def.floors));
+            // Multiplied in the payout's own order: 2★ on B24F is an exact half before rounding.
+            const pay = (floor: number, step: number): number => Math.round(base * ((1 + (floor - 1) * T.floorDepthBonus) * (1 + step)));
+            const low = pay(MIN_BOARD_TARGET_FLOOR, Math.min(...T.jitterSteps));
+            const high = pay(deepest, Math.max(...T.jitterSteps));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers (a board that rolls floors 1-5), so a retune or a
-        // deeper board is read again here.
-        expect(BOARD_MAX_TARGET_FLOOR).toBe(5);
-        expect(boardRpRange(1)).toEqual([9, 19]);
-        expect(boardRpRange(5)).toEqual([128, 278]);
+        // Today's numbers, so a retune or a longer dungeon is read again here.
+        expect(boardRpRange(1)).toEqual([10, 26]);
+        expect(boardRpRange(5)).toEqual([143, 2370]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
         expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
     });
@@ -1696,10 +1698,20 @@ describe('rank points by source (#6139 audit)', () => {
         }
     });
 
+    it('says how deep a daily job goes and what depth pays, by the numbers the board rolls', () => {
+        const board = section('rank').topics.find(t => t.title === 'The bulletin board')!;
+        const [reach, unlock, pay] = board.keyedBullets!.map(line => resolveWikiText(line, enInstant));
+        expect(board.keyedBullets).toHaveLength(3);
+        expect(reach).toContain('from B2F down to the last one before the boss. About 67% of them');
+        expect(unlock).toContain(`The deepest go down to B${MAX_DUNGEON_FLOORS}F.`);
+        expect(pay).toContain('adds 12% of the job’s base pay');
+        expect(pay).toContain('a 5-star job pays 2220 Poké and 222 points on B5F, and 18960 Poké and 1896 points on B98F.');
+    });
+
     it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {
         const kinds = new Set<string>();
-        for (let day = 1; day <= 90; day++) {
-            const date = `2026-${String(Math.ceil(day / 30)).padStart(2, '0')}-${String(((day - 1) % 28) + 1).padStart(2, '0')}`;
+        for (let day = 0; day < 90; day++) {
+            const date = new Date(Date.parse(BOARD_DEEP_FLOORS_FROM_DAY) + day * 86_400_000).toISOString().slice(0, 10);
             for (const notice of generateDailyBoard(date)) {
                 const [low, high] = boardRpRange(notice.difficulty as BoardDifficulty);
                 expect(notice.reward.rp, notice.id).toBeGreaterThanOrEqual(low);

@@ -1669,7 +1669,8 @@ export class SyncService {
      * Null when no push lands (signed out, an offer on screen, a preview, the
      * server unreachable or refusing), or the server stored something else
      * (`adjusted`): the ticket is then one failed attempt, and the next one
-     * pushes again.
+     * pushes again. A Daily Descent's open names its save the same way
+     * (`SeededAttemptsService`, doc 87 §5.3.1).
      */
     async worldTicketSave(): Promise<WorldTicketRequest | null> {
         for (let push = 0; push < 2; push++) {

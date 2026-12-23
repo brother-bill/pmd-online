@@ -1,5 +1,5 @@
-import type { SeededBoardRow, SeededPublicBoardRow, SeededReviewState, SeededRunMode } from '@singularity/pmd-contracts';
-import { SEEDED_END_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
+import type { SeededBoardRow, SeededPublicBoardRow, SeededReviewState, SeededRunMode, SeededTeamVerdict } from '@singularity/pmd-contracts';
+import { SEEDED_END_KEYS, SEEDED_TEAM_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
 
 /**
  * The seeded runs' friends board as the player reads it (doc 87 §5.2, Q7,
@@ -94,4 +94,31 @@ export function seededPublicBoardLine(t: SeededTranslate, row: SeededPublicBoard
 /** The public board's rows, in board order and in words. */
 export function seededPublicBoardLines(t: SeededTranslate, rows: readonly SeededPublicBoardRow[]): SeededPublicBoardLine[] {
     return seededPublicBoardOrder(rows).map(row => seededPublicBoardLine(t, row));
+}
+
+/** The public board's words that differ by run: what it lists, an empty one, and the own row's heading. */
+export const SEEDED_PUBLIC_BOARD_KEYS: Readonly<Record<SeededRunMode, { readonly about: string; readonly empty: string; readonly own: string }>> = {
+    daily: {
+        about: 'dungeon.seeded.board.public.about_daily',
+        empty: 'dungeon.seeded.board.public.empty_daily',
+        own: 'dungeon.seeded.board.public.own_daily',
+    },
+    weekly: {
+        about: 'dungeon.seeded.board.public.about',
+        empty: 'dungeon.seeded.board.public.empty',
+        own: 'dungeon.seeded.board.public.own',
+    },
+};
+
+/**
+ * The public daily board's line on the player's own result (doc 87 §5.3.1,
+ * SR-8), from the verdict their attempt was recorded with and whether this
+ * read of the board lists them. The server judges a held team again at every
+ * read, so a held result can leave the board later: that is said without a
+ * reason, because the board does not give one (the team is no longer held,
+ * or a moderator removed the result).
+ */
+export function seededBoardTeamLine(t: SeededTranslate, verdict: SeededTeamVerdict, listed: boolean): string {
+    if (verdict !== 'held') return t(SEEDED_TEAM_KEYS[verdict]);
+    return t(listed ? 'dungeon.seeded.team.listed' : 'dungeon.seeded.team.unlisted');
 }

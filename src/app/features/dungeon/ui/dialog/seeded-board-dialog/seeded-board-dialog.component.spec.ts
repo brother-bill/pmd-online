@@ -18,8 +18,9 @@ import { SEEDED_REPORT_NOTE_MAX, SeededBoardDialogComponent, type SeededBoardDat
  * The friends board (doc 87 §5.2, §7 Q7; SR-5) against the real en.json:
  * the rows in board order, the caller's own row in words, a guest's and an
  * unreachable board's lines, and the two boards switched by button. Then the
- * weekly's public board (§5.3, SR-7): the review hold in words, the caller's
- * own row below the rows, a guest's view, and Report with each outcome.
+ * public board (§5.3, SR-7): the review hold in words, the caller's own row
+ * below the rows, a guest's view, and Report with each outcome; and the
+ * daily's (§5.3.1, SR-8): held teams only, and the player's own verdict.
  */
 
 const BOARD: SeededBoardAnswer = {
@@ -47,6 +48,7 @@ const PUBLIC: SeededPublicBoardAnswer = {
         ],
         own: { rank: 61, entryId: 99, you: true, alias: 'Ash', aliasAvatar: 'pikachu', floor: 3, outcome: 'fainted', timeMs: 60_000, review: null },
     },
+    ownTeam: null,
 };
 
 interface RenderOptions {
@@ -113,12 +115,14 @@ describe('SeededBoardDialogComponent', () => {
         expect(empty.byId('seeded-board-table')).toBeNull();
         TestBed.resetTestingModule();
 
+        // A guest opens on Everyone; the friends board says it needs an account.
         const guest = await render({ mode: 'daily' }, [{ kind: 'signed-out' }], { signedIn: false });
+        expect(guest.publicBoard).toHaveBeenCalledWith('daily', '2026-12-15');
+        guest.byId('seeded-board-friends')!.click();
+        await guest.settle();
         expect(guest.board).toHaveBeenCalledWith('daily', '2026-12-15');
         expect(guest.byId('seeded-board-state')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.signed_out'));
         expect(guest.byId('seeded-board-retry')).toBeNull();
-        // The daily has no public board yet, so no Friends / Everyone choice.
-        expect(guest.byId('seeded-board-public')).toBeNull();
     });
 
     it('offers Try again when the board cannot be reached, and switches boards by button', async () => {
@@ -144,7 +148,7 @@ describe('SeededBoardDialogComponent: the public weekly board (doc 87 §5.3, SR-
             [...tr.querySelectorAll('th, td')].map(cell => cell.textContent!.trim()),
         );
 
-    it('offers Friends / Everyone on the weekly only, and reads the public board on Everyone', async () => {
+    it('offers Friends / Everyone, and reads the public board on Everyone', async () => {
         const { host, byId, board, publicBoard, settle } = await render({ mode: 'weekly' }, [BOARD], { publicAnswers: [PUBLIC] });
         expect(board).toHaveBeenCalledWith('weekly', '2026-W51');
         expect(byId('seeded-board-friends')!.getAttribute('aria-pressed')).toBe('true');
@@ -168,11 +172,13 @@ describe('SeededBoardDialogComponent: the public weekly board (doc 87 §5.3, SR-
         ]);
         expect(host.querySelector('[data-review="pending"]')!.textContent!.trim()).toBe('Pending review');
 
-        // Back on the daily: no public board, so the friends board again and no choice.
+        // The daily keeps the choice, and Friends is one press away.
         byId('seeded-board-daily')!.click();
         await settle();
+        expect(publicBoard).toHaveBeenLastCalledWith('daily', '2026-12-15');
+        byId('seeded-board-friends')!.click();
+        await settle();
         expect(board).toHaveBeenLastCalledWith('daily', '2026-12-15');
-        expect(byId('seeded-board-public')).toBeNull();
         expect(byId('seeded-board-public-table')).toBeNull();
     });
 
@@ -207,7 +213,7 @@ describe('SeededBoardDialogComponent: the public weekly board (doc 87 §5.3, SR-
     it('says an empty or unreachable public board in words', async () => {
         const { byId, publicBoard, settle } = await render({ mode: 'weekly' }, [], {
             signedIn: false,
-            publicAnswers: [{ kind: 'unavailable' }, { kind: 'board', board: { mode: 'weekly', key: '2026-W51', heldRows: 10, rows: [], own: null } }],
+            publicAnswers: [{ kind: 'unavailable' }, { kind: 'board', board: { mode: 'weekly', key: '2026-W51', heldRows: 10, rows: [], own: null }, ownTeam: null }],
         });
         expect(byId('seeded-board-state')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.unavailable'));
         byId('seeded-board-retry')!.click();
@@ -302,5 +308,70 @@ describe('SeededBoardDialogComponent: the public weekly board (doc 87 §5.3, SR-
 
     it('bounds the note to the route\'s own limit', () => {
         expect(SEEDED_REPORT_NOTE_MAX).toBe(SEEDED_REPORT_LIMITS.noteMaxChars);
+    });
+});
+
+describe('SeededBoardDialogComponent: the public daily board (doc 87 §5.3.1, SR-8)', () => {
+    type PublicBoard = Extract<SeededPublicBoardAnswer, { kind: 'board' }>;
+    type PublicRow = PublicBoard['board']['rows'][number];
+
+    const row = (rank: number, entryId: number, alias: string, you = false): PublicRow => ({
+        rank, entryId, you, alias, aliasAvatar: 'pikachu', floor: Math.max(1, 50 - rank), outcome: 'fainted', timeMs: 60_000, review: null,
+    });
+    const daily = (rows: PublicRow[], ownTeam: PublicBoard['ownTeam'], own: PublicRow | null = null): PublicBoard => ({
+        kind: 'board',
+        board: { mode: 'daily', key: '2026-12-15', heldRows: 10, rows, own },
+        ownTeam,
+    });
+    const names = (host: HTMLElement) => [...host.querySelectorAll('tbody tr[data-entry] th')].map(cell => cell.textContent!.trim());
+
+    /** The dialog on Everyone's daily board, one answer a read. */
+    async function openDaily(...publicAnswers: SeededPublicBoardAnswer[]) {
+        const view = await render({ mode: 'daily' }, [BOARD, BOARD], { publicAnswers });
+        view.byId('seeded-board-public')!.click();
+        await view.settle();
+        return view;
+    }
+
+    it('says it lists checked teams only, and that the player\'s own is on it', async () => {
+        const { host, byId, publicBoard } = await openDaily(
+            daily([row(1, 4, 'Misty'), row(2, 5, 'Brock')], { verdict: 'held', listed: true }, row(61, 9, 'Ash', true)),
+        );
+        expect(publicBoard).toHaveBeenCalledWith('daily', '2026-12-15');
+        expect(byId('seeded-board-run')!.textContent!.trim()).toBe('Daily Descent, seed of 2026-12-15');
+        expect(byId('seeded-board-about')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.public.about_daily'));
+        expect(byId('seeded-board-team')!.textContent!.trim()).toBe(enText('dungeon.seeded.team.listed'));
+        expect(names(host)).toEqual(['Misty', 'Brock', 'Ash (you)']);
+        expect(byId('seeded-board-own')!.querySelector('th[scope="rowgroup"]')!.textContent!.trim()).toBe(
+            enText('dungeon.seeded.board.public.own_daily'),
+        );
+    });
+
+    it('drops a row whose team is no longer held on the next read, and tells its own player', async () => {
+        const { host, byId, settle } = await openDaily(
+            daily([row(1, 9, 'Ash', true), row(2, 4, 'Misty')], { verdict: 'held', listed: true }),
+            daily([row(1, 4, 'Misty')], { verdict: 'held', listed: false }),
+        );
+        expect(names(host)).toEqual(['Ash (you)', 'Misty']);
+        byId('seeded-board-friends')!.click();
+        await settle();
+        expect(byId('seeded-board-team')).toBeNull();
+        byId('seeded-board-public')!.click();
+        await settle();
+        expect(names(host)).toEqual(['Misty']);
+        expect(host.querySelector('tr[data-entry="4"] td')!.textContent!.trim()).toBe('1');
+        expect(byId('seeded-board-team')!.textContent!.trim()).toBe(enText('dungeon.seeded.team.unlisted'));
+    });
+
+    it('says why the player\'s own result is not on it, on an empty board too', async () => {
+        const { byId } = await openDaily(daily([], { verdict: 'out-of-sync', listed: false }));
+        expect(byId('seeded-board-state')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.public.empty_daily'));
+        expect(byId('seeded-board-team')!.textContent!.trim()).toBe(enText('dungeon.seeded.team.out_of_sync'));
+    });
+
+    it('says nothing about a team when there is no verdict to tell', async () => {
+        const { byId } = await openDaily(daily([row(1, 4, 'Misty')], null));
+        expect(byId('seeded-board-public-table')).not.toBeNull();
+        expect(byId('seeded-board-team')).toBeNull();
     });
 });

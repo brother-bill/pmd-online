@@ -9,8 +9,10 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import {
+    SEEDED_PUBLIC_BOARD_KEYS,
     seededBoardLines,
     seededBoardRunLine,
+    seededBoardTeamLine,
     seededPublicBoardLine,
     seededPublicBoardLines,
     type SeededBoardLine,
@@ -24,7 +26,7 @@ export interface SeededBoardData {
     readonly mode: SeededRunMode;
 }
 
-/** Whose results the weekly shows: the friends board, or the public one (doc 87 §5.3, SR-7). */
+/** Whose results the dialog shows: the friends board, or the public one (doc 87 §5.3, SR-7 and SR-8). */
 export type SeededBoardScope = 'friends' | 'public';
 
 /** Where the board stands: asking, the rows, or why there are none to show. */
@@ -38,6 +40,8 @@ type BoardState =
           readonly own: SeededPublicBoardLine | null;
           /** How many top rows the review hold covers. */
           readonly heldRows: number;
+          /** The daily: the server's verdict on the player's own team, in words (`seededBoardTeamLine`). */
+          readonly teamLine: string;
       }
     | { readonly kind: 'signed-out' }
     | { readonly kind: 'unavailable' };
@@ -82,12 +86,16 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
  *
  * ## The public board (doc 87 §5.3, SR-7)
  *
- * The Weekly Trial also has a public board: every account's best attempt.
- * On the weekly, a second pair of buttons (Friends / Everyone, again
- * `aria-pressed`) picks it; the daily is not public yet (SR-8), so the
- * daily offers no such choice. A guest reads the public board too, and
- * opens on it when they open the weekly; the friends board still tells
- * them it needs an account.
+ * Both runs also have a public board: every account's best attempt. A
+ * second pair of buttons (Friends / Everyone, again `aria-pressed`) picks
+ * it. A guest reads the public board too, and opens on it; the friends
+ * board still tells them it needs an account.
+ *
+ * **The daily lists held teams only** (§5.3.1, SR-8). The server leaves the
+ * others out, judging each team again at every read, so the dialog shows
+ * the rows of its latest read and keeps none from an earlier one. Nobody
+ * else's verdict is ever sent; the player's own is said in a line above
+ * the table: on the board, not on it and why, or no longer on it.
  *
  * The public table adds a Review column: the top `heldRows` rows say
  * "Pending review" in words until a moderator has checked the attempt, a
@@ -138,7 +146,6 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                     {{ t('dungeon.seeded.name.weekly') }}
                 </button>
             </div>
-            @if (mode() === 'weekly') {
             <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.scope_label')">
                 <button
                     type="button"
@@ -161,11 +168,13 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                     {{ t('dungeon.seeded.board.scope.public') }}
                 </button>
             </div>
-            }
             <p class="run" data-testid="seeded-board-run">{{ runLine() }}</p>
             <p class="about" data-testid="seeded-board-about">{{ aboutLine() }}</p>
             @if (holdLine(); as hold) {
             <p class="about" data-testid="seeded-board-hold">{{ hold }}</p>
+            }
+            @if (publicBoard()?.teamLine; as team) {
+            <p class="about" data-testid="seeded-board-team">{{ team }}</p>
             }
             <p class="state" role="status" data-testid="seeded-board-state">{{ stateLine() }}</p>
             @if (publicBoard(); as board) {
@@ -196,7 +205,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                         <tbody class="own" data-testid="seeded-board-own">
                             <tr>
                                 <th scope="rowgroup" class="own-heading" [attr.colspan]="reportOffered ? 7 : 6">
-                                    {{ t('dungeon.seeded.board.public.own') }}
+                                    {{ t(publicKeys().own) }}
                                 </th>
                             </tr>
                             <ng-container *ngTemplateOutlet="publicRow; context: { $implicit: own }" />
@@ -480,14 +489,14 @@ export class SeededBoardDialogComponent {
 
     protected readonly mode = signal<SeededRunMode>(this.data.mode);
     /**
-     * Friends or Everyone, on the weekly. A guest opens on Everyone: the
+     * Friends or Everyone, for either run. A guest opens on Everyone: the
      * friends board needs an account, the public one does not.
      */
     protected readonly scope = signal<SeededBoardScope>(this.reportOffered ? 'friends' : 'public');
-    /** The board on show: the daily only has a friends board. */
-    private readonly view = computed<SeededBoardScope>(() => (this.mode() === 'weekly' ? this.scope() : 'friends'));
+    /** The public board's words for the run on show. */
+    protected readonly publicKeys = computed(() => SEEDED_PUBLIC_BOARD_KEYS[this.mode()]);
     protected readonly title = computed(() =>
-        this.t(this.view() === 'public' ? 'dungeon.seeded.board.public.title' : 'dungeon.seeded.board.title'),
+        this.t(this.scope() === 'public' ? 'dungeon.seeded.board.public.title' : 'dungeon.seeded.board.title'),
     );
     protected readonly state = signal<BoardState>({ kind: 'loading' });
 
@@ -515,7 +524,7 @@ export class SeededBoardDialogComponent {
         return state.kind === 'public' ? state : null;
     });
     protected readonly aboutLine = computed(() =>
-        this.t(this.view() === 'public' ? 'dungeon.seeded.board.public.about' : 'dungeon.seeded.board.about'),
+        this.t(this.scope() === 'public' ? this.publicKeys().about : 'dungeon.seeded.board.about'),
     );
     /** The review hold in words, once a public board says how many rows it covers. */
     protected readonly holdLine = computed(() => {
@@ -528,7 +537,7 @@ export class SeededBoardDialogComponent {
         if (state.kind === 'signed-out') return this.t('dungeon.seeded.board.signed_out');
         if (state.kind === 'unavailable') return this.t('dungeon.seeded.board.unavailable');
         if (state.kind === 'public') {
-            return state.lines.length === 0 && !state.own ? this.t('dungeon.seeded.board.public.empty') : '';
+            return state.lines.length === 0 && !state.own ? this.t(this.publicKeys().empty) : '';
         }
         return state.lines.length === 0 ? this.t('dungeon.seeded.board.empty') : '';
     });
@@ -550,7 +559,7 @@ export class SeededBoardDialogComponent {
         void this.load();
     }
 
-    /** Friends or Everyone, on the weekly. */
+    /** Friends or Everyone. */
     protected showScope(scope: SeededBoardScope): void {
         if (scope === this.scope()) return;
         this.scope.set(scope);
@@ -561,7 +570,7 @@ export class SeededBoardDialogComponent {
     protected async load(): Promise<void> {
         const read = ++this.reads;
         const mode = this.mode();
-        const view = this.view();
+        const scope = this.scope();
         const key = seededKeyFor(mode, this.clock);
         this.key.set(key);
         this.state.set({ kind: 'loading' });
@@ -569,19 +578,21 @@ export class SeededBoardDialogComponent {
         this.notice.set('');
         await this.attempts.sendPendingEnds();
         const t = (k: string, params?: Record<string, string | number>) => this.t(k, params);
-        if (view === 'public') {
-            const answer = await this.attempts.publicBoard('weekly', key);
+        if (scope === 'public') {
+            const answer = await this.attempts.publicBoard(mode, key);
             if (read !== this.reads) return;
-            this.state.set(
-                answer.kind === 'board'
-                    ? {
-                          kind: 'public',
-                          lines: seededPublicBoardLines(t, answer.board.rows),
-                          own: answer.board.own ? seededPublicBoardLine(t, answer.board.own) : null,
-                          heldRows: answer.board.heldRows,
-                      }
-                    : answer,
-            );
+            if (answer.kind !== 'board') {
+                this.state.set(answer);
+                return;
+            }
+            const { rows, own, heldRows } = answer.board;
+            this.state.set({
+                kind: 'public',
+                lines: seededPublicBoardLines(t, rows),
+                own: own ? seededPublicBoardLine(t, own) : null,
+                heldRows,
+                teamLine: answer.ownTeam ? seededBoardTeamLine(t, answer.ownTeam.verdict, answer.ownTeam.listed) : '',
+            });
             return;
         }
         const answer = await this.attempts.board(mode, key);
