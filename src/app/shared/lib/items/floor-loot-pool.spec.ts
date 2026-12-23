@@ -224,12 +224,15 @@ describe('treasure', () => {
         // The pre-v16 pool: every floorLoot row at its base weight x 2, the
         // treasure rows included. Recounted so a new treasure row or a
         // reweighted one shows up here rather than quietly moving the odds.
+        // Generator 22 took four furniture rows (2 entries each) out of
+        // the floor loot, and the share stayed the constant it was.
         const rows = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot);
         const entries = (id: string) => 2 * Math.max(1, ITEM_REGISTRY[id].lootWeight ?? ITEM_REGISTRY[id].shopWeight);
         const treasure = treasureIds.reduce((sum, id) => sum + entries(id), 0);
         const total = rows.reduce((sum, item) => sum + Math.round(entries(item.id)), 0);
-        expect([treasure, total]).toEqual([10, 491]);
-        expect(BALANCE.floorLoot.treasureShare).toBe(treasure / total);
+        const furnitureUntilV22 = 4 * 2;
+        expect([treasure, total]).toEqual([10, 491 - furnitureUntilV22]);
+        expect(BALANCE.floorLoot.treasureShare).toBe(treasure / (total + furnitureUntilV22));
     });
 
     it('is in no pool', () => {
@@ -256,15 +259,15 @@ describe('treasure', () => {
  * 4.39 (+5), Northern Desert 4.91 → 4.48 (+1), Crystal Cave 4.71 → 4.27
  * (+9), Mt. Travail 4.88 → 3.88 (+23), Mt. Horn 4.88 → 3.92 (+22 on its
  * second range, +17 on its first). The floor-loot switch (v16) settled them
- * with `foodTopUp` rather than an exception list.
+ * with `foodTopUp` rather than an exception list. Generator 22 took four
+ * furniture rows out of every pool, and Quicksand Cave and Northern Desert
+ * (+1 each) clear the floor without it since.
  */
 const TOPPED_UP: readonly string[] = [
     'aegis-cave-rock',
     'aegis-cave-steel',
-    'quicksand-cave',
     'crystal-crossing',
     'the-nightmare',
-    'northern-desert',
     'crystal-cave',
     'mt-travail',
     'mt-horn',
@@ -385,14 +388,13 @@ describe('a pinned pool', () => {
             if (last?.[0] === id) last[1]++;
             else runs.push([id, 1]);
         }
-        expect(pool.length).toBe(981);
+        expect(pool.length).toBe(965);
         expect(runs).toEqual([
             ['normal_gummi', 8], ['fire_gummi', 8], ['water_gummi', 8], ['electric_gummi', 8],
             ['grass_gummi', 8], ['ice_gummi', 8], ['fighting_gummi', 8], ['poison_gummi', 8],
             ['ground_gummi', 8], ['flying_gummi', 8], ['psychic_gummi', 8], ['bug_gummi', 8],
             ['rock_gummi', 8], ['ghost_gummi', 8], ['dragon_gummi', 8], ['dark_gummi', 8],
             ['steel_gummi', 8], ['fairy_gummi', 8], ['wonder_gummi', 4], ['nectar', 4],
-            ['crate', 4], ['barrel', 4], ['cushion', 4], ['candle', 4],
             ['apple_red', 16], ['big_apple', 16], ['huge_apple', 4], ['grimy_food', 4],
             ['oran_berry', 30], ['sitrus_berry', 15], ['lum_berry', 9], ['pecha_berry', 18],
             ['cheri_berry', 18], ['chesto_berry', 18], ['rawst_berry', 18], ['aspear_berry', 18],

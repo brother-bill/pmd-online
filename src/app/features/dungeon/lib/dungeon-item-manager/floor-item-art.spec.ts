@@ -15,10 +15,11 @@ import { FLOOR_ART_STRIP_FRAME, floorArtFit, floorItemArt, floorItemImage } from
  * (phearow's list, "Floor Item Icon for Furniture").
  */
 describe('floorItemArt', () => {
-    const FLOOR_FURNITURE = Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture' && i.floorLoot);
+    /** What a run built until generator 22 laid. A piece still lies on a floor where a bag drops it. */
+    const FLOOR_FURNITURE = ['barrel', 'candle', 'crate', 'cushion'].map(id => getItemDef(id)!);
 
-    it('gives every furniture piece that drops on a floor its own art, the bag\'s head link', () => {
-        expect(FLOOR_FURNITURE.map(i => i.id).sort()).toEqual(['barrel', 'candle', 'crate', 'cushion']);
+    it('gives a furniture piece lying on a floor its own art, the bag\'s head link', () => {
+        expect(Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture' && i.floorLoot), 'none is floor loot').toEqual([]);
         for (const item of FLOOR_FURNITURE) {
             const art = floorItemArt(item.id);
             expect(art?.path, item.id).toBe(itemIconChain(item.id)[0]!.path);

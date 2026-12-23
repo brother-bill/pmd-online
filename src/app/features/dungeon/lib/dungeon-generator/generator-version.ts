@@ -475,6 +475,12 @@
  *     Lightning Field B2F did not move. `floor-purity.spec.ts` gained Sky
  *     Tower B3F seed 32 (a house under the 5% rule) and Spacial Rift B23F
  *     seed 10 (a house on the original's 40% floor).
+ *     The Crate, the Barrel, the Cushion and the Candle are no longer floor
+ *     loot, so no furniture lies on a floor a run builds. Each held the
+ *     least entries a row can in every pool, so a pool is about 2% shorter
+ *     and a pick can land on a neighboring row. Only the item inside a floor
+ *     pool moved: the draws spent, the pool of each tile and
+ *     `BALANCE.floorLoot.treasureShare` are as they were.
  *     A v21 code's floor may hold a shop or a house a v22 floor lacks, so it
  *     is refused by name.
  */

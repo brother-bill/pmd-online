@@ -148,8 +148,8 @@ const PINNED: Record<string, number> = {
     // (DL 21) was one: it no longer builds its house, and every field moved.
     // Tiny Woods (no houses at DL 3, nothing buried in such rock) did not.
     'tiny-woods@3#123456789': 1635106017,
-    'surrounded-sea@1#-42': 2777848458,
-    'sky-tower@5#1592594996': 3529741435,
+    'surrounded-sea@1#-42': 2627237555,
+    'sky-tower@5#1592594996': 1702158350,
     // v21 (player report 2026-12-19: six traps in one small room). A Monster
     // House lays at most `houseTrapMax` traps (2 from DL 15, 1 at DL 12-14,
     // none below), and DL 9-11's trap density went 1 → 2 (one trap a floor,
@@ -166,9 +166,12 @@ const PINNED: Record<string, number> = {
     // moved from that step on. The other two stand on the same side of both
     // rolls. Two floors with a house were added: seed 32 laid 4 traps with no
     // cap and lays 2, and Spacial Rift's last floor laid 6 and lays 2.
+    // v22 also took the four furniture rows out of the floor pools. Of the
+    // seven, Surrounded Sea, Sky Tower B5F and Sky Tower B3F seed 32 moved,
+    // in `items` alone: one or two picks each landed on the row beside.
     'sky-tower@3#26': 3903541544,
     'lightning-field@2#20261219': 2140115401,
-    'sky-tower@3#32': 2156516301,
+    'sky-tower@3#32': 1490134395,
     'spacial-rift@23#10': 1506394576,
 };
 

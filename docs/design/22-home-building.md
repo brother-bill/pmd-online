@@ -460,7 +460,7 @@ rule mons 10 / effects 10.5 extended so a player walks behind tall objects.
 | Source | Mechanism | Share of catalog |
 |---|---|---|
 | **Kecleon Wares** | a fourth `ShopKind` `'wares'` (`shop.config.ts:43`), same `KecleonShopDialogComponent` via `DIALOG_DATA` (`kecleon-shop-dialog.component.ts:250-252`), daily stock from `dailyShopStock(date, tier, 'wares')` seeded `hashString(date + 'shop-wares')` (`:94`), rank-scaled size `BALANCE.wareStockSize` | most of it; the fourth brother is a *cousin*, and the green Kecleon has opinions about that |
-| Dungeon floor loot | `floorLoot: true` on a handful of small pieces with low `shopWeight`, DL-banded like items | rare, fun |
+| Dungeon floor loot | `floorLoot: true` on a handful of small pieces with low `shopWeight`, DL-banded like items. None since generator 22: the four rows no longer lie on floors | rare, fun |
 | Prize walls | dojo tickets (doc 25), yard tickets (doc 26): the feature cosmetics — a punching bag, a trophy shelf, a chess table | ~10 pieces, exclusive |
 | Fishing | doc 27's junk table (a boot, a bottle, driftwood → a driftwood table) and trophy mounts for record catches | ~6 pieces |
 | Market | doc 24: any tradeable furniture; prize-wall pieces are `untradeable` | — |
