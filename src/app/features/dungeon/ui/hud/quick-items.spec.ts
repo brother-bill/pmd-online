@@ -20,6 +20,9 @@ import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 
 /**
@@ -457,6 +460,37 @@ describe('a phone pages ONE row of four, either way up: slots 1-4, 5-8, then the
         next(view.host).click();
         view.flush();
         expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
+    });
+
+    it('folded on its side the row goes, its keys still work, and turned upright it is back (owner 2026-12-22)', () => {
+        const view = render([stack(BERRY)], slotsOf(BERRY), 'phone-landscape');
+        const row = () => view.host.querySelector<HTMLElement>('#dhud-quick-row')!;
+        expect(row().hidden).toBe(false);
+        TestBed.inject(UiSettingsService).setDungeonHud('quickSlots', 'collapsed');
+        view.flush();
+        expect(row().hidden).toBe(true);
+        view.comp.press(0);
+        expect(view.used).toEqual([{ slot: 0, bagIndex: 0 }]);
+        // Upright the row IS the bar: the fold is the sideways layout's alone
+        view.media.set(PORTRAIT_QUERY, true);
+        view.flush();
+        expect(row().hidden).toBe(false);
+        localStorage.clear();
+    });
+
+    it('has no Bag button while the touch deck is up, whose R opens the items; Menu stays (owner 2026-12-22)', () => {
+        const view = render([stack(BERRY)], slotsOf(BERRY), 'phone-landscape', [
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(true), isPortraitTouch: signal(false) } },
+        ]);
+        const device = TestBed.inject(InputDeviceService);
+        device.use('touch');
+        view.flush();
+        const names = () => Array.from(view.host.querySelectorAll('.system button')).map(b => (b.classList.contains('bag') ? 'bag' : 'menu'));
+        expect(names()).toEqual(['menu']);
+        // A pad or a key takes the deck away, and R with it
+        device.use('gamepad');
+        view.flush();
+        expect(names()).toEqual(['bag', 'menu']);
     });
 
     it('a desktop draws all eight slots on page 1', () => {

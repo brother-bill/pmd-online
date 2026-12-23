@@ -15,6 +15,8 @@ export interface DungeonHudPrefs {
     readonly partyCards: HudFold;
     readonly log: HudFold;
     readonly requests: HudFold;
+    /** The quick-slot row over the moves, on a phone on its side (doc 69 §7). */
+    readonly quickSlots: HudFold;
     readonly minimap: MinimapSize;
 }
 
@@ -24,7 +26,7 @@ export type HudFoldPanel = Exclude<keyof DungeonHudPrefs, 'minimap'>;
 export const HUD_FOLDS: readonly HudFold[] = ['expanded', 'collapsed'];
 /** The cycle order of the minimap button / `M` / pad View. */
 export const MINIMAP_SIZES: readonly MinimapSize[] = ['small', 'large', 'hidden'];
-export const HUD_FOLD_PANELS: readonly HudFoldPanel[] = ['partyCards', 'log', 'requests'];
+export const HUD_FOLD_PANELS: readonly HudFoldPanel[] = ['partyCards', 'log', 'requests', 'quickSlots'];
 
 /** Everything expanded and the minimap small; a phone folds cards and log. */
 export function defaultDungeonHudPrefs(phone: boolean): DungeonHudPrefs {
@@ -32,6 +34,7 @@ export function defaultDungeonHudPrefs(phone: boolean): DungeonHudPrefs {
         partyCards: phone ? 'collapsed' : 'expanded',
         log: phone ? 'collapsed' : 'expanded',
         requests: 'expanded',
+        quickSlots: 'expanded',
         minimap: 'small',
     };
 }

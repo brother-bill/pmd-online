@@ -393,6 +393,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.dock-left]="inDock && logPlacement() === 'left'"
             [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
+            [class.compact-log]="compactRest()"
             [class.floating]="!inDock && floating()"
             [class.tabbed]="inDock ? logPlacement() === 'corner' : floating()"
             [class.with-handles]="movable()"
@@ -422,7 +423,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  themselves, to move and size the panel. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                @if (chat.channelChoice() && !logOnly()) {
+                @if (chat.channelChoice() && !logOnly() && !compactRest()) {
                 <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
                      there are, and only with two or more. A radio group:
                      each option's word opens its name (2.5.3), which says
@@ -501,6 +502,17 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (dragMove)="onLayoutDragMove($event)"
                     (dragEnd)="onLayoutDragEnd($event)">
                     <app-hud-icon name="resize" />
+                </button>
+                }
+                @if (compactRest() && !logOnly()) {
+                <!-- A phone on its side with somebody to talk to: the way
+                     into the composer, where the footer would be. -->
+                <button type="button" libGameBtn variant="secondary" class="log-fold compact-chat"
+                    [attr.aria-keyshortcuts]="shortcutLabel()"
+                    [attr.aria-label]="pillLabel()"
+                    [attr.title]="pillTitle()"
+                    (click)="openPanel()">
+                    <app-hud-icon name="chat" />
                 </button>
                 }
             </div>
@@ -583,6 +595,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
                 }
+                @if (compactRest() && chatLocked()) {
+                <!-- Under the newest line and in the scroller, so a panel
+                     as short as a phone's on its side cuts off neither. -->
+                <p class="notice unlock-notice">{{ t('story.chat.unlockNotice') }}</p>
+                }
             </div>
             }
 
@@ -595,7 +612,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  The log alone (logOnly) has no chat input: before chat
                  unlocks a line says so, and alone on a floor on a touch
                  screen the row holds the one button that opens the log. -->
-            @if (!logOnly()) {
+            @if (compactRest()) {
+            <!-- No footer: every px of a phone on its side is the log's. -->
+            } @else if (!logOnly()) {
             @if (chat.friendsLost() && chat.panelOpen()) {
             <p class="notice undelivered">{{ t('story.chat.friends.lost') }}</p>
             }
@@ -756,6 +775,24 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 [attr.aria-label]="pillLabel()"
                 [attr.title]="pillTitle()"
                 (click)="openPanel()">
+                <app-hud-icon name="chat" />
+                @if (chat.unread() > 0) {
+                <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
+                }
+            </button>
+            } @else if (compactRest() && logFolded()) {
+            <!-- The floor's log put away on a phone on its side (a player's
+                 report, owner 2026-12-22: "take too much space and cannot be
+                 hidden"): one icon, with what was said meanwhile. A press
+                 opens the log, never the composer. -->
+            <button type="button" libGameBtn variant="secondary" class="log-rest"
+                data-hud-group="log"
+                tabindex="0"
+                aria-expanded="false"
+                [attr.aria-label]="t('dungeon.hud.log.open')"
+                [attr.title]="cornerHint()"
+                (mousedown)="$event.preventDefault()"
+                (click)="onCornerPress()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
                 <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
@@ -1258,7 +1295,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* Unread lines while the panel is shut: the game's one count
                badge (ngx-ui's lib-game-count), at the end of the footer and on the
                icon's corner. Decorative, the count is in the control's name. */
-            .chat-icon .unread {
+            :is(.chat-icon, .log-rest) .unread {
                 position: absolute;
                 top: -0.5em;
                 right: -0.5em;
@@ -1693,6 +1730,67 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             /*
+             * ── A phone on its side, on a floor (owner 2026-12-22) ────────
+             *
+             * Put away it is one icon (.log-rest). Open, the log is the
+             * whole panel: its lines on the left, and one column of 44px
+             * buttons on the right (the arrow that puts it away, and the way
+             * into chat with somebody to talk to), so neither a head row nor
+             * a footer takes a line from it. It stops above L
+             * (--lane-room, hud-dock.component.ts) and scrolls.
+             */
+            .log-rest {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 44px;
+                height: 44px;
+                min-width: 0;
+                padding: 0;
+                --hud-icon-size: 1.4em;
+            }
+
+            .chat-panel.in-dock.dock-left.compact-log {
+                flex-direction: row;
+                align-items: stretch;
+                gap: 6px;
+                padding: 6px;
+                overflow: hidden;
+                max-height: min(var(--lane-room, 48dvh), 60dvh);
+            }
+
+            .chat-panel.compact-log .log-head {
+                order: 1;
+                flex-direction: column;
+                justify-content: flex-start;
+                gap: 4px;
+            }
+
+            .chat-panel.compact-log .log-title {
+                display: none;
+            }
+
+            .chat-panel.compact-log .chat-log {
+                flex: 1 1 0;
+                min-width: 0;
+                max-height: none;
+                /* A line half out of the top fades, so it reads as more to
+                   scroll to, never as cut off; the padding keeps the oldest
+                   line clear of the fade at the scroll's end. */
+                padding-top: 10px;
+                mask-image: linear-gradient(transparent, #000 10px);
+            }
+
+            /* Lines close together (this font's own box is 0.625,
+               UI_FONT_LINE_HEIGHT, so 0.95 is still leaded): at 640x360 this is the difference
+               between one line of the fight over the locked-chat note and
+               three. */
+            .chat-panel.compact-log .chat-log > p {
+                line-height: 0.95;
+            }
+
+            /*
              * ── Bottom-left, as tall as the left side has room for ────────
              *
              * "It should be on the bottom left with a scrollwheel and set
@@ -2093,7 +2191,7 @@ export class ChatWidgetComponent {
      * A party opens chat whatever the Charter says (`chatEnabled`), so a
      * party floor is never locked.
      */
-    private readonly chatLocked = computed(
+    protected readonly chatLocked = computed(
         () => this.store.dungeonActive() && !this.chat.chatEnabled(),
     );
 
@@ -2120,6 +2218,15 @@ export class ChatWidgetComponent {
      */
     protected readonly soloLog = computed(
         () => this.soloTouchFloor() && this.inputDevice.isTouch() && !this.chat.panelOpen(),
+    );
+
+    /**
+     * The floor's log at rest on a phone on its side: an icon while folded,
+     * the log and nothing round it while open (owner 2026-12-22). Composing
+     * is the whole composer, as before.
+     */
+    protected readonly compactRest = computed(
+        () => this.phoneLayout.phone() && this.logPlacement() === 'left' && !this.chat.panelOpen(),
     );
 
     /** The panel is the dungeon log and nothing to write with: chat locked, or `soloLog`. */
@@ -2496,6 +2603,12 @@ export class ChatWidgetComponent {
 
     constructor() {
         this.registerPadActions();
+        // A first run on a phone on its side opens the log, with what chat
+        // is waiting for under it; the player's own fold still wins.
+        effect(() =>
+            this.uiSettings.setSituationalDungeonHud(this.compactRest() && this.chatLocked() ? { log: 'expanded' } : {}),
+        );
+        this.destroyRef.onDestroy(() => this.uiSettings.setSituationalDungeonHud({}));
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -3820,7 +3933,16 @@ export class ChatWidgetComponent {
         // Resting, the arrow is the fold: collapsed means folded (faded or
         // not), and unfolding clears the fade and stops its clock (the fade
         // effect in the constructor).
+        const pressed = document.activeElement?.closest('.log-rest, .compact-log .log-fold');
         this.toggleLogFold();
+        // On a phone on its side the icon and the panel take each other's
+        // place, so a key's or a pad's focus goes on to the other's button.
+        if (pressed && this.compactRest()) {
+            afterNextRender(
+                () => document.querySelector<HTMLElement>('.hud-dock-start :is(.log-rest, .log-fold)')?.focus(),
+                { injector: this.injector },
+            );
+        }
     }
 
     protected cornerLabel(): string {

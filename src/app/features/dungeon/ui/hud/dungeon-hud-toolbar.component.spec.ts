@@ -9,6 +9,7 @@ import { logText } from '../../../../../testing/log-text';
 import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 
 /**
@@ -16,7 +17,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
  * playtest, Face in place alone, with the input that does the same thing
  * drawn beside it; states in ARIA, a pointer press that never takes focus.
  */
-function render() {
+function render(sideways = false) {
     TestBed.resetTestingModule();
     try {
         localStorage.clear();
@@ -26,7 +27,7 @@ function render() {
     TestBed.configureTestingModule({
         imports: [DungeonHudToolbarComponent],
         providers: [
-            { provide: PhoneLayoutService, useValue: { phone: signal(false), portrait: signal(false) } },
+            { provide: PhoneLayoutService, useValue: { phone: signal(sideways), portrait: signal(false) } },
             {
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },
@@ -55,6 +56,20 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         const bar = host.querySelector('[role="toolbar"]')!;
         expect(bar.getAttribute('aria-label')).toBe(logText('dungeon.hud.toolbar.aria'));
         expect([...host.querySelectorAll('[data-hud-tool]')].map(b => b.getAttribute('data-hud-tool'))).toEqual(['face']);
+    });
+
+    it('a phone on its side folds the quick-slot row here, and the device keeps it (owner 2026-12-22)', () => {
+        const { host, tool, fixture, fired } = render(true);
+        expect([...host.querySelectorAll('[data-hud-tool]')].map(b => b.getAttribute('data-hud-tool'))).toEqual(['slots', 'face']);
+        const fold = tool('slots');
+        expect(fold.getAttribute('aria-expanded')).toBe('true');
+        expect(fold.getAttribute('aria-controls')).toBe('dhud-quick-row');
+        expect(fold.getAttribute('aria-label')).toBe(logText('dungeon.hud.items.aria'));
+        fold.click();
+        fixture.detectChanges();
+        expect(tool('slots').getAttribute('aria-expanded')).toBe('false');
+        expect(fired).toEqual(['slots']);
+        expect(TestBed.inject(UiSettingsService).dungeonHudPrefs(true).quickSlots).toBe('collapsed');
     });
 
     it('names every key that faces in place, and draws its input', () => {

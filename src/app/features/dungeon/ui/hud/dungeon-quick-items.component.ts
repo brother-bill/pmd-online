@@ -22,6 +22,8 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UiSettingsService, touchDeckShown } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { keyName, padButtonName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -103,12 +105,12 @@ import {
  * is ONE row of four: quick slots 1-4, then 5-8, then the rest of the bag
  * four at a time, with the same ‹ › at its sides. Every cell, both arrows,
  * Bag and Menu are a finger's 44 CSS px or more at any UI size
- * (`chrome.$touch-floor`). Upright the row sits beside Bag and Menu. On its
- * side it is the bar's second row, under the move cards, Bag and Menu, and
- * the bar stands between the touch deck's corners above START (the
- * overlay's grid and `barBand`). Until 2026-12-19 it folded away there,
- * behind the Bag's count: the deck's diamond and START stood over the bar's
- * one row.
+ * (`chrome.$touch-floor`). Upright the row sits beside Menu. On its side it
+ * is the bar's top row, over the move cards and Menu, the bar stands between
+ * the touch deck's corners above START (the overlay's grid and `barBand`),
+ * and the strip's Items button folds the row away (`rowFolded`, kept on the
+ * device). While the touch deck is up there is no Bag button: its R opens
+ * the items (`rOpensItems`), and Menu has the bag.
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -130,7 +132,9 @@ import {
     template: `
         <div
             #strip
+            id="dhud-quick-row"
             class="strip"
+            [hidden]="rowFolded()"
             data-hud-obstacle
             data-hud-group="items"
             appPmdPager
@@ -218,7 +222,9 @@ import {
         <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
-        <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
+        <div #system class="system" data-hud-group="system" libRovingToolbar
+            [attr.aria-label]="t(rOpensItems() ? 'dungeon.hud.items.menu' : 'dungeon.hud.items.system_aria')">
+            @if (!rOpensItems()) {
             <button
                 type="button"
                 libGameBtn
@@ -234,6 +240,7 @@ import {
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.items.bag') }}</span>
                 <span class="bag-count" aria-hidden="true">{{ bagCount() }}</span>
             </button>
+            }
             <button
                 type="button"
                 libGameBtn
@@ -496,6 +503,18 @@ import {
                 --quick-slot-size: #{chrome.$touch-floor};
             }
 
+            /* No "1/2" on a phone, either way up (owner 2026-12-22: "it takes
+               up too much height, so hide it consistently when there is no
+               space"). The slots' numbers say which page of slots this is,
+               an arrow at its end is disabled, and a turn is still said. */
+            :host-context(.phone) .page-count {
+                display: none;
+            }
+
+            .strip[hidden] {
+                display: none;
+            }
+
             :host-context(.phone) .pager {
                 width: var(--quick-slot-size);
             }
@@ -513,14 +532,13 @@ import {
 
             /* Phone, on its side (doc 69 §7): this host steps out of the box
                (display: contents, the overlay's rule) and its two parts are
-               cells of the bar's grid: Bag and Menu right of the move cards,
-               the row of four under them, centered. The host's padding went
+               cells of the bar's grid: the row of four on top, centered, and
+               Menu right of the move cards under it. The host's padding went
                with its box, so each part pads itself. */
             :host-context(.phone.landscape) .strip {
                 grid-area: strip;
                 justify-self: center;
-                /* The overlay's preview layout B turns it over */
-                padding: var(--landscape-strip-pad, 0 6px 6px);
+                padding: 6px 6px 0;
             }
 
             :host-context(.phone.landscape) .system {
@@ -552,6 +570,8 @@ export class DungeonQuickItemsComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly layout = inject(PhoneLayoutService);
+    private readonly uiSettings = inject(UiSettingsService);
+    private readonly touch = inject(TouchDeviceService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -639,6 +659,24 @@ export class DungeonQuickItemsComponent {
 
     /** A phone, either way up: a page is one row of four (doc 69 §7). */
     protected readonly phoneRowShown = computed(() => this.layout.phone());
+
+    /** Folded away by the player, on a phone on its side only (`DungeonHudPrefs.quickSlots`). */
+    protected readonly rowFolded = computed(
+        () =>
+            this.layout.phone() &&
+            !this.layout.portrait() &&
+            this.uiSettings.dungeonHudPrefs(true).quickSlots === 'collapsed',
+    );
+
+    /**
+     * The touch deck is drawn, so its R opens the items and a Bag button
+     * beside it says the same thing twice (owner 2026-12-22). The game
+     * host's own rule for the deck (`touchDeckShown`), so a key or a pad
+     * that takes the deck away brings Bag back.
+     */
+    protected readonly rOpensItems = computed(
+        () => this.touch.isTouchDevice() && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch()),
+    );
 
     /** Every page: the quick slots, then the rest of the bag. */
     readonly pages = computed((): StripPage[] =>

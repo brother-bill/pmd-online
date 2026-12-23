@@ -5,6 +5,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -70,6 +71,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
             [class.collapsed]="collapsed()"
+            [class.none-taken]="store.missionObjectives().length === 0"
             [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
                 <span class="count" aria-hidden="true">{{
@@ -121,7 +123,9 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
+                    @if (!inputDevice.isTouch()) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
+                    }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
                 </button>
                 @if (scrolls()) {
@@ -174,6 +178,12 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow: hidden;
+            }
+
+            /* A phone on its side has no room to say there is nothing to
+               do: the card is there from the first request on. */
+            :host-context(.phone.landscape) .tracker.none-taken {
+                display: none;
             }
 
             /* The list takes the pointer so a wheel or a finger scrolls it */
@@ -315,6 +325,8 @@ export class DungeonMissionTrackerComponent {
     private readonly ui = inject(UiSettingsService);
     private readonly layout = inject(PhoneLayoutService);
     private readonly bindings = inject(InputBindingsService);
+    /** A finger has no J: the key chip is for a keyboard's or a pad's player. */
+    protected readonly inputDevice = inject(InputDeviceService);
     protected readonly mark = OBJECTIVE_MARK;
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));

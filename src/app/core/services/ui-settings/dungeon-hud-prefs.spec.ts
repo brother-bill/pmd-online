@@ -30,6 +30,7 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 partyCards: 'expanded',
                 log: 'expanded',
                 requests: 'expanded',
+                quickSlots: 'expanded',
                 minimap: 'small',
             });
         });
@@ -39,6 +40,7 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 partyCards: 'collapsed',
                 log: 'collapsed',
                 requests: 'expanded',
+                quickSlots: 'expanded',
                 minimap: 'small',
             });
         });
@@ -119,5 +121,25 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
             service.setDungeonHud('partyCards', 'collapsed');
             expect(service.dungeonHudChosen()).toEqual({ partyCards: 'collapsed' });
         });
+    });
+
+    it('remembers the quick-slot row\'s fold on this device (owner 2026-12-22)', () => {
+        const service = freshService();
+        expect(service.dungeonHudPrefs(true).quickSlots).toBe('expanded');
+        service.toggleDungeonHudFold('quickSlots', true);
+        expect(stored()['dungeonHud']).toEqual({ quickSlots: 'collapsed' });
+        expect(freshService().dungeonHudPrefs(true).quickSlots).toBe('collapsed');
+    });
+
+    it('a situation\'s default sits over the layout\'s and under the player\'s choice, and is never stored', () => {
+        const service = freshService();
+        service.setSituationalDungeonHud({ log: 'expanded' });
+        expect(service.dungeonHudPrefs(true).log).toBe('expanded');
+        expect(stored()['dungeonHud']).toBeUndefined();
+        // The first press folds what is showing, not what the layout would have shown
+        service.toggleDungeonHudFold('log', true);
+        expect(service.dungeonHudPrefs(true).log).toBe('collapsed');
+        service.setSituationalDungeonHud({});
+        expect(service.dungeonHudPrefs(true).log).toBe('collapsed');
     });
 });

@@ -635,6 +635,14 @@ function groundRow(
                 --lib-game-menu-cursor-content: '';
             }
 
+            /* A phone on its side: centered in what START and ! leave, not
+               in the screen (the bag's foot ran under START at 640x360). */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+                .ground-menu {
+                    top: calc(50% - var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) / 2);
+                }
+            }
+
             .ground-rows {
                 display: block;
             }

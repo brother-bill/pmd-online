@@ -384,19 +384,29 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
 
     it('writes whole px onto :root, rounded up so the bar clears the deck, and clears them', () => {
         const root = document.documentElement;
-        publishBarBand(root, { left: 142, right: 180.2, bottom: 60 });
+        publishBarBand(root, { left: 142, right: 180.2, bottom: 60, shoulderRoom: 137.6, edgeRoom: 230 });
         expect(root.style.getPropertyValue(BAR_BAND_VARS.left)).toBe('142px');
         expect(root.style.getPropertyValue(BAR_BAND_VARS.right)).toBe('181px');
         expect(root.style.getPropertyValue(BAR_BAND_VARS.bottom)).toBe('60px');
+        // A room rounds down: a panel that fills it still clears L and R
+        expect(root.style.getPropertyValue(BAR_BAND_VARS.shoulderRoom)).toBe('137px');
+        expect(root.style.getPropertyValue(BAR_BAND_VARS.edgeRoom)).toBe('230px');
         publishBarBand(root, null);
         for (const name of Object.values(BAR_BAND_VARS)) expect(root.style.getPropertyValue(name)).toBe('');
     });
 
-    it('the dungeon HUD reads all three for its bar on a touch phone on its side', () => {
+    it('says how far down each edge is free: to L and R, and past L to the stick', () => {
+        const b = barBand(deckOf(SIDEWAYS_640))!;
+        expect(b.shoulderRoom).toBe(Math.min(SIDEWAYS_640.L[1], SIDEWAYS_640.R[1]) - TOUCH_DECK_BAND.gap);
+        expect(b.edgeRoom).toBe(SIDEWAYS_640.stick[1] - TOUCH_DECK_BAND.gap);
+    });
+
+    it('the dungeon HUD reads the first three for its bar on a touch phone on its side', () => {
         const hud = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts'), 'utf-8');
         const at = hud.indexOf('.hud-frame.phone.landscape .bar-slot {');
         expect(at).toBeGreaterThan(-1);
         expect(hud.slice(hud.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape)');
-        for (const name of Object.values(BAR_BAND_VARS)) expect(hud).toContain(`var(${name}, 0px)`);
+        for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(hud).toContain(`var(${name}, 0px)`);
+        for (const name of [BAR_BAND_VARS.shoulderRoom, BAR_BAND_VARS.edgeRoom]) expect(hud).toContain(`var(${name}, 50vh)`);
     });
 });

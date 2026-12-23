@@ -558,6 +558,24 @@ import {
                     --edge-l: calc(24px + env(safe-area-inset-left));
                     --edge-r: calc(24px + env(safe-area-inset-right));
                     --edge-b: calc(24px + env(safe-area-inset-bottom));
+                    --stick-size: clamp(110px, 22vh, 150px);
+                    --face-size: clamp(48px, 10vh, 64px);
+                    /* The diamond's own box: three faces and two 2px gaps.
+                       It is the taller of the two clusters at every height. */
+                    --diamond-size: calc(3 * var(--face-size) + 4px);
+                }
+
+                /* A phone on its side is short of height, not of thumbs: the
+                   clusters stand half the gap from the foot (the home bar's
+                   own inset still under them), which is the room the
+                   requests and the log get back above L and R. */
+                @media (max-height: 500px) {
+                    .stick-zone,
+                    .diamond,
+                    .shoulder-l,
+                    .shoulder-r {
+                        --edge-b: calc(12px + env(safe-area-inset-bottom));
+                    }
                 }
 
                 /* The bottom-left of the screen, short of the ! pill left of
@@ -573,7 +591,6 @@ import {
                     width: min(40vw, calc(50vw - 102px));
                     height: 70vh;
                     pointer-events: none;
-                    --stick-size: clamp(110px, 22vh, 150px);
                 }
 
                 .stick-base:not(.planted) {
@@ -584,17 +601,26 @@ import {
                 .diamond {
                     right: var(--edge-r);
                     bottom: var(--edge-b);
-                    --face-size: clamp(48px, 10vh, 64px);
+                }
+
+                /* L and R level with each other, as on a real pad (owner
+                   2026-12-22: each used to stand on its own cluster, 38px
+                   apart), 12px over the diamond, and each centred over its
+                   thumb's cluster. L's place leaves the screen's edge free,
+                   so the dungeon's party column runs down past it. */
+                .shoulder-l,
+                .shoulder-r {
+                    bottom: calc(var(--edge-b) + var(--diamond-size) + 12px);
                 }
 
                 .shoulder-l {
-                    left: var(--edge-l);
-                    bottom: calc(var(--edge-b) + clamp(110px, 22vh, 150px) + 18px);
+                    left: calc(var(--edge-l) + var(--stick-size) / 2);
+                    transform: translateX(-50%);
                 }
 
                 .shoulder-r {
-                    right: var(--edge-r);
-                    bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
+                    right: calc(var(--edge-r) + var(--diamond-size) / 2);
+                    transform: translateX(50%);
                 }
 
                 /* Select left, Start right: ! ends 8px short of START's

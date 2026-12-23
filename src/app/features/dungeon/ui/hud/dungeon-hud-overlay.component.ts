@@ -263,7 +263,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             <div class="hud-region requests-slot" [class.folded]="layout.hudFolded()">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
-            <div class="hud-region bar-slot" [class.folded]="barFolded()">
+            <div class="hud-region bar-slot" [class.folded]="barFolded()"
+                [class.under-wheel]="layout.phone() && !layout.portrait() && store.moveWheelOpen()">
                 <!-- Face in place, with its key, on the bar's top edge, and
                      Skip tutorial beside it on a tutorial floor (R70). -->
                 <div class="bar-top">
@@ -662,13 +663,15 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
             }
 
-            /* A phone on its side (doc 69 §7): two rows, the two move cards,
-               More, Bag and Menu over the quick-slot row of four and its
-               arrows. One row of all of it is ~600 CSS px at a finger's
+            /* A phone on its side (doc 69 §7): two rows, the quick-slot row
+               of four and its arrows (the player can fold it away) over the
+               two move cards, More and Menu. One row of all of it is ~600 CSS px at a finger's
                44px, and the deck leaves 318 between its corners at 640x360.
                The quick items' host steps out of the box (display:
                contents) so its strip and its Bag / Menu are cells of this
-               grid; that component places them (grid-area strip, system). */
+               grid; that component places them (grid-area strip, system).
+               The moves keep the bottom row, so a fold moves nothing under
+               a thumb. */
             .hud-frame.phone.landscape .bottom-bar {
                 display: grid;
                 /* The move cards give first (to their 130px floor): at
@@ -680,21 +683,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                    took a share and opened a gap before Bag. */
                 grid-template-columns: minmax(0, 1fr) auto auto;
                 grid-template-areas:
-                    'moves divider system'
-                    'strip strip strip';
-                justify-content: center;
-                align-items: stretch;
-            }
-
-            /* PREVIEW, layout B (doc 69 §7; the owner picks A or B): the quick
-               slots over the moves, Bag and Menu. Nothing in the game sets
-               this attribute; scripts/capture-landscape-bar.cjs puts it on
-               <html>. The losing layout and the attribute go with the pick. */
-            :host-context([data-landscape-bar='items-first']) .hud-frame.phone.landscape .bottom-bar {
-                --landscape-strip-pad: 6px 6px 0;
-                grid-template-areas:
                     'strip strip strip'
                     'moves divider system';
+                justify-content: center;
+                align-items: stretch;
             }
 
             .hud-frame.phone.landscape app-dungeon-move-cards.bar-cell {
@@ -764,6 +756,65 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     display: grid;
                     grid-template-columns: minmax(0, max-content);
                     justify-content: center;
+                }
+            }
+
+            /* A phone on its side, the rest of the frame (doc 69 §7, owner
+               2026-12-22). The deck publishes how far down each edge is free
+               (--pmd-touch-shoulder-room, to L and R; --pmd-touch-edge-room,
+               to the stick): nothing at an edge runs past them. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                $shoulder-room: calc(var(--pmd-touch-shoulder-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
+                $edge-room: calc(var(--pmd-touch-edge-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
+
+                /* Folded to its faces, the party column is narrow enough to
+                   run down past L to the stick; open, it stops over L. */
+                .hud-frame.phone.landscape .party-region {
+                    max-height: $edge-room;
+                }
+
+                .hud-frame.phone.landscape .party-region:has(.side-panel:not(.compact)) {
+                    max-height: $shoulder-room;
+                }
+
+                .hud-frame.phone.landscape .side-panel.compact {
+                    padding-block: 6px 8px;
+                    gap: 4px;
+                }
+
+                /* The requests stand LEFT of the map, under HP and Belly:
+                   under the map there is one line of room before R at
+                   640x360, and four rescues ran on over R and X. */
+                .hud-frame.phone.landscape .requests-slot {
+                    /* Out of the flow, so a long list moves neither HP and
+                       Belly nor the map. */
+                    position: absolute;
+                    grid-area: 1 / 1 / -1 / -1;
+                    $under-pill: calc(var(--hud-pill-block-end, 30px) / var(--ui-scale, 1) - #{$phone-gutter} + 6px);
+                    top: $under-pill;
+                    right: calc(var(--dhud-map-inline, 0px) + 6px);
+                    width: max-content;
+                    max-width: 380px;
+                    max-height: calc(#{$shoulder-room} - #{$under-pill});
+                }
+
+                .hud-frame.phone.landscape .banner-slot {
+                    z-index: 1;
+                }
+
+                .hud-frame.phone.landscape .toolbar-row {
+                    margin-bottom: 4px;
+                }
+
+                /* As wide as the deck's column up to a reading width: the
+                   move cards take what Bag gave up. */
+                .hud-frame.phone.landscape .bottom-bar {
+                    width: 800px;
+                }
+
+                /* A wheel's own hint and spokes stand where the bar is */
+                .hud-frame.phone.landscape .bar-slot.under-wheel {
+                    opacity: 0;
                 }
             }
 
@@ -917,6 +968,10 @@ export class DungeonHudOverlayComponent {
         if (!box) return;
         const live = this.store.dungeonActive();
         const boxRect = box.getBoundingClientRect();
+        // The map's own width, in design px, for the requests that stand
+        // beside it on a phone on its side; 0 while it is hidden.
+        const map = live ? this.host.querySelector<HTMLElement>('.map-slot') : null;
+        this.host.style.setProperty('--dhud-map-inline', `${map?.offsetWidth ?? 0}px`);
         const party = live ? this.host.querySelector<HTMLElement>('.side-wrap') : null;
         const pill = live ? this.host.querySelector<HTMLElement>('.pill-slot') : null;
         const end = party ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
@@ -975,7 +1030,12 @@ export class DungeonHudOverlayComponent {
                     }
                     const side = this.host.querySelector('.side-panel');
                     const pill = this.host.querySelector('.pill-slot');
-                    const parts = [...(side ? [side, ...Array.from(side.children)] : []), ...(pill ? [pill] : [])];
+                    const map = this.host.querySelector('.map-slot');
+                    const parts = [
+                        ...(side ? [side, ...Array.from(side.children)] : []),
+                        ...(pill ? [pill] : []),
+                        ...(map ? [map] : []),
+                    ];
                     if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
                         for (const part of partyParts) observer.unobserve(part);
                         for (const part of parts) observer.observe(part);

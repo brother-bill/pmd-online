@@ -1,0 +1,285 @@
+/**
+ * The dungeon on a phone on its side, one picture per situation a player
+ * meets there (doc 69 §7, owner 2026-12-22: "I need to see many more
+ * previews in various situations"), at 844x390 and 640x360 with the touch
+ * deck pinned on screen.
+ *
+ *   pnpm run e2e:build
+ *   node scripts/capture-phone-landscape.cjs <build>/browser <out dir> <prefix> [situation,...]
+ *
+ * It serves the build itself (the e2e server, the assets proxied from the
+ * CDN), so two builds can be captured side by side: today's live layout is a
+ * build of `main`. Files are `<prefix>-<situation>-<width>x<height>.png`.
+ *
+ * Beside each picture it measures: a HUD button or panel under a touch
+ * control, a button on the bar under 44 CSS px, anything off the screen, and
+ * text cut off in the log. It prints them as FAULTS and exits 1 (the
+ * baseline has some; that is what it is a baseline of).
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
+const { chromium } = require('playwright');
+const { bootToHub, enterDungeon } = require('@singularity/pmd-capture/automation');
+
+const ROOT = path.resolve(process.argv[2] || 'dist/apps/pmd-online-e2e/browser');
+const OUT = process.argv[3] || recordsDir('review', 'phone-landscape');
+const PREFIX = process.argv[4] || 'new';
+const ONLY = process.argv[5] ? process.argv[5].split(',') : null;
+
+const SIZES = [{ width: 844, height: 390 }, { width: 640, height: 360 }];
+const DUNGEON = 'tiny-woods';
+/** The e2e suite's entry beats (`e2e/helpers/boot.ts`); a first run has not opened chat. */
+const FIRST_RUN_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial'];
+const BEATS = [...FIRST_RUN_BEATS, 'square.chat-intro'];
+/** What quick slots 1-4 hold. */
+const ITEMS = [['oran_berry', 3, 'Oran Berry'], ['pecha_berry', 2, 'Pecha Berry'], ['max_elixir', 1, 'Max Elixir'], ['reviver_seed', 2, 'Reviver Seed']];
+const RESCUES = ['Caterpie', 'Pidgey', 'Wurmple', 'Sunkern'];
+const PEERS = [
+    { name: 'Mika', species: 'Eevee', hp: 31, maxHp: 44, floor: 1, rankTier: 3 },
+    { name: 'Jo', species: 'Squirtle', hp: 9, maxHp: 40, floor: 1, rankTier: 5 },
+    { name: 'Robin', species: 'Pikachu', hp: 38, maxHp: 38, floor: 1, rankTier: 2 },
+];
+
+/** Settings, Controls, On-screen controls: Always (`e2e/helpers/touch-deck.ts`). */
+const PIN_DECK = () => localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, onScreenControls: 'always' }));
+
+const frames = (page, n = 3) =>
+    page.evaluate(async count => {
+        for (let i = 0; i < count; i++) await new Promise(r => requestAnimationFrame(() => r(null)));
+    }, n);
+
+/** A press of a deck button long enough for a frame to read it. */
+async function pressDeck(page, selector) {
+    const button = page.locator(`app-touch-controls ${selector}`).first();
+    const box = await button.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await frames(page, 4);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await frames(page, 4);
+}
+
+const onPlayerPhase = page =>
+    page.waitForFunction(() => window.__pmdTestApi.dungeonState().phase === 'player', undefined, { timeout: 15_000 });
+
+/** `n` turns by touch (A, an attack at nothing), so the log has lines. */
+async function takeTurns(page, n) {
+    for (let i = 0; i < n; i++) {
+        await onPlayerPhase(page);
+        await pressDeck(page, '.face-a');
+    }
+    await onPlayerPhase(page);
+}
+
+/** The floor, standing, with quick slots 1-4 filled through the save. */
+async function enterFloor(page) {
+    await enterDungeon(page, DUNGEON, { seed: 3114 });
+    await page.locator('app-dungeon-move-cards button').first().waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForTimeout(3000); // COMMAND: the floor card's fade, sprites and atlases arriving.
+    // The far foes only: the picture is the HUD's, and a turn must not end the run.
+    await page.evaluate(() => {
+        const api = window.__pmdTestApi;
+        const state = api.dungeonState();
+        const at = state.player.position;
+        const near = state.enemies.filter(e => Math.max(Math.abs(e.x - at.x), Math.abs(e.y - at.y)) <= 6);
+        api.clearEnemies(near.slice(0, 1).map(e => e.id));
+    });
+}
+
+/**
+ * Fill quick slots 1-4 through the game: Shift+n opens the picker for an
+ * empty slot whether or not the row is drawn (today's landscape hides it),
+ * and a tap picks the item. The tap also makes touch the last input again.
+ */
+async function fillSlots(page) {
+    for (const [key, qty] of ITEMS) await page.evaluate(([k, n]) => window.__pmdTestApi.grantRunItems(k, n), [key, qty]);
+    for (const [index, [key, , name]] of ITEMS.entries()) {
+        await onPlayerPhase(page);
+        await page.keyboard.press(`Shift+Digit${index + 1}`);
+        await page.locator('app-dungeon-ground-menu .item-entry', { hasText: name }).first().tap();
+        await page
+            .locator(`app-dungeon-quick-items button[data-quick-slot="${index + 1}"]:not(.empty)`)
+            .waitFor({ state: 'attached' })
+            .catch(() => { throw new Error(`slot ${index + 1} did not take ${key}`); });
+    }
+}
+
+function measure(page) {
+    return page.evaluate(() => {
+        const box = el => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+        };
+        const shown = el => getComputedStyle(el).visibility !== 'hidden' && (el.checkVisibility?.({ checkOpacity: true }) ?? true);
+        const all = (sel, name) => Array.from(document.querySelectorAll(sel))
+            .filter(shown)
+            .map(el => ({ el, name: name ?? `${el.className} "${(el.getAttribute('aria-label') || el.textContent).trim().replace(/\s+/g, ' ').slice(0, 30)}"`, ...box(el) }))
+            .filter(b => b.w > 0 && b.h > 0);
+        const controls = all('app-touch-controls button, app-touch-controls .stick-base:not(.planted)');
+        const bar = all('app-dungeon-hud-overlay .bottom-bar', 'bar');
+        const barTargets = all('app-dungeon-move-cards button, app-dungeon-quick-items button');
+        const panels = [
+            ...bar,
+            ...all('app-dungeon-hud-toolbar button', 'fold and Face').slice(0, 2),
+            ...all('app-dungeon-hud-overlay .side-panel', 'party panel'),
+            ...all('app-dungeon-hud-overlay .pill-slot', 'HP and floor'),
+            ...all('app-dungeon-minimap .map-button, app-dungeon-minimap canvas', 'map'),
+            ...all('app-dungeon-mission-tracker .tracker', 'requests'),
+            ...all('.chat-panel, .chat-icon, .log-rest', 'log'),
+        ];
+        const others = [...barTargets, ...all('app-dungeon-hud-toolbar button, app-dungeon-mission-tracker button, .chat-panel button')];
+        const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        const faults = [];
+        for (const p of [...panels, ...others]) {
+            for (const c of controls) if (over(p, c)) faults.push(`${p.name} is under ${c.name}`);
+            if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) faults.push(`${p.name} leaves the screen`);
+        }
+        panels.forEach((a, i) => panels.slice(i + 1).forEach(b => {
+            if (a.name !== b.name && over(a, b)) faults.push(`${a.name} overlaps ${b.name}`);
+        }));
+        for (const t of barTargets) if (t.w < 43.5 || t.h < 43.5) faults.push(`${t.name} is ${t.w.toFixed(0)}x${t.h.toFixed(0)}`);
+        const l = controls.find(c => /shoulder-l/.test(c.name));
+        const r = controls.find(c => /shoulder-r/.test(c.name));
+        if (l && r && Math.abs(l.top - r.top) > 1) faults.push(`L (y ${l.top.toFixed(0)}) and R (y ${r.top.toFixed(0)}) are not level`);
+        for (const el of document.querySelectorAll('.unlock-notice, .log-title, app-dungeon-move-cards .name')) {
+            if (!shown(el) || el.clientWidth === 0) continue;
+            const name = el.textContent.trim().slice(0, 24);
+            if (el.scrollWidth > el.clientWidth + 1) faults.push(`"${name}" is cut off sideways`);
+            const panel = el.closest('.chat-panel');
+            const scroller = el.closest('.chat-log');
+            if (panel && !scroller && el.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom + 1) faults.push(`"${name}" is cut off below`);
+        }
+        const line = b => `${b.name}: x ${b.left.toFixed(0)}-${b.right.toFixed(0)}, y ${b.top.toFixed(0)}-${b.bottom.toFixed(0)}`;
+        return { faults, boxes: [...panels, ...controls].map(line) };
+    });
+}
+
+async function main() {
+    fs.mkdirSync(OUT, { recursive: true });
+    const { createE2eServer } = await import('./e2e-serve.mjs');
+    const { CDN_ORIGIN } = await import('./lib/asset-proxy.mjs');
+    // Port 0 cannot be used: the server proxies its own fallback by number.
+    const port = Number(process.env.PORT || 4300 + (process.pid % 500));
+    const server = createE2eServer({ root: ROOT, port, assetUpstream: CDN_ORIGIN });
+    await new Promise(resolve => server.listen(port, '127.0.0.1', resolve));
+    const browser = await chromium.launch();
+    let faulty = false;
+
+    const newPage = async (viewport, beats) => {
+        const context = await browser.newContext({ baseURL: `http://localhost:${port}`, viewport, isMobile: true, hasTouch: true });
+        await context.addInitScript(PIN_DECK);
+        const page = await context.newPage();
+        page.on('pageerror', error => console.warn('[pageerror]', error.message));
+        await bootToHub(page, { beats });
+        // Chat opens a moment after the beats are spent; a floor entered before it does reads as a first run.
+        if (beats === BEATS) await page.waitForFunction(() => window.__pmdTestApi.chatReady(), undefined, { timeout: 20_000 });
+        page.setDefaultTimeout(12_000); // after the boot, which a loaded box may stretch
+        return page;
+    };
+    const wants = (...names) => !ONLY || names.some(name => ONLY.includes(name));
+    const shoot = async (page, situation) => {
+        if (!wants(situation)) return;
+        await page.waitForTimeout(600); // COMMAND: a fold's or a menu's transition, and the camera's ease.
+        const { width, height } = page.viewportSize();
+        const name = `${PREFIX}-${situation}-${width}x${height}`;
+        const { faults, boxes } = await measure(page);
+        await page.screenshot({ path: path.join(OUT, `${name}.png`), type: 'png' });
+        console.log(`${name}: ${faults.length ? `FAULTS\n    ${faults.join('\n    ')}` : 'clear'}${process.env.BOXES ? `\n  ${boxes.join('\n  ')}` : ''}`);
+        if (faults.length) faulty = true;
+    };
+    const visible = (page, selector) => page.locator(selector).first().isVisible();
+
+    /** An experienced player's floor: play, folds, the wheels, the menus, then a party. */
+    const usualRun = async viewport => {
+        const page = await newPage(viewport, BEATS);
+        await enterFloor(page);
+        await fillSlots(page);
+        await takeTurns(page, 3);
+        await shoot(page, 'normal-play');
+        const fold = 'app-dungeon-hud-toolbar button[data-hud-tool="slots"]';
+        if (await visible(page, fold)) {
+            await page.locator(fold).tap();
+            await shoot(page, 'slots-folded');
+            await page.locator(fold).tap();
+        }
+        const log = page.locator('.log-rest, .chat-panel .log-fold').first();
+        await log.tap();
+        await shoot(page, 'log-open');
+        await page.locator('.chat-panel .log-fold').first().tap();
+        await pressDeck(page, '.shoulder-l');
+        await shoot(page, 'moves-open-with-L');
+        await pressDeck(page, '.face-b');
+        await pressDeck(page, '.shoulder-r');
+        await shoot(page, 'items-open-with-R');
+        await pressDeck(page, '.face-b');
+        await page.locator('app-dungeon-quick-items button.menu').tap();
+        await shoot(page, 'menu');
+        await page.locator('app-dungeon-ground-menu [role="option"]', { hasText: /^\s*(Items|Bag)/ }).first().tap();
+        await shoot(page, 'bag');
+        await page.locator('app-dungeon-ground-menu .ground-menu-backdrop').dispatchEvent('click');
+        await page.evaluate(peers => {
+            const api = window.__pmdTestApi;
+            const at = api.dungeonState().player.position;
+            peers.forEach((peer, i) =>
+                api.stagePeer({ ...peer, location: 'dungeon', dungeonId: 'tiny-woods', x: (at.x - 1 - i) * 24, y: at.y * 24 }));
+        }, PEERS);
+        await page.waitForTimeout(1500); // COMMAND: the teammates' portraits arriving.
+        await shoot(page, 'party-of-4');
+        await page.context().close();
+    };
+
+    /** A first run (chat still locked), then the same player back with four rescues. */
+    const firstRun = async viewport => {
+        const page = await newPage(viewport, FIRST_RUN_BEATS);
+        await enterFloor(page);
+        await takeTurns(page, 3);
+        await shoot(page, 'first-run-chat-locked');
+        await page.context().close();
+    };
+    const rescueRun = async viewport => {
+        const page = await newPage(viewport, BEATS);
+        const outcomes = await page.evaluate(async ({ clients, dungeonId }) => {
+            const out = [];
+            for (const [i, client] of clients.entries()) {
+                out.push(await window.__pmdTestApi.acceptMission({
+                    id: `capture-rescue-${i}`, kind: 'daily', type: 'rescue', client, target: client, dungeonId,
+                    targetFloor: 1 + (i % 3), difficulty: 2, reward: { money: 100, rp: 1 },
+                }));
+            }
+            return out;
+        }, { clients: RESCUES, dungeonId: DUNGEON });
+        if (outcomes.some(o => o !== 'accepted')) throw new Error(`acceptMission: ${outcomes.join(', ')}`);
+        await enterFloor(page);
+        await fillSlots(page);
+        await takeTurns(page, 1);
+        await shoot(page, '4-rescues');
+        await page.context().close();
+    };
+
+    const runs = [
+        [usualRun, ['normal-play', 'slots-folded', 'log-open', 'moves-open-with-L', 'items-open-with-R', 'menu', 'bag', 'party-of-4']],
+        [firstRun, ['first-run-chat-locked']],
+        [rescueRun, ['4-rescues']],
+    ].filter(([, names]) => wants(...names));
+    try {
+        // Three renderers at once (about 0.7 GB each), the longest runs first.
+        const queue = runs.flatMap(([run]) => SIZES.map(viewport => () => run(viewport)));
+        const failures = [];
+        await Promise.all([1, 2, 3].map(async () => {
+            for (let job = queue.shift(); job; job = queue.shift()) await job().catch(error => failures.push(error));
+        }));
+        for (const failure of failures) console.error(failure);
+        if (failures.length || faulty) process.exitCode = 1;
+    } finally {
+        await browser.close();
+        server.close();
+    }
+}
+
+main().then(() => process.exit(), error => {
+    console.error(error);
+    process.exit(1);
+});

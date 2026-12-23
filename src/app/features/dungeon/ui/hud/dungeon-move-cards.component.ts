@@ -494,6 +494,10 @@ interface MoveCard {
                 box-shadow: none;
             }
 
+            :host-context(.phone.landscape) .card:not(.more) {
+                flex-grow: 1;
+            }
+
             /* More is as narrow as its word; a finger still needs 44 CSS px */
             :host-context(.phone) .card.more {
                 min-width: chrome.$touch-floor;
