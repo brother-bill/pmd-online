@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
+// The co-op harness reaches the turn engine, and that reaches Phaser.
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
 import { DungeonScene } from './dungeon.scene';
 import { AppEvents } from '../../../shared/events';
 import { TrapType, trapObjectKey } from '../../../shared/config/trap-table';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DungeonStateManager } from '../lib/dungeon-state';
+import { FakeNet, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
 
 /**
  * A sprung trap gets a sprite on its tile (doc 30 §1.2; the drawing half of
@@ -300,4 +306,66 @@ describe('the trap spring on screen (doc 30 §1.2)', () => {
         expect(springScene(fake).time.delayedCall).not.toHaveBeenCalled();
         expect(fake.scene.trapSpriteAt(2, 1)).toBe(true);
     });
+});
+
+/**
+ * A trap the leader's regular attack found (owner 2026-12-22;
+ * `attack-reveals-trap.spec.ts` is the engine's half) is news to the whole
+ * party: `TRAP_REVEALED` on one screen, over two real FloorSyncs on one wire,
+ * to the other player's tile, sprite and minimap.
+ */
+describe('a trap one player finds is seen by the other (doc 30 §1.2)', () => {
+    const HOST = 'aaa-host';
+    const GUEST = 'bbb-guest';
+
+    function party() {
+        const net = new FakeNet();
+        const player = (id: string, partner: string) => {
+            const { session, sync } = net.client(id);
+            session.presence = [dungeonPresence(partner, 1)];
+            sync.startFloor(1);
+            sync.seedExpectedPeers([
+                { peerId: HOST, pos: { x: 5, y: 5 }, roomIndex: 0 },
+                { peerId: GUEST, pos: { x: 6, y: 5 }, roomIndex: 0 },
+            ]);
+            const fake = fakeScene();
+            fake.dungeonState.setTrapAt(2, 1, TrapType.Mud);
+            const refreshMinimap = vi.fn();
+            Object.assign(fake.scene, {
+                floorSync: sync,
+                session: { isActive: () => true, selfId: id },
+                turnEngine: { refreshMinimap },
+            });
+            const scene = fake.scene as unknown as {
+                setupEventHandlers(): void;
+                applyReplicatedTrap(trap: unknown): void;
+            };
+            scene.setupEventHandlers();
+            sync.onTrapResolved = trap => scene.applyReplicatedTrap(trap);
+            return { ...fake, sync, refreshMinimap, trap: () => fake.dungeonState.getTileStateAt(2, 1)?.hasTrap };
+        };
+        return { net, host: player(HOST, GUEST), guest: player(GUEST, HOST) };
+    }
+
+    for (const [finder, other] of [['host', 'guest'], ['guest', 'host']] as const) {
+        it(`the ${finder} finds it, and the ${other} sees it, unsprung`, () => {
+            vi.useFakeTimers();
+            const pair = party();
+            try {
+                pair.net.flush();
+                expect(pair[other].trap()).toEqual({ trapType: TrapType.Mud, revealed: false });
+
+                pair[finder].handlers.get(AppEvents.TRAP_REVEALED)!({ x: 2, y: 1, trapType: TrapType.Mud });
+                pair.net.flush();
+
+                expect(pair[other].trap()).toEqual({ trapType: TrapType.Mud, revealed: true });
+                expect(pair[other].scene.trapSpriteAt(2, 1)).toBe(true);
+                expect(pair[other].refreshMinimap).toHaveBeenCalled();
+            } finally {
+                pair.host.sync.stopFloor();
+                pair.guest.sync.stopFloor();
+                vi.useRealTimers();
+            }
+        });
+    }
 });

@@ -317,7 +317,7 @@ describe('the turn a refused Hail spends is mirrored as the regular attack', () 
 describe('a host-combat floor\'s leader (executeHostStrike)', () => {
     const landed = (sent: HostStrikeRequest[]) => (strike: HostStrikeRequest): HostStrikeTicket => {
         sent.push(strike);
-        return { settled: Promise.resolve(true) } as HostStrikeTicket;
+        return { settled: Promise.resolve(true), swungTo: () => undefined };
     };
 
     it('a Hail the host resolved sets Hail', async () => {

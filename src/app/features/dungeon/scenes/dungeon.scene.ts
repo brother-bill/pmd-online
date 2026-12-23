@@ -623,6 +623,8 @@ interface OwnStrike {
     request: HostStrikeRequest;
     /** Our predicted swing on the attack timeline; absent when deferred. */
     swing?: ScheduledStrike;
+    /** Where the host swung us, off its answer (`HostStrikeTicket.swungTo`). */
+    swungTo?: Direction8;
     /** Ends the attack turn: true once the outcome is drawn, false if lost. */
     settle(landed: boolean): void;
 }
@@ -6850,8 +6852,8 @@ export class DungeonScene extends BaseScene {
             this.drawTrap(data.x, data.y, data.trapType);
         });
 
-        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater)
-        // draws exactly like a sprung one. Until 2026-09-14 only the sprung
+        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater, the
+        // leader's regular attack) draws exactly like a sprung one. Until 2026-09-14 only the sprung
         // ones drew, so the skill revealed an invisible, inert tile.
         //
         // The fail-to-trigger outcome travels in a party (doc 30 §1.2): a
@@ -9746,6 +9748,8 @@ export class DungeonScene extends BaseScene {
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
             this.adoptTrapUses(x, y, trap.ledger?.uses);
+            // On the map now, not at our next step.
+            this.turnEngine?.refreshMinimap();
             // A teammate's spring plays here too, as a cosmetic: nothing on
             // this screen waits for it. Its report leaves after the beat on
             // the stepper's screen, so it lands here as the effect does there.
@@ -11866,11 +11870,13 @@ export class DungeonScene extends BaseScene {
                   { swing: () => undefined, hit: () => undefined, idle: () => undefined },
                   { vfx: request.vfx },
               );
+        let own: OwnStrike | undefined;
         const settled = new Promise<boolean>(settle => {
-            this.ownStrikes.set(seq, { request, swing, settle });
+            own = { request, swing, settle };
+            this.ownStrikes.set(seq, own);
         });
         this.time.delayedCall(BALANCE.strikeOutcomeTimeoutMs, () => this.loseOwnStrike(seq, 'timeout'));
-        return { settled };
+        return { settled, swungTo: () => own?.swungTo };
     }
 
     /**
@@ -11887,6 +11893,8 @@ export class DungeonScene extends BaseScene {
             void this.renderResolvedStrike(strike, false);
             return;
         }
+        // No swing at all is Nontraitor holding a confused attack.
+        if (strike.strikes.length > 0) pending.swungTo = strike.direction as Direction8;
         const drawn = this.renderResolvedStrike(strike, false, pending);
         void Promise.resolve(drawn).then(() => pending.settle(true));
     }

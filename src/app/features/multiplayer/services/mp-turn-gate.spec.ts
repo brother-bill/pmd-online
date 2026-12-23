@@ -159,7 +159,7 @@ function engineOn(sync: FloorSyncService, actions: EntityAction[]) {
     };
     const engine = new TurnEngine(
         store as never, grid, { getTileAt: () => null } as never, player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
     );
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
