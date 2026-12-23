@@ -55,7 +55,7 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 20,
+            "count": 21,
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
@@ -143,7 +143,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/services/story-dev/game-overview.ts": {
-            "count": 66,
+            "count": 67,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/services/story-dev/story-dev.service.ts": {
@@ -391,7 +391,7 @@
             "reason": "internal 26: mplog debug log; stays-english 14: desync reason: logged + reported, and shown as the {{reason}} param of dungeon.log.mp.desync / story.party.…"
         },
         "src/app/features/multiplayer/services/mp-event-log.service.ts": {
-            "count": 4,
+            "count": 6,
             "reason": "internal 2: Sentry connectivity report messages"
         },
         "src/app/features/multiplayer/services/party-link-health.service.ts": {
@@ -635,7 +635,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1554,
+            "count": 1556,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
