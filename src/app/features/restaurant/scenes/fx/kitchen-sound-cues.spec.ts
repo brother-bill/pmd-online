@@ -1,4 +1,14 @@
-import { KITCHEN_SFX, isKitchenSfxKey, kitchenSfxPath, queueKitchenSfx } from '../../config/kitchen-sfx.config';
+import {
+    KITCHEN_SFX,
+    isKitchenSfxKey,
+    kitchenSfxKey,
+    kitchenSfxPath,
+    queueKitchenSfx,
+    type KitchenSfx,
+    type KitchenSfxRow,
+    type KitchenSfxRows,
+} from '../../config/kitchen-sfx.config';
+import { BATTLE_SFX_KEYS } from '../../../../shared/config/battle-sfx-keys';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { gridOf, initKitchen, stepKitchen } from '../../lib/kitchen/kitchen-machine';
@@ -8,7 +18,8 @@ import type { TickInput } from '../../lib/kitchen/kitchen-protocol';
 import { kitchenSoundCues } from './kitchen-sound-cues';
 
 /**
- * The kitchen's ten sounds (doc 45 §5.4, #873): the stand-in table, and
+ * The kitchen's ten sounds (doc 45 §5.4, #873, #6477): the table, which
+ * key each one plays under today, and
  * which of them the room makes between two states — off the real Diner, a
  * real press where one is cheap, a hand-edited next state where the machine
  * would take a service to get there.
@@ -43,30 +54,71 @@ const addItem = (s: KitchenState, item: Omit<KitchenItem, 'id'>): number => {
 };
 const cues = (prev: KitchenState, next: KitchenState, self = 0) => kitchenSoundCues(grid(next), prev, next, self);
 
-describe('KITCHEN_SFX (the stand-in table)', () => {
-    it('names ten distinct sounds from the CDN’s battle rip, at the UI mix levels', () => {
-        const rows = Object.values(KITCHEN_SFX);
-        expect(rows).toHaveLength(10);
-        expect(new Set(rows.map(row => row.key)).size).toBe(10);
+const IDS = Object.keys(KITCHEN_SFX) as KitchenSfx[];
+const REPLACED: readonly KitchenSfx[] = ['chop', 'sizzle', 'boilBubble', 'pour', 'plateClink', 'wash', 'orderBell'];
+/** The table with the chop's own sound on the CDN. */
+const CHOP_SHIPPED: KitchenSfxRows = {
+    ...KITCHEN_SFX,
+    chop: { key: 'EVT_Kitchen_Chop', shipped: true, volume: KITCHEN_SFX.chop.volume },
+};
+
+function queuedKeys(rows?: KitchenSfxRows, cached: (key: string) => boolean = () => false): [string, string][] {
+    const queued: [string, string][] = [];
+    queueKitchenSfx({ audio: (key, url) => queued.push([key, url]) }, path => `cdn/${path}`, cached, rows);
+    return queued;
+}
+
+describe('KITCHEN_SFX (ticket #6477)', () => {
+    it('plays ten distinct sounds the CDN carries, at the UI mix levels', () => {
+        const keys = IDS.map(id => kitchenSfxKey(id));
+        expect(keys).toHaveLength(10);
+        expect(new Set(keys).size).toBe(10);
         const levels: number[] = Object.values(UI_SFX_VOLUME);
-        for (const row of rows) {
-            expect(kitchenSfxPath(row.key)).toBe(`sound/battle/${row.key}.mp3`);
-            expect(levels).toContain(row.volume);
-            expect(isKitchenSfxKey(row.key)).toBe(true);
+        for (const id of IDS) {
+            const key = kitchenSfxKey(id);
+            expect(kitchenSfxPath(key)).toBe(`sound/battle/${key}.mp3`);
+            expect(BATTLE_SFX_KEYS, id).toContain(key);
+            expect(levels).toContain(KITCHEN_SFX[id].volume);
+            expect(isKitchenSfxKey(key)).toBe(true);
         }
         expect(isKitchenSfxKey('menuSelect')).toBe(false);
     });
 
+    it('replaces seven sounds and keeps the happy, the cross and the doneness ones (owner, 2026-12-22)', () => {
+        expect(IDS.filter(id => !REPLACED.includes(id))).toEqual(['customerHappy', 'customerCross', 'doneness']);
+        for (const id of REPLACED) expect(KITCHEN_SFX[id].key, id).toMatch(/^EVT_Kitchen_[A-Z][A-Za-z_]+$/);
+        expect(kitchenSfxKey('customerHappy')).toBe('_UNK_DUN_Twinkle');
+        expect(kitchenSfxKey('customerCross')).toBe('EVT_Emote_Complain_2');
+        expect(kitchenSfxKey('doneness')).toBe('DUN_Metronome');
+    });
+
+    it('queues an unshipped row under its stand-in alone: its own key is never asked for', () => {
+        const queued = queuedKeys();
+        expect(queued).toHaveLength(IDS.length);
+        for (const id of IDS) {
+            const row: KitchenSfxRow = KITCHEN_SFX[id];
+            if (row.shipped) continue;
+            expect(queued, id).toContainEqual([row.standIn, `cdn/sound/battle/${row.standIn}.mp3`]);
+            expect(queued.map(([key]) => key), id).not.toContain(row.key);
+            expect(isKitchenSfxKey(row.key), id).toBe(false);
+        }
+    });
+
+    it('queues and answers for a shipped row under its own key, its stand-in dropped', () => {
+        const queued = queuedKeys(CHOP_SHIPPED);
+        expect(kitchenSfxKey('chop', CHOP_SHIPPED)).toBe('EVT_Kitchen_Chop');
+        expect(queued).toHaveLength(IDS.length);
+        expect(queued).toContainEqual(['EVT_Kitchen_Chop', 'cdn/sound/battle/EVT_Kitchen_Chop.mp3']);
+        expect(queued.map(([key]) => key)).not.toContain('DUN_Cut');
+        expect(isKitchenSfxKey('EVT_Kitchen_Chop', CHOP_SHIPPED)).toBe(true);
+        expect(isKitchenSfxKey('DUN_Cut', CHOP_SHIPPED)).toBe(false);
+    });
+
     it('queues only what the audio cache does not already hold', () => {
-        const queued: [string, string][] = [];
-        queueKitchenSfx(
-            { audio: (key, url) => queued.push([key, url]) },
-            path => `cdn/${path}`,
-            key => key === KITCHEN_SFX.chop.key,
-        );
-        expect(queued).toHaveLength(Object.keys(KITCHEN_SFX).length - 1);
-        expect(queued.map(([key]) => key)).not.toContain(KITCHEN_SFX.chop.key);
-        expect(queued).toContainEqual([KITCHEN_SFX.wash.key, `cdn/sound/battle/${KITCHEN_SFX.wash.key}.mp3`]);
+        const held = kitchenSfxKey('chop');
+        const queued = queuedKeys(undefined, key => key === held);
+        expect(queued).toHaveLength(IDS.length - 1);
+        expect(queued.map(([key]) => key)).not.toContain(held);
     });
 });
 

@@ -969,10 +969,58 @@ customer-happy/-cross chirp.
 _Landed (#873, 2026-09-28):_ the painted facade (facade-v1, owner-approved
 2026-09-27) is drawn by `restaurant-facade.ts`, which keeps its shapes as the
 fallback when the texture fails to load; a cosmetic sign recolors only the
-lettering over the painting. The nine SFX are **stand-ins** from the CDN's
-existing `sound/battle/` rip (owner's call: no upload, revisited later), one
-row each in `features/restaurant/config/kitchen-sfx.config.ts`, cued by
-`fx/kitchen-sound-cues.ts`.
+lettering over the painting. The nine SFX, and the doneness tick added on
+2026-11-06, are one-shots from the CDN's existing `sound/battle/` rip (owner's
+call: no upload, revisited later), one row each in
+`features/restaurant/config/kitchen-sfx.config.ts`, cued by
+`fx/kitchen-sound-cues.ts`. What replaces them is next.
+
+#### The kitchen's own sounds (#6477)
+
+The owner's answers, 2026-12-22:
+
+- **Which:** seven sounds are replaced. The happy customer, the cross
+  customer and the doneness tick keep the rip's sound for good.
+- **Style:** a real kitchen, recorded close and dry. No game blips, no music,
+  no voices.
+- **Length:** short.
+- **Gate:** the owner hears every new sound beside the old one **before
+  anything ships**.
+
+| Sound | When it plays | Key today | Owned candidates | New or kept | Target length |
+|---|---|---|---|---|---|
+| `chop` | One knife stroke; held chopping repeats it every 250 ms | `DUN_Cut` (0.37 s) | `DUN_Slash` (0.14 s), `DUN_Karate_Chop` (0.27 s) | New: `EVT_Kitchen_Chop` | 0.25 s at most |
+| `sizzle` | A pan starts frying, or a steak goes straight on a stove | `DUN_Ember` (0.29 s) | `DUN_Heat_Wave` (1.03 s), `_UNK_DUN_Spray_Soft` (0.40 s) | New: `EVT_Kitchen_Sizzle` | 1.5 s |
+| `boilBubble` | A pot starts boiling | `DUN_Bubble` (0.94 s) | `DUN_BubbleBeam` (0.88 s), `DUN_Bubble_2` (0.29 s) | New: `EVT_Kitchen_Boil` | 1.5 s |
+| `pour` | A pot or pan emptied onto a plate; a bottle off the juice press | `DUN_Water_Sport` (0.62 s) | `DUN_Water_Gun` (0.43 s), `_UNK_DUN_Water_Drop` (0.36 s) | New: `EVT_Kitchen_Pour` | 1.2 s |
+| `plateClink` | A plate off or onto the rack, or dirty ones cleared off a table | `EVT_CH02_Item_Place` (0.14 s) | `_UNK_DUN_Clank` (0.88 s), `EVT_CH05_Waterfall_Gem_Click` (0.09 s) | New: `EVT_Kitchen_Plate_Clink` | 0.4 s at most |
+| `wash` | A plate washed at the sink | `_UNK_DUN_Splash` (0.87 s) | `DUN_Surf` (1.09 s), `EVT_CH05_Hot_Spring_Splash` (1.47 s) | New: `EVT_Kitchen_Wash` | 0.8 s |
+| `orderBell` | An order taken, or the call bell rung | `EVT_Assembly_Bell` (1.53 s) | `DUN_Heal_Bell` (1.60 s), `EVT_Minigame_Correct` (0.67 s) | New: `EVT_Kitchen_Order_Bell` | 1.2 s |
+| `customerHappy` | A dish served to its customer | `_UNK_DUN_Twinkle` (0.52 s) | none | Kept | as it is |
+| `customerCross` | A customer gone cross, or storming off | `EVT_Emote_Complain_2` (0.52 s) | none | Kept | as it is |
+| `doneness` | A steak crossing into its next doneness band | `DUN_Metronome` (0.74 s) | none | Kept | as it is |
+
+The candidates were picked **by name, unheard**, on 2026-12-23, from the 759
+files the rip lists in `Content/Sound/Battle` of `audinowho/DumpAsset` at
+`7e04e2ae` (the commit `public/asset-attribution/audio.json` pins). Their
+lengths are measured. The CDN carries all of them as Ogg; the ones the game
+does not use yet need their MP3 (`pnpm run encode:mp3 -- --from-cdn`) before
+one could ship. `EVT_Story_Bell` is never a candidate: it is the story's one
+bell.
+
+How a sound gets in:
+
+1. `pnpm run generate:story-sound` makes the seven from their briefs
+   (`kitchen-sfx.config.ts`; the run's table is
+   `scripts/audio/story-sound-briefs.ts`). ElevenLabs makes nothing under
+   0.5 s, so the chop and the plate clink are cut to their maximum with a
+   short fade-out.
+2. `pnpm run generate:story-sound -- --audition <file>` writes one HTML page
+   that plays, for each sound, today's, the candidates and the new take at
+   the game's volume, and can repeat the chop at the café's 250 ms.
+3. The owner picks. Only then is the pick uploaded and its row flipped to
+   `shipped: true`. Until a row ships it plays its stand-in, and its own key
+   is never requested.
 
 ---
 
@@ -3096,6 +3144,8 @@ ideas dropped.
   that starts one appliance installed on day 1.
 - none (§9's later proposal, never written: a café is a live party room
   with no server copy) **Visiting someone's café while they are offline.**
-- #6477 **OP's kitchen sounds.** The ten kitchen sounds are stand-ins by
-  the owner's call (2026-09-27): existing one-shots from the PMDO rip under
-  `sound/battle/`, not new SFX. A swap is one row of `KITCHEN_SFX`.
+- #6477 **OP's kitchen sounds.** Seven of the ten get a sound of their own
+  and three keep the rip's (owner, 2026-12-22; §5.4). The rows, the briefs
+  and the audition page are built. The seven takes are not made yet, so each
+  still plays its stand-in. Left: make them, the owner's audition, the
+  upload, and the flip of each row.
