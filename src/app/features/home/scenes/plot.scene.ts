@@ -4997,10 +4997,6 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    /**
-     * A verb that opened one of the existing dialogs over the plot (read,
-     * chest, play, craft): the plot takes no input until it closes.
-     */
     /** Whether the player's door and Sudowoodo's lead into the packs' rooms: where their art is, and 3D can be drawn. */
     private livesInPacks(): boolean {
         return packsOn() && !this.view2d.camp() && !this.visits.readOnly();
@@ -5055,6 +5051,10 @@ export class PlotScene extends DistrictScene {
         }
     }
 
+    /**
+     * A verb that opened one of the existing dialogs over the plot (read,
+     * chest, play, craft): the plot takes no input until it closes.
+     */
     private busyUntilClosed(ref: Pick<DialogRef<unknown>, 'closed'>): void {
         this.dialogBusy = true;
         void firstValueFrom(ref.closed).then(() => {
