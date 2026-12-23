@@ -89,7 +89,7 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { floorBoostExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
+import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
 import { parkedDescentBeat } from './parked-descent';
 import { PitGateWaitService } from '../../../multiplayer/services/pit-gate-wait.service';
@@ -5522,6 +5522,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
                 ...this.floorExtras(),
+                ...floorTakenExtra(this.run, state.floorNumber),
             });
         }
         void this.changeScene();
@@ -5555,11 +5556,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.rerollFloorContents();
         await this.settleFloorBoosts({ parked: state });
         if (this.session.isActive()) {
+            // The floor we resume on: a raid parked in the arena comes back above it
+            const floor = this.run.peekResumeFloor();
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
-                floor: state.floorNumber,
+                floor,
                 raidWeekKey: week.weekKey,
                 ...this.floorExtras(),
+                ...floorTakenExtra(this.run, floor),
             });
         }
         void this.changeScene();
@@ -6044,8 +6048,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // that same floor and wins over a join floor in the scene.
         if (ownRun) {
             this.run.setResume(ownRun.resume);
-        } else if (payload.floor && payload.floor > 1) {
-            this.run.setJoinFloor(payload.floor);
+        } else {
+            if (payload.floor && payload.floor > 1) this.run.setJoinFloor(payload.floor);
+            // No copy of our own: the floor is as short as the party's all the same.
+            if (payload.floorTaken) this.run.setFloorTaken(payload.floor ?? 1, payload.floorTaken);
         }
         // The starter-negotiated union is authoritative. The old missions
         // field remains a mixed-build bridge for a starter predating plans.

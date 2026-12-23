@@ -12,6 +12,7 @@ import { FakeDatabaseService } from '../../../core/services/sync/restore-db.test
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
+import { bossWasTaken, withBossTaken, type BossMet, type PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
 import type { PrizeToHold } from '../../../shared/lib/registry/registry-types';
 import { bossRecruitChance, bossRecruitRoll } from '../lib/progression';
 import { DungeonRunService } from '../services/dungeon-run.service';
@@ -56,6 +57,7 @@ function device() {
     const db = new FakeDatabaseService();
     const roster: { species: string; shiny: boolean; markedFirst: number | undefined }[] = [];
     const held: { prize: PrizeToHold; markedFirst: number | undefined }[] = [];
+    let bossesTaken: PmdBossesTakenRecord | undefined;
     const rowOf = async (id: string) => (await db.getRunState(id)) as PmdRunState | null;
 
     /** The boss floor of `run`, just beaten. */
@@ -78,6 +80,10 @@ function device() {
                     roster.push({ species, shiny: o.shiny === true, markedFirst: await mark() });
                     return {};
                 },
+                noteBossTaken: async (boss: BossMet, taken: boolean) => {
+                    bossesTaken = withBossTaken(bossesTaken, boss, taken);
+                },
+                wasBossTaken: async (boss: BossMet) => bossWasTaken(bossesTaken, boss),
             },
             guildRegistry: { holdPrize: async (prize: PrizeToHold) => void held.push({ prize, markedFirst: await mark() }) },
             dialogService: {
@@ -123,6 +129,29 @@ async function resume(d: ReturnType<typeof device>, options: VisitOptions = {}) 
     // The resumed floor saves itself on arrival too
     await d.park(run, DEF.id, row.floorNumber);
     return { run, row, ...d.visit(run, row.floorNumber, DEF.id, options) };
+}
+
+/**
+ * The party's run taken up again by its host, and followed with no parked copy
+ * of our own (`HubWorldScene.followPartyRun`): the host's seed and kept coats.
+ */
+async function followHost(d: ReturnType<typeof device>, host: DungeonRunService, options: VisitOptions = {}) {
+    const run = newRun();
+    run.startRun(DEF, host.runSeed());
+    const floor = run.totalFloors();
+    run.setJoinFloor(floor);
+    run.setContentsSalt(host.contentsSalt());
+    run.setCoatSalt(host.coatSalt());
+    await d.park(run, DEF.id, floor);
+    return { run, floor, ...d.visit(run, floor, DEF.id, options) };
+}
+
+/** The host's run after its own reload: fresh contents, the same coats. */
+function hostResumed(first: DungeonRunService): DungeonRunService {
+    const host = newRun();
+    host.startRun(DEF, first.runSeed());
+    host.setCoatSalt(first.coatSalt());
+    return host;
 }
 
 beforeEach(() => {
@@ -204,6 +233,46 @@ describe('a boss that joined is not offered again by a resume', () => {
     });
 });
 
+describe('a guest who gave their own parked run up', () => {
+    it('is not asked again by the boss when it follows the host into the same run', async () => {
+        const d = device();
+        const first = await enter(d, REFUSING, { shiny: true });
+        await first.boss.maybeRecruitBoss(DEF);
+        expect(d.roster).toHaveLength(1);
+
+        await d.db.clearRunState(DEF.id);
+        const again = await followHost(d, hostResumed(first.run), { shiny: true });
+        await again.boss.maybeRecruitBoss(DEF);
+        expect(again.offers).toEqual([]);
+        expect(d.roster).toHaveLength(1);
+    });
+
+    it('is asked when it declined, or when the join failed', async () => {
+        for (const options of [{ shiny: true, accept: false }, { shiny: true, addFails: true }]) {
+            const d = device();
+            const first = await enter(d, REFUSING, options);
+            await first.boss.maybeRecruitBoss(DEF).catch(() => undefined);
+            await d.db.clearRunState(DEF.id);
+            const again = await followHost(d, hostResumed(first.run), { shiny: true });
+            await again.boss.maybeRecruitBoss(DEF);
+            expect(again.offers).toHaveLength(1);
+        }
+    });
+
+    it('is asked by another run of the same seed, a teammate\'s included', async () => {
+        const d = device();
+        const first = await enter(d, REFUSING, { shiny: true });
+        await first.boss.maybeRecruitBoss(DEF);
+        await d.db.clearRunState(DEF.id);
+        // A shared seed played again: the floors are the same, the run is not
+        const host = newRun();
+        host.startRun(DEF, REFUSING);
+        const fresh = await followHost(d, host, { shiny: true });
+        await fresh.boss.maybeRecruitBoss(DEF);
+        expect(fresh.offers).toHaveLength(1);
+    });
+});
+
 describe('a Pit trial pays once', () => {
     async function trial(d: ReturnType<typeof device>, from: PmdRunState | null, options: VisitOptions = {}) {
         const run = newRun();
@@ -230,6 +299,17 @@ describe('a Pit trial pays once', () => {
         const again = await trial(d, row, { full });
         expect(await again.boss.handlePitBossVictory()).toBe('continue');
         expect(again.advanceFloor).toHaveBeenCalledOnce();
+        expect([...d.roster, ...d.held]).toHaveLength(1);
+
+        // Nor when the parked run was given up and the host's is followed back in
+        await d.db.clearRunState(PIT_ID);
+        const guest = newRun();
+        guest.startPitRun(first.run.runSeed());
+        guest.pitAdvanceTo(PIT_BOSS_INTERVAL);
+        guest.setCoatSalt(first.run.coatSalt());
+        const followed = d.visit(guest, PIT_BOSS_INTERVAL, PIT_ID, { full });
+        expect(await followed.boss.handlePitBossVictory()).toBe('continue');
+        expect(followed.advanceFloor).toHaveBeenCalledOnce();
         expect([...d.roster, ...d.held]).toHaveLength(1);
 
         // The next trial of the same run pays as ever

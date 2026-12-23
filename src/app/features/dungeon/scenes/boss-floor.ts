@@ -280,8 +280,10 @@ export interface BossFloorHost {
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
-    /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row; false takes it back. */
+    /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row and the save; false takes it back. */
     noteBossTaken(taken: boolean): Promise<void>;
+    /** Did this floor's boss already join on this run, or its Pit trial already pay? */
+    bossTaken(): Promise<boolean>;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
@@ -3616,7 +3618,7 @@ export class BossFloor {
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
-        if (this.host.run.bossTakenOn(this.host.dungeonTurnStore.floorNumber())) return;
+        if (await this.host.bossTaken()) return;
         const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
@@ -3733,7 +3735,7 @@ export class BossFloor {
         }
         const def = this.host.run.dungeon();
         const trial = Math.floor(this.host.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
-        if (def && !this.host.run.bossTakenOn(this.host.dungeonTurnStore.floorNumber())) {
+        if (def && !(await this.host.bossTaken())) {
             const species = def.boss.species;
             const level = this.host.run.bossLevel();
             const moves = await getDefaultMoveset(species, level);

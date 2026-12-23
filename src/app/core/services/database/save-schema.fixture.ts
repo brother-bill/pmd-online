@@ -324,13 +324,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdTownRecords": {
-        "version": 10,
-        "fingerprint": "da146877",
+        "version": 11,
+        "fingerprint": "30ce1a6d",
         "previous": {
-            "version": 9,
-            "commit": "2f024144",
+            "version": 10,
+            "commit": "4a590ea2",
             "schema": {
-                "version": 9,
+                "version": 10,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -390,6 +390,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "object"
                     },
                     "playtime": {
+                        "type": "object"
+                    },
+                    "eggs": {
                         "type": "object"
                     },
                     "pendingRegistrations": {

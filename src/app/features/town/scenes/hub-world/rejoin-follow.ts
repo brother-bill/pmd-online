@@ -1,6 +1,7 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { RunResume } from '../../../dungeon/services/dungeon-run.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import { withPartyFloorTaken, type FloorTaken } from '../../../../shared/lib/floor-taken/floor-taken';
 
 /**
  * What a parked expedition means for a party run we are about to follow
@@ -29,12 +30,12 @@ export type RejoinFollowPlan =
 
 export function classifyRejoinFollow(
     parkedRuns: readonly PmdRunState[],
-    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor'>,
+    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor' | 'floorTaken'>,
 ): RejoinFollowPlan {
     const parked = parkedRuns.find(state => state.dungeonId === run.dungeonId);
     if (!parked) return { kind: 'none' };
     if (parked.runSeed !== run.runSeed) return { kind: 'other', parked };
-    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1) };
+    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1, run.floorTaken) };
 }
 
 /**
@@ -52,8 +53,12 @@ export function classifyRejoinFollow(
  * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
  * shop's hostility, the shinies knocked out on it) only comes back when that is still the party's floor;
  * a different floor is new ground to us, and its state is the host's.
+ *
+ * `partyTaken` is the party's word on what was taken there
+ * (`RunStartPayload.floorTaken`): it replaces our own record, so every
+ * member stands on one floor. Absent (an older build's run start), ours stands.
  */
-export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume {
+export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken?: FloorTaken): RunResume {
     const sameFloor = parked.floorNumber === partyFloor;
     return {
         floor: partyFloor,
@@ -90,6 +95,7 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
                   ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
+        ...(partyTaken ? withPartyFloorTaken(partyTaken, sameFloor ? parked.lootedTiles : undefined) : {}),
     };
 }
 

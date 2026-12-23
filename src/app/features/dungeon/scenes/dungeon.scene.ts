@@ -428,9 +428,12 @@ import {
     sealedChamberShape,
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import type { BossMet } from '../../../shared/lib/boss-taken/boss-taken';
+import { bazaarRowsSold, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
+import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
-import { bazaarStall } from '../config/secret-bazaar.config';
+import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { PitPartyWait } from './pit-party-wait';
@@ -1571,6 +1574,7 @@ export class DungeonScene extends BaseScene {
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: taken => scene.noteBossTaken(taken),
+            bossTaken: () => scene.bossTaken(),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
@@ -4011,19 +4015,7 @@ export class DungeonScene extends BaseScene {
                     ? { party: resume.party ?? [], rescued, storyGuest }
                     : null;
                 this.fillRescuedBelly = rescued;
-                // The rebuilt floor rolled its items from the seed again —
-                // re-mark what this run already looted so nothing respawns
-                if (resume.lootedTiles?.length) {
-                    this.dungeonState.markLooted(resume.lootedTiles);
-                    this.redrawFloorItems();
-                }
-                // …and it laid every trap again with all its uses. A Summon
-                // Trap this run already spent stays spent, and one sprung
-                // once comes back seen, with one use left.
-                if (resume.trapUses) {
-                    this.dungeonState.restoreTrapUses(resume.trapUses);
-                    this.drawVisibleTraps();
-                }
+                this.markFloorTaken(resume);
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.resumed', {
                     floor: resume.floor,
                 });
@@ -4037,6 +4029,10 @@ export class DungeonScene extends BaseScene {
                         floor: joinFloor,
                     });
                 }
+                // A teammate's resume: what the party had taken there is gone
+                // from our copy of the floor too (`RunStartPayload.floorTaken`).
+                const taken = this.run.floorTakenOn?.(this.dungeonTurnStore.floorNumber());
+                if (taken) this.markFloorTaken(taken);
             }
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
             // stamp here, a resume keeps the bonus it was parked with.
@@ -9351,6 +9347,10 @@ export class DungeonScene extends BaseScene {
             );
         }
 
+        // What this run already took in here before an SOS (owner
+        // 2026-12-23), last: over the rolled items and the planted ones.
+        this.dungeonState.markLooted(takenInRoom(DungeonScene.floorBehind.get(this)?.lootedTiles ?? [], detour));
+
         this.standKeepers();
         await this.dressHandBuiltRoom(mapName);
     }
@@ -9511,6 +9511,7 @@ export class DungeonScene extends BaseScene {
         if (!this.playerAdapter) return undefined;
         const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
+        if (stall.key === 'wares') this.shortenBazaarShelf(seed, dl);
         // Leader first, then the allies who are still standing: a paid heal
         // (HP and every move's PP, which the turn engine's PP tracker holds)
         // must not spend itself on a fainted ally the Reviver Seed prompt
@@ -9566,6 +9567,22 @@ export class DungeonScene extends BaseScene {
         // callers doing that would be two owners of a run's last step.
         if (result.escaped) this.dungeonTurnStore.setEndReason('escape');
         return chosen;
+    }
+
+    /**
+     * Ursaring's shelf was bought from before an SOS: as many of its rows are
+     * sold out again (`bazaarRowsSold`). By count, as Kecleon's wares go: the
+     * resume rolled the shelf anew. Read as the counter opens, because the
+     * store's own list starts empty once the room is built.
+     */
+    private shortenBazaarShelf(seed: number, dl: number): void {
+        const sold = this.dungeonTurnStore.bazaarWaresSold();
+        const owed = bazaarRowsSold(DungeonScene.floorBehind.get(this)?.lootedTiles ?? []) - sold.length;
+        if (owed <= 0) return;
+        bazaarWares(seed, dl)
+            .filter(ware => !sold.includes(ware.itemKey))
+            .slice(0, owed)
+            .forEach(ware => this.dungeonTurnStore.markBazaarWareSold(ware.itemKey));
     }
 
     /**
@@ -13300,6 +13317,23 @@ export class DungeonScene extends BaseScene {
         return announced?.shiny ? announced.coatDraw : undefined;
     }
 
+    /**
+     * The rebuilt floor rolled its items from the seed again, and laid every
+     * trap with all its uses. Take off it what the run already looted, so
+     * nothing respawns; a Summon Trap already spent stays spent, and one
+     * sprung once comes back seen, with one use left.
+     */
+    private markFloorTaken(taken: Partial<FloorTaken>): void {
+        if (taken.lootedTiles?.length) {
+            this.dungeonState.markLooted(taken.lootedTiles);
+            this.redrawFloorItems();
+        }
+        if (taken.trapUses) {
+            this.dungeonState.restoreTrapUses(taken.trapUses);
+            this.drawVisibleTraps();
+        }
+    }
+
     /** The id this run is parked under, or null for a run that never parks (`quicksaveRun`). */
     private parkedRowId(): string | null {
         const def = this.run.dungeon();
@@ -13310,26 +13344,61 @@ export class DungeonScene extends BaseScene {
     /**
      * This floor's boss is joining this save, or its Pit trial is paying it
      * (`BossFloor.payBossOnce`): on the run, for the next park, and on the
-     * parked row, which a reload resumes from. Rejects when the row could
-     * not be written, so nothing is handed over unrecorded.
+     * parked row, which a reload resumes from, and on the save, which
+     * outlives the row (`boss-taken.ts`). Rejects when either could not be
+     * written, so nothing is handed over unrecorded.
      */
     private async noteBossTaken(taken: boolean): Promise<void> {
         const floor = this.dungeonTurnStore.floorNumber();
         this.run.noteBossTaken(floor, taken);
         const id = this.parkedRowId();
-        if (id !== null) await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
+        if (id === null) return;
+        await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
+        const boss = this.bossMet();
+        if (boss) await this.saveService.noteBossTaken(boss, taken);
+    }
+
+    /**
+     * Did this floor's boss already join this save on this run, or its Pit
+     * trial already pay it? The run's own word covers a resume; the save's
+     * covers a guest who gave its parked run up and follows the host back in.
+     */
+    private async bossTaken(): Promise<boolean> {
+        if (this.run.bossTakenOn(this.dungeonTurnStore.floorNumber())) return true;
+        const boss = this.bossMet();
+        return boss !== null && await this.saveService.wasBossTaken(boss);
+    }
+
+    /** This floor's boss as the save names it. Null on a run that never parks, or that no salt tells from another of its seed. */
+    private bossMet(): BossMet | null {
+        const dungeonId = this.parkedRowId();
+        const coatSalt = dungeonId === null ? null : this.run.coatSalt();
+        if (dungeonId === null || coatSalt === null) return null;
+        return { dungeonId, runSeed: this.run.runSeed(), coatSalt, floor: this.dungeonTurnStore.floorNumber() };
     }
 
     /**
      * What was taken on the floor a run parked here comes back on: this
      * floor, or the one behind a detour or the boss arena (`floorBehind`).
+     * In a detour room it also names what was taken in there: the floor's
+     * stairs lead back to it (`floor-taken.ts`).
      */
     private static floorLedger(scene: DungeonScene): FloorLedger {
-        return DungeonScene.floorBehind.get(scene) ?? {
-            floorNumber: scene.dungeonTurnStore.floorNumber(),
-            lootedTiles: scene.dungeonState.getLootedTiles(),
-            trapUses: scene.dungeonState.getTrapUses(),
-        };
+        const behind = DungeonScene.floorBehind.get(scene);
+        if (!behind) {
+            return {
+                floorNumber: scene.dungeonTurnStore.floorNumber(),
+                lootedTiles: scene.dungeonState.getLootedTiles(),
+                trapUses: scene.dungeonState.getTrapUses(),
+            };
+        }
+        const room = scene.secretRoom ? detourFromWireCode(scene.exitPlace) : undefined;
+        if (!room) return behind;
+        const taken = withTakenInRoom(behind.lootedTiles ?? [], room, scene.dungeonState.getLootedTiles());
+        if (room !== 'bazaar') return { ...behind, lootedTiles: taken };
+        // The counter may not have been opened on this visit yet
+        const sold = Math.max(bazaarRowsSold(taken), scene.dungeonTurnStore.bazaarWaresSold().length);
+        return { ...behind, lootedTiles: withBazaarRowsSold(taken, sold) };
     }
 
     /**
