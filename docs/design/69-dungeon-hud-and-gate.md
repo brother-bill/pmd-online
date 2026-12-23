@@ -526,7 +526,7 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side (preview, 2026-12-23) the whole bar is put away unless the player asks
+side (2026-12-23) the whole bar is put away unless the player asks
 for its slim row, which has the first one to four slots (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
@@ -1270,14 +1270,13 @@ reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.t
 short side ≤ 500px):
 
 - **Desktop / tablet**: as §3.
-- **Phone, landscape (e.g. 844×390)**: the bar keeps the portrait block and
-  **2 move cards visible + a "More" card** that opens the wheel; the item
-  slots show as the portrait's row of four under them (2026-12-19; until
-  then they collapsed into the Bag button with a count). Party cards and log default
-  collapsed. Minimap defaults small. The touch deck keeps its corners; the
-  bar sits between them.
-  - **PREVIEW, not shipped (2026-12-23): the bar is hidden by default,
-    waiting for the owner's yes.** The owner: "It just feels like it should
+- **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is put away
+  unless the player asks for its slim row (below). A desktop window this
+  small keeps **2 move cards + a "More" card** that opens the wheel, and its
+  item slots collapse into the Bag button with a count. Party cards and log
+  default collapsed. Minimap defaults small.
+  - **Decided (owner's yes, 2026-12-22, on the four-move pictures): the bar
+    is hidden by default.** The owner: "It just feels like it should
     be opt in, otherwise hidden because all the functionality can be reached
     through the joypad/gamepad buttons right?" The pictures:
     [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
@@ -1671,9 +1670,6 @@ R1 any time.
   Monster House chip already reads the dungeon (`buildsMonsterHouses`).
 - none (owned by doc 68 §3.2 item 2) The region maps behind Visit [region]
   (D7, §11 Phase 3).
-- none (the owner's yes, asked 2026-12-23) The phone landscape layout of §7,
-  a preview on its branch until then. `ui-scale-probe.spec.ts` was edited
-  for it and has not been run.
 - none (idea, not approved) Moving the spawn tables out of the main bundle
   into a lazy chunk (§12 risk 6), and a repainted gate map with the act
   regions foregrounded (§9).

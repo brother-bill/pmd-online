@@ -1354,8 +1354,8 @@ const LOG_ARROW_TURNS = [
  * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
  * not collapse the log" in landscape). The chevron flipped and the panel
  * kept its height, because on its side the deck's room capped the panel at
- * about the two lines the fold kept. Folded on its side it is the chat bar
- * alone now: the transcript gone and the panel shorter, every time, however
+ * about the two lines the fold kept. Folded on its side it is one icon now
+ * (owner 2026-12-23): the transcript and its panel gone, every time, however
  * often the phone turns. Upright the fold still draws the newest two lines,
  * so there the panel is only held to never grow on a collapse (the floor's
  * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
@@ -1369,6 +1369,7 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
     const read = () =>
         panel.evaluate(el => ({
             h: el.getBoundingClientRect().height,
+            w: el.getBoundingClientRect().width,
             expanded: (el.querySelector('.log-fold') ?? el).getAttribute('aria-expanded') === 'true',
         }));
     const press = async (where: string, expanded: boolean) => {
@@ -1396,9 +1397,14 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
         await press(where, false);
         if (sideways) {
             await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
+            // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
+            // open log of one line is 58px tall, and gives back its width.
             await expect
-                .poll(async () => (await read()).h, { message: `${where}: the collapsed panel is shorter than ${expandedH.toFixed(0)} px` })
-                .toBeLessThan(expandedH - 20);
+                .poll(async () => {
+                    const { w, h } = await read();
+                    return Math.max(w, h);
+                }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
+                .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
         } else {
             expect((await read()).h, `${where}: a collapse never grows the panel`).toBeLessThanOrEqual(expandedH + 1);
         }
