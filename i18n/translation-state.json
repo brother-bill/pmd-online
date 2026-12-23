@@ -11943,6 +11943,7 @@
         "story.moveRank.excluded": ["198af607153664a0","198af607153664a0"],
         "story.moveRank.max": ["a1a5936d3b0f8a69","a1a5936d3b0f8a69"],
         "story.moveRank.meter_label": ["4e85556658b67574","4e85556658b67574"],
+        "story.moveRank.next_label": ["12c75d6502fe222a","12c75d6502fe222a"],
         "story.moves.link.aria.break": ["2199ed8b488357f6","2199ed8b488357f6"],
         "story.moves.link.aria.full": ["7d9aad128605468b","7d9aad128605468b"],
         "story.moves.link.aria.in-chain": ["34d56aa41e3f4eac","34d56aa41e3f4eac"],

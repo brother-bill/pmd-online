@@ -10146,6 +10146,7 @@
             "aria_max": "Rank {{rank}} of {{max}}, Max",
             "meter_label": "{{move}} rank",
             "excluded": "Doesn't rank",
+            "next_label": "Next rank",
             "detail": {
                 "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
                 "points": "{{points}} / {{next}}",

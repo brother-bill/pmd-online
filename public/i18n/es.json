@@ -8304,6 +8304,7 @@
             "aria_max": "Rango {{rank}} de {{max}}, máximo",
             "meter_label": "Rango de {{move}}",
             "excluded": "No sube de rango",
+            "next_label": "Siguiente rango",
             "detail": {
                 "line": "Rango {{rank}} ({{standing}}): {{bonuses}}",
                 "points": "{{points}} / {{next}}",

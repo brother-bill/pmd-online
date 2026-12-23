@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../config/balance.config';
 import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP } from './move-ranks';
-import { moveRankAria, moveRankDetail, moveRankProgress, moveRankProgressFor } from './move-rank-progress';
+import { moveRankAria, moveRankDetail, moveRankGains, moveRankProgress, moveRankProgressFor } from './move-rank-progress';
 
 /** A stand-in `t` that shows which key and params a line was built from. */
 function t(key: string, params?: Record<string, string | number>): string {
@@ -143,5 +143,26 @@ describe('the detail line: each bonus in words (doc 87 §7)', () => {
 
     it('is empty where the list has no points', () => {
         expect(moveRankDetail('Thunderbolt', undefined, en)).toBe('');
+    });
+});
+
+describe('what a rank adds to a move\'s numbers', () => {
+    const TOP = BALANCE.moveRanks.thresholds[MOVE_RANK_MAX - 1]!;
+
+    it('is the same numbers the detail line writes, each with its bonus', () => {
+        const gains = moveRankGains('Tackle', 32)!;
+        expect(gains.progress.rank).toBe(2);
+        expect(gains.power).toEqual({ value: 41, bonus: 1 });
+        expect(moveRankDetail('Tackle', 32, en)).toContain(`Power ${gains.power!.value} (+${gains.power!.bonus})`);
+    });
+
+    it('has no power of its own for a variable-power move, only the percent', () => {
+        const gains = moveRankGains('Present', TOP)!;
+        expect(gains.power).toBeNull();
+        expect(gains.powerPercent).toBeGreaterThan(0);
+    });
+
+    it('is null for a move that does not rank', () => {
+        expect(moveRankGains('Sand Attack', TOP)).toBeNull();
     });
 });
