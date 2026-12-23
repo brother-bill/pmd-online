@@ -1420,7 +1420,7 @@ export class SaveService {
              * for a held recruit that was no prize).
              *
              * Deliberately NOT derived from `origin`. `boss` is also the
-             * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
+             * ordinary story boss recruit (`maybeRecruitBoss`), which has no run
              * and is no prize; reading `boss` as `pit-trial` sent every one of
              * those to the server as a Pit trial with no floor, and each came
              * back `prize-floor-impossible` (Sentry 7749663525, 2026-09-24).
@@ -1501,9 +1501,9 @@ export class SaveService {
         };
         await collections.pmdRoster.insert(entry);
         // Prizes only. An ordinary recruit — wild, or a story boss moved to
-        // join on a revisit — is not an unlock: it happens everywhere, which
-        // is the point of it, and a ledger row per recruitment would bury the
-        // handful that mean something under thousands that do not. The two
+        // join — is not an unlock: it happens everywhere, which is the point
+        // of it, and a ledger row per recruitment would bury the handful that
+        // mean something under thousands that do not. The two
         // that DO mean something are the ones with a floor rule behind them:
         // the weekly raid legendary and the Pit's shiny boss trial (owner
         // 2026-09-21), and the caller that won one says so (`prizeSource`).
