@@ -714,7 +714,9 @@ It can only start after §8.4 is deployed.
   refuses an install whose patch names a version no longer in the graph,
   so the bump either rewrites the patch against 17.x's
   `plugins/storage-dexie` (a new file and `patchedDependencies` key) or
-  shows that 17.x fixed both upstream. Either way
+  shows that 17.x fixed both upstream. 17.7.2 has fixed neither (checked
+  2026-12-23); a fix against its TypeScript source is drafted, not sent, in
+  [`docs/audit/upstream-fixes.md`](../audit/upstream-fixes.md). Either way
   `scripts/rxdb-dexie-patch.test.mjs` (`pnpm run test:rxdb-patch`), which
   fails on the stock 16.21.1 storage, has to pass on what ships;
 - §7.1 passes unchanged, and §7.5's spec is added;

@@ -901,7 +901,9 @@ is its own. Only the skewed device can correct itself.
   the graph, and `nostr-clock.spec.ts` drives the installed module (the
   patched export, `created_at`, `since`, and that the event is still signed),
   so a patch that no longer applies fails there. Upstream has no such option
-  in 0.26; filing one is the way to drop the patch.
+  in 0.26 or 0.27.0, which only lets `since` reach 60 seconds back. The issue
+  asking for one is drafted, not posted, in
+  [`docs/audit/upstream-fixes.md`](../audit/upstream-fixes.md).
 - `provideNostrClock()` (`features/multiplayer/services/nostr-clock.ts`, in
   `app.config.ts`) hands it `GAME_CLOCK.now()`: api-time's instant once
   `ServerClock` has synced (advancing on `performance.now()`, so winding the
