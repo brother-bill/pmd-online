@@ -7195,8 +7195,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
-                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
-                "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
+                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Chansey → un Pokémon → Vestuario).",
+                "bought": "¡Has comprado {{name}}! Póntelo desde Tu tarjeta → Cambiar aspecto."
             },
             "workshop": {
                 "scroll": {
@@ -8176,32 +8176,6 @@
                 "scroll": "{{where}}; receta de un pergamino"
             },
             "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
-        },
-        "pit-tutor": {
-            "title": "Mostrador de Electivire",
-            "purse": "Dinero: {{money}} Poké",
-            "back": "Atrás",
-            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
-            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
-            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
-            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
-            "member": "{{name}}, Nv {{level}}",
-            "hint": {
-                "member": "¿Quién quiere recuperar un movimiento?",
-                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
-                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
-                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
-            },
-            "move": {
-                "known": "ya lo conoce",
-                "too-strong": "demasiado fuerte para este mostrador",
-                "poor": "no tienes suficientes Poké",
-                "none": "Aquí no hay nada para este Pokémon."
-            },
-            "confirm": {
-                "teach": "Enseñarlo: {{cost}} Poké",
-                "other": "Elegir otro movimiento"
-            }
         },
         "moves": {
             "link": {
@@ -18599,6 +18573,32 @@
             },
             "back": "Atrás",
             "close": "Cerrar"
+        },
+        "pit-tutor": {
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "run-only": "Un movimiento aprendido aquí solo dura esta expedición.",
+            "power": "Enseño movimientos de estado y ataques de potencia {{power}} o menos, sumando todos sus golpes.",
+            "left": "Movimientos que aún puedes comprar en esta expedición: {{left}}.",
+            "none-left": "Ya has comprado todos los movimientos que vendo en una expedición.",
+            "member": "{{name}}, Nv {{level}}",
+            "hint": {
+                "member": "¿Quién quiere recuperar un movimiento?",
+                "move": "Movimientos que {{name}} ya podría haber aprendido. Elige uno para leerlo antes.",
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Solo dura esta expedición.",
+                "forget": "{{name}} ya conoce cuatro movimientos. ¿Cuál debería olvidar por {{move}}?"
+            },
+            "move": {
+                "known": "ya lo conoce",
+                "too-strong": "demasiado fuerte para este mostrador",
+                "poor": "no tienes suficientes Poké",
+                "none": "Aquí no hay nada para este Pokémon."
+            },
+            "confirm": {
+                "teach": "Enseñarlo: {{cost}} Poké",
+                "other": "Elegir otro movimiento"
+            }
         }
     },
     "species": {

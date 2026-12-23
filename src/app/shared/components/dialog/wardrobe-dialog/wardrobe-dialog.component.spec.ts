@@ -13,7 +13,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { ACCESSORIES } from '../../../config/accessories.config';
-import { WardrobeDialogComponent } from './wardrobe-dialog.component';
+import { openWardrobe, WardrobeDialogComponent } from './wardrobe-dialog.component';
 import { WARDROBE_PREVIEW_FACINGS } from './wardrobe-preview.component';
 
 async function settle(): Promise<void> {
@@ -125,6 +125,46 @@ describe('wardrobe input and saving', () => {
         expect(choices()[1].getAttribute('aria-pressed')).toBe('true');
         expect(dialog.querySelectorAll('.choices [tabindex="0"]')).toHaveLength(1);
         expect(choices().every(button => !!button.textContent?.trim())).toBe(true);
+    });
+
+    it('opens on Pieces unless told Adjust, and closes with the look as it was saved', async () => {
+        const selectedTab = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+        expect(selectedTab()).toContain('story.wardrobe.tab.pieces');
+        cancelButton().click();
+        await settle();
+        const ref = openWardrobe(TestBed.inject(DialogService), { rosterId: 'member-a', species: 'Pikachu', tab: 'adjust' });
+        const closed = vi.fn();
+        ref.closed.subscribe(closed);
+        TestBed.inject(ApplicationRef).tick();
+        await settle();
+        expect(selectedTab()).toContain('story.wardrobe.tab.adjust');
+        arrow('up').click();
+        await settle();
+        setLook.mockResolvedValueOnce({ ids: ['straw-hat'], fit: { hat: hatFit({ y: -1 }) } });
+        saveButton().click();
+        await settle();
+        expect(closed).toHaveBeenCalledExactlyOnceWith({ ids: ['straw-hat'], fit: { hat: hatFit({ y: -1 }) } });
+    });
+
+    it('cannot be canceled while its save is being written; a save that fails lets it go again', async () => {
+        cancelButton().click();
+        await settle();
+        const ref = openWardrobe(TestBed.inject(DialogService), { rosterId: 'member-a', species: 'Pikachu' });
+        const closed = vi.fn();
+        ref.closed.subscribe(closed);
+        TestBed.inject(ApplicationRef).tick();
+        await settle();
+        let fail!: () => void;
+        setLook.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = () => reject(new Error('disk full')))));
+        saveButton().click();
+        cancelButton().click();
+        pad.next({ type: 'down', action: 'pmdDialogCancel' });
+        await settle();
+        expect(closed).not.toHaveBeenCalled();
+        fail();
+        await settle();
+        cancelButton().click();
+        expect(closed).toHaveBeenCalledExactlyOnceWith(undefined);
     });
 
     it('selects with keyboard and touch, keeps slots exclusive, and persists only on Save', async () => {
