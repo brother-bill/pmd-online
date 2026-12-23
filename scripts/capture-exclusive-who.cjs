@@ -198,7 +198,11 @@ async function run(browser, screen) {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
     try {
-        const done = await Promise.allSettled(SCREENS.map(screen => run(browser, screen)));
+        // Two screens at a time: each is a whole game, and a container has a limit on tasks.
+        const done = [];
+        for (let i = 0; i < SCREENS.length; i += 2) {
+            done.push(...(await Promise.allSettled(SCREENS.slice(i, i + 2).map(screen => run(browser, screen)))));
+        }
         for (const result of done) if (result.status === 'rejected') console.error(result.reason);
         process.exitCode = done.some(result => result.status === 'rejected') ? 1 : 0;
     } finally {
