@@ -2656,7 +2656,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/config/trap-table.ts', 'src/app/features/dungeon/lib/turn-system/trap-effect-handler.ts'],
         topics: [
             { title: 'How traps work', bullets: [
-                'A trap is hidden until something steps on it or a skill reveals it. A found trap stays marked on the floor and the minimap.',
+                'A trap is hidden until something steps on it, a skill reveals it, or a player’s regular attack finds it on the tile in front. A found trap stays marked on the floor and the minimap.',
                 'Every player in a party finds the same trap on the same tile, and reloading does not change it.',
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
@@ -3575,7 +3575,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Colosseum is on the Guild Grounds. The dojo must be open to you first.',
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
                 `You have ${COLOSSEUM.hearts} hearts. A loss costs one; a draw costs none. The Final is played whatever your hearts.`,
-                'Each win adds a prize to the purse. Before any bout you may cash out. Leaving between bouts keeps the run open, and reloading replays the same bout.',
+                'Each win adds a prize to the purse. Before any bout you may cash out, once the purse holds something. Leaving between bouts keeps the run open, and reloading replays the same bout.',
             ], difference: 'Your own team stays home. The army belongs to the run, levels with the card, and never joins your roster.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena is not open to players yet, and its numbers may change.' }) },
             { title: 'The card', paragraphs: [

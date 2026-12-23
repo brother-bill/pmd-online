@@ -647,6 +647,21 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(again.reinforcements).toHaveLength(1);
     });
 
+    it('a shiny keeps its coat draw from the spawn or the announcement on, whatever happens to it (owner 2026-12-23)', () => {
+        const host = new FloorHost(2);
+        let sim = seedEnemies(seedState(), [
+            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up', species: 'Rattata', level: 5, shiny: true, coatDraw: 0 },
+        ]);
+        sim = applyEvent(sim, host.reinforceEnemy('enemy-r1', 'Caterpie', 6, { x: 3, y: 3 }, true, 9));
+        sim = applyEvent(sim, host.reinforceEnemy('enemy-r2', 'Caterpie', 6, { x: 5, y: 3 }));
+        sim = applyEvent(sim, host.enemyActed('enemy-0', 'move', 'left', { x: 20, y: 7 }));
+        sim = applyEvent(sim, host.setEnemyHp('enemy-r1', 2));
+        expect(sim.enemies!['enemy-0'].coatDraw).toBe(0);
+        expect(sim.enemies!['enemy-r1'].coatDraw).toBe(9);
+        expect(sim.enemies!['enemy-r2']).not.toHaveProperty('coatDraw');
+        expect(sim.reinforcements.map(r => r.coatDraw)).toEqual([9, undefined]);
+    });
+
     it('seeded enemy spawns give every enemy an authoritative position', () => {
         const seeded = seedEnemies(seedState(), [
             { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up', species: 'Rattata', level: 5, shiny: false },

@@ -199,6 +199,13 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
     });
 
+    it('a boss that already joined us comes back whatever the party\'s floor (owner 2026-12-23)', () => {
+        const row = parked({ bossTakenFloor: 5 });
+        expect(ownRunResume(row, 2).bossTakenFloor).toBe(5);
+        expect(ownRunResume(row, 5).bossTakenFloor).toBe(5);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('bossTakenFloor');
+    });
+
     it('never invents a pit party for a story run', () => {
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('pitParty');
     });

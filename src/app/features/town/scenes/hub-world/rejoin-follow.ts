@@ -77,6 +77,8 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
               }
             : {}),
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
+        // A boss that already joined us is the run's, whatever the floor
+        ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
         ...(sameFloor
             ? {
                   turnsOnFloor: parked.turnsOnFloor,

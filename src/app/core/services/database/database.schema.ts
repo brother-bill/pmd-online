@@ -994,6 +994,9 @@ export const pmdProgressSchema = {
     required: ['id', 'highestUnlockedIndex', 'clearedIds', 'updatedAt'],
 };
 
+/** The most knocked-out shinies a parked row holds for its floor (`pmdRunState.coatsTaken`). */
+export const RUN_COATS_TAKEN_MAX = 256;
+
 /**
  * Mid-run quicksaves (doc 05 §4 + doc 09): ONE PARKED RUN PER ACTIVITY
  * (id = dungeonId / 'the-pit'), snapshotted at every floor advance and on
@@ -1001,7 +1004,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 20,
+    version: 21,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1202,8 +1205,16 @@ export const pmdRunStateSchema = {
          *  they come back plain on the resume. Absent = none. */
         coatsTaken: {
             type: 'array',
-            maxItems: 256,
+            maxItems: RUN_COATS_TAKEN_MAX,
             items: { type: 'integer', minimum: 0, maximum: 100000 },
+        },
+        /** The boss floor of this run whose boss already joined this save, or
+         *  whose Pit trial already paid it (v21, owner 2026-12-23): a resume
+         *  offers and pays it no second time. Absent = none has. */
+        bossTakenFloor: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 100000,
         },
         updatedAt: {
             type: 'string',

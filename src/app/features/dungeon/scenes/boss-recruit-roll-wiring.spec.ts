@@ -25,7 +25,7 @@ function client(selfId: string, runSeed: number, heldItem = '') {
             trans: { instant: (key: string) => key },
         // A party of two in the run: the other member's presence says dungeon.
         session: { selfId, isActive: () => true, peers: () => [{ peerId: selfId === 'host' ? 'peer' : 'host', location: 'dungeon' }] },
-        run: { runSeed: () => runSeed, bossLevel: () => 20 },
+        run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
         saveService: {
             hasBossRecruit: async () => false,
             getProfile: async () => ({ rankPoints: 0 }),
@@ -39,7 +39,7 @@ function client(selfId: string, runSeed: number, heldItem = '') {
                 return false;
             },
         },
-        dungeonTurnStore: { addMessage: () => undefined },
+        dungeonTurnStore: { addMessage: () => undefined, floorNumber: () => 4 },
     }) as unknown as DungeonScene;
     const recruit = () =>
         (scene as unknown as { bossFloor: BossFloor }).bossFloor.maybeRecruitBoss(DEF);
@@ -112,7 +112,7 @@ function shinyClient(
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         trans: { instant: (key: string) => key },
         session,
-        run: { runSeed: () => runSeed, bossLevel: () => 20 },
+        run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
         saveService: {
             hasBossRecruit: async () => opts.owned === true,
             getProfile: async () => ({ rankPoints: 0 }),
@@ -131,7 +131,7 @@ function shinyClient(
             },
             open: () => ({ closed: of(undefined) }),
         },
-        dungeonTurnStore: { addMessage: (key: string, params: unknown) => void log.push({ key, params }) },
+        dungeonTurnStore: { addMessage: (key: string, params: unknown) => void log.push({ key, params }), floorNumber: () => 4 },
     }) as unknown as DungeonScene;
     const floor = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
     (floor as unknown as { guardianShiny: boolean }).guardianShiny = opts.shiny;

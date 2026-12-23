@@ -12,7 +12,7 @@ import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
  * **A closed list: adding a starter needs nothing here.** In 2D every camp
  * draws the plain tent and the plain house (owner 2026-12-21, `drawableHouse`),
  * and a hero on no line below stands the plain models in 3D too, as Eevee,
- * Skitty, Vulpix and Klefki do.
+ * Skitty, Vulpix, Klefki and the fifteen newcomers of generations 5 to 9 do.
  *
  * Keyed by evolution LINE, not by species, because the hero is the quiz
  * starter's roster entry and that entry evolves: a Charizard hero still

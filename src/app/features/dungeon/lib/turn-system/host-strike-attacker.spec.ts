@@ -112,7 +112,7 @@ function harness(moves = ['Ember', 'Thunder Shock'], links: boolean[] = [false])
     let settle: (landed: boolean) => void = () => undefined;
     const send = vi.fn((request: HostStrikeRequest): HostStrikeTicket | null => {
         requests.push(request);
-        return { settled: new Promise<boolean>(resolve => (settle = resolve)) };
+        return { settled: new Promise<boolean>(resolve => (settle = resolve)), swungTo: () => undefined };
     });
     const ppOf = (move: string) =>
         internals.ppTracker.getMoveSlotsForEntity('player')!.find(slot => slot.name === move)!.currentPp;

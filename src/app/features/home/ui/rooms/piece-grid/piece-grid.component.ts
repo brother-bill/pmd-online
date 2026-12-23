@@ -30,6 +30,7 @@ const PAGE = 60;
                     libGameBtn
                     variant="card"
                     class="piece"
+                    [class.later]="later()?.(piece)"
                     [attr.data-piece]="piece.name"
                     [attr.aria-label]="tip(piece)"
                     [attr.aria-pressed]="chosen() === undefined ? null : chosen() === piece.name"
@@ -52,9 +53,13 @@ const PAGE = 60;
             :host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
             .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); align-content: start; grid-auto-rows: max-content; gap: 3px; padding: 3px; --lib-game-btn-card-padding: 2px 1px; --lib-game-btn-card-border-width: 1px; }
+            /* A phone held sideways: the panel round it scrolls, list and all. */
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { flex: none; } .grid { flex: none; overflow: visible; } }
             .piece { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1))); line-height: 1.25; }
             .piece img { width: 32px; height: 32px; object-fit: contain; }
             .line { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
+            .later img { opacity: 0.55; }
+            .later .extra { color: inherit; }
             .extra { color: var(--pmd-gold); }
             .mark { position: absolute; top: 2px; right: 2px; color: var(--pmd-gold); --hud-icon-size: 9px; }
         `,
@@ -66,6 +71,8 @@ export class PieceGridComponent {
     readonly chosen = input<string | null | undefined>(undefined);
     /** The line under a piece's name, in place of the room it is from. */
     readonly note = input<((piece: CatalogPiece) => string) | null>(null);
+    /** The ones whose picture is dimmed: their note says why. */
+    readonly later = input<((piece: CatalogPiece) => boolean) | null>(null);
     readonly picked = output<CatalogPiece>();
 
     protected readonly tracked = inject(WaresTrackedService);

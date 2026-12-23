@@ -37,6 +37,7 @@ describe('friendAreaFor', () => {
         Tepig: 'scorched-plains',
         Oshawott: 'turtleshell-pond',
         Axew: 'dragon-cave',
+        Chespin: 'beau-plains',
         Fennekin: 'scorched-plains',
         Froakie: 'turtleshell-pond',
     };
@@ -59,9 +60,9 @@ describe('friendAreaFor', () => {
         ]);
     });
 
-    it('uses primary-type fallback for the 12 later-generation partners', () => {
+    it('uses primary-type fallback for the 13 later-generation partners', () => {
         const later = PARTNER_CANDIDATES.filter(species => getPMDSpecies(species)!.num > 386);
-        expect(later).toHaveLength(12);
+        expect(later).toHaveLength(13);
         for (const species of later) {
             expect(RT_FRIEND_AREA_BY_SPECIES[species], species).toBeUndefined();
             expect(friendAreaFor(species), species).toBe(TYPE_FALLBACK_ZONE[getPMDSpecies(species)!.types[0]]);

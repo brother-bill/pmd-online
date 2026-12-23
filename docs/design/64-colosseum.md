@@ -399,7 +399,7 @@ was taken.
 | End | When | Pays |
 |---|---|---|
 | **Champion** | Final won | purse + the Final's prize; **with the bet**, 2 × purse + the Final's prize |
-| **Cash out** | you choose it, between any two bouts (before the Final's bell at the latest) | the purse |
+| **Cash out** | you choose it, between any two bouts (before the Final's bell at the latest), once the purse is above 0; the button asks first | the purse |
 | **Final drawn** | the Final is a draw | the purse (a bet is a push), no Final prize |
 | **Final lost, bet** | Final lost with the bet | nothing: the bet took the purse |
 | **Final lost, hearts left** | Final lost without the bet, with ≥ 1 heart after it | the purse |
@@ -676,6 +676,10 @@ Spoils after every bout, win or lose. That gives a loss too much, given R4.
   banking them is the stall's decision.
 - Prices are fixed Poké, no longer shares of a buy-in (§5.1).
 - A purchase can never take the purse below 0.
+- What the purse cannot cover is grayed out, stays focusable, and says how
+  much is missing ("You need 30 P more."). A visit where every item costs
+  more than the purse is skipped (owner 2026-12-22); a run saved at the
+  stall before that still opens on it.
 
 ### §4.2 Kit pieces as army-wide relics
 

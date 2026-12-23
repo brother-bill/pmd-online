@@ -5,7 +5,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { RETIRED_SAVE_COLLECTIONS, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
+import { RETIRED_SAVE_COLLECTIONS, RUN_COATS_TAKEN_MAX, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
 import { localRows, type PmdLocalRow } from './local-rows';
 import type {
     PendingPrize,
@@ -623,6 +623,13 @@ export interface PmdRunState {
      * the resume brings them back plain. Absent = none.
      */
     coatsTaken?: number[];
+    /**
+     * The boss floor of this run whose boss already joined this save, or
+     * whose Pit trial already paid its prize (v21, owner 2026-12-23): a
+     * resume fights it again but is offered and paid nothing for it.
+     * Absent = none has; a declined offer leaves it absent.
+     */
+    bossTakenFloor?: number;
     updatedAt: string;
 }
 
@@ -997,6 +1004,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v20 added optional coatSalt + coatsTaken (a resume keeps the
             // floors' shiny coats, owner 2026-12-19 — absent means parked
             // before it, whose resume rolls fresh coats as it always did)
+            // v21 added optional bossTakenFloor (a boss that joined, or a Pit
+            // trial that paid, is not offered again on a resume, owner
+            // 2026-12-23 — absent means none has)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1018,6 +1028,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 18: pmdRunStateSeedsMigration,
                 19: (d: unknown) => d,
                 20: (d: unknown) => d,
+                21: (d: unknown) => d,
             },
         },
     };
@@ -1849,7 +1860,35 @@ export class DatabaseService {
             if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber !== floorNumber) return false;
             const taken = doc.coatsTaken ?? [];
             if (taken.includes(draw)) return true;
+            if (taken.length >= RUN_COATS_TAKEN_MAX) return false;
             await doc.incrementalPatch({ coatsTaken: [...taken, draw].sort((a, b) => a - b) });
+            return true;
+        });
+        return wrote === true;
+    }
+
+    /**
+     * This run's boss on `floor` has joined, or its Pit trial has paid
+     * (`bossTakenFloor`, owner 2026-12-23). Written BEFORE the roster or
+     * held-prize write, so no reload finds the Pokémon and an unmarked row.
+     * `taken` false takes the mark back, for a join that then failed. The
+     * row keeps everything else: it still holds the run's bag.
+     *
+     * Any row of THIS run up to that floor counts, not only one parked on
+     * it: a failed save of the boss floor leaves the floor above's row, and
+     * a resume from there reaches the same boss. Resolves whether it wrote.
+     */
+    async noteRunBossTaken(dungeonId: string, runSeed: number, floor: number, taken = true): Promise<boolean> {
+        const wrote = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return false;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber > floor) return false;
+            if (taken) {
+                await doc.incrementalPatch({ bossTakenFloor: floor });
+            } else {
+                await doc.incrementalModify(({ bossTakenFloor: _mark, ...row }) => row);
+            }
             return true;
         });
         return wrote === true;

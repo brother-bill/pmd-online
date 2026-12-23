@@ -85,6 +85,26 @@ describe('OwnLookService', () => {
         expect(await next).toBe(true);
     });
 
+    it('settled() waits for every look asked for, one that fails included, and is there at once with none', async () => {
+        const h = setup();
+        await h.looks.settled();
+        void h.looks.wear('r1', ['straw-hat']);
+        void h.looks.wear('r1', ['top-hat']);
+        let settled = false;
+        const wait = h.looks.settled().then(() => (settled = true));
+        h.writes[0].done(true);
+        await flush();
+        expect(settled).toBe(false);
+        h.writes[1].done(false);
+        await wait;
+        expect(h.writes).toHaveLength(2);
+        // …and the queue still runs after it.
+        const next = h.looks.wear('r1', []);
+        h.writes[2].done(true);
+        expect(await next).toBe(true);
+        await h.looks.settled();
+    });
+
     it('never folds one leader\'s look into another\'s', async () => {
         const h = setup();
         void h.looks.wear('r1', ['straw-hat']);
