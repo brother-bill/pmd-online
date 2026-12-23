@@ -7141,6 +7141,14 @@ export const BALANCE = {
      */
     duplicateThanks: { pointsPerGummi: 5, shinyPoints: 5, gummisPerDay: 3 },
     /**
+     * The berry juice at Spinda's Juice Bar (owner 2026-12-23, doc 45 §21):
+     * every `berriesPerIq` of the five berries that cure one condition raise
+     * IQ by 1, at most `berriesPerDay` berries a game day for one save, so a
+     * saved-up pile takes days to drink. `berriesPerDay` is a multiple of
+     * `berriesPerIq`. Read through `berry-juice.ts`.
+     */
+    berryJuice: { berriesPerIq: 3, berriesPerDay: 30 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not

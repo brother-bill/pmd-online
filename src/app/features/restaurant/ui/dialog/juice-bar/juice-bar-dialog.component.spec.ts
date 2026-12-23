@@ -14,6 +14,8 @@ import {
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { BerryJuiceService, type BerryJuiceOutcome } from '../../../services/berry-juice/berry-juice.service';
+import type { BerryPile } from '../../../lib/berry-juice/berry-juice';
 import { enText } from '../../../../../../testing/en-pack';
 import { esInstant } from '../../../../../../testing/es-pack';
 
@@ -72,7 +74,9 @@ interface Internals {
     itemDetail(): Detail | null;
     memberDetail(): Detail | null;
     memberCursor: { set(value: number): void };
-    feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | undefined>;
+    setMixed(key: string, count: number): void;
+    berryRoom(): number;
+    feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | BerryJuiceOutcome | undefined>;
     choose(pile: JuiceBarPile): void;
     loaded: Promise<void>;
 }
@@ -81,6 +85,8 @@ interface Stock {
     bag: BagRow[];
     storage: { itemId: string; qty: number; lockedQty: number }[];
     roster: PmdRosterEntry[];
+    /** Berries the day still takes; a full day when absent. */
+    dayLeft?: number;
 }
 
 /**
@@ -116,6 +122,12 @@ function open(
         if (result.kind === 'fed') spend(itemId, source, result.eaten);
         return result;
     });
+    const drink = vi.fn(async (memberId: string, mix: readonly BerryPile[]): Promise<BerryJuiceOutcome> => {
+        const used = mix.reduce((sum, part) => sum + part.count, 0);
+        for (const part of mix) spend(part.itemId, part.source, part.count);
+        state.dayLeft = (state.dayLeft ?? 30) - used;
+        return { kind: 'drank', name: memberId, used, gain: used / 3, iq: used / 3, skills: [] };
+    });
     const close = vi.fn();
     TestBed.configureTestingModule({
         providers: [
@@ -129,6 +141,7 @@ function open(
             },
             { provide: StatItemFeedService, useValue: { feed } },
             { provide: GummiFeedService, useValue: { feed: feedGummis, gainFor: gummiGain } },
+            { provide: BerryJuiceService, useValue: { drink, leftToday: async () => state.dayLeft ?? 30 } },
             { provide: TranslationService, useValue: transStub },
             // The shelf's key hint reads ngx-translate directly.
             { provide: TranslateService, useValue: transStub },
@@ -145,6 +158,7 @@ function open(
         el,
         feed,
         feedGummis,
+        drink,
         close,
         async ready() {
             await component.loaded;
@@ -576,5 +590,121 @@ describe('juice bar dialog — Gummis', () => {
         ui.fixture.detectChanges();
         expect(ui.feedGummis).not.toHaveBeenCalled();
         expect(ui.component.notice()).toBe('The Grass Gummi does nothing for Glitch. Nothing was used.');
+    });
+});
+
+/** Berry juice (owner 2026-12-23, doc 45 §21): the mix is the player's, and so is every berry in it. */
+describe('juice bar dialog — berry juice', () => {
+    const stock = (extra: Partial<Stock> = {}): Stock => ({
+        bag: [
+            { itemId: 'cheri_berry', qty: 6, stickyQty: 2 },
+            { itemId: 'protein', qty: 1, stickyQty: 0 },
+        ],
+        storage: [{ itemId: 'pecha_berry', qty: 40, lockedQty: 8 }],
+        roster,
+        ...extra,
+    });
+    const berryTiles = (ui: ReturnType<typeof open>) => [...ui.el.querySelectorAll<HTMLButtonElement>('button.tile.berry')];
+    const next = (ui: ReturnType<typeof open>) => ui.el.querySelector<HTMLButtonElement>('button.next')!;
+    const put = (ui: ReturnType<typeof open>, key: string, count: number) => {
+        ui.component.setMixed(key, count);
+        ui.fixture.detectChanges();
+    };
+
+    it('is one tile for every loose berry, and says how many the day still takes', async () => {
+        const ui = open(stock({ dayLeft: 12 }));
+        await ui.ready();
+        expect(ui.itemTiles().map(tile => tile.getAttribute('aria-label'))).toEqual([
+            'Berry juice ×44, in your bag and storage · every 3 raise IQ by 1',
+            'Protein ×1, in your bag · raises Attack by 1',
+        ]);
+        expect(ui.component.itemDetail()).toMatchObject({ title: 'Berry juice', sub: '×44 · 12 of 30 left to blend today' });
+        expect(ui.el.querySelector('.mark')?.textContent).not.toContain('🔒');
+    });
+
+    it('starts with nothing in the mix, and a press before three berries takes nothing', async () => {
+        const ui = open(stock());
+        await ui.ready();
+        ui.pickItem('Berry juice');
+        expect(berryTiles(ui).map(tile => tile.getAttribute('aria-label'))).toEqual([
+            'Pecha Berry ×40, in storage, In the mix: 0',
+            'Cheri Berry ×4, in your bag, In the mix: 0',
+        ]);
+        expect(text(ui.el.querySelector('.panel-desc'))).toBe('Nothing is in the mix yet. You can blend 30 more berries today, out of 30.');
+        put(ui, 'cheri_berry:bag', 2);
+        expect(next(ui).getAttribute('aria-disabled')).toBe('true');
+        next(ui).click();
+        ui.fixture.detectChanges();
+        expect(ui.component.notice()).toBe('One juice takes 3 berries. Nothing was used.');
+        expect(ui.memberTiles()).toHaveLength(0);
+        expect(ui.drink).not.toHaveBeenCalled();
+    });
+
+    it('blends what was put in, counts it against the day and comes back to the mix', async () => {
+        const ui = open(stock());
+        await ui.ready();
+        ui.pickItem('Berry juice');
+        put(ui, 'pecha_berry:storage', 5);
+        put(ui, 'cheri_berry:bag', 1);
+        expect(text(next(ui))).toBe('Choose who drinks it (IQ +2)');
+        next(ui).click();
+        ui.fixture.detectChanges();
+        expect(text(ui.el.querySelector('h2.title'))).toBe('Who drinks the berry juice?');
+        expect(ui.memberTiles().map(tile => text(tile.querySelector('.detail')))).toEqual(['IQ 0 ▲2', 'IQ 0 ▲2', 'IQ 0 ▲2']);
+        ui.pointAt('partner');
+        ui.give()!.click();
+        await vi.waitFor(() => expect(ui.component.notice()).not.toBe(''));
+        ui.fixture.detectChanges();
+        expect(ui.drink).toHaveBeenCalledWith('partner', [
+            { itemId: 'pecha_berry', source: 'storage', count: 5 },
+            { itemId: 'cheri_berry', source: 'bag', count: 1 },
+        ]);
+        expect(ui.component.notice()).toBe(
+            'partner drank the berry juice. IQ +2 (now 2)! Berries used: 6. You can blend 24 more berries today, out of 30.',
+        );
+        expect(berryTiles(ui).map(tile => text(tile.querySelector('.qty')))).toEqual(['×35', '×3']);
+        expect(text(ui.el.querySelector('.panel-desc'))).toContain('Nothing is in the mix yet.');
+    });
+
+    it('holds the mix to what the day has room for, and says a spare berry is not used', async () => {
+        const ui = open(stock({ dayLeft: 9 }));
+        await ui.ready();
+        ui.pickItem('Berry juice');
+        expect(ui.component.berryRoom()).toBe(9);
+        put(ui, 'cheri_berry:bag', 4);
+        expect(ui.component.berryRoom()).toBe(5);
+        expect(text(ui.el.querySelector('.panel-desc'))).toContain('Whole mix: 4, for IQ +1. Not used: 1.');
+    });
+
+    it('on a full day every pile is blocked, with no stepper, and the press says when to come back', async () => {
+        const ui = open(stock({ dayLeft: 0 }));
+        await ui.ready();
+        ui.pickItem('Berry juice');
+        expect(berryTiles(ui).every(tile => tile.classList.contains('blocked'))).toBe(true);
+        expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
+        next(ui).click();
+        expect(ui.component.notice()).toBe("That's all 30 berries for today. Come back tomorrow.");
+    });
+
+    it('blocks a Pokémon at the IQ cap, and the way back goes roster, mix, items', async () => {
+        const ui = open(stock({ roster: [member('leader', 'Abra', 0, { iq: 999 })] }));
+        await ui.ready();
+        ui.pickItem('Berry juice');
+        put(ui, 'pecha_berry:storage', 3);
+        next(ui).click();
+        ui.fixture.detectChanges();
+        ui.give()!.click();
+        expect(ui.drink).not.toHaveBeenCalled();
+        expect(ui.component.notice()).toContain("Abra's IQ can't go any higher");
+        const back = () => {
+            ui.el.querySelector<HTMLButtonElement>('button.other')!.click();
+            ui.fixture.detectChanges();
+        };
+        expect(text(ui.el.querySelector('button.other'))).toBe('Change the mix');
+        back();
+        expect(text(next(ui))).toBe('Choose who drinks it (IQ +1)');
+        back();
+        expect(ui.itemTiles()).toHaveLength(2);
+        expect(ui.el.querySelector('button.other')).toBeNull();
     });
 });
