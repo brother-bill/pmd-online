@@ -7906,7 +7906,7 @@
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
                 "connected": "Connected to party {{code}}: another player is linked.",
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
-                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later.",
+                "no-signaling": "Can't reach the party service right now, so party {{code}} can't find other players yet. The room stays open and keeps trying. Check your internet connection, or try again.",
                 "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
                 "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
             },
@@ -7928,7 +7928,7 @@
                 "code-placeholder": "e.g. QK7PW3",
                 "join": "Join",
                 "created": "Party created! Code: {{code}}",
-                "no-signaling": "Could not reach the signaling network.",
+                "no-signaling": "Can't reach the party service right now.",
                 "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
                 "left": "Left the party.",
                 "retry": "Retry",
@@ -7957,7 +7957,8 @@
                 "rejoining": "Rejoining party {{code}}… waiting up to {{seconds}} seconds for a teammate.",
                 "rejoined": "Rejoined party {{code}}.",
                 "empty": "No teammate in party {{code}} answered within {{seconds}} seconds, so you are playing solo.",
-                "offline": "Could not reach the signaling network. Your party is still saved.",
+                "no-signaling": "Can't reach the party service right now. Still trying to rejoin party {{code}}…",
+                "offline": "Can't reach the party service right now. Your party is still saved.",
                 "cancel": "Cancel",
                 "try-again": "Try again",
                 "dismiss": "Dismiss"
@@ -8905,6 +8906,7 @@
                 "pp-full": "PP already full",
                 "status": "{{count}} to cure",
                 "status-none": "nothing to cure",
+                "status-guard": "nothing to cure, guards for {{turns}} turns",
                 "stat": "{{stat}} {{value}}",
                 "level": "Lv {{level}}",
                 "level-min": "Lv 1: can't go lower",
@@ -10317,7 +10319,13 @@
                 "forestCursed": "Also a Grass type.",
                 "trickOrTreated": "Also a Ghost type.",
                 "discharged": "Not an Electric type for the rest of the floor. Double Shock fails.",
-                "roosting": "Not a Flying type until its next turn."
+                "roosting": "Not a Flying type until its next turn.",
+                "poisonGuard": "Cannot be poisoned.",
+                "paralysisGuard": "Cannot be paralyzed.",
+                "sleepGuard": "Cannot be put to sleep or made drowsy.",
+                "burnGuard": "Cannot be burned.",
+                "freezeGuard": "Cannot be frozen.",
+                "lumGuard": "Cannot be put to sleep, poisoned, burned, paralyzed, frozen or confused."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -12841,6 +12849,17 @@
                 "outro": {
                     "1": "The grandchild reads the letter twice, laughs once, and cries for a while.",
                     "2": "Pelipper stamps the delivery log with tremendous dignity."
+                }
+            },
+            "skitty-first-day": {
+                "intro": {
+                    "1": "Chansey: \"Skitty was coming to my desk today to join the guild. It never arrived, dear.\"",
+                    "2": "Chansey: \"The road crosses Lightning Field, and Skitty is afraid of thunder. Please find it and bring it to town.\""
+                },
+                "outro": {
+                    "1": "Skitty signs its name in Chansey's book. It is a guild member now.",
+                    "2": "Chansey: \"I have a Friend Bow for you, dear. I wore it when I was new here and knew nobody.\"",
+                    "3": "Chansey: \"Let your leader hold it. More of the Pokémon you beat in dungeons will ask to join you.\""
                 }
             },
             "genie-stormfront": {
@@ -18329,7 +18348,8 @@
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "bag": "Bag expanded to {{slots}} slots.",
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
-                "recipe": "📜 New recipe: {{name}}"
+                "recipe": "📜 New recipe: {{name}}",
+                "quest": "📌 New job on the bulletin board: {{title}}"
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",
@@ -18846,6 +18866,7 @@
             "temporal-echo": "The Second That Slipped",
             "nightmare-patient": "The One Who Won't Wake",
             "canyon-post": "The Undeliverable Letter",
+            "skitty-first-day": "Skitty's First Day",
             "genie-stormfront": "Two Storms, One Sky",
             "genie-landsong": "The Fertile Furrow",
             "tao-embers": "Truth in the Ashes",
@@ -20860,6 +20881,30 @@
                 "roosting": {
                     "applied": "{{name}} folded its wings and lost its Flying type!",
                     "expired": "{{name}} spread its wings again."
+                },
+                "poisonGuard": {
+                    "applied": "{{name}} can't be poisoned for a while!",
+                    "expired": "{{name}}'s Poison Guard wore off."
+                },
+                "paralysisGuard": {
+                    "applied": "{{name}} can't be paralyzed for a while!",
+                    "expired": "{{name}}'s Paralysis Guard wore off."
+                },
+                "sleepGuard": {
+                    "applied": "{{name}} can't be put to sleep for a while!",
+                    "expired": "{{name}}'s Sleep Guard wore off."
+                },
+                "burnGuard": {
+                    "applied": "{{name}} can't be burned for a while!",
+                    "expired": "{{name}}'s Burn Guard wore off."
+                },
+                "freezeGuard": {
+                    "applied": "{{name}} can't be frozen for a while!",
+                    "expired": "{{name}}'s Freeze Guard wore off."
+                },
+                "lumGuard": {
+                    "applied": "{{name}} is guarded from bad conditions for a while!",
+                    "expired": "{{name}}'s Lum Guard wore off."
                 }
             },
             "move": {
@@ -21628,7 +21673,13 @@
                 "forestCursed": "Forest's Curse",
                 "trickOrTreated": "Trick-or-Treat",
                 "discharged": "Discharged",
-                "roosting": "Roosting"
+                "roosting": "Roosting",
+                "poisonGuard": "Poison Guard",
+                "paralysisGuard": "Paralysis Guard",
+                "sleepGuard": "Sleep Guard",
+                "burnGuard": "Burn Guard",
+                "freezeGuard": "Freeze Guard",
+                "lumGuard": "Lum Guard"
             }
         },
         "pit": {

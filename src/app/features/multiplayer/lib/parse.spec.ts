@@ -951,6 +951,26 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
+        const parse = (floorTaken: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 3, floorTaken });
+        const taken = { lootedTiles: ['4,7', 'shelf:0', 'room@3,3'], trapUses: { '9,3': 2 } };
+        expect(parse({ ...taken, extra: 1 })?.floorTaken).toEqual(taken);
+        expect(parse({ lootedTiles: [], trapUses: {} })?.floorTaken).toEqual({ lootedTiles: [], trapUses: {} });
+        // An older build says nothing
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 3 })).not.toHaveProperty('floorTaken');
+        for (const bad of [
+            null, 'x', [], {}, { lootedTiles: ['4,7'] }, { trapUses: {} },
+            { ...taken, lootedTiles: ['4,7', 5] }, { ...taken, lootedTiles: ['4;7'] }, { ...taken, lootedTiles: ['shelf:-1'] },
+            // Each player's own, never the party's
+            { ...taken, lootedTiles: ['bazaar-sold:2'] },
+            { ...taken, lootedTiles: Array.from({ length: 2049 }, () => '1,1') },
+            { ...taken, trapUses: { x: 1 } }, { ...taken, trapUses: { '9,3': 0 } }, { ...taken, trapUses: { '9,3': 100 } },
+            { ...taken, trapUses: { '9,3': '2' } },
+        ]) {
+            expect(parse(bad), JSON.stringify(bad)?.slice(0, 60)).toBeNull();
+        }
+    });
+
     it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
             dungeonId: 'tiny-woods',

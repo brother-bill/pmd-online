@@ -30,6 +30,10 @@ class FakeRejoin {
     readonly lostLink = signal(false);
     readonly notifying = computed(() => this.status() !== 'idle' && !this.dismissed());
     readonly canTryAgain = computed(() => this.status() === 'empty' || this.status() === 'offline');
+    readonly unreachable = signal(false);
+    readonly rejoinUnreachable = signal(false);
+    reopenUnreachable = vi.fn(async () => this.unreachable.set(false));
+    dismissUnreachable = vi.fn(() => this.unreachable.set(false));
     tryAgain = vi.fn(() => this.status.set('rejoining'));
     dismiss = vi.fn(() => this.dismissed.set(true));
     cancel = vi.fn(() => this.status.set('idle'));
@@ -51,7 +55,7 @@ async function setup(status: RejoinStatus = 'empty') {
             { provide: PartyRejoinService, useValue: rejoin },
             {
                 provide: PartySessionService,
-                useValue: { maxPlayers: 8, localWhereabouts: () => ({ location, floor: 0 }) },
+                useValue: { maxPlayers: 8, shareCode: () => 'QK7PW3', localWhereabouts: () => ({ location, floor: 0 }) },
             },
             { provide: TranslationService, useValue: enTranslation() },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
@@ -118,6 +122,68 @@ describe('PartyRejoinBannerComponent', () => {
     it('offers Try again when the network was down too', async () => {
         const { buttons } = await setup('offline');
         expect(buttons().map(b => b.label)).toEqual(['Try again', 'Dismiss']);
+    });
+
+    describe('the party service cannot be reached (doc 49 §6 item 5)', () => {
+        async function unreachable(status: RejoinStatus = 'idle') {
+            const ui = await setup(status);
+            ui.rejoin.unreachable.set(true);
+            ui.fixture.detectChanges();
+            return ui;
+        }
+
+        it('says so with no rejoin at all, in real buttons: Try again and Dismiss', async () => {
+            const { root, buttons, button, rejoin, fixture } = await unreachable();
+            const banner = root.querySelector('.banner')!;
+            expect(banner.getAttribute('role')).toBe('status');
+            expect(banner.textContent).toContain("Can't reach the party service right now, so party QK7PW3 can't find other players yet.");
+            expect(buttons().map(b => b.label)).toEqual(['Try again', 'Dismiss']);
+            button('Try again').click();
+            expect(rejoin.reopenUnreachable).toHaveBeenCalledOnce();
+            expect(rejoin.tryAgain).not.toHaveBeenCalled();
+            fixture.detectChanges();
+            expect(root.querySelector('.banner')).toBeNull();
+        });
+
+        it('Dismiss puts it away, and answers in place of an older rejoin report', async () => {
+            const { root, button, rejoin } = await unreachable('empty');
+            expect(root.querySelectorAll('.banner')).toHaveLength(1);
+            button('Dismiss').click();
+            expect(rejoin.dismissUnreachable).toHaveBeenCalledOnce();
+            expect(rejoin.dismiss).not.toHaveBeenCalled();
+        });
+
+        it('answers a pad: Y tries again, X dismisses, and only in the square', async () => {
+            const y = await unreachable();
+            y.goTo('dungeon');
+            y.press(REJOIN_PAD_BUTTONS.retry);
+            expect(y.rejoin.reopenUnreachable).not.toHaveBeenCalled();
+            y.goTo('hub');
+            y.press(REJOIN_PAD_BUTTONS.retry);
+            expect(y.rejoin.reopenUnreachable).toHaveBeenCalledOnce();
+            TestBed.resetTestingModule();
+            const x = await unreachable();
+            x.press(REJOIN_PAD_BUTTONS.close);
+            expect(x.rejoin.dismissUnreachable).toHaveBeenCalledOnce();
+        });
+
+        it('waits while a dialog is up: Play Together says it there', async () => {
+            const { root, dialogsOpen, fixture } = await unreachable();
+            dialogsOpen.set(true);
+            fixture.detectChanges();
+            expect(root.querySelector('.banner')).toBeNull();
+            dialogsOpen.set(false);
+            fixture.detectChanges();
+            expect(root.querySelector('.banner')).not.toBeNull();
+        });
+
+        it('a rejoin still trying says it in its own line, with Cancel', async () => {
+            const { root, rejoin, buttons, fixture } = await setup('rejoining');
+            rejoin.rejoinUnreachable.set(true);
+            fixture.detectChanges();
+            expect(root.textContent).toContain("Can't reach the party service right now. Still trying to rejoin party QK7PW3");
+            expect(buttons().map(b => b.label)).toEqual(['Cancel']);
+        });
     });
 
     it('offers only Dismiss on a report with nothing to retry', async () => {

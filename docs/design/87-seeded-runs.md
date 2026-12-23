@@ -519,10 +519,13 @@ held when all three of these are true:
 
 1. **The brought slot revision was scanned.** Otherwise it fails
    `unscanned`: a push's scan can fail without failing the push.
-2. **Its lineage is signed.** No scan of that revision says
-   `stamp-unsigned` or `stamp-signature-mismatch`, otherwise it fails
-   `lineage`. An operator's dismissal does not excuse a stamp, and a server
-   with no signing key puts nobody on the board.
+2. **Its lineage is signed.** The newest scan of that revision does not say
+   `stamp-unsigned`, and no scan of it says `stamp-signature-mismatch`,
+   otherwise it fails `lineage`. (Until api-time `75ec0fc9`, 2026-12-23, any
+   unsigned scan of the revision failed it, which kept a new account's daily
+   off the board: a first push has no stamp to carry.) An operator's
+   dismissal does not excuse a stamp, and a server with no signing key puts
+   nobody on the board.
 3. **No flag on the team stands at that revision or any earlier one.**
    Otherwise it fails `team-flag`. The flags on the team are `xp-gain`,
    `roster-gain`, `shiny-gain`, `saved-in-future`, a
@@ -537,8 +540,9 @@ Money, bank, unlock and item flags are not about the team. The daily is
 played level-synced with the run's own starting kit (§4.1), so neither the
 bag nor the purse enters it.
 
-**The rest of SR-8, as built** (pmd-contracts and api-time #7166; the client
-fleet job 11333, 2026-12-23):
+**The rest of SR-8, as built.** #7166 is the contracts and server half
+(fleet job 10983: pmd-shared `227c2fc`, api-time `f837bca3`). #7167 is the
+client half (fleet job 11333, 2026-12-23).
 
 - **The open names its save.** A signed-in Daily Descent pushes the save
   first and sends its slot, revision and `saveBlobHash` on
@@ -546,18 +550,37 @@ fleet job 11333, 2026-12-23):
   `SyncService.worldTicketSave` a world ticket uses. The wait is bounded
   (`BALANCE.seededSaveTimeoutMs`): with no push landed in time the open names
   no save, and the attempt still records. A weekly names none.
-- **The attempt keeps the verdict.** `team` on the open's ticket and on the
-  end's result is `held`, `unnamed`, `out-of-sync`, `unscanned`, `lineage` or
-  `team-flag`. Only its own player is told. The client keeps it with the
+- **No verdict refuses the open** (decided). The team is judged once, at the
+  open, and the attempt starts, records and goes on the friends board
+  whatever the answer. The verdict decides only whether it may reach the
+  public daily board.
+- **The attempt keeps the verdict**, with the slot and revision it was judged
+  on (`pmd_seeded_attempt.team_verdict`, `team_slot`, `team_revision`; all
+  null on a weekly and on a daily opened before SR-8). `team` on the open's
+  ticket and on the end's result is `held`, `unnamed`, `out-of-sync`,
+  `unscanned`, `lineage` or `team-flag`.
+- **The verdict is told to its own player only** (decided). No board row
+  carries it, on either board. The client keeps it with the
   recorded result in the save, and the result screen says whether the result
   can go on the public board, or why not. A response with no verdict, or one
   this build does not know, records as before and shows no line.
 - **The public daily board** is `GET /pmd/seeded/board/public?mode=daily`,
   behind the same Friends / Everyone choice as the weekly's. The server
-  leaves out every attempt whose team is not held, judging each held one
-  again at every read, so a public row carries no verdict and the client has
-  no team filter of its own: it shows the rows of its latest read and keeps
-  none from an earlier one. A line above the table says where the player's
+  leaves out every attempt whose team is not held before it ranks the rest,
+  so the client has no team filter of its own: it shows the rows of its
+  latest read and keeps none from an earlier one.
+- **Only an attempt the open judged `held` is judged again, at each read**
+  (decided), from the scans of the same slot and revision. One whose team is
+  no longer held (a later scan of that revision, such as a world join's,
+  raised a flag) is left out of that read. The recorded verdict does not
+  move, so the attempt comes back if an operator dismisses the flag. Any other
+  verdict is final: an attempt judged `unscanned` or `team-flag` at the open
+  never joins the board, even if its save would pass now.
+- **The daily uses the weekly's review hold** (decided): the same top 10
+  ranks (`SEEDED_PUBLIC_BOARD_LIMITS.heldRows`, §5.3.3), counted over the
+  held teams only, so the hold never covers a row nobody can see. This
+  "hold" is the admin review; a `held` team is the check above.
+- **The player's own line.** A line above the table says where the player's
   own result stands: on the board, not on it and why, or no longer on it.
   The route is public, so an expired access token is read as a guest; a held
   result the board does not mark is read once more under a renewed session
@@ -1776,10 +1799,10 @@ What that settles, from §11.3's row for (d):
   filed ticket also needs salt-api added to its dependencies (§8).
 - #6434 done SR-8's team check, `seededTeamCheck` (§5.3.1, fleet job
   10088, 2026-12-15). The ticket closed with that piece only.
-- #7166 done SR-8's contracts and server half: the open naming its save,
-  the attempt's verdict column, and the public daily board of held teams
-  (§5.3.1).
-- none (built 2026-12-23 by fleet job 11333): SR-8's client half, the save
+- #7166 done SR-8's contracts and server half (fleet job 10983): the open
+  naming its save, the attempt's verdict column, and the public daily board
+  of held teams (§5.3.1, "The rest of SR-8, as built").
+- #7167 done SR-8's client half (fleet job 11333, 2026-12-23): the save
   named at the open, the verdict on the result screen and the public daily
   board (§5.3.1, "The rest of SR-8, as built").
 - none (filed by fleet job 10697 on 2026-12-20 from its final message,

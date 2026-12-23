@@ -83,8 +83,10 @@ let nextPartyDialogId = 0;
  * The join notice's words. "Waiting" until `BALANCE.partyJoinNoPeerMs` has
  * passed with nobody there; then what to do about it (PMD-ONLINE-Y): check
  * the code and that the party is still open when a relay answered and found
- * nobody, check the connection when no relay could be reached. Either way
- * the room stays open, so the notice says a teammate can still arrive.
+ * nobody. When no relay delivered anything for the room (`no-signaling`,
+ * after `BALANCE.partyNoSignalingMs`) nobody can say whether it is empty, so
+ * the notice does not: the party service cannot be reached right now. Either
+ * way the room stays open, so the notice says a teammate can still arrive.
  *
  * A teammate who answered and could not be reached (`no-route`) is a network
  * that blocks a direct path: two devices on one Wi-Fi with no hairpin and no
@@ -99,7 +101,7 @@ let nextPartyDialogId = 0;
 export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null, hasRelay = true): string {
     if (linked) return 'story.party.join.connected';
     if (unanswered === 'no-peer') return 'story.party.join.no-peer';
-    if (unanswered === 'no-relay') return 'story.party.join.no-relay';
+    if (unanswered === 'no-signaling') return 'story.party.join.no-signaling';
     if (unanswered === 'no-route') return hasRelay ? 'story.party.join.no-route' : 'story.party.join.no-route-guest';
     return 'story.party.join.waiting';
 }
@@ -498,12 +500,21 @@ export class PartyDialogComponent {
      * `joinParty` resolving true means the ROOM opened, not that anybody is
      * in it — a Trystero room nobody else is in opens just the same. Whether
      * a teammate connected is the session's live-link state.
+     *
+     * A party service that cannot be reached is said of any room we are in,
+     * joined here or not: one we created, one an invite opened, or this
+     * dialog closed and opened again.
      */
     protected readonly joinNotice = computed(() => {
+        if (this.unreachable()) {
+            return String(this.trans.instant('story.party.join.no-signaling', { code: this.session.shareCode() }));
+        }
         const code = this.joinedCode();
         if (code === null || this.session.shareCode() !== code) return null;
         return String(this.trans.instant(this.joinNoticeKey(), { code }));
     });
+    private readonly unreachable = computed(() =>
+        this.session.isActive() && this.session.joinUnanswered() === 'no-signaling' && !this.session.hasLivePeers());
     private readonly joinNoticeKey = computed(() =>
         joinNoticeKey(
             this.session.hasLivePeers(),
@@ -565,14 +576,20 @@ export class PartyDialogComponent {
     /**
      * Retry is offered once the join notice says what went wrong
      * (`joinUnanswered`) and nobody is linked: it opens the same code afresh,
-     * with its own one automatic retry, as Join did.
+     * with its own one automatic retry, as Join did. A room this dialog did
+     * not join (one we created) is reopened as it was.
      */
     protected readonly canRetryJoin = computed(() =>
         this.joinNotice() !== null && !this.session.hasLivePeers() && this.session.joinUnanswered() !== null);
 
     protected async retryJoin(): Promise<void> {
         const code = this.joinedCode();
-        if (code !== null) await this.openJoin(code);
+        if (code !== null) {
+            await this.openJoin(code);
+            return;
+        }
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) return;
+        if (!(await this.session.reopenParty({ retryOnce: true }))) this.notice.set(this.t('story.party.dialog.no-signaling'));
     }
 
     private async openJoin(code: string): Promise<void> {

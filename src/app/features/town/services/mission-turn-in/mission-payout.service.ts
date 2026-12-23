@@ -20,6 +20,7 @@ import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { getStoryQuest, type StoryQuestDef } from '../../../story/config/story-quests';
 import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -214,7 +215,8 @@ export class MissionPayoutService {
     /**
      * The rank-up ceremony, one story box per tier crossed. Resolves when
      * the last one closes. A tier that teaches a recipe says so on a last
-     * line (doc 53 §15), the first time only.
+     * line (doc 53 §15), and one that opens a quest names it, the first
+     * time only.
      */
     async showRankUps(crossed: readonly RankUp[]): Promise<void> {
         const learned = await this.learnRankRecipes(crossed);
@@ -237,6 +239,7 @@ export class MissionPayoutService {
                 ...taughtBy(tier)
                     .filter(id => learned.has(id))
                     .map(id => this.t('story.board.rank-up.recipe', { name: craftOutputName(id, (key, params) => this.t(key, params)) })),
+                ...questsOpenedBy(tier).map(quest => this.t('story.board.rank-up.quest', { title: this.t(quest.titleKey) })),
             ];
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
                 StoryTextDialogComponent,
@@ -281,6 +284,12 @@ export class MissionPayoutService {
 /** The recipes a crossed tier teaches; none when it is climbed back into. */
 function taughtBy(tier: RankUp): string[] {
     return tier.repeat ? [] : recipesTaughtAtRank(tier.tier);
+}
+
+/** The quest a tier opens on the bulletin board, as a list; none when it is climbed back into. */
+function questsOpenedBy(tier: RankUp): StoryQuestDef[] {
+    const quest = tier.repeat || !tier.opensQuest ? undefined : getStoryQuest(tier.opensQuest);
+    return quest ? [quest] : [];
 }
 
 /**

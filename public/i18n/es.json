@@ -6074,7 +6074,7 @@
                 "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
                 "connected": "Conectado al equipo {{code}}: otro jugador está enlazado.",
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
-                "no-relay": "El equipo {{code}} no puede conectar con los servidores de emparejamiento. Comprueba tu conexión a internet. Esta sala sigue abierta y lo sigue intentando; o sal del equipo y vuelve a intentarlo más tarde.",
+                "no-signaling": "Ahora mismo no se puede conectar con el servicio de equipos, así que el equipo {{code}} aún no puede encontrar a otros jugadores. La sala sigue abierta y lo sigue intentando. Comprueba tu conexión a internet o vuelve a intentarlo.",
                 "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Vuelve a intentarlo o prueba otra red. Si compartís wifi, uno de los dos puede pasarse a datos móviles.",
                 "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes."
             },
@@ -6096,7 +6096,8 @@
                 "rejoining": "Volviendo al grupo {{code}}… esperando hasta {{seconds}} segundos a un compañero.",
                 "rejoined": "Has vuelto al grupo {{code}}.",
                 "empty": "Ningún compañero del grupo {{code}} respondió en {{seconds}} segundos: juegas en solitario.",
-                "offline": "No se pudo conectar con la red de señalización; tu grupo sigue guardado.",
+                "no-signaling": "Ahora mismo no se puede conectar con el servicio de grupos. Se sigue intentando volver al grupo {{code}}…",
+                "offline": "Ahora mismo no se puede conectar con el servicio de grupos. Tu grupo sigue guardado.",
                 "cancel": "Cancelar",
                 "try-again": "Reintentar",
                 "dismiss": "Cerrar"
@@ -6112,7 +6113,7 @@
                 "label": "Jugar juntos",
                 "leave": "Salir del equipo",
                 "left": "Has salido del equipo.",
-                "no-signaling": "No se pudo conectar con la red de señalización.",
+                "no-signaling": "Ahora mismo no se puede conectar con el servicio de equipos.",
                 "retry": "Reintentar",
                 "sign-in": "Iniciar sesión",
                 "share-hint": "Compártelo con hasta {{count}} amigos y luego entrad en cualquier mazmorra por la puerta.",
@@ -7073,6 +7074,7 @@
                 "pp-full": "PP ya al máximo",
                 "status": "{{count}} por curar",
                 "status-none": "nada que curar",
+                "status-guard": "nada que curar, protege {{turns}} turnos",
                 "stat": "{{stat}}: {{value}}",
                 "level": "Nv {{level}}",
                 "level-min": "Nv 1: no puede bajar más",
@@ -8474,7 +8476,13 @@
                 "forestCursed": "También es de tipo Planta.",
                 "trickOrTreated": "También es de tipo Fantasma.",
                 "discharged": "No es de tipo Eléctrico durante el resto del piso. Electropalmas falla.",
-                "roosting": "No es de tipo Volador hasta su próximo turno."
+                "roosting": "No es de tipo Volador hasta su próximo turno.",
+                "poisonGuard": "No puede ser envenenado.",
+                "paralysisGuard": "No puede quedar paralizado.",
+                "sleepGuard": "No puede dormirse ni adormecerse.",
+                "burnGuard": "No puede sufrir quemaduras.",
+                "freezeGuard": "No puede quedar congelado.",
+                "lumGuard": "No puede dormirse ni quedar envenenado, quemado, paralizado, congelado o confuso."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -10975,6 +10983,17 @@
                     "2": "Pelipper sella el registro de entregas con una dignidad tremenda."
                 }
             },
+            "skitty-first-day": {
+                "intro": {
+                    "1": "Chansey: “Skitty venía hoy a mi mostrador para unirse al gremio. No ha llegado, cielo.”",
+                    "2": "Chansey: “El camino cruza el Campo Relámpago, y a Skitty le dan miedo los truenos. Por favor, buscad a Skitty y traedlo al pueblo.”"
+                },
+                "outro": {
+                    "1": "Skitty escribe su nombre en el libro de Chansey. Ya es miembro del gremio.",
+                    "2": "Chansey: “Tengo un Lazo Amistad para vosotros, cielo. Yo lo llevaba cuando era nueva aquí y no conocía a nadie.”",
+                    "3": "Chansey: “Dádselo a vuestro líder para que lo lleve. Más Pokémon de los que venzáis en las mazmorras querrán unirse a vosotros.”"
+                }
+            },
             "genie-stormfront": {
                 "intro": {
                     "1": "Maractus: “Ahora las lluvias llegan todas de golpe: las llanuras se inundan y luego se agrietan de sequía durante semanas.”",
@@ -11974,7 +11993,8 @@
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
                 "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
-                "recipe": "📜 Nueva receta: {{name}}"
+                "recipe": "📜 Nueva receta: {{name}}",
+                "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}"
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
@@ -17260,6 +17280,7 @@
             "temporal-echo": "El segundo que se escapó",
             "nightmare-patient": "El que no despierta",
             "canyon-post": "La carta que nadie podía entregar",
+            "skitty-first-day": "El primer día de Skitty",
             "genie-stormfront": "Dos tormentas, un cielo",
             "genie-landsong": "El surco fértil",
             "tao-embers": "La verdad entre las cenizas",
@@ -20309,6 +20330,30 @@
                 "roosting": {
                     "applied": "¡{{name}} plegó las alas y perdió el tipo Volador!",
                     "expired": "{{name}} volvió a desplegar las alas."
+                },
+                "poisonGuard": {
+                    "applied": "¡El veneno no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiveneno de {{name}} se pasó."
+                },
+                "paralysisGuard": {
+                    "applied": "¡La parálisis no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiparálisis de {{name}} se pasó."
+                },
+                "sleepGuard": {
+                    "applied": "¡El sueño no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antisueño de {{name}} se pasó."
+                },
+                "burnGuard": {
+                    "applied": "¡Las quemaduras no afectarán a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antiquemaduras de {{name}} se pasó."
+                },
+                "freezeGuard": {
+                    "applied": "¡La congelación no afectará a {{name}} durante un tiempo!",
+                    "expired": "La Guardia antihielo de {{name}} se pasó."
+                },
+                "lumGuard": {
+                    "applied": "¡Los problemas de estado no afectarán a {{name}} durante un tiempo!",
+                    "expired": "La Guardia Ziuela de {{name}} se pasó."
                 }
             },
             "move": {
@@ -21077,7 +21122,13 @@
                 "forestCursed": "Condena Silvana",
                 "trickOrTreated": "Halloween",
                 "discharged": "Descargado",
-                "roosting": "Respiro"
+                "roosting": "Respiro",
+                "poisonGuard": "Guardia antiveneno",
+                "paralysisGuard": "Guardia antiparálisis",
+                "sleepGuard": "Guardia antisueño",
+                "burnGuard": "Guardia antiquemaduras",
+                "freezeGuard": "Guardia antihielo",
+                "lumGuard": "Guardia Ziuela"
             }
         },
         "name": {

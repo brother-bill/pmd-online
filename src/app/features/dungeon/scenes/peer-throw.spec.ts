@@ -364,7 +364,11 @@ describe('a host-resolved cure and level drop on every screen (doc 55 ticket 8)'
         for (const s of [thrower, host, observer]) draw(s, used);
 
         // Applied on arrival, so the ordered events behind it find it…
-        for (const s of [thrower, observer]) expect(typesOf(s.enemy)).toEqual([]);
+        for (const s of [thrower, observer]) {
+            expect(typesOf(s.enemy)).toEqual([]);
+            // …with the guard the berry left on it (doc 07 §6)…
+            expect(s.turnEngine.applyReplicatedEnemyEffect).toHaveBeenCalledWith(expect.any(String), ['lumGuard'], {}, { quiet: true, showInMs: landing });
+        }
         expect(host.turnEngine.applyReplicatedEnemyChange).not.toHaveBeenCalled();
         // …and the row shows it with the throw's landing, as the log does.
         for (const s of [thrower, observer]) {
@@ -374,9 +378,10 @@ describe('a host-resolved cure and level drop on every screen (doc 55 ticket 8)'
         }
         host.clock.advanceTo(landing);
         for (const s of [thrower, host, observer]) {
-            expect(typesOf(s.enemy)).toEqual(typesOf(hostEnemy));
+            expect(typesOf(s.enemy).filter(type => type !== 'lumGuard')).toEqual([]);
             expect(s.seen.lines).toContain(`${landing} dungeon.log.item.threw`);
         }
+        expect(typesOf(hostEnemy)).toEqual(['lumGuard']);
     });
 
     it('drops the enemy’s level to the host’s on thrower, host and observer', () => {

@@ -91,9 +91,14 @@ combat starts on the same turn engine.
   `boss-scene-framing.spec.ts` stages every registry floor on six screens
   and pins what each one shows (`src/testing/goldens/boss-scene-framing.golden.json`).
 
-## §2 Boss recruitment (revisit only)
+## §2 Boss recruitment (a revisit, or a shiny boss)
 
-- **First clear: recruitment impossible** — the boss faints, story proceeds.
+- **First clear:** a plain boss faints and the story proceeds, with no
+  offer. A boss that rolled **shiny** asks to join (owner, 2026-12-23: the
+  next run rolls a new coat, so the player could not go back for it). The
+  offer comes where a revisit's does, after the boss's closing scene, with
+  the clear, the story beat and the first-clear rewards already given. In a
+  party each member is judged on their own first clear.
 - **Revisits:** beating the boss again rolls recruitment:
 
 ```
@@ -111,11 +116,11 @@ bossRecruitChance = 20%                        // base, per user spec
 - A swarm boss (`boss.count` above 1, Tiny Woods' Bidoof ×2) never rolls,
   and nor does a guardian the party passes without a fight.
 - A boss that rolled shiny (§1, `BALANCE.shinyBossChance`) skips the roll:
-  beaten on a revisit it always asks to join, and joins shiny (owner,
-  2026-12-06, #5810: a boss cannot be rescued, so a failed roll lost the
-  shiny for good). The coat is a hash of the shared run seed, so the whole
-  party is asked. The first-clear rule, the ownership rule below and the
-  roster cap still hold.
+  beaten on a first clear or a revisit, it always asks to join, and joins
+  shiny (owner, 2026-12-06, #5810: a boss cannot be rescued, so a failed
+  roll lost the shiny for good). The coat is a hash of the shared run seed,
+  so the whole party is asked. The swarm and no-fight rules above, the
+  ownership rule below and the roster cap still hold.
 
 - Owning one already (owner, 2026-12-20, #7036). This covers every
   single-boss guardian, legendary or not, and changes no reward.
@@ -139,8 +144,15 @@ bossRecruitChance = 20%                        // base, per user spec
   box is up resumes the same boss in the same coat. The parked row therefore
   names the boss as taken (`PmdRunState.bossTakenFloor`) before the roster
   does (`BossFloor.payBossOnce`), and the resumed fight offers nothing. A
-  Pit trial's prize follows the same rule, held at the register or not. A
-  declined offer is not a recruit and may come again on the resume.
+  Pit trial's prize follows the same rule, held at the register or not, and
+  so does a shiny that joined on a first clear, whose resume is already a
+  revisit because the clear is recorded before the offer. A declined offer
+  is not a recruit and may come again on the resume. The save keeps the same
+  mark apart from the row (`PmdTownRecords.bossesTaken`, `boss-taken.ts`,
+  the newest 64), so a guest who gives its parked run up and follows the
+  host's resume of that run is not asked twice either. The mark names the
+  run by its seed and its coat salt: a seed played again is a fresh run, and
+  its boss asks as ever.
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 
@@ -321,7 +333,7 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 - [x] Boss floor scene path: arena build, dialogue, fight, victory/defeat flow
 - [x] Bidoof ×2 opener (the done-list said ×4 until 2026-12-03); `bossScript` hook for gimmick bosses
-- [x] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
+- [x] Boss recruitment on a revisit (a shiny boss on a first clear too) with rank/item modifiers; uniqueness enforced
 - [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
 - [x] Party of 2 with the collapse flow (the faint cascade was replaced by the leader-faint rule, §4)
 - [x] XP/level/move-learn engines with unit tests

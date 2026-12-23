@@ -1,5 +1,5 @@
 import { RANK_TIERS } from '../../config/rank.config';
-import { highestTierReached, rankRepeatGrantId, rankTierPaidFlag, rankUpsFor, unrecordedHeldTierFlags } from './rank-rewards';
+import { OLD_GOLD_GIFT, highestTierReached, oldGoldGiftState, rankQuestFlag, rankRepeatGrantId, rankTierPaidFlag, rankUpsFor, unrecordedHeldTierFlags } from './rank-rewards';
 
 /** Tier rewards pay once per save (owner 2026-12-19, Discord #bugs 2026-12-18). */
 describe('rank rewards: once per save', () => {
@@ -26,7 +26,7 @@ describe('rank rewards: once per save', () => {
         const ups = rankUpsFor(bronze.rpNeeded, gold.rpNeeded, { [rankTierPaidFlag(3)]: true });
         expect(ups.rankUps.map(up => [up.name, up.repeat ?? false])).toEqual([['Silver', true], ['Gold', false]]);
         expect(ups.money).toBe(gold.rewardMoney);
-        expect(ups.paidFlags).toEqual({ [rankTierPaidFlag(4)]: true });
+        expect(ups.paidFlags).toEqual({ [rankTierPaidFlag(4)]: true, [rankQuestFlag(gold.opensQuest!)]: true });
     });
 
     it('crossing nothing pays and records nothing', () => {
@@ -45,6 +45,26 @@ describe('rank rewards: once per save', () => {
         expect(highestTierReached(bronze.rpNeeded, { [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true })).toBe(3);
         expect(highestTierReached(silver.rpNeeded, { [rankTierPaidFlag(2)]: true, 'some.other-flag': true })).toBe(3);
         expect(highestTierReached(0, { [rankTierPaidFlag(4)]: false })).toBe(1);
+    });
+
+    it("opens a tier's quest on the first climb only", () => {
+        const gold = RANK_TIERS[3];
+        const flag = rankQuestFlag(gold.opensQuest!);
+        expect(rankUpsFor(silver.rpNeeded, gold.rpNeeded, {}).paidFlags[flag]).toBe(true);
+        expect(rankUpsFor(silver.rpNeeded, gold.rpNeeded, { [rankTierPaidFlag(4)]: true }).paidFlags).toEqual({});
+        // Recording a tier an older save holds never opens its quest.
+        expect(unrecordedHeldTierFlags(gold.rpNeeded, {})).not.toHaveProperty([flag]);
+    });
+
+    it('says what an undelivered old Gold gift is worth to the save now open', () => {
+        const gold = RANK_TIERS[3];
+        const state = (rankPoints: number, storyFlags: Record<string, boolean>) => oldGoldGiftState({ rankPoints, storyFlags });
+        expect(OLD_GOLD_GIFT.questId).toBe(gold.opensQuest);
+        expect(state(gold.rpNeeded, {})).toBe('owed');
+        // Docked below Gold after it was paid: still that save's gift.
+        expect(state(silver.rpNeeded, { [rankTierPaidFlag(4)]: true })).toBe('owed');
+        expect(state(silver.rpNeeded, {})).toBe('waiting');
+        expect(state(gold.rpNeeded, { [rankQuestFlag(OLD_GOLD_GIFT.questId)]: true })).toBe('replaced');
     });
 
     it('keys a repeat reward by tier and award', () => {

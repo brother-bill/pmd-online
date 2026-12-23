@@ -192,6 +192,25 @@ describe('ownRunResume', () => {
         expect(resume).not.toHaveProperty('shopHostile');
     });
 
+    it('keeps a cure berry\'s guard on its own floor only (doc 07 §6)', () => {
+        const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
+        const row = parked({ party: [{ ...member, guards: { burnGuard: 12 } }] });
+        expect(ownRunResume(row, 2).party).toEqual([{ ...member, guards: { burnGuard: 12 } }]);
+        expect(ownRunResume(row, 4).party).toEqual([member]);
+    });
+
+    it('gives way to the party\'s record of the floor, on whatever floor it was parked (owner 2026-12-23)', () => {
+        const floorTaken = { lootedTiles: ['1,1', 'room@3,3'], trapUses: {} };
+        for (const floorNumber of [2, 3]) {
+            const plan = classifyRejoinFollow([parked({ floorNumber })], partyRun({ floorTaken }));
+            expect(plan.kind === 'own' && plan.resume).toMatchObject({ floor: 2, money: 350, ...floorTaken });
+        }
+        // Our own purchases off the bazaar's shelf are ours
+        const buyer = parked({ lootedTiles: ['4,7', 'bazaar-sold:2'] });
+        expect(ownRunResume(buyer, 2, floorTaken).lootedTiles).toEqual(['1,1', 'room@3,3', 'bazaar-sold:2']);
+        expect(ownRunResume(buyer, 4, floorTaken).lootedTiles).toEqual(['1,1', 'room@3,3']);
+    });
+
     it('keeps the shinies knocked out on its own floor only, and leaves the coat salt to the run start (owner 2026-12-19)', () => {
         const row = parked({ coatSalt: 0x51a7, coatsTaken: [3] });
         expect(ownRunResume(row, 2).coatsTaken).toEqual([3]);

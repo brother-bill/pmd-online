@@ -347,7 +347,7 @@ does not.
 |---|---|---|---|
 | Wild recruit after a defeat | `DungeonScene.offerWildRecruit`; `TurnEngine.hasRecruitRoom` | In the dungeon log only, with no "wants to join" line (since 2026-12-22): `story.register.cap.wild`, "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk." | **Yes.** It stays wild, a shiny too (owner, 2026-12-22). |
 | Wild recruit, server redeem refused (`acquisition.roster-cap`) | `registry.service.ts:1105` | `story.register.acquisition.roster-cap` exists, but the team desk's notice shows the pending count first ("Guild Register: N still to file"), so the cap line is never seen. | No: kept unsealed, retried until `redeemBy` (48 h). |
-| Boss revisit recruit | `BossFloor.maybeRecruitBoss` | Dungeon log only, in either coat: `story.register.cap.boss`, "…offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again." | The offer survives. **A shiny guardian is lost**: its coat is a hash of the run seed, so a later visit is almost never shiny. |
+| Boss recruit (a revisit, or a shiny on a first clear too) | `BossFloor.maybeRecruitBoss` | Dungeon log only, in either coat: `story.register.cap.boss`, "…offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again." | The offer survives. **A shiny guardian is lost**: its coat is a hash of the run seed, so a later visit is almost never shiny. |
 | Weekly raid legendary | `boss-floor.ts:3500` | Story dialog: `story.register.cap.raid_held` | No: held in `pendingPrizes`, claimed at the register. |
 | Pit trial prize | `boss-floor.ts:3662` | Dungeon log: `story.register.cap.prize_held` | No: held the same way. |
 | Egg hatch | `egg-hatch.service.ts:115`, dialog | `story.eggs.hatch.roster-full`, "…so the Egg can't hatch yet. It will wait until you make room." The "Your Egg is moving!" notice still fires at the cap, and a server 409 for a full register is shown as "isn't time for this Egg yet". | No: the Egg waits. |
@@ -409,8 +409,8 @@ string in en, es and ja, and no number changes. **(decided)**
    **The owner's rule (2026-12-22): "we also don't want to store shinies
    either even if we reach the cap. Do we really need to overflow
    pokemon?"** A shiny is refused like any other: a wild one, one fished up
-   in a dungeon (doc 27 §2.3) or at Whiscash Pond, and a guardian on a
-   revisit, which keeps `story.register.cap.boss`. The pond says
+   in a dungeon (doc 27 §2.3) or at Whiscash Pond, and a boss
+   guardian, which keeps `story.register.cap.boss`. The pond says
    `story.fishing.msg.storageFull`. This item first had them held in
    `pendingPrizes` and claimed at the register. That was built on 2026-12-22
    and taken back before it was deployed. A row a save already holds is

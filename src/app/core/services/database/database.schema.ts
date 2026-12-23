@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 21,
+    version: 22,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1191,6 +1191,8 @@ export const pmdRunStateSchema = {
                 moves: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 64 } },
                 pp: { type: 'array', maxItems: 4, items: { type: 'integer', minimum: 0 } },
                 moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
+                /** Turns left on each cure berry's guard (v22, doc 07 §6). */
+                guards: { type: 'object', additionalProperties: { type: 'integer', minimum: 1, maximum: 1000 } },
             },
             required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
         },
@@ -1245,7 +1247,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 10,
+    version: 11,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1370,6 +1372,14 @@ export const pmdTownRecordsSchema = {
          * row. Added in v10.
          */
         eggs: {
+            type: 'object',
+        },
+        /**
+         * Bosses already given on a run that may be resumed (owner
+         * 2026-12-23): `{ v: 1, marks }`, bounded by its writer. Opaque like
+         * `crafting` — `boss-taken.ts` reads it. Added in v11.
+         */
+        bossesTaken: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */

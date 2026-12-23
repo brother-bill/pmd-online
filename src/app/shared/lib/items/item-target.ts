@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { isBerryGuard } from '../berry-guards/berry-guards';
 import {
     isThrowOnlyItem,
     lookalikeCounterpart,
@@ -291,14 +292,17 @@ export function partyTargetRow(
 
         case 'cure-status': {
             const present = (member.statuses ?? []).map(status => status.type);
+            // A cure berry's guard is nothing to cure (doc 07 §6).
             const count =
                 effect.statuses === 'all'
-                    ? present.length
+                    ? present.filter(type => !isBerryGuard(type)).length
                     : present.filter(type =>
                           (effect.statuses as readonly string[]).includes(type),
                       ).length;
-            return count > 0
-                ? row(logLine('story.bag.target.status', { count }))
+            if (count > 0) return row(logLine('story.bag.target.status', { count }));
+            // Nothing to cure, but the berry's guard is worth eating it for.
+            return effect.guard
+                ? row(logLine('story.bag.target.status-guard', { turns: BALANCE.berryGuardTurns }))
                 : row(logLine('story.bag.target.status-none'), true);
         }
 

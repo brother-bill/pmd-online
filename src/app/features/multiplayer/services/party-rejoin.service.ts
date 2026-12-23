@@ -19,9 +19,10 @@ import { normalizeShareCode } from '../../../shared/lib/net/share-code';
  * `rejoining` is the cancellable in-flight state: an automatic, irreversible
  * re-entry would trap a player who refreshed to LEAVE. `empty` means no peer
  * was reachable inside the window (not proof that nobody exists), so the
- * code is kept for Try again until Dismiss or the TTL; `offline` is a
- * synchronous signaling failure, which is not the code's fault and does not
- * clear it either. `full` means the party filled our seat while we were away
+ * code is kept for Try again until Dismiss or the TTL; `offline` is signaling
+ * that failed: the room did not open, or no relay delivered anything for it
+ * the whole window (`no-signaling`). That is not the code's fault and does
+ * not clear it either. `full` means the party filled our seat while we were away
  * (`MAX_PEERS`): the session was refused and has left, and the code is
  * forgotten with it.
  */
@@ -114,6 +115,25 @@ export class PartyRejoinService {
     readonly notifying = computed(() => this._status() !== 'idle' && !this._dismissed());
     /** A settled window the player can open again (the banner's Try again). */
     readonly canTryAgain = computed(() => this._status() === 'empty' || this._status() === 'offline');
+    /** The attempt whose "cannot reach" notice the player put away (`dismissUnreachable`). */
+    private readonly unreachableDismissed = signal<number | null>(null);
+    /**
+     * A party room is open and no signaling relay delivers anything for it
+     * (`no-signaling`), whoever opened it: the party dialog, since closed, or
+     * an accepted invite, which has no screen of its own. The banner says so
+     * and offers Try again. Not during a rejoin, whose own line says it, and
+     * not in a dungeon, where reopening a room is not the player's to want.
+     */
+    readonly unreachable = computed(() =>
+        this.session.isActive() &&
+        this.session.joinUnanswered() === 'no-signaling' &&
+        !this.session.hasLivePeers() &&
+        this._status() !== 'rejoining' &&
+        !this.run.isActive() &&
+        this.unreachableDismissed() !== this.session.connectionAttemptsRecorded());
+    /** The window that is open has heard from no relay either. */
+    readonly rejoinUnreachable = computed(() =>
+        this._status() === 'rejoining' && this.session.joinUnanswered() === 'no-signaling');
     /**
      * A follow answer is still owed: the caller of `followRejoinedParty` has
      * not heard yet, and could still be told to go underground (doc 52 §3.3
@@ -280,6 +300,18 @@ export class PartyRejoinService {
     dismiss(): void {
         this._dismissed.set(true);
         if (this._status() === 'empty' && recallParty()?.code === this._code()) forgetParty();
+    }
+
+    /** Try again on a room no relay delivers for: the same room, opened afresh. The player's press, so the gate asks. */
+    async reopenUnreachable(): Promise<void> {
+        if (!this.unreachable()) return;
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) return;
+        if (this.unreachable()) await this.session.reopenParty();
+    }
+
+    /** Put that notice away until another room is opened. The room stays open and keeps trying. */
+    dismissUnreachable(): void {
+        this.unreachableDismissed.set(this.session.connectionAttemptsRecorded());
     }
 
     /**
@@ -557,7 +589,7 @@ export class PartyRejoinService {
         this.activeSessionEpoch = null;
         // Settled BEFORE the leave, so nothing reads our own leave as a room
         // somebody else replaced this attempt with.
-        this.settle('empty');
+        this.settle(this.session.joinUnanswered() === 'no-signaling' ? 'offline' : 'empty');
         void this.session.leaveParty();
         restoreParty(remembered);
     }

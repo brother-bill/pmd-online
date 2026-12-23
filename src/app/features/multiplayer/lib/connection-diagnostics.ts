@@ -208,6 +208,29 @@ export function relaySocketCounts(sockets: Record<string, { readyState: number }
     return `open:${counts.open} connecting:${counts.connecting} closed:${counts.closed}`;
 }
 
+/** Whose events the relays brought back for a room, the most telling first (`signaling-delivery.ts`). */
+export type SignalingHeard = 'peer' | 'own' | 'none';
+
+/** One relay in an attempt, by its 1-based position in `PARTY_SIGNALING_RELAYS`. */
+export interface RelaySignaling {
+    relay: number;
+    state: RelaySocketState;
+    /** Our announcement for this room went out on it. */
+    announced: boolean;
+    /** It delivered an event for this room, our own included. */
+    delivered: boolean;
+    /** It answered one of our events with a refusal (`OK false`). */
+    refused: boolean;
+}
+
+/** What an attempt's signaling came to so far. */
+export interface SignalingFacts {
+    relays: RelaySignaling[];
+    heard: SignalingHeard;
+    /** False when an open socket's messages could not be listened to: silence then proves nothing. */
+    observed: boolean;
+}
+
 export interface PeerDiagnostics extends PeerLinkStats {
     /** Trystero's per-session random id, not a network identifier. */
     peerId: string;
@@ -348,17 +371,21 @@ export function connectTimeMs(connectedAt: number, joinedAt: number, pairingStar
 }
 
 /**
- * `no-peer` is the event log's own (`BALANCE.partyJoinNoPeerMs`): a join that
- * reached a relay and found nobody, which Trystero reports as nothing at all.
+ * The last two are the event log's own, for what Trystero reports as nothing
+ * at all: `no-peer` (`BALANCE.partyJoinNoPeerMs`), a join that reached a relay
+ * and found nobody, and `no-signaling` (`BALANCE.partyNoSignalingMs`), a room
+ * for which no relay delivered any event, not even our own announcement
+ * (`signaling-delivery.ts`).
  */
-export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable' | 'no-peer';
+export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable' | 'no-peer' | 'no-signaling';
 
 /**
- * The failures an attempt's diagnostics RECORD, which the Party Status
- * dialog and the issue report show. `no-peer` is telemetry only and is not
- * among them, so the join screens read exactly as before it existed.
+ * The failures an attempt's diagnostics RECORD, in the contract's own words
+ * (`BUG_REPORT_JOIN_FAILURES`). `no-peer` and `no-signaling` are not among
+ * them: the room is still open and may yet connect. The attempt's
+ * `signaling` says what the relays did.
  */
-export type RecordedJoinFailure = Exclude<JoinFailureCategory, 'no-peer'>;
+export type RecordedJoinFailure = Exclude<JoinFailureCategory, 'no-peer' | 'no-signaling'>;
 
 /** A duration as a telemetry tag: coarse enough to search on, too coarse to fingerprint anybody. */
 export type DurationBucket = '<1s' | '1-3s' | '3-10s' | '10-30s' | '>30s';
@@ -426,6 +453,8 @@ export interface JoinAttemptDiagnostics {
     measuredAt: number;
     intent: 'create' | 'join';
     sockets: RelaySocketState[] | null;
+    /** What each relay did for this room; null when the sockets could not be read. */
+    signaling?: SignalingFacts | null;
     turn: 'ok' | 'unconfigured' | 'signed-out' | 'timeout' | 'error' | null;
     connectedPeers: number;
     failure: RecordedJoinFailure | null;
