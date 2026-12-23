@@ -7,8 +7,12 @@ import type { DialogService } from '../../../../../core/services/dialog/dialog.s
 import { GiftService, isMessageOnly, type GiftItemLanding } from '../../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../../core/services/grant/gift-rules';
 import { StoryStateService } from '../../../../story/services/story-state.service';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
@@ -78,6 +82,11 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  * reply box once accepted; the reply goes once, and then reads back on the
  * card, as does a reply written before.
  *
+ * A message runs to 1,000 characters, so past `max-height` its text scrolls
+ * inside the card, line breaks kept, and the card's buttons stay on screen
+ * under it. Its scrollbar is a stop before Accept: the arrows, the d-pad and
+ * the triggers move it, and Left/Right or Tab goes on to the buttons.
+ *
  * Opened unasked, so first focus is the title, never Accept: a button press
  * that reaches it unread (a held A from walking in) must not take a final
  * action, and A or Enter on a heading does nothing (`openGiftsDialog`). The
@@ -88,7 +97,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
     selector: 'app-gifts-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -114,7 +123,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 @let result = results().get(gift.id);
                 <li class="gift" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null" [class.items]="gift.items !== null">
                     @if (gift.pokemon; as mon) {
-                    <p class="name" [attr.aria-label]="nameAria(gift)">
+                    <p class="name" [id]="'gift-name-' + gift.id" [attr.aria-label]="nameAria(gift)">
                         <span aria-hidden="true">{{ name(gift) }}@if (mon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
                         <span class="level" aria-hidden="true">{{ t('story.gift.level', { level: mon.level }) }}</span>
                         @if (gift.status === 'declined' && !result) {
@@ -125,23 +134,17 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     <p class="detail">{{ t('story.gift.moves', { moves: mon.moves.join(', ') }) }}</p>
                     }
                     @if (heldItemName(gift); as item) {
-                    <p class="detail">{{ t('story.gift.holding', { item: item }) }}</p>
-                    }
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
+                    <p class="detail">@if (mon.heldItem; as id) {@if (showsIcon(id)) {<app-item-icon class="item-art" [itemId]="id" (failed)="iconFailed(id)" />}}{{ t('story.gift.holding', { item: item }) }}</p>
                     }
                     } @else if (gift.money !== null) {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span class="poke">{{ name(gift) }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
                         }
                     </p>
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
-                    }
                     } @else if (gift.items; as rows) {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span>{{ name(gift) }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
@@ -149,22 +152,25 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                     </p>
                     <ul class="item-rows">
                         @for (row of rows; track row.itemId) {
-                        <li class="detail">{{ rowText(row.itemId, row.qty) }}</li>
+                        <li class="detail">@if (showsIcon(row.itemId)) {<app-item-icon class="item-art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />}{{ rowText(row.itemId, row.qty) }}</li>
                         }
                     </ul>
-                    @if (gift.message) {
-                    <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
-                    }
                     } @else {
-                    <p class="name">
+                    <p class="name" [id]="'gift-name-' + gift.id">
                         <span>{{ t('story.gift.letter.from') }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
                         }
                     </p>
-                    @if (gift.message) {
-                    <p class="letter-body">{{ gift.message }}</p>
                     }
+                    @if (gift.message; as message) {
+                    <app-pmd-scroll-shell thin class="message-shell">
+                        <p
+                            appPmdDialogScroll
+                            role="group"
+                            [class]="isLetter(gift) ? 'letter-body' : 'message'"
+                            [attr.aria-labelledby]="'gift-name-' + gift.id">{{ isLetter(gift) ? message : t('story.gift.note', { message }) }}</p>
+                    </app-pmd-scroll-shell>
                     }
                     @if (!result?.settled) {
                     <div class="actions">
@@ -329,6 +335,40 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
 
             .message {
                 font-style: italic;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+
+            /* The admin's text scrolls in the card once it is this tall, so
+               the buttons under it stay on screen. A share of the screen, x
+               the pane zoom's inverse like every viewport length in a pane. */
+            .message-shell {
+                margin: 0 0 4px;
+                /* The bar stays inside the card. On a phone the frame's body
+                   is no scroll region, so its bleed would reach this shell. */
+                --pmd-scroll-shell-bleed: 0px;
+            }
+
+            .message-shell > .message,
+            .message-shell > .letter-body {
+                margin: 0;
+                max-height: calc(34dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow-y: auto;
+            }
+
+            /* A note shares its card with what the gift is (a Pokémon has
+               three lines of it), and Accept still has to fit under both on
+               a phone held sideways (390px of height). */
+            .message-shell > .message {
+                max-height: calc(26dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .item-art {
+                display: inline-flex;
+                width: 1.4em;
+                height: 1.4em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
             }
 
             .item-rows {
@@ -458,6 +498,17 @@ export class GiftsDialogComponent {
     /** The gift a reply is in flight for. */
     protected readonly sending = signal<string | null>(null);
 
+    /** Items whose picture would not load: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+    }
+
     constructor() {
         if (this.data.mode === 'mailbox') void this.load();
     }
@@ -570,9 +621,9 @@ export class GiftsDialogComponent {
         return this.t('story.gift.declineAria', { name: this.name(gift) });
     }
 
-    /** One row of an item gift: "Oran Berry ×3" (names are the registry's, as every bag row's). */
+    /** One row of an item gift: "Oran Berry ×3", in the player's language. */
     protected rowText(itemId: string, qty: number): string {
-        return this.t('story.gift.items.row', { item: getItemDef(itemId)?.name ?? itemId, qty });
+        return this.t('story.gift.items.row', { item: this.itemName(itemId), qty });
     }
 
     /** What an accepted card says: who joined, the Poké added, where the items went, or thanks for reading. */
@@ -647,7 +698,11 @@ export class GiftsDialogComponent {
     protected heldItemName(gift: PlayerGift): string | null {
         const id = gift.pokemon?.heldItem;
         if (!id) return null;
-        return getItemDef(id)?.name ?? id;
+        return this.itemName(id);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected t(key: string, params?: object): string {

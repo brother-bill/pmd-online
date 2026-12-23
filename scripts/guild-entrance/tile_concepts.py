@@ -51,12 +51,6 @@ lights of `square-v5-station-lights.ts` (doc 87 §3.5.5).
         follows on its own (`v5GuildStairsDrawn` reads the banner: no banner, no
         walls, no walk-into step, no lanterns), so nothing breaks; the art is
         just gone until it is shipped again.
-    python3 -I scripts/guild-entrance/tile_concepts.py hall <hall-painting> <sources> <out>
-        The stairs' foot in the guild hall's ladder alcove (doc 87 §3.5.4, G-3, #6236), an overlay
-        the hall's scene lays on its painting (`guild-hall-stair-foot.ts`). <hall-painting> is the
-        CDN's `feature/zone/eos/g01p03a-png-878/frame0.png`; <sources> holds p01p03a.png. Writes
-        <out>/feature/district/guild-hall-stair-foot.png (the CDN key), previews and `publish.json`
-        (see `ship_hall`).
     python3 -I scripts/guild-entrance/tile_concepts.py audit <v5-export> <concept>
         The owner's four checks, as JSON: clipped sprites (a new sheet with
         art, not outline, on its top, left or right edge), stray dark seams
@@ -72,7 +66,6 @@ concepts into the game for the captures. Needs Pillow and NumPy.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
@@ -415,6 +408,7 @@ CDN_FOLDER = 'https://assets.tahatime.com/feature/hub-world/square-v5/'
 
 
 def sha256(path: str) -> str:
+    import hashlib
     with open(path, 'rb') as f:
         return hashlib.sha256(f.read()).hexdigest()
 
@@ -524,199 +518,6 @@ def ship(v5: str, src: str, out: str) -> dict:
     return plan
 
 
-#: The guild hall's painting, Explorers of Sky's guild middle level (`GUILD_HALL_IMAGE`), 1:1.
-HALL_IMAGE = 'feature/zone/eos/g01p03a-png-878/frame0.png'
-#: Where the foot goes up for upload: the key `GUILD_HALL_STAIR_FOOT.file` names.
-HALL_FOOT_KEY = 'feature/district/guild-hall-stair-foot.png'
-#: The stairs' foot in the hall's ladder alcove (doc 87 §3.5.4), on the hall's painting. The
-#: ladder stands at x 319 to 342 (`ladder`, end exclusive), from y 32 (in the dark over the roof) to
-#: its foot on the alcove floor; behind it are the roof's root band over the alcove (down to y
-#: `band`), then the brick vault. `x0..x1, y0..y1` is the sheet's box. The steps rise north from the
-#: alcove `floor` on the ladder's middle `cx`, `widths` from the foot up (every one covers the
-#: ladder), and the tunnel's mouth, as wide as the head step, opens in the vault from `mouth_top`
-#: down to the head of the steps. The rubble ring of the hole east of the ladder starts at x 350;
-#: nothing here reaches it.
-HALL_FOOT = {'x0': 306, 'x1': 360, 'y0': 28, 'y1': 182, 'ladder': (319, 343), 'band': 94,
-             'band_from': (344, 345), 'cx': 331, 'floor': 178, 'widths': (30, 30, 28, 28, 26, 26),
-             'mouth_top': 98}
-#: The hall's dark over the roof (the painting's background).
-HALL_VOID = '#17173f'
-#: H2's colors as the hall's own (doc 87 §3.5.4: "in its own colors"). Each step's seven-rung ramp
-#: is the alcove floor's earth, light to dark, in `STEP_RAMP`'s order; the opening and its drop line
-#: are the painted hole's beside the ladder (its dark and its rim, x 352 to 376, y 168 to 178).
-HALL_COLORS = {**dict(zip(STEP_RAMP, ('#f7cf57', '#efaf57', '#dfa74f', '#d79f47', '#c7772f', '#af672f', '#9f5727'))),
-               DROP: '#4f3f27', '#202020': '#573f47'}
-
-
-def hall_foot(hall_png: str, src: str) -> tuple[Image.Image, dict]:
-    """The stairs' foot in the hall's ladder alcove (doc 87 §3.5.4, G-3, #6236), cut the way
-    `concept_hole` cuts the H2 stairwell on the square and in the hall's own colors
-    (`HALL_COLORS`). The alcove's brick vault, its roof and its rubble stay the painting's own; only
-    the ladder goes:
-
-    - over the roof and across its root band, the ladder's columns are the band's own clean
-      columns just east of it (`band_from`), row by row (the dark where those are dark);
-    - in the vault, the tunnel to the square opens: H2's flat arched opening with its drop line,
-      as wide as the head step, the vault's brick carried over the ladder's last rungs above it;
-    - below it, H2's steps from EoS's earth stairs (`EARTH_STAIRS`), not flipped: as EoS draws
-      them, rising north out of the alcove, each a rung darker into the tunnel, with H2's tones, the
-      west wall's shadow, the worn back corners and the dark line at each end.
-
-    Nothing is drawn: every pixel is cut, placed or mapped, and every color is the painting's own
-    (`hall_audit`). Returns the sheet (transparent wherever the painting is left as it is) and its
-    record."""
-    hall = load(hall_png)
-    if hall.size != (696, 456):
-        raise ValueError(f'{hall_png} is {hall.size}, not the hall painting (696x456)')
-    f = HALL_FOOT
-    x0, x1, y0, y1 = f['x0'], f['x1'], f['y0'], f['y1']
-    lx0, lx1 = f['ladder']
-    cx, floor, widths = f['cx'], f['floor'], f['widths']
-    col = lambda h: np.array([*rgb(HALL_COLORS.get(h, h)), 255], np.uint8)
-    painting = np.array(hall)
-    px = painting.copy()
-    n = len(widths)
-    steps_top = floor - 8 * n
-    mouth_top = f['mouth_top']
-    ow = widths[-1]
-    ox = cx - ow // 2
-    if not (ox <= lx0 and ox + ow >= lx1 and all(cx - w // 2 <= lx0 and cx - w // 2 + w >= lx1 for w in widths)):
-        raise ValueError('every step and the mouth must cover the ladder')
-
-    # Over the roof and across its root band: the band's own columns east of the ladder.
-    bx0, bx1 = f['band_from']
-    for y in range(y0, f['band']):
-        for x in range(lx0, lx1):
-            px[y, x] = painting[y, bx0 + (x - lx0) % (bx1 - bx0)]
-
-    # The tunnel's mouth (H2's opening: flat, arched, the drop line round its top and sides) and,
-    # above its shoulders, the vault's brick carried over the ladder's rungs from just east of it.
-    arch = (5, 3, 2, 1)
-    inside = lambda x, y: (mouth_top <= y < steps_top and
-                           ox + (arch[y - mouth_top] if y - mouth_top < len(arch) else 0) <= x
-                           < ox + ow - (arch[y - mouth_top] if y - mouth_top < len(arch) else 0))
-    for y in range(f['band'], steps_top):
-        for x in range(lx0 - 1, lx1 + 1):
-            if inside(x, y):
-                rim = not (inside(x - 1, y) and inside(x + 1, y) and inside(x, y - 1))
-                px[y, x] = col(DROP if rim else '#202020')
-            elif lx0 <= x < lx1:
-                px[y, x] = painting[y, lx1 + (x - lx0) % 4]
-
-    # The steps, the foot first.
-    from PIL import ImageFilter
-    earth = load(os.path.join(src, 'p01p03a.png'))
-    for k, w in enumerate(widths):
-        xl = cx - w // 2
-        st = floor - 8 * (k + 1)
-        ex, ey = EARTH_STAIRS['x'] + (48 - w) // 2, EARTH_STAIRS['y'] + 8 * (k % 2)
-        a = np.array(earth.crop((ex, ey, ex + w, ey + 8)))   # as EoS draws them: rising away
-        lum = a[..., 0] * .299 + a[..., 1] * .587 + a[..., 2] * .114
-        tone = np.where(lum >= EARTH_STAIRS['light'], 2, np.where(lum >= EARTH_STAIRS['mid'], 1, 0)).astype(np.uint8)
-        tone = np.array(Image.fromarray(tone * 100).filter(ImageFilter.ModeFilter(3))) // 100
-        sh = 2 + k                                           # the west wall's shadow, wider further in
-        tone[:, :sh] = np.maximum(tone[:, :sh].astype(int) - 1, 0)
-        light, mid, dark = (STEP_RAMP[min(k + d, 6)] for d in (0, 2, 3))
-        for t_, h in ((2, light), (1, mid), (0, dark)):
-            a[tone == t_, :3] = rgb(HALL_COLORS[h])
-        a[..., 3] = 255
-        a[:, 0, :3] = rgb(HALL_COLORS[DROP])
-        a[:, -1, :3] = rgb(HALL_COLORS[DROP])
-        px[st:st + 8, xl:xl + w] = a
-        for r in range(8):                                   # worn: the back corners (its top rows)
-            inset = WORN_INSET[r]
-            if inset:
-                for xx in list(range(xl, xl + inset)) + list(range(xl + w - inset, xl + w)):
-                    # the alcove's own pixel there, or (over the ladder) the one just past it
-                    px[st + r, xx] = painting[st + r, xx if not lx0 <= xx < lx1 else (lx0 - 1 if xx < cx else lx1)]
-                px[st + r, xl + inset] = col(DROP)
-                px[st + r, xl + w - inset - 1] = col(DROP)
-
-    changed = (px != painting).any(-1)
-    # The sheet carries what changed, and the ladder's whole footprint (where it was not the dark
-    # already) even where the pixel laid there is the one it hid, so the ladder is gone by the sheet
-    # alone, whatever draws under it.
-    laid = changed.copy()
-    laid[32:floor, lx0:lx1] |= ~(painting[32:floor, lx0:lx1, :3] == rgb(HALL_VOID)).all(-1)
-    sheet = px[y0:y1, x0:x1].copy()
-    sheet[~laid[y0:y1, x0:x1]] = 0
-    record = {
-        'key': HALL_FOOT_KEY,
-        'at': [x0, y0],
-        'size': [x1 - x0, y1 - y0],
-        'over': HALL_IMAGE,
-        'mouth': [ox, mouth_top, ow, steps_top - mouth_top],
-        'steps': [[cx - w // 2, floor - 8 * (k + 1), w, 8] for k, w in enumerate(widths)],
-        'colors': dict(HALL_COLORS),
-        'changed_px': int(changed.sum()),
-        'laid_px': int(laid.sum()),
-    }
-    return Image.fromarray(sheet), record
-
-
-def hall_audit(hall_png: str, sheet: Image.Image, at) -> list[str]:
-    """What `hall_foot` promises, checked on its sheet: every pixel it lays is opaque and one of
-    the painting's own colors, and it lays one on every pixel of the ladder (x 319 to 342, from its
-    top over the roof to the alcove floor) that is not the hall's dark."""
-    hall = np.array(load(hall_png))
-    a = np.array(sheet)
-    problems = []
-    if not set(np.unique(a[..., 3])) <= {0, 255}:
-        problems.append('a pixel neither opaque nor clear')
-    palette = set(map(tuple, hall[..., :3].reshape(-1, 3)))
-    alien = {tuple(int(v) for v in p[:3]) for p in a.reshape(-1, 4) if p[3] and tuple(p[:3]) not in palette}
-    if alien:
-        problems.append(f'{len(alien)} colors not in the painting: ' + ', '.join('#%02x%02x%02x' % c for c in sorted(alien)))
-    ax, ay = at
-    lx0, lx1 = HALL_FOOT['ladder']
-    void = rgb(HALL_VOID)
-    missed = [(x, y) for y in range(32, HALL_FOOT['floor']) for x in range(lx0, lx1)
-              if tuple(hall[y, x, :3]) != void and not a[y - ay, x - ax, 3]]
-    if missed:
-        problems.append(f'{len(missed)} ladder pixels left showing, first {missed[0]}')
-    return problems
-
-
-def ship_hall(hall_png: str, src: str, out: str) -> dict:
-    """The foot as an upload, refused if it breaks `hall_audit`: `<out>/<HALL_FOOT_KEY>` (the CDN
-    key's own path), a preview of the painting with it laid on (`<out>/hall-preview.png`, and 4x of
-    the alcove, `hall-preview-alcove-4x.png`), and `publish.json` (the inputs' sha256, the key, the
-    sheet's sha256 and its pixels' sha256, where it is laid, the mouth and the steps)."""
-    import platform
-    import PIL
-    sheet, record = hall_foot(hall_png, src)
-    problems = hall_audit(hall_png, sheet, record['at'])
-    if problems:
-        raise AssertionError(f'the foot breaks its own rules: {problems}')
-    os.makedirs(os.path.join(out, os.path.dirname(HALL_FOOT_KEY)), exist_ok=True)
-    path = os.path.join(out, HALL_FOOT_KEY)
-    sheet.save(path, optimize=True)
-    preview = load(hall_png)
-    preview.alpha_composite(sheet, tuple(record['at']))
-    preview.save(os.path.join(out, 'hall-preview.png'))
-    x0, y0 = record['at']
-    w, h = record['size']
-    preview.crop((x0 - 40, y0, x0 + w + 40, y0 + h + 20)).resize(((w + 80) * 4, (h + 20) * 4), Image.Resampling.NEAREST).save(
-        os.path.join(out, 'hall-preview-alcove-4x.png'))
-    plan = {
-        'what': "doc 87 §3.5.4's stairs' foot in the guild hall's ladder alcove (G-3, #6236)",
-        'folder': 'https://assets.tahatime.com/',
-        'tools': {'python': platform.python_version(), 'pillow': PIL.__version__, 'numpy': np.__version__},
-        'inputs': {'hall': sha256(hall_png), 'sources/p01p03a.png': sha256(os.path.join(src, 'p01p03a.png'))},
-        'new': [HALL_FOOT_KEY],
-        'sha256': {HALL_FOOT_KEY: sha256(path)},
-        # A PNG's bytes depend on the zlib that wrote it; its pixels do not. A re-run on another box
-        # checks against this one.
-        'pixels_sha256': hashlib.sha256(np.array(sheet.convert('RGBA')).tobytes()).hexdigest(),
-        'upload': [{'put': HALL_FOOT_KEY, 'why': 'new key; then flip GUILD_HALL_STAIR_FOOT.shipped'}],
-        **record,
-    }
-    with open(os.path.join(out, 'publish.json'), 'w', encoding='utf-8') as f:
-        json.dump(plan, f, indent=1)
-        f.write('\n')
-    return plan
-
-
 DARK = {(0x20, 0x20, 0x20), (0, 0, 0), (0x40, 0x30, 0x20), (0x48, 0x38, 0x30)}
 OUTLINE = DARK | {(0x68, 0x58, 0x40)}         # TownBase's bricks outline in #685840
 
@@ -808,10 +609,6 @@ def main(argv: list[str]) -> int:
     if len(argv) == 5 and argv[1] == 'ship':
         plan = ship(argv[2], argv[3], argv[4])
         print(json.dumps({k: plan[k] for k in ('new', 'replaced', 'upload', 'collider_added', 'removed_plants', 'contract_fnv')}, indent=1))
-        return 0
-    if len(argv) == 5 and argv[1] == 'hall':
-        plan = ship_hall(argv[2], argv[3], argv[4])
-        print(json.dumps({k: plan[k] for k in ('new', 'sha256', 'at', 'size', 'changed_px')}, indent=1))
         return 0
     if len(argv) == 4 and argv[1] == 'audit':
         rep = audit(argv[2], argv[3])

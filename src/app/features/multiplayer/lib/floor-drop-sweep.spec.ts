@@ -145,6 +145,19 @@ describe('dropItem trust (doc 19 §1 MP-1)', () => {
         ).toEqual(['itemDropped']);
     });
 
+    it('takes a Long Toss\'s drop as far as the party can throw it now, and no farther', () => {
+        // Doc 88 §8 EX-6f: asked as each drop arrives, since a bag changes mid-floor.
+        let reach: number = BALANCE.throwRange;
+        const host = new FloorHost(2, 0, () => reach);
+        const state = seedState(); // PEER is at (6,5)
+        const at = (x: number) =>
+            host.validate(state, PEER, { kind: 'dropItem', at: { x, y: 5 }, itemKey: 'oran_berry' }).length;
+        expect(at(7 + BALANCE.throwRange)).toBe(0);
+        reach = 30;
+        expect(at(7 + BALANCE.throwRange)).toBe(1);
+        expect(at(37)).toBe(0);
+    });
+
     it('still accepts the drops the game really makes', () => {
         const host = new FloorHost(2);
         const state = seedState();

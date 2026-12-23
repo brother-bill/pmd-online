@@ -1,7 +1,8 @@
-import { getDish, ingredientName } from '../../../../shared/config/cafe/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { dayDishes } from '../../config/restaurant/days.config';
 import { dayOf } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
+import type { IngredientParam } from '../../lib/kitchen/ingredient-text';
 
 /**
  * The day card and the HUD badge (doc 45 §13.2, §16.5), derived from the
@@ -14,7 +15,7 @@ import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 
 export interface DayCardText {
     key: string;
-    params?: Record<string, string | number>;
+    params?: Record<string, string | number | IngredientParam>;
 }
 
 export interface DayCardView {
@@ -82,7 +83,7 @@ export function dayCardOf(state: KitchenState): DayCardView | null {
     }
     const today = run.today;
     if (today?.short) {
-        notes.push({ key: 'story.restaurant.day.shortage', params: { item: ingredientName(today.short) } });
+        notes.push({ key: 'story.restaurant.day.shortage', params: { item: { ingredient: today.short } } });
     }
     if (today?.request) {
         notes.push({ key: 'story.restaurant.daycard.request', params: { dish: getDish(today.request)?.nameKey ?? today.request } });

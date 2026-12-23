@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { hasItemIcon } from '../../lib/items/item-icon';
+import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { RegisteredSealComponent } from '../registered-seal/registered-seal.component';
 
 /** What a held item looks like on a cell: none, a held one, or one stuck on. */
@@ -13,12 +15,17 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
  *   Only when `level` is given: an adopter that prints the level beside the
  *   face (the Set Out footer, under the name) leaves it out, so the badge
  *   never hides the portrait to say the same thing twice (owner 2026-11-10).
- * - **Held item** — bottom left: a gem for a held item, the 🔒 for one a
- *   Sticky Trap glued on (doc 30 §1.4, the bag's marker).
+ * - **Held item** — bottom left: the item's own picture when the adopter
+ *   says which one (`heldItem`), a gem when it does not or the picture will
+ *   not load. The 🔒 marks one a Sticky Trap glued on (doc 30 §1.4, the
+ *   bag's marker), over the picture when there is one.
  * - **Guild seal** — top right, the rosette (`app-registered-seal`,
  *   glyph only). A different SHAPE from nothing, not a tint.
  * - **Party slot** — top left, a word chip (`LEAD`, `P1`), and ✨ beside it
  *   for a shiny, then ★ for a favorite (starred at Chansey, schema v13).
+ * - **Copies** — right edge, between the seal and the level: ×N, how many of
+ *   this Pokémon there are. Only when the adopter gives `copies` and there
+ *   are two or more (Chansey's Duplicates filter).
  * - **Selected to set free** — a ✓ over the portrait and a dashed frame.
  * - **Cannot be set free** — an ⚓ over the portrait, for the story's two
  *   anchors while the adopter is choosing who to release.
@@ -43,7 +50,7 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
     selector: 'app-pokemon-icon',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RegisteredSealComponent],
+    imports: [ItemIconComponent, RegisteredSealComponent],
     host: {
         'aria-hidden': 'true',
         '[class.selected]': 'selected()',
@@ -73,8 +80,11 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
         @if (held() !== 'none') {
         <span class="corner bottom-left held" [class.stuck]="held() === 'stuck'">
             @if (held() === 'stuck') {
-            🔒
-            } @else {
+            <span class="lock">🔒</span>
+            }
+            @if (heldArt(); as id) {
+            <app-item-icon class="held-art" [itemId]="id" (failed)="artFailed.set(true)" />
+            } @else if (held() !== 'stuck') {
             <svg class="gem" viewBox="0 0 10 10" width="10" height="10" focusable="false">
                 <path d="M5 0.6 L9.4 5 L5 9.4 L0.6 5 Z" fill="currentColor" />
                 <path d="M5 2.6 L7.4 5 L5 7.4 L2.6 5 Z" fill="rgba(0, 0, 0, 0.45)" />
@@ -89,6 +99,10 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
         <span class="check">✓</span>
         } @else if (anchored()) {
         <span class="check anchor">⚓</span>
+        }
+        <!-- After the ✓, so its shade does not dim the count while marking. -->
+        @if ((copies() ?? 1) > 1) {
+        <span class="copies">×{{ copies() }}</span>
         }
     `,
     styles: [
@@ -172,6 +186,21 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 color: var(--pmd-gold-bright);
             }
 
+            /* The lock sits on top of the picture, not beside it: a row of
+               both would reach the level badge in the other corner. */
+            .held.stuck {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            /* The level badge's backing, so the sprite reads on any portrait. */
+            .held-art {
+                width: calc(16px * var(--ui-font-scale, 1));
+                height: calc(16px * var(--ui-font-scale, 1));
+                background: rgba(0, 0, 0, 0.65);
+                border-radius: 2px;
+            }
+
             .gem {
                 width: calc(8px * var(--ui-font-scale, 1));
                 height: calc(8px * var(--ui-font-scale, 1));
@@ -188,6 +217,21 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 border-radius: 2px;
                 font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
                 color: #ffe082;
+            }
+
+            /* The one edge no corner marker reaches: the seal is above it, the
+               level below, and a stuck item's lock climbs the LEFT side. */
+            .copies {
+                position: absolute;
+                top: 50%;
+                right: 1px;
+                transform: translateY(-50%);
+                padding: 0 1px;
+                background: rgba(0, 0, 0, 0.75);
+                border-radius: 2px;
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                color: #fff;
             }
 
             /* Selected: a glyph over the portrait AND a dashed frame, so the
@@ -228,9 +272,19 @@ export class PokemonIconComponent {
     }
     readonly shiny = input(false);
     readonly held = input<PokemonIconHeld>('none');
+    /** Which item `held` is about, so the marker is its picture; null draws the gem. */
+    readonly heldItem = input<string | null>(null);
+    /** No link of this item's picture loaded; asked again when the item changes. */
+    protected readonly artFailed = linkedSignal({ source: this.heldItem, computation: () => false });
+    protected readonly heldArt = computed(() => {
+        const id = this.heldItem();
+        return id && !this.artFailed() && hasItemIcon(id) ? id : null;
+    });
     readonly registered = input(false);
     /** Starred at Chansey (schema v13): a ★ in the top-left corner. */
     readonly favorite = input(false);
+    /** How many of this Pokémon there are; null, or just the one, draws no badge. */
+    readonly copies = input<number | null>(null);
     /** A party chip (`LEAD`, `P1`); empty for a Pokémon in the box. */
     readonly slot = input('');
     /** Marked to be set free (the register's select mode). */

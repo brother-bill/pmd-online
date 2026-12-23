@@ -293,6 +293,14 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(victim.stats.sealedMoves).toHaveLength(2);
     });
 
+    it('Seal does nothing to a Pokémon whose bag item stops one (Shadow Veil, doc 88 §8 EX-6b)', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        victim.stats.exclusiveGrant = { mechanics: ['shadow_veil'] };
+        handler.applyTrapEffect(TrapType.Seal, victim, context);
+        expect(victim.stats.sealedMoves).toBeUndefined();
+    });
+
     it('PP-Zero empties exactly one move', () => {
         const ppTracker = new PPTracker();
         const victim = entity();

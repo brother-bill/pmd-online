@@ -16,6 +16,7 @@ import type { PPTracker } from '../turn-system/pp-tracker';
 import type { DungeonEntity, EntityAction } from '../turn-system/entity-types';
 import type { WeatherType } from '../turn-system/weather-type';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
+import type { EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
@@ -34,7 +35,9 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
  * Each item is checked against the same body without it.
  * `EXCLUSIVE_ITEMS_VERIFIED` names this spec for Damp Bow (rain) and Intuit
  * Bow (Clear) (`weatherEvasion`), Snow Brooch (hail) and SkyHigh Veil
- * (Clear) (`weatherDoubleStrike`), and Luck Brooch (`ppSaver`).
+ * (Clear) (`weatherDoubleStrike`), and Luck Brooch and Thundershard
+ * (`ppSaver`, the second an egg item: it saves PP only for the Pichu that
+ * hatched with it, doc 91 §6).
  */
 
 const OPEN_FLOOR = { getTileAt: () => ({ type: 1 }) };
@@ -47,7 +50,12 @@ interface Body {
     weather?: WeatherType;
     iqSkills?: string[];
     moves?: string[];
+    /** Hatched Eggs' item bindings (`CARRIED_EGG.itemBindings()`). */
+    bindings?: readonly EggItemBinding[];
 }
+
+/** The team leader's roster id, as the scene names it (`DungeonScene.exclusiveMember`). */
+const LEADER_ROSTER_ID = 'leader-roster-id';
 
 /** A team leader given the bag's exclusive items by a real turn engine. */
 function teamLeader(body: Body) {
@@ -89,7 +97,7 @@ function teamLeader(body: Body) {
     };
     const engine = new TurnEngine(store, new EntityGrid(), OPEN_FLOOR as never, leader as never, {} as never);
     // What the scene hands over for a dungeon run (`DungeonScene.exclusiveMember`).
-    engine.setExclusiveBag({ bindings: [], member: () => ({ rosterId: 'leader-roster-id' }) });
+    engine.setExclusiveBag({ bindings: body.bindings ?? [], member: () => ({ rosterId: LEADER_ROSTER_ID }) });
     for (const name of body.items ?? []) store.addToInventory(exclusiveItemId(name), 1);
     engine.syncExclusiveGrants();
     engine.setMoveLinks(leader.id, [false]);
@@ -255,6 +263,31 @@ describe('the weather and PP exclusive kinds in the real engine (doc 88 §4, EX-
             const before = h.ppOf('Tackle');
             await h.attack(TACKLE);
             expect(h.ppOf('Tackle')).toBe(before - 1);
+        });
+    });
+
+    describe('Thundershard (ppSaver, an egg item)', () => {
+        /** The PP one Tackle costs, with every roll under PP Saver's chance. */
+        async function spent(species: string, bindings: readonly EggItemBinding[]): Promise<number> {
+            setGameplayRng(() => 0);
+            const h = teamLeader({ species, ability: 'Static', items: ['Thundershard'], bindings });
+            const before = h.ppOf('Tackle');
+            await h.attack(TACKLE);
+            return before - h.ppOf('Tackle');
+        }
+        const bound = [{ itemId: 'thundershard', rosterId: LEADER_ROSTER_ID }];
+
+        it('saves the PP of the Pichu that hatched with it', async () => {
+            expect(await spent('Pichu', bound)).toBe(0);
+        });
+
+        it('does nothing for a Pichu it is not bound to, or bound to another Pokémon', async () => {
+            expect(await spent('Pichu', [])).toBe(1);
+            expect(await spent('Pichu', [{ itemId: 'thundershard', rosterId: 'another-pichu' }])).toBe(1);
+        });
+
+        it('stops once its Pichu has evolved', async () => {
+            expect(await spent('Pikachu', bound)).toBe(1);
         });
     });
 });

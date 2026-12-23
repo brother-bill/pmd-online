@@ -73,8 +73,10 @@ import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { ExclusiveType } from '../../../shared/config/exclusive-items/exclusive-effects';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 
 export interface GridPos {
     x: number;
@@ -162,6 +164,14 @@ export interface RunStartPayload {
      * build that predates the field: nobody in the party stages one.
      */
     storyFloors?: string[];
+    /**
+     * What the team's bags raise on this run's floors (doc 88 §8, EX-6d):
+     * likelier Hidden Stairs, likelier Kecleon Shops. The starter works it
+     * out once, and every member and rejoiner builds with it, because a
+     * floor built with another chance is another floor. Absent means none,
+     * as from a starter on an older build. Never sent empty.
+     */
+    floorBoosts?: FloorBoosts;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
@@ -179,6 +189,13 @@ export interface MissionPlanResponse extends MissionPlanRequest {
      * absent (an older build) counts as not cleared (doc 55 §5.1).
      */
     cleared?: boolean;
+    /**
+     * This member's leader and the exclusive items in its bag that change a
+     * floor (doc 88 §8, EX-6d), for the starter to work out the run's
+     * `floorBoosts`. Absent on an older build,
+     * and then neither its bag nor its leader counts.
+     */
+    floorOffer?: FloorBoostOffer;
 }
 
 /**
@@ -450,6 +467,14 @@ export interface CombatSheet {
      * it sends. `parseCombatSheet` keeps only an ability the dex knows.
      */
     abilityOverride?: string;
+    /**
+     * The one type a bag item turned the body into (AI Brooch, doc 88 §8
+     * EX-6g; `EntityStats.typeShift`), sent only while it has one. Whole, like
+     * `formeSpecies`: a sheet without it is a body with its own types, which
+     * is also what every build from before it sends. `parseCombatSheet` keeps
+     * only one of the 18 types.
+     */
+    typeShift?: ExclusiveType;
     heldItem?: string;
     /** The IQ skills the resolver consults, by name (`IQ_SKILLS`). */
     iqSkills?: string[];
@@ -550,6 +575,12 @@ export interface PeerSelfEffect {
     belly?: number;
     /** The attacker now bears a Grudge for the floor (the move Grudge). */
     grudge?: boolean;
+    /**
+     * The attacker's moves the strike got sealed for the floor (doc 88 §8
+     * EX-6b: friendly fire on a teammate whose bag item seals). An older
+     * owner ignores it and keeps the move.
+     */
+    sealed?: string[];
     /** The attacker warps (Teleport): its owner picks the tile on its own board. */
     warp?: boolean;
     /**
@@ -569,6 +600,17 @@ export interface PeerSelfEffect {
      * An older owner ignores it, and its next sheet says it holds its own.
      */
     ability?: string;
+    /**
+     * The strike RAISED one of the attacker's stats (doc 83 §3.11): the
+     * host's engine noted a raise on the mirror as it resolved
+     * (`noteStageRaises`). Absent when `boosts` only copied, swapped or stole
+     * stages (Psych Up, Spectral Thief), which set them rather than raise
+     * them. The owner notes the raise on its own engine only when this says
+     * so (`TurnEngine.applyOwnStrikeSelf`), so its next strike's
+     * `CombatSheet.statsRose` agrees with the host's record. A host built
+     * before this never sends it, and its own record already holds the raise.
+     */
+    statsRose?: true;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */
@@ -593,6 +635,47 @@ export type PeerCue = (typeof PEER_CUES)[number];
  */
 export const STRIKE_REFUSALS = ['allowance', 'downed', 'atStairs', 'sheet'] as const;
 export type StrikeRefusal = (typeof STRIKE_REFUSALS)[number];
+
+/**
+ * The party leaving a Pit floor (doc 97 §5.3). `go` false: the vote is over
+ * and the party waits for an open move decision. `go` true: it leaves, on
+ * this one ordered event, so everybody goes or nobody does.
+ */
+export interface PartyLeave extends PartyExit {
+    go: boolean;
+}
+
+/**
+ * What a choosing player's client tells a waiting party (doc 97 §5.2): the
+ * seconds left before the choice closes by itself, `NOTE_WAITING` while they
+ * are there and no time is running, or `NOTE_AWAY` as it closes.
+ */
+export type MoveWaitNote = number;
+export const NOTE_WAITING = 0;
+export const NOTE_AWAY = -1;
+/** The longest time left a note may claim. A bound for the parser, not a rule. */
+export const MAX_NOTE_SECONDS = 600;
+
+/** One way out of a place: both halves are 0 or a `DETOUR_WIRE_CODE`. */
+export interface PartyExit {
+    /** The stairs taken: 0 the exit, else the detour they lead to. */
+    secret: number;
+    /**
+     * Where the party stood: 0 the floor itself, else the detour room. A room
+     * between floor N and N+1 keeps N's number, so the number alone would let
+     * the word that took the party INTO the room take somebody out of it.
+     */
+    from: number;
+}
+
+/**
+ * Is this about leaving a Pit floor rather than the stairs themselves (doc 97
+ * §5.3)? `FloorSyncService` runs these beside its queue.
+ */
+export function isExitWord(message: FloorIntent | FloorEventBody): boolean {
+    return (message.kind === 'stairsWait' || message.kind === 'peerAtStairs') &&
+        (message.deciding !== undefined || message.leave !== undefined);
+}
 
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
@@ -747,8 +830,22 @@ export type FloorIntent =
      * `catcher`: the peer a thrown item was handed to (doc 06 §3.6) — their
      * client picks it up on arrival. The item is on the floor either way,
      * so a catcher who is gone, full or never hears of it loses nothing.
+     *
+     * `boxFoe`: a Treasure Box's foe (`floor-item-wire.ts`).
+     *
+     * `spawned`: the floor made it (what a beaten foe left), so it is no
+     * player's goods (`party-goods.ts`). Absent, it left a player's bag, and
+     * the host refuses an item a trade refuses.
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string }
+    | {
+          kind: 'dropItem';
+          at: GridPos;
+          itemKey: string;
+          count?: number;
+          catcher?: string;
+          boxFoe?: string;
+          spawned?: true;
+      }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -801,6 +898,23 @@ export type FloorIntent =
            * Absent only for mixed-build compatibility.
            */
           transitionId?: number;
+          /**
+           * "I have a move decision open" (Pit, doc 97 §5.3), or, false, no
+           * longer. It rides this kind rather than one of its own because a
+           * host from before it drops a kind it does not know, and the hole
+           * that leaves in our numbered intents stops every later one. Sent
+           * with no `transitionId`, such a host reads the message as the
+           * stairs flag we already have and acknowledges it. Never on the
+           * same message as a real stairs report, or as `leave`.
+           */
+          deciding?: boolean;
+          /** With `deciding: true`, while the party waits for it. */
+          note?: MoveWaitNote;
+          /**
+           * "My stairs vote is over: may the party leave?" (doc 97 §5.3),
+           * with the stairs it was for. Carried like `deciding`.
+           */
+          leave?: PartyExit;
       }
     /**
      * A trap on this floor resolved under something of mine (doc 30 §1.2).
@@ -1182,6 +1296,10 @@ export type FloorEventBody =
           /** The peer who catches it (see the `dropItem` intent). The host
            *  only names one who is on this floor and is not the thrower. */
           catcherPeerId?: string;
+          /** A Treasure Box's foe (see the `dropItem` intent). */
+          boxFoe?: string;
+          /** The floor made it (see the `dropItem` intent). */
+          spawned?: true;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the
@@ -1204,8 +1322,13 @@ export type FloorEventBody =
      * on the wire, so that client kept the item it had already put in its
      * bag — which is how a thrown gift could be picked up twice, once by the
      * friend it was for and once by the thrower (owner report 2026-09-21).
+     *
+     * `outOfReach`: nobody took the item, the claimant was too far from it
+     * (doc 100 §4.8). The pickup is rolled back and the item stays on every
+     * floor. A build from before the field retires the tile, as it does for
+     * a lost race.
      */
-    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
+    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string; outOfReach?: true }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string; value?: number }
@@ -1309,6 +1432,17 @@ export type FloorEventBody =
           waiting: boolean;
           /** Host-ordered echo/watermark of `stairsWait.transitionId`. */
           transitionId?: number;
+          /**
+           * This peer's move decision opened or closed (doc 97 §5.3). An
+           * event with this field or `leave` says nothing about the stairs:
+           * `waiting` only repeats what they are, so a build from before
+           * either field applies it as no change and sees no gap.
+           */
+          deciding?: boolean;
+          /** What the others read about it (never kept in the floor's state). */
+          note?: MoveWaitNote;
+          /** The party's word on leaving this floor (`PartyLeave`). */
+          leave?: PartyLeave;
       }
     /**
      * `reason: 'leftRun'`: the peer chose to leave the dungeon after a
@@ -1564,6 +1698,21 @@ export interface ReplicatedHit {
      * An older client ignores it.
      */
     formeAfter?: string;
+    /**
+     * The target's own bag item sends it away (doc 88 §8 EX-6c, the lake
+     * trio's Robes): the host rolled it, and the target's owner picks the
+     * tile on its own board, as `PeerSelfEffect.warp` has the attacker do.
+     * Only on a hit on a teammate. An older client ignores it and stays.
+     */
+    warp?: boolean;
+    /**
+     * The type the target's own bag item turned it into on this hit (doc 88
+     * §8 EX-6g, AI Brooch). Every copy of the body takes it
+     * (`takeTypeShift`), and its owner then says so in presence (`ty`). Only
+     * on a hit on a player, and only one of the 18 types survives the parse.
+     * An older client ignores it and keeps its own types.
+     */
+    typeShift?: ExclusiveType;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

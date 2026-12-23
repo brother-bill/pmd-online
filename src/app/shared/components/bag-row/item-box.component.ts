@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslationService } from '@singularity/ngx-utils';
 import { moveCategoryKey } from '../move-details/move-details.component';
 import { moveRowPower } from '../move-row/move-row-label';
+import { itemNameLang } from '../../lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
@@ -62,7 +64,7 @@ export const ITEM_BOX_LINES = 5;
         <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
         <span class="body">
             <span class="line head"
-                ><span class="name" lang="en">{{ name() }}</span>
+                ><span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
                 @if (categoryKey(); as key) {
                 <span class="category">{{ t(key) }}</span>
                 }</span
@@ -175,7 +177,7 @@ export const ITEM_BOX_LINES = 5;
 export class ItemBoxComponent {
     /** The item's registry id: its sprite, its category and a TM's move. */
     readonly itemId = input.required<string>();
-    /** Its name, registry English. */
+    /** Its name in the player's language (`itemNameText`). */
     readonly name = input.required<string>();
     /** What it does (`describeItem`), registry English. */
     readonly description = input('');
@@ -191,6 +193,9 @@ export class ItemBoxComponent {
     readonly townHint = input('');
 
     private readonly trans = inject(TranslationService);
+    private readonly language = inject(PAGE_LANGUAGE);
+    /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
+    protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
     protected readonly artSize = `${ITEM_BOX_ART_PX}px`;
     protected readonly categoryKey = computed(() => itemCategoryWordKey(this.itemId()));
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
@@ -212,6 +217,7 @@ export class ItemBoxComponent {
 
     /** The game's one translator, as every menu around the box reads it. */
     protected t(key: string): string {
+        this.language();
         return String(this.trans.instant(key));
     }
 }

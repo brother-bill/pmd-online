@@ -170,3 +170,32 @@ describe('chat session log — emotes are checked, never logged', () => {
         expect(log.list().map(line => line.kind)).toEqual(['q', 't']);
     });
 });
+
+describe('chat session log — direct messages (doc 84 §4)', () => {
+    const SELF = { name: 'Team Me', badge: '⚪', rankTier: 1 };
+    const to = (log: ReturnType<typeof makeLog>, friend: number, ts: number) => {
+        const entry = log.addLocal('t', { text: `line ${ts}` }, SELF, ts, ts)!;
+        entry.direct = { friend, name: `Friend ${friend}`, undelivered: false, kept: false };
+        return entry;
+    };
+
+    it('marks the latest line to that friend, and no other, as not delivered', () => {
+        const log = makeLog();
+        const first = to(log, 42, 1);
+        const latest = to(log, 42, 2);
+        const other = to(log, 43, 3);
+        expect(log.markUndelivered(42)).toBe(true);
+        expect([first, latest, other].map(entry => entry.direct?.undelivered)).toEqual([false, true, false]);
+        expect(log.markUndelivered(42), 'answered already').toBe(false);
+        expect(log.markUndelivered(99)).toBe(false);
+    });
+
+    it('a clear can keep some lines, and forgets having seen the rest', () => {
+        const log = makeLog();
+        const kept = to(log, 42, 1);
+        log.addRemote(quick('social.hello', 2, 0), PEER_A, SENDER_A);
+        log.clear(entry => entry.direct !== undefined);
+        expect(log.list()).toEqual([kept]);
+        expect(log.addRemote(quick('social.hello', 2, 0), PEER_A, SENDER_A), 'replayed on the way back in').not.toBeNull();
+    });
+});

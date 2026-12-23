@@ -24,7 +24,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { TradePromptService, type TradeBlock } from '../../../services/trade-prompt.service';
 import type { TradeRequestRefusal } from '../../../services/trade-session.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { mayReclaim } from '../../../lib/trade/trade-machine';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
 import type { JoinUnanswered } from '../../../services/mp-event-log.service';
@@ -633,7 +633,10 @@ export class PartyDialogComponent {
     private itemList(row: RequesterLedgerRow): string {
         return row.out
             .map(([itemId, qty]) =>
-                String(this.trans.instant('story.trade.pending.item', { count: qty, item: getItemDef(itemId)?.name ?? itemId })),
+                this.t('story.trade.pending.item', {
+                    count: qty,
+                    item: itemNameText(itemId, (key, params) => this.t(key, params)),
+                }),
             )
             .join(', ');
     }

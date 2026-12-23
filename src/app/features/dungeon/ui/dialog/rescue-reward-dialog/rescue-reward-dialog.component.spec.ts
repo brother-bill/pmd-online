@@ -13,6 +13,7 @@ import {
     type RescueRewardResult,
 } from './rescue-reward-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 
 /**
  * The thank-you picker, opened through the REAL DialogService and
@@ -161,6 +162,23 @@ describe('RescueRewardDialogComponent', () => {
         expect(active()).toBe(done);
         pressEnter();
         expect(closed).toBe('sent');
+    });
+
+    it('reads a Spanish item name in the cell, on the send button and in the answer, one icon per cell', async () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: TranslationService, useValue: { instant: esInstant } }] });
+        service = TestBed.inject(DialogService);
+        const name = esInstant('item_names.id.oran_berry');
+        open({ options: [{ itemId: 'oran_berry', name, count: 2 }] });
+        expect(cells()[1].getAttribute('aria-label')).toBe(esInstant('story.rescue.thanks.item-label', { item: name, bag: 2, storage: 0 }));
+        expect(cells()[1].querySelectorAll('app-item-icon')).toHaveLength(1);
+
+        cells()[1].click();
+        tick();
+        button(esInstant('story.rescue.thanks.send-item', { item: name })).click();
+        await settle();
+        expect(send).toHaveBeenCalledWith({ kind: 'item', itemId: 'oran_berry' });
+        expect(status()).toBe(esInstant('story.rescue.thanks.sent', { gift: name }));
     });
 
     it('sends an amount of Poké, held to the cap and the purse', async () => {

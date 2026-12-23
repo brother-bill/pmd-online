@@ -172,6 +172,8 @@ export function sealPresence<P extends PeerMirrorPresence>(
         // species holds Illusion can wear, so every seat's screen draws and
         // names it the same; any other seat's claim reads as none.
         ...(peer.il !== undefined ? { il: speciesHoldsIllusion(decl.species) ? peer.il : '' } : {}),
+        // A spar has no bag (doc 88 §3), so no item of it changed a type.
+        ...(peer.ty !== undefined ? { ty: '' } : {}),
         // The held item: the declared one or none. A seat can lose what it
         // declared (Knock Off, a throw), never field one it did not.
         ...(peer.hi !== undefined ? { hi: peer.hi === decl.mirror.heldItem ? peer.hi : '' } : {}),
@@ -206,6 +208,8 @@ export function sealCombatSheet(sheet: CombatSheet, decl: SealDeclaration, cap?:
     // A forme the declaration cannot reach is none: the base forme.
     if (moveForme) sealed.formeSpecies = moveForme;
     else delete sealed.formeSpecies;
+    // A spar has no bag, so no item of it changed a type (doc 88 §8 EX-6g).
+    delete sealed.typeShift;
     for (const key of RAW_STAT_KEYS) {
         const sent = sheet[key];
         if (sent !== undefined) sealed[key] = Math.min(sent, ceiling[key]);

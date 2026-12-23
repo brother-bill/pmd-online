@@ -33,6 +33,7 @@ import {
 
 const NOW = 1_000_000;
 const DAY = 86_400_000;
+const ROOM = BALANCE.partyGoods.itemsPerDay;
 const ID = mintTradeId(new Uint8Array(16).fill(7));
 const R_KEY = 'RRRRRRRRRRR';
 const P_KEY = 'PPPPPPPPPPP';
@@ -67,8 +68,8 @@ function relay(from: TradeStep, to: TradeState, now = NOW): TradeStep {
 
 /** Both sides open, both offers across, the partner Ready. The requester's Ready is next. */
 function opened(rRows: TradeRow[] = R_ROWS, pRows: TradeRow[] = P_ROWS, pKey = P_KEY): { r: TradeState; p: TradeState } {
-    const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, now: NOW });
-    let p = receiveTrade({ id: ID, myKey: pKey, peer: R_PEER, now: NOW });
+    const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, room: ROOM, now: NOW });
+    let p = receiveTrade({ id: ID, myKey: pKey, peer: R_PEER, room: ROOM, now: NOW });
     const ans = stepTrade(p, { e: 'accept' }, NOW);
     p = ans.state;
     let r = relay(ans, ask.state).state;
@@ -107,9 +108,9 @@ function committed(): { r: TradeState; p: TradeState; take: TradeStep } {
 
 describe('trade machine: negotiation', () => {
     it('asks, and the partner prompt answers accept, decline or times out', () => {
-        const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, now: NOW });
-        expect(sends(ask)).toEqual([{ k: 'ask', id: ID, v: 1 }]);
-        const p = receiveTrade({ id: ID, myKey: P_KEY, peer: R_PEER, now: NOW });
+        const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, room: ROOM, now: NOW });
+        expect(sends(ask)).toEqual([{ k: 'ask', id: ID, v: 1, room: ROOM }]);
+        const p = receiveTrade({ id: ID, myKey: P_KEY, peer: R_PEER, room: ROOM, now: NOW });
         expect(tradeView(p).phase).toBe('asked');
 
         const declined = stepTrade(p, { e: 'decline' }, NOW);
@@ -698,7 +699,7 @@ class World {
                     return;
                 }
                 c.live.set(msg.id, {
-                    state: receiveTrade({ id: msg.id, myKey: keyOf(c.name, msg.id), peer: R_PEER, now: this.now }),
+                    state: receiveTrade({ id: msg.id, myKey: keyOf(c.name, msg.id), peer: R_PEER, room: ROOM, now: this.now }),
                     peer: p.from,
                 });
                 return;
@@ -729,7 +730,7 @@ class World {
         const id = mintTradeId(bytes);
         this.tradeIds.add(id);
         c.seen.add(id);
-        const opened = openTrade({ id, myKey: keyOf(c.name, id), peer: P_PEER, now: this.now });
+        const opened = openTrade({ id, myKey: keyOf(c.name, id), peer: P_PEER, room: ROOM, now: this.now });
         const live: Live = { state: opened.state, peer: peer.name };
         c.live.set(id, live);
         for (const cmd of opened.commands) this.exec(c, live, cmd, null);
@@ -1019,5 +1020,71 @@ describe('trade machine: conservation over a lossy wire', () => {
         expect(edges.get('partner committing → void')).toBeGreaterThan(0);
         expect(edges.get('partner committed → done')).toBeGreaterThan(50);
         expect(held).toBeGreaterThan(0);
+    });
+});
+
+describe('trade machine: the daily limit on goods from others (doc 100 §4.8)', () => {
+    /** Both at the table, with this much room each; the partner may be a build that never says. */
+    function table(rRoom: number, pRoom: number, partnerSays = true): { r: TradeState; p: TradeState } {
+        const ask = openTrade({ id: ID, myKey: R_KEY, peer: P_PEER, room: rRoom, now: NOW });
+        const heard = sends(ask)[0] as Extract<TradeMessage, { k: 'ask' }>;
+        const asked = receiveTrade({ id: ID, myKey: P_KEY, peer: R_PEER, room: pRoom, now: NOW }, heard.room ?? null);
+        const ans = stepTrade(asked, { e: 'accept' }, NOW);
+        const msg = { ...sends(ans)[0] } as Extract<TradeMessage, { k: 'ans' }>;
+        if (!partnerSays) delete msg.room;
+        return { r: stepTrade(ask.state, recv(msg), NOW).state, p: ans.state };
+    }
+    /** The partner puts `rows` down; both sides after it. */
+    function partnerOffers(t: { r: TradeState; p: TradeState }, rows: TradeRow[]): { r: TradeState; p: TradeState } {
+        const offer = stepTrade(t.p, { e: 'offer', rows }, NOW);
+        return { r: relay(offer, t.r).state, p: offer.state };
+    }
+    const readySent = (s: TradeState) => sends(stepTrade(s, { e: 'ready' }, NOW)).map(msg => msg.k);
+
+    it('says why on both screens, and neither Ready goes out, while one side would take in too much', () => {
+        const { r, p } = partnerOffers(table(4, ROOM), [['oran_berry', 3], ['apple_red', 2]]);
+        expect(tradeView(r).overLimit).toEqual({ side: 'mine', items: 5, room: 4 });
+        expect(tradeView(p).overLimit).toEqual({ side: 'theirs', items: 5, room: 4 });
+        expect(readySent(r)).toEqual([]);
+        expect(readySent(p)).toEqual([]);
+    });
+
+    it('lets both press Ready again once the offer fits, to the last item', () => {
+        const over = partnerOffers(table(4, ROOM), [['oran_berry', 5]]);
+        const { r, p } = partnerOffers(over, [['oran_berry', 4]]);
+        expect(tradeView(r).overLimit).toBeNull();
+        expect(tradeView(p).overLimit).toBeNull();
+        expect(readySent(r)).toEqual(['ready']);
+        expect(readySent(p)).toEqual(['ready']);
+    });
+
+    it('still lets a player with no room give things away', () => {
+        const t = table(0, ROOM);
+        const offer = stepTrade(t.r, { e: 'offer', rows: [['oran_berry', 9]] }, NOW);
+        expect(tradeView(offer.state).overLimit).toBeNull();
+        expect(readySent(offer.state)).toEqual(['ready']);
+    });
+
+    it('holds my own Ready whatever the other build says: no word from it changes my room', () => {
+        const { r } = partnerOffers(table(2, ROOM, false), [['oran_berry', 3]]);
+        expect(tradeView(r).overLimit).toEqual({ side: 'mine', items: 3, room: 2 });
+        expect(readySent(r)).toEqual([]);
+        const forged = stepTrade(r, recv({ k: 'offer', id: ID, rev: 9, rows: [['oran_berry', 3]], room: 50 }), NOW);
+        expect(readySent(forged.state)).toEqual([]);
+    });
+
+    it('never commits on a give for terms I could not press Ready on', () => {
+        const t = table(ROOM, 1);
+        const offer = stepTrade(t.r, { e: 'offer', rows: [['oran_berry', 2]] }, NOW);
+        const p = relay(offer, t.p).state;
+        const give = stepTrade(p, recv({ k: 'give', id: ID, h: currentTermsHash(p)! }), NOW);
+        expect(moves(give)).toEqual([]);
+        expect(sends(give).map(msg => msg.k)).toEqual(['void']);
+    });
+
+    it('follows my room as it moves', () => {
+        const { r } = partnerOffers(table(5, ROOM), [['oran_berry', 5]]);
+        expect(tradeView(r).overLimit).toBeNull();
+        expect(readySent(stepTrade(r, { e: 'room', room: 4 }, NOW).state)).toEqual([]);
     });
 });

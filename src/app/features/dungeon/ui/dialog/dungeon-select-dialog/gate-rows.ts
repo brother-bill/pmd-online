@@ -134,6 +134,8 @@ export interface SeededGateEntry {
     readonly timeLeft: string;
     /** The weekly's preset team by name ("Kanto Starters"); absent for the daily. */
     readonly preset?: string;
+    /** The week's omen by name ("Trawl", doc 95 §1.4); absent for the daily and a week with none. */
+    readonly omen?: string;
 }
 
 /** What the special rows need beyond the context: which are open, and the week's raid. */
@@ -245,7 +247,14 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             id: SEEDED_WEEKLY_ID,
             glyph: '★',
             label: t('dungeon.seeded.name.weekly'),
-            blurb: t('set_out.seeded.weekly_blurb', { preset: weekly.preset ?? '', status: weekly.status, left: weekly.timeLeft }),
+            // The week's omen rides beside the preset, by name (doc 95 §1.4).
+            blurb: t('set_out.seeded.weekly_blurb', {
+                preset: weekly.omen
+                    ? t('dungeon.seeded.modifier.with_preset', { preset: weekly.preset ?? '', omen: weekly.omen })
+                    : (weekly.preset ?? ''),
+                status: weekly.status,
+                left: weekly.timeLeft,
+            }),
             band: t('set_out.seeded.band'),
             level: '',
             status: weekly.status,

@@ -237,6 +237,8 @@ interface HeldBody {
     travelSpeedBase: EntityStats['travelSpeedBase'];
     lastDamageTaken: EntityStats['lastDamageTaken'];
     hitsTaken: EntityStats['hitsTaken'];
+    types: EntityStats['types'];
+    typeShift: EntityStats['typeShift'];
     entity: DungeonEntity;
     statuses: EntityStatus[] | undefined;
 }
@@ -256,6 +258,8 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
             ? { ...entity.stats.lastDamageTaken }
             : undefined,
         hitsTaken: entity.stats.hitsTaken,
+        types: entity.stats.types,
+        typeShift: entity.stats.typeShift,
         statuses: entity.statuses?.map(status => ({ ...status })),
     }));
     return () => {
@@ -268,6 +272,8 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
             body.stats.travelSpeedBase = body.travelSpeedBase;
             body.stats.lastDamageTaken = body.lastDamageTaken;
             body.stats.hitsTaken = body.hitsTaken;
+            body.stats.types = body.types;
+            body.stats.typeShift = body.typeShift;
             body.entity.statuses = body.statuses;
         }
     };

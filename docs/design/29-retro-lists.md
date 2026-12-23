@@ -1317,8 +1317,9 @@ them.
   each party slot), the box everyone resting (`partySlot === -1`). Both are
   rows of the same cell: `PokemonIconComponent`
   (`shared/components/pokemon-icon/`), a portrait with an `Lv` badge and a
-  glyph for each fact a mainline box shows on the icon — ✨ shiny, a gem (or
-  the bag's 🔒 when a Sticky Trap glued it on) for a held item, the guild
+  glyph for each fact a mainline box shows on the icon — ✨ shiny, the held
+  item's own picture (a gem when it will not load, and the bag's 🔒 over it
+  when a Sticky Trap glued it on), the guild
   seal's rosette, a `LEAD` / `P1` word chip — and, in select mode, a ✓ and a
   dashed frame for a marked cell or an ⚓ for a story anchor. Every one is a
   shape or a word (1.4.1), and the face is `aria-hidden`, because the cell's

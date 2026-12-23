@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { KecleonCheckoutDialogComponent } from './kecleon-counter-dialog.component';
+import { packText } from '../../../../../../testing/switchable-pack';
+import { KecleonCheckoutDialogComponent, KecleonSellDialogComponent } from './kecleon-counter-dialog.component';
 import type { ShopCheckoutSheet } from '../../../lib/kecleon-shop';
 
 /**
@@ -14,14 +15,17 @@ import type { ShopCheckoutSheet } from '../../../lib/kecleon-shop';
 
 afterEach(() => TestBed.resetTestingModule());
 
-async function render(sheet: ShopCheckoutSheet) {
+type Instant = (key: string, params?: object) => string;
+const es: Instant = (key, params) => packText('es', key, params);
+
+async function render(sheet: ShopCheckoutSheet, instant: Instant = key => key) {
     const close = vi.fn();
     await TestBed.configureTestingModule({
         imports: [KecleonCheckoutDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close } },
             { provide: DIALOG_DATA, useValue: sheet },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: { instant } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(KecleonCheckoutDialogComponent);
@@ -55,6 +59,30 @@ it('lists what is held and offers pay, put back and run, each closing with its c
     expect(close).toHaveBeenLastCalledWith('put-back');
     buttons[2].click();
     expect(close).toHaveBeenLastCalledWith('steal');
+});
+
+it("names a held ware in the player's language, with its picture beside it", async () => {
+    const { root } = await render(SHEET, es);
+    expect(root.querySelector('.row .name')?.textContent?.trim()).toBe('Baya Aranja×2');
+    const icon = root.querySelector('.row app-item-icon img');
+    expect(icon?.getAttribute('src')).toContain('item/');
+    expect(icon?.getAttribute('alt')).toBe('');
+});
+
+it("offers to buy an item by its name in the player's language", async () => {
+    await TestBed.configureTestingModule({
+        imports: [KecleonSellDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: DIALOG_DATA, useValue: { itemKey: 'oran_berry', name: 'Oran Berry', price: 25 } },
+            { provide: TranslationService, useValue: { instant: es } },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(KecleonSellDialogComponent);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.body')?.textContent).toBe(
+        'Kecleon le da dos vueltas a Baya Aranja. «Te doy 25 Poké a cambio.»',
+    );
 });
 
 it('says when the purse is short and will not take a payment', async () => {

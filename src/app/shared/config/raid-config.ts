@@ -31,8 +31,8 @@ export {
  * server endpoint exists to remove.
  *
  * What stays here is everything that needs the dex or the dungeon registry
- * and therefore cannot live in the lib: the run's DungeonDef, the level
- * curve, and the reward arbitration.
+ * and therefore cannot live in the lib: the run's DungeonDef and the level
+ * curve.
  *
  * A raid is a RAID_FLOORS-deep expedition wearing another dungeon's tileset
  * and spawn table, ending in a boss arena holding the week's legendary in
@@ -40,11 +40,14 @@ export {
  * with how many bodies are on the floor, plus a damage bump and a wider move
  * pool (see the raid* knobs in balance.config).
  *
- * Reward rule (the point of the mode): beating it lets ONE member of the
- * team take the legendary home, and the offer goes to whoever has not yet
- * claimed THIS week's raid — so a veteran can re-run it purely to carry
- * newer players to their own copy. Once you have claimed a week, further
- * clears that week give you nothing (see pickRaidRecruit).
+ * Reward rule (#7153, doc 100 §4.4): everyone who clears the raid takes
+ * their own copy of the legendary home, once per week each. Nobody is
+ * picked and nothing is compared between players: each entrant's own game
+ * claims for its own player (`BossFloor.maybeClaimRaidReward`), and
+ * api-time files one claim a week an account. A player who already has this
+ * week's is told so and gets nothing more, so running it again to help a
+ * friend costs nobody a prize. A full roster holds the prize at the Guild
+ * Register, and a member who stayed in town did not clear it.
  */
 
 /** Stable run id for raid runs (quicksave keys, run-state clearing). */
@@ -102,45 +105,4 @@ export function raidEnemyLevel(floor: number): number {
 /** The raid boss's level — above everything the expedition threw at you. */
 export function raidBossLevel(): number {
     return Math.min(MAX_LEVEL, RAID_DUNGEON_LEVEL + BALANCE.raidLevelSpan + RAID_BOSS_LEVEL_BONUS);
-}
-
-// ─── Reward arbitration ───
-
-export interface RaidRecruitCandidate {
-    /** Peer id, or the local player's own id. Must be identical on every client. */
-    id: string;
-    /** Whether this player already claimed THIS week's legendary. */
-    claimed: boolean;
-}
-
-/**
- * Who takes the legendary home.
- *
- * Every client runs this over the same candidate list with the same seed and
- * must reach the same answer — there is no server to arbitrate, so the
- * selection has to be a pure function of replicated state (doc 10 §2).
- *
- * Rules, in order:
- * 1. Players who have NOT claimed this week outrank those who have. This is
- *    the whole social design: a veteran re-running the raid cannot take the
- *    prize off the newcomer they came to help.
- * 2. Among equals, the seed picks — NOT the id ordering, which would hand
- *    the same player every prize in a stable group.
- * 3. If everybody already claimed, nobody is offered anything. A repeat
- *    clear is help, not loot.
- *
- * Candidates are sorted by id first so the seeded pick is order-independent:
- * clients discover peers in different orders, and an unsorted list would
- * index into different people.
- */
-export function pickRaidRecruit(
-    candidates: readonly RaidRecruitCandidate[],
-    seed: number,
-): string | null {
-    const eligible = candidates.filter(c => !c.claimed);
-    if (eligible.length === 0) return null;
-    const ordered = [...eligible].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    // >>> 0 keeps a negative seed from indexing off the front of the array.
-    const index = (seed >>> 0) % ordered.length;
-    return ordered[index].id;
 }

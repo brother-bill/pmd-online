@@ -27,7 +27,9 @@ import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, type SetOutDialogData, type SetOutResult } from './set-out-dialog.component';
+import { PitMovesDialogComponent } from '../pit-moves-dialog/pit-moves-dialog.component';
 import { setOutLayoutFor } from './set-out-layout';
+import { WORLD_MAP, WORLD_MAP_NODES } from '../../../../../shared/config/town/world-map.config';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -571,6 +573,29 @@ describe('SetOutDialogComponent', () => {
             expect(row(/daily descent/i).getAttribute('tabindex')).toBe('0');
             expect(pane().querySelector('[data-set-out-event="seeded-daily"]')).not.toBeNull();
             ref.close();
+        });
+
+        it('Choose Pit moves is on the Pit alone, and opens the picker over the gate (doc 97 §4)', async () => {
+            const pitMoves = () => pane().querySelector<HTMLButtonElement>('[data-set-out-pit-moves]');
+            const { closed } = await openFree();
+            expect(pitMoves()).toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            for (const kind of ['raid', 'daily', 'weekly']) {
+                pane().querySelector<HTMLButtonElement>(`.place-list button[data-kind="${kind}"]`)!.click();
+                await settle();
+                expect(pitMoves(), kind).toBeNull();
+            }
+            pane().querySelector<HTMLButtonElement>('.place-list button[data-kind="pit"]')!.click();
+            await settle();
+            expect(pitMoves()!.textContent!.trim()).toBe(enText('set_out.pit_moves.open'));
+
+            // The picker itself is its own spec's; here, that it is what opens.
+            const opens = vi.spyOn(service, 'open').mockReturnValue({} as never);
+            pitMoves()!.click();
+            await vi.waitFor(() => expect(opens).toHaveBeenCalledWith(PitMovesDialogComponent), 10_000);
+            expect(closed).not.toHaveBeenCalled();
+            expect(reported).not.toHaveBeenCalled();
         });
 
         it('the Pit and an ordinary place carry no event panel', async () => {
@@ -1282,6 +1307,97 @@ describe('SetOutDialogComponent', () => {
             expect(document.activeElement?.classList).toContain('node');
             expect(detailTitle()).not.toBe(before);
             expect(closed).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("a map node's press slides the list in (doc 41 §7.2)", () => {
+        const places = () => pane().querySelector<HTMLElement>('.places')!;
+        const enterFrom = () => places().getAttribute('data-enter-from');
+
+        async function press(selector: string): Promise<void> {
+            const button = pane().querySelector<HTMLButtonElement>(selector);
+            if (!button) throw new Error(`nothing at ${selector}`);
+            button.click();
+            await settle();
+        }
+
+        const toMap = () => press('[data-set-out-view="map"]');
+        const pressNode = (id: string) => press(`app-gate-map button.node[data-node="${id}"]`);
+
+        /** jsdom runs no CSS animation, so its end is said by hand. */
+        async function endAnimation(on: HTMLElement): Promise<void> {
+            on.dispatchEvent(new Event('animationend', { bubbles: true }));
+            await settle();
+        }
+
+        it('every node: a west one brings the list from the right, any other from the left', async () => {
+            await openFree();
+            const seen = new Set<string>();
+            for (const node of WORLD_MAP_NODES) {
+                await toMap();
+                // Back on the map, the last press's marker is gone.
+                expect(enterFrom()).toBeNull();
+                await pressNode(node.id);
+                expect(pane().querySelector('app-gate-map')).toBeNull();
+                const side = node.x < WORLD_MAP.stageW / 2 ? 'right' : 'left';
+                expect(enterFrom(), node.id).toBe(side);
+                seen.add(side);
+            }
+            expect(seen).toEqual(new Set(['left', 'right']));
+        });
+
+        it("the marker goes when the column's own animation ends, not when a child's does", async () => {
+            await openFree();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            await endAnimation(row(/tiny woods/i));
+            expect(enterFrom()).not.toBeNull();
+            await endAnimation(places());
+            expect(enterFrom()).toBeNull();
+            // Focus went to the row at once and the slide's end leaves it there.
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+        });
+
+        it('opening the gate, the toggle, a tab and a strip button do not animate', async () => {
+            await openFree();
+            expect(enterFrom()).toBeNull();
+            await toMap();
+            await press('[data-set-out-view="list"]');
+            expect(enterFrom()).toBeNull();
+            regionButton('the-sealed-coast').click();
+            await settle();
+            expect(enterFrom()).toBeNull();
+            await toMap();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(pane().querySelector('app-gate-map')).toBeNull();
+            expect(enterFrom()).toBeNull();
+        });
+
+        it('a tab pressed during the slide ends it', async () => {
+            await openFree();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(enterFrom()).toBeNull();
+        });
+
+        it('a phone: a row tapped during the slide opens its page, and the way back does not slide', async () => {
+            const { ref } = await openFree();
+            ref.componentInstance!['layout'].set('narrow');
+            await settle();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('detail');
+            await press('.page-back');
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('list');
+            expect(enterFrom()).toBeNull();
         });
     });
 

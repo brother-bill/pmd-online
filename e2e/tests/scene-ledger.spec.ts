@@ -145,6 +145,14 @@ async function tabUntil(page: Page, target: Locator, what: string): Promise<void
 async function replayScene(page: Page, ledger: Locator, beatId: string): Promise<{ scenes: Set<string>; actors: Set<string> }> {
     await ledger.locator(`[data-beat="${beatId}"]`).press('Enter');
     await expect.poll(async () => (await replayState(page)).parked, { message: 'the real save is parked for the replay' }).toBe(true);
+    // Parked is not yet replaced: the backup is written first, and until the
+    // throwaway save is written over it the save still holds the real one's
+    // beat. A reader asking for `beat` in that window is told the scene is over
+    // and leaves its first line up, unread. Once gone, the beat comes back only
+    // when the scene read below writes it.
+    await expect.poll(() => page.evaluate(async id =>
+        (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.[`spine.${id}`] === true, beatId),
+    { message: `the throwaway save, without ${beatId}, is written` }).toBe(false);
     const scenes = new Set<string>();
     const actors = new Set<string>();
     for (let lines = 0; ; lines++) {

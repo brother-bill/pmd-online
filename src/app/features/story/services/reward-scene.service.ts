@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -177,7 +177,7 @@ export class RewardSceneService {
             say: lines => this.storySay.say(lines, config),
             hold: work => this.storySay.hold(work),
             speaker: species => this.speaker(species),
-            itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+            itemName: itemId => itemNameText(itemId, (key, params) => this.t(key, params)),
             reducedMotion: this.uiSettings.reduceMotion(),
             chime: last => this.chime(last),
         };
@@ -192,8 +192,8 @@ export class RewardSceneService {
         };
     }
 
-    private t(key: string): string {
-        const value = this.trans.instant(key);
+    private t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 

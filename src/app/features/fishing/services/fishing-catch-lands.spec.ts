@@ -3,6 +3,7 @@ import { from } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { FISHING_JUNK } from '../../../shared/config/fishing/fishing.config';
 import type { FishingCatch } from '../lib/fishing-roll';
 import { rankForRp } from '../../dungeon/lib/progression';
@@ -16,6 +17,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { FishingService } from './fishing.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
+import { esInstant } from '../../../../testing/es-pack';
 
 /**
  * "The catch message plays, the item is nowhere" (owner, 2026-09-23).
@@ -51,7 +53,7 @@ interface Seed {
     storage?: Record<string, unknown>[];
 }
 
-function setup(seed: Seed = {}, answers: unknown[] = []) {
+function setup(seed: Seed = {}, answers: unknown[] = [], instant: typeof esInstant = key => key) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
         bag: seed.bag ?? [],
@@ -64,7 +66,7 @@ function setup(seed: Seed = {}, answers: unknown[] = []) {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DatabaseService, useValue: fake.service },
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant } },
                 {
                     provide: DialogService,
                     useValue: {
@@ -284,5 +286,37 @@ describe('Fishing — a Pokémon catch can be let go', () => {
         expect(pond.fishing.keepCatch()).toBe(true);
         pond.fishing.end();
         expect((await pond.save.getRoster()).map(r => r.species)).toEqual(['Magikarp']);
+    });
+
+    describe('in Spanish, every name is the Spanish one (#7288)', () => {
+        const MATERIAL = FISHING_JUNK.find(j => j.kind === 'material')!;
+
+        it('a berry, on the card and in the log', async () => {
+            const h = setup({}, [], esInstant);
+            await h.land(berry());
+            expect(h.fishing.lastCatch()?.label).toBe('Baya Meloc');
+            expect(h.fishing.messages()).toEqual(['¡Has pescado: Baya Meloc! Va a la bolsa.']);
+        });
+
+        it('a crafting material, on the card and in the log', async () => {
+            const h = setup({}, [], esInstant);
+            await h.land({ kind: 'junk', junk: MATERIAL, berryItemId: 'wood' });
+            expect(h.fishing.lastCatch()?.label).toBe(`Madera ×${MATERIAL.qty}`);
+            expect(h.fishing.messages()[0]).toContain(`Madera ×${MATERIAL.qty}`);
+        });
+
+        it('a furniture piece, on the card and in the log', async () => {
+            const name = esInstant(getFurnitureDef(PIECE_ID)!.nameKey);
+            const h = setup({}, [], esInstant);
+            await h.land(piece);
+            expect(h.fishing.lastCatch()?.label).toBe(name);
+            expect(h.fishing.messages()[0]).toContain(name);
+        });
+
+        it('what Whiscash is holding', async () => {
+            const h = setup(FULL, [], esInstant);
+            await h.land(berry());
+            expect((await h.fishing.heldForYou()).map(row => row.name)).toEqual(['Baya Meloc']);
+        });
     });
 });

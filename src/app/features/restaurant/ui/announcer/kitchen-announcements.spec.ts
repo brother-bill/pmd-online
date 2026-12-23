@@ -10,7 +10,8 @@ import { resolveCustomerLine } from '../../scenes/customers/customer-cues';
 import { AnnouncerQueue } from './announcer-queue';
 import { kitchenAnnouncements } from './kitchen-announcements';
 import type { AnnouncerLine } from './kitchen-announcements';
-import { enText } from '../../../../../testing/en-pack';
+import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
+import { enText, esInstant } from '../../../../../testing/en-pack';
 
 /**
  * The screen reader hears every order and every burn (doc 45 R8's done-when):
@@ -253,6 +254,13 @@ describe('kitchenAnnouncements', () => {
         const soldOut = kitchenAnnouncements(s, empty);
         expect(keys(soldOut)).toContain('a11y.soldOut');
         expect(resolveCustomerLine(soldOut.find(line => line.key.endsWith('soldOut'))!, en)).toMatch(/ is sold out\.$/);
+        const line = soldOut.find(({ key }) => key.endsWith('soldOut'))!;
+        const item = gridOf(s).stations[crate].crate;
+        expect(line.params).toEqual({ item: { ingredient: item } });
+        expect(resolveCustomerLine(line, en)).toBe(`${ingredientName(item)} is sold out.`);
+        const said = (ingredient: string) => resolveCustomerLine({ ...line, params: { item: { ingredient } } }, esInstant);
+        expect(said('oran_berry')).toBe('Se ha agotado: Baya Aranja.');
+        expect(said('steak')).toBe('Se ha agotado: Filete.');
         const refilled = structuredClone(empty);
         refilled.cells[crate].count = 5;
         expect(keys(kitchenAnnouncements(empty, refilled))).toContain('a11y.restock');

@@ -85,7 +85,9 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
+import { lacksTypeCost } from './live-types';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
+import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -213,6 +215,8 @@ export function estimateStrike(
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
     // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
     const open = wideOpenScalarFor(target);
+    // The bag's exclusive items on either side (doc 88 §8 EX-6a).
+    const bag = exclusiveDamageScalar(attacker, target, move.category);
 
     let total = 0;
     let weights = 0;
@@ -245,6 +249,7 @@ export function estimateStrike(
                 screenScalar: screen,
                 floorScalar: floor,
                 wideOpenScalar: open,
+                bagScalar: bag,
             }).landed;
         }
         total += (sum / rolls.length) * weight;
@@ -368,6 +373,8 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // on a solo floor its cast is the trap, which the status scorer weighs.
     if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
+    // Double Shock with no Electric left to spend fails (doc 98).
+    if (lacksTypeCost(entity, moveName)) return false;
     return true;
 }
 

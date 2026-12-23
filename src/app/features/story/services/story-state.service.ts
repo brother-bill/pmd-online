@@ -430,6 +430,7 @@ export class StoryStateService {
                 current.heroRosterId
                     ? { patch: {}, result: current.heroRosterId }
                     : { patch: { heroRosterId: candidate.id }, result: candidate.id },
+                { housekeeping: true },
             );
             hero = roster.find(r => r.id === heroId) ?? candidate;
         }
@@ -446,6 +447,7 @@ export class StoryStateService {
                 current.partnerRosterId
                     ? { patch: {}, result: current.partnerRosterId }
                     : { patch: { partnerRosterId: candidate.id }, result: candidate.id },
+                { housekeeping: true },
             );
             partner = roster.find(r => r.id === partnerId) ?? candidate;
         }

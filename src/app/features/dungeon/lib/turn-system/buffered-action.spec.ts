@@ -22,6 +22,7 @@ describe('buffered action helpers', () => {
         expect(bufferedActionLabel({ type: 'throwItem', itemKey: 'apple_red' }).key).toBe('dungeon.hud.buffer.kind.throw');
         expect(bufferedActionLabel({ type: 'wait' })).toEqual({ key: 'dungeon.hud.buffer.kind.wait' });
         expect(bufferedActionLabel({ type: 'megaEvolve' })).toEqual({ key: 'dungeon.hud.buffer.kind.mega' });
+        expect(bufferedActionLabel({ type: 'fish' })).toEqual({ key: 'dungeon.hud.buffer.kind.fish' });
     });
 
     it('tags it for the event log without anything but the action', () => {
@@ -96,6 +97,10 @@ describe('buffered action helpers', () => {
             expect(bufferedActionDropLine(take, world({ memberStanding: () => false }))?.key)
                 .toBe('dungeon.log.buffer.dropped-target');
         });
+    });
+
+    it('never drops a queued Fish: the engine refuses it for free', () => {
+        expect(bufferedActionDropLine({ type: 'fish' }, world())).toBeNull();
     });
 
     it('drops a mega evolution the leader already went through', () => {

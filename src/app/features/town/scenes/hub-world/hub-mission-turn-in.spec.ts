@@ -28,6 +28,7 @@ import { RewardSceneService } from '../../../story/services/reward-scene.service
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import { BoardRecruitOfferService } from '../../services/mission-turn-in/board-recruit-offer.service';
+import { boardDust } from '../../lib/missions/board-dust';
 import { boardRecruit } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from '../../services/mission-turn-in/mission-payout.service';
 import type { TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
@@ -53,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; recipesThrow?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -65,6 +66,20 @@ describe('the square entry: where the turn-in step sits', () => {
             order.push(`held:${player.inputLocked}`);
             host.holdWalker(false);
             return [];
+        });
+        const noticeIfReady = vi.fn(async () => {
+            if (options.eggThrows) throw new Error('egg broke');
+            return options.eggNotice ?? false;
+        });
+        const noticeIfNear = vi.fn(async () => {
+            order.push('roster-cap');
+            if (options.capThrows) throw new Error('cap broke');
+            return false;
+        });
+        const noticeIfTaught = vi.fn(async () => {
+            order.push('recipes');
+            if (options.recipesThrow) throw new Error('recipes broke');
+            return false;
         });
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             hubVisitId: 1,
@@ -83,11 +98,13 @@ describe('the square entry: where the turn-in step sits', () => {
                 if (options.leavesAtFrozenRun) running = true;
             }),
             rescueTurnIn: { turnInCompleted: async () => { order.push('rescues'); return []; } },
-            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; } },
+            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; }, announceHeld: async () => {} },
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
-            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady: async () => false },
+            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
+            rosterCapNotice: { noticeIfNear },
+            taughtRecipesNotice: { noticeIfTaught },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
             refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
@@ -96,13 +113,34 @@ describe('the square entry: where the turn-in step sits', () => {
             maybePlayStoryCutscenes: vi.fn(async () => { order.push('beat'); return 'some-beat'; }),
             crashReports,
         }) as unknown as Hub;
-        return { scene, order, turnInFinished, crashReports, run: () => call(scene, 'performHubEntryFlow') };
+        return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the Old Well and the story beat', async () => {
+    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the taught recipes, the roster cap, the Old Well and the story beat, then the recipes again', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('the roster cap notice waits for another entry when the Egg has said its own', async () => {
+        const { noticeIfNear, order, run } = entry({ eggNotice: true });
+        await run();
+        expect(noticeIfNear).not.toHaveBeenCalled();
+        expect(order).toContain('beat');
+    });
+
+    it('an Egg step that throws does not cost the roster cap notice, and one that throws itself is reported', async () => {
+        const { crashReports, order, run } = entry({ eggThrows: true, capThrows: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/egg-hatch', 'hub/roster-cap-notice']);
+        expect(order.slice(order.indexOf('roster-cap'))).toEqual(['roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('a taught-recipes notice that throws is reported each time, and the entry carries on', async () => {
+        const { crashReports, order, run } = entry({ recipesThrow: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/taught-recipes', 'hub/taught-recipes']);
+        expect(order.slice(order.indexOf('recipes'))).toEqual(['recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 
     it('holds the walker while it works and hands it back', async () => {
@@ -130,7 +168,7 @@ describe('the square entry: where the turn-in step sits', () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 });
 
@@ -224,7 +262,8 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             paidIds.push(doc.id);
             order.push(`pay:${doc.id}`);
             afterPay(doc.id);
-            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null };
+            const itemIds = mission.reward.item ? [mission.reward.item] : [];
+            return { itemIds, itemNames: itemIds, crossed: options.crossed ?? [], egg: null };
         });
         const showRankUps = vi.fn(async (crossed: readonly RankTier[]) => { order.push(`rank-ups:${crossed.length}`); });
         const askRecruit = vi.fn(async (offer: { species: string }) => {
@@ -366,7 +405,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         ]);
         expect(h.asked).toEqual([fresh.id]);
         expect(rows.map(row => row.id)).toEqual([fresh.id]);
-        expect(h.summaries[0].rows.map(row => [row.lines, row.paid])).toEqual([
+        expect(h.summaries[0].rows.map(row => [row.lines.map(line => line.text), row.paid])).toEqual([
             [['story.turn-in-summary.expired'], false],
             [expect.arrayContaining([expect.stringContaining('story.turn-in-summary.paid')]), true],
         ]);
@@ -381,7 +420,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.asked).toEqual([plain.id]);
         expect(h.paidIds).toEqual([plain.id]);
         expect(rows.find(row => row.id === eggJob.id)?.status).toBe('completed');
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.egg-unreadable'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.egg-unreadable' }], paid: false }));
         expect(h.crashReports.wheres()).toEqual(['board/egg-tables']);
     });
 
@@ -397,6 +436,19 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.scenes[0].rewards.length).toBeGreaterThan(0);
         expect(h.showRankUps).toHaveBeenCalledExactlyOnceWith([RANK_TIERS[1], RANK_TIERS[1]]);
         expect(h.walker.held).toBe(false);
+    });
+
+    it("a top-rank job's scene hands over the type Dust it paid (doc 88 §5)", async () => {
+        const base = dailyDoc(TODAY, 1);
+        let mission = base.missionJson as unknown as Mission;
+        const carrier: Mission = { ...mission, type: 'find-item', client: 'Wooper', difficulty: 5 };
+        for (let i = 0; boardDust(mission) === null; i++) mission = { ...carrier, id: `daily-${TODAY}-1-d${i}` };
+        const dust = boardDust(mission)!;
+        const h = arrival([{ ...base, id: mission.id, missionJson: mission as unknown as Record<string, unknown> }]);
+        await h.run();
+        expect(h.pay).toHaveBeenCalledExactlyOnceWith(expect.anything(), mission, expect.objectContaining({ dust }));
+        expect(h.scenes[0].rewards).toEqual(claimRewardScene(mission, undefined, undefined, { dust }).rewards);
+        expect(h.scenes[0].rewards).toContainEqual({ kind: 'item', itemId: dust });
     });
 
     it('two daily jobs and a story quest: three scenes, oldest first, each its own client and rewards, then the summary (owner 2026-12-19)', async () => {
@@ -518,6 +570,6 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         const results = await h.run();
         expect(results.map(result => result.outcome.kind)).toEqual(['failed', 'paid']);
         expect(h.crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.failed'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.failed' }], paid: false }));
     });
 });

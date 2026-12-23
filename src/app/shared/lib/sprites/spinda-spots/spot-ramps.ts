@@ -36,6 +36,15 @@ export interface SpotRamps {
      * hand), not a painted spot.
      */
     outline: number;
+    /**
+     * The soft edge SpriteCollab drew round a stock spot, beside the darker
+     * fur shades it also uses: blends of spot and fur that are neither. Only
+     * the portraits have one, and only a spot's edge is cleared: the same
+     * color softens the eyes and the head's outline, which stay.
+     */
+    rim?: readonly number[];
+    /** The head's highlight, which a spot covers as it covers fur. Portraits only. */
+    highlight?: number;
 }
 
 const SPRITE_ERASE_MAP = [0, 1, -1] as const;
@@ -61,10 +70,10 @@ export const SPINDA_SPRITE_RAMPS: Readonly<Record<SpindaCoat, SpotRamps>> = {
  * change too (`#ddc98b`, `#c3c483`), so each coat carries its own fur.
  */
 export const SPINDA_PORTRAIT_RAMPS: Readonly<Record<SpindaCoat, SpotRamps>> = {
-    normal: { fur: [0xffe79f, 0xe7c78f, 0xdfaf7f], spot: [0xff875f, 0xcf672f], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3f2f47 },
-    shiny: { fur: [0xffe79f, 0xddc98b, 0xc3c483], spot: [0xb4c65c, 0x7f8c41], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3a3d25 },
-    altcolor: { fur: [0xfbedd9, 0xefd1b6, 0xe0ba98], spot: [0xd86d6a, 0xaf5652], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x38332c },
-    'altcolor-shiny': { fur: [0xfbedd9, 0xefd1b6, 0xe0ba98], spot: [0xa0ab49, 0x767f27], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3a3d25 },
+    normal: { fur: [0xffe79f, 0xe7c78f, 0xdfaf7f], spot: [0xff875f, 0xcf672f], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3f2f47, rim: [0xd79787], highlight: 0xfff7bf },
+    shiny: { fur: [0xffe79f, 0xddc98b, 0xc3c483], spot: [0xb4c65c, 0x7f8c41], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3a3d25, rim: [0xb5b585], highlight: 0xfff7bf },
+    altcolor: { fur: [0xfbedd9, 0xefd1b6, 0xe0ba98], spot: [0xd86d6a, 0xaf5652], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x38332c, rim: [0xbc9b7e], highlight: 0xfff9ef },
+    'altcolor-shiny': { fur: [0xfbedd9, 0xefd1b6, 0xe0ba98], spot: [0xa0ab49, 0x767f27], eraseMap: [0, 1], paintMap: PAINT_MAP, outline: 0x3a3d25, rim: [0xbc9b7e], highlight: 0xfff9ef },
 };
 
 /** The coat a Spinda's art is drawn in. */

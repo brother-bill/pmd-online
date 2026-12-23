@@ -1,9 +1,18 @@
-import type { Mission } from '@singularity/pmd-contracts';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { localizeMissionClient } from '../../../dungeon/lib/rescue-code/rescue-code-client';
 
 /** A translation lookup: the key's text with `params` filled in. */
 export type MissionTitleText = (key: string, params?: Record<string, string | number>) => string;
+
+/** Each special job's title (#7152), in place of its base type's. */
+const VARIANT_TITLE_KEYS: Readonly<Record<MissionVariant, string>> = {
+    'bodyguard': 'story.board.mission-title.bodyguard',
+    'treasure-hunt': 'story.board.mission-title.treasure-hunt',
+    'thief': 'story.board.mission-title.thief',
+    'monster-house': 'story.board.mission-title.monster-house',
+    'impostor': 'story.board.mission-title.impostor',
+};
 
 /** A mission's client as the player reads it (rescue codes store English). */
 export function missionClientName(mission: Mission, t: MissionTitleText): string {
@@ -13,10 +22,14 @@ export function missionClientName(mission: Mission, t: MissionTitleText): string
 /**
  * A board job's title as the bulletin board shows it ("Help Pichu find an
  * Oran Berry"), and as the square's turn-in summary names the job
- * (doc 82 §8). Item names come from the registry (English, by design).
+ * (doc 82 §8), its item named in the player's language.
  */
 export function missionTitle(mission: Mission, t: MissionTitleText): string {
-    const item = (itemId?: string): string => (itemId && getItemDef(itemId)?.name) || itemId || '';
+    const variant = missionVariantOf(mission);
+    if (variant) {
+        return t(VARIANT_TITLE_KEYS[variant], { client: missionClientName(mission, t), target: mission.target ?? '' });
+    }
+    const item = (itemId?: string): string => (itemId ? itemNameText(itemId, t) : '');
     switch (mission.type) {
         case 'rescue':
             return t('story.board.mission-title.rescue', { client: missionClientName(mission, t), target: mission.target ?? '' });

@@ -86,5 +86,5 @@ export function paintSpotPortrait(
     const head = portraitFaceOf(emotion, x, y);
     if (!head) return { ...NO_PAINT };
     const cell: PaintCell = { x, y, w: PORTRAIT_SIZE, h: PORTRAIT_SIZE, head };
-    return paintSpotCells(pixels, width, [cell], SPINDA_PORTRAIT_RAMPS[coat], spotsOf(seed), { pitch: 0, spotScale: PORTRAIT_SPOT_SCALE });
+    return paintSpotCells(pixels, width, [cell], SPINDA_PORTRAIT_RAMPS[coat], spotsOf(seed), { pitch: 0, spotScale: PORTRAIT_SPOT_SCALE, portrait: true });
 }

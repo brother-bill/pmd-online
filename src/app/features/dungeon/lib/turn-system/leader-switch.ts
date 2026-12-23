@@ -174,6 +174,9 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
     if (carry.board) return structuredClone(carry.stats);
     return {
         ...carry.stats,
+        // A type AI Brooch gave it lasts the floor (doc 88 §8 EX-6g): its own again.
+        types: [...(carry.stats.typeShift?.own ?? carry.stats.types)],
+        typeShift: undefined,
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
         // Speed effects (Agility, String Shot, All-Mach Orb) and
         // mid-charge state are floor-scoped — never carry them up. Time

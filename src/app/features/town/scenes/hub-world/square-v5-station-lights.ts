@@ -236,12 +236,18 @@ export const SQUARE_V5_SPILLS: readonly SquareV5Spill[] = [
  * 50 and 57 px from the middle of the gate's touch strip (932, 304), so at
  * the contract's 54 the mouth the chevrons are drawn on sat dark between
  * two lit lamps; at 80 it is in both pools.
+ *
+ * Croagunk's Swap Shop (doc 88 §5, `square-swap-shop.ts`) stands 48 px
+ * from the plaza's south-east lamp (light at (534.5, 408)), at the edge of
+ * its 54, where he read a third of his day art at night; at 80 he is in its
+ * pool, as every keeper is (`square-v5-station-lights.spec.ts`).
  */
 export const SQUARE_V5_LAMP_REACH: readonly { readonly id: string; readonly light: MapPoint; readonly radius: number }[] = [
     { id: 'n-plaza-w', light: { x: 472.5, y: 208 }, radius: 80 },
     { id: 'n-plaza-e', light: { x: 534.5, y: 208 }, radius: 80 },
     { id: 'gate-n', light: { x: 929.5, y: 254 }, radius: 80 },
     { id: 'gate-s', light: { x: 929.5, y: 361 }, radius: 80 },
+    { id: 's-plaza-e', light: { x: 534.5, y: 408 }, radius: 80 },
 ];
 
 /** A lamp's radius in the map: the contract's, or `SQUARE_V5_LAMP_REACH`'s while that row holds. */

@@ -23,7 +23,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
 import { friendAreaNameKey, isFriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import type { MinigameDef } from '../../../../../shared/lib/minigames/minigame-def';
@@ -687,7 +687,7 @@ export class SentryDutyDialogComponent {
             lines.push(
                 this.t('story.sentry_duty.done.paid', {
                     poke: reward.poke,
-                    item: getItemDef(reward.itemId)?.name ?? reward.itemId,
+                    item: itemNameText(reward.itemId, (key, params) => this.t(key, params)),
                 }),
             );
             if (reward.rankPoints > 0) {

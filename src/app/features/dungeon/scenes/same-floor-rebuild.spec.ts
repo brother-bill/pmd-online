@@ -166,6 +166,8 @@ function expeditionFloor() {
     };
     // Which wild shinies have had their first-sight cue (`shiny-sighting.ts`)
     const shinySightings = { reset: vi.fn() };
+    // The floor's catch count (`dungeon-fishing.ts`, doc 27 §2.3)
+    const fishing = { beginFloor: vi.fn(async () => undefined), cast: vi.fn(async () => 'spent' as const) };
     const scene: Record<string, unknown> = Object.assign(Object.create(DungeonScene.prototype) as object, {
         player,
         leaderEntry: leader(),
@@ -176,7 +178,7 @@ function expeditionFloor() {
         carriedEgg: { itemBindings: async () => [] },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
-            isActive: () => true, contentsSalt: () => null, floorSeed: () => 7,
+            isActive: () => true, capRunKind: () => 'expedition', contentsSalt: () => null, floorSeed: () => 7,
             onBossFloor: () => false,
             dungeon: () => undefined,
             floorTileset: () => null,
@@ -207,6 +209,7 @@ function expeditionFloor() {
         allyCarry: new Map(),
         enemies: [],
         shinySightings,
+        floorFishingController: fishing,
         testApi: { registerTurnEngine },
         partySpawnReservation: () => undefined,
         spawnPartyAllies: vi.fn(async () => undefined),
@@ -218,12 +221,13 @@ function expeditionFloor() {
     });
     vi.spyOn(EnemySpawner, 'spawnEnemies').mockResolvedValue([]);
     const engine = () => registerTurnEngine.mock.calls.find(([live]) => live)?.[0] as
-        | { continuesFloor: boolean }
+        | { continuesFloor: boolean; onFish?: () => Promise<'spent' | 'refused'> }
         | undefined;
     return {
         stages,
         engine,
         shinySightings,
+        fishing,
         build: (sameFloor: boolean) =>
             method('initTurnSystem').call(scene, 4, 4, false, sameFloor) as Promise<void>,
     };
@@ -231,6 +235,16 @@ function expeditionFloor() {
 
 describe('initTurnSystem on the same floor (a leader switch)', () => {
     afterEach(() => vi.restoreAllMocks());
+
+    it('hands the engine the cast, and tells the water whether the floor goes on', async () => {
+        for (const sameFloor of [false, true]) {
+            const { engine, fishing, build } = expeditionFloor();
+            await build(sameFloor);
+            expect(fishing.beginFloor).toHaveBeenCalledExactlyOnceWith(sameFloor);
+            expect(await engine()?.onFish?.()).toBe('spent');
+            expect(fishing.cast).toHaveBeenCalledOnce();
+        }
+    });
 
     it('a floor arrival rolls the weather, stages the missions and arms the story room', async () => {
         const { stages, engine, shinySightings, build } = expeditionFloor();

@@ -122,7 +122,8 @@ the bottom-right row, corner first (the Friends button when requests are
 waiting; the quick mute when the game is muted), then the chat panel.
 
 **The chat panel**, in both: the head (move handle, the fold arrow,
-the resize handle; the channel switch when there is a choice), the log (ONE
+the resize handle; the channel switch when there is a choice, a stop only
+while composing, #7270), the log (ONE
 stop, a scrollable `role="log"`: while composing, Up and Down walk its rows'
 mute toggles and Reports, Home and End go to the oldest and the newest),
 Quick Chat, the field (its focus opens the composer, as a click does), the

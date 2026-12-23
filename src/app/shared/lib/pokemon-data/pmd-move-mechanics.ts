@@ -26,7 +26,7 @@ import { multiHitRule, resolveConfusesUser, resolveHits } from './move-rules/mul
 import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
-import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
+import { resolveExplosion, resolveHpCost, resolveSelfKo, resolveTypeCost, selfKoRule } from './move-rules/self-ko';
 import {
     dexVolatileStages,
     resolveBoosts,
@@ -241,6 +241,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolveSelfKo(input),
         explosion: resolveExplosion(input),
         hpCost: resolveHpCost(input),
+        typeCost: resolveTypeCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
         repeatLockout: resolveRepeatLockout(input),
@@ -271,6 +272,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.value,
         explosion: resolved.explosion.value,
         hpCost: resolved.hpCost.value,
+        typeCost: resolved.typeCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
         repeatLockout: resolved.repeatLockout.value,
@@ -300,6 +302,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         selfKo: resolved.selfKo.source,
         explosion: resolved.explosion.source,
         hpCost: resolved.hpCost.source,
+        typeCost: resolved.typeCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
         repeatLockout: resolved.repeatLockout.source,

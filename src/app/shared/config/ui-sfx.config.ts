@@ -11,8 +11,11 @@ export const UI_SFX_VOLUME = {
     textSpeak: 0.17,
     /** Choice-pick confirmation blip. */
     textConfirm: 0.25,
-    /** One pen stroke of the Vow page (`vowPen`), a stroke per written letter. */
-    vowPen: 0.2,
+    /**
+     * The Vow page's pen (`vowPen`). Its file is quiet (peak -18.7 dB), so this
+     * plays it just under the text blip's level (owner: "make sure its not loud").
+     */
+    vowPen: 0.6,
 } as const;
 
 /**
@@ -52,15 +55,11 @@ export const UI_SFX_ASSETS = {
     /** Per-character blip of the story text crawl. */
     textSpeak: 'sound/menu/Speak.mp3',
     /**
-     * The pen of the Vow page (doc 68 §3.4): a stroke per letter as the
-     * player's answer is written into the Team Log. A STAND-IN until the real
-     * file ships, sharing the text crawl's blip the way `menuClick` shares
-     * `menuConfirm`'s file. The brief for the real sound (#6495, which owns
-     * the ElevenLabs generation): a nib on paper, a short dry scratch per
-     * stroke, under 120ms, no music and no tone. It plays once per stroke,
-     * so it must not tire on a twenty-letter answer.
+     * The pen of the Vow page (doc 68 §3.4) as the player's answer is written
+     * into the Team Log: one second of soft writing (ElevenLabs, the owner's
+     * pick, 2026-12-22). One plays at a time (`BALANCE.vowPage.strokeMs`).
      */
-    vowPen: 'sound/menu/Speak.mp3',
+    vowPen: 'sound/menu/VowPen.mp3',
 } as const satisfies Record<string, string>;
 
 /** Every key the UI is allowed to ask `LibSoundFxService` to play. */

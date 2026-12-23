@@ -1,7 +1,5 @@
 # 27 — Fishing: Whiscash Pond, rods, the reel, and the log
 
-<!-- doc-followups-baseline: 3 -->
-
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. Feature document under
@@ -142,7 +140,10 @@ Whiscash is *there* — a gray prop by the water, no NPC — and the sign reads
 ## §2 Spots
 
 A `FishingSpot` is the unit everything else keys on. Three kinds, one shipped
-at T3, one at doc 22's yard upgrade, one deferred:
+at T3, one at doc 22's yard upgrade, and dungeon water, approved in §2.3 and
+being built under #7155. (As built, the code has no `FishingSpot` type: the pond
+reads `FISHING_POOLS` directly. §2.3's `DungeonFishingSpot` is one cast's
+dungeon, floor and seed, not this type.)
 
 ```ts
 // shared/config/fishing/fishing.config.ts
@@ -174,31 +175,117 @@ pool as the hub and no contest flag. It exists so a player decorating their
 home has a reason to *be* there; it is not a second economy. Doc 22 owns the
 upgrade gate; this document owns what happens when you cast.
 
-### 2.3 Dungeon water — designed, deferred
+### 2.3 Dungeon water — built (#7155)
 
-> **Status 2026-11-18: dungeon water generates.** `dungeon-generator.ts` sets
+> **Status 2026-12-22: approved by the owner as written.** The design below is
+> design (A) of the #7155 planning run: a one-turn cast, a 30% bite, 2 catches
+> per floor, the result in the combat log. All of it is built: the contract
+> (`core/services/fishing/dungeon-fishing.ts`), the two `BALANCE` numbers,
+> the pools (`dungeonFishingPools`), the engine's `fish` action
+> (`TurnEngine.onFish`, `fishable-water.ts`), the real provider
+> (`DungeonFishingService`), the scene's cast, cap and log lines
+> (`features/dungeon/scenes/dungeon-fishing.ts`) and the ground menu's Fish
+> row (`DungeonFishingSpotService`). Two
+> other designs were weighed and not proposed: opening the pond's 3D lake over
+> the floor (it pauses the turn loop, which stalls a co-op party), and a line
+> left out over several turns.
+>
+> **Dungeon water generates since 2026-11-18.** `dungeon-generator.ts` sets
 > `f_secondary_terrain_generation: true` (doc 30 §1.3): rivers and lakes
 > convert wall tiles only and are reverted on stairs, shop and Monster House
 > tiles, so they cannot flood a room or cut off the way out. The tutorial
-> floor keeps it off. The fishing half described below (dungeon spots and a
-> ground-menu cast) is still not built.
+> floor keeps it off. What the secondary terrain IS comes from the floor's
+> tileset (`secondaryTerrainFor`, `secondary-terrain.config.ts`): water,
+> lava or a chasm.
 
-`f_secondary_terrain_generation` is `false` in
-`dungeon-generator.ts:133`, so no dungeon has ever generated a water tile.
-Traversal, lava/water kinds and Water-type wading are all wired
-(`terrain-traversal.ts`, `dungeon.scene.ts:1435-1446`), but turning
-generation on is not a one-line change in effect: `floor-reachability.ts`
-exists because water can strand the stairs, its predicate is deliberately
-"plain ground only" so multiplayer peers with different leaders agree, and
-every seeded golden that walks a floor would need re-baselining. **That is a
-ticket of its own** (a dungeon-generation ticket, not a fishing one). The
-fishing side costs nothing to prepare: a dungeon spot is
-`{ id: 'dungeon:<id>', poolId: 'dungeon-<themeTag>', tier: <from def.tier> }`,
-cast is a ground-menu action available when the leader is orthogonally
-adjacent to a `TERRAIN_SECONDARY` water tile, and it spends a turn (doc 10
-§2.1 rule 4: anything that costs a turn spends it on the wire — as a `wait`
-mirror, exactly how item use does today). Nothing in T3 references
-dungeon spots except the type.
+**Where.** The ground menu (`dungeon-ground-menu.component.ts`) lists a
+**Fish** row when all of these hold:
+
+- the leader is orthogonally next to a `TERRAIN_SECONDARY` tile, on a floor
+  whose secondary terrain is `water` (a lava or chasm floor never lists it;
+  the leader's own tile does not count);
+- the player holds a rod (`bestRod` over `FishingService.gateContext`, so
+  the pond's unlock is the gate, §1.2; before it the row is not listed, not
+  refused);
+- the run is one where wild recruiting is on: not the Pit, the dojo, the
+  tutorial or a seeded run (the same rule `onWildRecruit` follows in
+  `dungeon.scene.ts`: these modes write nothing to the roster, and a seeded
+  run's input log has no op for the action).
+
+**One turn.** Fish is an engine action, `fish`, beside `megaEvolve` and
+`placeItem` (`turn-engine.ts`). With no water beside the leader, or with the
+floor's catches spent, it is refused with a log line and costs nothing, as
+a refused place does. Otherwise it spends the leader's turn, and the
+enemies act. In co-op it goes out as a plain `wait` intent, as item use,
+Mega Evolution and a take do (doc 10 §2.1 rule 4). No new protocol event:
+the catch is the player's own roster, owner-authoritative like a recruit
+(`recruitment.ts`'s netcode note).
+
+**The roll.** One cast is one bite draw, then the pond's roll:
+
+1. **Bite.** `chance(BALANCE.dungeonFishBiteChance)`, **0.3**. A miss logs
+   "Nothing's biting." and the turn is spent.
+2. **The catch.** `rollBite` (§5.3, five draws) over the dungeon's pool,
+   with the player's rod and progress gate. A junk result reads as
+   "Nothing's biting." too: pond junk is delivered to the town bag through
+   the grant ledger, which a run's own bag does not share. The draws are
+   taken all the same, so the count stays fixed.
+
+The cast rolls on a stream of its own, never the floor's:
+`mulberry32(mixSeed(mixSeed(floorSeed, turnNumber), hashString(selfId)))`,
+run through `withGameplayRng` (`rng.ts`). The floor's gameplay stream, and
+so `combat-replay.golden.spec.ts` and every co-op peer's stream, never sees
+a fishing draw, and two players casting on the same turn get different
+rolls. A sped-up leader takes two or three full actions in one turn number,
+so a second cast in the same turn mixes its count in once more
+(`castSeed`): without that it would repeat the first, shiny and all.
+
+**The floor's cap.** At most `BALANCE.dungeonFishCatchesPerFloor`, **2**,
+Pokémon landed per floor. After the second, the row stays and a cast is
+refused for free: "The water here has gone quiet." The count is the floor's
+and starts again on the next floor. A Rest and resume on the same floor may
+start it again; accepted, because a Rest goes back to town first.
+
+**What lands.** A Pokémon goes to storage at `catchLevel` (level 5, capped
+at the leader's), with its learnset, `origin: 'pond'` (the fishing
+provenance the save plausibility check already knows, which a dungeon pool
+keeps legal by being a subset of the pond's species) and no Keep or Let it
+go card: the combat log names it, and Set free in the team dialog releases
+it later. Full storage refuses it with a log line that names the species,
+as the pond does (§5.4); a refusal does not count against the floor's cap.
+A shiny is not refused: it is held at the Guild Register, as at the pond
+(doc 93 §5.3), with a log line of its own (`dungeon.log.fish.held`). It was
+caught, so it counts against the floor's cap, in the Log and for tickets.
+A catch counts in the Log (`totalCatches`, `bySpecies`, so it moves the
+rod ladder) and earns pond tickets under the same daily cap
+(`fishTicketCapPerDay`). It never pays the daily contest bonus. Collapsing
+later in the run keeps it, as it keeps a recruit.
+
+**The pools.** `scripts/generate-fishing-pools.ts` also writes one pool per
+theme tag: the pond's species whose other type is in that tag's type list
+(`TAG_TYPES` in `shared/config/theme-types.ts`, which the spawn generator
+reads too). A dungeon's pool is the union
+of its tags' pools, and the pond's whole pool when that union is too thin
+to fill the common tier at the first progress level
+(`dungeonFishingPools`, `features/fishing/lib/dungeon-fishing-pools.ts`).
+A pure Water species has no other type, so it is in no tag's pool, and the
+`water` tag's own pool is empty: a water-only dungeon fishes the whole pond,
+and Craggy Coast (water, rock) and Northwind Field (water, meadow) fish
+their second tag. Six of the 104 dungeons fall back today: the five
+water-only ones and Electric Maze. No new tier rule: the
+progress gate (`opensAtLevel`) already does what the old `tier` field was
+for, and `DungeonDef` has no tier.
+
+**Seams.** The dungeon feature comes before fishing in `FEATURE_ORDER`, so
+it cannot import `FishingService`. It asks a `DUNGEON_FISHING` token in
+`core/services/fishing/`, whose default has no rod and catches nothing, and
+`provideDungeonFishing()` in `features/fishing/` (called in `app.config.ts`)
+provides the real one. The ground menu reads "water beside the leader" from
+a small injectable of its own, not from `DungeonActionService`, whose
+hand-built spec stubs would each need the new member.
+
+Not part of this design: presence (`fs`) and ghost poses in a dungeon, the
+wiki's spawn finder listing dungeon fishing, and a dungeon junk table.
 
 ---
 
@@ -449,9 +536,9 @@ Excluded by tag: Iron Bundle, Walking Wake (Paradox). Whiscash himself is
 tier 3 and catchable; he has opinions about that ("A relative. Distant.").
 
 The generated file is `Record<poolId, FishingPoolEntry[]>` with
-`{ species, dexNo, tier }`; pool `pond` is the whole list, and the deferred
-dungeon pools (§2.3) are theme-filtered subsets by the same `TAG_TYPES`
-table. A spec asserts every entry has a sprite and every tier is non-empty.
+`{ species, dexNo, tier }`; pool `pond` is the whole list, and the dungeon
+pools (§2.3, `FISHING_THEME_POOLS`) are theme-filtered subsets by the same
+`TAG_TYPES` table. A spec asserts every entry has a sprite and every tier is non-empty.
 
 ### 5.2 The freed-Keeper rule
 
@@ -551,6 +638,10 @@ identity migration, and the same field the Trade Post will use for
 provenance — doc 24). Recruitment's netcode comment (`recruitment.ts:5-13`)
 applies verbatim: owner-authoritative, private roster, **no `caught` event
 and none should be added**.
+
+> **A shiny is held since 2026-12-22** (doc 93 §5.3): at the storage cap the
+> pond's shiny catch waits at the Guild Register and counts as caught. Every
+> other catch is refused as below.
 
 **Full storage.** `getStorageUsage()` (`save.service.ts:418`) is checked
 *before* the cast. If storage is at cap, Whiscash says so and the cast still
@@ -889,7 +980,7 @@ pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
-- none (proposed as a fleet ticket by job 10667) Fishing in dungeon water (§2.3): `dungeon:<id>` spots with theme-filtered pools and a ground-menu Cast beside a water tile that spends a turn. The water half shipped (dungeons generate water since 2026-11-18). The fishing half is not built.
+- #7155 done: fishing in dungeon water (§2.3), a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. Every part of §2.3 is in: the contract, the two `BALANCE` numbers, the pools, the engine's `fish` action, the real provider, the scene's `onFish` with its log lines and floor cap, and the menu row. The engine and provider tickets landed before the scene's, so none is left open. The water half shipped (dungeons generate water since 2026-11-18).
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and

@@ -166,7 +166,7 @@ doing it from a later build.
 `role="status"`, dismissed by the player rather than on a timer (a line that
 vanishes on a timer is one a slow reader never finishes). It carries a key and
 params (`TransferNoticeService`), resolved at render time. Two things raise it:
-the link outcome (§4) and the sync drop (§6).
+the link outcome (§4) and the save sync (§6).
 
 ## 6. Never in both games — the drop on sync
 
@@ -185,6 +185,14 @@ back. The server has already stored the blob without them. `SyncService`:
    the species, or `droppedMany` with the count);
 4. stamps the sync record with the blob **as the server stored it** —
    without the dropped entries — so the next boot has nothing to push.
+
+The same answer can carry `registeredToAnotherAccount`, a count of roster
+entries the server left out because another account holds their register row
+(owner, 2026-12-19). Nothing is dropped here: `SyncService` only says so,
+`transfer.sync.registeredElsewhereOne` / `registeredElsewhereMany` with a
+Contact support button that opens the issue report, once a session for each
+count. It never replaces another line on the banner; it waits for the next
+push that finds the banner free.
 
 ## 7. Copy
 

@@ -38,7 +38,7 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
         "a friend card names its leader's species only; no coat comes with it from api-time",
     'features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component.ts':
         'a mesh gap (`MeshGap`) names an unlinked member by species only',
-    'features/settings/ui/dialog/audio-settings-dialog/account-settings-section.component.ts':
+    'features/settings/ui/dialog/settings-dialog/account-settings-section.component.ts':
         "the pseudonym's avatar is a species the player picked (the guest leader is `portraitOf`)",
     'features/story/ui/dialog/partner-select-dialog/partner-select-dialog.component.ts':
         'a species offered as the partner, before there is one',
@@ -67,7 +67,7 @@ const OWN_RESOLVERS: Readonly<Record<string, string>> = {
     'features/town/ui/dialog/table-dialog/table-dialog.component.ts':
         'board pieces and memory cards: species art by dex number, no Pokémon behind them',
     'features/dev-tools/ui/dialog/sprite-viewer-dialog/sprite-viewer-extras.component.ts':
-        'the sprite viewer: the variant on the stage, chosen by hand, in stock spots',
+        'the sprite viewer: the variant on the stage, chosen by hand, in the spot seed picked there',
 };
 
 /** A hand-built portrait: reading a manifest's variants or building a file's URL. */

@@ -90,6 +90,7 @@ import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
+import { SwapShopDialogComponent } from '../../features/town/ui/dialog/swap-shop-dialog/swap-shop-dialog.component';
 import { PartyDialogComponent } from '../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
@@ -313,7 +314,7 @@ function sceneObjectKeys(object: unknown): string[] {
  */
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
-    | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
+    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -331,6 +332,8 @@ const HUB_STATION_DIALOGS: Record<
     bank: { component: PersianBankDialogComponent },
     /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
     appraisal: { component: AppraisalDialogComponent },
+    /** Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items swapped for rarer ones. */
+    swapshop: { component: SwapShopDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },

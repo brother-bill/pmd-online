@@ -207,7 +207,6 @@ test('the shipped page is built from the audit code: section 1 is the priority r
     const expected = moves.filter(row => row.priority && row.gaps.length > 0 && row.gaps.every(g => g.owner !== 'none')).map(row => row.name).sort();
     const shown = data.differs.flatMap(group => group.moves.map(move => move.name)).sort();
     assert.deepEqual(shown, expected);
-    assert.ok(shown.length > 0, 'today the audit finds differences');
     const unchecked = moves.filter(row => row.priority && row.gaps.length === 0 && row.unchecked);
     assert.equal(data.unchecked.length, unchecked.length);
     for (const group of data.differs) {
@@ -232,6 +231,13 @@ test('an empty list says None today, as the audit docs do', () => {
         assert.equal(section.includes(NONE_TODAY), list.length === 0, `${id}: ${section.join(' | ')}`);
         assert.equal(section.includes('TABLE'), list.length > 0, id);
     }
+    // Section 1 holds one h3 and table per category, so it is empty when the next thing after its texts is the next h2.
+    const differs: string[] = [];
+    for (let node = doc.getElementById('plays-differently')!.nextElementSibling; node && node.tagName !== 'H2'; node = node.nextElementSibling) {
+        differs.push(node.tagName === 'TABLE' ? 'TABLE' : text(node));
+    }
+    assert.equal(differs.includes(NONE_TODAY), data.differs.length === 0, differs.join(' | '));
+    assert.equal(differs.filter(part => part === 'TABLE').length, data.differs.length);
 });
 
 test('withheld moves are every move the in-game wiki withholds, by its reasons', () => {
@@ -272,6 +278,9 @@ test('openTopics: one topic per move and ability row, keyed within api-time’s 
         topicRows.sort(),
         'the topics are exactly the move and ability rows',
     );
-    const thief = topics.find(topic => topic.kind === 'move' && data.differs[0].moves[0].name === topic.name)!;
-    assert.equal(thief.group, data.differs[0].label);
+    for (const group of data.differs) {
+        for (const move of group.moves) assert.equal(topics.find(topic => topic.kind === 'move' && topic.name === move.name)?.group, group.label);
+    }
+    const withheld = data.withheld[0];
+    assert.equal(topics.find(topic => topic.kind === 'move' && topic.name === withheld.moves[0].name)?.group, `Withheld: ${withheld.reason}`);
 });

@@ -23,6 +23,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
 import { claimRewardScene, dailyThanksKey } from '../../../../dungeon/lib/missions/claim-reward-scene';
+import { boardDust } from '../../../lib/missions/board-dust';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
 import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
@@ -212,6 +213,19 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         expect(scene.narration).toBeUndefined();
         expect(scene.rewards).toEqual(claimRewardScene(mission).rewards);
         expect(scene.rewards.length).toBeGreaterThan(0);
+    });
+
+    it("a top-rank daily job hands over the type Dust it paid (doc 88 §5)", async () => {
+        const base: Mission = { ...storyQuestToMission(quest), id: 'daily-d', kind: 'daily', type: 'find-item', client: 'Wooper', difficulty: 5 };
+        let mission = base;
+        for (let i = 0; boardDust(mission) === null; i++) mission = { ...base, id: `daily-d${i}` };
+        const dust = boardDust(mission)!;
+
+        await claim(doc(mission));
+
+        expect(grant).toHaveBeenCalledWith({ id: `mission:${mission.id}:exclusive`, itemId: dust, source: 'mission' });
+        expect(play.mock.calls[0][0].rewards).toEqual(claimRewardScene(mission, undefined, undefined, { dust }).rewards);
+        expect(play.mock.calls[0][0].rewards).toContainEqual({ kind: 'item', itemId: dust });
     });
 
     it('a daily rescue whose "???" is its client: the client asks to join after the scene and the rank-ups (owner 2026-12-21)', async () => {

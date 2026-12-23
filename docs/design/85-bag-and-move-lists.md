@@ -136,8 +136,49 @@ pad or touch player gets it with no hover. It is tied to the list with
 **Behavior (decided):** the Link moves and Reorder moves rows stay rows at
 the foot of the Moves page, drawn as today (they are actions, not moves).
 
+**Built (BM-2, fleet job 10989):** `shared/components/move-box/`
+(`app-move-box`, display only), in the info line's place on the dungeon
+ground menu's Moves, a partner's Moves and the restore picker, and on the
+hub Tab menu's Moves page. The Link moves and Reorder moves rows, and the
+Link, partner and Reorder pages, keep the info line's own text. Q3's answer
+is one constant, `MOVE_BOX_SIZE` in `list-rows.config.ts` (`'compact'`
+until the owner answers; `'full'` draws `app-move-details` in its taller
+slot through the same component). The choices made while building it:
+
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`MOVE_BOX_LINES.compact`), the item box's height and one more than
+  the four-line info line: the chip and category, the four values, then
+  three lines the rank line (doc 87 §7, `moveRankDetail`, kept from the
+  info line) and the effect share, the rank first. A page with a hint of
+  its own spends one of those three on it.
+- **Behavior (decided):** the Range value is the move card's short word
+  (`dungeon.hud.moves.range.*`, "Line 10 tiles"), as the Q3 preview drew
+  it, not the long `story.moveDetails.range.*` sentence, which cannot share
+  a line with three other values. The labels are `story.moveDetails.label.*`
+  and a Status move's power is `story.moveDetails.power.none`. No new keys.
+- **Behavior (decided):** the hub has no PP, so its box shows the move's
+  own max PP; a partner whose slots carry no PP does the same.
+- **Behavior (decided):** a partner's Moves page keeps its rule ("never
+  uses a move you switch off") as the box's last line, since it was the
+  info line's text there.
+- **Behavior (decided):** the box describes the cursor row. On the hub's
+  windowed list that is the row's own `aria-describedby`; on the ground
+  menu's `lib-game-menu` it is the menu's own `activeDescribedBy` input,
+  on the active option only.
+
 **The hub's Moves page** draws the same rows. It gains the PP column and the
 link brackets it never had, and stays read-only in town.
+
+**Built (BM-3, fleet job 11051):** `entries()` in `hub-menu.component.ts`
+hands each move to `app-move-row`, with the bracket (`chainGlyph`) outside
+the row and the rank meter in its marks.
+
+- **Behavior (decided):** PP is the leader's saved PP over the move's own
+  max, full where the save has none. A save can hold more than that max (a
+  rank or an IQ skill raises it in a dungeon), and the row stops at the max.
+- **Behavior (decided):** a move at 0 says "No PP" in the row and in its
+  name, as the dungeon's and the Team box's rows do. Choosing it still plays
+  its flourish: town spends no PP.
 
 ![The hub Tab menu, proposed](85-bag-and-move-lists/03-hub-menu.svg)
 
@@ -212,9 +253,10 @@ The choices made while building it:
   (`story.shop.tm-learners.*`): who in the party can learn the disc, then
   who already knows it, or "Checking…" while the learnset is read.
 - **Behavior (decided):** the box describes the bag list's cursor row
-  (`aria-describedby` on that row). On the item's submenu pages it is shown
-  but not referenced: `lib-game-menu` has no way to point its options at a
-  description yet (Open items).
+  (`aria-describedby` on that row), and the cursor row of the item's
+  submenu pages (its actions, its quick slot, who gets it, who uses it)
+  through `lib-game-menu`'s `activeDescribedBy`. The revive list keeps its
+  info line and points at nothing.
 - The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
   draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
   `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
@@ -280,8 +322,13 @@ marks.
 - **Keyboard, pad and touch:** unchanged, because the lists are unchanged.
   The boxes follow the cursor and are never hover-only.
 - **Language:** every new word is a key in en, es and ja. Move names stay
-  English (owner); item names are #5348; until then both, and the effect
-  text, are registry English marked `lang="en"`.
+  English (owner). Item names have Spanish rows and one helper,
+  `shared/lib/items/item-name.ts` (#7288); in Japanese they stay English.
+  The bag row and the item box mark a name `lang="en"` only where it is
+  English on a page that is not (`itemNameLang`), and every bag menu, the
+  quick items and the item wheel follow a language switch while open
+  (`PAGE_LANGUAGE`, `core/services/i18n/page-language.ts`). The move names
+  and the effect text are registry English marked `lang="en"`.
 
 ## §8 Behavior (decided)
 
@@ -464,8 +511,8 @@ What is built so far is the row's art:
   `scripts/capture-bag-rows.cjs` measures both pages.
 - The rest of BM-4 is built (§4 "Built"): the item box in place of the
   info line, the category words, the Use marker in town and a TM's type
-  badge. The phone's row height in `ui-scale-probe` is `bm4-probe` (Open
-  items).
+  badge. The phone's row height is held by `ui-scale-probe`'s portrait
+  phone (Open items).
 
 ## §10 Children
 
@@ -485,7 +532,7 @@ one of them.
 
 Out of scope: the battle move cards and wheel (already done, doc 69),
 the shops and storage (`appPmdItemTile`), and translating item names
-(#5348; move names stay English, by the owner's rule).
+(#7288, `item-name.ts`; move names stay English, by the owner's rule).
 
 ## §11 The mockups
 
@@ -530,19 +577,30 @@ wiki's pictures in `public/wiki-media/` do:
 - none (proposed as a fleet ticket by job 10667) BM-1, `app-move-row`
   with the vector category glyphs and the move row's label keys, adopted on
   the dungeon Moves, teammate Moves, restore and Link pages (§3, §10).
-- none (proposed as a fleet ticket by job 10667) BM-2, the move box in
+- none (built by fleet job 10989, see §3 "Built") BM-2, the move box in
   place of `menu-info` on every move page, with `story.moveDetails.*`
   words (§3, §10).
-- none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
-  on `app-move-row`, with PP and brackets (§10).
+- none (built by fleet job 11051, see §3) BM-3, the hub Moves
+  page on `app-move-row`, with PP and brackets (§10).
 - none (built by fleet job 10823, see §4 "Built") BM-4, `app-bag-row` and
   the item box with category word keys, on the dungeon Items and Throw
   pages, the hub Bag and the TM facts and learners (§4, §5, §10).
-- none (proposed as a fleet ticket, `bm4-probe`) the bag row's height on
-  `ui-scale-probe`'s portrait phone, the browser half of §5.
-- none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
-  `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
-  pages can point at the item box as the bag list does (§4 "Built").
+- none (built by fleet job 10988) the bag row's height on
+  `ui-scale-probe`'s portrait phone, the browser half of §5: the town Bag
+  opened by a tap in the band sheet, each row at least 44 CSS px and the
+  sheet held to the phone floors at its 14px text floor
+  (`helpers/phone-floors.ts`'s `BAND_SHEET`). Its first run found Sort
+  35px wide on touch; the sheet now gives it 44px both ways.
+- none (built by fleet job 10998) the same sheet driven by keys: the probe
+  presses a key over a Bag of more than a page and holds the key caps a
+  touch player never sees (Sort's S, the list's PgUp/PgDn cue) to the 14px
+  floor. They drew at 11.9 and 11.6px; the sheet now sets `--ui-text-floor`
+  to 14px (`pmd-menu-panel.scss`), and Sort's word and key cap floor
+  against it as the cue already did.
+- none (built by fleet job 11034, see §4 "Built") an `aria-describedby` for
+  `lib-game-menu`'s active option (`activeDescribedBy` in `libs/kit`'s
+  ngx-ui), so the dungeon item's submenu pages point at the item box as the
+  bag list does.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in

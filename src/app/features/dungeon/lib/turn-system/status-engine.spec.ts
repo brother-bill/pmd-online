@@ -406,6 +406,11 @@ describe('StatusEngine', () => {
                 'wideOpen',
                 // Smack Down's Grounded (doc 83 §3.11): a foe's doing, timed.
                 'grounded',
+                // Doc 98's four type changes laid on a target, all timed.
+                'soaked',
+                'magicPowdered',
+                'forestCursed',
+                'trickOrTreated',
             ]);
         });
 
@@ -466,6 +471,10 @@ describe('StatusEngine', () => {
                 // Charged (#6486, part 21): the holder's own stored power,
                 // untimed until an Electric move spends it.
                 'charged',
+                // Doc 98: what the holder's own move did to its types (Double
+                // Shock's spent Electric, Roost's folded wings), not a harm.
+                'discharged',
+                'roosting',
             ]);
         });
 

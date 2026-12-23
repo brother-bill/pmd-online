@@ -49,9 +49,9 @@ function parkedRaid(overrides: Partial<PmdRunState> = {}): PmdRunState {
 function boardHub(states: PmdRunState[]) {
     const opened: ExpeditionRow[][] = [];
     const cleared: string[] = [];
-    const banked: { itemKey: string; qty: number }[] = [];
+    const banked: PmdRunState['inventory'] = [];
     const earned: number[] = [];
-    const returned: { itemId: string; qty: number; stickyQty: number }[] = [];
+    const returned: PmdRunState['inventory'] = [];
     let answer: unknown;
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         hubVisitId: 1,
@@ -65,9 +65,10 @@ function boardHub(states: PmdRunState[]) {
             clearRunState: async (id: string) => { cleared.push(id); },
         },
         save: {
-            bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
-            earnMoney: async (amount: number) => { earned.push(amount); },
-            returnLootToBag: async (rows: typeof returned) => { returned.push(...rows); },
+            returnParkedItems: async (state: PmdRunState, to: 'bag' | 'storage') => {
+                (to === 'bag' ? returned : banked).push(...state.inventory);
+            },
+            creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
         },
         sayStory: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
@@ -112,8 +113,8 @@ describe('a parked raid on the expedition board (dec7: Rest wiped the bag)', () 
         await review(undefined);
         expect(cleared).toEqual(['no-such-dungeon']);
         expect(returned).toEqual([
-            { itemId: 'oran-berry', qty: 4, stickyQty: 0 },
-            { itemId: 'reviver-seed', qty: 1, stickyQty: 0 },
+            { itemKey: 'oran-berry', count: 4 },
+            { itemKey: 'reviver-seed', count: 1 },
         ]);
         expect(earned).toEqual([500]);
         expect(hub['sayStory']).toHaveBeenCalledOnce();
@@ -133,8 +134,8 @@ describe('a parked raid on the expedition board (dec7: Rest wiped the bag)', () 
         const { cleared, banked, earned, review } = boardHub([raid]);
         await review({ action: 'abandon', state: raid });
         expect(banked).toEqual([
-            { itemKey: 'oran-berry', qty: 4 },
-            { itemKey: 'reviver-seed', qty: 1 },
+            { itemKey: 'oran-berry', count: 4 },
+            { itemKey: 'reviver-seed', count: 1 },
         ]);
         expect(earned).toEqual([500]);
         expect(cleared).toEqual([RAID_ID]);
@@ -144,16 +145,17 @@ describe('a parked raid on the expedition board (dec7: Rest wiped the bag)', () 
 describe("a parked raid from a past week (the week gate's stale case)", () => {
     function raidHub() {
         const cleared: string[] = [];
-        const banked: { itemKey: string; qty: number }[] = [];
+        const banked: PmdRunState['inventory'] = [];
         const earned: number[] = [];
         const said: string[][] = [];
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             raidSchedule: { resolve: async () => WEEK },
             run: { startRaidRun: vi.fn(() => true), setResume: vi.fn(), rerollFloorContents: vi.fn(), contentsSalt: () => null },
+            settleFloorBoosts: vi.fn(async () => undefined),
             db: { clearRunState: async (id: string) => { cleared.push(id); } },
             save: {
-                bankToStorage: async (itemKey: string, qty: number) => { banked.push({ itemKey, qty }); },
-                earnMoney: async (amount: number) => { earned.push(amount); },
+                returnParkedItems: async (state: PmdRunState) => { banked.push(...state.inventory); },
+                creditParkedRunMoney: async (state: PmdRunState) => { if (state.money) earned.push(state.money); },
             },
             session: { isActive: () => false },
             storyText: (key: string) => key,
@@ -172,8 +174,8 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         // Nothing resumes, so no visit rolls fresh items
         expect(run.rerollFloorContents).not.toHaveBeenCalled();
         expect(banked).toEqual([
-            { itemKey: 'oran-berry', qty: 4 },
-            { itemKey: 'reviver-seed', qty: 1 },
+            { itemKey: 'oran-berry', count: 4 },
+            { itemKey: 'reviver-seed', count: 1 },
         ]);
         expect(earned).toEqual([500]);
         expect(cleared).toEqual([RAID_ID]);
@@ -232,6 +234,7 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
             rescueThanks: {
                 recoverSends: async () => {},
                 receivePending: async () => [{ fromName: 'Ash', teamName: 'Team Go', gift: { kind: 'poke', amount: 500 } }],
+                announceHeld: async () => undefined,
                 announce: async () => {
                     order.push('thanks');
                     // Nothing after the thank-you is this spec's business.

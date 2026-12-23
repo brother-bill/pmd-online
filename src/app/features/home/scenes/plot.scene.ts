@@ -98,6 +98,7 @@ import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../shared/lib/input/gamepad-poll';
+import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
@@ -138,8 +139,11 @@ import {
     animatedPropHandle,
     ensureAnimatedProp,
     ensureSheetStrip,
+    playUsedStrip,
     sheetStripHandle,
+    usedStripMs,
 } from '../../dungeon/lib/sheets/animated-prop';
+import type { AnimatedPropHandle, UsedStripMotion } from '../../dungeon/lib/sheets/animated-prop';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
 import { DungeonLoaderService } from '../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
@@ -163,7 +167,7 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, furnitureAnimation, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
@@ -1540,7 +1544,7 @@ export class PlotScene extends DistrictScene {
                         speaker: species => ({
                             species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
                         }),
-                        itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+                        itemName: itemId => this.itemText(itemId),
                         reducedMotion: this.ambienceSettings.reduceMotion(),
                         chime: last => {
                             const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
@@ -1726,10 +1730,12 @@ export class PlotScene extends DistrictScene {
         // already said the Phaser side must not poll while the editor owns
         // input — this is that line being true).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-            // Native controls retain their keyboard activation.
-            if (event.target instanceof Element && event.target.closest(
-                'button, input, textarea, select, [contenteditable="true"]',
-            )) return;
+            // A focused control keeps the keys it acts on (`domOwnsKey`): a
+            // text field every key, a button Enter and Space. Never every key
+            // on a button: Decorate clicked with the mouse keeps focus, and
+            // Done gives it back to that button, so E at the door did
+            // nothing until a reload (in-game report 2026-12-19).
+            if (domOwnsKey(event)) return;
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
@@ -4199,7 +4205,7 @@ export class PlotScene extends DistrictScene {
             const sound = pickupSfxFor(result.node.itemId);
             void this.battleSfx.play(sound.key, { volume: sound.volume });
             void this.sayTexts([this.storyText(CAMP_PICKUP_KEYS.taken, {
-                item: getItemDef(result.node.itemId)?.name ?? result.node.itemId,
+                item: this.itemText(result.node.itemId),
                 qty: String(result.node.qty),
             })]);
             return result;
@@ -4651,7 +4657,7 @@ export class PlotScene extends DistrictScene {
                     void this.sayLines([...target.def.readLines]);
                     return true;
                 }
-                this.busyUntilClosed(this.dialogService.open(TeamLogDialogComponent, HOME_DIALOG));
+                this.openTeamLogAt(target, origin);
                 return true;
             case 'chest':
             case 'storage':
@@ -4716,6 +4722,58 @@ export class PlotScene extends DistrictScene {
                 // it (`takePickup`). Not spent, so the caller falls through.
                 return false;
         }
+    }
+
+    /**
+     * The Team Log, opened from a piece with nothing written on it (a
+     * bookshelf, the mission board, a diary). A diary's strip is played by
+     * use (`AnimatedObject.onUse`, doc 30 A6): the book opens as the log
+     * does and shuts again as it closes. 2D runs the sprite
+     * (`playUsedStrip`); the 3D frames list an `opening` effect on the piece
+     * for as long as the log is up and a `closing` one for the strip's span
+     * after, and the view plays the same strip from them (`usedStripFrame`).
+     * It writes nothing, so a visitor's diary opens on their screen only.
+     */
+    private openTeamLogAt(target: InteractTarget, origin: { x: number; y: number }): void {
+        const ref = this.dialogService.open(TeamLogDialogComponent, HOME_DIALOG);
+        this.busyUntilClosed(ref);
+        const spec = furnitureAnimation(target.def);
+        if (!spec?.onUse) return;
+        const { item, def } = target;
+        const sprite = this.pieceStripSprite(item);
+        const cell = cellToWorld(origin, item.x, item.y);
+        const at = sprite ? { x: sprite.x, y: sprite.y } : { x: cell.x + CELL_PX / 2, y: cell.y + CELL_PX / 2 };
+        this.walkEffects.endOn('closing', item.instanceId);
+        this.walkEffects.endOn('opening', item.instanceId);
+        const log = this.walkEffects;
+        const opening = log.start({ kind: 'opening', instanceId: item.instanceId, x: at.x, y: at.y });
+        this.playPieceStrip(item, def, 'opening');
+        void firstValueFrom(ref.closed, { defaultValue: undefined }).then(() => {
+            // A restaging cleared the log and redrew the room shut: nothing to close.
+            if (!this.scene.isActive() || this.walkEffectLog !== log || !log.active().some(effect => effect.id === opening)) return;
+            log.end(opening);
+            const handle = this.playPieceStrip(item, def, 'closing');
+            const closing = log.start({ kind: 'closing', instanceId: item.instanceId, x: at.x, y: at.y });
+            this.time.delayedCall(usedStripMs(handle?.frames ?? 1, spec.fps), () => log.end(closing));
+        });
+    }
+
+    /** Run a placed piece's used strip one way, if its sprite is drawn and its atlas in; the handle it ran on. */
+    private playPieceStrip(item: PlacedItem, def: FurnitureDef, motion: UsedStripMotion): AnimatedPropHandle | null {
+        const handle = animatedPropHandle(this, this.sheetLoader, def.baseTexture);
+        const sprite = this.pieceStripSprite(item);
+        if (handle && sprite) playUsedStrip(sprite, handle, motion, this.prefersReducedMotion);
+        return handle;
+    }
+
+    /**
+     * A placed piece's strip sprite, or null while it is drawn some other
+     * way (its box, before the atlas is in). The room is redrawn after every
+     * editor commit, so this is looked up by name at each use.
+     */
+    private pieceStripSprite(item: PlacedItem): Phaser.GameObjects.Sprite | null {
+        const drawn = this.children.getByName(placedPropName(item)) as Partial<Phaser.GameObjects.Sprite> | null;
+        return typeof drawn?.playReverse === 'function' ? (drawn as Phaser.GameObjects.Sprite) : null;
     }
 
     /**

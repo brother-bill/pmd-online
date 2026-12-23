@@ -24,6 +24,7 @@ import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import { bossStoryRewardMoney } from '../../features/dungeon/lib/boss-story-reward';
 import { floorGenerationProfile } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
 import { moneyPileCenter } from '../../features/dungeon/lib/money-curve';
+import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { iqXpMultiplier } from '../../features/dungeon/lib/turn-system/iq-skills';
 import type { DungeonEntity } from '../../features/dungeon/lib/turn-system/entity-types';
 import { clearMoney } from '../../features/dungeon/scenes/expedition-settlement';
@@ -211,12 +212,14 @@ const MAX_BASE_EXP = Math.max(...Object.values(EOS_BASE_EXP), ...Object.values(D
 
 /**
  * The largest multiplier on a member's award: Exp. Elite (`iqXpMultiplier`)
- * or a bright café meal, whichever is larger (`cafeMealXpMultiplier`).
+ * or a bright café meal, whichever is larger (`cafeMealXpMultiplier`), with
+ * an `xpScale` exclusive item's share on top (doc 88 §8 EX-6g).
  * `regularOnlyExpScale` and a split `multiplayerXpShare` only ever shrink it.
  */
 function maxXpMultiplier(): number {
     const eliteHolder = { stats: { iqSkills: ['Exp. Elite'] } } as unknown as DungeonEntity;
-    return cafeMealXpMultiplier(iqXpMultiplier(eliteHolder), 'bright');
+    const bagShare = Math.max(...EXCLUSIVE_ITEM_DEFS.map(({ exclusive: { effect } }) => (effect.kind === 'xpScale' ? effect.scalar! - 1 : 0)));
+    return cafeMealXpMultiplier(iqXpMultiplier(eliteHolder), 'bright') + bagShare;
 }
 
 /**
@@ -328,6 +331,14 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         for (const row of killRows()) expect(row.scale, row.what).toBeGreaterThan(0);
     });
 
+    // Turning in a full board can cross a rank tier, and `awardRp` pays
+    // the tier's `rewardMoney` into the wallet in the same write. The
+    // contracts' money burst covers both.
+    it('allows a full board turned in at once together with the rank-up it can cross', () => {
+        const board = fullBoard();
+        expect(SAVE_PLAUSIBILITY_RATES.money.burst).toBeGreaterThanOrEqual(board.money + bestRankUpMoney(board.rp));
+    });
+
     /**
      * KNOWN GAPS: honest play the contracts' bounds do not cover yet. Each is
      * `it.fails`, the e2e suite's `knownGap`: it passes while the gap is
@@ -347,14 +358,6 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         it.fails('allows the Poké an hour pays with every floor\'s buried piles dug out', () => {
             const honest = honestMoneyPerHour(true);
             expect(SAVE_PLAUSIBILITY_RATES.money.perHour, `best run: ${honest.what}`).toBeGreaterThanOrEqual(honest.perHour);
-        });
-
-        // Turning in a full board can cross a rank tier, and `awardRp` pays
-        // the tier's `rewardMoney` into the wallet in the same write. The
-        // contracts' money burst is the board alone.
-        it.fails('allows a full board turned in at once together with the rank-up it can cross', () => {
-            const board = fullBoard();
-            expect(SAVE_PLAUSIBILITY_RATES.money.burst).toBeGreaterThanOrEqual(board.money + bestRankUpMoney(board.rp));
         });
     });
 });

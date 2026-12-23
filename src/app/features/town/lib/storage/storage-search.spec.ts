@@ -115,6 +115,19 @@ describe('storage search', () => {
             );
         });
 
+        it("matches a row by every name the caller gives it, and by the shown one alone otherwise", () => {
+            const rows = [
+                { itemId: 'oran_berry', name: 'Baya Aranja', also: 'Oran Berry' },
+                { itemId: 'power_band', name: 'Lazo Energía', also: 'Power Band' },
+            ];
+            const found = (query: string) =>
+                ids(filterStorageList(rows, { kind: 'all', query }, () => true, row => `${row.name} ${row.also}`));
+            expect(found('aranja')).toEqual(['oran_berry']);
+            expect(found('oran')).toEqual(['oran_berry']);
+            expect(found('energia')).toEqual(['power_band']);
+            expect(ids(filterStorageList(rows, { kind: 'all', query: 'oran' }))).toEqual([]);
+        });
+
         it('keeps the rows in their own order and leaves them unchanged', () => {
             const rows = [row('reviver_seed'), row('oran_berry')];
             const shown = filterStorageList(rows, { kind: 'all', query: 'e' });

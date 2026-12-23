@@ -20,11 +20,13 @@ import {
     stackCapFor,
 } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
+import { isHeldForClient } from '../../../../shared/lib/items/stays-in-bag';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
 import type { CarriedItemCounts } from '../floor-gains';
+import { takeOneStacked } from '../missions/treasure-hunts';
 import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 
@@ -189,6 +191,11 @@ export interface DungeonTurnState {
     dungeonActive: boolean;
     floorNumber: number;
     inventory: InventoryItem[];
+    /**
+     * The clients' boxes in the bag, one item id per open treasure hunt.
+     * `TreasureHunts` keeps it; `staysInBag` reads it.
+     */
+    clientBoxes: readonly string[];
     statusEffects: StatusEffect[];
     weather: WeatherState | null;
     floorConditions: FloorConditionState[];
@@ -416,6 +423,7 @@ const initialState: DungeonTurnState = {
     dungeonActive: false,
     floorNumber: 1,
     inventory: [],
+    clientBoxes: [],
     statusEffects: [],
     weather: null,
     floorConditions: [],
@@ -658,6 +666,7 @@ export const DungeonTurnStore = signalStore(
                 maxBellyRaise: 0,
                 floorNumber: 1,
                 inventory: [],
+                clientBoxes: [],
                 statusEffects: [],
                 weather: null,
                 floorConditions: [],
@@ -963,6 +972,20 @@ export const DungeonTurnStore = signalStore(
             );
             patchState(store, { inventory: result.stacks });
         },
+        /** The clients' boxes the bag now holds (`TreasureHunts`). */
+        setClientBoxes(clientBoxes: readonly string[]) {
+            patchState(store, { clientBoxes });
+        },
+        /**
+         * A client's box leaves the bag (`treasure-hunts.ts`): one of them,
+         * a stuck one when that is all there is. False when it holds none.
+         */
+        takeMissionItem(itemKey: string): boolean {
+            const left = takeOneStacked(store.inventory(), itemKey);
+            if (!left) return false;
+            patchState(store, { inventory: left });
+            return true;
+        },
         /**
          * Put a PREPARED stack in the bag — the home bag being carried into
          * a run, where the sticky flag is already decided (doc 30 §1.4). A
@@ -1262,12 +1285,15 @@ export const DungeonTurnStore = signalStore(
          * scattered a DIFFERENT item on every client — the floor and the
          * bags then disagreed about what was on the ground, with nothing in
          * the state hash able to see it.
+         *
+         * Never a client's box, which a teammate could pick up and keep. The
+         * Egg can fall (owner, doc 91 §2.4).
          */
         dropRandomItem(): string | null {
             const droppable = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky);
+                .filter(e => !e.slot.sticky && !isHeldForClient(e.slot.itemKey, store.inventory(), store.clientBoxes()));
             if (droppable.length === 0) return null;
             const { slot: dropped, index: idx } = droppable[randInt(droppable.length)];
             patchState(store, s => {

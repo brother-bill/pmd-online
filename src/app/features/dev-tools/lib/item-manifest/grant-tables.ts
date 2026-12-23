@@ -6,6 +6,8 @@ import { CROPS } from '../../../../shared/config/crops.config';
 import { DOJO_BOUTS } from '../../../../shared/config/dojo/dojo.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import { EOS_EXCLUSIVE_ITEMS } from '../../../../shared/config/exclusive-items/eos-exclusive-items.generated';
+import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { FISHING_JUNK, FISHING_PRIZES } from '../../../../shared/config/fishing/fishing.config';
 import {
@@ -19,7 +21,9 @@ import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry
 import { EGG_ITEM_ID, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
+import { TREASURE_BOX } from '../../../../shared/config/treasure-box.config';
 import { evolutionItemsInBand } from '../../../../shared/lib/items/evolution-bands';
+import { TREASURE_BOX_ORDINARY_ITEMS, TREASURE_BOX_PRIZES } from '../../../../shared/lib/items/treasure-box';
 import { BOSS_DROP_POOLS, firstClearItem } from '../../../../shared/lib/rank/rank-engine';
 import { MEW_GIFT } from '../../../dungeon/scenes/mew-encounter';
 import { MILESTONES, QUEST_POOL } from '../../../restaurant/config/restaurant-quests.config';
@@ -27,6 +31,7 @@ import { CLUB_BAR } from '../../../rhythm/config/rhythm.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { TUTORIAL_FLOOR, TUTORIAL_REWARD } from '../../../story/config/tutorial.config';
 import { YARD_PRIZES } from '../../../town/config/yard-prizes';
+import { offeredSwaps } from '../../../town/lib/swap-shop/swap-shop';
 import type { ManifestSourceKind } from './manifest-entry';
 
 /**
@@ -49,6 +54,11 @@ export function itemKey(id: string): string {
     if (FURNITURE_REGISTRY[id]) return `furniture:${id}`;
     if (SWATCH_REGISTRY[id]) return `swatch:${id}`;
     return `item:${id}`;
+}
+
+/** A dungeon's English name (dev-tools copy), or its id for one the registry lacks. */
+export function dungeonName(id: string): string {
+    return DUNGEON_REGISTRY.find(dungeon => dungeon.id === id)?.displayName ?? id;
 }
 
 /** The Play Yard's prize wall (`YARD_PRIZES`): furniture for tickets. Phrases are Quick Chat, not things. */
@@ -243,10 +253,10 @@ function boardSurprises(): GrantTableSource[] {
 }
 
 /**
- * The items a hatched baby may bring (doc 91 §6). Exclusive items have no
- * registry row yet (doc 88 §8), so this lists none today; the day one lands
- * it is sourced here, and the spec's "every source is an entry" rule keeps a
- * hatch item without a row out.
+ * The items a hatched baby may bring (doc 91 §6). Only one with a registry
+ * row is handed over; an egg item whose effect kind has no rows yet waits in
+ * its hatchling's binding (doc 88 §8, EX-6) and is sourced here the day its
+ * row lands.
  */
 function eggHatch(): GrantTableSource[] {
     return EOS_EXCLUSIVE_ITEMS.flatMap(row =>
@@ -257,6 +267,63 @@ function eggHatch(): GrantTableSource[] {
                 : [];
         }),
     );
+}
+
+/**
+ * The Silks and legend items lying in sealed chambers (doc 88 §5.1): exactly
+ * the list the dungeon lays (`builtChamberPlacements`), so an item joins
+ * when its effect kind is wired.
+ */
+function chamberItems(): GrantTableSource[] {
+    return builtChamberPlacements().map(({ item, dungeonId, floor }) => ({
+        key: itemKey(exclusiveItemId(item)),
+        kind: 'loot',
+        via: `sealed chamber in ${dungeonName(dungeonId)}, B${floor}F`,
+    }));
+}
+
+/** The type Dusts a top-rank daily notice can pay on top of its reward (`boardDust`, doc 88 §5). */
+function boardDusts(): GrantTableSource[] {
+    return EXCLUSIVE_ITEMS_TABLE.flatMap(row =>
+        row.sources.flatMap(source => {
+            const id = exclusiveItemId(row.name);
+            return source.kind === 'job-reward' && ITEM_REGISTRY[id]
+                ? [{ key: itemKey(id), kind: 'board' as const, via: `can be paid by a ${source.minDifficulty}-star daily notice` }]
+                : [];
+        }),
+    );
+}
+
+/**
+ * The type Gems and Globes Croagunk swaps for (doc 88 §5, EX-2): exactly the
+ * recipes his counter offers (`offeredSwaps`), each naming what it takes.
+ *
+ * Type items only. The counter swaps for species items too, by name and for
+ * any five; listing those is EX-4's (doc 88 §11.6). The 1★ species items they
+ * take come out of Treasure Boxes, which `treasureBox` lists.
+ */
+function swapShop(): GrantTableSource[] {
+    return offeredSwaps().flatMap(recipe =>
+        recipe.kind === 'named' && recipe.output.group === 'type'
+            ? [{
+                key: itemKey(recipe.outputId),
+                kind: 'shop' as const,
+                via: `Croagunk's Swap Shop, for ${recipe.inputs.map(id => ITEM_REGISTRY[id].name).join(' + ')}`,
+            }]
+            : [],
+    );
+}
+
+/** The Treasure Box a defeated foe leaves (doc 88 §5), and what Xatu finds in one. */
+function treasureBox(): GrantTableSource[] {
+    return [
+        { key: itemKey(TREASURE_BOX.id), kind: 'loot', via: 'dropped by a defeated foe' },
+        ...[...TREASURE_BOX_PRIZES.map(({ itemId }) => itemId), ...TREASURE_BOX_ORDINARY_ITEMS].map(itemId => ({
+            key: itemKey(itemId),
+            kind: 'loot' as const,
+            via: `${TREASURE_BOX.name}, opened by Xatu (dropped by a defeated foe)`,
+        })),
+    ];
 }
 
 /** Every grant table's sources, table by table. */
@@ -280,5 +347,9 @@ export function grantTableSources(): GrantTableSource[] {
         ...campPickups(),
         ...boardSurprises(),
         ...eggHatch(),
+        ...chamberItems(),
+        ...boardDusts(),
+        ...swapShop(),
+        ...treasureBox(),
     ];
 }

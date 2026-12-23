@@ -24,6 +24,7 @@ import {
 } from './ability-engine';
 import { MAJOR_STATUSES_AND_DROWSY } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
+import { exclusivePiercesScreens, exclusiveWeatherSpeeds } from '../exclusive/exclusive-mechanics';
 import { isOppositeGender } from './gender';
 import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
@@ -44,6 +45,8 @@ import {
 } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
 import { activeTerrain, isAloft } from './floor-conditions';
+import { heldAbilities } from './held-abilities';
+import { hasLiveType, liveTypes, typeStateChangesNothing, typeStatesReplacedBy } from './live-types';
 import type { FloorConditionType } from './floor-condition-type';
 
 /**
@@ -222,6 +225,14 @@ interface StatusMeta {
      * `hasAfflictingStatus` rather than `statuses.length`.
      */
     beneficial?: boolean;
+    /**
+     * What the holder's own move cost it, or did to it on purpose, with no
+     * harm in it to be cured of (Double Shock's spent Electric, Roost's
+     * folded wings: doc 98). Not an affliction (`isAffliction`): no cure
+     * takes it off, no Natural Cure or Self-Curer shortens it, and Guts and
+     * Hex do not read it. Not `beneficial` either, which calls it a guard.
+     */
+    ownPrice?: boolean;
     /**
      * The `icon/` sheet family A2 draws above the afflicted sprite (doc 30
      * §3.1). The FAMILY key only — no `.Suffix` — because the manifest names
@@ -1174,6 +1185,83 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.grounded.applied'),
         expireMsg: msg('dungeon.log.status.grounded.expired'),
     },
+
+    // ─── Live type changes (doc 98) ───
+    // What each does to its holder's types is `liveTypes`'s (live-types.ts),
+    // which every type rule and the damage calc read. The first four are laid
+    // on a target: afflictions, timed, one replacing another
+    // (`typeStatesReplacedBy`). The main series holds them until a switch,
+    // which a dungeon has no word for, so they last Gastro Acid's 6-8 turns.
+    soaked: {
+        label: 'Soaked',
+        glyph: '💦',
+        // The arrows no stat stage wears (`STAT_ARROW_COLOR`): dark blue here,
+        // tan for Roosting.
+        icon: 'Arrow_Down_DarkBlue.None',
+        major: false,
+        duration: [BALANCE.typeChangeTurns.min, BALANCE.typeChangeTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.soaked.applied'),
+        expireMsg: msg('dungeon.log.status.soaked.expired'),
+    },
+    magicPowdered: {
+        label: 'Magic Powder',
+        glyph: '✨',
+        icon: 'Skull_Pink.None',
+        major: false,
+        duration: [BALANCE.typeChangeTurns.min, BALANCE.typeChangeTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.magicPowdered.applied'),
+        expireMsg: msg('dungeon.log.status.magicPowdered.expired'),
+    },
+    forestCursed: {
+        label: "Forest's Curse",
+        glyph: '🌿',
+        icon: 'Exclaim_Green.None',
+        major: false,
+        duration: [BALANCE.typeChangeTurns.min, BALANCE.typeChangeTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.forestCursed.applied'),
+        expireMsg: msg('dungeon.log.status.forestCursed.expired'),
+    },
+    trickOrTreated: {
+        label: 'Trick-or-Treat',
+        glyph: '🎃',
+        icon: 'Question_Purple.None',
+        major: false,
+        duration: [BALANCE.typeChangeTurns.min, BALANCE.typeChangeTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.trickOrTreated.applied'),
+        expireMsg: msg('dungeon.log.status.trickOrTreated.expired'),
+    },
+    // Double Shock's price: Electric is gone until the floor ends, as the
+    // main series keeps it gone until the user leaves the field.
+    discharged: {
+        label: 'Discharged',
+        glyph: '🪫',
+        icon: 'Cycle_Red.None',
+        major: false,
+        ownPrice: true,
+        duration: null,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.discharged.applied'),
+        expireMsg: msg('dungeon.log.status.discharged.expired'),
+    },
+    // Roost: no Flying until the user's next turn, which `endsAtOwnTurn`
+    // ends. The clock only bounds it for a holder that never gets one.
+    roosting: {
+        label: 'Roosting',
+        glyph: '🪶',
+        icon: 'Arrow_Down_Tan.None',
+        major: false,
+        ownPrice: true,
+        duration: [BALANCE.roostingTurns, BALANCE.roostingTurns],
+        endsAtOwnTurn: true,
+        bossFullDuration: true,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.roosting.applied'),
+        expireMsg: msg('dungeon.log.status.roosting.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1344,6 +1432,14 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     wideOpen: FREE,
     // Grounded only changes what Ground moves do to the holder; it takes no action.
     grounded: FREE,
+    // The live type changes (doc 98) change what a type rule answers, never
+    // what the holder may do.
+    soaked: FREE,
+    magicPowdered: FREE,
+    forestCursed: FREE,
+    trickOrTreated: FREE,
+    discharged: FREE,
+    roosting: FREE,
 };
 
 /**
@@ -1561,7 +1657,7 @@ const DOT_HURT_KEY: Partial<Record<StatusType, string>> = {
  * `status-engine.spec.ts` so a new row cannot land on the wrong side in
  * silence:
  *
- *  1. `beneficial` — Protect, Reflect, Light Screen, Safeguard and Mist are
+ *  1. `beneficial` (or a move's own price, `ownPrice`) — Protect, Reflect, Light Screen, Safeguard and Mist are
  *     states the holder put on ITSELF. A tile that stripped your own
  *     Reflect would be a hazard wearing a boon's sprite. Never cured.
  *  2. `duration === null` — an affliction with no timer is exactly the EoS
@@ -1578,7 +1674,7 @@ const DOT_HURT_KEY: Partial<Record<StatusType, string>> = {
 export function curableByWonderTile(type: StatusType): boolean {
     const meta = STATUS_META[type];
     if (!meta) return false;
-    if (meta.beneficial) return false;
+    if (!isAffliction(type)) return false;
     return meta.duration !== null;
 }
 
@@ -1633,7 +1729,7 @@ export function hasAfflictingStatus(entity: DungeonEntity): boolean {
  * Invisible, the screens and the rest of the eater's own boons stay).
  */
 export function isAffliction(type: StatusType): boolean {
-    return !STATUS_META[type].beneficial;
+    return !STATUS_META[type].beneficial && !STATUS_META[type].ownPrice;
 }
 
 /**
@@ -1663,10 +1759,13 @@ export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): Enti
  * Damage multiplier the target's screens let through for a move of this
  * category. Reflect covers Physical (the regular attack included — it is
  * cast with Tackle's Physical category), Light Screen covers Special. An
- * `attacker` with Infiltrator passes both (`abilityBypassesScreens`).
+ * `attacker` with Infiltrator passes both (`abilityBypassesScreens`), and so
+ * does one whose bag item pierces them (`exclusivePiercesScreens`, doc 88
+ * §8 EX-6a), which passes these two and not Safeguard or Mist.
  */
 export function screenScalarFor(entity: DungeonEntity, category?: string, attacker?: DungeonEntity): number {
     if (abilityBypassesScreens(attacker, entity)) return 1;
+    if (attacker && attacker.id !== entity.id && exclusivePiercesScreens(attacker.stats)) return 1;
     return screenScalar(category, {
         reflect: hasStatus(entity, 'reflect'),
         lightScreen: hasStatus(entity, 'lightScreen'),
@@ -2102,7 +2201,9 @@ export function statusSlotOf(type: StatusType): readonly StatusType[] | undefine
  *
  * The third case is a one-slot family (`STATUS_SLOTS`): Dropeye takes a
  * Blinker off and Blinker a Dropeye, Slip takes Invisible off and Invisible
- * Slip. Nothing else in the table supersedes anything.
+ * Slip. The fourth is the laid type changes (`typeStatesReplacedBy`, doc 98):
+ * a Soak takes a Magic Powder or an added type off. Nothing else in the
+ * table supersedes anything.
  */
 function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
     // Smack Down brings a Magnet Rise floater down (doc 83 §3.11), as the
@@ -2110,6 +2211,8 @@ function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
     if (type === 'grounded') return hasStatus(entity, 'magnetRise') ? ['magnetRise'] : [];
     if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
     if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
+    const replaced = typeStatesReplacedBy(type);
+    if (replaced.length > 0) return replaced.filter(s => hasStatus(entity, s));
     const slot = statusSlotOf(type);
     if (slot) return slot.filter(s => s !== type && hasStatus(entity, s));
     return [];
@@ -2124,6 +2227,9 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
     return type === 'perishSong' && entity.hearsPerishSong === true;
 }
 
+/** The abilities that ARE their holder's type: no Soak or Magic Powder changes it, as in the main series. */
+const FIXED_TYPE_ABILITIES: readonly string[] = ['Multitype', 'RKS System'];
+
 /**
  * Would `StatusEngine.apply` refuse `type` on `entity`? The whole of its
  * refusal rule, as a pure read: no RNG, no message, nothing written. `apply`
@@ -2132,8 +2238,8 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  *
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
- * non-Ghost, Smack Down on a body that neither flies nor floats, Magnet Rise
- * on a Grounded one), Sleepless, type immunity (which a Corrosion `source` passes
+ * non-Ghost, a type change that changes nothing, Smack Down on a body that
+ * neither flies nor floats, Magnet Rise on a Grounded one), Sleepless, type immunity (which a Corrosion `source` passes
  * for poison), the boss block, held-item, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
@@ -2169,7 +2275,12 @@ export function statusRefused(
     // be a badge, a log line and no rule. An immunity by TYPE would have
     // said the opposite of what it means (the immune list is a blocklist,
     // and this is the one state with an allow-list of exactly one type).
-    if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
+    if (type === 'exposed' && !hasLiveType(entity, 'Ghost')) return true;
+    // A type change that would change nothing (doc 98): Soak on a pure Water
+    // type, Forest's Curse on a Grass type. And the two species whose type is
+    // their ability's cannot be made another pure type (Arceus, Silvally).
+    if (typeStateChangesNothing(entity, type)) return true;
+    if ((type === 'soaked' || type === 'magicPowdered') && heldAbilities(entity).some(a => FIXED_TYPE_ABILITIES.includes(a))) return true;
     // Grounded (Smack Down) holds a flier or a floater on the ground, so a
     // body already standing there has nothing to lose (doc 83 §3.11). And a
     // body held down cannot rise on Magnet Rise until it lets go.
@@ -2180,7 +2291,7 @@ export function statusRefused(
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
     if (isRecovering(entity, type)) return true;
     // Corrosion: the holder's poison lands whatever the target's type.
-    if (entity.stats.types.some(t => meta.immuneTypes.includes(t)) && !abilityPoisonsAnyType(source, type)) return true;
+    if (liveTypes(entity).some(t => meta.immuneTypes.includes(t)) && !abilityPoisonsAnyType(source, type)) return true;
     if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
     if (abilityBlocksStatus(entity, type, weather)) return true;
@@ -2292,7 +2403,7 @@ export class StatusEngine {
         // a Natural Cure that expired its owner's Reflect early would be a
         // penalty wearing a cure's name.
         let turnsLeft = meta.duration ? this.rollDuration(options?.turns ?? meta.duration) : -1;
-        if (!meta.beneficial) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
+        if (isAffliction(type)) turnsLeft = abilityStatusDuration(entity, type, turnsLeft);
         if (entity.isBoss && turnsLeft > 0 && !meta.bossFullDuration) {
             // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
             turnsLeft = Math.max(1, Math.ceil(turnsLeft / 2));
@@ -2364,12 +2475,15 @@ export class StatusEngine {
      * here. Quick Feet (#6486, part 10): one level faster while the holder
      * has a harmful status. Protosynthesis and Quark Drive (#6486, part 15):
      * one level faster while the sun, or Electric Terrain, is on the floor
-     * and the holder's highest stat is Speed. Each is lifted when its
-     * condition goes, or when the ability is off (Gastro Acid). A rise is a
-     * HELD travel-speed change tagged with the ability (`holdTravelSpeed`),
-     * so it sits beside the timed ones and outlasts none of them. Called as
-     * a status lands (`apply`), as one comes off (`remove`), and on every
-     * speed tick, which is where a change of sky or terrain is noticed. A
+     * and the holder's highest stat is Speed. The bag's `weatherSpeed` items
+     * (doc 88 §8 EX-3a, `exclusiveWeatherSpeeds`): one level faster for each
+     * whose weather, Clear included, is on the floor. A rise is lifted when
+     * its condition goes, when the ability is off (Gastro Acid), or when the
+     * item has left the bag. It is a HELD travel-speed change tagged with
+     * the ability or the item (`holdTravelSpeed`), so it sits beside the
+     * timed ones and outlasts none of them. Called as a status lands
+     * (`apply`), as one comes off (`remove`), and on every speed tick, which
+     * is where a change of sky, terrain or bag is noticed. A
      * party member's mirror is left to its own client. No RNG.
      */
     syncHeldSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
@@ -2379,9 +2493,11 @@ export class StatusEngine {
         const heldBefore = new Map((stats.travelSpeedChanges ?? [])
             .filter(change => change.held && change.ability)
             .map(change => [change.ability, change.stages]));
+        const weather = this.getWeather?.();
         const rises = [
             abilityAfflictedSpeed(entity, hasAfflictingStatus(entity)),
-            abilityHighestStatSpeed(entity, this.getWeather?.(), activeTerrain(this.getFloorConditions?.() ?? [])),
+            abilityHighestStatSpeed(entity, weather, activeTerrain(this.getFloorConditions?.() ?? [])),
+            ...exclusiveWeatherSpeeds(stats, weather),
         ].filter((rise): rise is { ability: string; levels: number } => rise !== undefined);
         for (const change of stats.travelSpeedChanges ?? []) {
             if (change.held && change.ability && !rises.some(rise => rise.ability === change.ability)) {
@@ -2412,7 +2528,7 @@ export class StatusEngine {
         // the same reason Natural Cure leaves them: a Reflect is not a
         // "status problem" to be cured of.
         if (abilityCuresInWeather(entity, env?.getWeather?.())) {
-            const washed = statuses.filter(s => !STATUS_META[s.type].beneficial);
+            const washed = statuses.filter(s => isAffliction(s.type));
             if (washed.length > 0) {
                 for (const s of washed) this.remove(entity, s.type);
                 this.redrawIndicator(entity, entity.statuses ?? []);
@@ -2508,7 +2624,7 @@ export class StatusEngine {
                 // left alone, as Natural Cure leaves them in `apply`: a Self-Curer
                 // that halved its owner's Aqua Ring cut 9-16 turns to 5-8, one
                 // heal or two (Discord #bugs, 2026-12-09).
-                const extra = STATUS_META[status.type].beneficial ? 0 : iqStatusDurationBonus(entity);
+                const extra = isAffliction(status.type) ? iqStatusDurationBonus(entity) : 0;
                 status.turnsLeft = Math.max(0, status.turnsLeft - 1 - extra);
                 if (status.turnsLeft === 0) {
                     expired.push(status.type);
@@ -2584,7 +2700,7 @@ export class StatusEngine {
         const healed = isHealBlocked(entity) ? 0 : entity.stats.maxHp - entity.stats.hp;
         entity.stats.hp += healed;
         for (const status of [...(entity.statuses ?? [])]) {
-            if (!STATUS_META[status.type].beneficial) this.remove(entity, status.type);
+            if (isAffliction(status.type)) this.remove(entity, status.type);
         }
         addMessage?.('dungeon.log.status.napping.expired', {
             name: who(entity),
@@ -2944,7 +3060,7 @@ export class StatusEngine {
         this.onRemoved?.(entity, type);
         // Quick Feet: the last harmful status gone takes its rise with it.
         // Quietly: the cure's own line is the news.
-        if (!STATUS_META[type].beneficial) this.syncHeldSpeed(entity);
+        if (isAffliction(type)) this.syncHeldSpeed(entity);
     }
 
     private rollDuration([min, max]: readonly [number, number]): number {

@@ -16,7 +16,8 @@ import type {
     RescueThanksReceipt,
 } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 import {
     checkedEntry,
     queuedReceipt,
@@ -42,7 +43,11 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RewardSceneService } from '../../story/services/reward-scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -124,6 +129,9 @@ export class RescueThanksService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
+    private readonly goods = inject(PartyGoodsService);
+    private readonly clock = inject(ServerClock);
+    private readonly crashReports = inject(CrashReportService);
     private readonly sync = inject(SyncService);
     private readonly dialogs = inject(DialogService);
     private readonly rewardScene = inject(RewardSceneService);
@@ -158,8 +166,7 @@ export class RescueThanksService {
         const [bag, storage, profile] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getProfile()]);
         if (!active()) return 'skipped';
         const options = giftableItems(bag, storage).flatMap(row => {
-            const def = getItemDef(row.itemId);
-            return def ? [{ itemId: row.itemId, name: def.name, count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
+            return getItemDef(row.itemId) ? [{ itemId: row.itemId, name: this.itemName(row.itemId), count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
         });
         const ref = this.dialogs.open<RescueRewardDialogComponent, RescueRewardData, RescueRewardResult>(
             RescueRewardDialogComponent,
@@ -169,7 +176,7 @@ export class RescueThanksService {
                     options,
                     money: profile.money,
                     bank: profile.bankMoney ?? 0,
-                    offered: offeredItem ? (getItemDef(offeredItem)?.name ?? offeredItem) : null,
+                    offered: offeredItem ? this.itemName(offeredItem) : null,
                     pokeCap: RESCUE_THANKS_POKE_CAP,
                     send: gift => this.send(jobId, gift),
                 },
@@ -389,11 +396,20 @@ export class RescueThanksService {
 
     // ─── the rescuer's side ───
 
+    /** Item thank-yous the last `receivePending` left waiting for a day with room. */
+    private held = 0;
+    /** The game day `announceHeld` last spoke. */
+    private heldSaidOn: string | null = null;
+
     /**
      * Add every pending thank-you to the bag or purse and collect it. Each
      * is added once per thanks id: an entry already `applied` is only
      * collected again, never credited again. Resolves to the thank-yous
      * collected on this pass, which are the ones to announce.
+     *
+     * An item is held to the day's limit on goods from other players (doc
+     * 100 §4.8). One past it waits on the server for the first visit with
+     * room again, and `announceHeld` says how many wait.
      */
     async receivePending(): Promise<ReceiveEntry[]> {
         if (!this.auth.isSignedIn()) return [];
@@ -403,10 +419,13 @@ export class RescueThanksService {
             PendingRescueThanksResponseSchema,
         );
         const pending = answer?.ok ? answer.data.thanks : [];
+        let held = 0;
+        if (pending.length > 0) await this.goods.refresh();
         for (const thanks of pending) {
             if (!active()) return [];
-            await this.apply(thanks, active);
+            if ((await this.apply(thanks, active)) === 'held') held++;
         }
+        this.held = held;
         if (!active()) return [];
         const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
         if (!journal) return [];
@@ -444,13 +463,23 @@ export class RescueThanksService {
         }
     }
 
-    /** One gift into the bag or purse, and its entry to `applied`. */
-    private async apply(thanks: RescueThanks, active: () => boolean): Promise<void> {
+    /** How many thank-yous today's limit is holding back, said once a day. */
+    async announceHeld(): Promise<void> {
+        const today = this.clock.gameDay();
+        if (this.held === 0 || this.heldSaidOn === today) return;
+        this.heldSaidOn = today;
+        const text = this.text('story.rescue.thanks.held', { max: BALANCE.partyGoods.itemsPerDay, count: this.held });
+        await this.rewardScene.play({ thankers: [], narration: [text], rewards: [] });
+    }
+
+    /** One gift into the bag or purse, and its entry to `applied`. `held`: today's limit has no room for it. */
+    private async apply(thanks: RescueThanks, active: () => boolean): Promise<'held' | undefined> {
         const key = receiveKey(thanks.id);
         const { gift } = thanks;
         // A gift this build cannot place stays pending on the server for a
-        // build that can, the Post Vault's rule for an unknown good.
-        if (gift.kind === 'poke' ? gift.amount > RESCUE_THANKS_POKE_CAP : !getItemDef(gift.itemId)) return;
+        // build that can, the Post Vault's rule for an unknown good. So does
+        // one no rescue may carry (`isRescueGiftItem`, doc 100 §4.8).
+        if (gift.kind === 'poke' ? gift.amount > RESCUE_THANKS_POKE_CAP : !isRescueGiftItem(gift.itemId)) return;
         if (gift.kind === 'poke') {
             const credited = await this.writeJournal(active, (journal, profile) => {
                 const current = journal[key];
@@ -459,9 +488,16 @@ export class RescueThanksService {
                 const next = checkedEntry({ ...base, phase: 'applied' as const, updatedAt: new Date().toISOString() });
                 return { journal: withEntry(journal, next), money: profile.money + gift.amount, result: true };
             }, false);
-            if (credited) this.sync.markDirty();
+            if (credited) {
+                await this.noteReceived(thanks, POKE_MONEY_ITEM_ID, gift.amount);
+                this.sync.markDirty();
+            }
             return;
         }
+        // Before the receipt is queued: a queued one is already on its way
+        // into the bag, and is finished whatever the day's count says.
+        const started = readThanksJournal((await this.save.getProfile()).rescueThanksJournal)?.[key];
+        if (!started && this.goods.room() < 1) return 'held';
         const queued = await this.writeJournal(active, journal => {
             const current = journal[key];
             if (current) return { result: current.direction === 'receive' && current.phase === 'queued' };
@@ -490,7 +526,18 @@ export class RescueThanksService {
             const next = checkedEntry({ ...current, phase: 'applied' as const, itemDelivery, updatedAt: new Date().toISOString() });
             return { journal: withEntry(journal, next), result: true };
         }, false);
-        if (applied) this.sync.markDirty();
+        if (applied) {
+            await this.noteReceived(thanks, gift.itemId, 1);
+            this.sync.markDirty();
+        }
+        return;
+    }
+
+    /** List it, and count an item against the day (doc 100 §4.8). A failed write never undoes the gift. */
+    private async noteReceived(thanks: RescueThanks, item: string, count: number): Promise<void> {
+        await this.goods
+            .record([{ how: 'thanks', item, count, from: thanks.teamName || thanks.fromName }])
+            .catch(this.crashReports.reportRejection('RescueThanksService.noteReceived'));
     }
 
     private async collect(entry: ReceiveEntry, active: () => boolean): Promise<ReceiveEntry | null> {
@@ -560,10 +607,15 @@ export class RescueThanksService {
     private giftLabel(gift: RescueThanksGift): string {
         return gift.kind === 'poke'
             ? this.text('story.rescue.thanks.poke', { amount: String(gift.amount) })
-            : (getItemDef(gift.itemId)?.name ?? gift.itemId);
+            : this.itemName(gift.itemId);
     }
 
-    private text(key: string, params: Record<string, string>): string {
+    /** An item's name in the player's language: for the screen only, a gift travels as its id. */
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.text(key, params));
+    }
+
+    private text(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

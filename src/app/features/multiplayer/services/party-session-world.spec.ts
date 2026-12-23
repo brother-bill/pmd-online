@@ -165,7 +165,7 @@ function harness(account?: Account, ticket: () => Promise<string> = () => Promis
                 useValue: {
                     profileChanges: () => NEVER,
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
-                    getLeader: async () => ({ species: 'Eevee', shiny: true }),
+                    getLeader: async () => ({ species: 'Eevee', shiny: true, look: 2 }),
                 },
             },
             { provide: DungeonRunService, useValue: run },
@@ -443,9 +443,10 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const full = states.filter(f => f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
             // A place key is the world's only on a region map (doc 68 §5): '' in town.
             expect(full).toMatchObject({ zoneId: '', placeKey: '' });
-            // The coat is town-public like the species (a stranger's shiny
-            // shows in Zosma); the mega forme is not a town key at all.
-            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
+            // The coat and the look are town-public like the species (a
+            // stranger's shiny and alternate color show in Zosma); the mega
+            // forme is not a town key at all.
+            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1, lk: 2 });
             expect(full).not.toHaveProperty('mega');
         });
 

@@ -18,6 +18,8 @@ import { resetTravelSpeed } from './travel-speed';
 import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from '../exclusive/exclusive-bag-hook';
 import { sameExclusiveItems } from '../exclusive/exclusive-grant';
+import { endTypeShiftWithoutItem, shiftBodyType } from '../exclusive/exclusive-type-shift';
+import { pokemonType } from '../../../../shared/config/type-labels.config';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -158,6 +160,8 @@ export interface PeerMirrorPresence {
     il?: string;
     /** An ability swap's ability for the floor ('' = its own; `PeerPresence.ab`). */
     ab?: string;
+    /** The type a bag item turned it into ('' = its own; `PeerPresence.ty`). */
+    ty?: string;
     /** The held item's id ('' = none; `PeerPresence.hi`). */
     hi?: string;
     /** Comma-joined StatusType names ('' = none). */
@@ -247,6 +251,7 @@ export function applyPeerPresenceToMirror(
             mirror.formeSpecies = forme;
             const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), mirror.stats.level);
             mirror.stats.types = rebuilt.types;
+            delete mirror.stats.typeShift;
             mirror.stats.traversal = rebuilt.traversal;
         }
     }
@@ -261,6 +266,9 @@ export function applyPeerPresenceToMirror(
         if (peer.ab) mirror.stats.abilityOverride = peer.ab;
         else delete mirror.stats.abilityOverride;
     }
+    // A type a bag item gave it (doc 88 §8 EX-6g), '' for its own, after the
+    // forme's types above. Absent (an older peer) keeps the mirror's.
+    if (peer.ty !== undefined) shiftBodyType(mirror.stats, pokemonType(peer.ty));
     // The held item (doc 06 §3.12): '' is nothing held. The enemy AI reads
     // it before the owner's first strike sends a combat sheet (Gaggle
     // Specs). Absent (an older peer) keeps the mirror's, as every field here
@@ -314,6 +322,7 @@ function setMirrorMega(
     }
     stats.speed = reformed.speed;
     stats.types = reformed.types;
+    delete stats.typeShift;
     stats.ability = reformed.ability;
     if (reformed.secondAbility !== undefined) stats.secondAbility = reformed.secondAbility;
     else delete stats.secondAbility;
@@ -368,6 +377,7 @@ export function recordMirrorExclusiveGrant(mirror: RemotePeerEntity, grant: Excl
     const next = Object.keys(kept).length > 0 ? kept : undefined;
     if (sameMechanics && EXCLUSIVE_GRANT_STATS.every(stat => (had?.[stat] ?? 0) === (next?.[stat] ?? 0))) return false;
     mirror.stats.exclusiveGrant = next;
+    endTypeShiftWithoutItem(mirror.stats);
     return true;
 }
 
@@ -410,6 +420,7 @@ export function reformMirror(mirror: RemotePeerEntity, formeSpecies: string): bo
     stats.spDef = reformed.spDef;
     stats.speed = reformed.speed;
     stats.types = reformed.types;
+    delete stats.typeShift;
     stats.ability = reformed.ability;
     stats.secondAbility = reformed.secondAbility;
     stats.traversal = reformed.traversal;
@@ -464,6 +475,8 @@ export interface CombatSheetFold {
  *   capped body's numbers are rebuilt in that forme too;
  * - the ability an ability swap left it holding (`abilityOverride`), whole
  *   like the forme: absent is its own abilities;
+ * - the type a bag item turned it into (`typeShift`), whole the same way:
+ *   absent is its own types;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
  *   travel speed, HP, the moveset and its links, the charge in progress,
  *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
@@ -508,6 +521,8 @@ export function applyCombatSheet(
     // numbers when capped.
     const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), level);
     stats.types = rebuilt.types;
+    delete stats.typeShift;
+    shiftBodyType(stats, pokemonType(sheet.typeShift));
     stats.traversal = rebuilt.traversal;
 
     if (clamped) {

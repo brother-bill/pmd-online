@@ -23,6 +23,11 @@
  * floor a code promises, and it did not need a bump: no unsalted floor
  * moved, so every v16 code still lays the same pools on the same tiles.
  *
+ * A run's `FloorBoosts` (doc 88 §8, EX-6d) are not part of the promise
+ * either: they raise the shop's and the hidden staircase's chance for a team
+ * that carries the item, a code does not name them, and a rescuer takes
+ * none. The list below pins the floor with no boost, which did not move.
+ *
  * ## When to bump
  *
  * Bump this whenever a floor built from a fixed `(dungeon, floor, seed)`
@@ -50,7 +55,12 @@
  *   own `buriedItemDensity`),
  * - the bonus Wonder Tile (`layBonusWonderTile`, `wonderTileFloorChance`),
  * - `EnemySpawner.selectSpawnTiles` and `maxEnemiesPerFloor`,
- * - the wild movesets: `rollEosMoveset` and its streams (`wild-moveset.ts`).
+ * - the wild movesets: `rollEosMoveset` and its streams (`wild-moveset.ts`),
+ * - the guises of the Weekly Trial's Hallucination omen (doc 95 §3):
+ *   `wildIllusionGuise`'s `anySpecies` draw and its salt (`illusion.ts`),
+ *   which the floor fingerprint does not build but a seeded floor shows.
+ *   `hallucination.spec.ts` pins them. The stream was added (2026-12-22)
+ *   without a bump: no week before the omen's first had it.
  *
  * You do not have to remember that list. `floor-purity.spec.ts` pins the
  * fingerprint of three fixed floors to literals; change any of the above

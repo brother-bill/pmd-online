@@ -1,4 +1,4 @@
-import { ITEM_CONFIGS, ItemCategory } from '../../../../shared/types/dungeon-item-types';
+import { ItemCategory, itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
@@ -13,6 +13,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { sealOneMove } from './seal-move';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
 import { permanentTravelSpeed } from './iq-skills';
@@ -28,7 +29,7 @@ const GRIMY_FOOD_ITEM = 'grimy_food';
  * this a +5 belly berry became +30 belly Grimy Food, a trap that paid.
  */
 export function grimyCanSpoil(itemKey: string): boolean {
-    return ITEM_CONFIGS[itemKey]?.category === ItemCategory.Food;
+    return itemConfigOf(itemKey)?.category === ItemCategory.Food;
 }
 
 export interface TrapEffectResult {
@@ -197,7 +198,7 @@ export class TrapEffectHandler {
             const spoiled = this.store.convertRandomItem(GRIMY_FOOD_ITEM, grimyCanSpoil);
             if (!spoiled) break;
             spoiledAny = true;
-            const name = ITEM_CONFIGS[spoiled]?.name ?? spoiled;
+            const name = itemConfigOf(spoiled)?.name ?? spoiled;
             context.addMessage('dungeon.log.trap.grimy', { item: name });
         }
         if (!spoiledAny) context.addMessage('dungeon.log.trap.nothing-to-spoil');
@@ -259,7 +260,7 @@ export class TrapEffectHandler {
             const stuck = this.store.makeInventorySlotSticky(bagSlots[roll]);
             if (stuck) {
                 context.addMessage('dungeon.log.trap.sticky-bag', {
-                    item: ITEM_CONFIGS[stuck]?.name ?? stuck,
+                    item: itemConfigOf(stuck)?.name ?? stuck,
                 });
             }
             return {};
@@ -271,7 +272,7 @@ export class TrapEffectHandler {
         // ends in a collapse still comes home with the item stuck on.
         EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: entity.id, sticky: true });
         context.addMessage('dungeon.log.trap.sticky-held', {
-            item: ITEM_CONFIGS[held]?.name ?? held,
+            item: itemConfigOf(held)?.name ?? held,
             name: who(entity),
         });
         return {};
@@ -279,21 +280,11 @@ export class TrapEffectHandler {
 
     /**
      * Seal Trap: one move is sealed shut. Enforced by the engine's
-     * `canEntityUseMove`, so it binds the AI and the leader alike.
+     * `canEntityUseMove`, so it binds the AI and the leader alike. A bag
+     * item that stops a seal (Shadow Veil) stops this one (`seal-move.ts`).
      */
     seal(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        const sealed = entity.stats.sealedMoves ?? [];
-        const candidates = entity.moves.filter(move => !sealed.includes(move));
-        if (candidates.length === 0) {
-            context.addMessage('dungeon.log.trap.nothing-to-seal', { name: who(entity) });
-            return {};
-        }
-        const move = pick(candidates);
-        entity.stats.sealedMoves = [...sealed, move];
-        context.addMessage('dungeon.log.trap.sealed', {
-            name: who(entity),
-            move,
-        });
+        sealOneMove(entity, context.getWeather?.(), (key, params) => context.addMessage(key, params));
         return {};
     }
 

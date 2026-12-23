@@ -127,6 +127,15 @@ describe('leader faint ends the run (single player)', () => {
         expect(isActive()).toBe(false);
     });
 
+    it('spins the leader once as it goes down, however often the same down is asked about', async () => {
+        const { playerAdapter, down } = makeEngine({ mpSpectator: true });
+        const playFaintSpin = vi.fn();
+        Object.assign(playerAdapter, { playFaintSpin });
+        await down();
+        await down();
+        expect(playFaintSpin).toHaveBeenCalledTimes(1);
+    });
+
     it('ends the run with no allies at all', async () => {
         const { endReason, down } = makeEngine();
         expect(await down()).toBe(false);

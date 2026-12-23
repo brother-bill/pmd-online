@@ -1,5 +1,4 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
 import { customerEvents } from '../../scenes/customers/customer-cues';
 import type { CustomerLine } from '../../scenes/customers/customer-cues';
 import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from '../../scenes/fx/fx-cues';
@@ -13,7 +12,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
  * pure, DOM-free, and the one place that decides which change is news.
  *
  * Lines are KEYS with params, R5's `CustomerLine` shape (a param that is
- * itself translated is a nested `{ key }`), so the announcer resolves them
+ * itself translated is a nested `{ key }`, an ingredient its id), so the announcer resolves them
  * when it speaks and a language switch re-translates what is queued.
  *
  * Sources, in the order they are pushed:
@@ -181,8 +180,7 @@ function dayEvents(grid: ReturnType<typeof gridOf>, prev: KitchenState, state: K
             const was = prev.cells[index]?.count ?? 0;
             const now = state.cells[index]?.count ?? 0;
             if (was > 0 && now === 0) {
-                const item = ingredientName(station.crate);
-                lines.push({ key: 'story.restaurant.a11y.soldOut', params: { item } });
+                lines.push({ key: 'story.restaurant.a11y.soldOut', params: { item: { ingredient: station.crate } } });
             }
             if (now > was) restocked = true;
         });

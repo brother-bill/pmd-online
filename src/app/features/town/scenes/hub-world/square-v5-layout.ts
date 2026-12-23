@@ -13,6 +13,7 @@ import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/dis
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, GUILD_STAIRS_STATION, SQUARE_V5_GUILD_STAIRS, v5GuildStairsColliders, v5GuildStairsDrawn } from './square-guild-stairs';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
+import { SQUARE_V5_SWAP_SHOP, SWAP_SHOP_STATION } from './square-swap-shop';
 
 /**
  * Pokémon Square v5 (owner 2026-10-23): v4's square from its contract, with
@@ -222,12 +223,17 @@ export const SQUARE_V5_STATION_NUDGES: readonly SquareV5StationNudge[] = [
 
 /**
  * v5's station points: the contract's, with `SQUARE_V5_STATION_NUDGES`
- * applied where they still hold, and the guild's stairs at their stair head
- * when the contract names no point of its own for them (placed from code,
- * `square-guild-stairs.ts`; a contract that ever carries `stairs` wins).
+ * applied where they still hold, and the two stations placed from code when
+ * the contract names no point of its own for them: the guild's stairs at
+ * their stair head (`square-guild-stairs.ts`) and Croagunk's Swap Shop
+ * (`square-swap-shop.ts`). A contract that ever carries either key wins.
  */
 export function v5Stations(contract: Pick<SquareV5Contract, 'stations'>): Record<string, MapPoint> {
-    const stations: Record<string, MapPoint> = { [GUILD_STAIRS_STATION]: SQUARE_V5_GUILD_STAIRS, ...contract.stations };
+    const stations: Record<string, MapPoint> = {
+        [GUILD_STAIRS_STATION]: SQUARE_V5_GUILD_STAIRS,
+        [SWAP_SHOP_STATION]: SQUARE_V5_SWAP_SHOP,
+        ...contract.stations,
+    };
     for (const { key, at, to } of SQUARE_V5_STATION_NUDGES) {
         const point = stations[key];
         if (point && point.x === at.x && point.y === at.y) stations[key] = { ...point, x: to.x, y: to.y };

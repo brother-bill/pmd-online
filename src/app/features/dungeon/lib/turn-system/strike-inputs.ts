@@ -57,6 +57,7 @@ import {
     activeAbilities,
     activeAbility,
 } from './ability-engine';
+import { exclusiveExplosionGuard, exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
 import { genderOf } from './gender';
 import { strikeMoveRank } from './body-move-ranks';
 import {
@@ -69,6 +70,7 @@ import {
 } from './iq-skills';
 import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
+import { liveTypes, retypedContext } from './live-types';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -84,7 +86,10 @@ export interface StrikeUse {
     damageScale?: number;
     /** Another move called this one (`EntityAction.calledMove`): it fights at rank 1 (doc 87 §4). */
     calledMove?: boolean;
-    /** A Magic Bounce turned this status move back on its user, and it is not turned again. */
+    /**
+     * A Magic Bounce or a bag item (Rainbow Veil, Chatot Scarf: doc 88 §8
+     * EX-6c) turned this move back on its user, and it is not turned again.
+     */
     bounced?: boolean;
 }
 
@@ -298,7 +303,7 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const attackerTypes = attacker.stats.types;
+    const attackerTypes = [...liveTypes(attacker)];
     // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
     const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
@@ -433,6 +438,12 @@ export function onPlayerTeam(body: DungeonEntity): boolean {
     return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
 }
 
+/** A bag item's guard against explosions (doc 88 §8 EX-6f), written only for a body with one. */
+function explosionGuardOf(target: DungeonEntity): Pick<PMDDamageContext, 'defenderExplosionGuard'> {
+    const held = exclusiveExplosionGuard(target.stats);
+    return held ? { defenderExplosionGuard: held.guard } : {};
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -479,6 +490,16 @@ export function strongWindsOf(
 }
 
 /**
+ * The attacker's `typeMatchupUp` items (doc 88 §8 EX-6c), written only when
+ * the bag gives one, so every other strike's context is what it always was.
+ * The enemy AI's estimate for a partner reads it too.
+ */
+export function bagMatchupsOf(attacker: DungeonEntity): Pick<PMDDamageContext, 'attackerMatchups'> {
+    const attackerMatchups = exclusiveTypeMatchups(attacker.stats);
+    return attackerMatchups.length > 0 ? { attackerMatchups } : {};
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -516,7 +537,10 @@ export function strikeDamageContext(
         defenderHp: target.stats.hp,
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
-        defenderTypes: target.stats.types,
+        defenderTypes: [...liveTypes(target)],
+        ...explosionGuardOf(target),
+        // Both sides' types, when a state or a bag item changed them (docs 98, 88).
+        ...retypedContext(attacker, target),
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
@@ -548,6 +572,7 @@ export function strikeDamageContext(
         // Foresight / Odor Sleuth: an Exposed Ghost takes Normal and
         // Fighting moves at the type chart's own value.
         ...(isExposed(target) ? { defenderExposed: true } : {}),
+        ...bagMatchupsOf(attacker),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/

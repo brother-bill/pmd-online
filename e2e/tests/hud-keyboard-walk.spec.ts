@@ -64,7 +64,7 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.move', '.chat-panel .chat-move'],
     ['chat.resize', '.chat-panel .chat-resize'],
     ['chat.fold', '.chat-panel .log-fold'],
-    ['chat.channel', '.chat-panel .channel-btn'],
+    ['chat.channel', '.chat-panel .channel-group button'],
     ['chat.log', '.chat-panel [role="log"]'],
     ['chat.quick', '.chat-panel .quick-btn'],
     ['chat.field', '.chat-panel .talk-input'],

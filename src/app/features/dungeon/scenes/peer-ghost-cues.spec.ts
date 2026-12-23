@@ -4,6 +4,7 @@ import { FloorSyncService } from '../../multiplayer/services/floor-sync.service'
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import type { FloorEvent, FloorEventBody } from '../../multiplayer/lib/protocol';
 import { AppEvents, EventBus } from '../../../shared/events';
+import { setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
 import { DungeonScene } from './dungeon.scene';
 import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
@@ -140,20 +141,41 @@ describe('ordered teammate ghost cues', () => {
         expect(c.thrown).not.toHaveBeenCalled();
         c.sync.stopFloor();
     });
-    it('plays the faint before dimming and does not animate the owner', () => {
+    it('plays the faint before dimming and does not animate the owner', async () => {
         const finish: (() => void)[] = [];
         const ghost = { sprite: { setAlpha: vi.fn(), setScale: vi.fn().mockReturnThis(), scaleX: 1, scaleY: 1 }, direction: 'down',
             driver: { playNamed: vi.fn(), getAnimDurationMs: () => 100, setIdle: vi.fn() } };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             session: { selfId: OWNER }, partyPresenceController: { ghosts: new Map([[OBSERVER, ghost]]) },
             tweens: { add: (config: { onComplete: () => void }) => finish.push(config.onComplete) },
+            time: { delayedCall: (_ms: number, run: () => void) => run() },
         }) as DungeonScene;
         DungeonScene.prototype['playGhostPose'].call(scene, OWNER, 'Faint', true);
         expect(ghost.driver.playNamed).not.toHaveBeenCalled();
         DungeonScene.prototype['playGhostPose'].call(scene, OBSERVER, 'Faint', true);
+        // One turn on the spot first (no Rotate loaded: the eight facings), then the collapse.
+        await vi.waitFor(() => expect(finish).toHaveLength(1));
+        expect(new Set(ghost.driver.setIdle.mock.calls.map(([dir]) => dir as string)).size).toBe(8);
         expect(ghost.driver.playNamed).toHaveBeenCalledExactlyOnceWith('Hurt', 'down');
         expect(ghost.sprite.setAlpha).not.toHaveBeenCalledWith(0.25);
         finish[0]();
         expect(ghost.sprite.setAlpha).toHaveBeenLastCalledWith(0.25);
+    });
+    it('collapses at once, with no spin, under Reduce motion', () => {
+        setReducedMotionOverride(true);
+        try {
+            const tween = vi.fn();
+            const ghost = { sprite: { setAlpha: vi.fn(), scaleX: 1, scaleY: 1 }, direction: 'down',
+                driver: { playNamed: vi.fn(), setIdle: vi.fn() } };
+            const scene = Object.assign(Object.create(DungeonScene.prototype), {
+                session: { selfId: OWNER }, partyPresenceController: { ghosts: new Map([[OBSERVER, ghost]]) },
+                tweens: { add: tween },
+            }) as DungeonScene;
+            DungeonScene.prototype['playGhostPose'].call(scene, OBSERVER, 'Faint', true);
+            expect(tween).toHaveBeenCalledTimes(1);
+            expect(ghost.driver.setIdle).not.toHaveBeenCalled();
+        } finally {
+            setReducedMotionOverride(undefined);
+        }
     });
 });

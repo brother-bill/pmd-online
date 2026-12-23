@@ -1,0 +1,7 @@
+{
+  "layout": "wide",
+  "frames": [1, 2, 3, 4, 5, 6, 7],
+  "jobs": {
+    "wide": { "tool": "animate_image_pixminimax", "jobId": "9187a6f3-45a1-43b6-9eec-517bb2745c17", "seed": 7474, "guide": "wide-painted.png" }
+  }
+}

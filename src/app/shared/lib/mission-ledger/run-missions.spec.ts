@@ -250,6 +250,19 @@ describe('what the stairs ask about (owner 2026-10-05)', () => {
         expect(unfinishedFloorObjectives(entries, staged, none, none)).toEqual([rescue, find]);
     });
 
+    it('names a bodyguard job whose attacker is staged, until it is done (#7152)', () => {
+        const guard = mission({ id: 'guard-1', type: 'escort', variant: 'bodyguard', target: 'Zubat' });
+        const none = new Set<string>();
+        const staged = new Set(['guard-1']);
+        const entries = [{ doc: { status: 'accepted' }, mission: guard }];
+        expect(unfinishedFloorObjectives(entries, staged, none, none)).toEqual([guard]);
+        expect(unfinishedFloorObjectives(entries, none, none, none)).toEqual([]);
+        expect(unfinishedFloorObjectives([{ doc: { status: 'completed' }, mission: guard }], staged, none, none)).toEqual([]);
+        // With no target it is played as the plain escort, which walks with the party.
+        const aimless = { doc: { status: 'accepted' }, mission: { ...guard, target: undefined } };
+        expect(unfinishedFloorObjectives([aimless], staged, none, none)).toEqual([]);
+    });
+
     it('drops an owned job once its doc settles, a shared one once its completion lands, and an item once found', () => {
         const owned = { doc: { status: 'completed' }, mission: rescue };
         const shared = { doc: null, mission: rescue };

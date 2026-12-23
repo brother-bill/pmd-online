@@ -16,6 +16,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SpriteViewerLiveComponent, SpriteViewerPortraitsComponent } from './sprite-viewer-extras.component';
+import { SpriteViewerSpotsComponent } from './sprite-viewer-spots.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { DebugToolsService } from '../../../services/debug-tools.service';
@@ -26,7 +27,10 @@ import { AppEvents, EventBus } from '../../../../../shared/events';
 import { allPokemonList } from '../../../../../shared/config/pokemon.config';
 import type { Direction8 } from '../../../../../shared/types/grid';
 import type { PokemonManifest } from '../../../../../shared/types/sprite-manifest';
+import type { SpottedStill } from '../../../../../shared/lib/pokemon-sprite/spotted-atlas';
+import { hasSpotPattern, rollSpotSeed } from '../../../../../shared/lib/sprites/spot-seed';
 import {
+    SPOT_GALLERY_SIZE,
     SPRITE_VIEWER_PAGE_SIZE,
     SPRITE_VIEWER_SPEEDS,
     checkSheetSize,
@@ -88,12 +92,13 @@ const DIRECTION_KEYS: Readonly<Record<Direction8, string>> = {
 };
 
 /** The tabs beside the stage, in order. */
-export type SpriteViewerTab = 'animations' | 'variants' | 'species' | 'playback' | 'numbers' | 'portraits' | 'floor';
+export type SpriteViewerTab = 'animations' | 'variants' | 'spots' | 'species' | 'playback' | 'numbers' | 'portraits' | 'floor';
 
 /** Each tab's label; literal keys, so the i18n spec finds every one. */
 const TAB_KEYS: Readonly<Record<SpriteViewerTab, string>> = {
     animations: 'spriteViewer.tabs.animations',
     variants: 'spriteViewer.tabs.variants',
+    spots: 'spriteViewer.tabs.spots',
     species: 'spriteViewer.tabs.species',
     playback: 'spriteViewer.tabs.playback',
     numbers: 'spriteViewer.tabs.numbers',
@@ -105,6 +110,7 @@ type ViewerStatus =
     | { kind: 'booting' }
     | { kind: 'loading'; species: SpriteViewerSpecies }
     | { kind: 'loadingAnimation'; name: string }
+    | { kind: 'painting' }
     | { kind: 'ready' }
     | { kind: 'noStage'; reason: string };
 
@@ -141,6 +147,7 @@ interface SheetSweep {
         TranslatePipe,
         SpriteViewerPortraitsComponent,
         SpriteViewerLiveComponent,
+        SpriteViewerSpotsComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="'spriteViewer.label' | translate" scroll="child">
@@ -268,7 +275,7 @@ interface SheetSweep {
                             data-testid="sprite-viewer-tabs"
                             [tabs]="tabs()"
                             [selected]="tab()"
-                            (selectedChange)="tab.set($event)"
+                            (selectedChange)="pickedTab.set($event)"
                             [ariaLabel]="'spriteViewer.tabs.label' | translate" />
                         <div
                             class="panel"
@@ -319,6 +326,13 @@ interface SheetSweep {
                                     @if (variants().length === 0) {
                                         <p class="note">{{ 'spriteViewer.variants.none' | translate }}</p>
                                     }
+                                }
+                                @case ('spots') {
+                                    <app-sprite-viewer-spots
+                                        [seed]="spots()"
+                                        [gallery]="gallery()"
+                                        (seedChange)="selectSpots($event)"
+                                        (reroll)="rollGallery()" />
                                 }
                                 @case ('species') {
                         <h3 class="section-title">
@@ -542,7 +556,7 @@ interface SheetSweep {
                                 }
                                 @case ('portraits') {
                                     @if (selected(); as sp) {
-                                        <app-sprite-viewer-portraits [speciesId]="sp.id" [variantId]="variantId()" />
+                                        <app-sprite-viewer-portraits [speciesId]="sp.id" [variantId]="variantId()" [spots]="spots()" />
                                     }
                                 }
                                 @case ('floor') {
@@ -657,10 +671,14 @@ export class SpriteViewerDialogComponent {
     protected readonly speeds = SPRITE_VIEWER_SPEEDS;
 
     /** The tab beside the stage; Animations first, since that is what a sprite is picked for. */
-    protected readonly tab = signal<SpriteViewerTab>('animations');
+    protected readonly pickedTab = signal<SpriteViewerTab>('animations');
+    /** The tab shown: the picked one, or Animations while Spots was picked and this species has none. */
+    protected readonly tab = computed<SpriteViewerTab>(() =>
+        this.pickedTab() === 'spots' && !this.hasSpots() ? 'animations' : this.pickedTab(),
+    );
     /** The strip, with the counts that say there is more to see before you switch. */
     protected readonly tabs = computed<readonly PmdTab<SpriteViewerTab>[]>(() =>
-        (Object.keys(TAB_KEYS) as SpriteViewerTab[]).map(key => ({
+        (Object.keys(TAB_KEYS) as SpriteViewerTab[]).filter(key => key !== 'spots' || this.hasSpots()).map(key => ({
             key,
             label: this.t(TAB_KEYS[key]),
             badge:
@@ -696,6 +714,13 @@ export class SpriteViewerDialogComponent {
         const variant = this.variantId();
         return manifest && variant ? spriteViewerAnimations(manifest, variant) : [];
     });
+    /** Whether the species wears a spot pattern (Spinda): only then is there a Spots tab. */
+    protected readonly hasSpots = computed(() => hasSpotPattern(this.selected()?.name));
+    /** The spot seed picked, null for the stock spots. Never saved. */
+    protected readonly spots = signal<number | null>(null);
+    /** The gallery's random seeds, painted in the coat on the stage. */
+    protected readonly gallery = signal<readonly SpottedStill[]>([]);
+    private gallerySeeds: readonly number[] = [];
     protected readonly animation = signal<string | null>(null);
     protected readonly current = computed(
         () => this.animations().find(a => a.name === this.animation()) ?? null,
@@ -757,6 +782,8 @@ export class SpriteViewerDialogComponent {
                 });
             case 'loadingAnimation':
                 return t('spriteViewer.status.loadingAnimation', { name: status.name });
+            case 'painting':
+                return t('spriteViewer.spots.painting');
             case 'noStage':
                 return t('spriteViewer.status.noStage', { reason: status.reason });
             case 'ready': {
@@ -838,6 +865,8 @@ export class SpriteViewerDialogComponent {
         this.selected.set(species);
         this.manifest.set(null);
         this.variantId.set(null);
+        this.spots.set(null);
+        this.gallery.set([]);
         this.animation.set(null);
         this.sheet.set(null);
         this.sweep.set(null);
@@ -852,6 +881,7 @@ export class SpriteViewerDialogComponent {
         }
         this.manifest.set(result.manifest);
         this.variantId.set(result.variantId);
+        this.rollGallery();
         const names = this.animations().map(a => a.name);
         const first = names.includes('Idle') ? 'Idle' : names[0];
         if (first) await this.selectAnimation(first);
@@ -866,12 +896,43 @@ export class SpriteViewerDialogComponent {
         this.sweep.set(null);
         const ok = await stage.switchVariant(variant.id);
         if (pick !== this.pick || this.destroyed) return;
-        if (ok) this.variantId.set(variant.id);
+        if (ok) {
+            this.variantId.set(variant.id);
+            this.paintGallery();
+        }
         // The new coat may not have the animation that was playing.
         const name = this.animation();
         const names = this.animations().map(a => a.name);
         if (name && !names.includes(name) && names[0]) await this.selectAnimation(names[0]);
         else this.afterPlay();
+    }
+
+    /** Paint the species on the stage from `seed`, or go back to the stock spots (null). */
+    protected async selectSpots(seed: number | null): Promise<void> {
+        const stage = this.stage;
+        if (!stage || !this.hasSpots() || !this.manifest() || seed === this.spots()) return;
+        const pick = this.pick;
+        this.spots.set(seed);
+        this.status.set({ kind: 'painting' });
+        await stage.setSpots(seed);
+        // A newer seed is still painting: its own landing writes the status.
+        if (pick !== this.pick || this.destroyed || seed !== this.spots()) return;
+        this.afterPlay();
+    }
+
+    /** New random seeds for the gallery. */
+    protected rollGallery(): void {
+        if (!this.hasSpots()) return;
+        const seeds = new Set<number>();
+        while (seeds.size < SPOT_GALLERY_SIZE) seeds.add(rollSpotSeed());
+        this.gallerySeeds = [...seeds];
+        this.paintGallery();
+    }
+
+    /** The gallery's seeds painted again, in the coat now on the stage. */
+    private paintGallery(): void {
+        if (!this.hasSpots()) return;
+        this.gallery.set(this.stage?.spotStills(this.gallerySeeds) ?? []);
     }
 
     protected async selectAnimation(name: string): Promise<void> {
@@ -941,14 +1002,18 @@ export class SpriteViewerDialogComponent {
 
     /**
      * Swap the dungeon leader to this species and coat: the O swap's own
-     * event (`POKEMON_CHANGED`, which `DungeonScene` answers), then close so
-     * the floor has its input back.
+     * event (`POKEMON_CHANGED`, which `DungeonScene` answers), with the spot
+     * seed when it has one, then close so the floor has its input back.
      */
     protected useAsLeader(): void {
         const species = this.selected();
         const variantId = this.variantId();
         if (this.leaderBlock() !== null || !species || !variantId) return;
-        EventBus.emit(AppEvents.POKEMON_CHANGED, { pokemonId: species.id, variantId });
+        EventBus.emit(AppEvents.POKEMON_CHANGED, {
+            pokemonId: species.id,
+            variantId,
+            ...(this.hasSpots() ? { spots: this.spots() } : {}),
+        });
         this.dialogRef.close();
     }
 

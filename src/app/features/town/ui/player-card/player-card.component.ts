@@ -22,6 +22,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { AccessoryFit, PlayerReportReason } from '@singularity/pmd-contracts';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -42,7 +43,7 @@ import {
     FriendActionComponent,
     type WorldFriendTarget,
 } from '../../../multiplayer/ui/dialog/friend-action/friend-action.component';
-import type { FriendsOutcome } from '../../../multiplayer/services/friends.service';
+import { FriendsService, type FriendsOutcome } from '../../../multiplayer/services/friends.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import {
     PARTY_INVITE_OUTCOME_KEYS,
@@ -65,6 +66,7 @@ import {
     ownLookSlots,
     PLAYER_CARD_FIGURE_STAGE_EM,
     playerCardFigureScale,
+    playerCardFriendId,
     playerCardGuild,
     playerCardLevel,
     playerCardOrigin,
@@ -186,6 +188,21 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * A party-mate's card offers neither (§10.3: hiding never applies to your own
  * party), nor does the player's own. Both step aside while the reason picker
  * is open, as Add friend does.
+ *
+ * ## Message and Block (doc 84 §4.2, §4.3)
+ *
+ * A friend's card carries Message while a direct message would reach them
+ * (`ChatService.canMessage`): the card goes, and the chat opens on them. The
+ * server's card names no account, so the friend is found on the friends list
+ * (`playerCardFriendId`); with no single match there is no Message.
+ *
+ * Block is offered wherever Report is: any peer whose server card came back.
+ * It asks first (`DialogService.confirm`, Cancel focused), saying what it
+ * ends. A friend is blocked by account id, anyone else by the relay's card
+ * token, asked for again when the card's own is old (`PlayerProfileService`
+ * keeps one only while it is live). Once it is in, the existing mute goes on
+ * their pseudonym (their ghost and party invites go with it), the card
+ * closes, and the page's live region says so.
  *
  * ## Focus and closing
  *
@@ -377,6 +394,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 @if (!reporting() && friendTarget(); as world) {
                 <app-friend-action class="friend" emphasis [world]="world" (outcome)="announce($event)" />
                 }
+                @if (!reporting() && messageTo() !== null) {
+                <button type="button" libGameBtn variant="secondary" class="message pmd-hud-btn"
+                    [attr.aria-label]="t('story.friends.message.name', { team: card.target.presence.name })"
+                    (click)="message()">
+                    {{ t('story.friends.message.label') }}
+                </button>
+                }
                 @if (!reporting() && worldActions().invite) {
                 <!-- aria-disabled, not disabled, while an invite is out: a
                      disabled button would drop the pad's focus. The service
@@ -393,6 +417,14 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     [attr.aria-label]="t('story.zosma.roster.mute-aria', { name: card.target.presence.name })"
                     (click)="muteAndHide()">
                     {{ t('story.zosma.roster.mute') }}
+                </button>
+                }
+                @if (!reporting() && canReport()) {
+                <button type="button" libGameBtn variant="secondary" class="block pmd-hud-btn"
+                    [attr.aria-disabled]="blocking() ? 'true' : null"
+                    [attr.aria-label]="t('story.friends.block.name', { team: card.target.presence.name })"
+                    (click)="block()">
+                    {{ t('story.friends.block.label') }}
                 </button>
                 }
                 @if (card.target.own) {
@@ -847,6 +879,8 @@ export class PlayerCardComponent {
     private readonly reports = inject(PlayerReportService);
     private readonly chat = inject(ChatService);
     private readonly invites = inject(PartyInviteService);
+    private readonly friends = inject(FriendsService);
+    private readonly auth = inject(PmdAuthService);
     private readonly crashReports = inject(CrashReportService);
     private readonly announcer = inject(LiveAnnouncer);
     private readonly trans = inject(TranslationService);
@@ -977,6 +1011,19 @@ export class PlayerCardComponent {
 
     /** What the live region last heard about this opening's invite: only a change is spoken. */
     private inviteHeard: { opening: number; outcome: PartyInviteOutcome | null } | null = null;
+
+    // ─── Message and Block (doc 84 §4.2, §4.3) ───
+
+    /** This friend's account id, when the friends list can say which friend this is. */
+    private readonly friendId = computed(() => playerCardFriendId(this.card(), this.friends.friends()));
+    /** Who Message writes to: this friend, while a direct message would reach them. */
+    protected readonly messageTo = computed(() => {
+        const friend = this.friendId();
+        return friend !== null && this.chat.canMessage(friend) ? friend : null;
+    });
+    /** The opening whose Block is asking or being sent. */
+    private readonly blockOpening = signal<number | null>(null);
+    protected readonly blocking = computed(() => this.blockOpening() === this.cardService.opening());
 
     // ─── Report player (#5820) ───
 
@@ -1162,6 +1209,68 @@ export class PlayerCardComponent {
         if (!this.chat.isMuted(name)) this.chat.toggleMute(name);
         void this.announcer.announce(this.t('story.player-card.muted', { name }), 'polite');
         this.close();
+    }
+
+    /** Message this friend: the card goes, and the chat opens on them. */
+    protected message(): void {
+        const friend = this.messageTo();
+        if (friend === null) return;
+        this.close();
+        this.chat.openFriendChat(friend);
+    }
+
+    /**
+     * Block this player, after saying what that ends. What was asked about is
+     * captured first: the card may close under the question (they walked
+     * off), and the answer is still about them, but never under another
+     * account. A refusal with no card left to say it on goes to the page's
+     * live region: a player must not think they blocked someone they did not.
+     */
+    protected async block(): Promise<void> {
+        const target = this.cardService.target();
+        const card = this.card();
+        if (!target?.worldPeerId || !card || !this.canReport() || this.blocking()) return;
+        const opening = this.cardService.opening();
+        const { worldPeerId } = target;
+        const { name } = target.presence;
+        const friend = this.friendId();
+        const account = this.auth.accountVersion;
+        // A party-mate's heading is their team name, which the party's own mute goes by.
+        const muted = target.partyMate ? card.card.alias : name;
+        this.blockOpening.set(opening);
+        try {
+            const body = card.relation === 'friend' ? 'story.friends.block.body' : 'story.friends.block.body-stranger';
+            const confirmed = await this.dialogs.confirm({
+                title: this.t('story.friends.block.title', { team: name }),
+                body: this.t(body, { team: name }),
+                confirmLabel: this.t('story.friends.block.confirm'),
+                cancelLabel: this.t('story.friends.block.cancel'),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed || this.auth.accountVersion !== account) return;
+            const result = friend !== null
+                ? await this.friends.block(friend)
+                : await this.friends.blockWorldPeer(await this.liveToken(worldPeerId, card.token));
+            if (result.code === 'stale') return;
+            const up = this.cardService.opening() === opening && this.cardService.isOpen();
+            if (result.code !== 'success') {
+                if (up) this.notice.set(this.t(result.key));
+                else void this.announcer.announce(this.t(result.key), 'polite');
+                return;
+            }
+            this.profiles.forget(worldPeerId);
+            this.chat.mute(muted);
+            void this.announcer.announce(this.t('story.friends.block.done', { team: name }), 'polite');
+            if (up) this.close();
+        } finally {
+            if (this.blockOpening() === opening) this.blockOpening.set(null);
+        }
+    }
+
+    /** A card token that is still live: a card left open outlives the one it came with. */
+    private async liveToken(worldPeerId: string, token: string): Promise<string> {
+        const card = loadedCard(await this.profiles.load(worldPeerId));
+        return card?.token ?? token;
     }
 
     protected onFocusIn(event: FocusEvent): void {

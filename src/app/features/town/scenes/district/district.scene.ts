@@ -21,6 +21,7 @@ import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes
 import { placeTrackAt, placeTrackChange, placeTrackFollowsHour } from '../../../../core/scenes/district-kit/place-music';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
@@ -254,6 +255,8 @@ export interface DistrictPromptTarget extends MapPoint {
      * swimmer is walked up to on the shore, out of reach.
      */
     onPlayer?: boolean;
+    /** How far over its point the label hangs (`DistrictInteractable.labelLiftPx`). */
+    labelLiftPx?: number;
     /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
     reachPx?: number;
 }
@@ -428,7 +431,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * plot's "stand up", its interior verbs, a yard stool — and those stay
      * glued to the player, which is the thing they are about.
      */
-    protected promptAnchor: MapPoint | null = null;
+    protected promptAnchor: (MapPoint & { readonly labelLiftPx?: number }) | null = null;
     private promptStack?: OverheadStack;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
@@ -2478,7 +2481,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // is still worked out, so it comes back the frame either goes (and
         // a screen reader hears the way out then, not over the scene).
         if (nearest && !this.playerCard.isOpen() && !this.cutsceneActive) {
-            this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
+            this.promptAnchor = nearest.onPlayer
+                ? null
+                : { x: nearest.x, y: nearest.y, ...(nearest.labelLiftPx !== undefined ? { labelLiftPx: nearest.labelLiftPx } : {}) };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
@@ -4477,9 +4482,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /** One story key to prose (a missing key renders AS the key, doc 14 §3). */
-    protected storyText(key: string, params?: Record<string, string>): string {
+    protected storyText(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** An item's name in the player's language. */
+    protected itemText(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.storyText(key, params));
     }
 
     /**

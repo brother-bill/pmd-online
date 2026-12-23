@@ -80,6 +80,7 @@ function standIn(parked: PmdRunState[]) {
         setPartyStory: vi.fn(),
         setContentsSalt: vi.fn(),
         setCoatSalt: vi.fn(),
+        setFloorBoosts: vi.fn(),
         setRunInstanceId: vi.fn(),
         setPartyVotesEnabled: vi.fn(),
         markFollowingParty: vi.fn(),
@@ -88,9 +89,11 @@ function standIn(parked: PmdRunState[]) {
         listRunStates: vi.fn(async () => parked),
         clearRunState: vi.fn(async () => undefined),
     };
+    const save = { creditParkedRunMoney: vi.fn(async () => true) };
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         run,
         db,
+        save,
         dialogService: { confirm, closeAll: vi.fn() },
         runDisplayName: () => 'Pit of 104 Trials',
         storyText: (key: string) => key,
@@ -102,7 +105,7 @@ function standIn(parked: PmdRunState[]) {
         (HubWorldScene.prototype as unknown as Record<string, (p: RunStartPayload, i: boolean) => Promise<unknown>>)[
             'followPartyRun'
         ].call(scene, payload, inProgress);
-    return { scene, run, db, confirm, resumes, follow };
+    return { scene, run, db, save, confirm, resumes, follow };
 }
 
 describe('following the party into our own parked run', () => {
@@ -113,6 +116,7 @@ describe('following the party into our own parked run', () => {
 
         expect(h.confirm).not.toHaveBeenCalled();
         expect(h.scene['bankLootToStorage']).not.toHaveBeenCalled();
+        expect(h.save.creditParkedRunMoney).not.toHaveBeenCalled();
         expect(h.db.clearRunState).not.toHaveBeenCalled();
         expect(h.resumes).toHaveLength(1);
         expect(h.resumes[0]).toMatchObject({
@@ -147,7 +151,8 @@ describe('following the party into our own parked run', () => {
         expect(await h.follow(pitStart(), false)).toBeNull();
 
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.scene['bankLootToStorage']).toHaveBeenCalledWith(older.inventory);
+        expect(h.scene['bankLootToStorage']).toHaveBeenCalledWith(older);
+        expect(h.save.creditParkedRunMoney).toHaveBeenCalledExactlyOnceWith(older);
         expect(h.db.clearRunState).toHaveBeenCalledWith(PIT_ID);
         expect(h.run.setResume).not.toHaveBeenCalled();
         expect(h.run.setJoinFloor).toHaveBeenCalledWith(8);

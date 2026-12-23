@@ -329,8 +329,7 @@ pursuable. The constraints are hard and must be stated before any proposal:
 - **Multiplayer gameplay is Trystero P2P** — a full WebRTC mesh with no
   authoritative server anywhere in the loop. api-time never sees a party, a
   room, a floor, or a run seed. Anything a peer asserts is *claimed*, not
-  verified (`raid-config.ts` says it outright: "there is no server to
-  arbitrate").
+  verified: there is no server in the loop to arbitrate.
 - **api-time holds cross-player data only** — rescue jobs, board completions,
   the save snapshot (doc 09). Server-authoritative, JWT-guarded.
 - **The single-player game must be complete and completable with no network at

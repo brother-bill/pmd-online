@@ -12,8 +12,12 @@ against `main` @ `38110cd`.
 `assets.tahatime.com` since 2026-10-04 07:46 UTC (`last-modified`). Checked
 2026-10-13 (automated job #2841): all fourteen answer 200 and are byte-identical
 to the package below, and the backdrop's ETag (R2's MD5) matches the file.
-`sea.png`, `sky.png` and `marker-party.png` 404, as intended. The paragraph
-below is the 2026-10-04 state, kept for its provenance.
+The paragraph below is the 2026-10-04 state, kept for its provenance.
+
+**W3 art: PUBLISHED and switched on, 2026-12-22.** `sea.png`, `sky.png` and
+`marker-party.png` answered 404 until that day, as intended. The owner approved
+all three, and each now answers 200 with the bytes in the package (§4.3, §4.4).
+
 Since 2026-10-13 the overlay also never shows the placeholder as the first
 frame when the art exists: see §9 W2 "Loading".
 
@@ -381,7 +385,7 @@ it leaves the stage for the letterbox instead.
 
 ```
  ┌──────────────────────── the stage: 1920 × 1080 design px ─────────────────────────┐
- │ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky strip, 4 frames, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  │
+ │ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sky, 3 cloud layers, drifting ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~  │
  │                                                                                   │
  │              ◇World's Edge                                                        │
  │                ╲                                                                  │
@@ -506,26 +510,69 @@ A node is two sprites, drawn centered on the node's source coordinate:
   A **locked** node draws its emblem as a flat silhouette in the cairn's gray
   — one sprite, one filter, no second art file.
 
-- **`feature/world-map/marker-party.png`** — 24×32, two frames (a small
-  standing flag with the team's colors, gently waving). Optional, phase W3.
+- **`feature/world-map/marker-party.png`** — a 48×32 sheet: two 24×32 frames
+  side by side, 247 bytes. A straight red arrow with a light rim, drawn
+  pointing down. Frame 2 is frame 1 one pixel lower, so the arrow nods at the
+  region. The owner's pick of 2026-12-22 (#7476), after turning down a flag
+  ("confusing if people don't know what it is") and three curved arrows ("more
+  straight and not curve as much"). The brief, the prompts, the two other
+  arrows and the measured fit are in
+  [the art order](../art/orders/2026-12-22-world-map-party-marker.md).
+
+  **The word is text.** YOU / TÚ / きみ (`world_map.you`), bold red on the
+  arrow's light rim, is drawn by the map in its chrome layer and never part of
+  the PNG (§4.2's "Text: none" rule). It stays upright, and it is hidden from
+  a screen reader, because the node's own name already says "You are here".
+
+  **Where it stands** (`worldMapMarkerPlace`). The tip stops 96 stage px from
+  the node's center, outside the scope ring and the story halo, and the map
+  turns the arrow about it. It points down everywhere but in two regions,
+  which have no room above for the word: down-left at the World's Edge, and up
+  at the Northern Reach. When the label plate is on the arrow's side, the
+  arrow stands past the plate. It keeps clear of the emblem, the request pins
+  and a teammate's flag.
+
+  **Live since 2026-12-22.** Its row is `WORLD_MAP_MARKER` in
+  `world-map.config.ts` (file, frame size, tip, 2 frames at 2 fps), under the
+  strips' rule (§4.4): `shipped` is true only for a file on the CDN, so the
+  game never asks for a key that would 404. `WorldMapArtService` asks for it
+  after the backdrop has loaded, and the map never waits for it. On an open
+  that comes before the file has loaded, or if it fails to load, the map draws
+  the **same arrow in CSS** in the same place, with the word.
 
 ### 4.4 Animated strips — optional, and the map works without them
 
 Same shape as the Landing's sea (`public/maps/south.json`'s `animLayers`): a
-**vertical stack of N full-region frames**, a region rect, a frame length. Two
-of them, both opt-in:
+**vertical stack of N full-region frames**, a region rect, a frame length. The
+sea is one, and it is opt-in:
 
 | File | Region (source px) | Sheet | Frames | Rate |
 |---|---|---|---|---|
 | `feature/world-map/sea.png` | `{x:156, y:300, w:276, h:60}` | 276×480 | 8 | 8 fps |
-| `feature/world-map/sky.png` | `{x:0, y:0, w:640, h:84}` | 640×336 | 4 | 3 fps |
 
-Rendered as a `<div>` at the region rect with `background-image` and
+**The owner's answers, 2026-12-22.** The sea's drawing is approved (#7474),
+and so are the drifting clouds, as shown (#7475). Both files went to the CDN and
+both rows of `WORLD_MAP_STRIPS` were switched on that day. They are asked for
+after the backdrop, and each open draws one picture (§9 W2, "Loading"), so on a
+cold cache they may first show on the second open.
+
+The sea is rendered as a `<div>` at the region rect with `background-image` and
 `background-position-y` stepped by `animation: … steps(frames) infinite` —
-no per-frame JavaScript, and `@media (prefers-reduced-motion: reduce)` drops
-the animation, leaving frame 0. `prefersReducedMotion()`
-(`shared/lib/motion/reduced-motion.ts`) is the hook if the in-game toggle
-(doc 30 G7) needs to reach it too.
+no per-frame JavaScript. Reduced motion drops the animation, leaving frame 0.
+Since 2026-12-22 (#7470) that is `prefersReducedMotion()`
+(`shared/lib/motion/reduced-motion.ts`), not a media query, so the in-game
+setting reaches it too (§8).
+
+**The sky drifts instead** (owner, 2026-12-22: clouds "should slowly be moving
+and looping, not changing sizes in place"). `feature/world-map/sky.png` covers
+`{x:0, y:0, w:640, h:84}`, and its 640×336 sheet is four still rows: the sky
+without its clouds, then the far, middle and near clouds. Each layer is moved
+sideways by `transform`, 560, 640 and 720 source px in one 240 s loop, and is
+drawn twice that far apart, so the loop closes. The first row is also the
+mask that keeps the clouds behind the torn edge, the pillars and the isles.
+Under reduced motion (`prefersReducedMotion()` again) the layers are left out:
+at rest they are the painting again. The order, the numbers and the check are in
+`docs/art/orders/2026-12-22-world-map-sky-strip.md`.
 
 A missing strip is not a hole: the backdrop already paints sea and sky under
 it, so the overlay checks the image loaded and simply does not mount the
@@ -548,6 +595,14 @@ idiom PMD's own sky map uses.
 | target shut | gray pips at 45%, and half the pip length |
 | the **next** road (from the furthest arrived node to the first shut one) | gold pips with a 2 s traveling highlight; static and brighter under reduced motion |
 
+**As built (2026-12-22, #7470).** The highlight is a second `<path>` over the
+next road's own curve (`.road-highlight`): one pale dash (`#fffbe6`), 14% of
+the road long and as wide as the road, running from the arrived end to the
+shut one in 2 s, at a constant speed, over and over. The gap behind it is as
+long as the road, so there is only ever one dash. Under reduced motion that
+path is not drawn at all, and the next road's own pips turn from gold to the
+same pale color, so it still stands out from the roads already traveled.
+
 The spur to a thread pip is the same stroke at half width, always gray, never
 highlighted — it is decoration and must not read as a route.
 
@@ -564,7 +619,7 @@ geometry would be noise.
 | `sky.png` 640×336 | ~45 KB |
 | `node-frame.png` 240×40 | ~4 KB |
 | 12 × `emblem/*.png` 32×32 | ~12 KB |
-| `marker-party.png` 24×32 | ~1 KB |
+| `marker-party.png` 48×32 | ~1 KB |
 | **total** | **~210 KB**, once, cached |
 
 Loaded via `AssetService.getAssetUrl`, never by the preloader — the title
@@ -587,11 +642,11 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
         SHUT                     OPEN                    CLEARED                CURRENT
    ┌───────────┐            ┌───────────┐            ┌───────────┐          ┌───────────┐
    │   ▄▄▄▄▄   │            │  ╭─────╮  │            │  ╭──★──╮  │          │  ╭─────╮  │
-   │  █ ▓▓▓ █  │            │  │ ▟▓▙ │  │            │  │ ▟▓▙ │  │          │  │ ▟▓▙ │⚑ │
+   │  █ ▓▓▓ █  │            │  │ ▟▓▙ │  │            │  │ ▟▓▙ │  │          │  │ ▟▓▙ │↙ │
    │  █ ▓▓▓ █  │            │  │ ▜▓▛ │  │            │  │ ▜▓▛ │  │          │  │ ▜▓▛ │  │
    │  ███████  │            │  ╰──┬──╯  │            │  ╰──┬──╯  │          │  ╰──┬──╯  │
    └───────────┘            └───────────┘            └───────────┘          └───────────┘
-   gray cairn,              brass ring,              ring + star            ring + party flag
+   gray cairn,              brass ring,              ring + star            ring + YOU arrow
    padlock notch,           emblem in color          in the top arc         (marker-party)
    emblem as silhouette
         ·····                    ─────                    ─────                  ─────
@@ -612,13 +667,24 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
 - **Cleared** means every dungeon in the region is cleared — not merely
   arrived. It is the only state the list has no equivalent for today, and it
   is the cheapest "you did a thing" the map can give.
-- **Current** is the region the player last set out to from the gate (a
-  place in it, or a visit to its map), which `WorldMapHereService` keeps for
-  the session (2026-11-18), so a player replaying an early region is marked
-  there. When that is not known (nothing set out yet since the boot) or names
-  a region the save has not arrived in, it is the furthest region in config
-  order that `isRegionArrived()` reports (`worldMapCurrentRegion`). The next
-  road still leaves the furthest region, wherever the player stands.
+- **Current** is the region the player last set out to: a run in a place in
+  it, or a visit to its map. A player replaying an early region is marked
+  there. `WorldMapHereService` holds it. From 2026-11-18 it lasted for the
+  session; since 2026-12-22 it is **kept on the device, per save slot**
+  (localStorage, `pmd.worldMap.here`), so it survives a reload.
+  - *What stamps it.* The gate's answer, and every run launched from the
+    square (`HubWorldScene.changeScene`): a followed, rejoined or resumed run
+    never passed this player's gate and counts too. A run that stands on no
+    region (the Pit, a raid, a seeded run, a story run) leaves the marker
+    where it was.
+  - *The fallback.* When nothing has been set out to yet in this slot on this
+    device, or the kept region is one the save has not arrived in, it is the
+    furthest region in config order that `isRegionArrived()` reports
+    (`worldMapCurrentRegion`). The next road still leaves the furthest
+    region, wherever the player stands.
+  - *How it is drawn.* The marker of §4.3: a red arrow that points at the
+    region, with the word YOU. The flag in the sketch above is the first
+    design.
 
 ---
 
@@ -772,6 +838,19 @@ map is still being built.
 
 ### 7.2 How it arrives
 
+> **Superseded; note of 2026-12-22.** The docked panel below is gone. It went
+> with doc 69 §4.0's one surface (2026-11-03): the map is a view inside the
+> Set Out dialog, and pressing a node switches that dialog to its List view,
+> scoped to the region. So nothing docks over the map, dims it or covers a
+> node, and there is no `pmd-dialog-pane--dock-*` class. **The slide now
+> belongs to the gate's list** (built 2026-12-22, #7472, `enterFrom` in
+> `SetOutDialogComponent`). The list comes in from the side away from the
+> pressed node: from the right for a node left of the map's center, from the
+> left for any other. It travels 12 px and fades in, over 160 ms, and under
+> reduced motion only the fade is left. Only a node's press plays it, never a
+> tab or the List / Map toggle, and focus does not wait for it. The rest of
+> this section is the design as W1 built it, kept for the record.
+
 It is a **CDK dialog**, opened through `DialogService` from the map. That
 buys the whole input contract for free — B/Escape closes it back to the map,
 the pad walks its controls, `claimInput` already handles a row menu opened
@@ -873,8 +952,19 @@ not as a dimmed color"* — made specific.
 - **Reduced motion (2.3.3).** `prefers-reduced-motion: reduce` pins both
   animated strips to frame 0, stops the node idle cycle, replaces the
   traveling road highlight with a static brighter stroke, and turns the
-  panel's slide into a fade. Nothing is *only* conveyed by motion: the "next
-  road" is also the one leaving the node the party marker stands on.
+  panel's slide into a fade. Nothing is *only* conveyed by motion: under
+  reduced motion the next road is told by its paler pips (§4.5), and the
+  shut region's own words say where to travel first.
+  *As built (2026-12-22, #7470):* **Settings → Reduce motion reaches every
+  animation on the map**, not only the OS preference, and an in-game choice
+  wins over the OS in either direction. The map reads
+  `prefersReducedMotion()` and follows a change while it is open. One `still`
+  class holds the strips, the node idle and the party marker on their first
+  frame, and stills the story route's bright beacon; the traveling highlight,
+  the drifting clouds (the painting has them, still) and the loading bar are
+  not drawn. No media query decides any of it, since
+  one could not hear an in-game "motion on". The list's slide (§7.2) follows
+  the same setting through `--ui-motion-shift`.
 - **Reflow (1.4.10).** The stage fits rather than crops, so there is no
   horizontal scroll at any size; below `--map-fit` 0.75 the labels reduce to
   the focused node and the card carries the words (§3.2).
@@ -947,7 +1037,8 @@ publication is outstanding.**
   references, revisions). One command, `node pipeline/build.mjs`, rebuilds
   everything byte-identically.
 - *Not made, on purpose.* `sea.png`, `sky.png` and `marker-party.png` — the
-  backdrop paints sea and sky, and motion is W3.
+  backdrop paints sea and sky, and motion is W3. _All three were made and
+  shipped on 2026-12-22 (W3 below)._
 - *Still open.* (1) Judge at ×3 in the running game through the staging
   override. (2) The owner's upload to `feature/world-map/` — the exact
   `aws s3 cp` and the 200-check are in the package README. (3) Optionally,
@@ -976,20 +1067,33 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 
 ### W3 — motion and polish
 
-- `sea.png` and `sky.png` strips (§4.4).
-- The traveling highlight on the next road.
-- `marker-party.png` on the current node.
-- The panel's dock-side slide (§7.2).
+State on 2026-12-22: the motion is in, sea and clouds included, and so are the
+marker's picture and its word.
 
-### W4 — hooks this opens, none of them built here
+- The `sea.png` strip and the drifting `sky.png` (§4.4). **Shipped**
+  2026-12-22 (#7474, #7475): the owner approved both, and both are on the CDN.
+- The traveling highlight on the next road. **Built** 2026-12-22 (#7470), with
+  its static form (§4.5).
+- `marker-party.png` on the current node. **Shipped** 2026-12-22
+  (#7476): approved, on the CDN, wired in `WORLD_MAP_MARKER`, with the word
+  YOU beside it (§4.3). Without the file, the same arrow in CSS.
+- The panel's dock-side slide (§7.2). **Built** 2026-12-22 (#7472) as the
+  slide of the gate's list, since the panel itself is gone.
+- Reduced motion from the in-game setting, for all of it. **Built** 2026-12-22
+  (#7470, §8).
+
+### W4 — hooks this opens
+
+Only "you are here" is built. The other three are ideas, not approved work.
 
 - Doc 14 §1's **world-map recolor** — graypatches shrinking as Keepers are
   freed — is a per-region tint on the art layer once there is an art layer.
 - Doc 14 §1's **story beacon** — a lit lamp on a node holding an anchored
   beat the player's story record has not seen.
-- A real "you are here" (built 2026-11-18 for the session: the gate stamps
-  the region it sets out to, §5). Still open: keeping it across a reload, and
-  stamping a run the gate did not start (following a teammate's run).
+- A real "you are here" (§5). **Built**: on 2026-11-18 for the session, from
+  the gate's answer; on 2026-12-22 (#7156) kept across a reload, and stamped
+  by every run launched from the square, a followed one included. How the
+  marker looks is W3's.
 - Per-region music sting on focus, from `music-registry.ts`.
 
 ### The art list the owner generates
@@ -1004,15 +1108,15 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 | 2 | `node-frame.png` | 240×40 | 6 frames: locked/open/cleared × 2 |
 | 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
 | 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
-| 16 | `sky.png` | 640×336 | 4-frame vertical stack, W3 |
-| 17 | `marker-party.png` | 24×32 | 2 frames, W3, optional |
+| 16 | `sky.png` | 640×336 | the sky and three still cloud layers, W3 |
+| 17 | `marker-party.png` | 48×32 | 2 frames of 24×32 side by side, W3, optional; a straight arrow, no word in it (§4.3) |
 
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
 puts them in the running game at ×3, which is the only size the judgment
 means anything at.
 
-*Rows 1–14 now exist as a committed package — see W2 above; rows 15–17
-remain unmade (W3).*
+*All seventeen are made, committed in the package and on the CDN: rows 1–14
+since 2026-10-04 (W2 above), rows 15–17 since 2026-12-22 (W3).*
 
 **These seventeen files are a list, not yet a work order.** Doc 42 (written
 the same day, independently) is what a work order looks like once the design
@@ -1034,7 +1138,10 @@ Stated because a map looks like it should change more than it does:
   `ProgressionService`, `ProgressService` and every `Gate` kind are untouched.
   The map is a *rendering* of the web doc 21 already shipped.
 - **No new persistence and no save migration.** Every state the map draws is
-  derived from `unlockedIds`, `arrivedRegionIds` and `clearedIds`.
+  derived from `unlockedIds`, `arrivedRegionIds` and `clearedIds`. *One
+  exception since 2026-12-22:* "you are here" (§5) is one localStorage key per
+  save slot, `pmd.worldMap.here`. It stays on the device and is not synced,
+  so there is still no save field and no migration.
 - **No server call.** Doc 21 §6's offline rule holds structurally: the config
   module is dependency-free and the art is a static file.
 - **The flat list does not go away** (§7.1).
@@ -1170,11 +1277,12 @@ the one picture to make first.
 
 ## §13 Open items
 
-W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
+W1, W2 and W3 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
 69's Set Out dialog first, with this map one press inside it (doc 69 G1).
 
-- none (the owner's art, outside the code) W3's `sea.png` and `sky.png` strips (§4.4). They are wired in `WORLD_MAP_STRIPS` with `shipped: false` and mount once uploaded and flipped.
-- none (dropped: the "you are here" marker is drawn in CSS, so no file is wanted) W3's `marker-party.png`.
+- #7474 done W3's `sea.png` strip (§4.4): approved, uploaded and switched on, 2026-12-22.
+- #7475 done W3's drifting `sky.png` (§4.4): approved, uploaded and switched on, 2026-12-22.
+- #7476 done W3's `marker-party.png`, "you are here" (§4.3): the straight arrow, approved, uploaded and switched on, 2026-12-22. The word YOU beside it is translated text.
 - none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
-- none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, keeping "you are here" across a reload or for a teammate's run, and a music sting per region.
+- none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, and a music sting per region.
 - none (no art commissioned; the owner's art call) §12's regional maps for the Lantern Marches, the Riftfall Isles, the Sunless Span and the Hometown Wilds, and a drawn Alakazam's map.

@@ -5,7 +5,7 @@ import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singu
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
-import { PLANNING_TAB_KEYS } from '../../services/restaurant-planning';
+import { PLANNING_TABS, PLANNING_TAB_KEYS } from '../../services/restaurant-planning';
 import type { PlanningTab } from '../../services/restaurant-planning';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { getBlueprint } from '../../config/restaurant/blueprints';
@@ -15,6 +15,7 @@ import type { KitchenHostInput } from '../../lib/kitchen/kitchen-protocol';
 import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
 import { runIdOf } from '../../lib/kitchen/kitchen-run';
 import { FakeEditorPad } from '../../../../../testing/home-editor-fakes';
+import { esInstant } from '../../../../../testing/en-pack';
 import { RestaurantPlanningComponent } from './restaurant-planning.component';
 
 /**
@@ -67,11 +68,11 @@ interface Rendered {
     rows(): HTMLButtonElement[];
 }
 
-function render(host = true, upgrades: string[] = []): Rendered {
+function render(host = true, upgrades: string[] = [], instant: (key: string) => string = key => key): Rendered {
     TestBed.configureTestingModule({
         imports: [RestaurantPlanningComponent],
         providers: [
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: TranslationService, useValue: { instant } },
             { provide: LibGamepadService, useValue: new FakeEditorPad() },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
@@ -201,6 +202,14 @@ describe('RestaurantPlanningComponent: ngx-ui controls (PMD-08)', () => {
 
         view.rows()[2].click();
         expect(view.sent).toEqual([{ kind: 'radio', at: 2 }]);
+    });
+
+    it('a dish lists its ingredients in the player’s language', () => {
+        const view = render(true, [], esInstant);
+        view.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')[PLANNING_TABS.indexOf('menu')].click();
+        view.fixture.detectChanges();
+        const lines = Array.from(view.root.querySelectorAll('.pick-desc')).map(el => el.textContent!.trim());
+        expect(lines).toContain('Baya Aranja · Manzana');
     });
 
     it('the dish picked to swap out is pressed until it is picked again', () => {

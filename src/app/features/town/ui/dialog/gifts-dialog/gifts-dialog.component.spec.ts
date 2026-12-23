@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../../core/services/grant/gift.service';
@@ -15,6 +16,7 @@ import type {
     MailboxState,
 } from '../../../../../core/services/grant/gift.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
 
 /**
@@ -65,7 +67,7 @@ function settle(): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gifts?: PlayerGift[] } = {}) {
+async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gifts?: PlayerGift[]; instant?: typeof esInstant } = {}) {
     const close = vi.fn();
     const gifts = signal<readonly PlayerGift[]>(mailbox.gifts ?? []);
     const service = {
@@ -86,8 +88,8 @@ async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gif
             {
                 provide: TranslationService,
                 useValue: {
-                    instant: (key: string, params?: Record<string, unknown>) =>
-                        params ? `${key} ${JSON.stringify(params)}` : key,
+                    instant: mailbox.instant ?? ((key: string, params?: Record<string, unknown>) =>
+                        params ? `${key} ${JSON.stringify(params)}` : key),
                 },
             },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
@@ -226,6 +228,69 @@ describe('GiftsDialogComponent', () => {
         const down = await setup({ mode: 'mailbox' }, { state: 'offline' });
         expect(down.root.textContent).toContain('story.gift.offline');
         expect(down.button('button.retry')).not.toBeNull();
+    });
+
+    describe('a message of 1,000 characters', () => {
+        const LONG = `${'Sorry about the lost save. '.repeat(36)}\n\nThe developer`.padEnd(1000, '!');
+
+        /** jsdom has no layout: state the text's box, then let the directive read it. */
+        function overflow(fixture: Awaited<ReturnType<typeof setup>>['fixture'], text: HTMLElement): void {
+            Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 600 });
+            Object.defineProperty(text, 'clientHeight', { configurable: true, value: 200 });
+            fixture.debugElement
+                .query(node => node.nativeElement === text)
+                .injector.get(PmdDialogScrollDirective)
+                .remeasure();
+            fixture.detectChanges();
+        }
+
+        for (const [kind, build, selector] of [
+            ['a letter', note, '.letter-body'],
+            ['a Pokémon gift', gift, '.message'],
+            ['a money gift', poke, '.message'],
+            ['an item gift', parcel, '.message'],
+        ] as const) {
+            it(`${kind}: shown whole, scrolling inside the card, with the buttons after it and outside it`, async () => {
+                const { fixture, root, button } = await setup({ mode: 'arrival', gifts: [build({ message: LONG })] });
+                const text = root.querySelector<HTMLElement>(selector)!;
+                expect(text.textContent).toContain(selector === '.message' ? JSON.stringify(LONG) : LONG);
+                const style = getComputedStyle(text);
+                expect(style.whiteSpace).toBe('pre-line');
+                expect(style.overflowY).toBe('auto');
+                // It fits: no bar, no extra stop.
+                expect(root.querySelector('.gift [role="scrollbar"]')).toBeNull();
+
+                overflow(fixture, text);
+                const bar = root.querySelector<HTMLElement>('.gift [role="scrollbar"]')!;
+                expect(bar.tabIndex).toBe(0);
+                expect(bar.getAttribute('aria-controls')).toBe(text.id);
+                // Both are named by the card, not by the dialog: a mailbox has several.
+                expect(text.getAttribute('role')).toBe('group');
+                const name = root.querySelector('.name')!;
+                expect(text.getAttribute('aria-labelledby')).toBe(name.id);
+                expect(bar.getAttribute('aria-label')).toBe(name.textContent!.trim());
+
+                const accept = button('button.accept')!;
+                expect(text.contains(accept)).toBe(false);
+                expect(bar.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            });
+        }
+    });
+
+    it('names the items in Spanish, each beside its own picture, the held one too', async () => {
+        const { root, button } = await setup(
+            { mode: 'arrival', gifts: [parcel(), gift({ id: 'mon', pokemon: { ...gift().pokemon!, heldItem: 'oran_berry' } })] },
+            { instant: esInstant },
+        );
+        const rows = [...root.querySelectorAll('.item-rows li')];
+        expect(rows.map(row => row.textContent!.trim())).toEqual([
+            'Baya Aranja ×3',
+            `${esInstant('item_names.id.reviver_seed')} ×1`,
+        ]);
+        expect(rows.map(row => row.querySelector('app-item-icon img')!.getAttribute('alt'))).toEqual(['', '']);
+        expect(button('button.accept')!.getAttribute('aria-label')).toContain('Baya Aranja ×3');
+        const held = [...root.querySelectorAll('p.detail')].find(line => line.textContent!.includes('Baya Aranja'))!;
+        expect(held.querySelector('app-item-icon')).not.toBeNull();
     });
 
     describe('an item gift (doc 81 §5)', () => {

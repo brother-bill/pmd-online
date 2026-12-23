@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
 import { vitestWorkers } from './config/test-workers.mjs';
@@ -141,6 +142,14 @@ const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
 const profile = process.env['VITEST_PROFILE'];
 
 export default defineConfig({
+    // A bare `phaser` is the shared test double here too, as in
+    // `vitest.dir.config.ts`: at a spec file's start no `vi.mock` is registered
+    // yet, and a previous file's leftover `import()` could load real Phaser,
+    // whose canvas probe throws under jsdom (`src/testing/phaser.stand-in.ts`).
+    // It failed `replicated-escort-spawn.spec.ts` on the 2026-12-22 full run.
+    resolve: {
+        alias: [{ find: /^phaser$/, replacement: fileURLToPath(new URL('src/testing/phaser.stand-in.ts', import.meta.url)) }],
+    },
     test: {
         maxWorkers: vitestWorkers({ memory: SUITE_MEMORY }),
         pool: recyclingForks({

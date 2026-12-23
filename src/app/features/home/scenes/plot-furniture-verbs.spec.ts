@@ -1,10 +1,14 @@
+import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { STORAGE_DIALOG } from '../../../core/dialogs/storage.dialog';
+import { animatedObject } from '../../../shared/config/animated-objects.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
+import { usedStripMs } from '../../dungeon/lib/sheets/animated-prop';
+import { TeamLogDialogComponent } from '../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import { HOME_INTERACT, VISITOR_REFUSAL_KEY } from '../lib/home-interact';
 import type { HomeInteraction, InteractTarget } from '../lib/home-interact';
@@ -191,6 +195,89 @@ describe('the one-shot effects and the dig target, as the 3D frames list them', 
         await Reflect.get(PlotScene.prototype, 'playWateringVfx').call(f.scene, 'rose-1', 40, 64);
         expect(f.effects()).toEqual([expect.objectContaining({ kind: 'water', instanceId: 'rose-1', x: 40, y: 64 })]);
         f.elapse(3 * 130 + 260);
+        expect(f.effects()).toEqual([]);
+    });
+
+    it('opens a diary with its Team Log and shuts it as the log closes, in 2D and in the frames', async () => {
+        setReducedMotionOverride(false);
+        const f = fixture();
+        const item: PlacedItem = { ...piece('diary_purple'), layer: 'surface' };
+        const book = { x: 88, y: 70, play: vi.fn(), playReverse: vi.fn(), setFrame: vi.fn(), anims: { stop: vi.fn() } };
+        const closed = new Subject<void>();
+        const sheet = getFurnitureDef('diary_purple')!.baseTexture;
+        Object.assign(f.scene, {
+            scene: { isActive: () => true },
+            textures: { exists: () => true },
+            sheetLoader: {
+                get: () => ({ rows: 1, frames_per_row: 4 }),
+                textureKey: (_category: string, key: string) => `sheet:objects:${key}`,
+                resolveAnim: () => 'diary-anim',
+            },
+            children: { getByName: vi.fn((name: string) => (name === placedPropName(item) ? book : null)) },
+        });
+        f.scene.dialogService.open.mockReturnValue({ closed });
+        expect(f.dispatch(verb(item))).toBe(true);
+        expect(f.scene.dialogService.open).toHaveBeenCalledWith(TeamLogDialogComponent, expect.anything());
+        expect(f.scene.sayLines).not.toHaveBeenCalled();
+        expect(book.play).toHaveBeenCalledWith('diary-anim');
+        expect(f.effects()).toEqual([expect.objectContaining({ kind: 'opening', instanceId: item.instanceId, x: 88, y: 70 })]);
+        // Open for as long as the log is up, whatever the clock says.
+        f.elapse(10_000);
+        expect(f.effects().map(effect => effect.kind)).toEqual(['opening']);
+        closed.next();
+        await Promise.resolve();
+        expect(book.playReverse).toHaveBeenCalledWith('diary-anim');
+        expect(f.effects()).toEqual([expect.objectContaining({ kind: 'closing', instanceId: item.instanceId })]);
+        const span = usedStripMs(4, animatedObject(sheet)!.fps);
+        expect(span).toBe(500);
+        f.elapse(span - 1);
+        expect(f.effects().map(effect => effect.kind)).toEqual(['closing']);
+        f.elapse(1);
+        expect(f.effects()).toEqual([]);
+    });
+
+    it('shows the open and shut diary at once under Reduce Motion, and still lists both for the 3D view', async () => {
+        setReducedMotionOverride(true);
+        const f = fixture();
+        const item: PlacedItem = { ...piece('diary_green'), layer: 'surface' };
+        const book = { x: 88, y: 70, play: vi.fn(), playReverse: vi.fn(), setFrame: vi.fn(), anims: { stop: vi.fn() } };
+        const closed = new Subject<void>();
+        const sheet = getFurnitureDef('diary_green')!.baseTexture;
+        Object.assign(f.scene, {
+            scene: { isActive: () => true },
+            textures: { exists: () => true },
+            sheetLoader: { get: () => ({ rows: 1, frames_per_row: 4 }), textureKey: () => 'atlas', resolveAnim: () => 'diary-anim' },
+            children: { getByName: vi.fn(() => book) },
+        });
+        f.scene.dialogService.open.mockReturnValue({ closed });
+        f.dispatch(verb(item));
+        expect(book.play).not.toHaveBeenCalled();
+        expect(book.setFrame).toHaveBeenLastCalledWith(`${sheet}_000_003.png`);
+        expect(f.effects().map(effect => effect.kind)).toEqual(['opening']);
+        closed.next();
+        await Promise.resolve();
+        expect(book.playReverse).not.toHaveBeenCalled();
+        expect(book.setFrame).toHaveBeenLastCalledWith(`${sheet}_000_000.png`);
+        expect(f.effects().map(effect => effect.kind)).toEqual(['closing']);
+    });
+
+    it('closes nothing once a restaging has cleared the log and redrawn the room shut', async () => {
+        const f = fixture();
+        const item: PlacedItem = { ...piece('diary_green'), layer: 'surface' };
+        const book = { x: 0, y: 0, play: vi.fn(), playReverse: vi.fn(), setFrame: vi.fn(), anims: { stop: vi.fn() } };
+        const closed = new Subject<void>();
+        Object.assign(f.scene, {
+            scene: { isActive: () => true },
+            textures: { exists: () => true },
+            sheetLoader: { get: () => ({ rows: 1, frames_per_row: 4 }), textureKey: () => 'atlas', resolveAnim: () => 'diary-anim' },
+            children: { getByName: vi.fn(() => book) },
+        });
+        f.scene.dialogService.open.mockReturnValue({ closed });
+        f.dispatch(verb(item));
+        Reflect.set(f.scene, 'walkEffectLog', undefined);
+        closed.next();
+        await Promise.resolve();
+        expect(book.playReverse).not.toHaveBeenCalled();
         expect(f.effects()).toEqual([]);
     });
 

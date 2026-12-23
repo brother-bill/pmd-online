@@ -21,6 +21,7 @@ import {
     SQUARE_V5_GUILD_STAIRS,
     guildStairsLampHeld,
 } from './square-guild-stairs';
+import { SQUARE_V5_SWAP_SHOP } from './square-swap-shop';
 
 /**
  * The square's station lights (owner playtest 2026-11-22: the Kecleon shop
@@ -208,8 +209,8 @@ describe('square v5 station lights: the art they are cut from and hung on', () =
         expect(v5GuildGlowLight({ x: 760, y: 479, alpha: 0.5 })[0]).toMatchObject({ x: 760, y: 479, level: 0.5 });
     });
 
-    it('reaches the plaza\'s north lamps and the gate\'s out to their mouths, and only while the contract still puts them there', () => {
-        expect(SQUARE_V5_LAMP_REACH.map(row => row.id)).toEqual(['n-plaza-w', 'n-plaza-e', 'gate-n', 'gate-s']);
+    it('reaches the plaza\'s north lamps and the gate\'s out to their mouths, and the south-east one to Croagunk, only while the contract still puts them there', () => {
+        expect(SQUARE_V5_LAMP_REACH.map(row => row.id)).toEqual(['n-plaza-w', 'n-plaza-e', 'gate-n', 'gate-s', 's-plaza-e']);
         for (const row of SQUARE_V5_LAMP_REACH) {
             const lamp = SQUARE_V5_NIGHT_LAMPS.find(candidate => candidate.id === row.id)!;
             expect(v5LampRadius(lamp)).toBe(row.radius);
@@ -249,6 +250,9 @@ describe('square v5 at night: no counter keeper stands in the dark (the live con
 
     it('lights every keeper to at least half the day art, and the Kecleon brothers and Chansey well over it', () => {
         for (const station of KEEPERS) expect(keeperLuma(after, station), station).toBeGreaterThanOrEqual(0.5);
+        // Croagunk (doc 88 §5), placed from code under the plaza's south-east lamp.
+        const croagunk = SQUARE_V5_SWAP_SHOP;
+        expect(lightLuma(lightMapAt(croagunk.x, croagunk.y - 4, lightMapAmbient(NIGHT), after)), 'swapshop').toBeGreaterThanOrEqual(0.5);
         for (const station of ['shop', 'tmshop', 'team']) expect(keeperLuma(after, station), station).toBeGreaterThanOrEqual(0.7);
     });
 

@@ -203,9 +203,12 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             sync.markDirty({ soon: true });
             await vi.advanceTimersByTimeAsync(3 * MINUTE);
             expect(puts()).toHaveLength(1);
-            // The window still sends what it always sent (play time rides it).
+            // The window still checks (play time rides it), and finds the
+            // server holding this very save: nothing to send.
             await vi.advanceTimersByTimeAsync(2 * MINUTE);
-            await vi.waitFor(() => expect(puts()).toHaveLength(2));
+            await vi.waitFor(() => expect(sync.pendingLocalChanges()).toBe(false));
+            expect(gets()).toHaveLength(2);
+            expect(puts()).toHaveLength(1);
         });
 
         it('never during floor play: the run\'s own exit push carries it', async () => {
@@ -339,8 +342,11 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
      * minute mark. Before is the same hour with the shop and storage on the
      * plain window and no background flush, which is what the game did.
      *
-     * Measured: 9 PUTs an hour before, 13 after (one GET, at boot, either
-     * way). The sale goes up a minute after the run's push and the storage
+     * Measured: 9 PUTs an hour before, 13 after. The GETs are the boot's and
+     * one before each push later than `SAVE_SYNC.agreementMs` after the
+     * server last answered (user 2321, 2026-12-21: an open page never pushes
+     * over another device's save): 9 an hour before, 5 after, of the 120
+     * api-time allows. The sale goes up a minute after the run's push and the storage
      * move a minute after that, where both used to wait for the window at
      * five minutes; the window then has nothing left to send. One PUT more
      * per town visit (each a whole save, and one more row in api-time's save
@@ -385,6 +391,8 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
 
         it('says nothing of the kind when the device has played nothing since', async () => {
             const sync = await boot();
+            await earn(500);
+            expect(await sync.pushSnapshot()).toBe(true);
             await vi.advanceTimersByTimeAsync(10 * MINUTE);
             anotherDevicePushed();
 
@@ -469,7 +477,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             const sync = await boot();
             const arrivals = await playAnHour(sync, false);
             expect(puts()).toHaveLength(9);
-            expect(gets()).toHaveLength(1);
+            expect(gets()).toHaveLength(9);
             expect(arrivals).toEqual([5 * MINUTE, 5 * MINUTE, 5 * MINUTE, 5 * MINUTE]);
         });
 
@@ -477,7 +485,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             const sync = await boot();
             const arrivals = await playAnHour(sync, true);
             expect(puts()).toHaveLength(13);
-            expect(gets()).toHaveLength(1);
+            expect(gets()).toHaveLength(5);
             expect(arrivals).toEqual([2 * MINUTE, 2 * MINUTE, 2 * MINUTE, 2 * MINUTE]);
         });
     });

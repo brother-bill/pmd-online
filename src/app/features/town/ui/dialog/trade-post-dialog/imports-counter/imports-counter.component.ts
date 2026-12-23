@@ -72,7 +72,7 @@ interface QtyBound {
     readonly max: number;
     /** The Post wallet covers fewer than the stock and the wire allow (buy). */
     readonly byWallet: boolean;
-    /** The wire's cap is below the stack or the stock. */
+    /** The wire's cap is below the stack (sell). */
     readonly byCap: boolean;
 }
 
@@ -115,9 +115,12 @@ export class ImportsCounterState {
  *
  * The pane names the item and puts both prices side by side, then How many:
  * a `lib-game-stepper` bounded by the stock (buy) or the stack (sell), the
- * wire's cap (`MARKET_CONFIG.maxListingQty`) and, buying, what the Post
- * wallet covers at this price. Then the total, and one Buy or Sell button
- * that says the count and the total. While a good is under the cursor the
+ * wire's cap (`MARKET_CONFIG.maxListingQty`) and, buying, the day's units of
+ * one item (`MARKET_CONFIG.importUnitsPerItemPerDay`, doc 100 §4.7) and what
+ * the Post wallet covers at this price. The Buy pane says that daily limit in
+ * words before the press. The vault does not say how many were bought earlier
+ * today, so a buy past the limit is the Post's `unit-cap` to refuse. Then the
+ * total, and one Buy or Sell button that says the count and the total. While a good is under the cursor the
  * shell's step header (`store.summary`) says the same trade.
  *
  * The confirmation restates the count, the price each and the total, and
@@ -254,6 +257,9 @@ export class ImportsCounterState {
                         <dd>{{ priceEach(good.bid) }}</dd>
                     </div>
                 </dl>
+                @if (dayLimit(); as limit) {
+                <p class="day-limit" [id]="limitId">{{ limit }}</p>
+                }
                 @if (canTrade()) {
                 @if (bound().max > 1) {
                 <div class="step">
@@ -279,7 +285,7 @@ export class ImportsCounterState {
                     type="button"
                     libGameBtn variant="secondary" class="action trade-button"
                     [attr.aria-label]="tradeAria()"
-                    [attr.aria-describedby]="totalId"
+                    [attr.aria-describedby]="tradeDescribedBy()"
                     (click)="trade()">
                     {{ tradeLabel() }}
                 </button>
@@ -415,6 +421,13 @@ export class ImportsCounterState {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
+            .day-limit {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                color: var(--pmd-info);
+            }
+
             .total {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -450,7 +463,9 @@ export class ImportsCounterComponent {
     } as const;
 
     private static nextId = 0;
-    protected readonly totalId = `pmd-imports-total-${ImportsCounterComponent.nextId++}`;
+    private readonly instance = ImportsCounterComponent.nextId++;
+    protected readonly totalId = `pmd-imports-total-${this.instance}`;
+    protected readonly limitId = `pmd-imports-limit-${this.instance}`;
 
     protected readonly signedIn = this.store.signedIn;
     protected readonly frozen = this.store.frozen;
@@ -524,19 +539,22 @@ export class ImportsCounterComponent {
     });
 
     /**
-     * The most one trade may move. Buying: the day's stock, the wire's cap,
-     * and the Post wallet over the price, once the Post has said what the
-     * wallet holds. Selling: the stack and the wire's cap.
+     * The most one trade may move. Buying: the day's stock, the day's units
+     * of one item, the wire's cap, and the Post wallet over the price, once
+     * the Post has said what the wallet holds. Selling: the stack and the
+     * wire's cap.
      */
     protected readonly bound = computed<QtyBound>(() => {
         const good = this.selected();
         if (!good) return { max: 0, byWallet: false, byCap: false };
+        const buying = this.mode() === 'buy';
         const cap = MARKET_CONFIG.maxListingQty;
-        const supply = Math.min(good.qty, cap);
-        const byCap = good.qty > cap;
+        const supply = Math.min(good.qty, cap, buying ? MARKET_CONFIG.importUnitsPerItemPerDay : cap);
+        // Buying, the pane says the day's limit instead (`dayLimit`).
+        const byCap = !buying && good.qty > cap;
         const price = this.unitPrice();
         const wallet = this.store.postWallet();
-        if (this.mode() === 'buy' && price !== null && price > 0 && wallet !== null) {
+        if (buying && price !== null && price > 0 && wallet !== null) {
             const affordable = Math.floor(wallet / price);
             if (affordable < supply) return { max: affordable, byWallet: true, byCap: false };
         }
@@ -575,10 +593,25 @@ export class ImportsCounterComponent {
         () => this.signedIn() && !!this.selected() && this.refusal() === '',
     );
 
+    /**
+     * How many of one item the brothers sell an account in a day, in words;
+     * '' on the Sell shelf and wherever there is no Buy to press.
+     */
+    protected readonly dayLimit = computed(() =>
+        this.mode() === 'buy' && this.canTrade()
+            ? this.t('story.market.imports.day-limit', { max: MARKET_CONFIG.importUnitsPerItemPerDay })
+            : '',
+    );
+
+    /** What describes the Buy or Sell button: the total and, buying, the day's limit. */
+    protected readonly tradeDescribedBy = computed(() =>
+        this.dayLimit() ? `${this.totalId} ${this.limitId}` : this.totalId,
+    );
+
     protected readonly detail = computed<ItemShelfDetail | null>(() => {
         const good = this.selected();
         if (!good) return null;
-        const name = itemName(good.itemId);
+        const name = this.itemName(good.itemId);
         const parts = [
             this.mode() === 'buy'
                 ? this.blocked(good)
@@ -692,7 +725,7 @@ export class ImportsCounterComponent {
     // ─── labels ───
 
     protected itemName(itemId: string): string {
-        return itemName(itemId);
+        return itemName(this.store.labels, itemId);
     }
 
     /** A stock row with none left today. The sell shelf has no such tile. */
@@ -720,7 +753,7 @@ export class ImportsCounterComponent {
 
     /** What a focused tile announces: the item, the price, and how many. */
     protected cellLabel(good: ImportGood): string {
-        const name = itemName(good.itemId);
+        const name = this.itemName(good.itemId);
         if (this.mode() === 'sell') {
             return good.bid === null
                 ? this.t('story.market.imports.cell.unpriced', { good: name, count: good.qty })
@@ -738,7 +771,7 @@ export class ImportsCounterComponent {
 
     /** The good as a trade of `qty` names it: "Oran Berry ×3". */
     private goodLabel(good: ImportGood, qty: number): string {
-        return this.t('story.market.good.item', { name: itemName(good.itemId), qty });
+        return this.t('story.market.good.item', { name: this.itemName(good.itemId), qty });
     }
 
     private signature(good: ImportGood, qty: number): string {

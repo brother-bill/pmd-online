@@ -61,6 +61,11 @@ export class FakeCollection {
         return { exec: () => Promise.resolve(matched.slice(0, query.limit ?? matched.length).map(r => this.wrap(r))) };
     }
 
+    /** RxDB's `count()`: what `SaveService.canAddToRoster` reads (doc 93 §5.3). */
+    count(query: MangoQuery = {}) {
+        return { exec: () => Promise.resolve([...this.byId.values()].filter(r => matchesSelector(r, query.selector)).length) };
+    }
+
     findOne(id: string) {
         const read = () => {
             const row = this.byId.get(id);

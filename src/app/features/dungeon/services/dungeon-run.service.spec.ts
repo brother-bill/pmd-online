@@ -243,6 +243,19 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             expect(service.describeForParty(3)?.coatSalt).toBeUndefined();
         });
 
+        it('floor boosts are the run\'s: told to a rejoiner, gone at the next start (doc 88 §8, EX-6d)', () => {
+            service.startRun(def(), 4242);
+            expect(service.floorBoosts()).toEqual({});
+            expect(service.describeForParty(2)).not.toHaveProperty('floorBoosts');
+            service.setFloorBoosts({ kecleonShop: true });
+            expect(service.describeForParty(2)?.floorBoosts).toEqual({ kecleonShop: true });
+            service.startRun(def(), 4242);
+            expect(service.floorBoosts()).toEqual({});
+            service.setFloorBoosts({ hiddenStairs: true });
+            service.endRun();
+            expect(service.floorBoosts()).toEqual({});
+        });
+
         it('the resume rolls the items again and the coats on the parked salt', () => {
             service.startRun(def(), 4242);
             const parkedSalt = service.coatSalt()!;

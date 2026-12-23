@@ -2,6 +2,7 @@ import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-bell
 import { rollFaintSong } from './faint-song';
 import { isPayDay, payDayPile } from './pay-day';
 import type { WallBreakOptions } from '../wall-break/wall-break';
+import type { SeededModifierId } from '@singularity/pmd-contracts';
 import {
     cafeMealBellyDrainSteps,
     cafeMealXpMultiplier,
@@ -11,6 +12,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
+import { waterBeside } from './fishable-water';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
@@ -24,7 +26,7 @@ import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
-import { tileRefusesFloorItem, type DungeonStateManager } from '../dungeon-state';
+import { tileRefusesFloorItem, type DungeonStateManager, type LyingItem } from '../dungeon-state';
 import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
@@ -55,6 +57,7 @@ import { visibleTiles, type VisibleArea } from '../visibility';
 import { canTarget } from '../visibility/target-sight';
 import { wildMayPickUp, wildTakesFloorItem } from './wild-pickup';
 import {
+    areHostile,
     isCalmShopkeeper,
     isEnemy,
     isWalkingPartyAlly,
@@ -65,6 +68,7 @@ import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import {
     StatusEngine,
     STATUS_META,
@@ -159,13 +163,14 @@ import {
     wildRecruitChance,
     xpForLevel,
     xpToNextLevel,
+    xpTotal,
     xpYield,
     PMD_RECRUIT_DATA,
     bankedLevel,
     isLevelCapped,
 } from '../progression';
 import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
-import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile, isWaterTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -187,6 +192,7 @@ import {
     COLLECTOR_BOXES,
     permanentTravelSpeed,
 } from './iq-skills';
+import { revealFloorMap } from './reveal-floor-map';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
@@ -197,13 +203,17 @@ import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
 import { EnemyAI } from './enemy-ai';
+import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
+import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
     felledByRegularOnly,
     MIXED_DAMAGE,
@@ -211,7 +221,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -233,6 +243,7 @@ import {
 } from './move-support';
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
+import { liveTypes } from './live-types';
 
 /**
  * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
@@ -241,13 +252,13 @@ import { isDamagingWeather, weatherChipImmune } from './weather-rules';
  */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
     return (
-        weatherChipImmune(entity.stats.types, weather) ||
+        weatherChipImmune(liveTypes(entity), weather) ||
         abilityBlocksWeatherChip(entity) ||
         heldBonuses(entity)?.weatherProof === true
     );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
-import { noteStageRaises } from './stats-rose';
+import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -258,7 +269,7 @@ import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
-import { moveRankPpBonuses } from './body-move-ranks';
+import { moveRankPpBonus, moveRankPpBonuses } from './body-move-ranks';
 import type { MoveRankLedger } from '../progression/move-rank-ledger';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
@@ -276,6 +287,13 @@ import type { PlayerInput } from './player-input';
 import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
+import {
+    exclusiveAmountOfKind,
+    exclusiveBoxDropScalar,
+    exclusiveXpScalar,
+    exclusiveItemOfKind,
+    exclusiveRegenIntervalScalar,
+} from '../exclusive/exclusive-mechanics';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 import {
     exclusiveSetFor,
@@ -290,6 +308,11 @@ import {
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/** What the bag adds to every move's max PP on this body (doc 88 §8 EX-6e, `ppBoost`), 0 without the item. */
+function itemPpBonus(body: DungeonEntity): number {
+    return exclusiveAmountOfKind(body.stats, 'ppBoost')?.amount ?? 0;
+}
 
 /**
  * The line a sky an ability starts is announced with (Sand Spit's, part 16
@@ -412,19 +435,25 @@ export interface HostStrikeTicket {
     settled: Promise<boolean>;
 }
 
+/** Why the full-bag prompt opened: an item stepped on, or the one kept from a Trawl (doc 95 §4). */
+export type FullBagSource = 'step' | 'trawl';
+
 /** Which await hit the bound — the labels `getPacingReport()` reports. */
 export type AnimationAwaitLabel =
     | 'player-action'
     | 'player-attack'
     | 'mp-player-move'
     | 'puppet-player-move'
+    | 'puppet-enemy-walk'
     | 'puppet-enemy-attack'
+    | 'puppet-damage-flash'
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
     | 'enemy-attack'
     | 'trap-walk'
-    | 'trap-spring';
+    | 'trap-spring'
+    | 'trawl-gather';
 
 /**
  * What the turn loop lost to animations that never finished.
@@ -688,6 +717,14 @@ export class TurnEngine implements TurnEngineContext {
     }) => Promise<'party' | 'storage' | null>;
 
     /**
+     * Whether the local roster can take one more, asked once a wild would
+     * join (doc 93 §5.3). At the cap it does not ask, so the "wants to join"
+     * line is not logged; `onWildRecruit` still hears of it and says what
+     * became of it. Unset means there is room.
+     */
+    hasRecruitRoom?: () => Promise<boolean>;
+
+    /**
      * The team-rank recruit bonus (doc 04), set by the scene when the floor
      * starts. Rank cannot change mid-floor, so a stored value is safe. The
      * leader's held item is NOT stored here: `tryWildRecruit` reads it off the
@@ -769,6 +806,13 @@ export class TurnEngine implements TurnEngineContext {
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
+     * A cast into the water beside the leader (doc 27 §2.3). The scene rolls
+     * it on a stream of its own, never the floor's, saves what it caught and
+     * logs the outcome. 'spent' costs the turn; 'refused' costs nothing, and
+     * the hook has logged why. Unset = refused.
+     */
+    onFish?: () => Promise<'spent' | 'refused'>;
+    /**
      * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
      * true to take the secret-room detour. Unset = the offer is declined,
      * so a scene that never wires it simply has an inert extra staircase
@@ -818,8 +862,14 @@ export class TurnEngine implements TurnEngineContext {
      * scene opens the keeper's sheet and applies whatever was bought; the
      * engine only awaits it, exactly as it awaits the checkout sheet.
      * Unset = the keepers are scenery.
+     *
+     * Resolves to the offer the player took (`BazaarOffer.id`), null when
+     * they left the stall without one, or undefined when no sheet opened.
+     * The engine hands the first two to `onPlayerInput` (doc 87 §5.3): a
+     * purchase is a command the player made, and a seeded attempt's input
+     * log would otherwise show the step onto the counter and nothing bought.
      */
-    onBazaarStall?: (kind: string) => Promise<void>;
+    onBazaarStall?: (kind: KeeperKind) => Promise<string | null | undefined>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -827,6 +877,15 @@ export class TurnEngine implements TurnEngineContext {
      * callback, not a boolean, so host migration flips behavior live.
      */
     puppetEnemyPhase?: () => boolean;
+    /**
+     * MP, off the floor host: is this client several world rounds behind the
+     * host's stream (`FloorSyncService.isFarBehind`)? The replay then waits
+     * for no animation and stands bodies on their tiles. Every round it waits
+     * on is a round the host is further ahead, and the player's turn opens
+     * only once the backlog is gone (doc 51 §3.2). Only what is drawn
+     * changes: the same ticks run, in the same order.
+     */
+    replayFarBehind?: () => boolean;
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
@@ -901,6 +960,12 @@ export class TurnEngine implements TurnEngineContext {
      * (solo) = this engine's ledger (`regularOnlyMarks`).
      */
     partyRegularOnlyKill?: (enemyId: string) => boolean;
+    /**
+     * MP: what a felled foe pays as on this floor (`party-foe-worth.ts`), or
+     * null for one it could not hold. Set on a party floor, where another
+     * game can name a foe and its level; unset (solo) = the foe as it stood.
+     */
+    partyFoeWorth?: (foe: { speciesName: string; level: number }) => { speciesName: string; level: number } | null;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -1322,6 +1387,15 @@ export class TurnEngine implements TurnEngineContext {
      */
     onStageRosterTeach?: (entity: DungeonEntity, move: string) => Promise<boolean>;
 
+    /** Party floors: see `TurnEngineContext.floorItemRefusal`. The scene sets it; solo has none. */
+    floorItemRefusal?: (at: GridPosition) => LogLine | null;
+
+    /** Party floors: did what lies on `at` come out of a player's bag? Solo has none. */
+    floorItemIsGoods?: (at: GridPosition) => boolean;
+
+    /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
+    private readonly carriesGoods = new WeakSet<DungeonEntity>();
+
     /**
      * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
      * onto the tile; resolves with its index, or null to leave the item.
@@ -1330,7 +1404,21 @@ export class TurnEngine implements TurnEngineContext {
      * several slots (a 99-overflow stack, a sticky pile beside a clean one),
      * and a key would have swapped away whichever the engine found first.
      */
-    onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
+    onFullBagPrompt?: (itemKey: string, source: FullBagSource) => Promise<number | null>;
+
+    /**
+     * Trawl (doc 95 §4): the floor's lying items have left their tiles and
+     * fly to the leader at `to`. The scene redraws the floor and plays it;
+     * under reduced motion they only vanish.
+     */
+    onTrawlGather?: (items: readonly LyingItem[], to: GridPosition) => Promise<void>;
+
+    /**
+     * Trawl's pick (doc 95 §4): the scene asks which of the gathered items
+     * the leader keeps, and answers with its index, or null for none. Unset
+     * = nothing is gathered, so a floor nobody can choose on keeps its items.
+     */
+    onTrawlPick?: (items: readonly LyingItem[]) => Promise<number | null>;
 
     /**
      * The bag's fill for a "bag is full" line: SLOTS, one per stack, which
@@ -1340,30 +1428,37 @@ export class TurnEngine implements TurnEngineContext {
         return { used: this.store.inventorySlots(), max: this.store.bagCap() };
     }
 
-    /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
+    /** A full bag left the item where it lies: stepped over, or at the leader's feet (Trawl). */
+    private sayLeftForFullBag(item: string, source: FullBagSource): void {
+        if (source === 'trawl') this.addMessage('dungeon.log.trawl.left-full', { item, ...this.bagFill() });
+        else this.addMessage('dungeon.log.bag.full-stepped-over', { item, ...this.bagFill() });
+    }
+
+    /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1), or for a Trawl pick (doc 95 §4). */
     private async handleFullBag(
         itemKey: string,
         pos: GridPosition,
         count = 1,
         missionId?: string,
+        source: FullBagSource = 'step',
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
         const asked = this.onFullBagPrompt;
-        const index = (await asked?.(itemKey)) ?? null;
+        const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
         // The Egg is never the stack left on the tile (doc 91 §8): an Egg
-        // not carried out of the dungeon is lost.
+        // not carried out of the dungeon is lost. Nor is a client's box.
         const offered = index === null ? undefined : this.store.inventory()[index];
-        if (offered && isEggItem(offered.itemKey)) {
+        if (offered && this.staysInBag(offered.itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // removeInventorySlot refuses a sticky slot, which is also the
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
         if (!slot) {
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // Trade the tile's item for the dropped stack (classic PMD swap).
@@ -1372,13 +1467,15 @@ export class TurnEngine implements TurnEngineContext {
         // rather than pocketing part of a pile the tile no longer has.
         if (!this.store.addToInventory(itemKey, count)) {
             this.store.addToInventory(slot.itemKey, slot.count);
-            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            this.sayLeftForFullBag(itemName, source);
             return;
         }
         // A full bag reaches a ware only on a hostile carpet (a calm one
         // refuses with its own line): swapped off the shelf, it is stolen
         // all the same (`TileInteractionHandler.pickUpTileItem`).
-        const stolenPrice = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice;
+        const taken = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        const stolenPrice = taken?.shopPrice;
+        const own = taken?.own ? { own: true as const } : {};
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
@@ -1390,6 +1487,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             count,
             missionId,
+            ...own,
         });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             x: pos.x,
@@ -1458,6 +1556,14 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.short');
         }
         this.announceShopReturn(putBackShopItems(this.store, this.dungeonState));
+        // What could not go back (thrown, eaten, stuck in the bag) is still
+        // his, and the sheet is not asked again until the next departure
+        // from the carpet, so say so now rather than leave a silent Put back.
+        for (const entry of this.store.unpaidItems()) {
+            this.addMessage('dungeon.log.shop.still-owed', {
+                item: getItemDef(entry.itemKey)?.name ?? entry.itemKey,
+            });
+        }
     }
 
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
@@ -1500,10 +1606,10 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
-        // An Egg is never sold (doc 91 §8), nor an exclusive item (doc 88
-        // §3): it stays in the bag, asked about before the offer so no price
+        // An Egg is never sold (doc 91 §8), nor a client's box, nor an
+        // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
-        if (isEggItem(itemKey) || isExclusiveItem(itemKey)) {
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -1578,18 +1684,19 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Put an item onto a floor tile — the ONE path for scatter onto the floor
-     * (the Trip trap, Collector's box, the debug drop). Walks outward for
+     * (the Trip trap, the boxes a foe leaves, the debug drop). Walks outward for
      * a free tile so a drop onto an occupied tile isn't silently swallowed,
      * and never lands on the stairs (#5850: a drop there could only be
      * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
      * scene both re-renders and replicates to the party. False when every
      * tile around was taken. `fromBag` marks a drop that left OUR bag (the
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
-     * the Collector's box and an ally's or a foe's fall leave it off.
+     * a foe's box and an ally's or a foe's fall leave it off.
      * `count` is the stack laid down (a Pay Day pile's Poké); the event
-     * carries it only above 1, where an absent count reads as 1.
+     * carries it only above 1, where an absent count reads as 1. `spawned`
+     * marks what a beaten foe left, which is nobody's goods.
      */
-    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1, spawned = false): boolean {
         const pos = this.freeFloorItemTile(from);
         if (!pos) return false;
         this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
@@ -1599,6 +1706,7 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             ...(count > 1 ? { count } : {}),
             ...(fromBag ? { fromBag: true as const } : {}),
+            ...(spawned ? { spawned: true as const } : {}),
         });
         return true;
     }
@@ -1756,7 +1864,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     /**
      * The floor's spawn table as the scene handed it over
-     * (`setSpawnerContext`): what a wild Illusion holder's guise is picked
+     * (`setSpawnerContext`): what a wild body's guise is picked
      * from (#6486, part 19), on a follower's roster repair too. Empty before
      * the floor has one.
      */
@@ -1787,6 +1895,7 @@ export class TurnEngine implements TurnEngineContext {
         // left over from the last one would make the new enemy-0 queue its
         // first step behind a destroyed sprite's animation.
         this.replicatedMoveAnims.clear();
+        this.replicatedMoveSnaps.clear();
 
         // Init PP tracking for all enemies
         for (const enemy of enemies) {
@@ -1872,26 +1981,34 @@ export class TurnEngine implements TurnEngineContext {
         // enemies need no line here because a new floor spawns new ones.
         this.clearFloorScopedPartyState();
 
+        // The bag's exclusive items on the team as the floor begins (doc 88
+        // §3), before anything reads a stat or a PP maximum this floor.
+        this.syncExclusiveGrants();
+
         // Init PP tracking for player + allies (Multitalent IQ raises max PP,
-        // and so does each move's rank, doc 87 §3.3)
+        // and so does each move's rank, doc 87 §3.3, and a bag item, doc 88
+        // §8 EX-6e)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
             this.playerAdapter.moves,
             iqMultitalentBonus(this.playerAdapter),
             moveRankPpBonuses(this.playerAdapter),
+            itemPpBonus(this.playerAdapter),
         );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally), moveRankPpBonuses(ally));
+            this.ppTracker.initEntity(
+                ally.id,
+                ally.moves,
+                iqMultitalentBonus(ally),
+                moveRankPpBonuses(ally),
+                itemPpBonus(ally),
+            );
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
             this.ppTracker.applyPpSnapshot(entityId, pp);
         }
         this.pendingPpRestore.clear();
-
-        // The bag's exclusive items on the team as the floor begins (doc 88
-        // §3), before anything reads a stat this floor.
-        this.syncExclusiveGrants();
 
         // Neutralizing Gas before anything an ability does as the floor
         // begins (Pickup, Screen Cleaner, the terrain setters and the rest),
@@ -1913,7 +2030,17 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage(msg);
             }
 
+            this.applyFloorEntryItems();
             this.applyFloorEntryPickup();
+            if (this.seededModifierId === 'trawl') {
+                await this.applyTrawl();
+                // The floor was torn down while the prompt stood open.
+                if (!this.running) return;
+            }
+            // Hallucination (doc 95 §3): the layout is known on arrival, as
+            // a Luminous Orb leaves it. No line of its own: the omen's own,
+            // as the run begins, says it.
+            if (this.seededModifierId === 'hallucination') revealFloorMap(this.store);
             this.applyScreenCleaner(this.everyoneOnFloor());
             this.applyFloorEntryTerrain();
             this.applyFloorEntryAbilities(this.everyoneOnFloor());
@@ -2175,6 +2302,17 @@ export class TurnEngine implements TurnEngineContext {
                 // (enemies act after), like using an item.
                 await this.onMegaEvolve?.();
                 this.store.syncEntities(this.snapshotEntities());
+            } else if (playerAction.type === 'fish') {
+                // Refused with no water beside the leader, or by the scene
+                // (the floor's catches are spent): free, as a refused place
+                // is. The leader is prompted again and nothing mirrors.
+                if (!(await this.castLine())) {
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+                this.store.syncEntities(this.snapshotEntities());
+                // A cast consumes the turn, whatever it caught
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
@@ -2634,6 +2772,19 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Fish: true when the cast spent the turn. The engine checks the water
+     * and says when there is none; the rest is the scene's (`onFish`). It
+     * draws nothing, so the floor's stream never sees a cast.
+     */
+    private async castLine(): Promise<boolean> {
+        if (!this.fishWaterBeside()) {
+            this.addMessage('dungeon.log.fish.no-water');
+            return false;
+        }
+        return (await this.onFish?.()) === 'spent';
+    }
+
+    /**
      * Place: the first loose stack of `itemKey` goes down on the leader's
      * tile (`place-item.ts`). False, with the refusal's line, when it cannot.
      *
@@ -2648,6 +2799,7 @@ export class TurnEngine implements TurnEngineContext {
         const refusal = placeRefusal({
             itemKey,
             inventory: this.store.inventory(),
+            clientBoxes: this.store.clientBoxes?.(),
             tile: this.dungeonState.getTileStateAt(at.x, at.y),
         });
         if (refusal) {
@@ -2685,8 +2837,9 @@ export class TurnEngine implements TurnEngineContext {
         const target = this.partyMember(targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
-        // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
-        if (isEggItem(itemKey)) {
+        // The Egg is walked in the bag, never held (doc 91 §2.2, §8), and a
+        // client's box is not the player's to hand over.
+        if (this.staysInBag(itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: def.name });
             return;
         }
@@ -2760,6 +2913,11 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             returnedItemKey: returned,
         });
+    }
+
+    /** The Egg, or a client's box: no way out of the bag takes it. */
+    private staysInBag(itemKey: string): boolean {
+        return staysInBag(itemKey, this.store.inventory(), this.store.clientBoxes?.());
     }
 
     /** The leader ('player') or an ally, by the id a give or take names. */
@@ -2930,7 +3088,9 @@ export class TurnEngine implements TurnEngineContext {
         const itemKey = defeated.heldItem;
         if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
         defeated.heldItem = null;
-        if (!this.scatterItem(itemKey, at)) return;
+        // Off a teammate's drop it is still a player's goods; anything else a
+        // foe held is what the floor made.
+        if (!this.scatterItem(itemKey, at, false, 1, !this.carriesGoods.has(defeated))) return;
         this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
@@ -2957,7 +3117,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!isPayDay(killingMove) || !candidate.isEnemy || candidate.isBoss) return;
         if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || this.isPuppet()) return;
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
-        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount, true)) return;
         this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
     }
 
@@ -3047,7 +3207,10 @@ export class TurnEngine implements TurnEngineContext {
             members: team.map(({ id, species, rosterId }) => ({ id, species, rosterId })),
         });
         // A body the set no longer reaches gives back what it was given.
-        for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+        for (const body of bodies) {
+            applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+            this.ppTracker.setItemPpBonus(body.id, itemPpBonus(body));
+        }
         // Each teammate's mirror, by the same rule from its owner's side: the
         // owner's set whole, everyone else's non-egg items (ours included).
         for (const mirror of mirrors) {
@@ -3271,16 +3434,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(entity, keeper);
         this.shopkeeperSwapped = true;
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(from.x - to.x, from.y - to.y),
-                    targetPosition: { ...from },
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(from.x - to.x, from.y - to.y), to: { ...from } });
         return { from: { ...to }, to: { ...from } };
     }
 
@@ -3517,11 +3671,15 @@ export class TurnEngine implements TurnEngineContext {
             this.recordFatalDamage(this.playerAdapter, { source: DEFEAT_SOURCE.starvation, damage });
             this.playerAdapter.stats.hp -= damage;
             this.addMessage('dungeon.log.belly.starving', { amount: damage });
+            this.restorePpFromDamage(this.playerAdapter);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
         }
+
+        // Before the poison bites, as in Explorers of Sky.
+        this.absorbTeamPoison();
 
         // Tick status conditions on every entity (DoT, duration expiry).
         // A downed spectator has no statuses (cleared on the faint) and
@@ -3542,6 +3700,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: playerTick.damage,
                 remainingHp: Math.max(0, this.playerAdapter.stats.hp),
             });
+            this.restorePpFromDamage(this.playerAdapter);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3555,6 +3714,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.tickAllyStatuses();
 
         if (!(await this.applyPartyWeatherChip())) return false;
+        this.applyWaterItems();
         this.applyNaturalRegen();
         return true;
     }
@@ -3638,6 +3798,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: chip,
                 remainingHp: Math.max(0, leader.stats.hp),
             });
+            this.restorePpFromDamage(leader);
             if (leader.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
@@ -3659,6 +3820,7 @@ export class TurnEngine implements TurnEngineContext {
                 damage: chip,
                 remainingHp: Math.max(0, ally.stats.hp),
             });
+            this.restorePpFromDamage(ally);
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
                 this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
@@ -3711,6 +3873,7 @@ export class TurnEngine implements TurnEngineContext {
                     damage,
                     remainingHp: Math.max(0, ally.stats.hp),
                 });
+                this.restorePpFromDamage(ally);
             }
             // Cud Chew, on the same personal clock as the statuses.
             if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
@@ -3899,7 +4062,7 @@ export class TurnEngine implements TurnEngineContext {
      * It pays nobody, solo or party: `defeatedBy` is no entity of the
      * team's, so the scene reports it as `byPlayer: false` (an empty EXP
      * roster), and `defeatEntity` runs with no killer, so there is no
-     * local EXP, recruit roll or Collector drop either. It is still the one
+     * local EXP, recruit roll or box drop either. It is still the one
      * defeat pipeline (Discord dec7): the holder's Aftermath goes off, and
      * what the blast fells, the leader included, faints with it. The
      * removal still runs the annihilation check.
@@ -4522,6 +4685,50 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Teach a party body a move it chose from a tutor (doc 97 §3: the Pit's
+     * relearner), over `forget` when its four slots are full.
+     *
+     * A free slot always takes it, whatever `forget` says, as in every other
+     * way of learning a move here; the new slot arrives unlinked
+     * (`linksAfterAppend`). A replaced slot is overwritten IN PLACE, so the
+     * links stay on their gaps. Either way the new move starts at full PP
+     * with the team's rank in it (`moveRankPpBonus`) and no other slot's PP
+     * moves.
+     *
+     * Only the live body of the leader or of the player's own party ally
+     * (`holdsMoveLinks`): never a teammate's mirror, an escort or a foe, and
+     * never a body from a floor this engine does not run. False, and nothing
+     * changed, for any other body, a move it knows, and a full moveset with
+     * no move of its own named to forget.
+     *
+     * Whether the move is for sale, and its price, are the caller's
+     * (`buyTutorMove`, `pit-tutor.ts`). `onMoveTaught` is NOT raised: it
+     * quicksaves, and the Poké has not been taken yet.
+     */
+    teachPartyMove(member: DungeonEntity, move: string, forget: string | null): boolean {
+        if (this.linkHolder(member.id) !== member) return false;
+        if (member.moves.includes(move)) return false;
+        const ppBonus = moveRankPpBonus(member, move);
+        if (member.moves.length < MAX_MOVES) {
+            const links = this.getMoveLinks(member.id);
+            member.moves.push(move);
+            this.ppTracker.addMove(member.id, move, ppBonus);
+            this.moveLinksById.set(member.id, linksAfterAppend(member.moves, links));
+            this.addMessage('dungeon.log.move.learned', { name: who(member), move });
+        } else {
+            const slot = forget === null ? -1 : member.moves.indexOf(forget);
+            if (forget === null || slot === -1) return false;
+            member.moves[slot] = move;
+            this.ppTracker.replaceMove(member.id, forget, move, ppBonus);
+            this.addMessage('dungeon.log.move.replaced', { name: who(member), forgot: forget, move });
+        }
+        // The quick-attack binding follows slot 1, as on floor entry.
+        if (member === this.playerAdapter) this.playerAdapter.defaultMoveName = member.moves[0];
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
+    /**
      * The chain a cast fires, as move names — the picked move alone unless
      * linking is on AND the slot it came from chains forward. The leader's
      * by default; a partner's turn asks for its own
@@ -4979,6 +5186,103 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
     }
 
+    /**
+     * The bag items that work on a water tile (doc 88 §8 EX-6e), at the end
+     * of each of the holder's turns there, the turn it steps in included:
+     * Phione's Ripple Cape and Manaphy's Tidal Cape give HP back
+     * (`waterRegen`), then Phione's Marine Cache washes every affliction off
+     * (`waterCure`), Explorers of Sky's order. Heal Block stops the HP.
+     * This client's own bodies only, as natural recovery is. No draws.
+     */
+    private applyWaterItems(): void {
+        let changed = false;
+        for (const body of this.ownTeamStanding()) {
+            const tile = this.dataManager.getTileAt(body.position.x, body.position.y);
+            if (!tile || !isWaterTile(tile.type, this.secondaryTerrain)) continue;
+            const cape = exclusiveAmountOfKind(body.stats, 'waterRegen');
+            if (cape && this.healByItem(body, cape.name, cape.amount)) changed = true;
+            const cache = exclusiveItemOfKind(body.stats, 'waterCure');
+            if (cache !== undefined && this.statusEngine.cureAfflictions(body).length > 0) {
+                changed = true;
+                this.addMessage('dungeon.log.ability.hydration', { name: who(body), ability: cache });
+            }
+        }
+        if (changed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Shaymin's Purify Veil (doc 88 §8 EX-6f, `absorbTeamPoison`): at the end
+     * of a turn it draws the poison, badly or not, out of everybody on the
+     * team who has it, itself included, and then gives its holder its HP back
+     * once, however many there were (Explorers of Sky,
+     * `ActivateEndOfTurnEffects`). Heal Block stops the HP, never the cure.
+     *
+     * Each client cures its own bodies, whoever on the floor has the Veil, so
+     * another player's Pokémon is cured on its own screen. The HP is for a
+     * poison this client cured: a mirror's is told by presence, late, and
+     * would be paid for twice. No draws.
+     */
+    private absorbTeamPoison(): void {
+        const veiled = (body: DungeonEntity) => exclusiveAmountOfKind(body.stats, 'absorbTeamPoison');
+        const own = this.ownTeamStanding();
+        const holder =
+            own.find(body => veiled(body) !== null) ??
+            this.getFloorBodies().find(body => body.isRemotePeer && body.isAlly && body.stats.hp > 0 && veiled(body) !== null);
+        const veil = holder && veiled(holder);
+        if (!holder || !veil) return;
+        let drawn = false;
+        for (const body of own) {
+            for (const poison of ['poison', 'badPoison'] as const) {
+                if (!this.statusEngine.cure(body, poison)) continue;
+                drawn = true;
+                this.addMessage('dungeon.log.item.exclusive-absorb-poison', {
+                    name: who(holder),
+                    item: veil.name,
+                    target: who(body),
+                });
+            }
+        }
+        if (!drawn) return;
+        if (!holder.isRemotePeer) this.healByItem(holder, veil.name, veil.amount);
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * TurnEngineContext: the nine `ppOnDamage` items (doc 88 §8 EX-6f). Damage
+     * the holder survived sometimes gives 1 PP back to one of its moves that
+     * is missing some, each as likely as the others: Explorers of Sky's
+     * `RestoreRandomMovePP`, for the items whose text says "one of their
+     * moves" and those whose text does not. Whoever keeps the body's PP rolls,
+     * as PP Saver's roll is; nothing is drawn without the item, or with every
+     * move full.
+     */
+    restorePpFromDamage(body: DungeonEntity): void {
+        if (body.stats.hp <= 0 || body.isRemotePeer || body.isDecoy) return;
+        const item = exclusiveItemOfKind(body.stats, 'ppOnDamage');
+        if (item === undefined) return;
+        const missing = (this.ppTracker.getMoveSlotsForEntity(body.id) ?? []).filter(slot => slot.currentPp < slot.maxPp);
+        if (missing.length === 0 || !chance(BALANCE.exclusiveItems.ppOnDamageChance)) return;
+        const { name: move } = pick(missing);
+        const amount = BALANCE.exclusiveItems.ppOnDamageAmount;
+        this.ppTracker.restorePP(body.id, move, amount);
+        this.addMessage('dungeon.log.item.exclusive-pp', { name: who(body), item, move, amount });
+    }
+
+    /** The leader and the local allies on their feet: the bodies whose HP and PP are this client's. */
+    private ownTeamStanding(): DungeonEntity[] {
+        const team: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        return team.filter(body => !body.isRemotePeer && !body.isDecoy && body.stats.hp > 0);
+    }
+
+    /** Up to `amount` HP back from a bag item, with its line. False at full HP and under Heal Block. */
+    private healByItem(body: DungeonEntity, item: string, amount: number): boolean {
+        const healed = Math.min(amount, body.stats.maxHp - body.stats.hp);
+        if (healed <= 0 || isHealBlocked(body)) return false;
+        body.stats.hp += healed;
+        this.addMessage('dungeon.log.ability.healed-by', { name: who(body), ability: item, amount: healed });
+        return true;
+    }
+
     private applyNaturalRegen(): void {
         const weather = this.getWeather();
 
@@ -5030,13 +5334,15 @@ export class TurnEngine implements TurnEngineContext {
             // interval SCALARS on the same number, so a Ludicolo with Quick
             // Healer in the rain heals four times as often rather than
             // twice — which is what both descriptions promise separately.
+            // A bag item's rate (EX-6d) is one more scalar on it.
             const regenEvery = Math.max(
                 1,
                 Math.ceil(
                     (iqQuickHealer(member)
                         ? BALANCE.naturalRegenEveryTurns / 2
                         : BALANCE.naturalRegenEveryTurns) *
-                        abilityRegenIntervalScalar(member, weather) /
+                        abilityRegenIntervalScalar(member, weather) *
+                        exclusiveRegenIntervalScalar(member.stats) /
                         terrainScale,
                 ),
             );
@@ -5082,6 +5388,7 @@ export class TurnEngine implements TurnEngineContext {
             damage: STRUGGLE_POWER,
             remainingHp: Math.max(0, target.stats.hp),
         });
+        this.restorePpFromDamage(target);
 
         // A KO here is a combat blow's KO: the leader's seed first, then the
         // faint line and report, and the caller runs the defeat pipeline
@@ -5180,18 +5487,29 @@ export class TurnEngine implements TurnEngineContext {
      * A link after the first that the partner may not use right now is
      * skipped, not cast: one the player switched off for it, a sealed or
      * Taunted one (`canEntityUseMove`, the gate its AI chose the first move
-     * through). A foe, an escort or a body with no links attacks as before,
-     * so a party with no links draws exactly what it always drew.
+     * through), or one that would hit a calm shopkeeper (`sparesShopkeeper`,
+     * asked again before each cast, since bodies move mid-chain). A foe, an
+     * escort or a body with no links attacks as before, so a party with no
+     * links draws exactly what it always drew.
      */
     private async performLinkedEntityAttack(
         entity: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
     ): Promise<void> {
+        const struggles = this.partnerMustStruggle(entity, decided);
+        const action = struggles ? decided : this.holdForShopkeeper(entity, decided);
+        if (action.type !== 'attack') {
+            await entity.executeAction(action, this);
+            return;
+        }
         const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
-        const chain = linked.filter((move, step) => step === 0 || this.canEntityUseMove(entity.id, move));
+        const chain = linked.filter((move, step) => step === 0 || (
+            this.canEntityUseMove(entity.id, move) &&
+            !this.sparesShopkeeper(entity, { ...action, moveName: move })
+        ));
         // A partner that must Struggle swings once: the chain is of moves,
         // and an Encore holding a dry lock lets none of them be cast.
-        if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
+        if (chain.length <= 1 || struggles) {
             const paid = await this.performEntityAttack(entity, action);
             if (paid) await this.performPartnerWeatherRepeat(entity, paid);
             return;
@@ -5204,13 +5522,52 @@ export class TurnEngine implements TurnEngineContext {
         let head: EntityAction | null = null;
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || entity.stats.hp <= 0) break;
-            const paid = await this.performEntityAttack(entity, { ...action, moveName: chain[step], accuracyScale: scale });
+            const link: EntityAction = { ...action, moveName: chain[step], accuracyScale: scale };
+            if (step > 0 && this.sparesShopkeeper(entity, link)) continue;
+            const paid = await this.performEntityAttack(entity, link);
             if (step === 0) head = paid;
         }
         // The leader's repeat is of the head cast at its own accuracy
         // (`executeExtraSwing` gets the action the player chose), so a
         // partner's is too: the chain's link tax was for the chain.
         if (head) await this.performPartnerWeatherRepeat(entity, { ...head, accuracyScale: action.accuracyScale });
+    }
+
+    /**
+     * Does an ally hold this cast back because it would hit a calm
+     * shopkeeper (`wouldHitCalmShopkeeper`, owner 2026-12-21)? Never a
+     * confused one: its aim is not its own.
+     */
+    private sparesShopkeeper(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.type !== 'attack' || !action.moveName || action.confused) return false;
+        return wouldHitCalmShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
+    }
+
+    /**
+     * What an ally does with the attack it decided, now that it is about to
+     * land: the attack itself, unless that would hit a calm shopkeeper (an
+     * Encore named the move, or he traded places since the decision). Then
+     * it is the regular attack when a foe on the faced tile is in its reach,
+     * else a wait. The held move costs no PP, and none of its links fire.
+     *
+     * A two-turn release is never swung away: the charge is spent and the
+     * move fails. A move that ran dry is left alone, because it is about to
+     * become the regular attack anyway (`payEntityMovePp`).
+     */
+    private holdForShopkeeper(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (!this.sparesShopkeeper(entity, action)) return action;
+        if (action.chargedRelease) {
+            this.addMessage('dungeon.log.combat.failed');
+            return { type: 'wait' };
+        }
+        if (!this.ppTracker.canUseMove(entity.id, action.moveName!)) return action;
+        const facing = entity.direction;
+        entity.direction = action.direction ?? facing;
+        const foeInFront = RangeResolver.findTargetsInRange(entity, REGULAR_ATTACK_MOVE, this).some(
+            body => body.stats.hp > 0 && areHostile(entity, body) && !entity.spares?.has(body.id),
+        );
+        entity.direction = facing;
+        return foeInFront ? { ...action, moveName: undefined } : { type: 'wait' };
     }
 
     /**
@@ -5229,13 +5586,16 @@ export class TurnEngine implements TurnEngineContext {
      * about the team. The sky is read after the first strike, as the
      * leader's is. Draws nothing of its own, so a team with none of the four
      * abilities, or out of their weather, replays as before.
+     *
+     * Not when the first strike opened the way to a calm shopkeeper: a line
+     * that felled the foe in front of him would fly on into him.
      */
     private async performPartnerWeatherRepeat(entity: DungeonEntity, action: EntityAction): Promise<void> {
         if (!this.running || entity.stats.hp <= 0) return;
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
         const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather()) : undefined;
-        if (doubleStrike === undefined) return;
+        if (doubleStrike === undefined || this.sparesShopkeeper(entity, action)) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
             ability: doubleStrike,
@@ -5486,8 +5846,9 @@ export class TurnEngine implements TurnEngineContext {
      * it is the move's own use, so it fights at the team's rank and earns
      * its point like any cast (unlike a called move). A holder that fell
      * before its turn to answer, or that the hit left unable to act (asleep,
-     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not.
-     * Reads no RNG of its own.
+     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not,
+     * nor does an ally whose blast would hit a calm shopkeeper
+     * (`sparesShopkeeper`). Reads no RNG of its own.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
@@ -5498,6 +5859,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
             const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            if (this.sparesShopkeeper(holder, blast)) continue;
             const animDone = holder.executeAction(blast, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
@@ -5514,8 +5876,9 @@ export class TurnEngine implements TurnEngineContext {
      * Solo floors only, as Opportunist is: a party floor's enemy turns are
      * told to the other players as the host resolved them, with no wire for
      * an extra one. A holder that could not act (`losesTurnOutright`), a
-     * status dance under Taunt or terror, one that costs HP, and a move this
-     * game does not offer are not copied. Reads no RNG of its own.
+     * status dance under Taunt or terror, one that costs HP, a move this
+     * game does not offer, and an ally's copy that would hit a calm
+     * shopkeeper (`sparesShopkeeper`) are not copied. Reads no RNG of its own.
      */
     private async answerDance(user: DungeonEntity, action: EntityAction): Promise<void> {
         const moveName = action.moveName;
@@ -5525,12 +5888,14 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running || this.playerAdapter.stats.hp <= 0) return;
             if (holder.isRemotePeer || this.dancedThisTurn.has(holder.id) || holder.stats.hp <= 0) continue;
             if (losesTurnOutright(holder) || this.isMoveBlockedByCategory(holder.id, moveName)) continue;
+            const direction = isEnemy(holder) !== isEnemy(user)
+                ? deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y)
+                : holder.direction;
+            const copy: EntityAction = { type: 'attack', moveName, direction, calledMove: true };
+            if (this.sparesShopkeeper(holder, copy)) continue;
             this.dancedThisTurn.add(holder.id);
-            if (isEnemy(holder) !== isEnemy(user)) {
-                holder.direction = deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y);
-            }
+            holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const copy: EntityAction = { type: 'attack', moveName, direction: holder.direction, calledMove: true };
             const animDone = holder.executeAction(copy, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
@@ -5837,11 +6202,66 @@ export class TurnEngine implements TurnEngineContext {
      * `ITEM_DROPPED` replicates the box to the party. Nothing is drawn for a
      * killer without the skill, so the seeded stream is untouched for them.
      */
-    private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
-        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return;
-        if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return;
-        const box = pick(COLLECTOR_BOXES);
-        if (!this.scatterItem(box, at)) return;
+    private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): boolean {
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return false;
+        if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return false;
+        this.leaveBox(pick(COLLECTOR_BOXES), at);
+        return true;
+    }
+
+    /**
+     * The Treasure Box (doc 88 §5, EX-4b): any foe our side knocked out may
+     * leave one, at the chance the scene set (`setTreasureBoxChance`).
+     * Rolled by the same one client as `rollCollectorDrop`, for the reasons
+     * given there. The KO'ing Pokémon's own `boxDropUp` item raises the
+     * chance (EX-4c, `exclusiveBoxDropScalar`), never the number of draws.
+     * Nothing is drawn at 0, or for a knockout that is not ours. Returns
+     * whether the roll was won, as `rollCollectorDrop` does. The box
+     * remembers `foe`, the species that fell, in its item id (EX-4d); that
+     * takes no draw.
+     */
+    private rollTreasureBoxDrop(killer: DungeonEntity | undefined, at: GridPosition, foe: string): boolean {
+        if (this.treasureBoxChance <= 0) return false;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return false;
+        const dropChance = Math.min(1, this.treasureBoxChance * exclusiveBoxDropScalar(killer.stats));
+        if (!chance(dropChance)) return false;
+        this.leaveBox(treasureBoxLeftBy(foe), at);
+        return true;
+    }
+
+    /**
+     * The Poké a `pokeDropUp` item brings (doc 88 §8 EX-6g): one of the
+     * floor's ordinary piles, held to one stack as Pay Day's is, from a foe
+     * its holder knocked out. EoS's rule: on the runs whose foes leave
+     * Treasure Boxes, and only when this one left no box. Rolled by the same
+     * one client as the boxes, whose `ITEM_DROPPED` tells the party. Nothing
+     * is drawn for a killer without the item.
+     */
+    private rollPokeDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
+        if (this.treasureBoxChance <= 0) return;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly)) return;
+        const item = exclusiveItemOfKind(killer.stats, 'pokeDropUp');
+        if (!item || !chance(BALANCE.exclusiveItems.pokeDropChance)) return;
+        const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, at, false, amount, true)) return;
+        this.addMessage('dungeon.log.item.exclusive-poke', { name: who(killer), item, amount });
+    }
+
+    /**
+     * What one knockout may leave: the boxes, and the Poké of the killer's
+     * bag item when no box came. Collector rolls first, so its draws are the
+     * ones it always took; when both boxes land, `scatterItem` puts the
+     * second on the next free tile.
+     */
+    private rollFoeDrops(killer: DungeonEntity | undefined, at: GridPosition, foe: string): void {
+        const collected = this.rollCollectorDrop(killer, at);
+        const boxed = this.rollTreasureBoxDrop(killer, at, foe);
+        if (!collected && !boxed) this.rollPokeDrop(killer, at);
+    }
+
+    /** Lay a box a fallen foe left, and say so. */
+    private leaveBox(box: string, at: GridPosition): void {
+        if (!this.scatterItem(box, at, false, 1, true)) return;
         // "The Nifty Box fell to the ground." — the line a thrown item's
         // landing prints, said here of the box the foe left.
         this.addMessage('dungeon.log.item.throw-landed', { item: getItemDef(box)?.name ?? box });
@@ -6076,6 +6496,8 @@ export class TurnEngine implements TurnEngineContext {
      * Hitting the bound is silent to the player by design — that is the
      * point of the bound — so it is counted here instead. `getPacingReport()`
      * is how the pacing probe sees the freeze the bound just absorbed.
+     *
+     * A replay far behind the host waits for none of them (`replayFarBehind`).
      */
     private async awaitAnimation(
         p: Promise<unknown> | undefined,
@@ -6083,6 +6505,11 @@ export class TurnEngine implements TurnEngineContext {
         timeoutMs = ANIMATION_BOUND_MS,
     ): Promise<void> {
         if (!p) return;
+        if (this.replayFarBehind?.()) {
+            // Nobody waits, so nobody hears it fail either (as past the bound).
+            p.catch(() => undefined);
+            return;
+        }
         this.animationAwaits++;
         const stalled = Symbol('stalled');
         const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
@@ -6230,6 +6657,16 @@ export class TurnEngine implements TurnEngineContext {
         const line = logLine(key, params);
         if (this.targetHitLines) this.targetHitLines.push(line);
         else this.printLocalLine(line);
+    }
+
+    /**
+     * Run `fn` once the blow resolving now has resolved every target and this
+     * target's hit has landed on screen, behind its lines: a held hit's own
+     * landing, else right after the synchronous resolution. Outside a blow it
+     * runs on the next microtask.
+     */
+    afterHitLands(fn: () => void): void {
+        if (!this.areaHits.hold(fn)) queueMicrotask(fn);
     }
 
     private printLocalLine(line: LogLine): void {
@@ -6422,6 +6859,15 @@ export class TurnEngine implements TurnEngineContext {
         return this.dungeonState.monsterHouseArmed() && this.dungeonState.isMonsterHouseAt(pos.x, pos.y);
     }
 
+    /** Water the leader could cast into, orthogonally beside it (doc 27 §2.3). */
+    fishWaterBeside(): boolean {
+        return waterBeside(
+            (x, y) => this.dataManager.getTileAt(x, y)?.type,
+            this.playerAdapter.position,
+            this.secondaryTerrain,
+        );
+    }
+
     /** This tile is lava — drives the Lava Evader IQ ally-pathing skill. */
     isLavaAt(pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -6473,7 +6919,8 @@ export class TurnEngine implements TurnEngineContext {
         // of the bag (`TrapEffectHandler.trip`); an ally's or a foe's out of
         // a hand, which no co-op refund pays back (#6482).
         if (result.droppedItemKey) {
-            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer);
+            const foes = isEnemy(entity) && !this.carriesGoods.has(entity);
+            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer, 1, foes);
         }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
@@ -6599,6 +7046,7 @@ export class TurnEngine implements TurnEngineContext {
             damage,
             remainingHp: target.stats.hp,
         });
+        this.restorePpFromDamage(target);
         await target.playDamageFlash?.();
         if (target.stats.hp > 0) return false;
 
@@ -6629,7 +7077,11 @@ export class TurnEngine implements TurnEngineContext {
         for (const victim of caught) {
             // A share of the victim's OWN max HP: the same blast has to mean
             // something to a level-5 starter and to a level-60 one.
-            const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            const share = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            // A mirror's hit is its owner's, so nothing is said of it here.
+            const damage = victim.isRemotePeer
+                ? share
+                : shieldedBlast(victim, share, (key, params) => this.addMessage(key, params));
             if (await this.applyTrapDamage(victim, damage, trapName)) return true;
         }
         return false;
@@ -6849,6 +7301,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.wildPicksUpAt(entity, pos)) return;
         const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
         if (!item || !this.dungeonState.pickUpItem(pos.x, pos.y)) return;
+        if (this.floorItemIsGoods?.(pos)) this.carriesGoods.add(entity);
         const { itemKey, count } = item;
         entity.heldItem = itemKey;
         entity.heldItemSticky = false;
@@ -6859,6 +7312,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, {
             tiles: [{ x: pos.x, y: pos.y, itemKey, count }],
+            byWild: true,
             cause: seen ? 'pickup' : 'unseen-pickup',
         });
     }
@@ -7132,7 +7586,7 @@ export class TurnEngine implements TurnEngineContext {
      * legendary the leader is too low to beat). Unlike `debugClearEnemies`
      * this is the PLAY path: each enemy faints through `defeatEntity`,
      * credited to the leader, so the log line, EXP, the recruit roll, the
-     * Collector drop and the boss annihilation check (and its outro) run
+     * box drops and the boss annihilation check (and its outro) run
      * as they would for a blow that landed. `ENTITY_DEFEATED` goes out
      * first, as a landed blow sends it, so a floor host's kills reach
      * every guest as ordinary ordered `enemyDefeated`s.
@@ -7266,9 +7720,9 @@ export class TurnEngine implements TurnEngineContext {
      * move the player switched off for an AI ally (`isMoveSwitchedOff`)
      * folds in here too, for the same reason.
      *
-     * Deliberately NOT `stats.sealedMoves`: that array is the Seal Trap's,
-     * the move menu's one "sealed" marker means the trap, and the array has
-     * no per-move clock — a Disable expiring would have to guess whether the
+     * Deliberately NOT `stats.sealedMoves`: that array is Seal's (the Seal
+     * Trap and the bag's sealing items), the move menu's one "sealed" marker
+     * means that, and the array has no per-move clock — a Disable expiring would have to guess whether the
      * trap had also sealed the same move, and would eventually free one it
      * never shut. Two states, two clocks, one gate.
      */
@@ -7325,7 +7779,7 @@ export class TurnEngine implements TurnEngineContext {
         return null;
     }
 
-    /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
+    /** Shut by a Seal Trap (doc 30 §1.2) or a sealing bag item (doc 88 §8 EX-6b): binds the AI and the leader alike. */
     private isMoveSealed(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         return entity?.stats.sealedMoves?.includes(moveName) === true;
@@ -7619,6 +8073,37 @@ export class TurnEngine implements TurnEngineContext {
         this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
     }
 
+    /**
+     * The chance a foe our side knocks out leaves a Treasure Box
+     * (`rollTreasureBoxDrop`): `BALANCE.exclusiveItems.treasureBoxDropChance`
+     * on an expedition, set by the scene. 0 by default, which draws nothing.
+     */
+    private treasureBoxChance = 0;
+
+    setTreasureBoxChance(dropChance: number): void {
+        this.treasureBoxChance = Number.isFinite(dropChance) && dropChance > 0 ? Math.min(1, dropChance) : 0;
+    }
+
+    /**
+     * The week's omen the run is played under (doc 95 §1.3, RM-2), or null
+     * outside a Weekly Trial or before the first omen week. Set by the scene
+     * as each floor starts (`DungeonRunService.seededModifier`). Each omen
+     * is a guarded branch on this value where its effect runs: Trawl in the
+     * floor-entry sequence (`applyTrawl`), and Hallucination's revealed
+     * layout beside it (`revealFloorMap`). Hallucination's guises are the
+     * spawner's (`SpawnOptions.hallucination`, which the scene sets).
+     */
+    private seededModifierId: SeededModifierId | null = null;
+
+    setSeededModifier(modifier: SeededModifierId | null): void {
+        this.seededModifierId = modifier;
+    }
+
+    /** The run's omen (`setSeededModifier`), or null. */
+    seededModifier(): SeededModifierId | null {
+        return this.seededModifierId;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /**
@@ -7852,8 +8337,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** TurnEngineContext: a replicated cure, one status by name. */
-    cureStatusOnEntity(target: DungeonEntity, status: StatusType): boolean {
-        return this.statusEngine.cure(target, status, (key, params) => this.addMessage(key, params));
+    cureStatusOnEntity(target: DungeonEntity, status: StatusType, quiet = false): boolean {
+        return this.statusEngine.cure(target, status, quiet ? undefined : (key, params) => this.addMessage(key, params));
     }
 
     /**
@@ -7960,7 +8445,8 @@ export class TurnEngine implements TurnEngineContext {
      * runs it for a teammate's KO (doc 55 ticket 6) with `say` writing into
      * that strike's outcome log and `spares` keeping player-side bodies out:
      * those are their owners' to hurt, and the attacker's share rides the
-     * outcome's `self`.
+     * outcome's `self`. The number returned is the blast's own, before a
+     * body's bag item shields it (`shieldedBlast`).
      */
     applyAftermath(
         defeated: DungeonEntity,
@@ -7990,15 +8476,17 @@ export class TurnEngine implements TurnEngineContext {
             const e = this.getEntityAt({ x: defeated.position.x + d.x, y: defeated.position.y + d.y });
             if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
             if (opts.spares?.(e)) continue;
-            this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
-            e.stats.hp = Math.max(0, e.stats.hp - dmg);
+            const taken = shieldedBlast(e, dmg, say);
+            this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: taken });
+            e.stats.hp = Math.max(0, e.stats.hp - taken);
             if (e.stats.hp <= 0) opts.felled?.push(e);
             hit = true;
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: e.id,
-                damage: dmg,
+                damage: taken,
                 remainingHp: e.stats.hp,
             });
+            this.restorePpFromDamage(e);
             // An enemy the blast felled faints through `defeatEntity`'s blast
             // settle with no killer, which reports nothing: the defeat goes
             // out here, so a party removes it through the ordered
@@ -8035,6 +8523,34 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The bag items that work as a floor begins (doc 88 §8 EX-6e): Jirachi's
+     * Wish Mantle and Heatran's Searing Ring fill the holder's HP
+     * (`floorFullHeal`), then Celebi's Chrono Veil gives PP back to each of
+     * its moves (`floorPpRestore`), after Deep Breather, Explorers of Sky's
+     * order. A parked run that comes back to a floor it had already walked
+     * is no new floor (its clock is past zero, `setTurnsOnFloor`), so Rest
+     * and resume is no free heal. This client's own bodies only. No draws.
+     */
+    private applyFloorEntryItems(): void {
+        if (this.turnsOnFloor > 0) return;
+        const team = this.ownTeamStanding();
+        for (const body of team) {
+            const mantle = exclusiveItemOfKind(body.stats, 'floorFullHeal');
+            if (mantle !== undefined) this.healByItem(body, mantle, body.stats.maxHp);
+        }
+        for (const body of team) {
+            const veil = exclusiveAmountOfKind(body.stats, 'floorPpRestore');
+            if (!veil || !this.isMissingPp(body.id)) continue;
+            this.ppTracker.restoreEachPP(body.id, veil.amount);
+            this.addMessage('dungeon.log.item.exclusive-floor-pp', {
+                name: who(body),
+                item: veil.name,
+                amount: veil.amount,
+            });
+        }
+    }
+
+    /**
      * Pickup: an empty-handed teammate picks up an item when a floor begins
      * (its line in pmd-ability-effects.ts). It takes one that is already ON the
      * floor — the nearest unlooted tile — rather than conjuring one, which is
@@ -8048,7 +8564,8 @@ export class TurnEngine implements TurnEngineContext {
      *
      * Deterministic (nearest tile, ties broken by the scan order the state
      * already returns) so it draws nothing from the seeded stream, and local:
-     * a puppet's own allies are its own to equip.
+     * a puppet's own allies are its own to equip. The one draw is a bag
+     * item's (`applyFullHandsPickup`), never without one.
      */
     private applyFloorEntryPickup(): void {
         if (this.floorEntryPickupDisabled) return;
@@ -8056,9 +8573,15 @@ export class TurnEngine implements TurnEngineContext {
         // make one pickup sound rather than two on the same frame.
         const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
-            if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
+            if (ally.isRemotePeer || !abilityPicksUpOnFloorEntry(ally)) continue;
+            if (ally.heldItem) {
+                const found = this.applyFullHandsPickup(ally);
+                if (found) taken.push(found);
+                continue;
+            }
             const nearest = this.dungeonState
                 .getItemLocations()
+                .filter(item => !this.floorItemRefusal?.(item))
                 .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
@@ -8089,6 +8612,83 @@ export class TurnEngine implements TurnEngineContext {
             });
             EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: find.item, returnedItemKey: null });
         }
+    }
+
+    /**
+     * Pickup with full hands (doc 88 §8 EX-6d, `pickupUp`): Aipom's Revenge
+     * Ruff and Zigzagoon's Merry Scarf let a holder that already carries
+     * something pick up the nearest item too, on a chance, into the Treasure
+     * Bag. Empty hands always find something, so this is the only case left
+     * for "more often". It leaves what a walk-over has its own rules for:
+     * Poké piles, Kecleon's wares and a request's item. Draws once, and only
+     * for a holder of the item with something to take and room for it.
+     */
+    private applyFullHandsPickup(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | null {
+        if (exclusiveItemOfKind(ally.stats, 'pickupUp') === undefined) return null;
+        const nearest = this.dungeonState
+            .getItemLocations()
+            .filter(item => {
+                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined
+                    && !this.floorItemRefusal?.(item);
+            })
+            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+        if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
+        if (!chance(BALANCE.exclusiveItems.pickupFullHandsChance)) return null;
+        this.dungeonState.pickUpItem(nearest.x, nearest.y);
+        this.store.addToInventory(nearest.itemKey, nearest.count);
+        this.addMessage('dungeon.log.item.exclusive-pickup', {
+            name: who(ally),
+            item: indefiniteItem(nearest.itemKey),
+        });
+        return nearest;
+    }
+
+    /**
+     * Trawl, a Weekly Trial omen (doc 95 §4): as a floor begins, every item
+     * lying on it (`DungeonStateManager.takeLyingItems`) comes to the leader,
+     * who keeps one or none. The rest are gone. After Pickup and Honey
+     * Gather, so an ally's find is its own and this offers what is left.
+     *
+     * The kept item goes in the bag. With no room for it, it lies at the
+     * leader's feet and the ordinary full-bag prompt asks: a swap leaves the
+     * dropped stack there, and "leave it" leaves the item there, to walk
+     * back onto. No draws, and only on arrival: the caller skips it on a
+     * floor already in play, and what turns up later lies where it lands.
+     */
+    private async applyTrawl(): Promise<void> {
+        if (!this.onTrawlPick) return;
+        const items = this.dungeonState.takeLyingItems();
+        if (items.length === 0) return;
+        const at = { ...this.playerAdapter.position };
+        // The HUD behind the prompt shows this floor's team, not the last one's.
+        this.store.syncEntities(this.snapshotEntities());
+        await this.awaitAnimation(this.onTrawlGather?.(items, at), 'trawl-gather');
+        if (!this.running) return;
+        const index = await this.onTrawlPick(items);
+        if (!this.running) return;
+        const kept = index === null ? undefined : items[index];
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'trawl', keep: kept?.itemKey ?? null });
+        if (!kept) {
+            this.addMessage('dungeon.log.trawl.kept-none');
+            return;
+        }
+        const { itemKey, count } = kept;
+        if (this.store.addToInventory(itemKey, count)) {
+            this.addMessage('dungeon.log.trawl.kept', { item: indefiniteItem(itemKey) });
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
+            return;
+        }
+        // Never null in play: the floor's items have just been taken, so only
+        // stairs and Poké piles can hold a tile around the leader.
+        const feet = this.freeFloorItemTile(at);
+        if (!feet) {
+            this.sayLeftForFullBag(getItemDef(itemKey)?.name ?? itemKey, 'step');
+            return;
+        }
+        this.dungeonState.setItemAt(feet.x, feet.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: feet.x, y: feet.y, itemKey, count, spawned: true });
+        await this.handleFullBag(itemKey, feet, count, undefined, 'trawl');
     }
 
     /**
@@ -8737,9 +9337,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.displaceWalkTo(to);
             return;
         }
-        this.queueReplicatedMoveAnim(entity.id, () =>
-            entity.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-        );
+        this.queueReplicatedMoveAnim(entity, { direction, to: { ...to } });
         this.announceEscortMove(entity, to, direction);
         if (isEnemy(entity) && !this.isPuppet()) {
             this.onEnemyActed?.(entity, { type: 'move', direction, targetPosition: { ...to } });
@@ -8816,6 +9414,8 @@ export class TurnEngine implements TurnEngineContext {
      * `applyReplicatedEnemyMove` for why they are NOT awaited by the caller.
      */
     private readonly replicatedMoveAnims = new Map<string, Promise<void>>();
+    /** Times each body was stood on its tile instead of walked there (`replayFarBehind`). */
+    private readonly replicatedMoveSnaps = new Map<string, number>();
 
     /**
      * MP puppet client (doc 10 §2): replay a host-ordered enemy step.
@@ -8869,19 +9469,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // Volt Switch between two wild Pokémon (`swapTeammates`): the host
@@ -8903,19 +9492,8 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             this.entityGrid.swapEntities(enemy, occupant);
             this.store.syncEntities(this.snapshotEntities());
-            this.queueReplicatedMoveAnim(enemyId, () =>
-                enemy.executeAction({ type: 'move', direction, targetPosition: { ...to } }, this),
-            );
-            this.queueReplicatedMoveAnim(occupant.id, () =>
-                occupant.executeAction(
-                    {
-                        type: 'move',
-                        direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y),
-                        targetPosition: oldPos,
-                    },
-                    this,
-                ),
-            );
+            this.queueReplicatedMoveAnim(enemy, { direction, to: { ...to } });
+            this.queueReplicatedMoveAnim(occupant, { direction: deltaToDir(oldPos.x - to.x, oldPos.y - to.y), to: oldPos });
             return;
         }
         // `claimStep`, not `moveEntity`: a stale teammate mirror standing on
@@ -8930,9 +9508,7 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(enemyId, () =>
-            enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(enemy, { direction, to });
     }
 
     /**
@@ -8959,9 +9535,7 @@ export class TurnEngine implements TurnEngineContext {
         const oldPos = { ...escort.position };
         if (!this.entityGrid.claimStep(escort, oldPos, to)) return;
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(escortId, () =>
-            escort.executeAction({ type: 'move', direction, targetPosition: to }, this),
-        );
+        this.queueReplicatedMoveAnim(escort, { direction, to });
     }
 
     /**
@@ -8996,6 +9570,22 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /**
+     * A mission escort whose job is done leaves the floor on its feet, so
+     * nothing answers a faint (Retaliate, Soul-Heart, the faint tally). Its HP
+     * is zeroed only once it is off the board: that is what a round already
+     * holding the body reads before it lets it act. Returns the tile it left.
+     */
+    sendEscortHome(escortId: string): GridPosition | undefined {
+        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
+        if (!escort || !escortId.startsWith('escort-')) return undefined;
+        const at = { ...escort.position };
+        this.removeEntity(escort);
+        escort.stats.hp = 0;
+        this.store.syncEntities(this.snapshotEntities());
+        return at;
+    }
+
     private announceEscortMove(entity: DungeonEntity, to: GridPosition, direction?: Direction8): void {
         if (entity.isAlly && entity.id.startsWith('escort-') && !this.isPuppet()) {
             this.onEscortMoved?.(entity, { ...to }, direction ?? entity.direction);
@@ -9012,7 +9602,23 @@ export class TurnEngine implements TurnEngineContext {
      * and the queued tween is reached through `replicatedMoveAnims`, never a
      * returned promise. The chain swallows its own rejection.
      */
-    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): void {
+    private queueReplicatedMoveAnim(body: DungeonEntity, step: { direction: Direction8; to: GridPosition }): void {
+        const enemyId = body.id;
+        // Far behind the host, nobody watches this walk: stand the body on its
+        // tile. A chain of old walks played out after the catch-up would have
+        // it trail its own grid tile for seconds.
+        if (body.warpTo && this.replayFarBehind?.()) {
+            this.replicatedMoveAnims.delete(enemyId);
+            this.replicatedMoveSnaps.set(enemyId, (this.replicatedMoveSnaps.get(enemyId) ?? 0) + 1);
+            body.warpTo({ ...step.to }, step.direction);
+            return;
+        }
+        const snaps = this.replicatedMoveSnaps.get(enemyId);
+        const run = (): Promise<void> =>
+            // A walk still waiting its turn when the body was snapped past it is not walked.
+            this.replicatedMoveSnaps.get(enemyId) === snaps
+                ? body.executeAction({ type: 'move', direction: step.direction, targetPosition: step.to }, this)
+                : Promise.resolve();
         const prev = this.replicatedMoveAnims.get(enemyId);
         let started: Promise<void>;
         if (prev) {
@@ -9104,11 +9710,11 @@ export class TurnEngine implements TurnEngineContext {
         // arrive while this enemy is still sliding into the tile it struck
         // from. Let the step land first — same order the host used (its
         // mover batch is awaited before any attacker swings).
-        await this.replicatedMoveAnims.get(enemyId);
+        await this.awaitAnimation(this.replicatedMoveAnims.get(enemyId), 'puppet-enemy-walk');
         const action: EntityAction = { type: 'attack', direction, moveName };
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) await this.delayMs(hitDelay);
+        if (hitDelay > 0 && !this.replayFarBehind?.()) await this.delayMs(hitDelay);
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
@@ -9136,7 +9742,10 @@ export class TurnEngine implements TurnEngineContext {
             results = CombatResolver.resolve(enemy, action, this);
         }
         this.emitParticleForCombat(results, resolvedMove, direction);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+        await this.tracked(
+            'damage-flash',
+            this.awaitAnimation(this.playDamageFlashes(results, landed), 'puppet-damage-flash'),
+        );
         // The host's strike, as the host's own enemy phase tells it
         // (`playCombatStrikes`): after its flashes, before its faints. The
         // results are the host's hits, so a story crew's tell (`crew-tells.ts`)
@@ -9395,7 +10004,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         const results = [result];
         const landed = this.areaHits.endStrike(results);
-        await this.tracked('damage-flash', this.playDamageFlashes(results, landed, leadMs));
+        await this.tracked(
+            'damage-flash',
+            // The lead is a wait for the attacker's swing, not a stall: a later
+            // swing of a multi-hit can be seconds out.
+            this.awaitAnimation(
+                this.playDamageFlashes(results, landed, leadMs), 'puppet-damage-flash', leadMs + ANIMATION_BOUND_MS,
+            ),
+        );
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
@@ -9436,10 +10052,14 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (self.boosts && Object.keys(self.boosts).length > 0) {
-            // The host noted the raise on its mirror as it resolved; this is
-            // our own record, which our next strike's sheet reads.
-            noteStageRaises(this, adapter, CombatResolver.applyStatStageDeltas(adapter, self.boosts, []));
+            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
         }
+        // The host noted a raise on its mirror as it resolved, and says so;
+        // this is our own record, which our next strike's sheet reads. Read
+        // off the flag, never off `boosts`: a Psych Up copy or a Spectral
+        // Thief steal moves stages up and is no raise (doc 83 §3.11), and a
+        // raise the same strike took back again nets to nothing there.
+        if (self.statsRose) this.noteStatsRose(adapter);
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
         // Dungeon moves 1/2: what lives only on this client — the cures of
@@ -9451,6 +10071,9 @@ export class TurnEngine implements TurnEngineContext {
             if (self.belly < belly) this.store.depleteBelly(belly - self.belly);
         }
         if (self.grudge) adapter.stats.grudge = true;
+        // Only a move we have: what the host's copy sealed (doc 88 §8 EX-6b).
+        const sealed = (self.sealed ?? []).filter(move => adapter.moves.includes(move));
+        if (sealed.length > 0) adapter.stats.sealedMoves = [...new Set([...(adapter.stats.sealedMoves ?? []), ...sealed])];
         if (self.warp) this.warpEntity(adapter);
         // Relic Song, host-recorded (`resolvePartyStrike`): the forme the
         // host's resolution left us in. Re-formed here as our own cast would
@@ -9499,16 +10122,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.swapEntities(this.playerAdapter, keeper);
         this.store.syncEntities(this.snapshotEntities());
-        this.queueReplicatedMoveAnim(keeper.id, () =>
-            keeper.executeAction(
-                {
-                    type: 'move',
-                    direction: deltaToDir(back.x - at.x, back.y - at.y),
-                    targetPosition: back,
-                },
-                this,
-            ),
-        );
+        this.queueReplicatedMoveAnim(keeper, { direction: deltaToDir(back.x - at.x, back.y - at.y), to: back });
         return true;
     }
 
@@ -9627,9 +10241,10 @@ export class TurnEngine implements TurnEngineContext {
      * the same `ITEM_PICKED_UP` and so the same host claim as walking onto
      * it, which is what keeps it in exactly one bag. Nothing is eaten.
      *
-     * A full bag, a KO or a tile that no longer holds that item (somebody
-     * got there first) leaves it where it is: on the floor, pickable by
-     * anyone, never lost. Returns whether we caught it.
+     * A full bag, a KO, the daily limit on goods from other players or a
+     * tile that no longer holds that item (somebody got there first) leaves
+     * it where it is: on the floor, pickable by anyone, never lost. Returns
+     * whether we caught it.
      */
     catchThrownItem(at: GridPosition, itemKey: string, count = 1): boolean {
         const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
@@ -9640,6 +10255,11 @@ export class TurnEngine implements TurnEngineContext {
             item.shopPrice !== undefined ||
             this.playerAdapter.stats.hp <= 0
         ) {
+            return false;
+        }
+        const refusal = this.floorItemRefusal?.(at);
+        if (refusal) {
+            this.addMessage(refusal);
             return false;
         }
         const name = getItemDef(itemKey)?.name ?? itemKey;
@@ -10624,8 +11244,13 @@ export class TurnEngine implements TurnEngineContext {
      * ending a run by walking out with unpaid wares is theft, which the
      * Escape Orb's own branch already spells out. One rule, one place.
      */
-    private async visitBazaarStall(kind: string): Promise<boolean> {
-        await this.onBazaarStall?.(kind);
+    private async visitBazaarStall(kind: KeeperKind): Promise<boolean> {
+        const offer = await this.onBazaarStall?.(kind);
+        // The floor was torn down while the counter was open (a party's stairs
+        // vote resolved, the run ended): nothing of it is synced onto the next.
+        if (this.halted) return true;
+        // The input log is a seeded run's, which has no rest floor (doc 97 §1).
+        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
@@ -10875,10 +11500,11 @@ export class TurnEngine implements TurnEngineContext {
             applyStatusToEntity: (target, status, source, data, options) =>
                 this.applyStatusToEntity(target, status, source, data, options),
             cureAfflictions: (target, addMessage) => this.cureAfflictions(target, addMessage),
-            cureStatusOnEntity: (target, status) => this.cureStatusOnEntity(target, status),
+            cureStatusOnEntity: (target, status, quiet) => this.cureStatusOnEntity(target, status, quiet),
             payBelly: (entity, keep) => this.payBelly(entity, keep),
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
+            restorePpFromDamage: body => this.restorePpFromDamage(body),
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
             getFloorBodies: () => this.getFloorBodies(),
@@ -11158,10 +11784,11 @@ export class TurnEngine implements TurnEngineContext {
             await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
         }
 
-        // Collector IQ: after the recruit roll, so that roll draws exactly
-        // what it always did. A boss already pays its own drop at the clear.
+        // The boxes a foe may leave: after the recruit roll, so that roll
+        // draws exactly what it always did. A boss already pays its own drop
+        // at the clear.
         if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
-            this.rollCollectorDrop(killer, recruitCandidate.position);
+            this.rollFoeDrops(killer, recruitCandidate.position, recruitCandidate.species);
         }
     }
 
@@ -11173,8 +11800,8 @@ export class TurnEngine implements TurnEngineContext {
      * off the board and its faint has played (`DungeonScene.takeTeammateKill`),
      * so what is left is what `defeatEntity` does after the removal, in its
      * order: the wild recruit roll (recruitment.ts NETCODE: the KO'ing
-     * player's own, on their own client), then the Collector box, with the
-     * local leader as the killer. A boss rolls neither, as there.
+     * player's own, on their own client), then the boxes (`rollFoeDrops`),
+     * with the local leader as the killer. A boss rolls neither, as there.
      *
      * Only the scene calls this, once per enemy per floor, and only for a
      * kill the host credited to us (a trap or status kill has an empty
@@ -11193,7 +11820,7 @@ export class TurnEngine implements TurnEngineContext {
     }): Promise<void> {
         if (candidate.isBoss) return;
         await this.tracked('recruit', this.tryWildRecruit(candidate));
-        if (this.running) this.rollCollectorDrop(this.playerAdapter, candidate.position);
+        if (this.running) this.rollFoeDrops(this.playerAdapter, candidate.position, candidate.species);
     }
 
     /** The local leader's recruit bonuses as they stand right now. */
@@ -11240,15 +11867,18 @@ export class TurnEngine implements TurnEngineContext {
         const roll = gameplayRng();
         if (!candidate.shiny && roll >= chance) return;
 
-        this.addMessage(
-            logLine(
-                candidate.shiny
-                    ? 'dungeon.log.recruit.offer-shiny'
-                    : 'dungeon.log.recruit.offer',
-                // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
-                { name: entityRef('neutral', candidate.species) },
-            ),
-        );
+        // After the draw, so a full roster spends exactly what one with room does.
+        if ((await this.hasRecruitRoom?.()) ?? true) {
+            this.addMessage(
+                logLine(
+                    candidate.shiny
+                        ? 'dungeon.log.recruit.offer-shiny'
+                        : 'dungeon.log.recruit.offer',
+                    // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
+                    { name: entityRef('neutral', candidate.species) },
+                ),
+            );
+        }
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage('dungeon.log.recruit.joined', { name: entityRef('ally', candidate.species) });
@@ -11260,13 +11890,17 @@ export class TurnEngine implements TurnEngineContext {
             // (doc 51 §3 E), so whoever stands on that tile is somebody
             // else — only a fresh, untracked ally gets its PP set up.
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
+            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id)) {
+                // The bag first, so a recruit it helps starts at the raised maximum.
+                this.syncExclusiveGrants();
                 this.ppTracker.initEntity(
                     recruit.id,
                     recruit.moves,
                     iqMultitalentBonus(recruit),
                     moveRankPpBonuses(recruit),
+                    itemPpBonus(recruit),
                 );
+            }
         } else if (placement === 'storage') {
             this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });
         }
@@ -11305,6 +11939,7 @@ export class TurnEngine implements TurnEngineContext {
 
         this.leaderDownSettled = true;
         this.playerAdapter.stats.hp = 0;
+        this.playerAdapter.playFaintSpin?.();
         // Death leaves the board (owner report 2026-09-21). The combat
         // defeat pipeline already takes the body off the grid, but the
         // upkeep deaths — starvation, DoT, weather, a trap — reach here
@@ -11437,7 +12072,7 @@ export class TurnEngine implements TurnEngineContext {
      * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
-        defeated: { speciesName: string; level: number },
+        felled: { speciesName: string; level: number },
         participants = 1,
         regularOnly = false,
     ): Promise<void> {
@@ -11445,6 +12080,8 @@ export class TurnEngine implements TurnEngineContext {
         // set of level-capped copies that are thrown away at the door, so
         // levelling them would be a lie told with a real level-up jingle.
         if (this.isXpDisabled()) return;
+        const defeated = this.partyFoeWorth ? this.partyFoeWorth(felled) : felled;
+        if (!defeated) return;
 
         const shares =
             BALANCE.multiplayerXpShare === 'split' ? Math.max(1, Math.floor(participants)) : 1;
@@ -11463,6 +12100,7 @@ export class TurnEngine implements TurnEngineContext {
             // it would in EoS.
             const foeLevel = this.experienceYieldLevel ?? defeated.level;
             const levelBefore = bankedLevel(member.stats);
+            const heldXp = xpTotal(member.stats.level, member.stats.xp);
             // The Pit's catch-up (`BALANCE.pitExp`): a member below the
             // foe's level, by its REAL level, is paid more the further it
             // trails, so a level-5 entrant keeps near the floor's ramp. It
@@ -11474,7 +12112,7 @@ export class TurnEngine implements TurnEngineContext {
             const total = xpYield(
                 defeated.speciesName,
                 foeLevel,
-                member.stats.xp ?? xpForLevel(member.stats.level),
+                heldXp,
                 (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
@@ -11484,9 +12122,12 @@ export class TurnEngine implements TurnEngineContext {
             const xpMult = member.isPlayer
                 ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
                 : iqXpMultiplier(member);
-            const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
+            // The bag's share comes on top of either (doc 88 §8 EX-6g): EoS
+            // adds each bonus to the plain award (`AddExpSpecial`).
+            const bagShare = exclusiveXpScalar(member.stats) - 1;
+            const gained = Math.max(1, Math.round((total * (xpMult + bagShare) * scale) / shares));
 
-            member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
+            member.stats.xp = heldXp + gained;
             // Every party member's share lands in the log, not just the
             // leader's — an ally's share was invisible before — with
             // what is left to the next REAL level (Discord request

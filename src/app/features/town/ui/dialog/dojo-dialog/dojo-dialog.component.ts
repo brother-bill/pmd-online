@@ -7,7 +7,7 @@ import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-str
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
     DOJO_BELTS,
@@ -678,7 +678,7 @@ export class DojoDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /** The ruleset in words — every rule the arena will apply, spelled out. */

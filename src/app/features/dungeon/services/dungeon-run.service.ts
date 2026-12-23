@@ -37,18 +37,31 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
+import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRampFloor, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import {
+    SEEDED_REFUSAL_KEYS,
+    SEEDED_RUN_ID,
+    seededKit,
+    seededModifier,
+    seededRampFloor,
+    seededRunRefusal,
+    seededSegmentDef,
+} from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
+    isPitRestFloor,
     pitDungeonLevel,
     pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
+    pitFoeScale,
     pitSegmentDef,
+    pitSegmentSlot,
     PIT_ID,
+    type PitRestRule,
 } from '../../../shared/config/pit-config';
 import {
     RAID_DUNGEON_LEVEL,
@@ -321,6 +334,15 @@ export class DungeonRunService implements RunInPlay {
      */
     private _coatSalt: number | null = null;
     /**
+     * What the team's exclusive items raise on this run's floors (doc 88 §8,
+     * EX-6d), worked out once as the run starts and never again until the
+     * next start: a floor is rebuilt from its seed (a leader's retry, a
+     * rejoiner) and must come out the same. In a party the starter's word is
+     * everyone's (`setFloorBoosts`). None until something says otherwise, so
+     * the tutorial, a dojo bout, a spar and a seeded run never have any.
+     */
+    private _floorBoosts: FloorBoosts = NO_FLOOR_BOOSTS;
+    /**
      * The coat draws on one floor whose shiny was knocked out
      * (`noteCoatTaken`), so a park can record them and its resume rolls them
      * plain (`coatsTakenOn`). Only the latest floor's: a later floor is
@@ -391,6 +413,8 @@ export class DungeonRunService implements RunInPlay {
      * outside a run and in a dojo bout or a spar.
      */
     private _moveRanks = new MoveRankLedger();
+    /** Moves bought from the Pit's relearner this run (`tutorMovesLeft`). */
+    private _tutorMoves = 0;
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
     /**
      * The floor a Dough Seed was eaten on (#6643), or null: the next floor
@@ -444,6 +468,12 @@ export class DungeonRunService implements RunInPlay {
     readonly isPit = computed(() => this._pitFloor() > 0);
     /** A Daily Descent or a Weekly Trial (doc 87 §4.1, `startSeededRun`). */
     readonly isSeeded = computed(() => this._seeded() !== null);
+    /**
+     * The week's omen this run is played under (doc 95 §1.3, RM-2:
+     * `seededModifier`), or null outside a Weekly Trial or before the first
+     * omen week. The scene hands it to the engine as the floor starts.
+     */
+    readonly seededModifier = computed(() => seededModifier(this._seeded()));
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
@@ -523,6 +553,7 @@ export class DungeonRunService implements RunInPlay {
         this._followingParty = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
@@ -774,6 +805,8 @@ export class DungeonRunService implements RunInPlay {
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         // …and the same coats, which a resume keeps apart from the items.
         if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
+        // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
+        if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
@@ -1033,6 +1066,20 @@ export class DungeonRunService implements RunInPlay {
         return this._coatSalt ?? this._contentsSalt;
     }
 
+    /** What the team's exclusive items raise on this run's floors (doc 88 §8, EX-6d). */
+    floorBoosts(): FloorBoosts {
+        return this._floorBoosts;
+    }
+
+    /**
+     * Settle the run's floor boosts, once, between the run start and the
+     * first build: the starter's own reckoning, or for a follower the
+     * starter's word (`RunStartPayload.floorBoosts`; absent is none).
+     */
+    setFloorBoosts(boosts: FloorBoosts): void {
+        this._floorBoosts = boosts;
+    }
+
     /** A follower takes the starter's coat salt (`RunStartPayload.coatSalt`); absent is the contents salt. */
     setCoatSalt(salt: number | null): void {
         this._coatSalt = salt;
@@ -1132,6 +1179,7 @@ export class DungeonRunService implements RunInPlay {
         this._partyRun.set(false);
         this._contentsSalt = null;
         this._coatSalt = null;
+        this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._resume = null;
         this._followingParty = false;
@@ -1166,6 +1214,7 @@ export class DungeonRunService implements RunInPlay {
         // The rank points the run earned before it was parked and had not
         // banked yet come back with it (doc 87 §5).
         this._moveRanks = new MoveRankLedger({}, resume.moveRankPoints);
+        this._tutorMoves = resume.pitParty?.[0]?.tutorMoves ?? 0;
     }
 
     /**
@@ -1213,6 +1262,22 @@ export class DungeonRunService implements RunInPlay {
         this._cafeMeal.set(null);
         this._doughEatenOn = null;
         this._moveRanks = new MoveRankLedger();
+        this._tutorMoves = 0;
+    }
+
+    /** Moves the Pit's relearner has taught this run (doc 97 §3), as a park records them. */
+    tutorMovesBought(): number {
+        return this._tutorMoves;
+    }
+
+    /** Moves he will still teach this player before the run is over (`BALANCE.pitRest.movesPerRun`). */
+    tutorMovesLeft(): number {
+        return Math.max(0, BALANCE.pitRest.movesPerRun - this._tutorMoves);
+    }
+
+    /** One was bought. The caller parks the run straight after. */
+    noteTutorMove(): void {
+        this._tutorMoves++;
     }
 
     /**
@@ -1638,6 +1703,20 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * Whether `floor` of this run is a rest floor (doc 97 §1,
+     * `isPitRestFloor`): the Pit's alone. A seeded run borrows the Pit's
+     * shape and never this rule. Off while `BALANCE.pitRest.enabled` is.
+     */
+    isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
+        return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+    }
+
+    /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */
+    foeScaleOn(floor: number, rule: PitRestRule = BALANCE.pitRest): number {
+        return this.isPit() ? pitFoeScale(this._runSeed(), floor, rule) : 1;
+    }
+
+    /**
      * The floor of the run's dungeon in that dungeon's OWN floor count. A raid
      * keeps its source's id (and so its bands and sections) at RAID_FLOORS
      * deep, and a story descent its own dungeon's at the descent's depth, so
@@ -1674,7 +1753,8 @@ export class DungeonRunService implements RunInPlay {
      * EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
      * A raid or story descent reads its source's bands at the matching floor
      * (`bandFloorFor`); the Pit reads its segment dungeon's bands across the
-     * segment's floors and keeps its own levels (`pitFloorInBand`).
+     * segment's floors and keeps its own levels (`pitFloorInBand`), over its
+     * fighting floors alone when one of them is a rest floor (`pitSegmentSlot`).
      *
      * Async because the generated tables load on demand (#4924). The load is
      * awaited FIRST, before the tutorial's and story run's early answers, so
@@ -1682,7 +1762,10 @@ export class DungeonRunService implements RunInPlay {
      * worker has it cached for the next run, offline included. It draws no
      * RNG, so the floor's draws keep their order.
      */
-    async buildEnemyPool(floor?: number): Promise<WeightedPokemonConfig[]> {
+    async buildEnemyPool(
+        floor?: number,
+        rest: PitRestRule = BALANCE.pitRest,
+    ): Promise<WeightedPokemonConfig[]> {
         const tables = await this.spawnTables.load();
         if (this.isTutorial()) return [];
         const def = this._dungeon();
@@ -1697,9 +1780,10 @@ export class DungeonRunService implements RunInPlay {
         // A seeded run's segments are the Pit's 5 floors (pmd-contracts'
         // `SEEDED_SEGMENT_FLOORS`), so the same reading fits them.
         const pit = this.isPit() || this.isSeeded();
+        const slot = this.isPit() && floor !== undefined ? pitSegmentSlot(this._runSeed(), floor, rest) : undefined;
         const inBand = (entry: SpawnEntry): boolean => {
             if (!entry.floors || floor === undefined) return true;
-            if (pit) return pitFloorInBand(floor, entry.floors, def.floors);
+            if (pit) return pitFloorInBand(floor, entry.floors, def.floors, slot);
             return band !== undefined && band >= entry.floors[0] && band <= entry.floors[1];
         };
         return table

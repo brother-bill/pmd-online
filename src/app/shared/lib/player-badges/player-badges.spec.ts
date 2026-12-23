@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LIB_ICON_NAMES } from '@singularity/ngx-ui';
-import { PlayerCardSchema } from '@singularity/pmd-contracts';
+import { PLAYER_BADGES as CONTRACT_BADGES, PlayerCardSchema } from '@singularity/pmd-contracts';
 import en from '../../../../../public/i18n/en.json';
 import es from '../../../../../public/i18n/es.json';
 import ja from '../../../../../public/i18n/ja.json';
@@ -75,9 +75,10 @@ describe('cardBadges', () => {
     });
 });
 
-describe('PLAYER_BADGES (local until the pin carries pmd-shared #42)', () => {
-    it('lists the three badges #6137 names, and knows no other id', () => {
-        expect([...PLAYER_BADGES]).toEqual(['sos-rescuer', 'helper', 'playtester']);
+describe('PLAYER_BADGES', () => {
+    it('is the contract’s list, the three service badges of doc 100 §6 included, and knows no other id', () => {
+        expect(PLAYER_BADGES).toBe(CONTRACT_BADGES);
+        expect([...PLAYER_BADGES]).toEqual(expect.arrayContaining(['rescue-regular', 'board-regular', 'raid-veteran']));
         expect(PLAYER_BADGES.every(isPlayerBadge)).toBe(true);
         expect(isPlayerBadge('founder')).toBe(false);
         expect(isPlayerBadge('')).toBe(false);
@@ -105,6 +106,8 @@ describe('PLAYER_BADGE_VIEWS', () => {
             ...PLAYER_BADGES.flatMap(id => [PLAYER_BADGE_VIEWS[id].nameKey, PLAYER_BADGE_VIEWS[id].aboutKey]),
         ];
         for (const [lang, pack] of Object.entries({ en, es, ja })) {
+            const names = PLAYER_BADGES.map(id => read(pack, PLAYER_BADGE_VIEWS[id].nameKey));
+            expect(new Set(names).size, `${lang} names`).toBe(names.length);
             for (const key of keys) expect(typeof read(pack, key), `${lang} ${key}`).toBe('string');
             expect(read(pack, 'story.player-card.badges.badge'), lang).toContain('{{name}}');
         }
@@ -135,7 +138,7 @@ describe('badge accents keep AA contrast on the panel', () => {
     const component = readFileSync(join(import.meta.dirname, '../../components/player-badges/player-badges.component.ts'), 'utf8');
     const accents = [...component.matchAll(/--player-badge-accent:\s*var\(--([\w-]+)\)/g)].map(match => match[1]);
 
-    it('gives the three badges three accents', () => {
+    it('uses three accents, so a badge is told apart by its name and never by color', () => {
         expect(new Set(accents)).toEqual(new Set(['pmd-info', 'pmd-warn', 'pmd-ok']));
     });
 

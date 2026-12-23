@@ -1569,6 +1569,7 @@ export class StoryTextDialogComponent {
             reduced,
             letterMs: BALANCE.vowPage.letterMs,
             slideMs: BALANCE.vowPage.slideMs,
+            strokeMs: BALANCE.vowPage.strokeMs,
             stroke: () => this.soundFx.play('vowPen', { volume: UI_SFX_VOLUME.vowPen }),
             done: () => {
                 if (this.vowPage()?.pen === pen) this.advanceLine();

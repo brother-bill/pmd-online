@@ -1,4 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import type { PmdProfile } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PLAYED_BEATS } from '../../../core/services/story/played-beats';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
@@ -13,7 +16,7 @@ import {
     parseSlots,
     serialiseSlots,
 } from '../lib/emote/emote-slots';
-import type { EmoteSlots } from '../lib/emote/emote-slots';
+import type { EmoteOwnershipSources, EmoteSlots } from '../lib/emote/emote-slots';
 
 /**
  * `profile.settings` keys (flat scalars — the settings map is
@@ -25,6 +28,28 @@ import type { EmoteSlots } from '../lib/emote/emote-slots';
  */
 const SETTING_OWNED = 'emotesOwned';
 const SETTING_SLOTS = 'emoteSlots';
+
+/** The two emote settings as the profile stores them (`undefined`: never written). */
+interface StoredEmoteSettings {
+    readonly owned: string;
+    readonly slots: string | undefined;
+}
+
+function storedEmoteSettings(profile: Pick<PmdProfile, 'settings'>): StoredEmoteSettings {
+    const settings = profile.settings ?? {};
+    const slots = settings[SETTING_SLOTS];
+    return {
+        owned: String(settings[SETTING_OWNED] ?? ''),
+        slots: typeof slots === 'string' ? slots : undefined,
+    };
+}
+
+function splitIds(stored: string): string[] {
+    return stored.split(',').filter(Boolean);
+}
+
+/** The records ownership is derived from, other than what was bought. */
+type DerivedSources = Omit<EmoteOwnershipSources, 'purchased'>;
 
 /**
  * Emote ownership and the wheel's eight slots (doc 23 §11).
@@ -48,6 +73,7 @@ export class EmoteService {
     private readonly chat = inject(ChatService);
     /** The story's played beats, for a `story` row (the little dance); the default has played none. */
     private readonly playedBeats = inject(PLAYED_BEATS);
+    private readonly crashReports = inject(CrashReportService);
 
     /** Emotes ride the chat gate — an emote IS chat (doc 23 §11.3). */
     readonly enabled = this.chat.chatEnabled;
@@ -81,7 +107,39 @@ export class EmoteService {
             .sort((a, b) => a.id.localeCompare(b.id)),
     );
 
+    /**
+     * What was bought and how the wheel is arranged, as the profile last
+     * said (or as this tab last wrote it). `slots` undefined: never arranged.
+     */
+    private stored: StoredEmoteSettings = { owned: '', slots: undefined };
+    /** The emote settings the profile STREAM last carried (see `applyProfile`). */
+    private streamSeen: StoredEmoteSettings | null = null;
+    /**
+     * Moves whenever newer emote settings arrive (the stream) or are written
+     * here, so a `refresh` whose profile read started before cannot put the
+     * older settings back over them.
+     */
+    private storedRevision = 0;
+    /** Belts, pond prizes, Ledger rows and story beats, as last read. */
+    private derived: DerivedSources = { belts: [], fishingPrizes: [], ledgerSpecies: [], storyBeats: [] };
+
     constructor() {
+        // Follows the profile, never only a read at boot (`ChatService`'s
+        // rule, owner 2026-10-20): the boot read can land before the cloud
+        // save is imported, and a restore, another tab or a reset moves the
+        // two settings without this service writing them. A wheel holding a
+        // copy from before showed a purchase on neither the wheel nor the
+        // Arrange list while the shop had already taken it off the shelf
+        // (in-game report, 2026-12-18).
+        this.save
+            .profileChanges()
+            .pipe(takeUntilDestroyed())
+            .subscribe({
+                next: profile => this.applyProfile(profile),
+                error: () => {
+                    /* the reads in `refresh` still hold the wheel */
+                },
+            });
         void this.refresh();
         // A story emote is earned the moment its beat is written (the little
         // dance, at the end of the second Lantern Festival), so the wheel
@@ -102,43 +160,76 @@ export class EmoteService {
     /**
      * Re-derive ownership and re-read the wheel.
      *
-     * Called on construction, after a Wares purchase, and after anything
-     * that could have moved a belt / prize / ledger row. Cheap enough to
-     * call speculatively: four record reads and a set union, and running it
-     * twice is indistinguishable from running it once.
+     * Called on construction, when a story beat is written, and by anything
+     * that could have moved a belt / prize / ledger row. Cheap enough to call
+     * speculatively: five record reads and a set union, and running it twice
+     * is indistinguishable from running it once.
+     *
+     * Each source is read on its own, and one that fails keeps what it last
+     * read. A single throw used to drop the whole set to the six starters,
+     * purchases included, so one bad record read took a bought emote off the
+     * wheel and the Arrange list until the next reload.
      */
     async refresh(): Promise<void> {
-        try {
-            const [profile, dojo, fishing, garden, storyBeats] = await Promise.all([
-                this.save.getProfile(),
-                this.records.dojo(),
-                this.records.getFishing(),
-                this.records.garden(),
-                this.playedStoryBeats(),
-            ]);
-            const owned = deriveOwnedEmotes({
-                purchased: String(profile.settings?.[SETTING_OWNED] ?? '')
-                    .split(',')
-                    .filter(Boolean),
-                belts: dojo.belts ?? [],
-                fishingPrizes: fishing.prizesOwned ?? [],
-                ledgerSpecies: garden.wild ?? [],
-                storyBeats,
-            });
-            this._owned.set(owned);
-            this._slots.set(parseSlots(profile.settings?.[SETTING_SLOTS], owned));
-        } catch {
-            // Offline-safe: the starter six are free and need no record at
-            // all, so a save that will not load still leaves a usable wheel.
-            const owned = deriveOwnedEmotes({
-                purchased: [],
-                belts: [],
-                fishingPrizes: [],
-                ledgerSpecies: [],
-            });
-            this._owned.set(owned);
-            this._slots.set(parseSlots(undefined, owned));
+        const revision = this.storedRevision;
+        /** One read; null when it fails (or throws before it is a promise). */
+        const keep = <T>(read: () => Promise<T>): Promise<T | null> => {
+            try {
+                return read().catch(() => null);
+            } catch {
+                return Promise.resolve(null);
+            }
+        };
+        const [profile, dojo, fishing, garden, storyBeats] = await Promise.all([
+            keep(() => this.save.getProfile()),
+            keep(() => this.records.dojo()),
+            keep(() => this.records.getFishing()),
+            keep(() => this.records.garden()),
+            keep(() => this.playedStoryBeats()),
+        ]);
+        this.derived = {
+            belts: dojo ? (dojo.belts ?? []) : this.derived.belts,
+            fishingPrizes: fishing ? (fishing.prizesOwned ?? []) : this.derived.fishingPrizes,
+            ledgerSpecies: garden ? (garden.wild ?? []) : this.derived.ledgerSpecies,
+            storyBeats: storyBeats ?? this.derived.storyBeats,
+        };
+        // A read that started before newer settings arrived is older than
+        // them: the stream (or a write here) has the last word.
+        if (profile && revision === this.storedRevision) {
+            this.stored = storedEmoteSettings(profile);
         }
+        this.publish();
+    }
+
+    /**
+     * One profile from `SaveService.profileChanges`: a write here, a cloud
+     * restore, another tab, a reset.
+     *
+     * Taken only when the STORED emote settings moved since the last profile
+     * the stream carried, not on every profile write (`ChatService.applyProfile`'s
+     * rule): `setSlot` sets its signal before its own write lands, and an
+     * unrelated write in between (money, a story flag) still carries the old
+     * wheel, which would otherwise flick the slot back until it caught up.
+     */
+    private applyProfile(profile: PmdProfile): void {
+        const next = storedEmoteSettings(profile);
+        const seen = this.streamSeen;
+        this.streamSeen = next;
+        if (seen && seen.owned === next.owned && seen.slots === next.slots) return;
+        this.stored = next;
+        this.storedRevision++;
+        this.publish();
+    }
+
+    /** The owned set and the wheel, from `stored` and `derived`. */
+    private publish(): void {
+        const owned = this.ownedFrom(splitIds(this.stored.owned));
+        this._owned.set(owned);
+        this._slots.set(parseSlots(this.stored.slots, owned));
+    }
+
+    private ownedFrom(purchased: readonly string[]): Set<string> {
+        return deriveOwnedEmotes({ ...this.derived, purchased });
     }
 
     /**
@@ -162,26 +253,67 @@ export class EmoteService {
      * Buy one at the Wares counter. Ownership only — the money has already
      * moved by the time this is called (the counter owns the wallet), and
      * an emote is not a bag item, so nothing here touches inventory.
+     *
+     * The purchase list and the wheel are read and written inside the
+     * profile lock, from what is STORED, never from this service's copy: a
+     * copy from before a cloud restore would otherwise write the older list
+     * back over the purchases the restore brought.
      */
     async grantPurchase(emoteId: string): Promise<void> {
-        if (!getEmoteDef(emoteId) || this.isOwned(emoteId)) return;
-        const next = new Set(this.owned());
-        next.add(emoteId);
-        this._owned.set(next);
-        await this.patchSettings({ [SETTING_OWNED]: [...next].sort().join(',') });
-        // A newly bought emote lands on the first free spoke, so buying it
-        // is the whole act — a purchase that then needs a second trip to an
-        // arranging panel before it does anything reads as broken.
-        const free = this.slots().indexOf(null);
-        if (free >= 0) await this.setSlot(free, emoteId);
+        if (!getEmoteDef(emoteId)) return;
+        let written: { owned: string; slots: string } | null = null;
+        try {
+            written = await this.save.mutateProfile(current => {
+                const stored = storedEmoteSettings(current);
+                const bought = splitIds(stored.owned);
+                const nextBought = bought.includes(emoteId) ? bought : [...bought, emoteId].sort();
+                const owned = this.ownedFrom(nextBought);
+                // A newly bought emote lands on the first free spoke, so buying
+                // it is the whole act — a purchase that then needs a second trip
+                // to an arranging panel before it does anything reads as broken.
+                const wheel = parseSlots(stored.slots, owned);
+                const free = wheel.indexOf(null);
+                const nextWheel = wheel.includes(emoteId) || free < 0 ? wheel : assignSlot(wheel, free, emoteId, owned);
+                const next = { owned: nextBought.join(','), slots: serialiseSlots(nextWheel) };
+                if (next.owned === stored.owned && next.slots === stored.slots) return { patch: {}, result: next };
+                return {
+                    patch: {
+                        settings: { ...(current.settings ?? {}), [SETTING_OWNED]: next.owned, [SETTING_SLOTS]: next.slots },
+                    },
+                    result: next,
+                };
+            });
+        } catch (error) {
+            // Paid for, so this session keeps it whatever the disk said.
+            this.crashReports.reportRejection('EmoteService.grantPurchase')(error);
+        }
+        if (written) {
+            this.stored = written;
+        } else {
+            const bought = splitIds(this.stored.owned);
+            if (!bought.includes(emoteId)) {
+                this.stored = { ...this.stored, owned: [...bought, emoteId].sort().join(',') };
+            }
+            const owned = this.ownedFrom(splitIds(this.stored.owned));
+            const wheel = parseSlots(this.stored.slots, owned);
+            const free = wheel.indexOf(null);
+            if (!wheel.includes(emoteId) && free >= 0) {
+                this.stored = { ...this.stored, slots: serialiseSlots(assignSlot(wheel, free, emoteId, owned)) };
+            }
+        }
+        this.storedRevision++;
+        this.publish();
     }
 
     /** Put an emote (or nothing) in a slot; persists the whole wheel. */
     async setSlot(index: number, emoteId: string | null): Promise<void> {
         const next = assignSlot(this.slots(), index, emoteId, this.owned());
         if (next === this.slots()) return;
+        const slots = serialiseSlots(next);
+        this.stored = { ...this.stored, slots };
+        this.storedRevision++;
         this._slots.set(next);
-        await this.patchSettings({ [SETTING_SLOTS]: serialiseSlots(next) });
+        await this.patchSettings({ [SETTING_SLOTS]: slots });
     }
 
     /**

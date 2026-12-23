@@ -3156,17 +3156,17 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(drops.map(event => event.body)).toEqual([
             {
                 kind: 'itemDropped', byPeerId: HOST, at: { x: 7, y: 6 }, itemKey: POKE_MONEY_ITEM_ID,
-                count: 42, instanceId: `i2:${drops[0].seq}`,
+                count: 42, instanceId: `i2:${drops[0].seq}`, spawned: true,
             },
             {
                 kind: 'itemDropped', byPeerId: HOST, at: { x: 8, y: 6 }, itemKey: POKE_MONEY_ITEM_ID,
-                count: BALANCE.itemStackCap, instanceId: `i2:${drops[1].seq}`,
+                count: BALANCE.itemStackCap, instanceId: `i2:${drops[1].seq}`, spawned: true,
             },
         ]);
         // The reduced floor holds each pile as its own claimable instance.
         const items = Object.values(replay(events, state).items ?? {});
-        expect(items).toContainEqual({ id: `i2:${drops[0].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: 42 });
-        expect(items).toContainEqual({ id: `i2:${drops[1].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: BALANCE.itemStackCap });
+        expect(items).toContainEqual({ id: `i2:${drops[0].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: 42, spawned: true });
+        expect(items).toContainEqual({ id: `i2:${drops[1].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: BALANCE.itemStackCap, spawned: true });
     });
 
     it('orders no item for a strike with no drops', () => {

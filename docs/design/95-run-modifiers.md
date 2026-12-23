@@ -1,7 +1,7 @@
 # 95. Run modifiers on the Weekly Trial: Hallucination and Trawl first
 
 _Provenance: **a design approved by the owner on 2026-12-21, with the
-recommended answer to every question in §7; nothing built** (written by
+recommended answer to every question in §7; RM-1 to RM-4 built** (written by
 fleet job 10618 on 2026-12-20, epic #85; the decisions recorded by fleet job
 10939 on 2026-12-21). The player request is painnodanna's "Run
 Modifiers" thread on Discord (2026-12-10): nine "ribbons", each with one
@@ -178,6 +178,34 @@ the team could hold.
 - Nothing in `combat-resolver.ts` changes. The hit that drops a guise
   already exists.
 
+### §3.4 As built (RM-4, fleet job 11055, 2026-12-22)
+
+- **The guise**: `wildIllusionGuise` takes `anySpecies`. A holder of Illusion
+  is asked for its own guise first, on Illusion's own stream, so a Zorua
+  wears the same face with the omen or without. Every other body, and a
+  holder whose floor has nobody else on it, draws from the whole table on the
+  omen's salt. `hallucination.spec.ts` pins the draws.
+- **The hook**: `SpawnOptions.hallucination`, set by the scene from the run's
+  omen. `wildSpawnLook` reads it, so the opening spawn, a Monster House wave
+  and every later spawn (reinforcements, trap summons) are all covered. The
+  scene builds the Kecleon shopkeeper and his hunters itself, without a
+  guise, and the function refuses their ids as well. The Bazaar keeper is
+  not a wild spawn.
+- **The reveal**: `revealFloorMap` (`reveal-floor-map.ts`), called by the orb
+  and by the floor-entry sequence. An arrival prints no line, since the
+  floor-1 line already says it. It reveals what the orb does and no more: a
+  hidden staircase stays hidden.
+- **Spinda**: a Spinda drawn as another species loads that species' sheets
+  with no spot seed, and shows its own spots when the guise drops. A species
+  drawn as a Spinda wears the stock spots, as an Illusion holder does.
+- **The drop's line** always names Illusion. It used to name the body's
+  first ability when the body did not hold Illusion ("Its Run Away wore
+  off!"), which no body in a guise could show before this omen. That is the
+  one change in `combat-resolver.ts`.
+- **A body in its own species' guise** still drops it on the first damaging
+  hit, with Illusion's line ("Geodude was really Geodude! ..."). The line is
+  unchanged (§3.2).
+
 ## §4 Trawl
 
 ### §4.1 The rule
@@ -221,6 +249,30 @@ the team could hold.
 - The scene: one gathering effect (the items fly to the leader) and the
   prompt. With reduced motion, the items simply vanish and the prompt
   opens.
+
+### §4.4 As built (RM-3, fleet job 11053, 2026-12-21)
+
+- **The operation**: `DungeonStateManager.getLyingItems` / `takeLyingItems`,
+  in the floor's scan order. A detour room (`markDetourRoom`) lists nothing.
+  That covers the sealed chamber and the Secret Bazaar (§4.1) and also the
+  hidden staircase's treasure room, which §4.1 did not name: it is behind its
+  own door too, and it lies between two floors rather than being one.
+- **The pick**: `TurnEngine.applyTrawl`, right after `applyFloorEntryPickup`.
+  `TrawlPickDialogComponent` lists the items as bag rows with "Keep none"
+  last, and the bag's item box says what the one under the cursor does. It is
+  asked even for a single item, and not at all on a floor with nothing lying
+  on it. Escape and B do nothing: taking nothing is a row, so a stray press on
+  arrival cannot cost the pick.
+- **A full bag**: the kept item is laid at the leader's feet and the full-bag
+  prompt asks. A swap leaves the dropped stack there. Leaving it leaves the
+  kept item there, to walk back onto. The prompt and the log say "kept" and
+  "at your feet" rather than "stepped on" and "stepped over".
+- **The input log**: `{ kind: 'choice', prompt: 'trawl', keep }`, the kept
+  item's key or null, and then the `full-bag` choice when it was asked. The
+  log's token is `T.n` / `T-` in pmd-contracts' `seeded-input-log.ts`. A
+  client pinned before it drops the pick and its log still reads. api-time
+  has to run the contract with the token before a client that writes it
+  plays an omen week (from 2027-W02), or it refuses that log.
 
 ## §5 Co-op, for later
 
@@ -293,4 +345,6 @@ yet (Open items).
 ## Open items
 
 - none (proposed by fleet job 10939 on 2026-12-21 as fleet tickets `rm-1`
-  to `rm-4`, ids not yet assigned): the build of §8, RM-1 to RM-4.
+  to `rm-4`, ids not known here) done: the build of §8, RM-1 to RM-4.
+- none (built 2026-12-22: the `libs/pmd-shared` pin has the `T` token, and
+  the recorder writes the Trawl pick, §4.4).

@@ -120,8 +120,9 @@ describe('Glaive Rush: the move', () => {
         expect(mechanics.sources.selfStatus).toBe('dex');
         expect(mechanics.categories).toContain('status-chance');
         // The dex's other self volatiles are not states here: a recharge is
-        // `recharge`'s, and Outrage's lock, Roost and Uproar are none.
-        for (const name of ['Hyper Beam', 'Outrage', 'Roost', 'Uproar', 'Rage', 'Tackle']) {
+        // `recharge`'s, Roost's is doc 98's, and Outrage's lock and Uproar are none.
+        expect(getMoveMechanics('Roost').selfStatus).toBe('roosting');
+        for (const name of ['Hyper Beam', 'Outrage', 'Uproar', 'Rage', 'Tackle']) {
             expect(getMoveMechanics(name).selfStatus, name).toBeNull();
         }
     });

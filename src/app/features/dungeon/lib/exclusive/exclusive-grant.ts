@@ -15,15 +15,21 @@
  * - Max HP: `maxHp` and `hp` go up together (`applyPermanentBoosts`' rule).
  *   A body that is down stays at 0 HP, so a grant never stands anyone up.
  *   Coming off, `hp` is held to the new maximum.
- * - The items whose effect is an ability mechanic (EX-1c, EX-1d) or PP
- *   Saver (EX-1d) are recorded as they are, with nothing to add or take
- *   away: `mechanicsOf` in `ability-engine.ts` reads them off the record
- *   (`exclusiveMechanicsOf`), and `iqPpSaver` reads PP Saver
- *   (`exclusivePpSaver`).
+ * - The items whose effect is an ability mechanic (EX-1c, EX-1d, EX-6a,
+ *   EX-3a), PP Saver (EX-1d), one of EX-6a's readers or a weather's speed
+ *   (EX-3a) are recorded as they are, with nothing to add or take away:
+ *   `mechanicsOf` in `ability-engine.ts` reads them off the record
+ *   (`exclusiveMechanicsOf`), `iqPpSaver` reads PP Saver
+ *   (`exclusivePpSaver`), the screens, the damage layer and the counter
+ *   read theirs (`exclusivePiercesScreens`, `exclusiveDamageScalar`,
+ *   `exclusiveCounter`), and the status engine holds the speed
+ *   (`exclusiveWeatherSpeeds`), so it comes off on the body's next speed
+ *   tick. A type AI Brooch gave (EX-6g) goes with the item, here.
  */
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook';
+import { endTypeShiftWithoutItem } from './exclusive-type-shift';
 
 /**
  * Bring `stats` from the grant it records to `grant`. Returns whether any
@@ -55,6 +61,7 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
     if (!sameExclusiveItems(had.mechanics ?? [], mechanics)) changed = true;
     else if (had.mechanics) kept.mechanics = had.mechanics;
     if (changed) stats.exclusiveGrant = Object.keys(kept).length > 0 ? kept : undefined;
+    if (endTypeShiftWithoutItem(stats)) changed = true;
     return changed;
 }
 

@@ -2,13 +2,17 @@
     "$comment": [
         "Files allowed to hold English string literals, with the count and why (scripts/english-literals.mjs, run by `pnpm run lint`).",
         "Categories: internal (never rendered: ids, diagnostics, logs, validators), dev-only (developer tools),",
-        "data-known (registry data kept in English for now: moves by owner decision 2026-12-03; items, species, abilities, IQ skills under #5348; the wiki; credits),",
+        "data-known (registry data kept in English for now: moves by owner decision 2026-12-03; species, abilities, IQ skills under #5348; item names are the English source of item_names.*, shown through item-name.ts, #7288; the wiki; credits),",
         "stays-english (shown but deliberately English: brands, key names, codes). Built from the 2026-12-03 line-by-line audit."
     ],
     "files": {
         "src/app/app.routes.ts": {
             "count": 1,
             "reason": "data-known 1: wiki page title: the wiki is English by design"
+        },
+        "src/app/core/scenes/base/base.scene.ts": {
+            "count": 1,
+            "reason": "internal 1: fixed crash-report message for a refused scene change; never rendered"
         },
         "src/app/core/scenes/base/scene-load-cancelled.ts": {
             "count": 1,
@@ -55,8 +59,8 @@
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
-            "count": 2,
-            "reason": "internal 2: crash-report daily summary message parts (Sentry)"
+            "count": 3,
+            "reason": "internal 3: crash-report daily summary message parts (Sentry)"
         },
         "src/app/core/services/database/level-cap-repair.ts": {
             "count": 1,
@@ -111,7 +115,7 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
-            "count": 21,
+            "count": 25,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
@@ -251,11 +255,11 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 150,
+            "count": 146,
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 22,
+            "count": 23,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -269,10 +273,6 @@
         "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
             "count": 1,
             "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
-        },
-        "src/app/features/dungeon/scenes/ally-revive-prompt.ts": {
-            "count": 1,
-            "reason": "data-known 1: the item name Reviver Seed, passed as a param (#5348)"
         },
         "src/app/features/dungeon/scenes/dungeon.scene.ts": {
             "count": 3,
@@ -301,10 +301,6 @@
         "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
-        "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
-            "count": 1,
-            "reason": "data-known 1: Link Box item name fallback (registry)"
         },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
@@ -458,10 +454,6 @@
             "count": 17,
             "reason": "internal 17: chart validator messages (rhythm:validate)"
         },
-        "src/app/features/rhythm/scenes/club.scene.ts": {
-            "count": 1,
-            "reason": "data-known 1: item-name fallback (registry item name)"
-        },
         "src/app/features/story/config/story-runs.config.ts": {
             "count": 3,
             "reason": "internal 2: English displayName fallback; the UI shows story.runs.*.name; stays-english 1: Chime's kit, a move name (move names stay English, owner)"
@@ -614,6 +606,10 @@
             "count": 16,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-exclusive.content.ts": {
+            "count": 43,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-floor-loot.content.ts": {
             "count": 41,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -627,15 +623,15 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
-            "count": 91,
+            "count": 93,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 152,
+            "count": 158,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1518,
+            "count": 1544,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -652,7 +648,7 @@
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
-            "reason": "data-known 8: item name (deposit boxes are items): #5348"
+            "reason": "data-known 8: item name (deposit boxes are items), the English source of item_names.id.* (#7288)"
         },
         "src/app/shared/config/dojo/dojo.config.ts": {
             "count": 17,
@@ -672,27 +668,27 @@
         },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
-            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): species, dungeon and episode names under #5348; exclusive item names are the English source of item_names.id.* (item-name.ts)"
         },
         "src/app/shared/config/exclusive-items/exclusive-effect-text.ts": {
             "count": 44,
             "reason": "data-known 44: the exclusive items' Info text and effect lines (doc 88 §3, EX-1a): describeItem shows them and the exclusive item audit (docs/audit) reads them; item text under #5348"
         },
         "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
-            "count": 43,
-            "reason": "internal 43: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
+            "count": 52,
+            "reason": "internal 45: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
         },
         "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
             "count": 14,
-            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): exclusive item names, the English source of item_names.id.* (item-name.ts), and the addition note"
         },
         "src/app/shared/config/exclusive-items/exclusive-item-id.ts": {
             "count": 1,
             "reason": "internal 1: ID_TAKEN's lookup key, the source item name Lucky Charm matched against the table, never rendered"
         },
         "src/app/shared/config/exclusive-items/exclusive-items.tracking.ts": {
-            "count": 16,
-            "reason": "internal 16: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
+            "count": 76,
+            "reason": "internal 55: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
         },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
@@ -703,12 +699,12 @@
             "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"
         },
         "src/app/shared/config/furniture-registry.ts": {
-            "count": 344,
-            "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
+            "count": 346,
+            "reason": "data-known 346: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
             "count": 394,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -736,7 +732,7 @@
         },
         "src/app/shared/config/swatch-registry.ts": {
             "count": 8,
-            "reason": "data-known 8: themeName, the source of the bag item name (#5348); the UI shows story.home.swatch.*"
+            "reason": "data-known 8: themeName, the source of the English bag item name (item_names.wallpaper and .floor, #7288); the UI shows story.home.swatch.*"
         },
         "src/app/shared/config/town/townsfolk.config.ts": {
             "count": 3,
@@ -750,6 +746,10 @@
             "count": 2,
             "reason": "internal 1: enum value used as an id; data-known 1: trap name: CLAUDE.md content rules keep trap names English as registry params"
         },
+        "src/app/shared/config/treasure-box.config.ts": {
+            "count": 1,
+            "reason": "data-known 1: item name (the Treasure Box is an item): #5348"
+        },
         "src/app/shared/config/zones/zone-contract.ts": {
             "count": 14,
             "reason": "internal 14: REGION_TAGS lookup key (catalogue group name -> tag), never rendered"
@@ -759,7 +759,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 321,
+            "count": 329,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -835,7 +835,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 12,
+            "count": 52,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {

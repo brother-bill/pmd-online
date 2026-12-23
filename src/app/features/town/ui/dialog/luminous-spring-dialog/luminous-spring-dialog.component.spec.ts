@@ -4,6 +4,8 @@ import { Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
+import { packText, switchablePack } from '../../../../../../testing/switchable-pack';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { LuminousSpringDialogComponent, type LuminousSpringDialogData } from './luminous-spring-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
@@ -167,6 +169,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         bag: { itemId: string; qty: number }[] = [],
         storage: { itemId: string; qty: number; lockedQty: number }[] = [],
         data: LuminousSpringDialogData | null = null,
+        pack?: ReturnType<typeof switchablePack>,
     ): Promise<HTMLElement> {
         const collections = {
             pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
@@ -197,6 +200,12 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 { provide: EvolutionSceneService, useValue: { playRoster: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: data },
                 { provide: TownLightingService, useValue: { now: () => springNow } },
+                ...(pack
+                    ? [
+                          { provide: TranslateService, useValue: { instant: pack.instant } },
+                          { provide: PAGE_LANGUAGE, useValue: pack.language },
+                      ]
+                    : []),
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(LuminousSpringDialogComponent);
@@ -234,6 +243,38 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         expect(el.querySelector('button.action')).toBeNull();
         // The Ribbon's rule is on the page.
         expect(text(el)).toContain('It never replaces a stone or another evolution item');
+    });
+
+    it("names the item, its boxes and the cost in the player's language, through a switch", async () => {
+        const pack = switchablePack('es');
+        const el = await open(
+            [
+                member('skitty', 'Skitty', 300),
+                member('gligar', 'Gligar', 207, { heldItem: 'razor_fang' }),
+                member('eevee', 'Eevee', 133),
+                member('woobat', 'Woobat', 527),
+            ],
+            [{ itemId: 'fire_stone', qty: 1 }],
+            [],
+            null,
+            pack,
+        );
+        const itemNames = () => [...el.querySelectorAll('.need .item')].map(text);
+        const costs = () => [...el.querySelectorAll('.cost')].map(text);
+        const sources = () => [...el.querySelectorAll('.sources li')].map(text).join(' ');
+        expect(itemNames()).toContain('Piedra Lunar');
+        expect(itemNames()).toContain('Lazo Luminoso');
+        expect(costs()).toContain(`(${packText('es', 'item_names.id.fire_stone')})`);
+        expect(costs().join(' ')).toContain(packText('es', 'item_names.id.razor_fang'));
+        expect(sources()).toContain(packText('es', 'item_names.id.box_pretty'));
+        expect(sources()).not.toContain('Pretty Box');
+
+        pack.language.set('en');
+        fixture.detectChanges();
+        expect(itemNames()).toContain('Moon Stone');
+        expect(itemNames()).toContain('Luminous Ribbon');
+        expect(costs()).toContain('(Fire Stone)');
+        expect(sources()).toContain('Pretty Box');
     });
 
     it('points at storage when the stone is there, not in the bag', async () => {
