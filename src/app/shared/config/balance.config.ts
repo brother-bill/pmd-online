@@ -5773,6 +5773,13 @@ export const BALANCE = {
          */
         fileTimeoutMs: 20_000,
         /**
+         * The waits before a dungeon floor's tileset is asked for again when
+         * neither it nor a stand-in loaded (`DungeonScene.floorTileset`): a
+         * link that dropped for a moment is back before the player is asked.
+         * No new try starts past `timeLimitMs`; the card asks then.
+         */
+        tilesetRetryDelaysMs: [1_000, 3_000],
+        /**
          * A place's name stays up at least this long, so a door whose scene
          * is cached reads as a title card rather than a flash of text. The
          * load counts toward it. A dungeon floor holds `floorCardHoldMs`.
