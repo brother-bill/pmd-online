@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
@@ -21,7 +21,8 @@ import type { ConfirmData } from '../../../../shared/components/dialog/confirm-d
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
-import { ACCESSORIES, isEarnedAccessory } from '../../../../shared/config/accessories.config';
+import { WardrobeDialogComponent, type WardrobeData } from '../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { ACCESSORIES, isEarnedAccessory, type AccessoryLook } from '../../../../shared/config/accessories.config';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { playerBadgesOf, type CardWithBadges, type PlayerBadgeView } from '../../../../shared/lib/player-badges/player-badges';
 import { FriendsService, type FriendsActionResult } from '../../../multiplayer/services/friends.service';
@@ -126,6 +127,14 @@ async function setup(options: Setup = {}) {
     const ownedRead = vi.fn(async (): Promise<ReadonlySet<string>> => new Set(options.owned ?? []));
     const wearResults: boolean[] = [];
     const wear = vi.fn(async (_rosterId: string, _ids: readonly string[]) => wearResults.shift() ?? true);
+    const settled = vi.fn(async () => undefined);
+    /** The Wardrobe dialog, as `DialogService.open` answers: closed by the test with what it saved, or nothing. */
+    const wardrobes: { component: unknown; config: { data: WardrobeData }; closed: Subject<AccessoryLook | undefined> }[] = [];
+    const openDialog = vi.fn((component: unknown, config: { data: WardrobeData }) => {
+        const closed = new Subject<AccessoryLook | undefined>();
+        wardrobes.push({ component, config, closed });
+        return { closed };
+    });
     const device = signal<InputDevice>('keyboard');
     const dialogsOpen = signal(false);
     const portraitTouch = signal(options.portraitTouch ?? false);
@@ -197,10 +206,10 @@ async function setup(options: Setup = {}) {
                     getCurrentLang: () => 'en',
                 },
             },
-            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput, confirm } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput, confirm, open: openDialog } },
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
-            { provide: OwnLookService, useValue: { owned: ownedRead, wear } },
+            { provide: OwnLookService, useValue: { owned: ownedRead, wear, settled } },
             {
                 provide: GuildRollService,
                 useValue: {
@@ -266,6 +275,7 @@ async function setup(options: Setup = {}) {
         await settle();
     };
     const editLook = () => popover()?.querySelector<HTMLButtonElement>('button.edit-look') ?? null;
+    const adjust = () => popover()?.querySelector<HTMLButtonElement>('button.adjust-look') ?? null;
     const radios = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.look input[type=radio]') ?? [])];
     const radio = (id: string, slot: string) =>
         radios().find(input => input.value === id && input.name.endsWith(`-${slot}`)) ?? null;
@@ -281,7 +291,7 @@ async function setup(options: Setup = {}) {
         badgeIds, loadOnce, loadMyGuild,
         fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
-        editLook, radios, radio,
+        editLook, radios, radio, adjust, settled, wardrobes,
         report, reportOutcomes, reportedPeers, reportToggle, reasons, sendReport, notice,
         muted, toggleMute, mute, invite, inviteOutcomes, setInvite, announce, inviteButton, muteButton,
         openFriendChat, confirm, accountVersion, block, blockWorldPeer,
@@ -1028,6 +1038,120 @@ describe('PlayerCardComponent', () => {
             expect(h.card.opensInLook()).toBe(false);
             expect(h.editLook()).toBeNull();
             expect(h.ownedRead).not.toHaveBeenCalled();
+        });
+
+        describe('Adjust (owner 2026-12-23)', () => {
+            const NUDGED = { hat: { x: 2, y: -3, rotation: 0, layer: 'auto' as const } };
+            const openLook = async (h: Awaited<ReturnType<typeof setup>>, card = own({ accessories: [FREE_HAT.id] }), draw = figures()) => {
+                await h.open(card, 'key', draw);
+                h.editLook()!.click();
+                await h.settle();
+                return draw;
+            };
+
+            it('is there in Edit look only, once the pieces are in', async () => {
+                const h = await setup();
+                await h.open(own());
+                expect(h.adjust()).toBeNull();
+                h.editLook()!.click();
+                await h.settle();
+                expect(h.adjust()!.textContent!.trim()).toBe('story.wardrobe.tab.adjust');
+                h.editLook()!.click();
+                await h.settle();
+                expect(h.adjust()).toBeNull();
+            });
+
+            it("opens the wardrobe on its Adjust tab for the card's Pokémon, by its nickname when it has one", async () => {
+                const h = await setup();
+                await openLook(h);
+                h.adjust()!.click();
+                // It holds focus before the dialog opens, which is where the dialog gives it back.
+                expect(document.activeElement).toBe(h.adjust());
+                // A second press while it opens opens no second one.
+                h.adjust()!.click();
+                await h.settle();
+                expect(h.wardrobes).toHaveLength(1);
+                expect(h.wardrobes[0].component).toBe(WardrobeDialogComponent);
+                expect(h.wardrobes[0].config.data).toEqual({ rosterId: 'leader-1', species: 'Charizard', tab: 'adjust' });
+                h.wardrobes[0].closed.next(undefined);
+                await openLook(h, { ...own(), own: { rosterId: 'leader-1', origin: null, nickname: 'Blaze' } });
+                h.adjust()!.click();
+                await h.settle();
+                expect(h.wardrobes[1].config.data.species).toBe('Blaze');
+            });
+
+            it("waits for Edit look's own save, so the wardrobe never starts from an older look", async () => {
+                const h = await setup();
+                await openLook(h);
+                let written!: () => void;
+                h.settled.mockReturnValueOnce(new Promise<undefined>(resolve => (written = () => resolve(undefined))));
+                h.adjust()!.click();
+                await h.settle();
+                expect(h.wardrobes).toHaveLength(0);
+                written();
+                await h.settle();
+                expect(h.wardrobes).toHaveLength(1);
+            });
+
+            it('opens nothing when the card closed, or left Edit look, while it waited', async () => {
+                const h = await setup();
+                await openLook(h);
+                let written!: () => void;
+                h.settled.mockReturnValueOnce(new Promise<undefined>(resolve => (written = () => resolve(undefined))));
+                h.adjust()!.click();
+                h.editLook()!.click();
+                written();
+                await h.settle();
+                expect(h.wardrobes).toHaveLength(0);
+                // …and Adjust still works the next time.
+                h.editLook()!.click();
+                await h.settle();
+                h.adjust()!.click();
+                await h.settle();
+                expect(h.wardrobes).toHaveLength(1);
+            });
+
+            it("a save in it is the card's look at once, and what Edit look goes on from", async () => {
+                const h = await setup({ owned: [OWNED_HAT.id] });
+                const draw = await openLook(h);
+                h.adjust()!.click();
+                await h.settle();
+                // Pieces changed there too: the wardrobe has both tabs.
+                h.wardrobes[0].closed.next({ ids: [OWNED_HAT.id], fit: NUDGED });
+                await h.settle();
+                expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], NUDGED);
+                expect(h.radio(OWNED_HAT.id, 'hat')!.checked).toBe(true);
+                expect(h.wear).not.toHaveBeenCalled();
+                // The next piece is put on over that look; when it fails to save, that look comes back, nudge and all.
+                h.wearResults.push(false);
+                h.radio(FREE_HAT.id, 'hat')!.click();
+                await h.settle();
+                expect(h.wear).toHaveBeenLastCalledWith('leader-1', [FREE_HAT.id]);
+                expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
+                expect(h.card.target()!.presence.fit).toEqual(NUDGED);
+            });
+
+            it('a cancel changes nothing', async () => {
+                const h = await setup();
+                const draw = await openLook(h);
+                const drawn = draw.mock.calls.length;
+                h.adjust()!.click();
+                await h.settle();
+                h.wardrobes[0].closed.next(undefined);
+                await h.settle();
+                expect(draw.mock.calls).toHaveLength(drawn);
+                expect(h.card.target()!.presence.accessories).toEqual([FREE_HAT.id]);
+            });
+
+            it('Escape on it leaves Edit look with focus on the toggle, never dropped', async () => {
+                const h = await setup();
+                await openLook(h);
+                h.adjust()!.focus();
+                h.adjust()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                await h.settle();
+                expect(h.adjust()).toBeNull();
+                expect(document.activeElement).toBe(h.editLook());
+            });
         });
 
         it('on a portrait phone, the pieces are in the band sheet', async () => {
