@@ -43,7 +43,8 @@ import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type Deco
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { PACK_HOME_MOST, countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
-import { packSetEffect, packSets, setsIn, type PackSet, type RoomEffect } from '../../../view-3d/rooms/pack-sets';
+import { packSetEffect, packSets, setsIn, type PackSet } from '../../../view-3d/rooms/pack-sets';
+import type { RoomEffect } from '../../../view-3d/rooms/pack-set-effect';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { LeftOffService } from '../../../services/left-off.service';

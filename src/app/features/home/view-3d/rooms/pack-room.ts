@@ -1,7 +1,7 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
 import { HOME_PLAN_START, homePart, makeRoom, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
-import type { RoomEffect } from './pack-sets';
+import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';

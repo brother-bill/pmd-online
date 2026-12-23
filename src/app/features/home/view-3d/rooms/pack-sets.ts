@@ -1,6 +1,6 @@
-import type { RoomAmbience } from '../../../../shared/config/room-effects.config';
 import type { PackRoomSet } from './pack-room';
 import type { CatalogPiece } from './pack-room-decor';
+import type { PackSetEffect } from './pack-set-effect';
 import { WARES_ROOMS, wareId } from './pack-room-wares';
 
 /**
@@ -45,18 +45,6 @@ export function setsIn(sets: readonly PackSet[], wares: ReadonlySet<string>): re
         })
         .filter(({ placed }) => placed > 0)
         .sort((a, b) => b.placed / b.set.needed - a.placed / a.set.needed);
-}
-
-/** What a finished set does to its room. The light stays the player's own choice. */
-export interface PackSetEffect {
-    readonly ambience?: RoomAmbience;
-    /** Whoever of the team is in the room sleeps. */
-    readonly sleep?: true;
-}
-
-/** What a finished set does to one room of a home. */
-export interface RoomEffect extends PackSetEffect {
-    readonly room: number;
 }
 
 /** By the sort of room the set is; any other sparkles. */

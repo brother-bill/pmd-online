@@ -47,7 +47,7 @@ import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHan
 import { RoomGuests } from './pack-room-guests';
 import { PackPieces } from './pack-room-pieces';
 import { PackSet, type PackUse } from './pack-room-set';
-import type { RoomEffect } from './pack-sets';
+import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
 
