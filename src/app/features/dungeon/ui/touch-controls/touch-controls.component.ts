@@ -57,7 +57,7 @@ import {
  * bottom-docked panel may use without covering any of them
  * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
  * the portrait deck and between the landscape corners, and on its side the
- * dungeon's bottom bar keeps between the corners above START (`barBand`).
+ * dungeon's slim row keeps between the corners above START (`barBand`).
  *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
@@ -565,19 +565,6 @@ import {
                     --diamond-size: calc(3 * var(--face-size) + 4px);
                 }
 
-                /* A phone on its side is short of height, not of thumbs: the
-                   clusters stand half the gap from the foot (the home bar's
-                   own inset still under them), which is the room the
-                   requests and the log get back above L and R. */
-                @media (max-height: 500px) {
-                    .stick-zone,
-                    .diamond,
-                    .shoulder-l,
-                    .shoulder-r {
-                        --edge-b: calc(12px + env(safe-area-inset-bottom));
-                    }
-                }
-
                 /* The bottom-left of the screen, short of the ! pill left of
                    the centred START (its left edge is 50vw - 94px; 8px
                    clear). The zone itself takes no touches here — it sits over
@@ -603,24 +590,46 @@ import {
                     bottom: var(--edge-b);
                 }
 
-                /* L and R level with each other, as on a real pad (owner
-                   2026-12-22: each used to stand on its own cluster, 38px
-                   apart), 12px over the diamond, and each centred over its
-                   thumb's cluster. L's place leaves the screen's edge free,
-                   so the dungeon's party column runs down past it. */
-                .shoulder-l,
-                .shoulder-r {
-                    bottom: calc(var(--edge-b) + var(--diamond-size) + 12px);
-                }
-
                 .shoulder-l {
-                    left: calc(var(--edge-l) + var(--stick-size) / 2);
-                    transform: translateX(-50%);
+                    left: var(--edge-l);
+                    bottom: calc(var(--edge-b) + var(--stick-size) + 18px);
                 }
 
                 .shoulder-r {
-                    right: calc(var(--edge-r) + var(--diamond-size) / 2);
-                    transform: translateX(50%);
+                    right: var(--edge-r);
+                    bottom: calc(var(--edge-b) + var(--diamond-size) + 18px);
+                }
+
+                /* A phone on its side is short of height, not of thumbs: the
+                   clusters stand half the gap from the foot (the home bar's
+                   own inset still under them). L and R stand level with each
+                   other, as on a real pad (owner 2026-12-22: each stood on
+                   its own cluster, 38px apart), 12px over the diamond, each
+                   centered over its thumb's cluster. L's place leaves the
+                   screen's edge free, so the dungeon's party column runs
+                   down past it. */
+                @media (max-height: 500px) {
+                    .stick-zone,
+                    .diamond,
+                    .shoulder-l,
+                    .shoulder-r {
+                        --edge-b: calc(12px + env(safe-area-inset-bottom));
+                    }
+
+                    .shoulder-l,
+                    .shoulder-r {
+                        bottom: calc(var(--edge-b) + var(--diamond-size) + 12px);
+                    }
+
+                    .shoulder-l {
+                        left: calc(var(--edge-l) + var(--stick-size) / 2);
+                        transform: translateX(-50%);
+                    }
+
+                    .shoulder-r {
+                        right: calc(var(--edge-r) + var(--diamond-size) / 2);
+                        transform: translateX(50%);
+                    }
                 }
 
                 /* Select left, Start right: ! ends 8px short of START's
@@ -889,7 +898,7 @@ export class TouchControlsComponent {
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
         publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
-        // The dungeon's bottom bar keeps between the corners, above START
+        // The dungeon's slim row keeps between the corners, above START
         // (doc 69 §7): its own sides, not the story box's evened ones.
         publishBarBand(root, deck ? barBand(deck) : null);
     }

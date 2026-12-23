@@ -3,6 +3,7 @@ import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { UI_TOUCH_TARGET_PX } from '../../../../shared/config/ui-scale.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import type { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 
@@ -221,4 +222,18 @@ export function quickCellLabel(cell: QuickCell, t: Translate, key: string | null
     if (cell.kind === 'spent') return withKey(t('dungeon.hud.items.slot_none_left', { item: name }));
     if (item.sticky) return withKey(t('dungeon.hud.items.slot_stuck', { item: name, marker: t('story.bag.sticky.marker') }));
     return withKey(t('dungeon.hud.items.slot_count', { item: name, count: item.count }));
+}
+
+/** The slim row's numbers in CSS px (doc 69 §7): four moves at their narrowest, a slot, and the gap. */
+const SLIM_ROW = { move: 50, moves: 4, slot: UI_TOUCH_TARGET_PX, gap: 3, maxSlots: 4 } as const;
+
+/**
+ * How many quick slots stand beside four moves in a row `widthPx` CSS px
+ * wide: the column the touch deck leaves, 318 at 640x360 and 522 at 844x390.
+ * Always counted for four moves, so learning one never moves a slot.
+ */
+export function slimSlotCount(widthPx: number): number {
+    const moves = SLIM_ROW.moves * SLIM_ROW.move + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
+    const room = Math.floor((widthPx - moves) / (SLIM_ROW.slot + SLIM_ROW.gap));
+    return Math.max(0, Math.min(SLIM_ROW.maxSlots, room));
 }

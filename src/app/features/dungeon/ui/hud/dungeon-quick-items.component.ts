@@ -8,6 +8,7 @@ import {
     afterRenderEffect,
     computed,
     inject,
+    input,
     output,
     signal,
     viewChild,
@@ -22,8 +23,6 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
-import { UiSettingsService, touchDeckShown } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { keyName, padButtonName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -101,16 +100,13 @@ import {
  * This component only reports which; the overlay owns the menu. A pointer
  * press never takes focus, so Space after a tap is still the walker's.
  *
- * On a phone (`PhoneLayoutService.phone`, either way up; doc 69 §7) a page
- * is ONE row of four: quick slots 1-4, then 5-8, then the rest of the bag
- * four at a time, with the same ‹ › at its sides. Every cell, both arrows,
- * Bag and Menu are a finger's 44 CSS px or more at any UI size
- * (`chrome.$touch-floor`). Upright the row sits beside Menu. On its side it
- * is the bar's top row, over the move cards and Menu, the bar stands between
- * the touch deck's corners above START (the overlay's grid and `barBand`),
- * and the strip's Items button folds the row away (`rowFolded`, kept on the
- * device). While the touch deck is up there is no Bag button: its R opens
- * the items (`rOpensItems`), and Menu has the bag.
+ * On a phone held upright (`PhoneLayoutService.phone` and `portrait`; doc
+ * 69 §7) a page is ONE row of four: quick slots 1-4, then 5-8, then the
+ * rest of the bag four at a time, with the same ‹ › at its sides. Every
+ * cell and both arrows are a finger's 44 CSS px or more at any UI size
+ * (`$touch-floor` below). On a phone on its side the strip still folds away
+ * behind the Bag's count: there the touch deck's face diamond and START
+ * stand over the bar's row (measured 2026-12-09, doc 69 §7).
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -128,18 +124,19 @@ import {
         // After the roving toolbar's own keydown (it is a descendant): the
         // strip's cross-page moves land here (onStripKeydownCapture).
         '(keydown)': 'settleStripFocus()',
+        '[class.slim]': 'slimSlots() !== null',
     },
     template: `
         <div
             #strip
-            id="dhud-quick-row"
             class="strip"
-            [hidden]="rowFolded()"
             data-hud-obstacle
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
+            [hidden]="slimSlots() === 0"
             (wheel)="onWheel($event)">
+            @if (slimSlots() === null) {
             <button
                 type="button"
                 libGameBtn
@@ -153,6 +150,7 @@ import {
                 (click)="pageBy(-1)">
                 <app-hud-icon class="chevron" name="chevron-left" />
             </button>
+            }
             <div class="slots" libRovingToolbar [attr.aria-label]="toolbarLabel()">
             @for (cell of shownCells(); track $index) {
             <!-- One button per position, whatever it holds, so the focus a
@@ -204,6 +202,7 @@ import {
             }
             }
             </div>
+            @if (slimSlots() === null) {
             <button
                 type="button"
                 libGameBtn
@@ -218,13 +217,12 @@ import {
                 <app-hud-icon class="chevron" name="chevron-right" />
             </button>
             <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
+            }
         </div>
         <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
-        <div #system class="system" data-hud-group="system" libRovingToolbar
-            [attr.aria-label]="t(rOpensItems() ? 'dungeon.hud.items.menu' : 'dungeon.hud.items.system_aria')">
-            @if (!rOpensItems()) {
+        <div #system class="system" data-hud-group="system" [hidden]="slimSlots() !== null" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
             <button
                 type="button"
                 libGameBtn
@@ -240,7 +238,6 @@ import {
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.items.bag') }}</span>
                 <span class="bag-count" aria-hidden="true">{{ bagCount() }}</span>
             </button>
-            }
             <button
                 type="button"
                 libGameBtn
@@ -493,29 +490,38 @@ import {
                 display: none;
             }
 
-            /* Phone, either way up (doc 69 §7): one row of four cells a
-               page, with the arrows at its sides. Each is a finger's target,
-               44 CSS px (chrome.$touch-floor, UI_TOUCH_TARGET_PX). Upright
-               the row sits beside Bag and Menu; on its side under them (the
-               overlay's grid, below). */
+            .strip[hidden],
+            .system[hidden] {
+                display: none;
+            }
+
+            /* Phone, landscape: no strip (the Bag carries the count); the
+               deck's diamond and START stand over the bar's row there. */
+            :host-context(.phone) .strip {
+                display: none;
+            }
+
+            /* Phone, portrait (doc 69 §7): one row of four cells a page,
+               with the arrows at its sides, beside Bag and Menu. Each is a
+               finger's target, 44 CSS px (UI_TOUCH_TARGET_PX): --ui-real-px
+               is one CSS px in design px whatever the scale (the player's UI
+               size included), so this is 44 real px on every phone, and
+               never under the desktop's 54 design px. Never vw / vh. */
+            $touch-floor: max(54px, calc(44 * var(--ui-real-px, 1px)));
+
             :host-context(.phone) {
                 padding: 4px 6px;
-                --quick-slot-size: #{chrome.$touch-floor};
             }
 
-            /* No "1/2" on a phone, either way up (owner 2026-12-22: "it takes
-               up too much height, so hide it consistently when there is no
-               space"). The slots' numbers say which page of slots this is,
-               an arrow at its end is disabled, and a turn is still said. */
-            :host-context(.phone) .page-count {
-                display: none;
+            :host-context(.phone.portrait) {
+                --quick-slot-size: #{$touch-floor};
             }
 
-            .strip[hidden] {
-                display: none;
+            :host-context(.phone.portrait) .strip {
+                display: grid;
             }
 
-            :host-context(.phone) .pager {
+            :host-context(.phone.portrait) .pager {
                 width: var(--quick-slot-size);
             }
 
@@ -523,27 +529,10 @@ import {
                 flex-direction: row;
             }
 
-            /* Bag and Menu: as tall as a slot (a row stretches them) and at
-               least as wide */
-            :host-context(.phone) .sys {
+            /* Bag and Menu beside the row: as tall as a slot (the row
+               stretches them) and at least as wide */
+            :host-context(.phone.portrait) .sys {
                 min-width: max(96px, var(--quick-slot-size));
-                min-height: var(--quick-slot-size);
-            }
-
-            /* Phone, on its side (doc 69 §7): this host steps out of the box
-               (display: contents, the overlay's rule) and its two parts are
-               cells of the bar's grid: the row of four on top, centered, and
-               Menu right of the move cards under it. The host's padding went
-               with its box, so each part pads itself. */
-            :host-context(.phone.landscape) .strip {
-                grid-area: strip;
-                justify-self: center;
-                padding: 6px 6px 0;
-            }
-
-            :host-context(.phone.landscape) .system {
-                grid-area: system;
-                padding: 6px;
             }
 
             /* The count follows the word, in the row: a corner badge sat
@@ -556,6 +545,30 @@ import {
 
             :host-context(.phone) .sys.bag:disabled .bag-count {
                 display: none;
+            }
+
+            /* The slim row (a touch phone on its side, doc 69 §7): the first
+               quick slots beside the moves, a finger's 44 CSS px each, with
+               no arrows, count, Bag or Menu. R has all eight slots, and
+               START the bag. */
+            :host(.slim) {
+                --quick-slot-size: #{chrome.$touch-floor};
+                height: auto;
+                padding: 0;
+
+                .strip:not([hidden]) {
+                    display: block;
+                }
+
+                .slots {
+                    display: flex;
+                    gap: calc(3 * var(--ui-real-px, 1px));
+                }
+
+                .count,
+                .slot-no {
+                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                }
             }
         `,
     ],
@@ -570,8 +583,6 @@ export class DungeonQuickItemsComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly layout = inject(PhoneLayoutService);
-    private readonly uiSettings = inject(UiSettingsService);
-    private readonly touch = inject(TouchDeviceService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -657,31 +668,22 @@ export class DungeonQuickItemsComponent {
         return restOfBag(this.store.inventory(), slotted);
     });
 
-    /** A phone, either way up: a page is one row of four (doc 69 §7). */
-    protected readonly phoneRowShown = computed(() => this.layout.phone());
-
-    /** Folded away by the player, on a phone on its side only (`DungeonHudPrefs.quickSlots`). */
-    protected readonly rowFolded = computed(
-        () =>
-            this.layout.phone() &&
-            !this.layout.portrait() &&
-            this.uiSettings.dungeonHudPrefs(true).quickSlots === 'collapsed',
-    );
+    /** A phone held upright: a page is one row of four (doc 69 §7). */
+    protected readonly phoneRowShown = computed(() => this.layout.phone() && this.layout.portrait());
 
     /**
-     * The touch deck is drawn, so its R opens the items and a Bag button
-     * beside it says the same thing twice (owner 2026-12-22). The game
-     * host's own rule for the deck (`touchDeckShown`), so a key or a pad
-     * that takes the deck away brings Bag back.
+     * The slim row of a touch phone on its side (doc 69 §7): how many quick
+     * slots, from the first, there is room for beside the moves. Null
+     * everywhere else: the strip and its pages.
      */
-    protected readonly rOpensItems = computed(
-        () => this.touch.isTouchDevice() && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch()),
-    );
+    readonly slimSlots = input<number | null>(null);
 
-    /** Every page: the quick slots, then the rest of the bag. */
-    readonly pages = computed((): StripPage[] =>
-        stripPages(this.cells(), this.rest(), this.phoneRowShown() ? QUICK_SLOT_COLUMNS : QUICK_SLOT_COUNT),
-    );
+    /** Every page: the quick slots, then the rest of the bag. The slim row is one page, of its slots. */
+    readonly pages = computed((): StripPage[] => {
+        const slim = this.slimSlots();
+        if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
+        return stripPages(this.cells(), this.rest(), this.phoneRowShown() ? QUICK_SLOT_COLUMNS : QUICK_SLOT_COUNT);
+    });
 
     readonly pageCount = computed(() => this.pages().length);
 

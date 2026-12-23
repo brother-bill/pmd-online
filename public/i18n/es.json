@@ -6278,6 +6278,10 @@
                 },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
+                "slimBar": {
+                    "label": "Movimientos y objetos en pantalla",
+                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y objetos rápidos. No: L abre los movimientos, R los objetos rápidos y START el menú."
+                },
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."

@@ -8,7 +8,6 @@ import { keyName } from '../../../../shared/lib/controls-labels/controls-labels'
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 
@@ -21,7 +20,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
  * rebindable. Skip tutorial joined it on a tutorial floor (R70, owner
  * 2026-11-28): it floated over the bar before, nearly invisible.
  */
-export type HudToolbarButton = 'skip' | 'slots' | 'face';
+export type HudToolbarButton = 'skip' | 'face';
 
 /**
  * The keys that face in place: held Z (or C or R) on a keyboard, held Y on
@@ -79,7 +78,6 @@ function ariaKeyName(token: string): string {
                 variant="secondary"
                 libRovingToolbarItem
                 class="tool"
-                [class.pmd-hud-btn]="slotsFold()"
                 data-hud-tool="skip"
                 [disabled]="skip.busy()"
                 [attr.aria-busy]="skip.busy() || null"
@@ -91,35 +89,14 @@ function ariaKeyName(token: string): string {
                 <lib-game-glyph class="key" decorative [keys]="skipGlyphKeys()" [buttons]="skipGlyphButtons()" />
             </button>
             }
-            @if (slotsFold()) {
-            <!-- A phone on its side (doc 69 §7): fold the quick-slot row
-                 under this strip away, for the height. The name says whose
-                 row it is, aria-expanded whether it is up. -->
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                libRovingToolbarItem
-                class="tool pmd-hud-btn"
-                data-hud-tool="slots"
-                aria-controls="dhud-quick-row"
-                [attr.aria-expanded]="slotsShown()"
-                [attr.aria-label]="t('dungeon.hud.items.aria')"
-                [title]="t('dungeon.hud.items.aria')"
-                (mousedown)="$event.preventDefault()"
-                (click)="press('slots')">
-                <app-hud-icon class="glyph" name="bag" />
-                <span class="label" aria-hidden="true">{{ t('touch_controls.r_caption') }}</span>
-                <app-hud-icon class="glyph" [name]="slotsShown() ? 'chevron-down' : 'chevron-up'" />
-            </button>
-            }
+            @if (faceShown()) {
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
                 class="tool"
-                [class.pmd-hud-btn]="slotsFold()"
+                [class.pmd-hud-btn]="layout.sideways()"
                 data-hud-tool="face"
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
                 [attr.aria-label]="t('dungeon.hud.toolbar.face')"
@@ -131,6 +108,7 @@ function ariaKeyName(token: string): string {
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.toolbar.face_short') }}</span>
                 <lib-game-glyph class="key" decorative [keys]="glyphKeys" [buttons]="glyphButtons" />
             </button>
+            }
         </div>
     `,
     styles: [
@@ -187,27 +165,9 @@ function ariaKeyName(token: string): string {
                 --hud-icon-size: 1.3em;
             }
 
-            /* A phone on its side: the strip spans the bar, the fold at its
-               left end and Face at its right. Each is drawn low, for the
-               floor behind it, and still takes a finger's 44 CSS px: the
-               rest of the target reaches up over the floor. */
-            :host-context(.phone.landscape) {
-                align-items: stretch;
-            }
-
-            :host-context(.phone.landscape) .tool {
-                position: relative;
-                min-width: chrome.$touch-floor;
-            }
-
-            :host-context(.phone.landscape) .tool::after {
-                content: '';
-                position: absolute;
-                inset: calc(100% - #{chrome.$touch-floor}) 0 0;
-            }
-
-            :host-context(.phone.landscape) .tool:last-child {
-                margin-left: auto;
+            /* A touch phone on its side: a finger's 44 CSS px */
+            :host-context(.sideways) .tool {
+                min-height: chrome.$touch-floor;
             }
 
             .key {
@@ -223,14 +183,15 @@ export class DungeonHudToolbarComponent {
     protected readonly skip = inject(TutorialSkipState);
     private readonly trans = inject(TranslationService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly ui = inject(UiSettingsService);
-    private readonly layout = inject(PhoneLayoutService);
 
-    /** The quick slots are a row of their own only on a phone on its side; there the row folds. */
-    protected readonly slotsFold = computed(() => this.layout.phone() && !this.layout.portrait());
-    protected readonly slotsShown = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone()).quickSlots === 'expanded',
-    );
+    protected readonly layout = inject(PhoneLayoutService);
+
+    /**
+     * A touch phone on its side holds Y to face in place, and turns the
+     * stay-on toggle on from the START menu (doc 69 §7). Face is here only
+     * while it is on: it says so, and a tap turns it off.
+     */
+    protected readonly faceShown = computed(() => !this.layout.sideways() || this.store.faceInPlaceToggled());
 
     protected readonly glyphKeys = FACE_GLYPH_KEYS;
     protected readonly glyphButtons = FACE_GLYPH_BUTTONS;
@@ -269,7 +230,6 @@ export class DungeonHudToolbarComponent {
     /** Run one button. Public so the overlay and specs can drive it. */
     press(button: HudToolbarButton): void {
         if (button === 'face') this.store.setFaceInPlaceToggled(!this.store.faceInPlaceToggled());
-        if (button === 'slots') this.ui.toggleDungeonHudFold('quickSlots', this.layout.phone());
         // The overlay hands focus back first, so the warning's close returns
         // it to the game rather than to this button (Space must stay the
         // attack). The warning is TutorialSkipControlsService's, unchanged.
