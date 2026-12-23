@@ -101,6 +101,7 @@ import { FRIEND_AREA_SLUGS } from './shared/lib/camp-housing/camps.config';
 import { TOWN_FEATURES } from './shared/config/town/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
+import { BERRY_GUARDS } from './shared/lib/berry-guards/berry-guards';
 import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
 import { HOME_VISIBILITIES } from './shared/lib/home-snapshot/home-snapshot';
@@ -306,6 +307,7 @@ const STATUS_TYPES = members<StatusType>()([
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
     'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged', 'throatChop', 'wideOpen', 'grounded',
     'soaked', 'magicPowdered', 'forestCursed', 'trickOrTreated', 'discharged', 'roosting',
+    'poisonGuard', 'paralysisGuard', 'sleepGuard', 'burnGuard', 'freezeGuard', 'lumGuard',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -321,6 +323,9 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // The cure berries' guards: laid, and worn off (`berryGuard`, status-engine.ts).
+    'dungeon.log.status.*.applied': one(Object.keys(BERRY_GUARDS)),
+    'dungeon.log.status.*.expired': one(Object.keys(BERRY_GUARDS)),
     // Dev tools → Furnished rooms: each room's kind, and the joined homes.
     'packRooms.name.*': one([...new Set([...PACK_ROOM_KINDS, ...PACK_ROOM_HOMES, ...HOME_KINDS, 'hall'])]),
     // …the packs on show, and the nature pack's scenes.

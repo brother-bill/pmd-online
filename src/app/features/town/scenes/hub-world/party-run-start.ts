@@ -16,7 +16,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord' | 'floorBoosts'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -99,7 +99,7 @@ export async function startPartyRun(
     deps.run.setPartyVotesEnabled(partyVotesEnabled);
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
-    if (resume) extras.floor = resume.floor;
+    if (resume) Object.assign(extras, { floor: resume.floor }, floorTakenExtra(deps.run, resume.floor));
     // Every run rolls its own contents on the seed's layout
     // (`floor-contents.ts`); the starter's salt is the party's.
     Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
@@ -150,7 +150,7 @@ async function startPartyStoryRun(
     deps.run.setPartyVotesEnabled(partyVotesEnabled);
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
-    if (resume) extras.floor = resume.floor;
+    if (resume) Object.assign(extras, { floor: resume.floor }, floorTakenExtra(deps.run, resume.floor));
     Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
     // No director (a spec): the run start says nothing of the story, as an
     // expedition's does not.
@@ -178,6 +178,15 @@ export function saltExtras(
         ...(contentsSalt !== null ? { contentsSalt } : {}),
         ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
     };
+}
+
+/** A resume's word on what was already taken on `floor`, for every member to build it from; nothing on a fresh run. */
+export function floorTakenExtra(
+    run: Partial<Pick<DungeonRunService, 'floorTakenOn'>>,
+    floor: number,
+): Pick<RunStartPayload, 'floorTaken'> {
+    const floorTaken = run.floorTakenOn?.(floor);
+    return floorTaken ? { floorTaken } : {};
 }
 
 /** The run start's word on the run's floor boosts (doc 88 §8, EX-6d); nothing when it has none. */

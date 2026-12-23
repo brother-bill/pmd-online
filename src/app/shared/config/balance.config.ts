@@ -865,10 +865,21 @@ export const BALANCE = {
      * after it began, while at least one relay socket is open, is reported
      * as the `no-peer` failure: a wrong code, or a host that is gone, raises
      * nothing else (Trystero's `onJoinError` needs an SDP exchange first).
-     * The join notice changes at the same moment, open relay or not, from
-     * "waiting" to what the player can do (`MpEventLogService.joinUnanswered`).
+     * The join notice changes at the same moment, from "waiting" to what the
+     * player can do (`MpEventLogService.joinUnanswered`).
      */
     partyJoinNoPeerMs: 30_000,
+    /**
+     * A party room, created or joined, with no peer and no event delivered by
+     * any signaling relay this long after the attempt began is `no-signaling`
+     * (`signaling-delivery.ts`): the player is told the party service cannot
+     * be reached. Sized on doc 49: a working relay brings our own
+     * announcement back in 0.15 to 3 s of the socket's first try (§6 item 5)
+     * and the slowest measured pairing took 3.0 s (§4). This is five times
+     * that, and leaves room for the join's own waits before the room opens
+     * (1.5 s) and two of Trystero's socket retries (up to 3.3 s, then 6.7 s).
+     */
+    partyNoSignalingMs: 15_000,
     /**
      * The longest a party offer or answer waits for gathering to end before
      * it is sent with what has been gathered (`boundIceGathering`). The party
@@ -1790,8 +1801,8 @@ export const BALANCE = {
 
     /**
      * How many times a day one device reports a party link that keeps
-     * dropping (`sentFromEveryDevice`, owner 2026-12-20). Every device sends
-     * it, unsampled. Not balance.
+     * dropping, or a party service it cannot reach (`sentFromEveryDevice`,
+     * owner 2026-12-20). Every device sends it, unsampled. Not balance.
      */
     crashReportRepeatedDropsPerDay: 2,
 
@@ -4214,6 +4225,13 @@ export const BALANCE = {
     screenDamageScalar: 0.5,
     /** Safeguard: no NEW major status may land while it is up. */
     safeguardTurns: 8,
+    /**
+     * Turns the guard a cure berry leaves lasts (Pecha, Cheri, Chesto, Rawst,
+     * Aspear, Lum): the eater cannot get the cured condition again for this
+     * long, or until the floor ends if that is sooner (owner, 2026-12-23).
+     * Eating a second one starts the count again. Measured in doc 07 §6.
+     */
+    berryGuardTurns: 100,
     /** Mist: foes cannot lower the holder's stat stages. */
     mistTurns: 8,
     /**
@@ -6955,14 +6973,13 @@ export const BALANCE = {
          * Lv 16 starter against a Lv 9 opener (owner, 2026-10-30: "my army
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
-         * army's win share falls smoothly from the opener to the Final: 67,
-         * 64, 62, 59, 56 and 47% of the bouts `steady` plays (doc 64 v2
-         * §9.6, re-tuned on the `c756b77b` bank with the starter pick; §9.5
-         * had −3, 0, +4, +1, +11, +5). Uneven because the bank's rows are:
-         * bout 1's opponents are middle evolutions against a basic starter,
-         * bout 5's hordes of basic forms against an army with its giants.
+         * army's win share falls at every bout from the opener to the Final:
+         * 70, 63, 61, 60, 57 and 47% of the bouts `steady` plays (doc 64 v2
+         * §9.7, re-tuned 2026-12-23 on the `c6614ebc` bank; §9.6 had −2, +2,
+         * +5, +2, +9, +2 on `c756b77b`). Uneven because the bank's rows are:
+         * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [-2, 2, 5, 2, 9, 2],
+        opponentLevelGap: [1, 1, 3, 6, 11, 6],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

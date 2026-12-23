@@ -334,10 +334,14 @@ describe('partyTargetRow — the fact, and when the item cannot apply', () => {
         expect(burned.disabled).toBe(false);
         expect(burned.fact).toEqual({ key: 'story.bag.target.status', params: { count: 1 } });
 
-        // Asleep, but not burned: this berry has nothing to do here.
+        // Asleep, but not burned: nothing to cure, and its guard to give (doc 07 §6).
         const asleep = partyTargetRow(rawst, member({ statuses: [{ type: 'sleep' }] }));
-        expect(asleep.disabled).toBe(true);
-        expect(asleep.fact.key).toBe('story.bag.target.status-none');
+        expect(asleep.disabled).toBe(false);
+        expect(asleep.fact.key).toBe('story.bag.target.status-guard');
+        // The Eyedrop Seed leaves none, so with nothing in the eyes it is refused.
+        const seed = partyTargetRow(def('eyedrop_seed'), member({ statuses: [{ type: 'sleep' }] }));
+        expect(seed.disabled).toBe(true);
+        expect(seed.fact.key).toBe('story.bag.target.status-none');
     });
 
     it('a cure-all berry counts every status present', () => {

@@ -235,7 +235,7 @@ describe('Slip (the Slip Seed)', () => {
             expect(await h.handler.useItem(item, leader, h.context)).toBe(true);
             expect(h.count(item)).toBe(4);
 
-            expect(getStatuses(leader).map(s => s.type)).toEqual(['slip', 'invisible']);
+            expect(getStatuses(leader).map(s => s.type)).toEqual(['slip', 'invisible', ...(item === 'lum_berry' ? ['lumGuard'] : [])]);
             expect(isSlipped(leader)).toBe(true);
             // Still free to stand on the water and to walk back over it.
             expect(engine.isWalkableFor(leader, WATER)).toBe(true);

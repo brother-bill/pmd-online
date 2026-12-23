@@ -1332,7 +1332,7 @@ export class PartySessionService {
      * A join that has had nobody answer for `BALANCE.partyJoinNoPeerMs`, and
      * why (`JoinUnanswered`): the join notice says what to do instead of
      * waiting for ever (PMD-ONLINE-Y). Null while waiting, once a peer
-     * arrived, and off a join.
+     * arrived, and off a join. `no-signaling` is also a created party's.
      */
     readonly joinUnanswered = computed(() => this.eventLog.joinUnanswered());
     /** Whether the party room holds TURN credentials (`MpEventLogService.turnInRoom`); null before any join. */
@@ -1764,13 +1764,17 @@ export class PartySessionService {
 
     /**
      * The event log says the join is stuck (`MpEventLogService.onJoinStuck`):
-     * no relay socket open at the no-peer check (`no-relay`), or a teammate
-     * answered and no path connected (`no-route`, the `pairing` failure).
-     * Both can be transient: a relay that timed out its announce, a TURN
-     * set that had not arrived when the offers were built. So the join is
-     * opened afresh once (new offers, a new TURN fetch, the announce
-     * schedule from its quick start), after the callback that reported it
-     * has returned. A second failure is the player's: the dialog's Retry.
+     * a teammate answered and no path connected (`no-route`, the `pairing`
+     * failure). It can be transient: a TURN set that had not arrived when
+     * the offers were built. So the join is opened afresh once (new offers,
+     * a new TURN fetch, the announce schedule from its quick start), after
+     * the callback that reported it has returned. A second failure is the
+     * player's: the dialog's Retry.
+     *
+     * Relays that cannot be reached (`no-signaling`) are not retried here.
+     * Trystero keeps one socket per relay for the page's life, reconnects it
+     * by itself and announces again when it opens, so a new room would wait
+     * on the same sockets, and would take the notice off the screen to do it.
      */
     private retryStuckJoin(why: JoinUnanswered): void {
         const retry = this.joinRetry;
@@ -1782,6 +1786,16 @@ export class PartySessionService {
             if (this.roomEpoch !== epoch || this.shareCode() !== retry.code || this.hasLivePeers()) return;
             void this.joinParty(retry.code, retry.joinedBy);
         });
+    }
+
+    /**
+     * Open the room we are in afresh, as the player asked (Retry on a party
+     * service that could not be reached): the same code, created or joined as
+     * it was. False with no room to reopen, or when it did not open.
+     */
+    async reopenParty(options: JoinPartyOptions = {}): Promise<boolean> {
+        const code = this.shareCode();
+        return code === null ? false : this.joinParty(code, this.joinedBy ?? 'join', options);
     }
 
     async joinParty(code: string, joinedBy: 'create' | 'join' = 'join', options: JoinPartyOptions = {}): Promise<boolean> {

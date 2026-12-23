@@ -17,6 +17,7 @@ import type {
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
@@ -44,6 +45,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import type { StoredRestaurantRecord } from '../../../shared/types/records/restaurant';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
+import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
@@ -431,6 +433,8 @@ export interface PmdRunPartyMember {
     maxHp: number;
     /** Remaining PP parallel to the member's move list. */
     pp: number[];
+    /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
+    guards?: BerryGuardTurns;
 }
 
 /** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */
@@ -474,6 +478,8 @@ export interface PmdRunStoryGuest {
     pp: number[];
     /** The guest's own move links (doc 30 §1.6), one per gap in `moves`. */
     moveLinks?: boolean[];
+    /** Turns left on each cure berry's guard (v22, doc 07 §6). Absent = none up. */
+    guards?: BerryGuardTurns;
 }
 
 /**
@@ -691,6 +697,12 @@ export interface PmdTownRecords {
      * `EggService` (`features/town`).
      */
     eggs?: PmdEggsRecord;
+    /**
+     * Bosses that joined, or whose Pit trial paid, per run and floor (schema
+     * v11). Outlives the parked run. Written only through
+     * `SaveService.noteBossTaken`; read with `wasBossTaken`.
+     */
+    bossesTaken?: PmdBossesTakenRecord;
     /**
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
@@ -914,6 +926,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // device). Absent = no play counted yet — identity.
             // v10 added optional `eggs` (doc 91 §8). Absent = no Egg
             // ever received — identity.
+            // v11 added optional `bossesTaken` (owner 2026-12-23, bosses a
+            // resumed run may not give twice). Absent = none noted — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -925,6 +939,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 8: (d: unknown) => d,
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
+                11: (d: unknown) => d,
             },
         },
         pmdBag: {
@@ -1007,6 +1022,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v21 added optional bossTakenFloor (a boss that joined, or a Pit
             // trial that paid, is not offered again on a resume, owner
             // 2026-12-23 — absent means none has)
+            // v22 added optional storyGuest.guards (a cure berry's guard on
+            // the story guest, doc 07 §6 — absent means none was up)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1029,6 +1046,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 19: (d: unknown) => d,
                 20: (d: unknown) => d,
                 21: (d: unknown) => d,
+                22: (d: unknown) => d,
             },
         },
     };

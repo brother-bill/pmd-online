@@ -760,7 +760,12 @@ items below._
 - [x] Trystero party create/join with share code; presence sidebar
       (`party-session.service.ts`, `share-code.ts`, `party-sidebar.component.ts`)
 - [x] Shared-seed floor sync; optimistic free-roam movement
-      (`floor-sync.service.ts`, `runStart` payload)
+      (`floor-sync.service.ts`, `runStart` payload). A resume's run start
+      also carries what the starter's parked run had taken on the floor
+      (`RunStartPayload.floorTaken`, owner 2026-12-23): looted tiles, trap
+      uses and how many wares Kecleon had left. Every member, a late joiner
+      included, builds the floor from that one record, over its own parked
+      copy
 - [x] Host arbitration: intents/events, item first-claim, enemy turns
       (`floor-host.ts`; the claim ledger is `floor-item-ledger`, #227), and
       since doc 39 the **sequenced, acknowledged** intents that box's scope

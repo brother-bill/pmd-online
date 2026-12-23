@@ -53,7 +53,7 @@ class FakeSession {
     /** A teammate's link is live — the transport fact, not presence. */
     readonly live = signal(false);
     /** Nobody answered the join in time (`MpEventLogService.joinUnanswered`). */
-    readonly joinUnanswered = signal<'no-peer' | 'no-relay' | 'no-route' | null>(null);
+    readonly joinUnanswered = signal<'no-peer' | 'no-signaling' | 'no-route' | null>(null);
     /** The room holds TURN (`MpEventLogService.turnInRoom`). */
     readonly turnInRoom = signal<boolean | null>(null);
     joinResult = true;
@@ -76,6 +76,11 @@ class FakeSession {
         this.isActive.set(true);
         return true;
     }
+
+    readonly reopenParty = vi.fn(async (_options?: object) => {
+        this.joinUnanswered.set(null);
+        return this.joinResult;
+    });
 
     async leaveParty(): Promise<void> {
         this.shareCode.set(null);
@@ -194,7 +199,7 @@ describe('PartyDialogComponent — no device clock notice', () => {
 
 /** A join refused for want of WebRTC says so, not "right now" (PMD-ONLINE-AF). */
 describe('PartyDialogComponent — multiplayer unavailable', () => {
-    it('says "right now" when the signaling network was out', async () => {
+    it('says "right now" when the party service was out', async () => {
         const ui = await setup();
         ui.session.unavailable.set(true);
         ui.fixture.detectChanges();
@@ -357,14 +362,46 @@ describe('PartyDialogComponent — joining', () => {
         expect(notice.getAttribute('role')).toBe('status');
         expect(notice.textContent).toContain('story.party.join.no-peer {"code":"QK7PW3"}');
 
-        ui.session.joinUnanswered.set('no-relay');
+        ui.session.joinUnanswered.set('no-signaling');
         ui.fixture.detectChanges();
-        expect(notice.textContent).toContain('story.party.join.no-relay {"code":"QK7PW3"}');
+        expect(ui.root.querySelector('.join-notice')).toBe(notice);
+        expect(notice.textContent).toContain('story.party.join.no-signaling {"code":"QK7PW3"}');
+        expect(ui.button('Retry')).toBeTruthy();
 
         // The room stayed open, and a teammate who arrives late wins.
         ui.session.live.set(true);
         ui.fixture.detectChanges();
         expect(notice.textContent).toContain('story.party.join.connected');
+    });
+
+    it('says the party service cannot be reached of a party created here, and Retry reopens it as it was (doc 49 §6)', async () => {
+        const ui = await setup();
+        ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.button('Retry')).toBeFalsy();
+        ui.session.joinUnanswered.set('no-signaling');
+        ui.fixture.detectChanges();
+        const notice = ui.root.querySelector('.join-notice')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent).toContain('story.party.join.no-signaling {"code":"QK7PW3"}');
+        ui.button('Retry')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.session.reopenParty).toHaveBeenCalledWith({ retryOnce: true });
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+    });
+
+    it('says it of a room this dialog did not open (an invite, or the dialog reopened), and never beside a live teammate', async () => {
+        const ui = await setup();
+        await ui.session.joinParty('QK7PW3');
+        ui.session.joinUnanswered.set('no-signaling');
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')!.textContent).toContain('story.party.join.no-signaling');
+        ui.session.live.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+        expect(ui.button('Retry')).toBeFalsy();
     });
 
     it('says a teammate answered but could not be reached, and offers Retry (Sentry 2026-12-02)', async () => {
@@ -442,7 +479,7 @@ describe('PartyDialogComponent — joining', () => {
         ui.fixture.detectChanges();
 
         expect(ui.root.querySelector('.join-notice')).toBeNull();
-        expect(ui.root.querySelector('.notice')?.textContent).toContain('Could not reach the signaling network.');
+        expect(ui.root.querySelector('.notice')?.textContent).toContain("Can't reach the party service right now.");
         expect(ui.root.querySelector('button.diagnostics')).toBeNull();
         expect(ui.root.textContent).not.toMatch(/diag/i);
         // Out of a party nothing here opens the Connection screen at all.

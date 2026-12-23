@@ -106,6 +106,8 @@ import {
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import {
+    OLD_GOLD_GIFT,
+    oldGoldGiftState,
     rankRepeatGrantId,
     rankUpsFor,
     unrecordedHeldTierFlags,
@@ -152,6 +154,7 @@ import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
+import { bossWasTaken, withBossTaken, type BossMet } from '../../../shared/lib/boss-taken/boss-taken';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -1420,7 +1423,7 @@ export class SaveService {
              * for a held recruit that was no prize).
              *
              * Deliberately NOT derived from `origin`. `boss` is also the
-             * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
+             * ordinary story boss recruit (`maybeRecruitBoss`), which has no run
              * and is no prize; reading `boss` as `pit-trial` sent every one of
              * those to the server as a Pit trial with no floor, and each came
              * back `prize-floor-impossible` (Sentry 7749663525, 2026-09-24).
@@ -1501,9 +1504,9 @@ export class SaveService {
         };
         await collections.pmdRoster.insert(entry);
         // Prizes only. An ordinary recruit — wild, or a story boss moved to
-        // join on a revisit — is not an unlock: it happens everywhere, which
-        // is the point of it, and a ledger row per recruitment would bury the
-        // handful that mean something under thousands that do not. The two
+        // join — is not an unlock: it happens everywhere, which is the point
+        // of it, and a ledger row per recruitment would bury the handful that
+        // mean something under thousands that do not. The two
         // that DO mean something are the ones with a floor rule behind them:
         // the weekly raid legendary and the Pit's shiny boss trial (owner
         // 2026-09-21), and the caller that won one says so (`prizeSource`).
@@ -2004,6 +2007,23 @@ export class SaveService {
      */
     async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
         return (await this.commitTownRecords(() => ({ patch, result: null }))).records;
+    }
+
+    /**
+     * `boss` joined this save, or its Pit trial paid (`boss-taken.ts`): said
+     * apart from the parked run, so giving the run up does not forget it.
+     * `taken` false takes it back, for a hand-over that then failed.
+     */
+    async noteBossTaken(boss: BossMet, taken: boolean): Promise<void> {
+        await this.mutateTownRecords(current => ({
+            patch: { bossesTaken: withBossTaken(current.bossesTaken, boss, taken) },
+            result: undefined,
+        }));
+    }
+
+    /** Was this save already given `boss`, on this very run? */
+    async wasBossTaken(boss: BossMet): Promise<boolean> {
+        return bossWasTaken((await this.getTownRecords()).bossesTaken, boss);
     }
 
     private commitTownRecords<T>(
@@ -4052,6 +4072,11 @@ export class SaveService {
             const prizes = tier.repeat
                 ? [{ id: rankRepeatGrantId(tier.tier, repeatKey), ...BALANCE.rankRepeatReward }]
                 : tier.rewardItems.map(reward => ({ id: `rank:${tier.tier}:${reward.itemId}`, ...reward }));
+            // The replay of a turn-in committed before Gold opened a quest:
+            // that commit wrote no quest flag, so the bow itself is still due.
+            if (!tier.repeat && tier.tier === OLD_GOLD_GIFT.tier && oldGoldGiftState(await this.getProfile()) === 'owed') {
+                prizes.push({ id: OLD_GOLD_GIFT.grantId, itemId: OLD_GOLD_GIFT.itemId, qty: OLD_GOLD_GIFT.qty });
+            }
             for (const prize of prizes) {
                 const queued = await this.grants.enqueue({ id: prize.id, itemId: prize.itemId, qty: prize.qty, source: 'rank' });
                 // A failed insert may be reported as a duplicate by the store.
@@ -4224,6 +4249,11 @@ export class SaveService {
             }
         });
         this.missionsNormalised = false;
+        // A story quest this device already paid, on a save that has not
+        // turned it in, is due its item again.
+        await this.grants.reopenStoryRewards(
+            new Set((blob.missions ?? []).filter(mission => mission.status === 'claimed').map(mission => mission.id)),
+        );
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
         // Opaque extras last: their collections may not exist in this build,

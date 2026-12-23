@@ -154,7 +154,7 @@ rescuer to come back.
 
 ## 3. Story quests
 
-All 32 quests in `STORY_QUESTS` (`features/story/config/story-quests.ts`)
+All 33 quests in `STORY_QUESTS` (`features/story/config/story-quests.ts`)
 carry an outro of one to five lines, so "keep the board claim for quests
 with an outro" would have kept every quest at the board and left most of
 the owner's report standing. **Behavior (decided): story quests are claimed
@@ -189,6 +189,7 @@ arrival.**
 | temporal-echo | 1 | temporal_echo_fixed | — |
 | nightmare-patient | 2 | nightmare_patient_saved | — |
 | canyon-post | 2 | canyon_letter_delivered | — |
+| skitty-first-day | 3 | skitty_joined_guild | — |
 | genie-stormfront | 2 | genie_storm_broken | next quest's prerequisite |
 | genie-landsong | 2 | genie_debt_collected | — |
 | tao-embers | 2 | tao_ember_found | Reshiram's keeper line |

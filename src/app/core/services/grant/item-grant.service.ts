@@ -6,6 +6,8 @@ import { DatabaseService, tutorialSkipGrantOwner } from '../database/database.se
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PendingGrantStore } from './pending-grant.store';
 import { grantDestination, readGrantSpace } from './grant-space';
+import { OLD_GOLD_GIFT, oldGoldGiftState, rankQuestFlag } from '../../../shared/lib/rank/rank-rewards';
+import type { PmdPendingGrant } from '../database/database.service';
 import {
     MakeRoomDialogComponent,
     type MakeRoomData,
@@ -35,7 +37,7 @@ export interface DeliveredGrant {
 export interface GrantRequest {
     /**
      * Deterministic, minted from the event that owes the item:
-     * `mission:<docId>:reward`, `rank:4:friend_bow`, `clear:<dungeonId>:item`.
+     * `mission:<docId>:reward`, `rank:3:power_band`, `clear:<dungeonId>:item`.
      * Same event → same id → one delivery, however many times it fires.
      */
     id: string;
@@ -154,7 +156,7 @@ export class ItemGrantService {
         await this.save.normalizeStorageOverflow();
         await this.save.settleSpareThanks();
         const delivered: DeliveredGrant[] = [];
-        for (const owed of await this.store.queued()) {
+        for (const owed of await this.deliverable()) {
             const placed = await this.grant({
                 id: owed.id,
                 itemId: owed.itemId,
@@ -165,8 +167,52 @@ export class ItemGrantService {
                 delivered.push({ id: owed.id, itemId: owed.itemId, qty: owed.qty, destination: placed });
             }
         }
+        await this.oldGoldGiftToQuest();
         if (opts.interactive) await this.resolveHomeless();
         return delivered;
+    }
+
+    /**
+     * Everything owed to the save now open. That is every queued row but
+     * Gold's old Friend Bow (`OLD_GOLD_GIFT`) on a save it is not for: one
+     * whose quest pays the bow, where the row is closed here, or one that has
+     * not reached Gold, where it waits.
+     */
+    private async deliverable(): Promise<PmdPendingGrant[]> {
+        const rows = await this.store.queued();
+        if (!rows.some(row => row.id === OLD_GOLD_GIFT.grantId)) return rows;
+        const active = this.sameSave();
+        const state = oldGoldGiftState(await this.save.getProfile());
+        if (state === 'owed' || !active()) return rows;
+        if (state === 'replaced') await this.closeOldGoldGift(active);
+        return rows.filter(row => row.id !== OLD_GOLD_GIFT.grantId);
+    }
+
+    /**
+     * An old Gold gift neither the bag nor storage has room for becomes the
+     * quest that pays the same bow. The ledger row stays on this device; the
+     * quest is part of the save and goes where it goes. The flag is written
+     * first, so a tab that dies in between closes the row on the next drain
+     * (`deliverable`) rather than paying twice.
+     */
+    private async oldGoldGiftToQuest(): Promise<void> {
+        const active = this.sameSave();
+        if ((await this.store.get(OLD_GOLD_GIFT.grantId))?.status !== 'queued') return;
+        if (oldGoldGiftState(await this.save.getProfile()) !== 'owed' || !active()) return;
+        await this.save.setStoryFlag(rankQuestFlag(OLD_GOLD_GIFT.questId));
+        await this.closeOldGoldGift(active);
+    }
+
+    /** Close the row unpaid, unless a dead tab had already placed the item. */
+    private async closeOldGoldGift(active: () => boolean): Promise<void> {
+        if (await this.resumeInterrupted(OLD_GOLD_GIFT.grantId, active)) return;
+        await this.store.settle(OLD_GOLD_GIFT.grantId, 'declined', active);
+    }
+
+    /** Is the save open now still the one open when this was called? */
+    private sameSave(): () => boolean {
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        return () => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
     }
 
     /**
@@ -182,7 +228,7 @@ export class ItemGrantService {
         if (this.asking) return;
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
-        const homeless = await this.store.queued();
+        const homeless = await this.deliverable();
         if (homeless.length === 0) return;
 
         const choice = await this.askForRoom(
@@ -203,7 +249,7 @@ export class ItemGrantService {
         }
         // Whatever the player made room for lands now; anything still
         // homeless stays owed rather than being quietly binned.
-        for (const owed of await this.store.queued()) {
+        for (const owed of await this.deliverable()) {
             if (!active()) continue;
             const placed = await this.place(owed.id, owed.itemId, owed.qty, generation, active);
             if (placed) await this.store.settle(owed.id, placed, active);

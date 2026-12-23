@@ -190,8 +190,9 @@ describe('host-resolved throws: the resolution (doc 55 ticket 8)', () => {
         const { resolution, target } = resolveOnHost('lum_berry', sheet(), SEQ, 30, body => {
             body.statuses = [{ type: 'sleep', turnsLeft: 3 }, { type: 'poison', turnsLeft: -1 }];
         });
-        expect(target.statuses).toEqual([]);
-        expect(resolution.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 0, cured: ['sleep', 'poison'], hpAfter: 30 }]);
+        // …and the guard it left there (doc 07 §6).
+        expect(target.statuses?.map(status => status.type)).toEqual(['lumGuard']);
+        expect(resolution.hits).toEqual([{ targetEnemyId: 'enemy-1', damage: 0, status: ['lumGuard'], cured: ['sleep', 'poison'], hpAfter: 30 }]);
     });
 
     it('names only what a narrow cure took off, and nothing for a cure that found nothing', () => {
@@ -199,7 +200,7 @@ describe('host-resolved throws: the resolution (doc 55 ticket 8)', () => {
             body.statuses = [{ type: 'sleep', turnsLeft: 3 }, { type: 'poison', turnsLeft: -1 }];
         });
         expect(pecha.resolution.hits[0].cured).toEqual(['poison']);
-        expect(pecha.target.statuses?.map(status => status.type)).toEqual(['sleep']);
+        expect(pecha.target.statuses?.map(status => status.type)).toEqual(['sleep', 'poisonGuard']);
         const clean = resolveOnHost('lum_berry', sheet()).resolution.hits[0];
         expect('cured' in clean).toBe(false);
     });
@@ -300,7 +301,7 @@ describe('host-resolved throws: the host orders one outcome', () => {
             const [hit] = used.kind === 'itemUsed' ? used.hits ?? [] : [];
             expect(hit, itemKey).toEqual(
                 itemKey === 'lum_berry'
-                    ? { targetEnemyId: 'enemy-1', damage: 0, cured: ['paralysis'], hpAfter: 30 }
+                    ? { targetEnemyId: 'enemy-1', damage: 0, status: ['lumGuard'], cured: ['paralysis'], hpAfter: 30 }
                     : { targetEnemyId: 'enemy-1', damage: 0, levelAfter: 6, hpAfter: 30 },
             );
         }

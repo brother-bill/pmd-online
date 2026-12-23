@@ -475,6 +475,14 @@ describe('StatusEngine', () => {
                 // Shock's spent Electric, Roost's folded wings), not a harm.
                 'discharged',
                 'roosting',
+                // The cure berries' guards (doc 07 §6): a tile is a cure, and
+                // no cure takes one off.
+                'poisonGuard',
+                'paralysisGuard',
+                'sleepGuard',
+                'burnGuard',
+                'freezeGuard',
+                'lumGuard',
             ]);
         });
 

@@ -611,9 +611,9 @@ export class ItemUseHandler {
 
     /**
      * Would this supportive effect do anything for `entity`? `pinch` is Item
-     * Master's stricter bar: a heal waits for low HP and a PP item for a move
-     * that is out, where Nature Gifter's share only skips a teammate it would
-     * do nothing for.
+     * Master's stricter bar: a heal waits for low HP, a PP item for a move
+     * that is out and a cure berry for a condition it cures, where Nature
+     * Gifter's share only skips a teammate it would do nothing for.
      */
     private itemNeeded(effect: ItemEffect, entity: DungeonEntity, pinch: boolean): boolean {
         switch (effect.kind) {
@@ -622,6 +622,9 @@ export class ItemUseHandler {
                     ? entity.stats.hp <= Math.ceil(entity.stats.maxHp * ITEM_MASTER_HEAL_HP_FRACTION)
                     : entity.stats.hp < entity.stats.maxHp;
             case 'cure-status': {
+                // Its guard is worth a share on its own, but not Item Master's
+                // own berry: that one waits for the condition.
+                if (effect.guard && !pinch) return true;
                 if (effect.statuses === 'all') return hasAfflictingStatus(entity);
                 const present = entity.statuses ?? [];
                 return effect.statuses.some(status => present.some(p => p.type === status));
@@ -871,6 +874,10 @@ export class ItemUseHandler {
                     !target.isAlly
                 ) {
                     context.reportEnemyItemEffect?.(target.id, [def.effect.status]);
+                }
+                // …and so does the guard a cure berry left on it.
+                if (def.effect.kind === 'cure-status' && def.effect.guard && !target.isPlayer && !target.isAlly) {
+                    context.reportEnemyItemEffect?.(target.id, [def.effect.guard]);
                 }
             }
         }
@@ -1536,18 +1543,23 @@ export class ItemUseHandler {
                         ? present.map(s => s.type).filter(isAffliction)
                         : effect.statuses.filter(s => present.some(p => p.type === s));
                 if (toCure.length === 0) {
-                    context.addMessage('dungeon.log.item.ate-nothing', {
+                    // A cure berry with nothing to cure still leaves its guard.
+                    context.addMessage(effect.guard ? 'dungeon.log.item.ate' : 'dungeon.log.item.ate-nothing', {
                         name: who(target),
                         item: name,
                     });
-                    return true; // still consumed
                 }
                 for (const status of toCure) {
                     this.statusEngine.cure(target, status, (key, params) =>
                         context.addMessage(key, params),
                     );
                 }
-                return true;
+                if (effect.guard) {
+                    this.statusEngine.layBerryGuard(target, effect.guard, (key, params) =>
+                        context.addMessage(key, params),
+                    );
+                }
+                return true; // consumed, whether or not it cured anything
             }
 
             case 'apply-status': {

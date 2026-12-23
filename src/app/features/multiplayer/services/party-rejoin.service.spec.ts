@@ -53,11 +53,20 @@ class FakeSession {
     isActive = () => this._shareCode() !== null;
     hasLivePeers = () => this._peers().length > 0;
     connectionEpoch = () => this.epoch;
+    /** What the join came to (`MpEventLogService.joinUnanswered`), and the attempts begun. */
+    readonly joinUnanswered = signal<'no-peer' | 'no-signaling' | 'no-route' | null>(null);
+    readonly connectionAttemptsRecorded = signal(0);
+    reopens = 0;
+    reopenParty = async (): Promise<boolean> => {
+        this.reopens += 1;
+        return this.joinParty(this._shareCode()!);
+    };
 
     joinParty = (code: string): boolean => {
         this.leaveParty();
         if (!this.canJoin) return false;
         this._refusedFull.set(null);
+        this.connectionAttemptsRecorded.update(n => n + 1);
         this.joined.push(code);
         this._shareCode.set(code);
         this.epochAtLastJoin = this.epoch;
@@ -71,6 +80,7 @@ class FakeSession {
         forgetParty();
         this._shareCode.set(null);
         this._peers.set([]);
+        this.joinUnanswered.set(null);
     };
 
     requestWhereabouts = () => void (this.whereRequests += 1);
@@ -227,6 +237,68 @@ describe('PartyRejoinService', () => {
                 expect(turnCredentials.ensureFresh).not.toHaveBeenCalled();
                 expect(repairs()).toEqual([]);
             });
+        });
+    });
+
+    describe('no signaling relay delivers anything (doc 49 §6 item 5)', () => {
+        it('a rejoin says so while it still tries, and ends as offline, the code kept, with Try again', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            expect(rejoin.rejoinUnreachable()).toBe(false);
+            session.joinUnanswered.set('no-signaling');
+            expect(rejoin.rejoinUnreachable()).toBe(true);
+            // The rejoin's own line says it: no second notice.
+            expect(rejoin.unreachable()).toBe(false);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('offline');
+            expect(rejoin.canTryAgain()).toBe(true);
+            expect(session.isActive()).toBe(false);
+            expect(rejoin.unreachable()).toBe(false);
+            // "Not the code's fault": putting the banner away does not forget it.
+            rejoin.dismiss();
+            expect(recallParty()?.code).toBe('QK7PW3');
+        });
+
+        it('a relay that answered and an empty room still ends as empty', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            session.joinUnanswered.set('no-peer');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+        });
+
+        it('a room opened any other way (an accepted invite) gets the notice, and Try again reopens it', async () => {
+            session.joinParty('QK7PW3');
+            expect(rejoin.unreachable()).toBe(false);
+            session.joinUnanswered.set('no-signaling');
+            expect(rejoin.unreachable()).toBe(true);
+            await rejoin.reopenUnreachable();
+            expect(session.reopens).toBe(1);
+            expect(rejoin.unreachable()).toBe(false);
+            // Nothing to reopen now.
+            await rejoin.reopenUnreachable();
+            expect(session.reopens).toBe(1);
+        });
+
+        it('stays away once dismissed, until another room is opened', () => {
+            session.joinParty('QK7PW3');
+            session.joinUnanswered.set('no-signaling');
+            rejoin.dismissUnreachable();
+            expect(rejoin.unreachable()).toBe(false);
+            expect(session.isActive()).toBe(true);
+            session.joinParty('QK7PW3');
+            session.joinUnanswered.set('no-signaling');
+            expect(rejoin.unreachable()).toBe(true);
+        });
+
+        it('says nothing of a party with a teammate in it, nor in a dungeon', () => {
+            session.joinParty('QK7PW3');
+            session.joinUnanswered.set('no-signaling');
+            const inRun = vi.spyOn(run, 'isActive').mockReturnValue(true);
+            expect(rejoin.unreachable()).toBe(false);
+            inRun.mockRestore();
+            session.peerAppears();
+            expect(rejoin.unreachable()).toBe(false);
         });
     });
 

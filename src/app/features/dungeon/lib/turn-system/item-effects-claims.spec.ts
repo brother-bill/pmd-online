@@ -315,7 +315,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
         const eater = body('player', { statuses: [{ type: 'badPoison', turnsLeft: 99 }] });
         const h = harness(['pecha_berry']);
         await h.handler.useItem('pecha_berry', eater, h.context);
-        expect(statusTypes(eater)).toEqual([]);
+        expect(statusTypes(eater)).toEqual(['poisonGuard']);
     });
 
     it('Info text "Cures sleep and yawning." (describeItem, Chesto; doc 06 §2 said "cure sleep")', async () => {
@@ -323,7 +323,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
         const eater = body('player', { statuses: [{ type: 'yawn', turnsLeft: 2 }] });
         const h = harness(['chesto_berry']);
         await h.handler.useItem('chesto_berry', eater, h.context);
-        expect(statusTypes(eater)).toEqual([]);
+        expect(statusTypes(eater)).toEqual(['sleepGuard']);
     });
 
     it('held immunity text spells statuses as words (describeItem, Pecha Scarf and Insomniscope)', () => {
@@ -347,7 +347,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
             });
             const h = harness([item]);
             await h.handler.useItem(item, eater, h.context);
-            expect(statusTypes(eater)).toEqual(['reflect', 'protect', 'safeguard', 'slip', 'invisible']);
+            expect(statusTypes(eater).filter(type => type !== 'lumGuard')).toEqual(['reflect', 'protect', 'safeguard', 'slip', 'invisible']);
         },
     );
 
@@ -376,7 +376,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
                 const eater = body('player', { statuses: [{ type, turnsLeft: 3 }] });
                 const h = harness([item]);
                 await h.handler.useItem(item, eater, h.context);
-                expect(statusTypes(eater), `${item} on ${type}`).toEqual([]);
+                expect(statusTypes(eater), `${item} on ${type}`).toEqual(item === 'lum_berry' ? ['lumGuard'] : []);
             }
         }
     });

@@ -803,7 +803,7 @@ export function countStoryLines(storyTree: unknown): number {
 /** The slice of `StoryQuestDef` the chain needs. */
 export interface QuestLike {
     id: string;
-    requires: { dungeonCleared?: string; rankTier?: number; quest?: string | readonly string[]; beat?: string };
+    requires: { dungeonCleared?: string; rankTier?: number; quest?: string | readonly string[]; beat?: string; flag?: string };
     mission: { dungeonId: string };
     setsFlags: readonly string[];
     setsBeat?: string;
@@ -815,7 +815,7 @@ export interface QuestChain {
      * quest it waits on, theirs too, each once (A3-4b's shell waits on three).
      */
     quests: readonly string[];
-    /** Flags those prerequisites leave behind when claimed. */
+    /** Flags those prerequisites leave behind when claimed, and every `requires.flag` along the chain. */
     flags: readonly string[];
     /**
      * Beats the save needs, without the `spine.` prefix: every
@@ -839,6 +839,7 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
     const clears = new Set<string>();
     const opens = new Set<string>();
     const beats = new Set<string>();
+    const needed: string[] = [];
     let rankTier = 1;
     const seen = new Set<string>();
     const root = byId.get(questId);
@@ -851,6 +852,7 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
         if (current.requires.dungeonCleared) clears.add(current.requires.dungeonCleared);
         if (current.requires.rankTier) rankTier = Math.max(rankTier, current.requires.rankTier);
         if (current.requires.beat) beats.add(current.requires.beat);
+        if (current.requires.flag) needed.push(current.requires.flag);
         opens.add(current.mission.dungeonId);
         const prior = current.requires.quest;
         for (const id of prior === undefined ? [] : typeof prior === 'string' ? [prior] : prior) {
@@ -864,7 +866,7 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
         if (current !== root) chain.push(current.id);
     };
     visit(root);
-    const flags = chain.flatMap(id => byId.get(id)?.setsFlags ?? []);
+    const flags = [...needed, ...chain.flatMap(id => byId.get(id)?.setsFlags ?? [])];
     for (const id of chain) {
         const left = byId.get(id)?.setsBeat;
         if (left) beats.add(left);

@@ -205,9 +205,13 @@ its exit makes the ordinary N → N+1 step.
   can see the bottom of.
 - **Weather/terrain interaction** (rain filling chasms, lava cooling) — not
   in EoS either.
-- **A quicksave taken inside the secret room** resumes onto an ordinary floor
-  N. Nothing is lost but the room; worth a latch in the run state if secret
-  rooms ever become common.
+- **A run parked inside a detour room** (the treasure room, a sealed
+  chamber, the Secret Bazaar) resumes onto the ordinary floor N, whose stairs
+  lead there again; a chamber costs another Key. What was taken in the room
+  stays taken (owner, 2026-12-23): the parked row's `lootedTiles` names it
+  beside the floor's own tiles (`floor-taken.ts`), and the rest of the room
+  is laid out and re-rolled as a resumed floor's items are. Ursaring's shelf
+  comes back short by as many rows as the player bought.
 
 #### 1.3.2 The Secret Bazaar (G9, 2026-09-21)
 
