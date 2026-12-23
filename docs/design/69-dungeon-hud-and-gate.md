@@ -526,8 +526,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side (preview, 2026-12-23) it is the same row of four, the bar's top row,
-over the move cards and Menu, which the player can fold away (§7).
+side (preview, 2026-12-23) the whole bar is put away unless the player asks
+for its slim row, which has the first two to four slots (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1276,45 +1276,51 @@ short side ≤ 500px):
   then they collapsed into the Bag button with a count). Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
-  - **PREVIEW, not shipped (2026-12-23): one improved layout, waiting for
-    the owner's yes.** The pictures, today's layout first, are in
-    [`previews/landscape-2/`](previews/landscape-2/README.md). It replaces
-    2026-12-22's layouts A and B, which the owner sent back ("this new one
-    needs much more work").
-    - **L and R** are level, 12 px over the face buttons, each centered over
-      its thumb's cluster. On a phone the clusters stand 12 px from the
-      foot, not 24.
-    - **The bar** stands in the middle column the deck publishes
-      (`barBand`, `touch-deck-band.ts`: `--pmd-touch-bar-left`, `-right`,
-      `-bottom`), clear of the stick, the face buttons and START. The quick
-      slots are its top row, two move cards, More and Menu its bottom row,
-      so a fold moves nothing under a thumb.
-    - **The Items button** on the strip over the bar folds the quick-slot
-      row. The device remembers it (`DungeonHudPrefs.quickSlots`). Shift+1-8
-      and R's wheel still press a folded slot.
-    - **No page count** ("1/2") on a phone, either way up. ‹ ›, a swipe and
-      the arrow keys still page, and a turn is still announced.
-    - **No Bag button while the touch deck is up**, since R opens the items.
-      Menu, Items is the whole bag. A key or a pad that takes the deck away
-      brings Bag back.
-    - **The log** put away is one 44 px icon. Open, it is its lines beside
-      one column of buttons (put away, and chat when in a party), a third
-      of the screen wide, stopping over L, and it scrolls. On a first run,
-      while chat is locked, it starts open with the "Chat unlocks…" line as
-      its last row.
-    - **The requests** stand left of the map, under HP and Belly, and the
-      card is not drawn with none taken.
-    - **The party column** folded to its faces runs down past L to the
-      stick, so a party of four fits. Opened, it stops over L.
-    - **The menu and the bag** are centered over START, and the bar steps
-      aside while a wheel is up.
-    - **Focus order (decided):** F6 is unchanged, `HUD_FOCUS_GROUPS`: the
-      moves, then the quick items, then Menu.
-    - `scripts/capture-phone-landscape.cjs` measured all ten situations at
-      844×390 and 640×360 on 2026-12-23: no panel or button under a touch
-      control, every button in the bar 44 CSS px or more, L and R level.
-      The Items and Face buttons are drawn about 24 px tall, with a 44 px
-      touch area.
+  - **PREVIEW, not shipped (2026-12-23): the bar is hidden by default,
+    waiting for the owner's yes.** The owner: "It just feels like it should
+    be opt in, otherwise hidden because all the functionality can be reached
+    through the joypad/gamepad buttons right?" The pictures:
+    [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
+    [turned on](previews/landscape-3/2-turned-on-844x390.png),
+    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png) and
+    [turned on, on the smallest phone](previews/landscape-3/4-smallest-phone-640x360.png).
+    It is for a touch phone on its side alone
+    (`PhoneLayoutService.sideways`). Upright phones, tablets, desktops and
+    small desktop windows keep the bar they had.
+    - **What reaches each action with the bar hidden.**
+      `scripts/capture-phone-landscape.cjs` presses these on the on-screen
+      buttons of the real game, and fails if one does nothing:
+
+      | On the bar | By the on-screen buttons |
+      |---|---|
+      | Moves 1-4, and Restore on a move out of PP | L, then the move |
+      | Quick slots 1-8, and choosing an item for an empty one | R, then the slot |
+      | More | L |
+      | Menu | START, or X |
+      | Bag, and the later pages of the strip | START, then Items |
+      | Skip tutorial | its own button stays, on a tutorial floor; also START |
+      | Face in place, while held | hold Y and push the stick |
+      | Face in place, staying on | START, then Face in place; the Face button then shows, and a tap turns it off |
+
+    - **One thing only the row can do:** a tapped move is kept for your next
+      turn while the others are still acting. L, R and START open on your
+      turn only.
+    - **Turned on** in Settings, Controls, "Moves and items on screen"
+      (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
+      everybody until then.
+    - **The slim row:** one row 44 CSS px high, above START, with no panel:
+      each known move with its name, type and PP (or the word for why it is
+      shut), then as many quick slots as fit (`slimSlotCount`: two at
+      640×360, four at 844×390). They are the bar's own buttons drawn small,
+      with the same names for a screen reader.
+    - **Always on screen:** HP, Belly, the floor and turn, the map, the party
+      column with its faces and HP, the wind warning, and the requests once
+      one is taken (left of the map).
+    - **L and R** stand level, 12 px over the face buttons, each centered
+      over its thumb's cluster.
+    - **The log** put away is one 44 px icon. Open, it scrolls, stops over L,
+      and on a first run starts open with the "Chat unlocks…" line last.
+    - **The menu and the bag** are centered over START.
 - **Phone, portrait**: the bar is the quick items: **one row of four
   cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
   cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
