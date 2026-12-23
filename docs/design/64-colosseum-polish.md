@@ -2,8 +2,10 @@
 
 _Provenance: a playtest report by an automated job, 2026-12-23, for the owner's
 2026-12-22 note: "I feel like we should polish this minigame first". The
-findings are measured or seen on screen. The fixes and their sizes are the
-job's suggestions, not decisions. Nothing here is built._
+findings are measured or seen on screen. The fixes were the job's suggestions,
+and **the owner approved all 12** ([Decided](#decided-by-the-owner)). Details
+marked "job's call" in that section are not the owner's. This report changed no
+code; each fix is its own ticket._
 
 Read with [doc 64](64-colosseum.md), the design.
 
@@ -235,13 +237,74 @@ the header on the bout just fought until Continue, and drop "×1".
 - **Not checked:** a physical controller, a real phone, Spanish and Japanese,
   sound, and using a seed or an orb in a bout.
 
+## Decided by the owner
+
+**Owner, 2026-12-22: fix all 12, findings 1 to 7 first.** The owner was told,
+and approved, that this changes how the game plays:
+
+- fights start at **1×** instead of 3×;
+- the player can **take control from turn 1 in every bout**;
+- the **six opponent levels are tuned again**.
+
+Two conditions:
+
+- **Player text:** every ticket lists each new or changed line, old and new, in
+  its handoff.
+- **The Champion screen** (finding 3) does not ship until the owner has seen
+  preview pictures of it.
+
+### The tickets
+
+Each can be merged on its own, except where "After" names another. Tickets that
+share a file wait for each other.
+
+| Ticket | Finding | After | Shares files with |
+|---|---|---|---|
+| `portrait-picker` | 1 | | HUD, picker |
+| `portrait-panels` | 1 | `portrait-picker` | HUD, side panel, control |
+| `landscape-pad` | 2 | | HUD |
+| `last-blow-pause` | 3 | | scene |
+| `champion-screen` | 3 | | HUD, text |
+| `top-damage` | 3 | | HUD, text |
+| `start-at-1x` | 4 | | HUD, scene, numbers |
+| `control-turn-1` | 4 | | HUD, control, numbers, text, manual |
+| `retune-levels` | 5 | | numbers |
+| `retune-guard` | 5 | `retune-levels` | numbers |
+| `cash-out-confirm` | 6 | | side panel, text |
+| `stall-prices` | 7 | | side panel, text |
+| `picker-layout` | 8 | `portrait-picker` | picker |
+| `move-card-place` | 8, 9 | `picker-layout` | picker, control |
+| `target-rows` | 9 | | control |
+| `old-scoreboard` | 10 | | none |
+| `matchup-words` | 11 | `picker-layout` | picker, text |
+| `scout-both-teams` | 11 | `portrait-panels` | side panel, text |
+| `manual-summary` | 11 | `control-turn-1` | manual |
+| `plain-labels` | 12 | `control-turn-1`, `scout-both-teams` | HUD, side panel, control, text |
+
+What the shared names mean:
+
+- **HUD**: `ui/colosseum-hud.component.ts`
+- **side panel**: `ui/colosseum-phase-panel.component.ts`
+- **control**: `ui/colosseum-hop-panel.component.ts`
+- **picker**: `ui/army-picker/`
+- **scene**: `scenes/colosseum.scene.ts`
+- **numbers**: `shared/config/balance.config.ts`
+- **text**: the three packs in `public/i18n/` and `i18n/translation-state.json`
+- **manual**: the Colosseum section of `features/wiki/wiki.content.ts`
+
+### Job's calls
+
+Small choices the owner's answer did not spell out:
+
+- The player may take control in **all six bouts** (`hopInPerRun` 2 → 6). At 2
+  a run, "every bout" would not be true.
+- The game **remembers the speed** the player picks, on that device.
+- The stall is skipped only when **every** item costs more than the purse.
+- When the opponent file changes, a unit test fails until the levels are checked
+  again (`retune-guard`). The full check takes minutes, so it cannot run on
+  every change.
+
 ## Open items
 
-- none (report only: the fixes wait for the owner's pick below, and each one
-  picked becomes its own ticket)
-
-## Question for the owner
-
-**Which of the 12 should we fix?** I recommend 1 to 7 first: 1 and 2 let phone
-players in, 3 to 5 make the fights worth watching, and 6 and 7 stop players
-losing money or getting stuck by accident. The alternative is all 12.
+- none (filed as tickets by the run that recorded the owner's answer, under the
+  names in the table above; their numbers did not exist when this was written)
