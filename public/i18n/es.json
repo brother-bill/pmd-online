@@ -11606,13 +11606,13 @@
             },
             "daily": {
                 "heading": "Cartel diario {{day}}",
-                "lede": "Una campaña al día, con el mismo cartel para todos los jugadores: los mismos {{bouts}} rivales y los mismos {{starters}} Pokémon iniciales para elegir. Tienes un solo intento, y llega un cartel nuevo a las 2:00 h, hora de Nueva York.",
+                "lede": "Una campaña al día, el mismo cartel para todos: mismos rivales e iniciales.",
                 "go": "Pagar {{fee}} P por el Cartel diario",
                 "short": "Necesitas llevar {{fee}} P para jugar el Cartel diario.",
                 "closed": "Ya has ganado bastante en la arena hoy, así que el Cartel diario también está cerrado. Llega uno nuevo a las 2:00 h, hora de Nueva York.",
                 "spent": "Ese fue el único intento de hoy. Llega un cartel nuevo a las 2:00 h, hora de Nueva York.",
                 "outcomes": "Combates: {{list}}.",
-                "noBouts": "ningún combate",
+                "noBouts": "Ningún combate",
                 "outcome": {
                     "W": "victoria",
                     "L": "derrota",

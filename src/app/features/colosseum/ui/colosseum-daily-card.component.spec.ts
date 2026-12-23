@@ -78,7 +78,7 @@ describe('ColosseumDailyCardComponent (doc 64 §16)', () => {
     it('open: says what it is and its day, and its button names the fee and starts a daily through the store', async () => {
         const m = mount();
         expect(text(m.root, 'heading')).toBe(`Daily Card ${DAY}`);
-        expect(m.root.textContent).toContain(`the same ${BALANCE.colosseum.bouts} opponents and the same ${BALANCE.colosseum.starterOffers} starters`);
+        expect(m.root.textContent).toContain('One run a day, the same card for every player');
         const go = q<HTMLButtonElement>(m.root, 'start')!;
         expect(go.textContent!.trim()).toBe(`Pay ${FEE} P for the Daily Card`);
         expect(go.classList).toContain('lib-game-btn');

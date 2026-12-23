@@ -37,7 +37,7 @@ describe('the Daily Card\'s line to copy (doc 64 §16.3)', () => {
     });
 
     it('says so when the run was cashed out before a bout', () => {
-        expect(dailyShareLine(t, result({}))).toBe('Daily Card 2026-12-22 · C661 · no bouts fought · Cashed out · 0 Poké');
+        expect(dailyShareLine(t, result({}))).toBe('Daily Card 2026-12-22 · C661 · No bouts fought · Cashed out · 0 Poké');
         expect(dailyWords(t, result({}))).toBe(dailyLetters(t, result({})));
     });
 });

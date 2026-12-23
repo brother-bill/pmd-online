@@ -434,8 +434,9 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(q(m.root, 'colosseum-daily')!.getAttribute('data-state')).toBe('done');
         expect(q(m.root, 'colosseum-daily-start')).toBeNull();
         expect(q<HTMLTextAreaElement>(m.root, 'colosseum-daily-line')!.value).toMatch(
-            /^Daily Card 2026-10-29 · [0-9A-F]{4} · no bouts fought · Cashed out · 0 Poké$/,
+            /^Daily Card 2026-10-29 · [0-9A-F]{4} · No bouts fought · Cashed out · 0 Poké$/,
         );
+        expect(q(m.root, 'colosseum-daily-outcomes')!.textContent!.trim()).toBe('No bouts fought');
         // The normal start is still open, with its place and the focus.
         expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
         await enter(m);

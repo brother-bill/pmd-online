@@ -36,7 +36,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
     template: `
         <h3 class="heading" data-testid="colosseum-daily-heading">{{ t('story.colosseum.daily.heading', { day: clock.gameDay() }) }}</h3>
         @if (run.dailyStatus() === 'open') {
-            <p>{{ t('story.colosseum.daily.lede', { bouts: rules.bouts, starters: rules.starterOffers }) }}</p>
+            <p>{{ t('story.colosseum.daily.lede', { starters: rules.starterOffers }) }}</p>
             @if (!run.gateOpen()) {
                 <p class="note" data-testid="colosseum-daily-closed">{{ t('story.colosseum.daily.closed') }}</p>
             } @else if (!canPay()) {
@@ -54,7 +54,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
         } @else {
             @if (today(); as result) {
                 <p id="colosseum-daily-outcomes" data-testid="colosseum-daily-outcomes">
-                    {{ t('story.colosseum.daily.outcomes', { list: result.words }) }}
+                    {{ result.bouts }}
                 </p>
                 <p data-testid="colosseum-daily-end">{{ result.end }}</p>
                 @if (best(); as b) {
@@ -124,7 +124,7 @@ import { colosseumT, dailyEnd, dailyLetters, dailyShareLine, dailyWords } from '
                 /* As tall as the line wraps to, at any text size. */
                 field-sizing: content;
                 padding: 8px 10px;
-                font-family: ui-monospace, 'Courier New', monospace;
+                font-family: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
                 color: #fff;
@@ -156,7 +156,9 @@ export class ColosseumDailyCardComponent {
         const result = this.run.dailyToday();
         if (!result) return null;
         return {
-            words: dailyWords(this.t, result),
+            bouts: result.outcomes.length > 0
+                ? this.t('story.colosseum.daily.outcomes', { list: dailyWords(this.t, result) })
+                : this.t('story.colosseum.daily.noBouts'),
             end: this.t(`story.colosseum.end.${result.end}`, { amount: result.paid.toLocaleString('en-US') }),
             line: dailyShareLine(this.t, result),
         };

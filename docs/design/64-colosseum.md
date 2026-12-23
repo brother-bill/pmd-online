@@ -3181,11 +3181,13 @@ outside them (Open items).
   Copy result. When today is the best day it says that instead of repeating it.
 - **The line** is §16.3's, code second and "Poké" spelled out
   (`dailyShareLine`, `colosseum-hud.model.ts`). A run cashed out before bout 1
-  has "no bouts fought" where the letters go. The letters are each language's
+  has "No bouts fought" where the letters go. The letters are each language's
   own: W L D, V D E, 勝 負 分. The text box is described by the bouts in words,
   and the best day's letters carry the same words as their name.
 - **Up and Down leave the text box**, so the arrow keys walk the panel as the
-  d-pad does.
+  d-pad does. Once the day's result makes the panel overflow, its scrollbar is
+  a stop between Start and the rest, as on the next bout's panel: Left and
+  Right walk past it.
 - **The top bar** reads "Daily Card 2026-12-22 · Bout 3 of 6" during one, with
   the run's own day, which a run open over the rollover keeps.
 - **At the rollover** the panel opens the new card by itself, and the gate

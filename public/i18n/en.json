@@ -13474,13 +13474,13 @@
             },
             "daily": {
                 "heading": "Daily Card {{day}}",
-                "lede": "One run a day, on the same card for every player: the same {{bouts}} opponents and the same {{starters}} starters to pick from. You get one attempt, and a new card comes at 2:00 AM New York time.",
+                "lede": "One run a day, the same card for every player: same opponents and starters.",
                 "go": "Pay {{fee}} P for the Daily Card",
                 "short": "You need {{fee}} P carried to take the Daily Card.",
                 "closed": "You've won enough in the arena today, so the Daily Card is closed too. A new one comes at 2:00 AM New York time.",
                 "spent": "That was today's one attempt. A new card comes at 2:00 AM New York time.",
                 "outcomes": "Bouts: {{list}}.",
-                "noBouts": "no bouts fought",
+                "noBouts": "No bouts fought",
                 "outcome": {
                     "W": "won",
                     "L": "lost",
