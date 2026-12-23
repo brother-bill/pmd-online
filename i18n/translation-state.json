@@ -28787,14 +28787,6 @@
             "31fbef162594de01",
             "31fbef162594de01"
         ],
-        "story.colosseum.control.bell": [
-            "0f6e379870c9e560",
-            "0f6e379870c9e560"
-        ],
-        "story.colosseum.control.open": [
-            "d05bcce64081b60e",
-            "d05bcce64081b60e"
-        ],
         "story.colosseum.control.pilot": [
             "4ca76d7cbf8a6e99",
             "4ca76d7cbf8a6e99"
@@ -28806,10 +28798,6 @@
         "story.colosseum.control.releasing": [
             "683448bf94b85a83",
             "683448bf94b85a83"
-        ],
-        "story.colosseum.control.spent": [
-            "c06ea34f491ec03c",
-            "c06ea34f491ec03c"
         ],
         "story.colosseum.control.take": [
             "65ac165e5c114f22",
@@ -29019,10 +29007,6 @@
             "420725995c147c4a",
             "420725995c147c4a"
         ],
-        "story.colosseum.hop.bell": [
-            "b8d7c44534c4753f",
-            "b8d7c44534c4753f"
-        ],
         "story.colosseum.hop.decline": [
             "3c249af4763927a4",
             "3c249af4763927a4"
@@ -29060,12 +29044,16 @@
             "c5b035e10d1ac313"
         ],
         "story.colosseum.hop.pickLede": [
-            "7a81e51c8ba24d06",
-            "7a81e51c8ba24d06"
+            "b9a09722508b6ef3",
+            "b9a09722508b6ef3"
         ],
         "story.colosseum.hop.pickMove": [
             "22a306b1fd4e90d0",
             "22a306b1fd4e90d0"
+        ],
+        "story.colosseum.hop.pickTitle": [
+            "1e54431b348b435d",
+            "1e54431b348b435d"
         ],
         "story.colosseum.hop.pp": [
             "dde667b7cd2e6733",
@@ -29394,10 +29382,6 @@
         "story.colosseum.log.hit": [
             "ac3647c7f86f7555",
             "ac3647c7f86f7555"
-        ],
-        "story.colosseum.log.hopBell": [
-            "d50de0c90511fa19",
-            "d50de0c90511fa19"
         ],
         "story.colosseum.log.hopClaim": [
             "b10cf634f8329b2a",

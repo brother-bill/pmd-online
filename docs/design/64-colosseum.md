@@ -38,9 +38,9 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 
 **Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
 Three of them change this design once their tickets land: fights start at 1×
-(§2.4 has 3×), control is open from turn 1 in every bout (§2.2 recommended it;
-the shipped numbers are still v1's), and `opponentLevelGap` is tuned again
-(done 2026-12-23, §9.7). Each ticket updates the section it changes.
+(§2.4 has 3×), control is open from turn 1 in every bout (§2.2, built
+2026-12-23), and `opponentLevelGap` is tuned again (done 2026-12-23, §9.7).
+Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
 
@@ -520,16 +520,26 @@ re-places up to 6 fighters six times).
 
 ### §2.2 Hop-in (as built)
 
-**C3 — Control.** *Recommend:* **the code stays as built** (§11.5): H, RB or
-the top bar's button taps in and out, with the pick, the order panel, facing
-and Hand back. An order is saved before its turn, and a reload replays it.
-Two **BALANCE knobs** change, with no code change:
+**C3 — Control.** H, RB or the top bar's button taps in and out, with the
+pick, the order panel, facing and Hand back (§11.5). An order is saved before
+its turn, and a reload replays it. **Control is open from turn 1 in every
+bout** (owner, 2026-12-22; built 2026-12-23):
 
-- `hopInChance` becomes **1 for every bout** and `hopInBellTurns` becomes
-  **[1, 1]**, so control is open from turn 1. In v1 the bell was rationed
-  because a hop-in was skill the book had not priced. In v2 the army is
-  yours.
-- `hopInPerRun` becomes **8**: every bout.
+- `hopInChance` is **1 for every bout** and `hopInBellTurns` is **[1, 1]**. In
+  v1 the bell was rationed because a hop-in was skill the book had not priced.
+  In v2 the army is yours.
+- `hopInPerRun` is **6**: every bout (this said 8 when a run had 8 bouts).
+- The save's turn rules took it as they were: a seed at the bell is turn 0 and
+  the order beside it turn 1, the use saved first. Two things around them did
+  not, and changed:
+  - The button is up **while the fighters walk in**. It used to appear with
+    the scoreboard, and turn 1 follows that at once. The walk is 0.7 s at 3×
+    and 1.3 s at 1×, plus any loading. Pause holds it.
+  - A bout sealed under the old numbers can reopen with turns watched and no
+    hop. `openBoutHop` keeps those turns behind the watermark. Only a bout
+    watched with an empty pouch and no bell saved no trace of it, so such a
+    bout, open across the update, can be controlled from its start, once.
+- No player text says "bell" of control, or "hop-in", or counts them.
 
 The receipt adapters (`openHopIn`, `markHopSeen`, `recordHopOrder`,
 `hopInOffer`, `hopInsLeft`) move from v1's `ColosseumBet` to v2's
@@ -1696,8 +1706,8 @@ run core settled that the sections above leave open:
   bouts played could pay, a payout must follow from its end reason, and a
   Final bet must stake exactly the purse.
 - **The hop-in knobs are unchanged.** `hopInChance` is read at the bout's
-  ladder row, so the v2 bell rings as v1's does until the cutover sets C3's
-  values.
+  ladder row, so the v2 bell rings as v1's does until C3's values are set
+  (2026-12-23, §2.2).
 
 ### §10.2 Army picker
 
@@ -1755,8 +1765,7 @@ cutover ticket narrowed this lane's deletes to the UI's).
 - Not in this lane: the release swap for an eleventh species (an 8-bout
   run reaches 10 species at most, so the screen offers Skip alone if the
   army is ever full), the remembered formation (C2: every bout starts on
-  the default line-up), and C3's hop-in knobs (still v1's, so bout 1's bell
-  never rings).
+  the default line-up), and C3's hop-in knobs (set on 2026-12-23, §2.2).
 
 ### §10.3a The v2.1 rules, as built (2026-10-29)
 
@@ -1919,8 +1928,8 @@ leaves `simVersion` alone.
   is shown. It moves the record's `seen` and, once the hop-in's bell has
   rung, `hop.seen` too. The scene writes it only while something could
   still reach back into that turn: the hop-in is open, or a use is still
-  possible. A bout with an empty pouch and no bell writes nothing between
-  its seal and its settle, as before. At one boundary the use is saved
+  possible. Control is open from turn 1 (§2.2), so since 2026-12-23 that is
+  every turn of every bout. At one boundary the use is saved
   first and the order second, so a hop order never comes before a use of
   the same turn.
 - **The scene** plays every run bout live (`openLiveBout`), with the uses
@@ -1981,7 +1990,8 @@ the HUD button calls `openJournal('colosseum')`.
 
 - The section is `colosseum` in `WIKI_SECTIONS`, after the dojo, public at
   `/wiki#colosseum`. Seven topics: the run, the card (a derived bout table:
-  army, opponent, levels, pit, the hop-in bell's chance, the prize),
+  army, opponent, levels, pit, the prize; the hop-in bell's chance too until
+  2026-12-23),
   building the army, placing it, watching and taking control, kit pieces
   (a table over `KIT_TEMPLATES`), seeds and orbs (a table over
   `CONSUMABLE_IDS`), and prizes with the Final bet and the daily limit (a
@@ -2362,7 +2372,8 @@ and the same pits, so the budget does not move.
 for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 
 - **The bell** is `hopInBell(seed, bout)`, drawn on its own stream
-  (`mixSeed(seed, 0x4b0b)`). The battle's draws never see it. When its turn
+  (`mixSeed(seed, 0x4b0b)`). The battle's draws never see it. It rings before
+  turn 1 of every bout (§2.2), and nothing on screen mentions it. When its turn
   comes it opens control (`openHopIn` saves
   `{ at, id: null, orders: [], seen }`), and control stays open to the last
   turn.
@@ -2966,8 +2977,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 1. The player-facing word for hearts. "Hearts" is the plain word; the arena
    could use Marowak's bone emblem as the icon. *Settled:* the HUD and the
    result lines say "Hearts" (`story.colosseum.hearts`).
-2. Should the Final always ring the bell? This is moot under §2.2, where
-   control is always open.
+2. Should the Final always ring the bell? *Settled:* control is open from
+   turn 1 of every bout (§2.2).
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
    It needs no server for a local best. *Designed and approved
    2026-12-22* in §16 (#6469); the run core is built, the screen is not.

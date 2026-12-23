@@ -13320,7 +13320,6 @@
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
-                "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
                 "endWin": "{{side}} wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
@@ -13345,7 +13344,7 @@
                 "backed": "Your army"
             },
             "hop": {
-                "bell": "Hop-in! Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter on {{side}}.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -13372,7 +13371,7 @@
                 "arrows": "Arrow keys",
                 "dpad": "D-pad",
                 "switchTitle": "Switch to another fighter",
-                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order. Hop-ins left this run: {{left}}.",
+                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order.",
                 "keep": "Back, keep this fighter",
                 "release": "Hand back to the AI",
                 "switch": "Switch fighter",
@@ -13389,12 +13388,9 @@
             "control": {
                 "take": "Take control ({{key}})",
                 "release": "Hand back ({{key}})",
-                "open": "Hop-in open",
                 "taking": "Taking control next turn",
                 "releasing": "Handing {{name}} back next turn",
-                "pilot": "Controlling {{name}}",
-                "bell": "Hop-in at turn {{n}}",
-                "spent": "No hop-ins left"
+                "pilot": "Controlling {{name}}"
             },
             "panel": {
                 "scrollSides": "Both sides' fighters"
