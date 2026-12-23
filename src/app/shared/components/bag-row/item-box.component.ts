@@ -5,6 +5,9 @@ import { moveRowPower } from '../move-row/move-row-label';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
+import { getItemDef } from '../../config/item-registry';
+import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
+import { exclusiveWhoLine } from '../../lib/items/exclusive-item-who';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
 
@@ -20,8 +23,10 @@ export const ITEM_BOX_ART_PX = 48;
  * in `pmd-menu-panel.scss`, which `item-box.component.spec.ts` holds to
  * this). One line more than the four-line info line it replaces, so a TM
  * in town has room for its name, a line of description, its move, who can
- * learn it and the town cue. Every item gets the same box: hover and the
- * cursor swap what is in it, never its size.
+ * learn it and the town cue, and an exclusive item for its name, who on the
+ * team it helps, who can use it and what it does
+ * (`exclusive-item-box.fit.spec.ts` holds every one to that). Every item gets
+ * the same box: hover and the cursor swap what is in it, never its size.
  */
 export const ITEM_BOX_LINES = 5;
 
@@ -29,8 +34,10 @@ export const ITEM_BOX_LINES = 5;
  * The item under the cursor, in detail (doc 85 §4), display only: the
  * sprite at `ITEM_BOX_ART_PX`, then, in order, the name, the category as a
  * word (`ITEM_CATEGORY_WORD_KEYS`), who an exclusive item helps (doc 88
- * §6), what the item does (`describeItem`'s
- * registry English, `lang="en"`), and for a TM its move's type chip,
+ * §6), who can use it as one sentence (`exclusiveWhoLine`, owner
+ * 2026-12-22), what the item does (`describeItem`'s
+ * registry English, `lang="en"`; an exclusive item's effect alone, since
+ * the lines above it already say the rest), and for a TM its move's type chip,
  * category and power and the host's line about who in the party can learn
  * it, then the host's town cue.
  *
@@ -72,7 +79,10 @@ export const ITEM_BOX_LINES = 5;
             @if (helps()) {
             <span class="line helps">{{ helps() }}</span>
             }
-            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ description() }}</span>
+            @if (who()) {
+            <span class="who">{{ who() }}</span>
+            }
+            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ whatItDoes() }}</span>
             @if (tm(); as tm) {
             <span class="line tm"
                 ><app-type-chip [type]="tm.type" />
@@ -125,6 +135,11 @@ export const ITEM_BOX_LINES = 5;
                 flex: 1 1 auto;
                 min-width: 0;
                 overflow: hidden;
+            }
+
+            .who {
+                flex: none;
+                color: white;
             }
 
             .line {
@@ -206,8 +221,23 @@ export class ItemBoxComponent {
     });
     protected readonly categoryWord = moveCategoryKey;
 
-    /** The description's share: whatever lines the name, the TM facts, the learners and the cue leave. */
+    /** An exclusive item's facts, or undefined for any other. */
+    private readonly exclusive = computed(() => getItemDef(this.itemId())?.exclusive);
+    /** "Torchic and its evolutions can use it.", or '' for an item anyone can. */
+    protected readonly who = computed(() =>
+        exclusiveWhoLine(this.itemId(), (key, params) => this.t(key, params), this.language()),
+    );
+    protected readonly whatItDoes = computed(() => {
+        const facts = this.exclusive();
+        return facts ? describeExclusiveEffectOnly(facts) : this.description();
+    });
+
+    /**
+     * The description's share: whatever lines the name, the TM facts, the
+     * learners and the cue leave. An exclusive item's effect is two at most.
+     */
     protected readonly descLines = computed(() => {
+        if (this.exclusive()) return 2;
         let used = 1;
         if (this.helps()) used += 1;
         if (this.tm()) used += this.learners() ? 2 : 1;
@@ -216,8 +246,8 @@ export class ItemBoxComponent {
     });
 
     /** The game's one translator, as every menu around the box reads it. */
-    protected t(key: string): string {
+    protected t(key: string, params?: Record<string, string>): string {
         this.language();
-        return String(this.trans.instant(key));
+        return String(this.trans.instant(key, params));
     }
 }

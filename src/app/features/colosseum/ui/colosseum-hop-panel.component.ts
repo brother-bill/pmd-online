@@ -10,6 +10,7 @@ import {
     inject,
     signal,
     untracked,
+    viewChild,
     viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -28,6 +29,8 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../shared/types/grid';
 import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
+import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
 import type { MovePreviewSide } from '../../../shared/components/move-details/move-preview.controller';
 import { colosseumT } from './colosseum-hud.model';
@@ -74,6 +77,8 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
  *   Switch fighter and Hand back are always there. Pointing at a move,
  *   focusing it or tapping it shows what it does (`appMovePreview`), in a
  *   card above the panel, so it never covers the targets a tap goes to next.
+ *   A target row is never squeezed: the foes that do not fit scroll, with the
+ *   game scrollbar beside them, and the target under the cursor is in view.
  *
  * Every control is a lib button, so the cursor is the shared gold ring for
  * keyboard, pad and pointer alike; the line under the title names the
@@ -83,7 +88,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
     selector: 'app-colosseum-hop-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, MovePreviewDirective],
+    imports: [LibGameButtonDirective, MovePreviewDirective, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         @if (store.hop(); as hop) {
             <section class="hop" data-testid="colosseum-hop" role="region" aria-labelledby="colosseum-hop-title" [attr.data-phase]="hop.phase">
@@ -149,7 +154,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                         </div>
                         <div class="targets" role="group" [attr.aria-label]="targetsLabel()">
                             @if (move(); as m) {
-                                <span class="col-title">{{ targetsLabel() }}</span>
+                                <span class="col-title" id="colosseum-hop-targets-title">{{ targetsLabel() }}</span>
                                 @if (!m.usable) {
                                     <p class="lede">{{ t('story.colosseum.hop.noPp') }}</p>
                                 } @else if (m.self) {
@@ -159,26 +164,30 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                 } @else if (m.targets.length === 0) {
                                     <p class="lede">{{ t('story.colosseum.hop.noTargets') }}</p>
                                 } @else {
-                                    <div class="target-list">
-                                        @for (tg of m.targets; track tg.id; let j = $index) {
-                                            <button type="button"
-                                                #target
-                                                libGameBtn variant="card"
-                                                class="target"
-                                                [class.out]="tg.reach !== 'hit'"
-                                                [attr.data-testid]="'colosseum-hop-target-' + j"
-                                                (focus)="previewTarget(m, tg.id)"
-                                                (mouseenter)="previewTarget(m, tg.id)"
-                                                (click)="order(j)">
-                                                <span class="row">
-                                                    <span class="num">{{ tg.n ?? j + 1 }}</span>
-                                                    <span class="name">{{ tg.label }}</span>
-                                                    <span class="sub reach">{{ reachLabel(tg.reach) }}</span>
-                                                </span>
-                                                <span class="hpbar foe" aria-hidden="true"><span class="fill" [style.width.%]="share(tg)"></span></span>
-                                            </button>
-                                        }
-                                    </div>
+                                    <!-- Every row is a stop of its own, so the bar is not one:
+                                         the arrow walk goes from the last target to the aim. -->
+                                    <app-pmd-scroll-shell fill [barStop]="false">
+                                        <div #targetList class="target-list" appPmdDialogScroll aria-labelledby="colosseum-hop-targets-title">
+                                            @for (tg of m.targets; track tg.id; let j = $index) {
+                                                <button type="button"
+                                                    #target
+                                                    libGameBtn variant="card"
+                                                    class="target"
+                                                    [class.out]="tg.reach !== 'hit'"
+                                                    [attr.data-testid]="'colosseum-hop-target-' + j"
+                                                    (focus)="previewTarget(m, tg.id)"
+                                                    (mouseenter)="previewTarget(m, tg.id)"
+                                                    (click)="order(j)">
+                                                    <span class="row">
+                                                        <span class="num">{{ tg.n ?? j + 1 }}</span>
+                                                        <span class="name">{{ tg.label }}</span>
+                                                        <span class="sub reach">{{ reachLabel(tg.reach) }}</span>
+                                                    </span>
+                                                    <span class="hpbar foe" aria-hidden="true"><span class="fill" [style.width.%]="share(tg)"></span></span>
+                                                </button>
+                                            }
+                                        </div>
+                                    </app-pmd-scroll-shell>
                                 }
                             } @else {
                                 <p class="lede">{{ t('story.colosseum.hop.pickMove') }}</p>
@@ -324,9 +333,14 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
+            /* Of the column, only the list gives way when it is short: the
+               title and each row keep their full height and the list
+               scrolls. Shrunk rows ran their borders through the names. */
+            .targets .col-title,
+            .target {
+                flex: none;
+            }
             .target-list {
-                flex: 1 1 auto;
-                min-height: 0;
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
@@ -423,6 +437,7 @@ export class ColosseumHopPanelComponent {
     protected readonly aim = signal<Direction8>('down');
     private readonly choices = viewChildren<ElementRef<HTMLElement>>('choice');
     private readonly targets = viewChildren<ElementRef<HTMLElement>>('target');
+    private readonly targetList = viewChild<ElementRef<HTMLElement>>('targetList');
     /** Bumped when a move is picked, so focus moves on to its first target. */
     private readonly focusTargets = signal(0);
     /** The face-in-place control is held (a key or the pad's Y), and the arrows held with it. */
@@ -535,6 +550,10 @@ export class ColosseumHopPanelComponent {
             if (bump === lastFocusTargets || !first) return;
             lastFocusTargets = bump;
             first.nativeElement.focus({ preventScroll: true });
+            // The rows outlive a change of move, so the list may still be
+            // scrolled down. Only the list moves, never the overlay round it.
+            const list = this.targetList()?.nativeElement;
+            if (list) list.scrollTop = 0;
         });
         // Window capture: held with the face control, the arrows must turn the
         // pilot before the overlay's arrow walk (`DialogService`, on the

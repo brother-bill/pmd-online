@@ -196,6 +196,10 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(sheet).toMatch(/min-height:\s*calc\(100% - 100vw \/ var\(--pmd-game-aspect, 1\.78\) - var\(--pmd-touch-shoulder-h, 64px\)\);/);
         expect(sheet).toMatch(/max-height:\s*calc\(100% - env\(safe-area-inset-top, 0px\)\);/);
         expect(sheet).toMatch(/overflow-y:\s*auto;/);
+        // The Bag's page is the exception: its list fills a box, so the box is definite.
+        expect(capture(PANEL, /\n\.ground-menu\.sheet\.bag-sheet\s*\{([^}]*)\}/, 'the bag sheet')).toMatch(
+            /\n\s*top:\s*calc\(100vw \/ var\(--pmd-game-aspect, 1\.78\) \+ var\(--pmd-touch-shoulder-h, 64px\)\);/,
+        );
     });
 
     it('starts the title, every row label and the info line on one inset (owner playtest 2026-11-22)', () => {
@@ -258,8 +262,9 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
             new RegExp(`\\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 11px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
         );
         expect(PANEL).toMatch(
-            new RegExp(`\\.ground-menu\\.sheet \\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
+            new RegExp(`\\.ground-menu\\.sheet\\s*\\{[^}]*--sheet-item-box-h:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
         );
+        expect(PANEL).toMatch(/\.ground-menu\.sheet \.menu-info\.item-box\s*\{[^}]*height:\s*var\(--sheet-item-box-h\);/);
         expect(ITEM_BOX_ART_PX).toBeLessThanOrEqual(ITEM_BOX_LINES * 1.35 * 11);
         // Both menus give it the info line's place and class.
         for (const menu of [MENU, HUB]) expect(menu).toContain('class="menu-info item-box"');

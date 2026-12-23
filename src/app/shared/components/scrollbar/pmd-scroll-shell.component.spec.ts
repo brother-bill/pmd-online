@@ -23,13 +23,14 @@ import { PmdScrollShellComponent } from './pmd-scroll-shell.component';
     standalone: true,
     imports: [PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
-        <app-pmd-scroll-shell>
+        <app-pmd-scroll-shell [barStop]="barStop()">
             <div class="region" [appPmdDialogScroll]="enabled()">rows</div>
         </app-pmd-scroll-shell>
     `,
 })
 class HostComponent {
     readonly enabled = signal(true);
+    readonly barStop = signal(true);
 }
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
@@ -62,6 +63,28 @@ function overflow(view: Awaited<ReturnType<typeof render>>, scrollHeight: number
     view.directive.remeasure();
     view.fixture.detectChanges();
 }
+
+describe('PmdScrollShellComponent — the bar as a stop', () => {
+    it('is the keyboard stop by default', async () => {
+        const view = await render();
+        overflow(view, 900);
+        expect(view.bar()!.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('barStop off: still drawn and draggable, out of the walk, and a press leaves focus where it was', async () => {
+        const view = await render();
+        view.fixture.componentInstance.barStop.set(false);
+        overflow(view, 900);
+        const bar = view.bar()!;
+        expect(bar.getAttribute('tabindex')).toBe('-1');
+
+        document.body.appendChild(view.shell);
+        onTestFinished(() => view.shell.remove());
+        const before = document.activeElement;
+        bar.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, button: 0, pointerType: 'mouse', bubbles: true }));
+        expect(document.activeElement).toBe(before);
+    });
+});
 
 describe('PmdScrollShellComponent — a stable gutter', () => {
     it('column width is the same overflowing or not', async () => {

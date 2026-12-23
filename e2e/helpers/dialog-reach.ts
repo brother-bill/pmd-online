@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  * Pelipper over the search field and clipped its two buttons off the bottom
  * of the shelf, and Sudowoodo's closed stall did the same under its tabs).
  *
- * Two questions, both in real CSS px, in the topmost dialog pane:
+ * Three questions, all in real CSS px, in the topmost dialog pane:
  *
  * - `unreachableControls`: every rendered control under `scope` (a tab panel
  *   by default) is on screen, inside every box that clips it, and is what a
@@ -26,6 +26,10 @@ import type { Page } from '@playwright/test';
  *   scrolls the whole dialog under its pinned title (#2094), so a subject
  *   a scroll brings wholly on screen is on screen. The obstacles are
  *   measured after that scroll, where the player sees them.
+ * - `cutOffParts`: each `parts` box is wholly on screen and inside every box
+ *   that clips it, where it stands, with nothing scrolled to it: "the action
+ *   and the line saying why it is refused are always in view". It reads text
+ *   as well as controls, and a part that is not drawn at all is a fault.
  */
 
 /** In-page: serialized, so self-contained. */
@@ -174,4 +178,33 @@ export async function overlapFaults(
     obstacles: readonly string[],
 ): Promise<string[]> {
     return page.evaluate(OVERLAP_FAULTS, { where, subjects, obstacles });
+}
+
+/** In-page: serialized, so self-contained. */
+const CUT_OFF_PARTS = ({ where, parts }: { where: string; parts: readonly string[] }): string[] => {
+    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+    if (!pane) return [`${where}: no dialog pane`];
+    const SLACK = 1;
+    const box = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+    return parts.flatMap(part => {
+        const el = pane.querySelector<HTMLElement>(part);
+        const r = el?.getBoundingClientRect();
+        if (!el || !r || r.width < 1 || r.height < 1) return [`${where}: ${part} is not drawn`];
+        if (r.left < -SLACK || r.top < -SLACK || r.right > innerWidth + SLACK || r.bottom > innerHeight + SLACK) {
+            return [`${where}: ${part} is off screen at ${box(r)}`];
+        }
+        for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            const a = node.getBoundingClientRect();
+            const outY = style.overflowY !== 'visible' && (r.top < a.top - SLACK || r.bottom > a.bottom + SLACK);
+            const outX = style.overflowX !== 'visible' && (r.left < a.left - SLACK || r.right > a.right + SLACK);
+            if (outX || outY) return [`${where}: ${part} at ${box(r)} is cut off by .${node.className} at ${box(a)}`];
+        }
+        return [];
+    });
+};
+
+/** Every one of `parts` the open dialog draws cut off, off screen or not at all, without scrolling anything. */
+export async function cutOffParts(page: Page, where: string, parts: readonly string[]): Promise<string[]> {
+    return page.evaluate(CUT_OFF_PARTS, { where, parts });
 }

@@ -2238,6 +2238,26 @@ describe('hub menu — the portrait sheet', () => {
         expect(document.querySelector('.pmd-band-sheet-pane'), 'pane left behind by the component').toBeNull();
     });
 
+    it('gives the Bag, and only the Bag, the map above the deck to stand on (owner 2026-12-22)', async () => {
+        const { fixture, open, panel, dismiss } = sheetHarness(signal(true));
+        try {
+            await open();
+            expect(panel()?.classList).not.toContain('bag-sheet');
+            // The square fills an upright screen; its Bag is the over-map one.
+            const menu = fixture.componentInstance as unknown as { menuState: WritableSignal<string> };
+            menu.menuState.set('items');
+            fixture.detectChanges();
+            expect(panel()?.classList).toContain('bag-sheet');
+            expect(panel()?.classList).toContain('over-map');
+            dismiss()!.click();
+            fixture.detectChanges();
+            expect(panel()?.classList).toContain('sheet');
+            expect(panel()?.classList).not.toContain('bag-sheet');
+        } finally {
+            fixture.destroy();
+        }
+    });
+
     it('keeps the centered panel in place, with no sheet button, on a desktop or a phone on its side', async () => {
         const portrait = signal(false);
         const { fixture, root, open, dismiss } = sheetHarness(portrait);
@@ -2915,7 +2935,8 @@ describe('hub menu — exclusive items in the Bag', () => {
         // line used to say, in that order (doc 85 §4 put the box in its place).
         const boxLine = (part: string) => root.querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
         const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
-        return { fixture, root, key, rows, info };
+        const who = () => root.querySelector('app-item-box .who')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        return { fixture, root, key, rows, info, who };
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -2940,7 +2961,9 @@ describe('hub menu — exclusive items in the Bag', () => {
             { itemId: 'red_silk', qty: 1 },
             { itemId: 'blue_silk', qty: 1 },
         ]);
-        expect(view.info().startsWith('Helps: Bulbasaur. An exclusive item.')).toBe(true);
+        expect(view.info().startsWith('Helps: Bulbasaur. ')).toBe(true);
+        // Then who can use it (owner 2026-12-22).
+        expect(view.who()).toBe('Any Grass-type Pokémon can use it.');
         view.key('ArrowDown');
         expect(view.info().startsWith('Helps: Charmander. ')).toBe(true);
         view.key('ArrowDown');

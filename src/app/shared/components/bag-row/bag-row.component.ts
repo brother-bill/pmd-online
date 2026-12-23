@@ -37,6 +37,13 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
  * dungeon's `itemAriaLabel` says stuck, works from the bag and the quick
  * slot, and `bagRowAriaLabel` adds a TM's type and "usable in town".
  *
+ * "Works from bag" and "Usable" stand in one column, on one edge for every
+ * row whatever its name's length (`.mark.column`). A host whose rows have
+ * the height lets a name (and, in a language that needs it, the column's
+ * words) take two lines: `--bag-row-lines`, `--bag-row-line-height` and the
+ * `--bag-row-column-*` three, as the town Bag does. One whose marked piles
+ * stack also sets `--bag-row-count-min`.
+ *
  * The sprite's box is always there, art or not (an id with no icon chain,
  * a chain that ran out), so every row on a page is one height.
  *
@@ -83,10 +90,10 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
         <span class="mark sticky"><app-bag-mark-icon mark="sticky" />{{ t(keys.sticky) }}</span>
         }
         @if (exclusive()) {
-        <span class="mark exclusive"><span class="glyph" aria-hidden="true">{{ exclusiveGlyph }}</span>{{ t(exclusiveKey) }}</span>
+        <span class="mark exclusive column" [attr.data-column]="columnSize()"><span class="glyph" aria-hidden="true">{{ exclusiveGlyph }}</span>{{ t(exclusiveKey) }}</span>
         }
         @if (townUse()) {
-        <span class="mark town"><app-bag-mark-icon mark="town" />{{ t(keys.town) }}</span>
+        <span class="mark town column" [attr.data-column]="columnSize()"><app-bag-mark-icon mark="town" />{{ t(keys.town) }}</span>
         }
         <span class="marks"><ng-content /></span>
         <span class="count">×{{ count() }}</span>
@@ -120,15 +127,21 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 height: 100%;
             }
 
-            /* The one part that gives way when a row is tight: it ends in
-               an ellipsis, and the full name is in the row's accessible
-               name. The markers and the count keep their width. */
+            /* The one part that gives way when a row is tight: it takes
+               --bag-row-lines lines (one, unless the host's rows have room
+               for two), then ends in an ellipsis, and the full name is in
+               the row's accessible name. The markers and the count keep
+               their width. */
             .name {
+                display: -webkit-box;
                 flex: 0 1 auto;
                 min-width: 0;
                 overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                overflow-wrap: anywhere;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: var(--bag-row-lines, 1);
+                line-clamp: var(--bag-row-lines, 1);
+                line-height: var(--bag-row-line-height, inherit);
             }
 
             /* A glyph AND a word, never color alone (WCAG 1.4.1): the
@@ -140,6 +153,42 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 flex: none;
                 font-size: max(var(--bag-row-small-min, 0px), 0.8em);
                 white-space: nowrap;
+            }
+
+            /* "Works from bag" and "Usable" are a COLUMN (owner 2026-12-22:
+               the words stood wherever each name ended). Pushed to the row's
+               end, before a count of one width, and every one as wide as
+               the widest word (the hidden copy of it, data-column), so they
+               all start on one edge. Sticky stays by the name. */
+            .mark.column {
+                display: inline-grid;
+                grid-template-columns: auto 1fr;
+                /* No gap under the word: the hidden copy adds no height. */
+                row-gap: 0;
+                margin-left: auto;
+                max-width: var(--bag-row-column-max, none);
+                white-space: var(--bag-row-column-wrap, nowrap);
+                /* Japanese breaks at its space, never inside a word. */
+                word-break: keep-all;
+                line-height: var(--bag-row-column-line-height, inherit);
+            }
+
+            .mark.column::after {
+                content: attr(data-column);
+                grid-column: 1 / -1;
+                height: 0;
+                /* The gap between the glyph and the word. */
+                padding-right: 0.2em;
+                overflow: hidden;
+                visibility: hidden;
+            }
+
+            .mark.column ~ .marks {
+                flex-grow: 0;
+            }
+
+            .mark.column ~ .marks:empty {
+                display: none;
             }
 
             .mark.sticky {
@@ -166,6 +215,10 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 height: var(--bag-mark-icon-size, 1em);
                 line-height: var(--bag-mark-icon-size, 1em);
                 overflow: visible;
+                /* An emoji's picture sits above the middle of its line box:
+                   level with the word beside it. */
+                position: relative;
+                top: 0.1em;
             }
 
             .marks {
@@ -175,8 +228,15 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 flex: 1 0 auto;
             }
 
+            /* --bag-row-count-min gives every row the room of its longest
+               count, so the column before it does not move with the count:
+               the town Bag's, whose Usable piles stack. An exclusive item
+               never stacks, so the dungeon's column needs none and its
+               names keep the room. */
             .count {
                 flex: none;
+                min-width: var(--bag-row-count-min, 0);
+                text-align: right;
                 font-size: max(var(--bag-row-small-min, 0px), 0.86em);
                 font-variant-numeric: tabular-nums;
                 opacity: 0.7;
@@ -212,6 +272,9 @@ export class BagRowComponent {
     protected readonly exclusive = computed(() => isExclusiveItem(this.itemId()));
     protected readonly exclusiveGlyph = EXCLUSIVE_BAG_GLYPH;
     protected readonly exclusiveKey = EXCLUSIVE_BAG_KEYS.marker;
+
+    /** The widest marker of the column, which every marker in it is as wide as. */
+    protected readonly columnSize = computed(() => `${EXCLUSIVE_BAG_GLYPH}${this.t(EXCLUSIVE_BAG_KEYS.marker)}`);
 
     /** Every link of the icon chain failed: the box stays, empty. Reset when the id changes. */
     protected readonly artFailed = linkedSignal({ source: this.itemId, computation: () => false });

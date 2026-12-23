@@ -157,4 +157,44 @@ describe('ColosseumHopPanelComponent — the panel', () => {
         expect(el.querySelector('[data-testid=colosseum-hop-facing]')?.textContent?.trim()).toBe('→');
         expect(el.querySelector('[data-testid=colosseum-hop-aim]')?.textContent).toMatch(/Karate Chop facing →/);
     });
+
+    describe('the target list with a full side standing', () => {
+        const FOES = ['Suicune', 'Celebi', 'Aerodactyl', 'Masquerain', 'Fletchinder #1', 'Fletchinder #2'];
+        const targets = FOES.map((label, i) => ({
+            id: `b${i}`, n: i + 1, species: label, label, hp: 30, maxHp: 40, reach: 'step' as const, distance: 2, face: 'right' as const,
+        }));
+        const move = { usable: true, pp: 1, self: false, targets };
+        const full = { ...ORDER, moves: [{ ...move, move: 'Karate Chop' }, { ...move, move: 'Low Kick' }] } as ColosseumHopPrompt;
+
+        function open(): { el: HTMLElement; list: HTMLElement } {
+            const el = mount('keyboard', full);
+            document.body.appendChild(el);
+            onTestFinished(() => el.remove());
+            return { el, list: el.querySelector<HTMLElement>('.target-list')! };
+        }
+
+        // Finding 9 (owner 2026-12-22): five foes squashed the rows to 31px,
+        // their borders through the names. jsdom has no layout, so this holds
+        // the rule that decides it; the declared styles do cascade.
+        it('scrolls rather than squeezing a row or the title over it', () => {
+            const { el, list } = open();
+            const rows = [...list.querySelectorAll<HTMLElement>('.target')];
+            expect(rows.map(row => row.querySelector('.name')?.textContent)).toEqual(FOES);
+            for (const row of [...rows, el.querySelector<HTMLElement>('.targets .col-title')!]) {
+                expect(getComputedStyle(row).flexShrink).toBe('0');
+            }
+            expect(getComputedStyle(list).overflowY).toBe('auto');
+            // The game's scrollbar, drawn on a touch screen too.
+            expect(list.parentElement?.tagName).toBe('APP-PMD-SCROLL-SHELL');
+        });
+
+        it('a move picked while the list is scrolled down shows the first target it focuses', () => {
+            const { el, list } = open();
+            list.scrollTop = 120;
+            el.querySelector<HTMLButtonElement>('[data-testid=colosseum-hop-move-1]')!.click();
+            TestBed.tick();
+            expect(document.activeElement?.getAttribute('data-testid')).toBe('colosseum-hop-target-0');
+            expect(list.scrollTop).toBe(0);
+        });
+    });
 });

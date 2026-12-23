@@ -714,6 +714,7 @@ export class MarketCounterComponent {
                 listing.kind === 'pokemon'
                     ? this.t('story.market.detail.pokemon')
                     : describeItem(listing.itemId ?? ''),
+            itemId: listing.itemId,
         };
     });
 

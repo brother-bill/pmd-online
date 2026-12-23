@@ -769,6 +769,7 @@ export class StallCounterComponent {
                 listing.kind === 'pokemon'
                     ? this.t('story.market.stall.detail.pokemon')
                     : describeItem(listing.itemId ?? ''),
+            itemId: listing.itemId,
         };
     });
 
@@ -785,6 +786,7 @@ export class StallCounterComponent {
             sub: parts.join(' '),
             description:
                 pick.kind === 'pokemon' ? this.t('story.market.stall.pick.pokemon') : describeItem(pick.itemId),
+            itemId: pick.kind === 'item' ? pick.itemId : null,
         };
     });
 
