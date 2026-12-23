@@ -523,7 +523,13 @@ In order of likelihood:
    links are live, because a held lock parks every socket. It does not
    release while `navigator.onLine` is false, when the lock is Trystero's
    (`relay-reconnect.ts`, token `RELAY_RECONNECT`).
-   **The trade-off, accepted by the owner (2026-09-30):** a hidden DESKTOP
+   **Gone with Trystero 0.27 (2026-12-23).** 0.27 does both halves itself:
+   it reconnects every closed relay socket when the page becomes visible, and
+   keeps retrying them while it is hidden. The lock and its token are deleted,
+   and with them the trade-off below: a hidden tab stays findable. The call
+   that replaced the lock, `setRelayConnectivity('offline')`, also closes the
+   OPEN sockets, so it is not a stand-in for it.
+   **The trade-off, accepted by the owner (2026-09-30), until 0.27:** a hidden DESKTOP
    tab whose relay socket drops cannot be found by a teammate's reload until
    that tab is brought back. It needs both at once, and the case this is
    for, a backgrounded iPhone, is the one the owner reported. Every take and
@@ -660,7 +666,7 @@ log, and adds nothing to the report except its summary line.
 | `relay-sockets` | on `joinRoom`, on every `visibilitychange`, and on each rejoin attempt | open/connecting/closed counts from `getRelaySockets()` (never the URLs) |
 | `rejoin` | every `RejoinStatus` transition in `PartyRejoinService`, and the follow outcome | `rejoining`, `rejoined` (ticket 6 removed the attempts: one window, then Try again), `empty`, `follow dungeon`, `follow none`, `follow blocked:<reason>` |
 | `page` | `visibilitychange`, `pagehide` | `hidden` / `visible` / `pagehide persisted=…` |
-| `relay-lock` | **landed with ticket 6.** `PartyRejoinService` taking Trystero's relay-reconnect lock on hide (in a party) and releasing it on visible (§3.2 cause 3) | `pause open:2 closed:0`, `resume open:0 closed:2 no live links`, `left to trystero (offline)` |
+| `relay-lock` | **gone with Trystero 0.27** (§3.2 cause 3). Landed with ticket 6: `PartyRejoinService` taking Trystero's relay-reconnect lock on hide (in a party) and releasing it on visible (§3.2 cause 3) | `pause open:2 closed:0`, `resume open:0 closed:2 no live links`, `left to trystero (offline)` |
 
 **How the PCs are reached.** Trystero creates its peer connections
 internally, and `room.getPeers()` returns only connected ones. So a pairing
@@ -717,7 +723,7 @@ present, and the last rejoin outcome.
   `unknown-dungeon`, `raid-week`, `raid-unreachable`, plus `run-active`
   and `left-square` from the rejoin callback itself.
 - `page` and `relay-sockets` are logged on every visibility change, in a
-  party or not. `relay-lock` keeps its own `open:n closed:n` counts.
+  party or not. `relay-lock` kept its own `open:n closed:n` counts until 0.27.
 
 ## §5 Tickets
 
@@ -829,7 +835,7 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
   through its carrier's NAT. Whether `turn.pmd-online.com` has an AAAA
   record, and whether the live listener binds IPv6, is a deployment question
   this repository cannot read; it is filed for the owner.
-- **A better route later** (`peer-link-upkeep.ts`). Trystero 0.26 drops
+- **A better route later** (`peer-link-upkeep.ts`). Trystero (0.26 and 0.27) drops
   every offer and answer once its data channel is open, and every signal
   from a live peer, so an ICE restart cannot go through signaling. The side
   that offered the connection restarts once, `partyIceRestartAfterMs` (20 s)
@@ -849,9 +855,8 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
   offers from that peer. One lost exchange therefore costs up to a minute.
   `signaling-clock.ts` now writes a `signal` entry per exchange: the offer to
   its answer, the relay that carried it, and whether the answering tab was
-  hidden. A hidden tab with no live link no longer takes the relay-reconnect
-  lock (§3.2), and one whose last link drops while hidden lets it go, so its
-  sockets come back in the background and a teammate's offer reaches it.
+  hidden. A hidden tab's relay sockets come back in the background, so a
+  teammate's offer reaches it (since 0.27 on Trystero's own account, §3.2).
 - **The rejoin window** no longer closes on a pairing in progress (an offer
   inside Trystero's 57 s TTL, an exchange answered within 23 s, a connection
   still checking): it is extended 15 s at a time, to 90 s at most.
@@ -866,7 +871,7 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
 A player on Windows whose system clock was about 47 minutes slow (stuck after
 a power outage) was invited from Zosma into a party, landed in it alone, and
 the host never saw them. The cause is in Trystero's Nostr strategy
-(`@trystero-p2p/nostr` 0.26.0): every event it publishes is stamped with the
+(`@trystero-p2p/nostr`, 0.26.0 then, 0.27.0 today): every event it publishes is stamped with the
 SENDER's clock (`created_at: now()`), and every subscription asks the relays
 only for events at or after the SUBSCRIBER's clock (`since: now()`).
 
@@ -892,7 +897,7 @@ is its own. Only the skewed device can correct itself.
 
 **As built.**
 
-- `patches/@trystero-p2p__nostr@0.26.0.patch` (pnpm `patchedDependencies` in
+- `patches/@trystero-p2p__nostr@0.27.0.patch` (pnpm `patchedDependencies` in
   `pnpm-workspace.yaml`) makes the clock behind `created_at` and `since`
   injectable: `setSignalingClock(() => epochMs)`, re-exported by `trystero`.
   `null`, or a clock that returns a non-finite number, is `Date.now` again.
@@ -901,7 +906,14 @@ is its own. Only the skewed device can correct itself.
   the graph, and `nostr-clock.spec.ts` drives the installed module (the
   patched export, `created_at`, `since`, and that the event is still signed),
   so a patch that no longer applies fails there. Upstream has no such option
-  in 0.26; filing one is the way to drop the patch.
+  in 0.27 either; filing one is the way to drop the patch.
+- **Trystero 0.27 (2026-12-23) subscribes 60 seconds back** (`since: now - 60`)
+  by itself. That helps two clocks a little apart. It does nothing for this
+  case: a strfry relay still refuses the event of a device 47 minutes slow
+  (re-measured that day with the probe above), and a fast device's `since` is
+  still in the future. The patch was ported, and corrects the instant both
+  `created_at` and `since` are read from
+  (`docs/implementation/trystero-0-27.md`).
 - `provideNostrClock()` (`features/multiplayer/services/nostr-clock.ts`, in
   `app.config.ts`) hands it `GAME_CLOCK.now()`: api-time's instant once
   `ServerClock` has synced (advancing on `performance.now()`, so winding the
@@ -1018,5 +1030,5 @@ and the diagnostics. Guests get TURN since 2026-12-06 (§2.4).
   run reports' `startedAt`.
 - none (optional upstream change, not ours to schedule) §8: an injectable
   clock in Trystero's Nostr strategy would let
-  `patches/@trystero-p2p__nostr@0.26.0.patch` go.
+  `patches/@trystero-p2p__nostr@0.27.0.patch` go.
 

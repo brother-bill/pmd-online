@@ -32,20 +32,12 @@ import {
     type WorldRosterEntry,
     type WorldServerFrame,
 } from '@singularity/pmd-contracts';
-import type {
-    DataPayload,
-    MessageAction,
-    MessageActionConfig,
-    PeerTarget,
-    RequestAction,
-    RequestActionConfig,
-    Room,
-} from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { DataPayload, MessageAction, Room } from './room-transport';
 import { TickClock } from './tick-clock';
 
 /**
- * A Trystero `Room` look-alike over one WebSocket to the Zosma relay
+ * The game's `Room` (`room-transport.ts`) over one WebSocket to the Zosma relay
  * (design doc 50 §5.2, §7, §12, §13).
  *
  * `PartySessionService` is the only Trystero user and opens its rooms through
@@ -53,7 +45,7 @@ import { TickClock } from './tick-clock';
  * consumers (ghosts, chat, sidebar, emote wheel) work in the world unedited.
  * What it implements is what that service uses: `makeAction` (send with an
  * optional target, receive with `{ peerId }`), `onPeerJoin`, `onPeerLeave`,
- * `getPeers`, `leave` and `ping`. Media and request actions throw.
+ * `getPeers`, `leave` and `ping`.
  *
  * What it adds on top of the `Room` shape:
  *
@@ -237,10 +229,6 @@ const NO_PEER_CONNECTION = {
     getStats: () => Promise.reject(new Error('WorldRoom: a world peer has no RTCPeerConnection')),
 } as unknown as RTCPeerConnection;
 
-function noMedia(): never {
-    throw new Error('WorldRoom: the world carries no media (doc 50 §3.1)');
-}
-
 /** A payload the relay can carry (a flat, bounded record), or `null`. */
 function asPayload(data: DataPayload): WorldPayload | null {
     const parsed = WorldPayloadSchema.safeParse(data);
@@ -250,9 +238,6 @@ function asPayload(data: DataPayload): WorldPayload | null {
 export class WorldRoom implements Room {
     onPeerJoin: ((peerId: string) => void) | null = null;
     onPeerLeave: ((peerId: string) => void) | null = null;
-    /** Never called: the world carries no media. Present because `Room` has them. */
-    onPeerStream: Room['onPeerStream'] = null;
-    onPeerTrack: Room['onPeerTrack'] = null;
     /** Called on every status change, after `status` has moved. */
     onStatus: ((status: WorldRoomStatus) => void) | null = null;
     /** Called after every `roster` frame has been applied. */
@@ -547,37 +532,19 @@ export class WorldRoom implements Room {
         return promise;
     }
 
-    makeAction<T extends DataPayload = DataPayload>(
-        name: string,
-        config?: MessageActionConfig<T>,
-    ): MessageAction<T>;
-    makeAction<T extends DataPayload = DataPayload, R extends DataPayload = DataPayload>(
-        name: string,
-        config: RequestActionConfig<T, R>,
-    ): RequestAction<T, R>;
-    makeAction(
-        name: string,
-        config?: MessageActionConfig | RequestActionConfig,
-    ): MessageAction | RequestAction {
-        if (config?.kind === 'request') {
-            throw new Error(`WorldRoom: request actions do not ride the world (${name})`);
-        }
+    makeAction<T = DataPayload>(name: string): MessageAction<T> {
         const existing = this.actions.get(name);
-        if (existing) return existing;
+        if (existing) return existing as unknown as MessageAction<T>;
         const action: MessageAction = {
             send: (data, options) => {
                 this.sendAction(name, data, options?.target);
                 return Promise.resolve();
             },
-            onMessage: config?.onMessage ?? null,
-            onReceiveProgress: config?.onReceiveProgress ?? null,
-            // Trystero 0.26's pre-assembly admission hook. The world never
-            // consults it: a frame arrives whole on the relay's socket, which
-            // bounds its size itself, so there is no transfer to refuse early.
-            onReceive: null,
+            onMessage: null,
         };
         this.actions.set(name, action);
-        return action;
+        // `T` is what the caller will parse; the relay carries a flat record whatever it is.
+        return action as unknown as MessageAction<T>;
     }
 
     /**
@@ -598,32 +565,8 @@ export class WorldRoom implements Room {
         return Promise.resolve();
     }
 
-    isPassive(): boolean {
-        return false;
-    }
-
     getPeers(): Record<string, RTCPeerConnection> {
         return Object.fromEntries([...this.members.keys()].map(id => [id, NO_PEER_CONNECTION]));
-    }
-
-    addStream(): never {
-        return noMedia();
-    }
-
-    removeStream(): never {
-        return noMedia();
-    }
-
-    addTrack(): never {
-        return noMedia();
-    }
-
-    removeTrack(): never {
-        return noMedia();
-    }
-
-    replaceTrack(): never {
-        return noMedia();
     }
 
     // ── Connection ───────────────────────────────────────────────────────────
@@ -1049,7 +992,7 @@ export class WorldRoom implements Room {
 
     // ── Outbound ─────────────────────────────────────────────────────────────
 
-    private sendAction(name: string, data: DataPayload, target: PeerTarget | undefined): void {
+    private sendAction(name: string, data: DataPayload, target: string | string[] | null | undefined): void {
         const spec = this.kinds.get(name);
         // Not on this phase's allow-list: the socket never hears of it.
         if (spec === undefined || this.closed) return;

@@ -9,7 +9,7 @@ import { candidateRelayProtocol } from './connection-diagnostics';
  * could end on two pairs"): each offer and answer carries the candidates
  * gathered for it, because a candidate the far page never sees reaches it
  * as a peer-reflexive one, which Chromium ranks above every signalled direct
- * candidate when it came through TURN. Trystero 0.26 alone gets both ends of
+ * candidate when it came through TURN. Trystero 0.27 alone gets both ends of
  * that wrong (its `peer.ts`, neither configurable):
  *
  *  - it sends 150 ms after the last relay candidate, and a TURN/TCP relay

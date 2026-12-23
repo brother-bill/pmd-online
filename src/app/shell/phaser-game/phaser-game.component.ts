@@ -6,6 +6,7 @@ import { PartyStoryListener } from '../../features/player-stories/services/party
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
+import { OlderPageNoticeService } from '../../features/multiplayer/services/older-page-notice.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { PartyLinkHealthService } from '../../features/multiplayer/services/party-link-health.service';
@@ -357,6 +358,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();
+        // And for a teammate whose page is on another build, which cannot
+        // link to this one: whichever of the two is ours, the player hears it.
+        inject(OlderPageNoticeService).start();
         // And for a party member's trade request (doc 54 §6.2). Starting it
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).

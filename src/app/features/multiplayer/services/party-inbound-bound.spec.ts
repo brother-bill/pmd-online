@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { JoinRoomConfig, joinRoom } from 'trystero';
+import type { JoinRoomConfig, joinRoom } from '../lib/room-transport';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
@@ -15,7 +15,7 @@ import { importInstalledTrysteroCore } from '../../../../testing/installed-tryst
  * Trystero before 0.26 reassembled a message from 16 KB chunks for as long as
  * the sender kept the last-chunk bit clear, so one modified client could grow
  * a teammate's heap until the tab died. Two lines hold it now. The party room
- * passes the bound to Trystero as `maxReceiveBytes`, and Trystero 0.26 refuses
+ * passes the bound to Trystero as `maxReceiveBytes`, and Trystero (0.26 and later) refuses
  * an offer past it from the size the sender declares, before it allocates a
  * buffer or takes a chunk (this spec drives the installed wire to prove it).
  * Behind that, `admittedOnly` refuses the sender of any assembled message past
@@ -28,18 +28,20 @@ const CODE = 'ABCDEF';
 
 /** The slice of the installed `dist/action-wire.mjs` this spec drives (not public API). */
 interface WirePeer {
-    channel: null;
-    sendData(bytes: Uint8Array): void;
+    isOpen: true;
+    bufferedAmount: 0;
+    sendFrame(bytes: Uint8Array): void;
+    waitForDrain(): true;
 }
 interface WireManager {
-    makeInternalAction(type: string): {
+    makeWireAction(type: string): {
         send(data: unknown, targets: string): Promise<void>;
         onMessage(handler: ((payload: unknown, peerId: string) => void) | null): void;
     };
     handleData(peerId: string, data: ArrayBuffer): void;
 }
 type CreateActionWireManager = (options: {
-    getPeer(id: string): WirePeer | undefined;
+    resolveTransport(id: string): WirePeer | undefined;
     getPeerIds(): string[];
     canReceiveFromPeer(): boolean;
     onPeerError(id: string, error: Error): void;
@@ -60,33 +62,39 @@ async function wirePair(maxReceiveBytes: number) {
     const peerErrors: string[] = [];
     let sender: WireManager | undefined = undefined;
     let receiver: WireManager | undefined = undefined;
-    const toReceiver: WirePeer = {
-        channel: null,
-        sendData: bytes => {
-            sentKinds.push(bytes[1] & 0x0f);
-            receiver!.handleData('sender', bytes.slice().buffer);
-        },
-    };
-    const toSender: WirePeer = { channel: null, sendData: bytes => sender!.handleData('receiver', bytes.slice().buffer) };
+    const transport = (sendFrame: WirePeer['sendFrame']): WirePeer =>
+        ({ isOpen: true, bufferedAmount: 0, sendFrame, waitForDrain: () => true });
+    const toReceiver = transport(bytes => {
+        sentKinds.push(bytes[1] & 0x0f);
+        receiver!.handleData('sender', bytes.slice().buffer);
+    });
+    const toSender = transport(bytes => sender!.handleData('receiver', bytes.slice().buffer));
     const onPeerError = (id: string, error: Error) => peerErrors.push(`${id}: ${error.message}`);
     sender = createActionWireManager({
-        getPeer: id => (id === 'receiver' ? toReceiver : undefined),
+        resolveTransport: id => (id === 'receiver' ? toReceiver : undefined),
         getPeerIds: () => ['receiver'],
         canReceiveFromPeer: () => true,
         onPeerError,
     });
     receiver = createActionWireManager({
-        getPeer: id => (id === 'sender' ? toSender : undefined),
+        resolveTransport: id => (id === 'sender' ? toSender : undefined),
         getPeerIds: () => ['sender'],
         canReceiveFromPeer: () => true,
         onPeerError,
         maxReceiveBytes,
     });
-    const received: unknown[] = [];
-    receiver.makeInternalAction('emote').onMessage(payload => received.push(payload));
-    const send = sender.makeInternalAction('emote').send;
+    /** The size of each message delivered. */
+    const received: number[] = [];
+    receiver.makeWireAction('emote').onMessage(payload => received.push((payload as Uint8Array).byteLength));
+    const send = sender.makeWireAction('emote').send;
     return { send, received, sentKinds, peerErrors };
 }
+
+/**
+ * Bytes rather than text: under jsdom `TextEncoder` returns another realm's
+ * `Uint8Array`, which 0.27's wire asks `instanceof` of. A browser has one.
+ */
+const filler = (bytes: number) => new Uint8Array(bytes).fill(0x78);
 
 interface Action {
     send: Mock<(payload: unknown, options?: { target: string }) => Promise<void>>;
@@ -165,11 +173,9 @@ describe('party inbound size bound (BALANCE.partyMaxInboundBytes)', () => {
 
         it('assembles and delivers a message of exactly the bound', async () => {
             const wire = await wirePair(BOUND);
-            const payload = 'x'.repeat(BOUND);
+            await wire.send(filler(BOUND), 'receiver');
 
-            await wire.send(payload, 'receiver');
-
-            expect(wire.received).toEqual([payload]);
+            expect(wire.received).toEqual([BOUND]);
             expect(wire.sentKinds.filter(kind => kind === CHUNK).length).toBeGreaterThan(0);
             expect(wire.peerErrors).toEqual([]);
         });
@@ -177,7 +183,7 @@ describe('party inbound size bound (BALANCE.partyMaxInboundBytes)', () => {
         it('refuses a message one byte past the bound at its offer, before a single chunk is sent', async () => {
             const wire = await wirePair(BOUND);
 
-            await expect(wire.send('x'.repeat(BOUND + 1), 'receiver')).rejects.toThrow(
+            await expect(wire.send(filler(BOUND + 1), 'receiver')).rejects.toThrow(
                 'payload exceeds receiver size limit',
             );
 
@@ -185,8 +191,8 @@ describe('party inbound size bound (BALANCE.partyMaxInboundBytes)', () => {
             expect(wire.sentKinds).toEqual([OFFER]);
             // A refusal, not a protocol fault: the link stays up for honest traffic.
             expect(wire.peerErrors).toEqual([]);
-            await wire.send('Tackle', 'receiver');
-            expect(wire.received).toEqual(['Tackle']);
+            await wire.send(filler(6), 'receiver');
+            expect(wire.received).toEqual([6]);
         });
     });
 

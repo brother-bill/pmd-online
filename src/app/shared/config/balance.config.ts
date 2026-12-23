@@ -1027,6 +1027,18 @@ export const BALANCE = {
      * opens on the device's clock after it, as it always did.
      */
     partyClockSyncWaitMs: 1_500,
+    /**
+     * The app's start waits at most this for the page's own peer id
+     * (`PartySelfService`): one key pair, a few milliseconds and no network,
+     * so this is only reached by a browser whose WebCrypto never answers.
+     */
+    partySelfIdWaitMs: 2_000,
+    /**
+     * A page of Trystero 0.26 counts as still trying our party for this long
+     * after it was last heard (`OlderPageWatch`). It announces every 60 s, so
+     * this rides out one lost announcement and then lets the notice go.
+     */
+    partyOlderPageStaleMs: 130_000,
     turnCredentialsFetchTimeoutMs: 8_000,
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
