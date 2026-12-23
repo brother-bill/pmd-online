@@ -6,7 +6,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonHudOverlayComponent } from '../../ui/hud/dungeon-hud-overlay.component';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
-import { PhoneLayoutService } from './phone-layout.service';
+import { PORTRAIT_QUERY, PhoneLayoutService } from './phone-layout.service';
 import { TranslationService } from '@singularity/ngx-utils';
 
 /**
@@ -27,6 +27,21 @@ describe('PhoneLayoutService', () => {
     }
 
     afterEach(() => TestBed.resetTestingModule());
+
+    it('is sideways only for a touch phone on its side: not upright, not a tablet, not a small desktop window', () => {
+        const at = (phone: boolean, portrait: boolean, touch: boolean) => {
+            TestBed.resetTestingModule();
+            const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: phone, [PORTRAIT_QUERY]: portrait });
+            TestBed.configureTestingModule({
+                providers: [media.provider(), { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && portrait) } }],
+            });
+            return TestBed.inject(PhoneLayoutService).sideways();
+        };
+        expect(at(true, false, true)).toBe(true);
+        expect(at(true, true, true), 'upright').toBe(false);
+        expect(at(false, false, true), 'tablet').toBe(false);
+        expect(at(true, false, false), 'small window').toBe(false);
+    });
 
     it('folds the HUD on a phone, on a floor, while a scene is scripted — and only then', () => {
         const { media, store, layout } = setup(true);

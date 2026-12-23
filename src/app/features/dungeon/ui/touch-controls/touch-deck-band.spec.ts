@@ -403,7 +403,7 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
 
     it('the dungeon HUD reads the first three for its bar on a touch phone on its side', () => {
         const hud = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts'), 'utf-8');
-        const at = hud.indexOf('.hud-frame.phone.landscape .bar-slot {');
+        const at = hud.indexOf('.hud-frame.sideways .bar-slot {');
         expect(at).toBeGreaterThan(-1);
         expect(hud.slice(hud.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape)');
         for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(hud).toContain(`var(${name}, 0px)`);

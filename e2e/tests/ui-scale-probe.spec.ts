@@ -151,8 +151,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
- *   arrow's turns end, then at 640x360), the same row over the move cards,
- *   the whole bar between the deck's corners above START, L and R level.
+ *   arrow's turns end, then at 640x360), the bar put away, then asked for:
+ *   one slim row between the deck's corners above START.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -1256,7 +1256,7 @@ function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string
     const targets = [
         ...state.slots.map(s => ({ ...s, name: `slot ${s.slot}` })),
         ...state.pager.map((r, i) => ({ ...r, name: i === 0 ? 'the previous arrow' : 'the next arrow' })),
-        ...state.system.map((r, i) => ({ ...r, name: `system button ${i + 1}` })),
+        ...state.system.map((r, i) => ({ ...r, name: i === 0 ? 'Bag' : 'Menu' })),
     ];
     const over = (a: ProbeRect, b: ProbeRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -1291,57 +1291,51 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
     await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
 }
 
-/** What else of the bar a finger presses on a phone on its side: the move cards and More, and the bar's toolbar. */
-const LANDSCAPE_BAR_TARGETS = 'app-dungeon-move-cards button, app-dungeon-hud-toolbar button';
+/** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
+const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items button[data-quick-slot]';
 
 /**
- * A phone on its side (doc 69 §7, 2026-12-19): the bar stands between the
- * touch deck's corners, above START and !, in two rows: the quick slots'
- * row of four and its arrows over the move cards, More and Menu. The
- * row pages and holds its targets as it does upright (`expectPhoneQuickSlots`,
- * which also holds every slot, arrow, Bag and Menu under no touch control);
- * here the whole bar, its toolbar included, and every move card are under
- * none either, and each card is a finger's 44 CSS px. Until 2026-12-19 the
- * slots folded away here, the bar right-aligned with B over its Bag. The
- * bar and the deck are printed.
+ * A phone on its side (doc 69 §7, owner 2026-12-23). The bar is put away
+ * until the player asks for it, and HP, Belly and the floor stay up. Asked
+ * for, it is one slim row between the touch deck's corners, above START: no
+ * button of it is under a touch control or off the screen, and each is a
+ * finger's 44 CSS px. Put away again at the end.
  */
-async function expectLandscapeQuickSlots(page: Page, where: string): Promise<void> {
-    await expectPhoneQuickSlots(page, where, DUNGEON_HUD_PIECES);
+async function expectSlimRow(page: Page, where: string): Promise<void> {
+    const bar = page.locator('app-dungeon-hud-overlay .bottom-bar');
+    const setRow = (value: 'expanded' | 'collapsed') =>
+        page.evaluate(to => (window as any).__pmdTestApi.setDungeonHud('slimBar', to), value);
+    await expect(bar, `${where}: the bar is put away`).toBeHidden();
+    await expect(page.locator('app-dungeon-vitals'), `${where}: HP and Belly`).toBeVisible();
+    await expect(page.locator('app-dungeon-floor-pill'), `${where}: the floor`).toBeVisible();
+    await setRow('expanded');
+    await expect(bar, `${where}: the slim row`).toBeVisible();
     await expect
         .poll(
             () =>
                 page.evaluate((targets: string) => {
                     const out: string[] = [];
-                    const rect = (el: Element) => el.getBoundingClientRect();
-                    const drawn = (r: DOMRect) => r.width > 0 && r.height > 0;
+                    const boxes = (sel: string) =>
+                        Array.from(document.querySelectorAll(sel), el => ({ name: el.className, r: el.getBoundingClientRect() }))
+                            .filter(b => b.r.width > 0 && b.r.height > 0);
                     const over = (a: DOMRect, b: DOMRect) =>
                         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-                    const controls = Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)'))
-                        .map(el => ({ name: `${el.tagName.toLowerCase()}.${el.className}`, r: rect(el) }))
-                        .filter(c => drawn(c.r));
+                    const controls = boxes('app-touch-controls button, app-touch-controls .stick-base:not(.planted)');
+                    const row = boxes(targets);
                     if (controls.length === 0) out.push('no touch control drawn');
-                    const pieces = [
-                        ...Array.from(document.querySelectorAll('app-dungeon-hud-overlay .bar-slot')).map(el => ({ name: 'the bar', r: rect(el), target: false })),
-                        ...Array.from(document.querySelectorAll(targets)).map((el, i) => ({ name: `bar button ${i + 1} (${el.className})`, r: rect(el), target: true })),
-                    ].filter(p => drawn(p.r));
-                    if (!pieces.some(p => p.name === 'the bar')) out.push('no bar drawn');
-                    if (!pieces.some(p => p.target)) out.push('no move card drawn');
-                    for (const p of pieces) {
-                        const hit = controls.filter(c => over(c.r, p.r)).map(c => c.name);
-                        if (hit.length > 0) out.push(`${p.name} is under ${hit.join(', ')}`);
-                        if (p.target && /\bcard\b/.test(p.name) && (p.r.width < 43.5 || p.r.height < 43.5)) {
-                            out.push(`${p.name} is ${p.r.width.toFixed(1)}x${p.r.height.toFixed(1)} CSS px, under 44`);
-                        }
+                    if (row.length === 0) out.push('no button in the row');
+                    for (const { name, r } of row) {
+                        for (const c of controls) if (over(c.r, r)) out.push(`${name} is under ${c.name}`);
+                        if (r.width < 43.5 || r.height < 43.5) out.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)} CSS px, under 44`);
+                        if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} is off the screen`);
                     }
                     return out;
-                }, LANDSCAPE_BAR_TARGETS),
-            { message: `${where}: the bar beside the touch deck, not under it`, timeout: 15_000 },
+                }, SLIM_ROW_TARGETS),
+            { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
         .toEqual([]);
-    const state = await readQuickSlots(page);
-    const deck = state.controls.map(c => `${c.name.replace(/^\S+\./, '')} ${c.left.toFixed(0)}-${c.right.toFixed(0)}x${c.top.toFixed(0)}-${c.bottom.toFixed(0)}`);
-    const bar = state.bar ? `${state.bar.left.toFixed(0)}-${state.bar.right.toFixed(0)}x${state.bar.top.toFixed(0)}-${state.bar.bottom.toFixed(0)}` : 'none';
-    console.log(`[ui-scale-probe] ${where}: bar ${bar}; deck ${deck.join('; ')}`);
+    await setRow('collapsed');
+    await expect(bar, `${where}: put away again`).toBeHidden();
 }
 
 /** A phone on its side, then upright, as many turns as a player makes. */
@@ -1767,12 +1761,11 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the log's corner arrow, by touch, the phone turned both ways ───
         await expectLogArrowFoldsByTouch(page);
         // ─── the quick slots on its side (the arrow ends at 844x390) ───
-        // The row of four over the move cards, the bar between the deck's
-        // corners above START, and clear of the chat button (doc 69 §7,
-        // 2026-12-19); then the smallest phone on its side, 640x360.
-        await expectLandscapeQuickSlots(page, 'landscape phone, 844x390');
+        // Put away, then asked for: one slim row between the deck's corners
+        // (doc 69 §7); then the smallest phone on its side, 640x360.
+        await expectSlimRow(page, 'landscape phone, 844x390');
         await page.setViewportSize({ width: 640, height: 360 });
-        await expectLandscapeQuickSlots(page, 'landscape phone, 640x360');
+        await expectSlimRow(page, 'landscape phone, 640x360');
         await page.setViewportSize(VIEWPORT);
 
         // ─── the move wheel, by touch, on the same floor ───

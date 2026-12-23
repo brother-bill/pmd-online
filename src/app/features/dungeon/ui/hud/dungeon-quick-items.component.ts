@@ -565,6 +565,11 @@ import {
                     gap: calc(3 * var(--ui-real-px, 1px));
                 }
 
+                /* No panel behind it here: solid, for the numbers over snow */
+                .slot {
+                    --lib-game-btn-bg: var(--dhud-panel-bg);
+                }
+
                 .count,
                 .slot-no {
                     font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));

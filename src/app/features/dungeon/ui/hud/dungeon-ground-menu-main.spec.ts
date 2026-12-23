@@ -10,6 +10,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { UnstuckService } from '../../services/unstuck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -26,6 +27,8 @@ import { ShareSeedDialogComponent } from '../dialog/share-seed-dialog/share-seed
 import { decodeRescueCode, normalizeRescueCode } from '../../lib/rescue-code/rescue-code';
 import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version';
 import type { SeededModifierId } from '@singularity/pmd-contracts';
+
+const setFaceInPlaceToggled = vi.fn();
 
 /**
  * The ground (Esc / START) menu's half of the 2026-10-06 co-op ticket:
@@ -65,6 +68,7 @@ function render(
                 floorNumber: signal(3),
                 addMessage: vi.fn(),
                 isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
+                faceInPlaceToggled: () => false, setFaceInPlaceToggled,
                 setGroundMenuOpen, onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
@@ -172,6 +176,23 @@ describe('the ground menu cancels a buffered action on Esc / pad B', () => {
 
 describe('the main page (owner, playtest 2026-11-03)', () => {
     const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
+
+    it('offers Face in place, On or Off, on a touch phone on its side alone (owner 2026-12-23)', () => {
+        const face = (view: ReturnType<typeof render>) => view.rows().find(row => row.textContent?.includes('dungeon.hud.toolbar.face'));
+        const usual = render();
+        usual.key('Escape');
+        expect(face(usual)).toBeUndefined();
+        TestBed.resetTestingModule();
+
+        const view = render();
+        vi.spyOn(TestBed.inject(PhoneLayoutService), 'sideways').mockReturnValue(true);
+        view.key('Escape');
+        expect(face(view)!.textContent).toContain('story.settings.interface.motionOff');
+        face(view)!.click();
+        view.fixture.detectChanges();
+        expect(setFaceInPlaceToggled).toHaveBeenCalledWith(true);
+        expect(view.open(), 'the floor is handed back').toBe(false);
+    });
 
     // Owner, 2026-12-17 (#6942): Party reads Team, and Co-op folded into
     // it as the Team page's Connection row (`dungeon-ground-menu-party.spec`).

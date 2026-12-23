@@ -11,7 +11,7 @@ import { switchablePack } from '../../../../../testing/switchable-pack';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
-import { QUICK_SLOT_COLUMNS, focusablePositions, quickCells, restOfBag, stripMove, stripPages } from './quick-items';
+import { QUICK_SLOT_COLUMNS, focusablePositions, quickCells, restOfBag, slimSlotCount, stripMove, stripPages } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HUD_ANNOUNCE_INTERVAL_MS, HudAnnouncerService } from './hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -508,5 +508,31 @@ describe('the Bag and Menu buttons', () => {
         view.fixture.detectChanges();
         expect(bag.title).toBe('Bag');
         expect(bag.getAttribute('aria-label')).toBe('Bag, 3 items');
+    });
+});
+
+describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-23)', () => {
+    it('draws as many quick slots as fit beside four moves', () => {
+        expect(slimSlotCount(318), '640x360').toBe(2);
+        expect(slimSlotCount(522), '844x390').toBe(4);
+        expect(slimSlotCount(200), 'no room').toBe(0);
+        expect(slimSlotCount(2000), 'never past the first four').toBe(4);
+    });
+
+    it('is the first quick slots alone: no arrows, count, Bag or Menu, and a key still presses any slot', () => {
+        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, ORB), 'phone-landscape');
+        view.fixture.componentRef.setInput('slimSlots', 2);
+        view.flush();
+        const row = view.host.querySelector<HTMLElement>('.strip')!;
+        expect(row.hidden).toBe(false);
+        expect(Array.from(row.querySelectorAll('button'), b => (b as HTMLElement).dataset['quickSlot'])).toEqual(['1', '2']);
+        expect(view.host.querySelector('.page-count')).toBeNull();
+        expect(view.host.querySelector<HTMLElement>('.system')!.hidden).toBe(true);
+        expect(view.comp.pageCount()).toBe(1);
+        view.comp.press(2);
+        expect(view.used).toEqual([{ slot: 2, bagIndex: 2 }]);
+        view.fixture.componentRef.setInput('slimSlots', 0);
+        view.flush();
+        expect(row.hidden).toBe(true);
     });
 });
