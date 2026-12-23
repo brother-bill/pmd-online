@@ -9903,6 +9903,23 @@
                         "stale": "El CI de {{name}} cambió mientras tanto. No se ha usado nada. Inténtalo de nuevo."
                     }
                 }
+            },
+            "weekly": {
+                "title": "Turno semanal",
+                "intro": "Un servicio, igual para todos esta semana. El local, los platos y las mejoras son prestados. Repítelo cuanto quieras.",
+                "daysLeft": "Habrá un turno nuevo en {{days}} días.",
+                "lastDay": "Habrá un turno nuevo en menos de un día.",
+                "best": "Tu mejor marca de la semana: {{takings}} de caja, {{served}} servidos.",
+                "noBest": "Aún no has terminado el turno de esta semana.",
+                "newBest": "¡Nueva mejor marca de la semana!",
+                "firstPays": "El primer turno que termines esta semana se paga.",
+                "replay": "El turno de esta semana ya se pagó. Otro intento aún puede mejorar tu marca.",
+                "notKept": "Se usaron herramientas de desarrollo en este turno, así que no cuenta.",
+                "resultsTitle": "Fin del turno semanal: {{layout}}",
+                "special": "Especial, se paga más",
+                "upgrades": "Mejoras prestadas",
+                "start": "Empezar",
+                "back": "Volver"
             }
         },
         "rescue_code": {
