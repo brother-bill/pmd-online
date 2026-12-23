@@ -669,7 +669,7 @@ const IQ_SKILLS_ADAPTED: Record<string, string> = {
     Collector: 'A foe it knocks out sometimes leaves a Nifty, Heavy or Dainty Box (a 4% chance).',
     'Item Master': 'An ally uses its held item when it needs to: a healing berry at half HP, a cure for its condition, a Leppa Berry for an empty move. A held Reviver Seed revives it on the spot. Does nothing for the leader.',
     'Item Catcher': 'It catches anything thrown at it into the bag, seeds and thorns included, when the throw reaches it first.',
-    'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect.',
+    'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect. The guard of a cure berry reaches every ally.',
 };
 
 /**
@@ -2837,6 +2837,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
                 `Dropeye, from a Dropeye Seed, leaves the leader seeing only the hallway’s distance around itself even in a lit room: ${BALANCE.dropeyeSightTiles} tiles on a floor with no darkness, that floor’s own distance on a dark one. Its map still works, and an Eyedrop Seed clears it, as in Explorers of Sky.`,
                 'Slip, from a Slip Seed, lets its holder walk on water until the floor ends. Lava and chasms stay closed to it. A Heal Seed or a Lum Berry leaves it, and the other conditions a Pokémon puts on itself, alone.',
+                `A Pecha, Cheri, Chesto, Rawst or Aspear Berry also guards its eater against the condition it cures for ${BALANCE.berryGuardTurns} turns, or until the next floor if that comes first. A Lum Berry guards against sleep, poison, burn, paralysis, freezing and confusion for as long. Eating another starts the count again and never adds to it. No cure takes the guard off, but fainting does.`,
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
@@ -3088,7 +3089,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: once the job is turned in, it asks to join your team.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
-            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
+            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. In Explorers of Sky a drink at Spinda’s Café can also lead to an Egg. The Juice Bar here never gives one.' },
             { title: 'One Egg at a time', paragraphs: [
                 'You can hold one Egg. A new Egg goes into your bag, or into the Eggs tab of Kangaskhan Storage when your bag is full. While you hold one, an Egg job says “You can carry only one Egg.” and pays no Egg.',
                 'Move the Egg between your bag and the Eggs tab at Kangaskhan Storage with Take along and Leave here. It never counts against storage space.',

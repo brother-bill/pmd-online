@@ -2,6 +2,8 @@ import type { StatusType } from '../types/status';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
+import { CRAFT_RECIPES } from './craft-recipes.config';
+import type { BerryGuard } from '../lib/berry-guards/berry-guards';
 import { DEPOSIT_BOXES } from './deposit-box.config';
 import { TREASURE_BOX, registryItemId } from './treasure-box.config';
 import type { EvolutionBand } from './evolution-band.config';
@@ -71,7 +73,8 @@ export type ItemEffect =
      */
     | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean; maxBellyRaise?: number; raisesAlways?: boolean }
     | { kind: 'restore-pp'; amount: number | 'all' }
-    | { kind: 'cure-status'; statuses: StatusType[] | 'all' }
+    /** `guard`: what the berry leaves on its eater, so the cured condition cannot land again for a while (doc 07 §6). */
+    | { kind: 'cure-status'; statuses: StatusType[] | 'all'; guard?: BerryGuard }
     | { kind: 'apply-status'; status: StatusType }
     | { kind: 'damage'; amount: number }
     | { kind: 'warp' }
@@ -1503,12 +1506,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // ─── berries ───
         def({ id: 'oran_berry', name: 'Oran Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 15, effect: { kind: 'heal-hp', amount: 100 }, throwable: { applyEffectOnHit: true }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'sitrus_berry', name: 'Sitrus Berry', category: 'berry', texture: 'Berry_Sitrus.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'heal-hp', amount: 200 }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
-        def({ id: 'lum_berry', name: 'Lum Berry', category: 'berry', texture: 'Berry_Lum.None', buyPrice: 250, sellPrice: 70, effect: { kind: 'cure-status', statuses: 'all' }, throwable: { applyEffectOnHit: true }, shopWeight: 3, floorLoot: true, stackable: true }),
-        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Pecha.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Cheri.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Chesto.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rawst.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
-        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Aspear.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'lum_berry', name: 'Lum Berry', category: 'berry', texture: 'Berry_Lum.None', buyPrice: 250, sellPrice: 70, effect: { kind: 'cure-status', statuses: 'all', guard: 'lumGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Berry_Pecha.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'], guard: 'poisonGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Berry_Cheri.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'], guard: 'paralysisGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Berry_Chesto.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'], guard: 'sleepGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Berry_Rawst.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'], guard: 'burnGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Berry_Aspear.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'], guard: 'freezeGuard' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         // Leppa Berry: the Elixir's cheap, throwable cousin. PMD's own PP
         // berry, and the only way to top a teammate's PP up from across a
         // room — a thrown Elixir does nothing, because a drink is not
@@ -2317,6 +2320,28 @@ const STATUS_WORDS: Partial<Record<StatusType, string>> = {
     yawn: 'yawning',
 };
 
+/** What a cure berry's guard does, up to how long it lasts (`BERRY_GUARDS`). */
+const BERRY_GUARD_TEXT: Record<BerryGuard, string> = {
+    poisonGuard: 'The eater can’t be poisoned again',
+    paralysisGuard: 'The eater can’t be paralyzed again',
+    sleepGuard: 'The eater can’t be put to sleep again',
+    burnGuard: 'The eater can’t be burned again',
+    freezeGuard: 'The eater can’t be frozen again',
+    lumGuard: 'The eater can’t be put to sleep, poisoned, burned, paralyzed, frozen or confused',
+};
+
+/**
+ * What a berry is spent on at the Crafting Table, read off the recipe list
+ * so it cannot go out of date (owner, 2026-12-23); undefined for one no
+ * recipe takes.
+ */
+function berryCraftText(berryId: string): string | undefined {
+    const made = CRAFT_RECIPES
+        .filter(recipe => recipe.inputs.some(input => input.itemId === berryId))
+        .map(({ output }) => getItemDef(output.id)?.name ?? output.id);
+    return made.length > 0 ? `Also crafts into ${englishList([...new Set(made)])}.` : undefined;
+}
+
 function statusList(statuses: readonly StatusType[], joiner: string): string {
     return statuses.map(status => STATUS_WORDS[status] ?? status).join(joiner);
 }
@@ -2355,10 +2380,12 @@ function describeItemEffect(effect: ItemEffect): string {
             return effect.amount === 'all'
                 ? 'Restores all PP for every move.'
                 : `Restores ${effect.amount} PP to one move.`;
-        case 'cure-status':
-            return effect.statuses === 'all'
+        case 'cure-status': {
+            const cures = effect.statuses === 'all'
                 ? 'Cures every status condition.'
                 : `Cures ${statusList(effect.statuses, ' and ')}.`;
+            return effect.guard ? `${cures} ${BERRY_GUARD_TEXT[effect.guard]} for ${BALANCE.berryGuardTurns} turns, or until the next floor.` : cures;
+        }
         case 'apply-status':
             return `Inflicts ${effect.status} on the target.`;
         case 'damage':
@@ -2492,6 +2519,9 @@ export function describeItem(itemId: string): string {
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
     const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
+    // Second, because the bag's Info box shows four lines and cuts the rest.
+    const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
+    if (craft) parts.push(craft);
     if (fillsBellyWhenEaten(def)) parts.push(`Used in a dungeon, it also restores ${BALANCE.eatenItemBelly} belly.`);
 
     const t = def.throwable;

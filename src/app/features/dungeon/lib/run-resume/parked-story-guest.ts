@@ -1,6 +1,8 @@
 import type { PmdRunStoryGuest } from '../../../../core/services/database/database.service';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
+import type { EntityStatus } from '../turn-system/entity-types';
 import type { PartyCarry } from '../turn-system/leader-switch';
+import { parkedBerryGuards } from '../../../../shared/lib/berry-guards/berry-guards';
 import { STORY_GUESTS, storyGuestOfDungeon, type StoryGuestDef } from '../../scenes/story-guests';
 import { applyResumedVitals } from './resumed-vitals';
 
@@ -22,6 +24,7 @@ export interface StoryGuestBody {
     id: string;
     stats: { hp: number; maxHp: number; level: number };
     moves: readonly string[];
+    statuses?: readonly EntityStatus[];
 }
 
 /**
@@ -50,6 +53,7 @@ export function parkedStoryGuest(
         // Empty = every move full, as a party member's quicksave reads it.
         pp: [...(ppOf(body.id) ?? [])],
         ...(links?.length ? { moveLinks: [...links] } : {}),
+        ...parkedBerryGuards(body.statuses),
     };
 }
 

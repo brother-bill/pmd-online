@@ -10,6 +10,7 @@ import {
     type SuspendedRunState,
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
+import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
@@ -544,7 +545,7 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
         const maxHp = finite(member['maxHp']);
         const pp = numbersOf(member['pp']);
         if (hp === undefined || maxHp === undefined || !pp) return undefined;
-        party.push({ rosterId: member['rosterId'], hp, maxHp, pp });
+        party.push({ rosterId: member['rosterId'], hp, maxHp, pp, ...optional('guards', readBerryGuards(member['guards'])) });
     }
     return party;
 }
@@ -628,7 +629,7 @@ function storyGuestOf(value: unknown): PmdRunStoryGuest | null | undefined {
         if (!Array.isArray(links) || links.length > 3 || !links.every(link => typeof link === 'boolean')) return undefined;
         moveLinks = links as boolean[];
     }
-    return { id, level, hp, maxHp, moves, pp: pp as number[], ...(moveLinks ? { moveLinks } : {}) };
+    return { id, level, hp, maxHp, moves, pp: pp as number[], ...(moveLinks ? { moveLinks } : {}), ...optional('guards', readBerryGuards(value['guards'])) };
 }
 
 /**

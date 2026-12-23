@@ -17,6 +17,7 @@ import type {
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
@@ -431,6 +432,8 @@ export interface PmdRunPartyMember {
     maxHp: number;
     /** Remaining PP parallel to the member's move list. */
     pp: number[];
+    /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
+    guards?: BerryGuardTurns;
 }
 
 /** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */
@@ -474,6 +477,8 @@ export interface PmdRunStoryGuest {
     pp: number[];
     /** The guest's own move links (doc 30 §1.6), one per gap in `moves`. */
     moveLinks?: boolean[];
+    /** Turns left on each cure berry's guard (v22, doc 07 §6). Absent = none up. */
+    guards?: BerryGuardTurns;
 }
 
 /**
@@ -1007,6 +1012,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v21 added optional bossTakenFloor (a boss that joined, or a Pit
             // trial that paid, is not offered again on a resume, owner
             // 2026-12-23 — absent means none has)
+            // v22 added optional storyGuest.guards (a cure berry's guard on
+            // the story guest, doc 07 §6 — absent means none was up)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1029,6 +1036,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 19: (d: unknown) => d,
                 20: (d: unknown) => d,
                 21: (d: unknown) => d,
+                22: (d: unknown) => d,
             },
         },
     };
