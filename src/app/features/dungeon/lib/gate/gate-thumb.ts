@@ -9,11 +9,12 @@
  * the dungeon's floor, walls and secondary terrain as a small room, which is
  * what the player will walk on.
  *
- * **Not on the CDN yet.** `feature/` is the hand-managed prefix, so the
- * operator uploads the files (doc 69 §12 risk 9). Until then
- * `GATE_THUMBS_PUBLISHED` is false and the gate never asks for one (a list
- * of 104 rows would be 104 failed requests and 104 connection-health
- * reports). The row falls back down the chain in `gateThumbSource`.
+ * **Uncleared places only** (owner, 2026-12-22): a cleared place keeps its
+ * boss's portrait. A picture is shown only once its file has loaded
+ * (`GateThumbArtService`), so a file the CDN does not carry leaves the row
+ * exactly as it was, on its region's icon. That is why no flag guards the
+ * art: the code ships before or after the upload. The files wait in
+ * `docs/reference/gate-thumbs/` (its README has the upload).
  *
  * Pure: no Angular, no DOM, so the node script can import it.
  */
@@ -21,9 +22,6 @@
 import { solidMiddleTileIndex } from '../dungeon-renderer/dungeon-tile-selector';
 
 const SOLID_MIDDLE = solidMiddleTileIndex();
-
-/** Flip to true once the operator has uploaded `feature/gate/thumb/*.png`. */
-export const GATE_THUMBS_PUBLISHED = false;
 
 export const GATE_THUMB = {
     /** Output size (doc 69 D3). The row draws it at 64x48, the banner larger. */
@@ -40,8 +38,8 @@ export function gateThumbPath(tileset: string): string {
 
 /**
  * What a row's 64x48 slot shows, best first (doc 69 §4 [O]):
- * 1. the tileset thumbnail, once published (and until it fails to load);
- * 2. the boss's portrait, once the place is cleared (no spoiler before);
+ * 1. a cleared place: its boss's portrait (no spoiler before);
+ * 2. an open place not cleared yet: its tileset thumbnail, once loaded;
  * 3. the region's icon;
  * 4. the row's own glyph (a lock, the Pit's ∞).
  */
@@ -58,20 +56,24 @@ export interface GateThumbInput {
     readonly unlocked: boolean;
     readonly regionId: string | null;
     readonly glyph: string;
-    /** The thumbnail failed to load this session (the `<img>`'s error). */
-    readonly thumbFailed?: boolean;
+    /** The thumbnail's file has loaded. False while it loads, and for good when it is missing. */
+    readonly thumbReady?: boolean;
     /** The boss portrait is known to be missing. */
     readonly bossMissing?: boolean;
-    /** Override for the spec; defaults to `GATE_THUMBS_PUBLISHED`. */
-    readonly published?: boolean;
+}
+
+/**
+ * The thumbnail a row wants, or null when it wants none: a shut door shows no
+ * art of the place (the lock or the region says it), and a cleared one shows
+ * its boss.
+ */
+export function gateThumbWanted(input: Pick<GateThumbInput, 'tileset' | 'cleared' | 'unlocked'>): string | null {
+    return input.tileset && input.unlocked && !input.cleared ? gateThumbPath(input.tileset) : null;
 }
 
 export function gateThumbSource(input: GateThumbInput): GateThumbSource {
-    const published = input.published ?? GATE_THUMBS_PUBLISHED;
-    // A shut door shows no art of the place: the lock or the region says it.
-    if (input.unlocked && input.tileset && published && !input.thumbFailed) {
-        return { kind: 'thumb', path: gateThumbPath(input.tileset) };
-    }
+    const path = gateThumbWanted(input);
+    if (path && input.thumbReady) return { kind: 'thumb', path };
     if (input.unlocked && input.cleared && input.bossSpecies && !input.bossMissing) {
         return { kind: 'boss', species: input.bossSpecies };
     }
@@ -116,12 +118,41 @@ const SECTION: Readonly<Record<string, string>> = { W: 'wall', F: 'floor', S: 's
  * Secondary falls back to floor for a tileset that has none.
  */
 export function thumbFrameFor(frames: ThumbAtlasFrames, section: string): ThumbFrame | null {
-    const pattern = new RegExp(`^tileset_([a-zA-Z0-9_]+)_${section}_${SOLID_MIDDLE}$`);
-    const names = Object.keys(frames)
-        .filter(name => pattern.test(name))
-        .sort();
-    if (names.length > 0) return frames[names[0]];
+    const [first] = solidMiddles(frames, section);
+    if (first) return first;
     return section === 'secondary' ? thumbFrameFor(frames, 'floor') : null;
+}
+
+/** A section's solid middle tile in every variant, in variant order. */
+function solidMiddles(frames: ThumbAtlasFrames, section: string): ThumbFrame[] {
+    const pattern = new RegExp(`^tileset_([a-zA-Z0-9_]+)_${section}_${SOLID_MIDDLE}$`);
+    return Object.keys(frames)
+        .filter(name => pattern.test(name))
+        .sort()
+        .map(name => frames[name]);
+}
+
+/** Whether every pixel of a frame is the same color: a tile with nothing drawn on it. */
+function isOneColor(atlas: ThumbImage, frame: ThumbFrame): boolean {
+    const at = (x: number, y: number): number => ((frame.y + y) * atlas.width + frame.x + x) * 4;
+    const first = at(0, 0);
+    for (let y = 0; y < frame.h; y++) {
+        for (let x = 0; x < frame.w; x++) {
+            for (let c = 0; c < 4; c++) if (atlas.data[at(x, y) + c] !== atlas.data[first + c]) return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * The wall tile: the first variant that has something drawn on it. In 37 of
+ * the 104 tilesets variant 0's solid middle is one flat color, which cut as a
+ * plain block, while variants 1 and 2 carry the rock (2026-12-22). An atlas
+ * with only flat walls keeps its first.
+ */
+function wallFrameFor(atlas: ThumbImage, frames: ThumbAtlasFrames): ThumbFrame | null {
+    const walls = solidMiddles(frames, 'wall');
+    return walls.find(frame => !isOneColor(atlas, frame)) ?? walls[0] ?? null;
 }
 
 /**
@@ -135,7 +166,7 @@ export function composeGateThumb(atlas: ThumbImage, frames: ThumbAtlasFrames): T
     const { w, h, tile } = GATE_THUMB;
     const out = new Uint8Array(w * h * 4);
     const pick = (letter: string): ThumbFrame => {
-        const frame = thumbFrameFor(frames, SECTION[letter]);
+        const frame = letter === 'W' ? wallFrameFor(atlas, frames) : thumbFrameFor(frames, SECTION[letter]);
         if (!frame) throw new Error(`atlas has no ${SECTION[letter]} tile`);
         return frame;
     };

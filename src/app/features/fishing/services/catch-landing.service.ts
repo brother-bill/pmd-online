@@ -3,7 +3,6 @@ import { gameDayKey } from '@singularity/pmd-contracts';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { RegistryService } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -18,26 +17,20 @@ import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-fa
 import { StoryStateService } from '../../story/services/story-state.service';
 import { type FishingCatch, catchLevel } from '../lib/fishing-roll';
 
-type PokemonCatch = Extract<FishingCatch, { kind: 'pokemon' }>;
-
-/** What the pond's records made of a catch. */
-interface CatchRecorded {
-    /** Pond tickets this catch paid: 0 once the day's cap is spent. */
-    ticketsAwarded: number;
-    /** The day's ticket cap is reached, by this catch or before it. */
-    ticketCapReached: boolean;
-    /** This catch took the day's contest bonus. */
-    contestClaimed: boolean;
-}
-
 /** What came of landing a Pokémon, as facts: whoever cast says them in its own words. */
 export type CatchLanding =
     /** Storage had no room: nothing was saved. */
     | { kind: 'storage-full' }
-    | ({ kind: 'joined'; entry: PmdRosterEntry } & CatchRecorded);
-
-/** A shiny storage had no room for: caught and recorded, and waiting at the Guild Register. */
-export type HeldLanding = { kind: 'held' } & CatchRecorded;
+    | {
+          kind: 'joined';
+          entry: PmdRosterEntry;
+          /** Pond tickets this catch paid: 0 once the day's cap is spent. */
+          ticketsAwarded: number;
+          /** The day's ticket cap is reached, by this catch or before it. */
+          ticketCapReached: boolean;
+          /** This catch took the day's contest bonus. */
+          contestClaimed: boolean;
+      };
 
 /**
  * The save side of a fishing catch, shared by Whiscash Pond
@@ -51,7 +44,6 @@ export class CatchLandingService {
     private readonly records = inject(TownRecordsService);
     private readonly storyState = inject(StoryStateService);
     private readonly serverClock = inject(ServerClock);
-    private readonly registry = inject(RegistryService);
 
     /** The save facts the rod gates read (`bestRod`). */
     async gateContext(): Promise<RodGateContext> {
@@ -82,59 +74,24 @@ export class CatchLandingService {
     }
 
     /** Lands a Pokémon in storage, with its Log entry and tickets. */
-    async land(caught: PokemonCatch): Promise<CatchLanding> {
+    async land(caught: Extract<FishingCatch, { kind: 'pokemon' }>): Promise<CatchLanding> {
+        const { entry, shiny, sizeCm, isContest } = caught;
+
         // Refuse, never silently lose: a catch checks the roster-storage cap.
         const roster = await this.save.getRoster();
         const stored = roster.filter(r => r.partySlot === -1).length;
         if (stored >= BALANCE.rosterStorageCap) return { kind: 'storage-full' };
 
-        const { level, moves } = await this.recruitFor(caught, roster);
-        const entry = await this.save.addToRoster(caught.entry.species, level, {
+        // Every catch is level 5 (doc 27 §5.4), never above the leader
+        // (owner, 2026-12-06), with that level's learnset.
+        const level = catchLevel(roster.find(r => r.partySlot === 0)?.level);
+        const moves = await getDefaultMoveset(entry.species, level);
+        const joined = await this.save.addToRoster(entry.species, level, {
             moves,
-            shiny: caught.shiny,
+            shiny,
             toStorage: true,
             origin: 'pond',
         });
-        return { kind: 'joined', entry, ...(await this.record(caught)) };
-    }
-
-    /**
-     * `land`, except that a shiny full storage would refuse is held at the
-     * Guild Register instead (doc 93 §5.3). It was caught, so the Log, the
-     * tickets and the contest count it like any other.
-     */
-    async landOrHoldShiny(caught: PokemonCatch): Promise<CatchLanding | HeldLanding> {
-        const landed = await this.land(caught);
-        if (landed.kind !== 'storage-full' || !caught.shiny) return landed;
-
-        const { level, moves } = await this.recruitFor(caught, await this.save.getRoster());
-        await this.registry.holdPrize({
-            species: caught.entry.species,
-            level,
-            moves,
-            shiny: true,
-            isBossRecruit: false,
-            origin: 'pond',
-            prizeSource: null,
-        });
-        return { kind: 'held', ...(await this.record(caught)) };
-    }
-
-    /**
-     * Every catch is level 5 (doc 27 §5.4), never above the leader (owner,
-     * 2026-12-06), with that level's learnset.
-     */
-    private async recruitFor(
-        caught: PokemonCatch,
-        roster: readonly PmdRosterEntry[],
-    ): Promise<{ level: number; moves: string[] }> {
-        const level = catchLevel(roster.find(r => r.partySlot === 0)?.level);
-        return { level, moves: await getDefaultMoveset(caught.entry.species, level) };
-    }
-
-    /** The catch in the Log, with its tickets and the day's contest bonus. */
-    private async record(caught: PokemonCatch): Promise<CatchRecorded> {
-        const { entry, shiny, sizeCm, isContest } = caught;
 
         // The whole landing — catch, tickets, contest bonus — is ONE
         // serialised town-records mutation: the read it is computed from and
@@ -169,6 +126,8 @@ export class CatchLandingService {
         });
 
         return {
+            kind: 'joined',
+            entry: joined,
             ticketsAwarded: landed.awarded,
             ticketCapReached: (landed.rec.ticketsToday ?? 0) >= BALANCE.fishTicketCapPerDay,
             contestClaimed: landed.contestClaimed,

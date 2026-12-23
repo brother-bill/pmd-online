@@ -1444,10 +1444,10 @@ describe('BulletinBoardDialogComponent', () => {
         [undefined, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [0, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [undefined, true, null, 'Reward claimed: rescue points only', ['story.board.aria.claim-rescue-points-only', {}]],
-        [1, false, '1 rescuer already on the way', 'Only the first to finish gets the item; the rest get rescue points',
-            ['story.board.aria.claim-rescue-on-the-way-one', {}]],
-        [3, false, '3 rescuers already on the way', 'Only the first to finish gets the item; the rest get rescue points',
-            ['story.board.aria.claim-rescue-on-the-way-many', { count: 3 }]],
+        [1, false, '1 rescuer already on the way', 'Set out before the first rescue lands and you get the item too',
+            ['story.board.aria.claim-rescue-in-time-one', {}]],
+        [3, false, '3 rescuers already on the way', 'Set out before the first rescue lands and you get the item too',
+            ['story.board.aria.claim-rescue-in-time-many', { count: 3 }]],
         [1, true, '1 rescuer already on the way', 'Reward claimed: rescue points only',
             ['story.board.aria.claim-rescue-points-only-on-the-way-one', {}]],
         [3, true, '3 rescuers already on the way', 'Reward claimed: rescue points only',
@@ -1471,7 +1471,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(aria).toBe(enInstant(ariaKey, { team: 'Team Race', ...ariaParams }));
         // The name replaces the row text, so it says what the row says.
         if (onTheWay) expect(aria).toContain(onTheWay);
-        if (count && !rewardClaimed) expect(aria).toContain('Only the first to finish gets the item; the rest get rescue points');
+        if (count && !rewardClaimed) expect(aria).toContain('Set out before the first rescue lands and you get the item too');
         if (rewardClaimed) expect(aria).toContain('reward claimed, rescue points only');
         // Accept stays enabled in every case.
         expect(button.getAttribute('aria-disabled')).toBeNull();
@@ -1545,6 +1545,20 @@ describe('BulletinBoardDialogComponent', () => {
         expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp, flags: [] });
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed', expect.objectContaining({ via: 'board' }));
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
+    });
+
+    it('tells a rescuer past the daily limit that the item stays on offer, on the board and after the scene', async () => {
+        const play = vi.fn(async (_scene: unknown) => ({ granted: true, accepted: [] }));
+        TestBed.overrideProvider(RewardSceneService, { useValue: { play } });
+        const capped = rescueJob({ status: 'rescued', rewardWon: false, rpWon: true, rewardClaimed: false, rewardItemId: null });
+        const r = await turnInConfirmed(capped, 'points-only');
+        const line = enInstant('story.board.notice.claimed-past-daily-limit', { rp: r.mission.reward.rp });
+        expect(line).toBe(`Claimed ${r.mission.reward.rp} RP! You are past today's limit for rescue rewards, so the item stays on offer.`);
+        expect(r.grants).toEqual([]);
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp, flags: [] });
+        expect(r.notice).toBe(line);
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(play.mock.calls[1][0]).toEqual({ thankers: [], narration: [line], rewards: [] });
     });
 
     it('pays a completion past the pair caps (#6390) its items and no RP, and says why', async () => {
