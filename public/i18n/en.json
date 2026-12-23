@@ -10146,6 +10146,7 @@
             "aria_max": "Rank {{rank}} of {{max}}, Max",
             "meter_label": "{{move}} rank",
             "excluded": "Doesn't rank",
+            "next_label": "Next rank",
             "detail": {
                 "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
                 "points": "{{points}} / {{next}}",
@@ -11590,12 +11591,12 @@
                 },
                 "items": "Items Spinda can blend",
                 "hint": {
-                    "items": "Spinda blends Gummis, vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "items": "Spinda blends Gummis, vitamins, berries that cure one condition, and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
                     "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
                     "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it.",
                     "iq": "It raises IQ for good, just as it would in a dungeon. Each Pokémon’s tile says how much one gives it."
                 },
-                "empty": "Nothing to blend. Gummis, vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "empty": "Nothing to blend. Gummis, vitamins, berries that cure one condition, and Life, Joy and Golden Seeds turn up in dungeons and shops.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -11667,6 +11668,48 @@
                         "party": "In your party"
                     },
                     "refusedIq": "The {{item}} does nothing for {{name}}."
+                },
+                "berry": {
+                    "name": "Berry juice",
+                    "where": "In your bag and storage",
+                    "source": "in your bag and storage",
+                    "chip": "▲ IQ +1 per {{need}}",
+                    "effect": "every {{need}} raise IQ by 1",
+                    "hint": "Every {{need}} berries raise IQ by 1, for good. Mix the kinds as you like. Berries that are stuck, locked in storage or held by a Pokémon stay out.",
+                    "left": "You can blend {{left}} more berries today, out of {{max}}.",
+                    "full": "That's all {{max}} berries for today. Come back tomorrow.",
+                    "paneLabel": "What the berry juice does",
+                    "sub": "×{{count}} · {{left}} of {{max}} left to blend today",
+                    "mix": {
+                        "title": "What goes in the berry juice?",
+                        "grid": "Berries for the juice",
+                        "none": "Nothing is in the mix yet.",
+                        "total": "Whole mix: {{count}}, for IQ +{{iq}}.",
+                        "spare": "Not used: {{spare}}.",
+                        "chip": "In the mix: {{count}}",
+                        "paneLabel": "{{item}} for the berry juice",
+                        "sub": "×{{count}} · in the mix: {{mixed}}",
+                        "qty": "How many go in the mix",
+                        "above": "No more than {{max}} can go in. Set to {{value}}.",
+                        "next": "Choose who drinks it",
+                        "nextIq": "Choose who drinks it (IQ +{{iq}})"
+                    },
+                    "member": {
+                        "title": "Who drinks the berry juice?",
+                        "paneLabel": "{{name}} and the berry juice",
+                        "fact": "IQ {{iq}} → {{after}}",
+                        "max": "IQ is already {{max}}",
+                        "change": "Change the mix"
+                    },
+                    "drank": "{{name}} drank the berry juice.",
+                    "used": "Berries used: {{count}}.",
+                    "refused": {
+                        "few": "One juice takes {{need}} berries. Nothing was used.",
+                        "iqMax": "{{name}}'s IQ can't go any higher, so the juice would do nothing. Nothing was used.",
+                        "missing": "Some of those berries aren't there anymore. Nothing was used.",
+                        "day": "That's more than today's {{max}} berries allow. Nothing was used.",
+                        "stale": "{{name}}'s IQ changed meanwhile. Nothing was used. Try again."
+                    }
                 }
             }
         },

@@ -100,7 +100,6 @@ import {
     lookChoices,
     nextLook,
     moveRankAria,
-    moveRankDetail,
     moveRankKey,
     moveRankPointsOf,
     moveRankProgressFor,
@@ -111,8 +110,7 @@ import { MoveRankMeterComponent } from '../../../../../shared/components/move-ra
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
-import { MovePreviewDirective } from '../../../../../shared/components/move-details/move-preview.directive';
-import { MovePreviewComponent } from '../../../../../shared/components/move-details/move-preview.component';
+import { MoveInfoTipComponent } from '../../../../../shared/components/move-details/move-info-tip.component';
 import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
@@ -133,12 +131,12 @@ interface MemberMoveDetail extends MoveRowFacts {
     pp: MoveRowPp;
     /** "No PP" at zero, translated, or ''. */
     state: string;
-    /** The row button's whole accessible name (`moveRowAriaLabel`), the rank's words included. */
+    /** What the row draws, in words (`moveRowAriaLabel`), the rank's words included. */
     aria: string;
     /** The rank chip and exp bar (doc 87 §7); null for a move that does not rank. */
     rank: MoveRankProgress | null;
-    /** The rank in words with each bonus, or "Doesn't rank". */
-    rankDetail: string;
+    /** The team's rank points for the move, for its "i" (`MoveInfoTipComponent`). */
+    points: number;
 }
 
 /** A type on the Info panel's Types, Weak to or Resists line: its badge, and the words beside it ("Water ×1.4"). */
@@ -368,8 +366,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
         MoveRowComponent,
-        MovePreviewDirective,
-        MovePreviewComponent,
+        MoveInfoTipComponent,
         TypeIconComponent,
         ItemIconComponent,
     ],
@@ -596,37 +593,29 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     (moved)="onReorderStep($event)"
                     (done)="finishReorder()" />
                 } @else {
-                <!-- The moves as rows (doc 85 §3): each a libGameBtn holding
-                     app-move-row, named in words by moveRowAriaLabel (the
-                     rank's words too, so the meter in its marks is drawn
-                     only), and each with appMovePreview, so focus, hover or
-                     a tap opens the move card beside this list. -->
+                <!-- The moves as rows (doc 85 §3), display only: a row says
+                     its PP and its rank once (owner 2026-12-23), and the "i"
+                     beside it holds the rest. What the row draws is said in
+                     words by moveRowAriaLabel, so the row is aria-hidden. -->
                 <ul class="detail-moves" data-move-list>
                     @for (mv of d.moves; track mv.name) {
-                    <li>
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="move-button"
-                            [attr.data-move]="mv.name"
-                            [attr.aria-label]="mv.aria"
-                            [appMovePreview]="mv.name">
-                            <app-move-row
-                                [name]="mv.name"
-                                [type]="mv.type"
-                                [category]="mv.category"
-                                [power]="mv.power"
-                                [pp]="mv.pp"
-                                [state]="mv.state"
-                                [stateAlert]="mv.state !== ''">
-                                <!-- A move's rank (doc 87 §7), in the row's marks. -->
-                                @if (mv.rank; as rank) {
-                                <app-move-rank-meter [progress]="rank" />
-                                }
-                            </app-move-row>
-                        </button>
-                        <span class="rank-detail">{{ mv.rankDetail }}</span>
+                    <li class="detail-move" [attr.data-move]="mv.name">
+                        <span class="sr-only">{{ mv.aria }}</span>
+                        <app-move-row
+                            aria-hidden="true"
+                            [name]="mv.name"
+                            [type]="mv.type"
+                            [category]="mv.category"
+                            [power]="mv.power"
+                            [pp]="mv.pp"
+                            [state]="mv.state"
+                            [stateAlert]="mv.state !== ''">
+                            <!-- A move's rank (doc 87 §7), in the row's marks. -->
+                            @if (mv.rank; as rank) {
+                            <app-move-rank-meter [progress]="rank" />
+                            }
+                        </app-move-row>
+                        <app-move-info-tip [move]="mv.name" [points]="mv.points" />
                     </li>
                     } @empty {
                     <li>{{ t('story.register.detail.no-moves') }}</li>
@@ -639,11 +628,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
-                <!-- The one move card the rows above feed. Its box is the
-                     dialog frame (see .panel's styles), so it is placed in
-                     the visible dialog beside, above or below the move
-                     list, never over it, and follows a scroll. -->
-                <app-move-preview />
             </div>
             } @case ('give') {
             <div class="panel">
@@ -1612,12 +1596,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* The two sub-panels replace the box rather than growing out of
                a cell, which is what keeps every cell one measured size. */
-            /* Deliberately NOT positioned: the move card (app-move-preview)
-               is placed in its nearest positioned ancestor, and that has to
-               be the dialog frame (position: relative), OUTSIDE the body's
-               scroller. A positioned panel scrolls with the body, so a card
-               placed above the list was clipped by the scroller's top
-               (measured at zoom 2 in the e2e build, 2026-12-20). */
             .panel {
                 display: flex;
                 flex-direction: column;
@@ -1665,12 +1643,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             .info .back {
                 align-self: flex-start;
                 margin-top: 0;
-            }
-
-            /* The card is 440px wide, more than a portrait phone's frame:
-               it wraps inside the frame there instead of running off it. */
-            .info app-move-preview {
-                max-width: 100%;
             }
 
             /* Everything after the first is set off by a hairline. */
@@ -1744,11 +1716,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 overflow-wrap: anywhere;
             }
 
-            /* As wide as four rows need to read as a table, no wider, so
-               the move card (app-move-preview, 440px) finds room beside
-               the list where the pane has it; where it does not (a zoomed
-               pane on a laptop) it goes above or below instead
-               (placeMovePreview). */
+            /* As wide as four rows need to read as a table, no wider. */
             .detail-moves {
                 list-style: none;
                 display: flex;
@@ -1764,19 +1732,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 width: min(100%, 26em);
             }
 
-            /* The row fills its button, start-aligned like a list row. */
-            .move-button {
+            /* The stat tiles' own ground, so the panel's two tables match. */
+            .detail-move {
                 display: flex;
-                justify-content: flex-start;
-                width: 100%;
-                padding: var(--ui-space-3);
-                text-align: start;
-            }
-
-            .rank-detail {
-                display: block;
-                margin-top: var(--ui-space-1);
-                opacity: 0.85;
+                align-items: center;
+                gap: var(--ui-space-2);
+                padding: var(--ui-space-1) var(--ui-space-2) var(--ui-space-1) var(--ui-space-3);
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.06);
             }
 
             /* A type badge beside its word on the Types, Weak to and
@@ -3482,7 +3445,9 @@ export class TeamManagementDialogComponent {
         const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
         const moves = member.moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
-            const pp = { now: member.pp?.[i] ?? move.maxPp, max: move.maxPp };
+            // A save can hold more than the move's own max (a rank or an IQ skill
+            // raises it in a dungeon); the row stops at the max, as the hub menu's does.
+            const pp = { now: Math.min(member.pp?.[i] ?? move.maxPp, move.maxPp), max: move.maxPp };
             const facts = moveRowFacts(name);
             const points = rankPoints[moveRankKey(name)] ?? 0;
             const rank = moveRankProgressFor(name, points);
@@ -3504,7 +3469,7 @@ export class TeamManagementDialogComponent {
                     translate,
                 ),
                 rank,
-                rankDetail: moveRankDetail(name, points, translate),
+                points,
             };
         });
 

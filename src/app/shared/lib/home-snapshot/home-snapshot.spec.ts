@@ -1,4 +1,4 @@
-import { HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_FACINGS, HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -479,6 +479,25 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
                 ids: ['straw-hat', 'gold-pendant'],
                 fit: { ...HAT_FIT, ...NECK_FIT },
             });
+        });
+
+        it('round-trips a nudge of its own for each of the 8 facings, and still strips it from the upload', () => {
+            const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map((facing, i) => [
+                facing, { x: i - 3, y: 1 - i, rotation: 5 * (i - 3), layer: (['auto', 'front', 'behind'] as const)[i % 3] },
+            ]));
+            const fit: AccessoryFit = {
+                hat: { ...HAT_FIT.hat!, facings },
+                face: { x: 0, y: 0, rotation: 0, layer: 'auto', facings },
+                neck: { ...NECK_FIT.neck!, facings },
+            };
+            const ids = ['straw-hat', 'gold-pendant', 'sunglasses'];
+            const snap = homeResidentSnap({ species: 'Eevee', shiny: true }, ids, fit);
+            const home: HomeSnapshot = { ...validSnapshot(), residents: [snap] };
+            const out = sanitizeHomeSnapshot(JSON.parse(JSON.stringify(home)))!;
+            expect(residentLook(out.residents[0])).toEqual({ ids, fit });
+            const upload = publishableHomeSnapshot(home);
+            expect(upload.residents).toEqual([{ species: 'Eevee', shiny: true }]);
+            expect(PmdHomeSchema.safeParse(upload).success).toBe(true);
         });
 
         it('writes no fit for a look with no nudge, and none for a slot it does not wear', () => {
