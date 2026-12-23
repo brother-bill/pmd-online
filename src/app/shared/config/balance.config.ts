@@ -6035,13 +6035,12 @@ export const BALANCE = {
      * turn while a team member holds one, that one clean bag pile turns
      * sticky (`TurnEngine.rollNoSlipCap`).
      *
-     * ASSUMED, not Explorers of Sky's: Sky's rate is not in this repo's
-     * data, and the item text says only that the bag's items turn sticky
-     * over time. 1 in 50 glues down about one pile every fifty turns, a
-     * handful over a floor, which is "slowly" without emptying a bag in
-     * one floor. Replace it when Sky's number is found.
+     * The owner's own number (2026-12-23), on purpose between our old
+     * assumed 0.02 and Explorers of Sky's average of about 0.27 (its chance
+     * climbs each turn; doc 06 §3.12 has the source). 1 in 10 glues down
+     * one pile about every ten turns.
      */
-    noSlipCapStickyChancePerTurn: 0.02,
+    noSlipCapStickyChancePerTurn: 0.1,
     /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future
