@@ -151,8 +151,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
- *   arrow's turns end, then at 640x360), the same row under the move cards,
- *   the whole bar between the deck's corners above START.
+ *   arrow's turns end, then at 640x360), the same row over the move cards,
+ *   the whole bar between the deck's corners above START, L and R level.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -1256,7 +1256,7 @@ function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string
     const targets = [
         ...state.slots.map(s => ({ ...s, name: `slot ${s.slot}` })),
         ...state.pager.map((r, i) => ({ ...r, name: i === 0 ? 'the previous arrow' : 'the next arrow' })),
-        ...state.system.map((r, i) => ({ ...r, name: i === 0 ? 'Bag' : 'Menu' })),
+        ...state.system.map((r, i) => ({ ...r, name: `system button ${i + 1}` })),
     ];
     const over = (a: ProbeRect, b: ProbeRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -1296,8 +1296,8 @@ const LANDSCAPE_BAR_TARGETS = 'app-dungeon-move-cards button, app-dungeon-hud-to
 
 /**
  * A phone on its side (doc 69 §7, 2026-12-19): the bar stands between the
- * touch deck's corners, above START and !, in two rows: the move cards,
- * More, Bag and Menu over the quick slots' row of four and its arrows. The
+ * touch deck's corners, above START and !, in two rows: the quick slots'
+ * row of four and its arrows over the move cards, More and Menu. The
  * row pages and holds its targets as it does upright (`expectPhoneQuickSlots`,
  * which also holds every slot, arrow, Bag and Menu under no touch control);
  * here the whole bar, its toolbar included, and every move card are under
@@ -1367,12 +1367,13 @@ const LOG_ARROW_TURNS = [
  * is `chat-widget.component.spec.ts`'s.
  */
 async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
-    const panel = page.locator('app-hud-dock .chat-panel.resting');
-    const arrow = panel.locator('.log-fold');
+    // On its side the log put away is one icon in the panel's place.
+    const panel = page.locator('app-hud-dock :is(.chat-panel.resting, .log-rest)');
+    const arrow = page.locator('app-hud-dock :is(.log-head .log-fold:not(.compact-chat), .log-rest)');
     const read = () =>
         panel.evaluate(el => ({
             h: el.getBoundingClientRect().height,
-            expanded: el.querySelector('.log-fold')?.getAttribute('aria-expanded') === 'true',
+            expanded: (el.querySelector('.log-fold') ?? el).getAttribute('aria-expanded') === 'true',
         }));
     const press = async (where: string, expanded: boolean) => {
         await arrow.tap();
@@ -1766,7 +1767,7 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the log's corner arrow, by touch, the phone turned both ways ───
         await expectLogArrowFoldsByTouch(page);
         // ─── the quick slots on its side (the arrow ends at 844x390) ───
-        // The row of four under the move cards, the bar between the deck's
+        // The row of four over the move cards, the bar between the deck's
         // corners above START, and clear of the chat button (doc 69 §7,
         // 2026-12-19); then the smallest phone on its side, 640x360.
         await expectLandscapeQuickSlots(page, 'landscape phone, 844x390');

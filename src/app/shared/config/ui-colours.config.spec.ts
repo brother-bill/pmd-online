@@ -275,7 +275,8 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(3);
+        // Move, the fold arrow, Resize, and a sideways phone's way into chat.
+        expect(buttons).toHaveLength(4);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
@@ -324,7 +325,8 @@ describe('game button text contrast', () => {
         // by hand, the friends count red, until 2026-12-10).
         const chat = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
         expect(chat).not.toMatch(/<span class="unread"/);
-        expect([...chat.matchAll(/<lib-game-count class="unread"/g)]).toHaveLength(2);
+        // The chat's icon, the footer, and the floor log's icon on a phone on its side.
+        expect([...chat.matchAll(/<lib-game-count class="unread"/g)]).toHaveLength(3);
     });
 
     it('gives Whiscash Pond the 3D HUD panel and its buttons, states left to ngx-ui (owner 2026-11-20)', () => {

@@ -526,9 +526,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side (2026-12-19) it is the same row of four, the bar's second row, under
-the move cards, Bag and Menu, with the bar between the touch deck's corners
-(§7 has the measurements).
+side (preview, 2026-12-23) it is the same row of four, the bar's top row,
+over the move cards and Menu, which the player can fold away (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1277,58 +1276,45 @@ short side ≤ 500px):
   then they collapsed into the Bag button with a count). Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
-  - **PREVIEW, not shipped (2026-12-22): the owner picks layout A or B**
-    ("Show me pictures first"). Both stand in the same box and change only
-    which row is on top:
-    - **A**: the move cards, More, Bag and Menu on top, the quick slots
-      under them ([844×390](previews/landscape-bar-a-844x390.png),
-      [640×360](previews/landscape-bar-a-640x360.png)). The 2026-12-19
-      bullet below describes it.
-    - **B**: the quick slots on top, the move cards, More, Bag and Menu
-      under them ([844×390](previews/landscape-bar-b-844x390.png),
-      [640×360](previews/landscape-bar-b-640x360.png)). It is the same grid
-      with its two rows turned over, behind `data-landscape-bar="items-first"`
-      on `<html>`, which only `scripts/capture-landscape-bar.cjs` sets.
-    - That script took the pictures and measured both on 2026-12-22: no
-      overlap with a deck control, and every target 44 CSS px or more, in
-      all four.
-  - **2026-12-09 (#6105)**: the quick slots stayed folded here. The bar
-    was right-aligned along the bottom edge, and the deck's face diamond
-    and START stood over that row: measured at 844×390 with the slots
-    folded, the bar was x 520-841, y 316-387 CSS px, with B at x 722-770,
-    y 318-366 (already over Bag).
-  - **2026-12-19 (layout A; the landscape follow-up to #6125)**: the bar stands in the middle
-    column the deck leaves and shows the quick slots. The deck publishes
-    `barBand` (`touch-deck-band.ts`: `--pmd-touch-bar-left`, `-right`,
-    `-bottom` on `:root`), which is right of L and the resting stick, left
-    of R and the diamond, and above START and !, each 8 px clear. Each side
-    is measured on its own, unlike the story box's evened-out band: at
-    640×360 the even column is 276 CSS px, too narrow for the row of four
-    and its arrows. The bar centers itself there in two rows (a grid in
-    `dungeon-hud-overlay.component.ts`; the quick items' host is `display:
-    contents`, so its strip and its Bag / Menu are cells of it). On top are
-    the two move cards, More, Bag and Menu. Under them is the portrait's
-    row of four between ‹ and ›, paged the same way (slots 1-4, 5-8, then
-    the bag). The move cards give width first, down to their 130 design px
-    floor.
-  - Every cell, arrow, card, More, Bag and Menu is at least 44 CSS px
-    (`$touch-floor` in `_dungeon-hud-chrome.scss`). Measured in Chromium
-    with phone emulation on 2026-12-19, nothing overlaps a deck control at
-    either size. At 640×360 (column x 142-460, floor y 300) the bar is
-    x 142-460, y 172-300. The cards are 79 px wide, the row is x 163-439 and
-    the Face strip ends at x 460. At 844×390 (column x 142-664, floor
-    y 330) the bar is x 237-569, y 202-330, centered, with the cards
-    87 px wide.
-  - **Focus order (decided):** F6 still walks the moves, then the quick
-    items, then Bag and Menu (`HUD_FOCUS_GROUPS`). The row of four is
-    under all three, so from the move cards focus goes down to the row,
-    then back up to Bag. Neither order fits one line here: the row beside
-    Bag and Menu is ~330 CSS px, and 640×360 leaves 318.
-  - The camera's framing offset (`hudBarCover`) reads the taller bar at
-    its 0.4 cap. At 640×360 the leader stands just above the bar.
-  - `ui-scale-probe.spec.ts` holds both sizes: the row pages by touch, every
-    target is 44 px, and the bar and its buttons are clear of every deck
-    control.
+  - **PREVIEW, not shipped (2026-12-23): one improved layout, waiting for
+    the owner's yes.** The pictures, today's layout first, are in
+    [`previews/landscape-2/`](previews/landscape-2/README.md). It replaces
+    2026-12-22's layouts A and B, which the owner sent back ("this new one
+    needs much more work").
+    - **L and R** are level, 12 px over the face buttons, each centered over
+      its thumb's cluster. On a phone the clusters stand 12 px from the
+      foot, not 24.
+    - **The bar** stands in the middle column the deck publishes
+      (`barBand`, `touch-deck-band.ts`: `--pmd-touch-bar-left`, `-right`,
+      `-bottom`), clear of the stick, the face buttons and START. The quick
+      slots are its top row, two move cards, More and Menu its bottom row,
+      so a fold moves nothing under a thumb.
+    - **The Items button** on the strip over the bar folds the quick-slot
+      row. The device remembers it (`DungeonHudPrefs.quickSlots`). Shift+1-8
+      and R's wheel still press a folded slot.
+    - **No page count** ("1/2") on a phone, either way up. ‹ ›, a swipe and
+      the arrow keys still page, and a turn is still announced.
+    - **No Bag button while the touch deck is up**, since R opens the items.
+      Menu, Items is the whole bag. A key or a pad that takes the deck away
+      brings Bag back.
+    - **The log** put away is one 44 px icon. Open, it is its lines beside
+      one column of buttons (put away, and chat when in a party), a third
+      of the screen wide, stopping over L, and it scrolls. On a first run,
+      while chat is locked, it starts open with the "Chat unlocks…" line as
+      its last row.
+    - **The requests** stand left of the map, under HP and Belly, and the
+      card is not drawn with none taken.
+    - **The party column** folded to its faces runs down past L to the
+      stick, so a party of four fits. Opened, it stops over L.
+    - **The menu and the bag** are centered over START, and the bar steps
+      aside while a wheel is up.
+    - **Focus order (decided):** F6 is unchanged, `HUD_FOCUS_GROUPS`: the
+      moves, then the quick items, then Menu.
+    - `scripts/capture-phone-landscape.cjs` measured all ten situations at
+      844×390 and 640×360 on 2026-12-23: no panel or button under a touch
+      control, every button in the bar 44 CSS px or more, L and R level.
+      The Items and Face buttons are drawn about 24 px tall, with a 44 px
+      touch area.
 - **Phone, portrait**: the bar is the quick items: **one row of four
   cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
   cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
@@ -1670,9 +1656,9 @@ R1 any time.
   Monster House chip already reads the dungeon (`buildsMonsterHouses`).
 - none (owned by doc 68 §3.2 item 2) The region maps behind Visit [region]
   (D7, §11 Phase 3).
-- none (the owner's pick, asked 2026-12-22) The phone landscape bar's layout,
-  A or B (§7). The pick removes the other layout and the
-  `data-landscape-bar` attribute before anything ships.
+- none (the owner's yes, asked 2026-12-23) The phone landscape layout of §7,
+  a preview on its branch until then. `ui-scale-probe.spec.ts` was edited
+  for it and has not been run.
 - none (idea, not approved) Moving the spawn tables out of the main bundle
   into a lazy chunk (§12 risk 6), and a repainted gate map with the act
   regions foregrounded (§9).
