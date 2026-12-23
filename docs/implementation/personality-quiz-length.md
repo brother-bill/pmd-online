@@ -170,22 +170,28 @@ tie-break and today's pairs, their order and their genders stay as they are.
 
 ### Decided
 
+The owner's answers, 2026-12-22.
+
 1. **How they are offered: a third card** beside the nature's two (the
-   owner's note keeps the brief's recommendation).
-2. **The table: waiting for the owner.** The one below is the proposal.
+   owner's note keeps the brief's recommendation). The owner sees pictures
+   of it on a phone and on a computer before it ships.
+2. **The table: approved as written**, all 16 rows, genders included. It is
+   the one under "The table" below.
 3. **Who is in: all fifteen** (the owner's note). None is left out, because
    none is missing a basic animation. Axew stays a partner only (the
    recommendation, kept).
 4. **Partners: Chespin joins `PARTNER_CANDIDATES`** (the recommendation,
    kept). The nine of generations 7 to 9 are starters only; nothing here
    makes them partners.
+5. **A missing animation uses the fallbacks** listed under "Sprites". Nobody
+   waits for art.
 
 ### The table
 
-Newcomers are matched to the quiz's own words for each nature
-(`personality_quiz.nature_descriptions`), because that is what the player
-reads just before the cards. "Quiz" quotes that text, "Pokédex" and
-"announced as" quote the official text (sources below).
+Approved by the owner, 2026-12-22. Newcomers are matched to the quiz's own
+words for each nature (`personality_quiz.nature_descriptions`), because that
+is what the player reads just before the cards. "Quiz" quotes that text,
+"Pokédex" and "announced as" quote the official text (sources below).
 
 | Nature | Today's pair (M / F) | Newcomer | Gender | Reason |
 |---|---|---|---|---|
@@ -305,7 +311,17 @@ outranks the emotion).
 ### What the build has to cover
 
 For #7551, #7552 and #7553, whose briefs were written for six species; all
-of it applies to the fifteen.
+of it applies to the fifteen. In this order:
+
+1. The contract (`pmd-contracts`): the newcomer table, the dex numbers and
+   Chespin on the partner list. The server has to be running it before the
+   client offers a newcomer.
+2. The client's data: the table, the genders, the register filing, the homes.
+   Nothing a player sees changes yet.
+3. The third card and the longer full list, with the pictures for the owner.
+4. Chespin as a partner in the client. It needs only the first.
+
+What each part involves:
 
 - **The table.** A newcomer and its gender per nature, beside
   `nature_to_pokemon` and `NATURE_STARTERS` (`pmd-contracts`), not inside the
@@ -320,8 +336,7 @@ of it applies to the fifteen.
 - **The register.** `isStarterForNature` accepts the newcomer, still one row
   per nature (doc 28 §3). `REGISTER_SPECIES_DEX` has no row for Chespin or
   the nine of generations 7 to 9. `starter-mint.ts` reads the pairs to decide
-  what is a quiz starter. The server has to accept a newcomer before a client
-  offers one.
+  what is a quiz starter.
 - **Homes.** None of the fifteen lines has a themed tent or house, so they
   join `STARTER_HOMES_AWAITING_ART` and stand the plain ones.
 - **Chespin as a partner.** `PARTNER_CANDIDATES` in `pmd-contracts` and
