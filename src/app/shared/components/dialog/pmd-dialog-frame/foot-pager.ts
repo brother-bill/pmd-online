@@ -1,4 +1,21 @@
-import type { PmdDialogLists, PmdDialogRail } from '../../cursor-list/pmd-dialog-lists';
+import type { Signal, WritableSignal } from '@angular/core';
+
+/** A page rail in the frame, for the footer to take in. */
+export interface PmdDialogRail {
+    /** The rail's host. */
+    readonly element: HTMLElement;
+    /** False while the rail draws nothing: one page, or the footer's shared pager speaks for it. */
+    readonly shown: Signal<boolean>;
+}
+
+/** What it reads of the frame's `PmdDialogLists`. */
+export interface FootPagerLists {
+    /** Every rail a list of the frame draws, the footer's shared one not counted. */
+    readonly rails: Signal<readonly PmdDialogRail[]>;
+    readonly multiple: Signal<boolean>;
+    /** Written: is a pager standing in the footer? */
+    readonly footPager: WritableSignal<boolean>;
+}
 
 /** The box `element` is laid out in: past every `display: contents` wrapper. */
 function layoutParent(element: Element | null): Element | null {
@@ -41,7 +58,7 @@ export class FootPager {
 
     constructor(
         private readonly foot: HTMLElement,
-        private readonly lists: PmdDialogLists,
+        private readonly lists: FootPagerLists,
         /** Is this footer one a pager may stand in: always drawn, and on the list's own screen? */
         private readonly open: () => boolean,
     ) {
@@ -85,7 +102,7 @@ export class FootPager {
     }
 
     private move(rail: PmdDialogRail): void {
-        const home = document.createComment('page rail, in the footer');
+        const home = document.createComment('page-rail');
         rail.element.before(home);
         this.moved = { rail, home };
         this.keepingFocus(rail.element, () => this.foot.prepend(rail.element));

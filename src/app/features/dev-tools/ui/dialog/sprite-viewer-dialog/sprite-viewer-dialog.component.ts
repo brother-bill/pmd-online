@@ -20,6 +20,7 @@ import { SpriteViewerSpotsComponent } from './sprite-viewer-spots.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 import { AssetService } from '../../../../../core/services/asset.service';
@@ -147,6 +148,7 @@ interface SheetSweep {
         PmdDialogScrollDirective,
         PmdTabStripComponent,
         PmdCursorRailComponent,
+        PmdPagerDirective,
         TranslatePipe,
         SpriteViewerPortraitsComponent,
         SpriteViewerLiveComponent,
@@ -376,7 +378,8 @@ interface SheetSweep {
                                 <li class="note">{{ 'spriteViewer.search.none' | translate }}</li>
                             }
                         </ul>
-                        <app-pmd-cursor-rail data-testid="sprite-viewer-pager" [list]="searchPager" [hideSingle]="true" [inPlace]="true" />
+                        <app-pmd-cursor-rail data-testid="sprite-viewer-pager" [list]="searchPager" [hideSingle]="true" [inPlace]="true"
+                            appPmdPager (pmdPageTurn)="turnPage($event)" />
                                 }
                                 @case ('playback') {
                                 <div class="toggles">

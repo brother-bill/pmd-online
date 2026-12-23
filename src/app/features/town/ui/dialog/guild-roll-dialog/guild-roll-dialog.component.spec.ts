@@ -637,6 +637,17 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             expect(walkFocus).toHaveBeenLastCalledWith(1);
         });
 
+        it('a page turned from a tile keeps the cursor at its place, or on the last tile of a shorter page', async () => {
+            const short = [summary(21, 'Late One', 'LO'), summary(22, 'Late Two', 'LT')];
+            const { el, fixture, settle } = await render({
+                pages: { first: { items: EIGHT, nextCursor: 'c2', hasMore: true }, c2: { items: short, nextCursor: null, hasMore: false } },
+            });
+            tilesOf(el)[5]!.focus();
+            (fixture.componentInstance as unknown as { turnPage(direction: 1 | -1): void }).turnPage(1);
+            await settle();
+            expect(document.activeElement).toBe(tilesOf(el)[1]);
+        });
+
         it('owns its arrows, so the d-pad reaches it as arrows (DialogService)', async () => {
             const { el } = await render({ pages: page });
             expect(el.querySelector('ul.roll')!.hasAttribute('data-pmd-arrow-owner')).toBe(true);

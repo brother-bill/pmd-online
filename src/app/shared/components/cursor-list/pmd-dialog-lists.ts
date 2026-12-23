@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
+import type { FootPagerLists, PmdDialogRail } from '../dialog/pmd-dialog-frame/foot-pager';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 
 /** The frame coordinates lists; each list still owns its cursor and window. */
@@ -9,17 +10,9 @@ export interface PmdDialogList extends PmdCursorRailHost {
     focusCursor(): void;
 }
 
-/** A page rail in the frame, for the footer to take in (`FootPager`). */
-export interface PmdDialogRail {
-    /** The rail's host. */
-    readonly element: HTMLElement;
-    /** False while the rail draws nothing: one page, or the footer's shared pager speaks for it. */
-    readonly shown: Signal<boolean>;
-}
-
 /** Scoped to ONE frame, so nested dialogs never share a pager or focus. */
 @Injectable()
-export class PmdDialogLists {
+export class PmdDialogLists implements FootPagerLists {
     private readonly members = signal<readonly PmdDialogList[]>([]);
     private readonly selected = signal<PmdDialogList | null>(null);
     private readonly pageRails = signal<readonly PmdDialogRail[]>([]);

@@ -932,6 +932,17 @@ export class GuildRollDialogComponent {
             this.returnToTile = null;
             return;
         }
+        // LT/RT or PgUp/PgDn from a tile: the cursor keeps its place on the page that replaces it.
+        const at = index === this.pageIndex() ? -1 : this.rollTiles().indexOf(this.document.activeElement as HTMLElement);
+        if (at >= 0) {
+            afterNextRender(
+                () => {
+                    const tiles = this.rollTiles();
+                    tiles[Math.min(at, tiles.length - 1)]?.focus();
+                },
+                { injector: this.injector },
+            );
+        }
         this.pageIndex.set(index);
         this.rollPage.set(read.data);
         const next = read.data.hasMore ? read.data.nextCursor : null;

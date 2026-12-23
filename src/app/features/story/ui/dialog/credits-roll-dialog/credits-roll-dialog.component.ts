@@ -24,6 +24,7 @@ import { GAME_AUTHOR } from '../../../../../shared/config/credits.config';
 import { CREDITS_DATA } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -75,7 +76,7 @@ const MAX_FRAME_MS = 100;
     selector: 'app-credits-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdScrollShellComponent, PmdDialogScrollDirective, PmdCursorRailComponent, LibGameButtonDirective],
+    imports: [PmdDialogFrameComponent, PmdScrollShellComponent, PmdDialogScrollDirective, PmdCursorRailComponent, PmdPagerDirective, LibGameButtonDirective],
     host: { '[attr.data-mode]': 'mode()' },
     template: `
         <app-pmd-dialog-frame [title]="t('story.settings.credits.title')" scroll="child" size="full">
@@ -163,7 +164,7 @@ const MAX_FRAME_MS = 100;
 
             <div pmdDialogFooter class="controls">
                 @if (mode() === 'page') {
-                    <app-pmd-cursor-rail [list]="pager" [announce]="false"
+                    <app-pmd-cursor-rail [list]="pager" [announce]="false" appPmdPager (pmdPageTurn)="pager.pageBy($event)"
                         [prevLabel]="t('story.creditsRoll.previous')" [nextLabel]="t('story.creditsRoll.next')">
                         <span class="page-of">{{ pageOf() }}</span>
                     </app-pmd-cursor-rail>
