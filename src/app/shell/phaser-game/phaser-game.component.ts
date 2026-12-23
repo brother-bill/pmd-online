@@ -104,6 +104,7 @@ import { CrashReportService } from '../../core/services/crash-report/crash-repor
 import { SPRITE_FALLBACK_WHERE, provideSpriteFallback, spriteFallbackMessage } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
 import { MuteShortcutComponent } from '../../features/settings/ui/mute-shortcut/mute-shortcut.component';
+import { TouchButtonsShortcutComponent } from '../../features/settings/ui/touch-buttons-shortcut/touch-buttons-shortcut.component';
 import { PerformanceOverlayComponent } from '../../features/settings/ui/performance-overlay/performance-overlay.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
@@ -168,6 +169,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         IssueReportShortcutComponent,
         MuteShortcutComponent,
         PerformanceOverlayComponent,
+        TouchButtonsShortcutComponent,
         IntroSkipComponent,
         RenderFailurePageComponent,
     ],
@@ -254,11 +256,12 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     /**
      * The touch deck is up: a touch screen, and Settings → Controls says so
-     * (`touchDeckShown`: Always, or Auto while the last input was a touch).
+     * (`touchDeckShown`: Always, or Auto while the last input was a touch,
+     * and neither while the player has hidden it with the shortcut).
      */
     protected readonly touchDeck = computed(() =>
         this.touchDevice.isTouchDevice()
-        && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch()),
+        && touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden()),
     );
 
     protected readonly portraitFill = computed(() =>

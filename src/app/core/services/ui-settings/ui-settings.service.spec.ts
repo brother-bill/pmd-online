@@ -267,6 +267,42 @@ describe('On-screen controls persistence', () => {
     });
 });
 
+describe('Touch buttons hidden by their shortcut (owner 2026-12-23)', () => {
+    it('is off until the shortcut is pressed, and writes nothing while it is', () => {
+        expect(freshService().touchButtonsHidden()).toBe(false);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchButtonsHidden');
+    });
+
+    it('survives a reload beside the choice it overrides, and showing them again removes the field', () => {
+        const service = freshService();
+        service.setOnScreenControls('always');
+        service.setTouchButtonsHidden(true);
+        const reloaded = freshService();
+        expect(reloaded.touchButtonsHidden()).toBe(true);
+        expect(reloaded.onScreenControls()).toBe('always');
+        reloaded.setTouchButtonsHidden(false);
+        expect(freshService().touchButtonsHidden()).toBe(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('touchButtonsHidden');
+    });
+
+    it('ends when the player picks Auto or Always, the one already in the setting included', () => {
+        const service = freshService();
+        for (const choice of ['auto', 'auto', 'always'] as const) {
+            service.setTouchButtonsHidden(true);
+            service.setOnScreenControls(choice);
+            expect(service.touchButtonsHidden(), choice).toBe(false);
+        }
+    });
+
+    it('reads only a real true', () => {
+        for (const touchButtonsHidden of ['true', 1, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, touchButtonsHidden }));
+            expect(freshService().touchButtonsHidden(), JSON.stringify(touchButtonsHidden)).toBe(false);
+        }
+    });
+});
+
 describe('Touch face-button layout persistence', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -422,13 +458,20 @@ describe('Chat Show / Hide persistence', () => {
 
 describe('touchDeckShown', () => {
     it('shows the deck on Auto only while touch was the last input', () => {
-        expect(touchDeckShown('auto', true)).toBe(true);
-        expect(touchDeckShown('auto', false)).toBe(false);
+        expect(touchDeckShown('auto', true, false)).toBe(true);
+        expect(touchDeckShown('auto', false, false)).toBe(false);
     });
 
     it('always shows it on Always', () => {
-        expect(touchDeckShown('always', true)).toBe(true);
-        expect(touchDeckShown('always', false)).toBe(true);
+        expect(touchDeckShown('always', true, false)).toBe(true);
+        expect(touchDeckShown('always', false, false)).toBe(true);
+    });
+
+    it('never shows it while the player has hidden it, whatever was touched', () => {
+        for (const mode of ['auto', 'always'] as const) {
+            expect(touchDeckShown(mode, true, true), mode).toBe(false);
+            expect(touchDeckShown(mode, false, true), mode).toBe(false);
+        }
     });
 });
 

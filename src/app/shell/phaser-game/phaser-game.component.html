@@ -42,7 +42,8 @@
     </div>
 </div>
 <!-- Virtual gamepad, touch devices only, while Settings → Controls shows it
-     (touchDeck: Always, or Auto while the last input was a touch). Hidden, it
+     (touchDeck: Always, or Auto while the last input was a touch, and never
+     while the player has hidden it: app-touch-buttons-shortcut below). Hidden, it
      is not mounted, so its pad is never connected. Portrait: sibling below
      the canvas (flex column, see SCSS). Landscape: fixed translucent overlays. -->
 @if (uiOverlayReady() && touchDeck()) {
@@ -188,6 +189,13 @@
      off. Behind the overlay gate for the font and the translations. -->
 @if (uiOverlayReady()) {
     <app-performance-overlay></app-performance-overlay>
+}
+<!-- The touch buttons' shortcut (X by default, remappable in Controls): it
+     hides app-touch-controls and shows it again. While hidden, a tap offers
+     one small "Show buttons" button near a corner, except under a full view
+     (the pond, the home editor in 3D), which has no touch deck either. -->
+@if (uiOverlayReady()) {
+    <app-touch-buttons-shortcut [covered]="pond.isOpen() || home3d.isOpen()"></app-touch-buttons-shortcut>
 }
 <!-- This browser cannot draw the game with WebGL (webgl-support.ts): the
      page instead of the game, with what to try, Try again and the game on

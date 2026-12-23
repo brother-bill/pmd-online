@@ -2152,11 +2152,11 @@ export class ClubScene extends BaseScene {
         }).sizeWorldPx;
         const alpha = clock.alpha(this.time.now);
         const lines = alpha > 0 ? controlsCardLines(this.reducedMotion) : [CONTROLS_CARD_CHIP];
-        const touch = this.inputDevice.isTouch();
+        const device = this.inputDevice.promptDevice();
         const text = lines
             .map(line => {
                 const label = this.trans.instant(line.key);
-                const shortcut = touch ? (line.touch ?? '') : this.inputDevice.shortcut(line.keys, line.buttons);
+                const shortcut = device === 'touch' ? (line.touch ?? '') : this.inputDevice.shortcut(line.keys, line.buttons, device);
                 return shortcut ? `[${shortcut}] ${label}` : label;
             })
             .join('\n');
