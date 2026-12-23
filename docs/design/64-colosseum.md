@@ -3027,9 +3027,9 @@ _Status: **approved 2026-12-22** as recommended, with one change: on Q-D5 the
 owner wants friends to see each other's results in a ranking, which is server
 work of its own (#6469, Open items). For #6469: the owner unfroze it on
 2026-12-22, design first, every product choice a question with a
-recommendation. The code was read at pmd-online `1fb500b78`. The run core is
-built (#7542, 2026-12-23); no screen offers it yet. §16.3 on is written to the
-recommended picks._
+recommendation. The code was read at pmd-online `1fb500b78`. The run core
+(#7542) and the arena screen (#7543) are built, 2026-12-23; §16.6 is the
+as-built note. §16.3 on is written to the recommended picks._
 
 ### §16.1 In one screen
 
@@ -3168,8 +3168,35 @@ the authority**: where a brief and §16 differ, §16 wins. It was first written 
 | **Arena screen** | the second choice on the start panel (today's card open, played today with its result, or closed by the cap); the day's name on the run's HUD; the result with Copy result (ngx-ui's `libCopy`) and the best day. All text in en, es and ja |
 | **Manual** | the Colosseum page's part on the Daily Card: the same card for everyone, one attempt, 02:00 New York time, the Poké, the card code |
 
-**What the answers change for these lanes:** to be filled in from the owner's
-answers.
+**What the answers change for these lanes:** nothing. The owner took every
+recommended pick, and the friends' ranking asked for on Q-D5 is server work
+outside them (Open items).
+
+### §16.6 As built: the arena screen (2026-12-23)
+
+- **The start panel** hosts `ColosseumDailyCardComponent`, between the normal
+  start's words and Marowak's line. The normal start keeps the footer, its
+  test id and the first focus.
+- **Open**, it says what the card is, its day, and "Pay 100 P for the Daily
+  Card". Short of the fee, or with the cap closing the gate, a line says why
+  in the button's place.
+- **Played today**, it says the bouts in words, how the run ended and what it
+  paid (the words the last run's line uses), the best day, and the line with
+  Copy result. When today is the best day it says that instead of repeating it.
+- **The line** is §16.3's, code second and "Poké" spelled out
+  (`dailyShareLine`, `colosseum-hud.model.ts`). A run cashed out before bout 1
+  has "No bouts fought" where the letters go. The letters are each language's
+  own: W L D, V D E, 勝 負 分. The text box is described by the bouts in words,
+  and the best day's letters carry the same words as their name.
+- **Up and Down leave the text box**, so the arrow keys walk the panel as the
+  d-pad does. Once the day's result makes the panel overflow, its scrollbar is
+  a stop between Start and the rest, as on the next bout's panel: Left and
+  Right walk past it.
+- **The top bar** reads "Daily Card 2026-12-22 · Bout 3 of 6" during one, with
+  the run's own day, which a run open over the rollover keeps.
+- **At the rollover** the panel opens the new card by itself, and the gate
+  with it: `gateOpen` reads a counter from another day as none, so a player
+  the cap had turned away need not come back in.
 
 ---
 
@@ -3348,10 +3375,14 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 **The Daily Card as a seeded daily army run** (§16; §14 call 3, v1
-  phase 7). Unfrozen by the owner on 2026-12-22, design first. §16 is written.
-  The owner approved it on 2026-12-22 as recommended, with one change: friends
-  see each other's results in a ranking, which needs server work.
+- #6469 done: **the Daily Card, a seeded daily army run** (§16; §14 call 3,
+  v1 phase 7). The run core (#7542) and the arena screen (#7543, §16.6) are
+  built, 2026-12-23.
+- #7544 **The manual's part on the Daily Card** (§16.5).
+- none (no ticket yet; proposed in #7543's handoff) **Friends see each other's
+  Daily Card results in a ranking** (the owner's change to Q-D5, 2026-12-22).
+  It is server work, and §16.3 says what it needs first: with a ranking, the
+  server has to hold the day's seed.
 - #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
   designed 2026-12-22; the owner approved every recommended answer in §15.2
   that day.

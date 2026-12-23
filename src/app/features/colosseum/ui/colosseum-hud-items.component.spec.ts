@@ -40,7 +40,10 @@ function mount(): { fixture: ComponentFixture<ColosseumHudComponent>; store: Col
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly(), padFamily: signal('xbox').asReadonly() } },
             {
                 provide: ColosseumRunService,
-                useValue: { receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null },
+                useValue: {
+                    receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null,
+                    gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null, dailyBest: () => null,
+                },
             },
         ],
     });

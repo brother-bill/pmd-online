@@ -6,6 +6,7 @@ import type {
     KitAffixKind,
     KitPiece,
 } from '../lib/colosseum-types';
+import type { DailyAttempt, DailyResult } from '../lib/colosseum-daily';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
@@ -91,12 +92,48 @@ export function kitLineParams(line: KitLine): Record<string, string | number> {
     };
 }
 
+export type ColosseumT = (key: string, params?: Record<string, string | number>) => string;
+
 /** A string-only `instant` for the overlay's templates. */
-export function colosseumT(trans: { instant(key: string, params?: object): unknown }) {
-    return (key: string, params?: Record<string, string | number>): string => {
+export function colosseumT(trans: { instant(key: string, params?: object): unknown }): ColosseumT {
+    return (key, params) => {
         const value = trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     };
+}
+
+// ─── The Daily Card's result (doc 64 §16.3) ────────────────────────────────
+
+/** A day's bouts as letters: "W W L W W W". */
+export function dailyLetters(t: ColosseumT, attempt: DailyAttempt): string {
+    if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
+    return attempt.outcomes.map(o => t(`story.colosseum.daily.letter.${o}`)).join(' ');
+}
+
+/** The same in words, for the panel and as the letters' accessible name: "won, won, lost". */
+export function dailyWords(t: ColosseumT, attempt: DailyAttempt): string {
+    if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
+    return attempt.outcomes.map(o => t(`story.colosseum.daily.outcome.${o}`)).join(', ');
+}
+
+/** How the day's run ended, in a word or two. A called-off card is never recorded, so it has none. */
+export function dailyEnd(t: ColosseumT, result: DailyResult): string {
+    return t(`story.colosseum.daily.end.${result.end}`);
+}
+
+/**
+ * The line Copy result puts on the clipboard: `Daily Card 2026-12-22 · C661 ·
+ * W W L W W W · Champion · 4,700 Poké`, in the player's language. The code
+ * says which bank dealt the card: the same day and code is the same card.
+ */
+export function dailyShareLine(t: ColosseumT, result: DailyResult): string {
+    return t('story.colosseum.daily.line', {
+        day: result.dayKey,
+        code: result.code,
+        outcomes: dailyLetters(t, result),
+        end: dailyEnd(t, result),
+        amount: result.paid.toLocaleString('en-US'),
+    });
 }
 
 /**

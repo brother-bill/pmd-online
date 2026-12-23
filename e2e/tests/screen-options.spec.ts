@@ -11,7 +11,10 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  * - Controls → "On-screen controls": on Auto the touch deck
  *   (`app-touch-controls`) goes away while a keyboard or controller is the
  *   last input and comes back at the next touch, so nobody can lock
- *   themselves out; on Always it stays. The choice is saved.
+ *   themselves out; on Always it stays. The choice is saved. Held upright,
+ *   the town menu's first page is wholly on screen with the deck hidden and
+ *   with it up: the canvas takes the deck's place, and the menu, a sheet
+ *   under the canvas there, opened below the screen (job 11334's find).
  * - Interface → "Full screen" asks the browser's Fullscreen API, the box
  *   follows what the browser reports (`fullscreenchange`), and the Settings
  *   dialog that sent the page there stays above the canvas and clickable
@@ -69,6 +72,32 @@ async function tapCanvas(page: Page): Promise<void> {
     await page.touchscreen.tap(box.x + box.width * 0.5, box.y + 12);
 }
 
+/**
+ * What of the open town menu's page a player cannot see, upright: the title,
+ * the Close button and every row, each wholly on screen and the topmost thing
+ * at its middle. Empty when the whole page shows with nothing to scroll.
+ */
+function hiddenMenuParts(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const sheet = document.querySelector('.pmd-band-sheet-pane .ground-menu.sheet');
+        if (!sheet) return ['no menu sheet'];
+        const rows = [...sheet.querySelectorAll('button.menu-item')];
+        const faults = rows.length > 0 ? [] : ['no rows'];
+        for (const part of [sheet.querySelector('.menu-title'), sheet.querySelector('.sheet-dismiss'), ...rows]) {
+            if (!part) {
+                faults.push('no title or no Close button');
+                continue;
+            }
+            const r = part.getBoundingClientRect();
+            const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            if (r.top < -0.5 || r.bottom > window.innerHeight + 0.5 || !top || !part.contains(top)) {
+                faults.push(`${part.textContent?.trim().replace(/\s+/g, ' ')}: ${r.top.toFixed(1)}..${r.bottom.toFixed(1)} of ${window.innerHeight}`);
+            }
+        }
+        return faults;
+    });
+}
+
 test.describe('screen options, landscape phone 844x390', () => {
     test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
 
@@ -98,6 +127,27 @@ test.describe('screen options, landscape phone 844x390', () => {
             }, { message: 'the chat icon is on screen with the deck hidden, upright' })
             .toBe(true);
         await testInfo.attach('2b-phone-upright-deck-hidden', { body: await page.screenshot(), contentType: 'image/png' });
+
+        // The town menu opened by key there, on a tall phone and a small one:
+        // its whole first page is on screen. Then a tap on its title strip
+        // brings the deck back under the open menu, and it still is.
+        const menu = await openHubMenu(page);
+        for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+            const at = `${size.width}x${size.height}`;
+            await page.setViewportSize(size);
+            await page.keyboard.press('Shift');
+            await expect(deck).toHaveCount(0);
+            await expect.poll(() => hiddenMenuParts(page), { message: `${at}, deck hidden: the menu's first page` }).toEqual([]);
+            await testInfo.attach(`2c-menu-${at}-deck-hidden`, { body: await page.screenshot(), contentType: 'image/png' });
+            await menu.locator('.menu-title').tap({ position: { x: 8, y: 8 } });
+            await expect(deck).toHaveCount(1);
+            await expect.poll(() => hiddenMenuParts(page), { message: `${at}, deck up: the menu's first page` }).toEqual([]);
+            await testInfo.attach(`2d-menu-${at}-deck-up`, { body: await page.screenshot(), contentType: 'image/png' });
+        }
+        await menu.locator('.sheet-dismiss').tap();
+        await expect(menu).toHaveCount(0);
+        await page.keyboard.press('Shift');
+        await expect(deck).toHaveCount(0);
         await page.setViewportSize({ width: 844, height: 390 });
 
         // A touch anywhere brings it straight back: no way to lock yourself out.
