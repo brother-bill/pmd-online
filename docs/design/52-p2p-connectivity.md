@@ -323,7 +323,9 @@ the cluster or the node's private network. It is the one setting whose
 absence is a security bug rather than a cost one. The phase A acceptance
 test passed on 2026-10-07: both `CreatePermission` and `ChannelBind`
 returned 403 for each of a cluster-internal address, `169.254.169.254` and
-another public address.
+another public address. Since 2026-12-23 the nightly network matrix asks the
+same of the deployed image and config, with the quotas and `max-bps`
+(`e2e/network/README.md`, "The coturn rows").
 
 ### §2.4 Credentials: the TURN REST scheme (decided)
 

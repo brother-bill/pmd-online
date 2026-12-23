@@ -27,6 +27,68 @@ Rows: same LAN (its STUN/TURN 100 ms away), cone NAT, symmetric NAT, UDP
 blocked (TURN over TCP), 150 ms RTT, 2% and 10% loss, and a link drop
 (recovery, then cleanup).
 
+## The coturn rows: production's relay, not a stand-in
+
+`helpers/turn-server.ts` is ours, so a row over it says nothing about the
+relay players use. Ten rows run that relay: `coturn-eu-*` on today's config
+and `coturn-na-*` on the planned North American one's
+(`coturn/na.values.yaml`: user 120, total 600, max-bps 20833, no TLS).
+
+| Row | Spec | Asserts |
+|---|---|---|
+| `symmetric-nat` | `webrtc-matrix` | two players pair through coturn, and every relay end is its address |
+| `udp-blocked` | `webrtc-matrix` | the same, both ends relayed over TCP |
+| `denied-peers` | `coturn-limits` | CreatePermission and ChannelBind answer 403 for each private range and each machine in the chart's list; a player's address and the relay's own are allowed |
+| `quotas` | `coturn-limits` | the allocation past `user-quota` answers 486, and so does a new user's once `total-quota` is reached |
+| `max-bps` | `coturn-limits` | of a stream at four times `max-bps`, coturn's exporter counts `max-bps` relayed |
+
+- **Nothing about the relay is copied here.** `coturn/render.ts` runs
+  `helm template` on the relay's chart with its release's values and takes the
+  image, `turnserver.conf`, the init script and the arguments from the result.
+  The limits rows read the quotas from that config too. A chart change is
+  tested as it is.
+- **The image is the one the chart pins**, pulled by digest and unpacked to
+  `~/.cache/pmd-coturn` (`coturn/image.ts`: 6 s once, no docker). A topology's
+  namespaces belong to an unprivileged user, so coturn runs in them with
+  `chroot` (`coturn/coturn.ts`), on its real addresses. It is up in under 1 s.
+- **Credentials are minted by api-time's own `TurnCredentialsService`**, compiled
+  from its checkout (`coturn/mint.ts`): player A as an account, B as a guest.
+- **What differs from production:** coturn runs as the namespace's root and
+  without the pod's CPU and memory limits, and its secret and certificate are
+  made for the run. TURN over TLS is served but no row pairs over it.
+
+To run them, on top of what the matrix needs (below):
+
+```bash
+export PMD_TURN_INFRA_DIR=<checkout of the maintainers' infrastructure repository>
+export PMD_API_TIME_DIR=<checkout of api-time>   # default: ../api-time
+pnpm run test:e2e:network                        # needs helm and openssl
+```
+
+The chart is not public. Without `PMD_TURN_INFRA_DIR` these rows skip, and say
+so; under CI they fail instead.
+
+**Proof that they can fail:** `PMD_COTURN_BREAK=secret` gives coturn another
+secret than api-time's, and `PMD_COTURN_BREAK=<setting>` drops that setting's
+lines from the config. Tried on 2026-12-23: `secret` failed all three `eu`
+limits rows (401) and `coturn-eu-symmetric-nat` (never linked), and
+`denied-peer-ip`, `user-quota` and `max-bps` each failed their row on both
+configs. Without `max-bps` coturn refuses to start, because the config still
+sets `bps-capacity`.
+
+**A gap:** the machines a relay must refuse are read from the chart's list, so
+a machine missing from that list is not noticed here. The chart's own test
+names them.
+
+**The deploy gate keeps `turn-server.ts`** (`dojo-seal`). Time is not the
+reason. The deploy runners refuse the user namespaces coturn runs in here, the
+gate pairs on 127.0.0.1, which production's config denies as a peer, and a
+deploy would come to depend on the chart, helm and an image pull.
+
+Measured 2026-12-23 on the fleet box, one worker: the browser rows took 40-58 s
+each, as `symmetric-nat` and `udp-blocked` do over `turn-server.ts` (40-58 s);
+the six limits rows took 44 s together.
+
 ## What a row asserts
 
 - **The pair the session uses** (`settledPairs`) is of the row's expected
