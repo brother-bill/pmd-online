@@ -163,6 +163,17 @@ describe('describeStatus — held item', () => {
         });
     });
 
+    it('gives the Pierce Band one row for the line and one for the growth of its throws', () => {
+        const rows = describeStatus(subject({ heldItem: 'pierce_band' })).modifiers.filter(row => row.source === 'item');
+        expect(rows.map(row => row.effect)).toEqual([
+            { key: 'story.status.item.pierce' },
+            {
+                key: 'story.status.item.throw-power',
+                params: { percent: BALANCE.pierceBandThrowDamagePerLevel * 100, level: BALANCE.pierceBandThrowFromLevel },
+            },
+        ]);
+    });
+
     it("words the Joy Ribbon's EXP as equal to the damage, never as '+1 XP' (#chat 2026-12-04)", () => {
         expect(getItemDef('joy_ribbon')!.held!.xpFromDamage).toBe(1);
         const row = only(describeStatus(subject({ heldItem: 'joy_ribbon' })), 'item');

@@ -8369,6 +8369,7 @@
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
+                "throw-power": "Lo que lanza hace un {{percent}}% más de daño por cada nivel por encima del {{level}}.",
                 "none": "Sin efecto pasivo mientras se lleva equipado.",
                 "sticky": "Bien pegado: solo un Orbe Limpieza lo despega.",
                 "klutz": "No hace nada: su {{ability}} impide que funcione.",

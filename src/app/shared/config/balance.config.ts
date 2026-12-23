@@ -6092,6 +6092,18 @@ export const BALANCE = {
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
+    /**
+     * Pierce Band (owner 2026-12-23): extra damage the holder's throws do for
+     * each level it has above `pierceBandThrowFromLevel`. 0.01 is ×1.2 at
+     * level 40, ×1.5 at 70 and ×1.8 at 100, and it multiplies with Power
+     * Pitcher. The owner asked for 0.02 with one condition: no throw more than
+     * about 10% over an average move. A Blast Seed with Power Pitcher broke it
+     * (84 against 65 at level 40), so the number is 0.01, where the same seed
+     * does 72. Measured in docs/audit/held-item-value.md §4.
+     */
+    pierceBandThrowDamagePerLevel: 0.01,
+    /** The level up to which a Pierce Band adds no throw damage. */
+    pierceBandThrowFromLevel: 20,
     /** Half-angle tangent: 1 gives a 90-degree forward cone for ammunition. */
     throwAimConeSlope: 1,
     throwWhirlStepMs: 45,

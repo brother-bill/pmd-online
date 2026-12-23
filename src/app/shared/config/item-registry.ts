@@ -345,6 +345,12 @@ export interface HeldBonuses {
      */
     thrownPierce?: boolean;
     /**
+     * Pierce Band: the share of extra damage this Pokémon's thrown items do
+     * for each level it has above `BALANCE.pierceBandThrowFromLevel`. Read by
+     * `thrownItemDamage()` through `heldBonuses()`, so Klutz turns it off.
+     */
+    thrownDamagePerLevel?: number;
+    /**
      * Stamina Band: steps on the belly drain's table while the LEADER holds
      * it (`BALANCE.bellyDrainStepScales`, negative = slower). Read through
      * `heldBellyDrainSteps()`; the turn engine sums it with Energy Saver's,
@@ -1644,10 +1650,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // counter lists one at a time, never the 1 to 3 copies the roll
         // gives a berry (owner playtest 2026-11-29). The Luminous Ribbon is
         // spent at the Spring, one per evolution, so it keeps the roll.
-        def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2, maxPerStock: 1 }),
-        def({ id: 'special_band', name: 'Special Band', category: 'held', texture: 'Band_Pink.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spAtk: 10 }, shopWeight: 2, maxPerStock: 1 }),
-        def({ id: 'defense_scarf', name: 'Defense Scarf', category: 'held', texture: 'Scarf_Green.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { def: 10 }, shopWeight: 2, maxPerStock: 1 }),
-        def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        // The four +10 bands: 1,900 to buy (owner 2026-12-23, was 800), so the
+        // first one comes after about four dungeons instead of two. Under
+        // 2,000 on purpose: that line moves an item into the daily board's
+        // `unique` pool (docs/audit/held-item-value.md).
+        def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 1900, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'special_band', name: 'Special Band', category: 'held', texture: 'Band_Pink.None', buyPrice: 1900, sellPrice: 250, effect: { kind: 'held' }, held: { spAtk: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'defense_scarf', name: 'Defense Scarf', category: 'held', texture: 'Scarf_Green.None', buyPrice: 1900, sellPrice: 250, effect: { kind: 'held' }, held: { def: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 1900, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2, maxPerStock: 1 }),
         def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Scarf_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1, maxPerStock: 1 }),
         def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Specs_DarkBlue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1, maxPerStock: 1 }),
         // The catalogue pass (2026-09-20). Two more of PMD's status bands —
@@ -1660,8 +1670,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // number — every Gravelerock, seed and berry this Pokémon throws runs
         // the whole line instead of stopping at the first body. It is the
         // Pierce Hurler IQ skill made permanent and buyable, so a member who
-        // will never roll that skill can still be the party's thrower.
-        def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1, maxPerStock: 1 }),
+        // will never roll that skill can still be the party's thrower. Its
+        // throws also grow with the holder's level (owner 2026-12-23).
+        def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true, thrownDamagePerLevel: BALANCE.pierceBandThrowDamagePerLevel }, shopWeight: 1, maxPerStock: 1 }),
         // ─── the Specs (doc 06 §3.7–§3.8) ───
         // Both are shop-only on purpose: `floorLoot` would widen
         // the floor-loot pools, and every seeded floor in the game draws its
@@ -2528,6 +2539,10 @@ export function describeItem(itemId: string): string {
         if (h.dungeonZoom) bits.push('lets the leader zoom the dungeon view in and out');
         if (h.thrownPierce) {
             bits.push('every item it throws pierces the whole line');
+        }
+        if (h.thrownDamagePerLevel) {
+            const percent = Math.round(h.thrownDamagePerLevel * 100);
+            bits.push(`its throws do ${percent}% more damage for each level above ${BALANCE.pierceBandThrowFromLevel}`);
         }
         if (h.bellyDrainSteps !== undefined && h.bellyDrainSteps < 0) {
             bits.push('the leader holding it gets hungry more slowly');

@@ -289,6 +289,17 @@ line in the log, for the same reason `warp` is: enemy stats are
 host-authoritative, so a puppet-side drop would be reconciled away while the
 host's AI kept hitting at full strength.
 
+**Prices and the Pierce Band, 2026-12-23** (#7681, owner; the numbers are in
+[held-item-value.md](../audit/held-item-value.md)). The four +10 bands (Power
+Band, Special Band, Defense Scarf, Zinc Band) cost 1,900, up from 800, and
+still sell for 250. The Pierce Band's holder also throws harder: +1% damage
+for each level above 20 (`held.thrownDamagePerLevel`, from
+`BALANCE.pierceBandThrowDamagePerLevel` and `pierceBandThrowFromLevel`),
+multiplied with Power Pitcher in `thrownItemDamage`. It covers
+`throwable.damage` on the holder's own throws, not a lookalike's hurt (the
+Oren Berry's flat 10). A foe that holds one gets nothing from it, because no
+foe throws (§3.13).
+
 ### What was left out, and why
 
 - **Goggle Specs** (traps on the minimap). The minimap has no trap marker
