@@ -12,6 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -298,7 +299,8 @@ export class WaresShopDialogComponent {
 
     private readonly homes = inject(PackHomeService);
     private readonly crashes = inject(CrashReportService);
-    private readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
+    private readonly save = inject(SaveService);
+    private readonly money = toSignal(this.save.profileChanges().pipe(map(({ money }) => money)));
 
     protected readonly allowed = packsOn();
     protected readonly kept = UNTOUCHED;
@@ -617,6 +619,9 @@ export class WaresShopDialogComponent {
         const shown = view?.show(set, stage => {
             this.leaving.onDestroy(this.together.attach(stage));
             stage.setBrowsing(true);
+            this.save.getTownLook().then(({ look }) => {
+                if (look) stage.setBodies({ species: look.species, variant: spriteVariantFor(look, 'held-stone') }, []);
+            }, this.crashes.reportRejection('WaresShop.leader'));
             stage.setPrices(this.tagOf, this.t('talk'));
         }) ?? Promise.resolve(false);
         // A shop is walked round; a room alone is seen whole.

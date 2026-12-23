@@ -32,7 +32,7 @@ describe('the furnished rooms chunk', () => {
         expect(importers('pack-room-pieces').map(({ file }) => file).sort()).toEqual(['pack-room-set.ts', 'pack-room-stage.ts']);
         expect(importers('pack-room-set').map(({ file }) => file).sort()).toEqual(['pack-room-editor.ts', 'pack-room-stage.ts']);
         expect(importers('wares-shop-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }, { file: 'provide-wares-shop.ts', dynamic: true }]);
-        expect(importers('pack-room-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }]);
+        expect(importers('pack-room-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }, { file: 'plot.scene.ts', dynamic: true }]);
     });
 
     it('reads the files from where the build says the packs are', () => {

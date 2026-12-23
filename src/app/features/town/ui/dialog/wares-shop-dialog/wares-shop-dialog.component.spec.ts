@@ -41,7 +41,7 @@ const attach = vi.fn((_stage: unknown) => () => undefined);
 
 async function mount(allowed = true, save = homeSave()) {
     usePacks(allowed);
-    const stage = { show: vi.fn(async () => ({ kind: 'shown' })), resize: vi.fn(), dispose: vi.fn(), setBrowsing: vi.fn(), showPiece: vi.fn(() => true), setPrices: vi.fn(), setFollow: vi.fn(), setTime: vi.fn(), actionOf: vi.fn(() => null), usePiece: vi.fn(), choosePiece: vi.fn(), reshape: vi.fn(async (_set: PackRoomSet) => true) };
+    const stage = { show: vi.fn(async () => ({ kind: 'shown' })), resize: vi.fn(), dispose: vi.fn(), setBrowsing: vi.fn(), setBodies: vi.fn(), showPiece: vi.fn(() => true), setPrices: vi.fn(), setFollow: vi.fn(), setTime: vi.fn(), actionOf: vi.fn(() => null), usePiece: vi.fn(), choosePiece: vi.fn(), reshape: vi.fn(async (_set: PackRoomSet) => true) };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
     const open = vi.fn();
@@ -56,7 +56,7 @@ async function mount(allowed = true, save = homeSave()) {
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn() } },
+            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), open } },
             { provide: TranslationService, useValue: enTranslation() },

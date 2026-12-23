@@ -265,6 +265,8 @@ export interface PackRoomStage extends SharedRoomStage {
     setPrices(priceOf: ((file: number, name: string) => string | null) | null, keeper?: string): void;
     /** What stands where, now. */
     pieces(): readonly DecorPiece[];
+    /** The same with whatever is in hand where it is held: only a look, it puts nothing down. */
+    standing(): readonly DecorPiece[];
     /** What is under a spot of the page: a piece, or a wall or the floor of a room. */
     spotAt(clientX: number, clientY: number): RoomSpot | null;
     /** Ring one stretch of a home's wall, or none. */

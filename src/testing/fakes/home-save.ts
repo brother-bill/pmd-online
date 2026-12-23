@@ -11,6 +11,7 @@ export function homeSave(start: { readonly money?: number; readonly placed?: rea
     return {
         state,
         profileChanges: () => profile.asObservable(),
+        getTownLook: async () => ({ leader: null, look: null as { species: string } | null }),
         getHome: async () => ({ placed: state.placed }),
         changeHomeIfOwned: async (change: (home: { placed: Record<string, unknown>[] }) => { placed: Record<string, unknown>[] }) => {
             state.placed = structuredClone(change({ placed: state.placed }).placed);

@@ -207,7 +207,10 @@ export class RoomViewComponent {
     private destroyed = false;
 
     constructor() {
+        // Whatever 3D the game has behind this rests while it is up.
+        const uncover = this.graphics.cover();
         inject(DestroyRef).onDestroy(() => {
+            uncover();
             this.destroyed = true;
             this.resizes?.disconnect();
             this.stage?.dispose();

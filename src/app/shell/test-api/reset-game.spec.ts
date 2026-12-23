@@ -105,6 +105,7 @@ function setup() {
         storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
+        crafting: { learnTaught: vi.fn(async () => []) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
         gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn(), forgetWhenClosed: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },

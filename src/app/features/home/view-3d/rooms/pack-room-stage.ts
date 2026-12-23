@@ -373,8 +373,9 @@ class LivePackRoomStage implements PackRoomStage {
         const pieces = (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
         const next = new PackSet(pack.build(pieces));
         this.settle(next, set.id);
-        const hall = home && keeper && floorOf(home, roomById(home, keeper.room)!);
-        this.leader = (hall ? next.floor.nearest((hall.minX + hall.maxX) / 2, hall.maxZ - 1) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
+        // In at the front of the shop's hall, or in the middle of a home's room nearest the camera: the home's own middle may be a wall.
+        const first = home && floorOf(home, keeper ? roomById(home, keeper.room)! : home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a)));
+        this.leader = (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
         this.keeper = counter?.keeper ?? null;
         this.tagged = '';
         this.stop();
@@ -749,6 +750,10 @@ class LivePackRoomStage implements PackRoomStage {
 
     pieces(): readonly DecorPiece[] {
         return this.editor.settled();
+    }
+
+    standing(): readonly DecorPiece[] {
+        return this.editor.arranged;
     }
 
     spotAt(clientX: number, clientY: number): RoomSpot | null {

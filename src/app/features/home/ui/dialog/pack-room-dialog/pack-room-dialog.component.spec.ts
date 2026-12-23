@@ -1,6 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, ty
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
-import { DECOR_IDLE, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { DECOR_IDLE, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { homeSave } from '../../../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -24,7 +24,7 @@ import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
 import { LeaveDecoratingDialogComponent } from '../leave-decorating-dialog/leave-decorating-dialog.component';
-import { PackRoomDialogComponent } from './pack-room-dialog.component';
+import { PackRoomDialogComponent, type HomeStay } from './pack-room-dialog.component';
 
 afterEach(() => {
     TestBed.resetTestingModule();
@@ -46,14 +46,14 @@ const LAMP: DecorState = {
 
 const attach = vi.fn((_stage: unknown) => () => undefined);
 
-async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }) {
+async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
     usePacks(allowed);
     const stage = {
-        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setFollow: vi.fn(),
+        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async () => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
-        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn(() => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), actionOf: vi.fn((): string | null => null),
+        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), actionOf: vi.fn((): string | null => null),
     };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
@@ -66,12 +66,13 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' })
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => CATALOG },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
-            { provide: SaveService, useValue: homeSave() },
+            { provide: SaveService, useValue: save },
+            { provide: DIALOG_DATA, useValue: stay },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
-            { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn() } },
+            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open } },
             { provide: DialogRef, useValue: { close } },
@@ -346,5 +347,65 @@ describe('the furnished rooms dialog', () => {
         const { root, load } = await mount(false);
         expect(root.querySelector('[data-testid="pack-room-locked"]')).not.toBeNull();
         expect(load).not.toHaveBeenCalled();
+    });
+});
+
+describe('the player\'s own home', () => {
+    const LEADER = { species: 'Eevee', variant: {} };
+    const HOUSEMATE = { species: 'Snorlax', variant: {} };
+    const CHAIR: DecorPiece = { id: 'a', file: 1, name: 'R1_Chair_1', x: 1, y: 0, z: 1, turn: 0, on: null } as DecorPiece;
+    const saved = (more: Record<string, unknown> = {}) => homeSave({ placed: [{ id: 'pack-home', rooms: {}, owned: { '1/R1_Chair_1': 2 }, tracked: [], designs: [], ...more }] });
+    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
+    const SHOWN: PackRoomResult = { kind: 'shown' };
+
+    it('opens on their home at the size their deeds give it, with their own Pokemon and nobody of the party', async () => {
+        attach.mockClear();
+        const { root, stage } = await mount(true, SHOWN, stay(), saved());
+        const [[shown]] = stage.show.mock.calls as unknown as [[PackRoomSet]];
+        expect(shown.id).toBe(BIG_HOME.id);
+        expect(planOf(shown)!.rooms).toHaveLength(1);
+        expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
+        expect(attach).not.toHaveBeenCalled();
+        expect(root.querySelector('h2')?.textContent).toBe('Your home');
+    });
+
+    it('lists only what they own and have not put out, and says how many are left', async () => {
+        const { root, tab, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        await tab('Furniture');
+        const text = () => root.querySelector('app-ware-aisles')?.textContent ?? '';
+        expect(text()).toContain('2 left');
+        expect(text()).not.toContain('Lamp');
+        // Counting looks and no more: asking for the settled pieces puts a held one back.
+        expect(stage.pieces).not.toHaveBeenCalled();
+        stage.standing.mockReturnValue([CHAIR, { ...CHAIR, id: 'b' }]);
+        (create.mock.calls[0][0] as unknown as { onDecor(state: DecorState): void }).onDecor({ ...DECOR_IDLE });
+        await settle();
+        expect(text()).not.toContain('left');
+    });
+
+    it('keeps rooms in the save, and nothing in this browser', async () => {
+        const save = saved();
+        const { create, settle } = await mount(true, SHOWN, stay(), save);
+        create.mock.calls[0][0].kept.write(BIG_HOME.id, [CHAIR]);
+        await settle();
+        expect(save.state.placed[0]).toMatchObject({ owned: { '1/R1_Chair_1': 2 }, rooms: { [BIG_HOME.id]: { pieces: [expect.objectContaining({ name: 'R1_Chair_1' })] } } });
+        expect(Object.keys(localStorage).filter(key => key.startsWith('pmd:pack-room:'))).toEqual([]);
+    });
+
+    it('shows nothing, and so can save nothing, when the saved home cannot be read', async () => {
+        const save = { ...saved(), getHome: () => Promise.reject(new Error('closed')) };
+        const { root, stage } = await mount(true, SHOWN, stay(), save as never);
+        expect(stage.show).not.toHaveBeenCalled();
+        expect(root.textContent).toContain('could not be read');
+    });
+
+    it('does what is done at home: over the room, or by leaving it', async () => {
+        const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }, { key: 'sleep', label: 'Sleep', icon: 'night' }] }), saved());
+        await click('[data-stay="residents"]');
+        expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
+        expect(close).not.toHaveBeenCalled();
+        await click('[data-stay="sleep"]');
+        expect(close).toHaveBeenCalledWith('sleep');
     });
 });

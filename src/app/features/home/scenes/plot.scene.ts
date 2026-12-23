@@ -116,6 +116,11 @@ import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
+import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
+import type { RoomBody } from '../view-3d/rooms/pack-room';
+import { clampHomeTier } from '../../../shared/config/home.config';
+import { packsOn } from '../../../shared/config/pack-assets';
+import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
@@ -582,6 +587,7 @@ export class PlotScene extends DistrictScene {
     private readonly camp3dWalk = inject(Camp3dWalkService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
+    private readonly waresShop = inject(WARES_SHOP);
     private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
@@ -4139,7 +4145,7 @@ export class PlotScene extends DistrictScene {
             case 'door':
                 // The house's own door: no slot's view rides along (`enterLot`).
                 this.friendPlots.lot.set(null);
-                void this.enterInterior();
+                void (this.livesInPacks() ? this.enterPackHome() : this.enterInterior());
                 return true;
             case 'sign':
                 void this.openSign();
@@ -4152,7 +4158,7 @@ export class PlotScene extends DistrictScene {
                 // opened until 2026-11-21, by its key (the dialog is the
                 // town's), so the same shelves, stock, prices and ground.
                 if (!this.anchors.wares) return false;
-                this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+                void this.openWares().catch(this.crashReports.reportRejection('PlotScene.openWares'));
                 return true;
         }
         const nodeId = pickupNodeOf(key);
@@ -4995,6 +5001,54 @@ export class PlotScene extends DistrictScene {
      * A verb that opened one of the existing dialogs over the plot (read,
      * chest, play, craft): the plot takes no input until it closes.
      */
+    /** Whether the player's door and Sudowoodo's lead into the packs' rooms: where their art is, and 3D can be drawn. */
+    private livesInPacks(): boolean {
+        return packsOn() && !this.view2d.camp() && !this.visits.readOnly();
+    }
+
+    /** Sudowoodo's shop to walk into, or his counter where there is none. */
+    private async openWares(): Promise<void> {
+        this.dialogBusy = true;
+        const shop = await (this.livesInPacks() ? this.waresShop() : null);
+        this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+    }
+
+    /** The home of the packs' furniture, over the camp; what it is left for is done out here. */
+    private async enterPackHome(): Promise<void> {
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.dialogBusy = true;
+        try {
+            const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
+            const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
+            const [{ PackRoomDialogComponent }, { look }, housemates] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.save.getTownLook(), others()]);
+            if (!look || !this.scene.isActive()) return;
+            const stay: HomeStay = {
+                rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
+                leader: { species: look.species, variant: spriteVariantFor(look, 'held-stone') },
+                others: housemates,
+                acts: [
+                    { key: 'sleep', label: this.storyText('packRooms.stay.sleep'), icon: 'night' },
+                    { key: 'storage', label: this.storyText('packRooms.stay.storage'), icon: 'save', run: async () => { await over(this.dialogService.openDialog(STORAGE_DIALOG, { data: { scope: 'home' } })); } },
+                    { key: 'log', label: this.storyText('packRooms.stay.log'), icon: 'track', run: async () => { await over(this.dialogService.open(TeamLogDialogComponent)); } },
+                    { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                    { key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' },
+                ],
+            };
+            const left = await over(this.dialogService.open(PackRoomDialogComponent, {
+                data: stay,
+                closePredicate: (_result, _config, instance) => !(instance instanceof PackRoomDialogComponent) || instance.mayClose(),
+            }));
+            if (!this.scene.isActive()) return;
+            this.dialogBusy = false;
+            if (left === 'sleep') await this.sleepHere();
+            else if (left === 'old') await this.enterInterior();
+        } catch (error) {
+            this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
     private busyUntilClosed(ref: Pick<DialogRef<unknown>, 'closed'>): void {
         this.dialogBusy = true;
         void firstValueFrom(ref.closed).then(() => {

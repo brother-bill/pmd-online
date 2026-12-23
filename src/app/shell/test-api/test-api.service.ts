@@ -1,5 +1,6 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { cameraShade } from '../../features/home/scenes/camera-shade';
+import { CraftingService } from '../../core/services/craft-bench/crafting.service';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
@@ -444,6 +445,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly reads = inject(PmdReadService);
     private readonly dojo = inject(DojoSessionService);
     private readonly playerCard = inject(PlayerCardService);
+    private readonly crafting = inject(CraftingService);
     /**
      * Resolves the trade services at the first trade hook, never at install:
      * `PhaserGameComponent` builds `TradePromptService`, and its constructor
@@ -701,6 +703,9 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        // What those beats teach is learned with them: the square would name it
+        // in a notice that covers the next test's view and takes its first Escape.
+        await this.crafting.learnTaught();
         if (opts?.starter) {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
         }

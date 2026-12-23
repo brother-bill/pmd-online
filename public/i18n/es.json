@@ -22771,7 +22771,7 @@
         "allKinds": "Todas las salas",
         "kindCount": "{{kind}} ({{count}})",
         "home": {
-            "name": "Mi casa grande (prueba)",
+            "name": "Mi casa",
             "tab": "Salas",
             "label": "Plano de la casa",
             "wide": "Ancho",
@@ -22940,6 +22940,18 @@
                     "press": "Pulsa el stick derecho"
                 }
             }
+        },
+        "stay": {
+            "title": "Tu casa",
+            "tab": "En casa",
+            "sleep": "Dormir",
+            "storage": "Almacén",
+            "log": "Diario del equipo",
+            "residents": "Quién vive aquí",
+            "old": "Las salas antiguas",
+            "left": "Quedan {{count}}",
+            "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
+            "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar."
         }
     },
     "site_home": {

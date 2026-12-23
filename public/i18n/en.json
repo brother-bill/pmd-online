@@ -23140,7 +23140,7 @@
         "allKinds": "All rooms",
         "kindCount": "{{kind}} ({{count}})",
         "home": {
-            "name": "My big home (test)",
+            "name": "My home",
             "tab": "Rooms",
             "label": "Floor plan",
             "wide": "Width",
@@ -23309,6 +23309,18 @@
                     "press": "Press the right stick"
                 }
             }
+        },
+        "stay": {
+            "title": "Your home",
+            "tab": "At home",
+            "sleep": "Sleep",
+            "storage": "Storage",
+            "log": "Team Log",
+            "residents": "Who lives here",
+            "old": "The old rooms",
+            "left": "{{count}} left",
+            "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
+            "unread": "Your home could not be read from the save. Leave and come in again."
         }
     },
     "site_home": {

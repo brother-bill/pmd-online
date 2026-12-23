@@ -300,7 +300,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             type="button"
                             libGameBtn variant="secondary" class="action bag"
                             [attr.aria-label]="t('story.home.editor.action.bag')"
-                            [libTooltip]="t('story.home.editor.action.bag')"
+                            [libTooltip]="t('story.home.editor.action.bag')" libTooltipPassEscape
                             [attr.aria-expanded]="store.bagOpen()"
                             (click)="toggleBag()">
                             <lib-icon class="action-icon" [name]="BAG_ICON" />
