@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
@@ -258,9 +258,31 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(FRAME_SOURCE).toMatch(new RegExp(`${both} \\{\\s*display:\\s*contents;\\s*position:\\s*static;`));
             // The heading shares the pinned row's one rule.
             expect(FRAME_SOURCE).toMatch(new RegExp(`${escaped} > :is\\(h1, h2, h3\\),[^{]*\\{[^}]*position:\\s*sticky;`));
-            // Opt-in, and only the register asks for it.
+            // Opt-in: the register asks for it.
             const register = read('src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts');
             expect(register).toMatch(/<div class="head-row" data-pmd-frame-split>/);
+        });
+
+        it('every tab strip on its title\'s line says data-pmd-frame-split; every other one is a row of its own', () => {
+            const templates = readdirSync(join(APP_ROOT, 'src/app'), { recursive: true, encoding: 'utf8' })
+                .filter(file => /\.component\.(ts|html)$/.test(file))
+                .map(file => ({ file, source: read(join('src/app', file)) }))
+                .filter(({ source }) => source.includes('<app-pmd-tab-strip'));
+            expect(templates.length).toBeGreaterThan(20);
+            const beside: string[] = [];
+            for (const { file, source } of templates) {
+                const html = source.endsWith('>\n') ? source : /template: `([\s\S]*?)`,\n/.exec(source)?.[1];
+                expect(html, file).toBeDefined();
+                const page = new DOMParser().parseFromString(html!, 'text/html');
+                for (const strip of page.querySelectorAll('app-pmd-tab-strip')) {
+                    const row = strip.parentElement!;
+                    // The frame itself stacks its header children: a row each.
+                    if (row.localName === 'app-pmd-dialog-frame' || !row.querySelector(':scope > :is(h1, h2, h3)')) continue;
+                    beside.push(file.split(/[\\/]/).pop()!);
+                    expect(row.hasAttribute('data-pmd-frame-split'), file).toBe(true);
+                }
+            }
+            expect(beside).toEqual(['team-management-dialog.component.ts']);
         });
 
         it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {

@@ -8304,6 +8304,7 @@
             "aria_max": "ランク{{rank}}/{{max}}、最大",
             "meter_label": "{{move}}のランク",
             "excluded": "ランクなし",
+            "next_label": "次のランク",
             "detail": {
                 "line": "ランク{{rank}}({{standing}}):{{bonuses}}",
                 "points": "{{points}} / {{next}}",

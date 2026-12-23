@@ -73,7 +73,7 @@ async function capture(browser, name, view) {
     // Info is the menu's first action.
     await page.locator('.cdk-overlay-container [role=menuitem]').first().click();
     await page.locator('.panel [data-move-list]').waitFor();
-    // Off the panel: a move row scrolled under a resting mouse opens its card.
+    // Off the panel: an "i" scrolled under a resting mouse opens its bubble.
     await page.mouse.move(0, 0);
     await page.waitForLoadState('networkidle');
     for (let n = 1; n <= MAX_SCREENS; n++) {

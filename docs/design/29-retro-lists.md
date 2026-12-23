@@ -1383,7 +1383,9 @@ them.
   (`PmdDialogFrameComponent`): the title pins beside the X, and the strip
   under it has the full width, three tabs over two, or one a line where the
   text is too large for three. A desktop and a phone on its side keep the
-  title and the tabs on one line.
+  title and the tabs on one line. No other window needs the marker: every
+  other tab strip is a row of its own already (`pmd-dialog-frame-fill.spec.ts`
+  fails one that joins its title's line without it).
 - `size="full"`, as every icon grid is (§6c), and a 48px cell rather than
   residents' 44: four corner markers on 44 left the portrait 26px wide.
 

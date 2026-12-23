@@ -77,6 +77,45 @@ export function moveRankAria(progress: MoveRankProgress): MoveRankText {
     };
 }
 
+/** One of a move's numbers at its rank, and how much of it the rank added (0 for none). */
+export interface MoveRankNumber {
+    readonly value: number;
+    readonly bonus: number;
+}
+
+/** What a move's rank does to its numbers (`moveRankGains`). */
+export interface MoveRankGains {
+    readonly progress: MoveRankProgress;
+    /** Null for a move with no base power of its own; `powerPercent` says what the rank adds there. */
+    readonly power: MoveRankNumber | null;
+    readonly powerPercent: number;
+    /** Null for a move whose accuracy no rank raises (doc 87 §3.2). */
+    readonly accuracy: MoveRankNumber | null;
+    /** The move's own max PP plus the rank's, before an IQ skill's. */
+    readonly pp: MoveRankNumber;
+}
+
+/**
+ * A move's numbers at the rank `points` stands for, or null when the move
+ * does not rank (doc 87 §3.5). The detail line (`moveRankDetail`) and the
+ * Info panel's tooltip (`MoveInfoTipComponent`) both read these.
+ */
+export function moveRankGains(moveIdOrName: string, points: number): MoveRankGains | null {
+    const rule = moveRankRule(moveIdOrName);
+    if (!rule.eligible) return null;
+    const progress = moveRankProgress(points);
+    const step = rule.steps[progress.rank - 1];
+    const move = moveDetails(moveIdOrName);
+    const power = rankedPower(move.basePower, step);
+    return {
+        progress,
+        power: move.basePower > 0 ? { value: power, bonus: power - move.basePower } : null,
+        powerPercent: step.powerPercent,
+        accuracy: rule.gainsAccuracy ? { value: move.accuracy + step.accuracyBonus, bonus: step.accuracyBonus } : null,
+        pp: { value: move.maxPp + step.ppBonus, bonus: step.ppBonus },
+    };
+}
+
 /**
  * A move's rank in the detail line under a move list (doc 87 §7): the rank,
  * its points in text, and each number the rank raises with its bonus.
@@ -94,23 +133,14 @@ export function moveRankAria(progress: MoveRankProgress): MoveRankText {
  */
 export function moveRankDetail(moveIdOrName: string, points: number | undefined, t: MoveRankTranslate): string {
     if (points === undefined) return '';
-    const rule = moveRankRule(moveIdOrName);
-    if (!rule.eligible) return t('story.moveRank.excluded');
-    const progress = moveRankProgress(points);
-    const step = rule.steps[progress.rank - 1];
-    const move = moveDetails(moveIdOrName);
+    const gains = moveRankGains(moveIdOrName, points);
+    if (!gains) return t('story.moveRank.excluded');
+    const { progress, power, powerPercent, accuracy, pp } = gains;
     const parts: string[] = [];
-
-    if (move.basePower > 0) {
-        const power = rankedPower(move.basePower, step);
-        parts.push(withBonus(t, 'power', power, power - move.basePower));
-    } else if (step.powerPercent > 0) {
-        parts.push(t('story.moveRank.detail.power_percent', { percent: step.powerPercent }));
-    }
-    if (rule.gainsAccuracy) {
-        parts.push(withBonus(t, 'accuracy', move.accuracy + step.accuracyBonus, step.accuracyBonus));
-    }
-    parts.push(withBonus(t, 'pp', move.maxPp + step.ppBonus, step.ppBonus));
+    if (power) parts.push(withBonus(t, 'power', power));
+    else if (powerPercent > 0) parts.push(t('story.moveRank.detail.power_percent', { percent: powerPercent }));
+    if (accuracy) parts.push(withBonus(t, 'accuracy', accuracy));
+    parts.push(withBonus(t, 'pp', pp));
 
     const standing =
         progress.next === null
@@ -131,7 +161,7 @@ const STAT_KEYS = {
 } as const;
 
 /** "Power 97 (+7)", or "Power 90" when the rank adds nothing to it. */
-function withBonus(t: MoveRankTranslate, stat: keyof typeof STAT_KEYS, value: number, bonus: number): string {
+function withBonus(t: MoveRankTranslate, stat: keyof typeof STAT_KEYS, { value, bonus }: MoveRankNumber): string {
     const [plain, raised] = STAT_KEYS[stat];
     return bonus > 0 ? t(raised, { value, bonus }) : t(plain, { value });
 }
