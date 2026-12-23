@@ -26,9 +26,9 @@ interface PendingLook {
  * one written is always the last one chosen.
  *
  * The Wardrobe dialog writes the whole look, pieces and nudges, from what it
- * read as it opened. So whatever opens it on a Pokémon this queue may still
- * be writing waits for `settled()` first, or its Save would put back the
- * look from before the last piece chosen here.
+ * read as it opened. So the card waits for `settled()` before its Adjust
+ * opens it, or its Save would put back the look from before the last piece
+ * chosen here.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnLookService {

@@ -45,12 +45,13 @@ export interface WardrobeData {
 export type WardrobeTab = 'pieces' | 'adjust';
 
 /**
- * Open the wardrobe: from the Team Register's Info panel, the own player
- * card's Edit look (its Adjust button) and the town menu's Team page. It
- * closes with the look as it was saved, or nothing when it was canceled, so
- * an opener that draws the look needs no second read. It does not close
- * while a save is being written: an opener told "canceled" would go on
- * from the old look, and save it over the one still landing.
+ * Open the wardrobe for an opener that goes on editing the same look: the
+ * own player card's Edit look (its Adjust button). It closes with the look
+ * as it was saved, or nothing when it was canceled, so the opener needs no
+ * second read. It does not close while a save is being written: an opener
+ * told "canceled" would go on from the old look, and save it over the one
+ * still landing. (The Register at Chansey's edits no look, and opens the
+ * dialog plainly.)
  */
 export function openWardrobe(dialogs: DialogService, data: WardrobeData): DialogRef<AccessoryLook, WardrobeDialogComponent> {
     return dialogs.open<WardrobeDialogComponent, WardrobeData, AccessoryLook>(WardrobeDialogComponent, {

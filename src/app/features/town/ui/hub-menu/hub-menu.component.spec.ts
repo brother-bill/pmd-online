@@ -29,8 +29,6 @@ import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
-import { WardrobeDialogComponent } from '../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
-import { OwnLookService } from '../../services/player-card/own-look.service';
 import { TeamNameDialogComponent } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { TownItemUseDialogComponent } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
 import { tmItemId } from '../../../../shared/config/item-registry';
@@ -87,10 +85,6 @@ function harness(options: {
     pad?: Subject<{ type: string; action: string }>;
     hubMenu?: Partial<HubMenuService>;
     hasOpenDialogs?: () => boolean;
-    /** The dialog layer already acted on this pad press; never when absent. */
-    handledPadPress?: (event: object) => boolean;
-    /** Who is in the party; the leader and one more when absent. */
-    party?: typeof PARTY;
     openDialog?: (component: unknown) => void;
     openJournal?: () => Promise<void>;
     tutorialSkip?: { eligible: () => boolean; busy: () => boolean; request: () => Promise<void> };
@@ -143,7 +137,7 @@ function harness(options: {
                 moveRanks: options.moveRanks,
             }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
-            getParty: async () => options.party ?? [{ ...PARTY[0], ...options.leader }, PARTY[1]],
+            getParty: async () => [{ ...PARTY[0], ...options.leader }, PARTY[1]],
         } },
         { provide: TutorialSkipState, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
@@ -163,10 +157,7 @@ function harness(options: {
             openDialog: options.openDialog ?? vi.fn(),
             // No CDK pane: the menu is an overlay pane of its own.
             inputPane: () => null,
-            handledPadPress: options.handledPadPress ?? (() => false),
         } },
-        // No look of the player card's waiting to be written.
-        { provide: OwnLookService, useValue: { settled: async () => undefined } },
         { provide: LibGamepadService, useValue: {
             registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
             // The pad family the page cue's lib-game-glyph prints for.
@@ -1240,12 +1231,12 @@ describe('hub menu — Team page', () => {
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down one, A (the page), down past the party,
-            // Moves and Wardrobe, A.
+            // Pad: START, down one, A (the page), down past the party and
+            // Moves, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(rename()?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -1301,21 +1292,22 @@ describe('hub menu — the Team Log is the Guild\'s', () => {
                 expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
             });
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
-            // The party, then Moves, Wardrobe and Rename, and nothing else.
-            expect(labels()).toEqual(['story.hub_menu.moves', 'story.wardrobe.title', 'story.hub_menu.rename']);
+            // The party, then Moves and Rename, and nothing else.
+            expect(labels()).toEqual(['story.hub_menu.moves', 'story.hub_menu.rename']);
             expect(root.textContent).not.toContain('story.dungeon.lastLog.open');
             expect(root.querySelector('[data-testid="hub-menu-own-card"]')).toBeNull();
-            // Keyboard: the cursor walks the party, Moves, Wardrobe and
-            // Rename, then wraps to the leader: five stops, no sixth.
-            const stops = PARTY.length + 3;
+            // Keyboard: the cursor walks the party, Moves and Rename, then
+            // wraps to the leader: four stops, no fifth.
+            const stops = PARTY.length + 2;
             for (let i = 0; i < stops; i++) key('ArrowDown');
             expect(root.querySelectorAll('.item-entry')[0]?.classList).toContain('selected');
-            // Pad: down past the party lands on Moves, then Wardrobe, then
-            // Rename, and once more wraps to the leader.
+            // Pad: down past the party lands on Moves, once more on Rename,
+            // once more wraps to the leader.
             for (let i = 0; i < PARTY.length; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(root.querySelector('[data-testid="hub-menu-moves"]')?.classList).toContain('selected');
-            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(root.querySelectorAll('.item-entry')[0]?.classList).toContain('selected');
             // Walking opened nothing.
@@ -1323,133 +1315,6 @@ describe('hub menu — the Team Log is the Guild\'s', () => {
             await fixture.whenStable();
         } finally {
             fixture.destroy();
-            TestBed.resetTestingModule();
-        }
-    });
-});
-
-/**
- * The Wardrobe, on the Team page (owner 2026-12-23): what Sudowoodo's Wares
- * calls "Team → Wardrobe". It asks which party member, unless there is only
- * one, and opens over the menu, so closing it is back on the row.
- */
-describe('hub menu — the Wardrobe on the Team page', () => {
-    function open(options: { party?: typeof PARTY } = {}) {
-        const pad = new Subject<{ type: string; action: string }>();
-        const dialogOpen = signal(false);
-        const handled = new Set<object>();
-        const openDialog = vi.fn((_component: unknown, _config?: { data: unknown }) => dialogOpen.set(true));
-        const fixture = harness({
-            scene: sceneStream(Scenes.HubWorld), pad, openDialog, hasOpenDialogs: dialogOpen,
-            handledPadPress: event => handled.has(event), ...options,
-        });
-        const root = fixture.nativeElement as HTMLElement;
-        const key = (value: string, spent = false) => {
-            const event = new KeyboardEvent('keydown', { key: value, cancelable: true });
-            if (spent) event.preventDefault();
-            fixture.componentInstance.onGlobalKeydown(event);
-            fixture.detectChanges();
-        };
-        const press = (action: string, spent = false) => {
-            const event = { type: 'down', action };
-            if (spent) handled.add(event);
-            pad.next(event);
-            fixture.detectChanges();
-        };
-        const settle = async () => {
-            await new Promise(resolve => setTimeout(resolve, 0));
-            fixture.detectChanges();
-        };
-        const title = () => root.querySelector('.menu-title')?.textContent?.trim();
-        const row = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-wardrobe"]');
-        const selected = () => root.querySelector('.menu-item.selected .item-name')?.textContent?.trim();
-        const team = async () => {
-            key('Escape');
-            key('ArrowDown');
-            key('Enter');
-            await vi.waitFor(() => {
-                fixture.detectChanges();
-                expect(row()?.disabled).toBe(false);
-            });
-        };
-        return { fixture, root, key, press, settle, title, row, selected, team, openDialog, dialogOpen };
-    }
-    const wardrobeOf = (rosterId: string, species: string) =>
-        [WardrobeDialogComponent, expect.objectContaining({ data: { rosterId, species } })] as const;
-
-    it('asks who by keyboard, opens theirs over the menu, and the Escape that closes it is not the menu\'s', async () => {
-        const h = open();
-        try {
-            await h.team();
-            for (let i = 0; i < PARTY.length + 1; i++) h.key('ArrowDown');
-            expect(h.row()!.classList).toContain('selected');
-            h.key('Enter');
-            expect(h.title()).toBe('story.wardrobe.title');
-            expect(h.selected()).toBe('Bulbasaur');
-            h.key('ArrowDown');
-            h.key('Enter');
-            await h.settle();
-            expect(h.openDialog).toHaveBeenCalledOnce();
-            expect(h.openDialog).toHaveBeenLastCalledWith(...wardrobeOf('mate', 'Charmander'));
-            // Under it the menu takes nothing.
-            h.key('ArrowDown');
-            expect(h.selected()).toBe('Charmander');
-            // The CDK closes on an Escape it prevents, before the menu hears it.
-            h.dialogOpen.set(false);
-            h.key('Escape', true);
-            expect(h.title()).toBe('story.wardrobe.title');
-            expect(h.selected()).toBe('Charmander');
-            // Back is the Team page, on the Wardrobe row; the next Escape is the menu's.
-            h.key('Backspace');
-            expect(h.title()).toBe('story.hub_menu.team');
-            expect(h.row()!.classList).toContain('selected');
-            h.key('Escape');
-            expect(h.root.querySelector('.ground-menu')).toBeNull();
-        } finally {
-            h.fixture.destroy();
-            TestBed.resetTestingModule();
-        }
-    });
-
-    it('by pad, and the B that closes it is not the menu\'s Back', async () => {
-        const h = open();
-        try {
-            await h.team();
-            for (let i = 0; i < PARTY.length + 1; i++) h.press('hubMenuDown');
-            h.press('hubMenuConfirm');
-            h.press('hubMenuConfirm');
-            await h.settle();
-            expect(h.openDialog).toHaveBeenLastCalledWith(...wardrobeOf('lead', 'Bulbasaur'));
-            h.dialogOpen.set(false);
-            h.press('hubMenuBack', true);
-            expect(h.title()).toBe('story.wardrobe.title');
-            h.press('hubMenuBack');
-            expect(h.row()!.classList).toContain('selected');
-        } finally {
-            h.fixture.destroy();
-            TestBed.resetTestingModule();
-        }
-    });
-
-    it('by pointer, straight in when the leader is alone; a ring left on the row goes when the cursor moves', async () => {
-        const h = open({ party: [PARTY[0]] });
-        document.body.append(h.root);
-        try {
-            await h.team();
-            h.row()!.dispatchEvent(new MouseEvent('mouseenter'));
-            h.row()!.focus();
-            h.row()!.click();
-            await h.settle();
-            expect(h.openDialog).toHaveBeenCalledExactlyOnceWith(...wardrobeOf('lead', 'Bulbasaur'));
-            h.dialogOpen.set(false);
-            h.fixture.detectChanges();
-            expect(h.title()).toBe('story.hub_menu.team');
-            expect(h.row()!.classList).toContain('selected');
-            expect(document.activeElement).toBe(h.row());
-            h.key('ArrowDown');
-            expect(document.activeElement).toBe(document.body);
-        } finally {
-            h.fixture.destroy();
             TestBed.resetTestingModule();
         }
     });

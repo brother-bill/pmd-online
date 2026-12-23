@@ -7191,8 +7191,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: «¡Ya tienes todo lo del estante de Vestuario de hoy! Mañana traigo piezas nuevas.»",
-                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Equipo → Vestuario).",
-                "bought": "¡Has comprado {{name}}! Póntelo desde Equipo → Vestuario."
+                "info": "Pieza de Vestuario ({{slot}}). Es tuya para siempre: cualquier miembro del equipo puede llevarla (Chansey → un Pokémon → Vestuario).",
+                "bought": "¡Has comprado {{name}}! Póntelo desde Tu tarjeta → Cambiar aspecto."
             },
             "workshop": {
                 "scroll": {

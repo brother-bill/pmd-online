@@ -9023,8 +9023,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
-                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",
-                "bought": "Bought {{name}}! Put it on from Team → Wardrobe."
+                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Chansey → a Pokémon → Wardrobe).",
+                "bought": "Bought {{name}}! Put it on from Your card → Edit look."
             },
             "workshop": {
                 "scroll": {

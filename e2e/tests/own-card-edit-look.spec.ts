@@ -17,14 +17,12 @@ import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
  *
  * Adjust (owner 2026-12-23) adds a fourth: the Wardrobe dialog over the card,
  * whose save has to reach the card's figure, and whose close has to land focus
- * back on Adjust; then the same dialog from the menu's Team page, over the
- * menu. The save order between the two is unit specs.
+ * back on Adjust. The save order between the two is unit specs.
  *
  * The journey is a player's: the menu, Friends, Your card, Edit look, a hat,
- * Adjust, then the menu, Team, Wardrobe. The
- * Straw hat is free (in every wardrobe), the Top hat is earned at the café
- * and a fresh save does not own it, so it must not be listed at all. The
- * fixture's next reset wipes the look.
+ * Adjust. The Straw hat is free (in every wardrobe), the Top hat is earned
+ * at the café and a fresh save does not own it, so it must not be listed at
+ * all. The fixture's next reset wipes the look.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -110,20 +108,4 @@ test('Edit look puts a hat on the card\'s figure and on the walker in the square
     await expect(editLook).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Escape');
     await expect(card).toHaveCount(0);
-
-    // Team → Wardrobe, as Sudowoodo's Wares says. The reset leader is alone,
-    // so it opens theirs at once, with the look the card saved.
-    const menu = await openHubMenu(page);
-    await hubMenuRow(page, 'Team').click();
-    await page.getByTestId('hub-menu-wardrobe').click();
-    await expect(wardrobe.getByRole('tab', { name: 'Pieces' })).toHaveAttribute('aria-selected', 'true');
-    await wardrobe.getByRole('tab', { name: 'Adjust' }).click();
-    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
-    // Its Escape closes it alone: the menu is still up, on the row it came from.
-    await page.keyboard.press('Escape');
-    await expect(wardrobe).toHaveCount(0);
-    await expect(menu).toBeVisible();
-    await expect(page.getByTestId('hub-menu-wardrobe')).toHaveClass(/\bselected\b/);
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
 });

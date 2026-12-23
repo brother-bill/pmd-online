@@ -236,8 +236,8 @@ export interface LookSlot {
  * wear there (a free piece, or an earned one in `owned`, the rule
  * `AppearanceService.set` saves by). A piece the player does not own is not
  * listed at all, not even locked: the card is a dressing-up mirror, and the
- * Wardrobe dialog (its Adjust button, the town menu's Team page, Chansey's
- * desk) is where locked pieces say how they are earned.
+ * Wardrobe dialog (its Adjust button, or Chansey's desk) is where locked
+ * pieces say how they are earned.
  */
 export function ownLookSlots(owned: ReadonlySet<string>, worn: readonly string[]): LookSlot[] {
     const wearing = selectAccessories(worn);
