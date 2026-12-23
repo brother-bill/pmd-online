@@ -205,8 +205,8 @@ export const LIB_ALLOWLIST = {
             reason: 'The full view IS a pane without the CDK: it applies the model\'s own magnification (ui-scale.config.spec.ts pins it).',
         },
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
-            count: 1,
-            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+            count: 2,
+            reason: 'The phone band\'s sheet, not in a dialog pane: it sets the scale its content is authored for, and its 14px text floor (#7390), both on main before the rule.',
         },
         'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.scss': {
             count: 1,
