@@ -21564,6 +21564,16 @@
                 "refused": "The server didn't record this attempt, so it is on no board.",
                 "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board."
             },
+            "team": {
+                "held": "Your team passed the server's check, so this result can go on the public board.",
+                "listed": "Your team passed the server's check, so your result is on this board.",
+                "unlisted": "Your result is no longer on this board. Your friends still see it on the friends board.",
+                "unnamed": "Not on the public board: your save hadn't reached the server when you set out, so your team couldn't be checked.",
+                "out_of_sync": "Not on the public board: the server's save wasn't the one you set out with, so your team couldn't be checked.",
+                "unscanned": "Not on the public board: the server hadn't checked your save when you set out.",
+                "lineage": "Not on the public board: the server couldn't confirm where your save came from.",
+                "team_flag": "Not on the public board: the server couldn't confirm your team."
+            },
             "board": {
                 "title": "Friends board",
                 "open": "Friends board",
@@ -21594,9 +21604,12 @@
                 "public": {
                     "title": "Public board",
                     "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "about_daily": "Today's finished attempts by teams the server checked: deepest floor first, then the fastest server time.",
                     "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
                     "empty": "Nobody has finished this week's trial yet.",
+                    "empty_daily": "Nobody is on today's public board yet.",
                     "own": "Your best this week",
+                    "own_daily": "Your result today",
                     "review": {
                         "pending": "Pending review",
                         "cleared": "Reviewed"

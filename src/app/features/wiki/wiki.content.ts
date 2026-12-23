@@ -1,8 +1,8 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -1233,22 +1233,16 @@ const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
 /**
- * The deepest floor a daily board notice can point at: the board's own roll
- * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
- * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
- * a floor-99 pay the board never rolls into every star's range.
- */
-const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
-
-/**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
- * itself, asked for every target floor and every jitter step (one draw
+ * itself, asked for every floor the longest dungeon of that many stars has
+ * (`boardMaxTargetFloor`, how deep the board goes from
+ * `BOARD_DEEP_FLOORS_FROM_DAY`, 2026-12-28) and every jitter step (one draw
  * picks the step, so a stream that always answers the step's middle reaches it).
  */
 export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
     const steps = BOARD_REWARD_TUNING.jitterSteps;
     const paid: number[] = [];
-    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+    for (let floor = 1; floor <= boardMaxTargetFloor(star); floor++) {
         steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
     }
     return [Math.min(...paid), Math.max(...paid)];

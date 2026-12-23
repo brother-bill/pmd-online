@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardMaxTargetFloor, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -1665,19 +1665,19 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest the BOARD
-            // rolls at the highest: never the mission schema's cap (99 since
-            // pmd-contracts #103), which only a player rescue reaches.
+            // The shallowest floor at the lowest step, the deepest a board
+            // notice of that many stars reaches at the highest (its longest
+            // dungeon's last regular floor, from 2026-12-28).
             const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + (BOARD_MAX_TARGET_FLOOR - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            const high = Math.round(base * ((1 + (boardMaxTargetFloor(star) - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps))));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers (a board that rolls floors 1-5), so a retune or a
-        // deeper board is read again here.
-        expect(BOARD_MAX_TARGET_FLOOR).toBe(5);
-        expect(boardRpRange(1)).toEqual([9, 19]);
-        expect(boardRpRange(5)).toEqual([128, 278]);
+        // Today's numbers (a board as deep as its dungeons), so a retune or
+        // a longer dungeon is read again here.
+        expect(stars.map(star => boardMaxTargetFloor(star))).toEqual([10, 24, 28, 52, 98]);
+        expect(boardRpRange(1)).toEqual([9, 26]);
+        expect(boardRpRange(5)).toEqual([128, 2370]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
         expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
     });
