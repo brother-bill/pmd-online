@@ -6,7 +6,7 @@ one must stay as faithful to the original as the standard one is.
 
 ![The length choice, Standard holding the cursor](personality-quiz-length.png)
 
-## How the quiz works (unchanged by this)
+## How the quiz works
 
 The code is `features/story/scenes/personality-quiz/`: `game-config.ts` holds
 the data, `quiz-sitting.ts` the rules, and the scene asks the questions.
@@ -15,17 +15,23 @@ the data, `quiz-sitting.ts` the rules, and the scene asks the questions.
   in all three packs), with 2 to 4 answers each, 171 answers in all.
 - **Points.** Each answer adds 4 or 2 points to one to four natures
   (`QUIZ_CONFIG.scoring`). Nothing else scores.
-- **Questions asked.** Standard asks 10: a Fisher-Yates shuffle of the pool
-  on `Math.random`, cut to the first 10. No question repeats in a sitting.
+- **Questions asked.** Standard asks 10, in a balanced draw (owner,
+  2026-12-02; `pickQuizQuestions`). For each slot, 12 questions
+  (`BALANCE.quizDrawCandidates`) are drawn at random from those not yet
+  asked, and the one that leaves the points on offer most even across the
+  sixteen natures is asked. No question repeats in a sitting.
 - **Threshold or early finish.** None. A sitting always asks its full count,
   and no nature "wins early" by reaching a total.
-- **Result.** The nature with the highest total. A tie goes to the nature
-  listed first in `nature_to_pokemon` (Hardy, Docile, Brave, Jolly, Impish,
-  Naive, Timid, Hasty, Sassy, Calm, Relaxed, Lonely, Quirky, Quiet, Rash,
-  Bold), because a later nature must score strictly more to take the lead.
-- **Gender.** There is no gender question. The starter is always the first
-  column of `nature_to_pokemon` for the winning nature (the male column of
-  the original's table).
+- **Result.** The nature with the highest total. A tie goes to one of the
+  tied natures at random (owner, 2026-12-02; `leadingNature`), so a nature's
+  place in the table gives it no advantage.
+- **Starter.** The nature offers both Pokémon of its pair and the player
+  picks which one they are, or opens the full list with "Neither, let me
+  choose".
+- **Gender.** There is no gender question. It comes from the nature
+  (`starter-gender.ts`): the pair's first Pokémon is male, its second female.
+  A starter picked outside the pair takes the column it sits in most often
+  across the table, and on a tie one roll from the species' ratio.
 
 ## Against the original games
 
@@ -38,13 +44,13 @@ questions and its own table.
 |---|---|---|
 | Pool | 64 questions | the same 64 |
 | Awards | 4 or 2 a nature, plus 1 to four natures from the gender question | 4 or 2; no gender question |
-| Asked | eight drawn at random (nine in some write-ups), then the gender question | 10 drawn at random, no gender question |
+| Asked | eight drawn at random (nine in some write-ups), then the gender question | 10 in a balanced random draw, no gender question |
 | Threshold or early finish | none described in the sources below | none |
-| Tie-break | not described in the sources below | the earlier nature in the table |
-| Starter | nature x gender, a two-column table | nature, first column always |
+| Tie-break | not described in the sources below | one of the tied natures, at random |
+| Starter | nature x gender, a two-column table | nature; the player picks either column, and the column gives the gender |
 
-- **Starter table.** 12 of the 16 rows match Time/Darkness's table exactly.
-  Four differ: Jolly's second column is Eevee (Munchlax there), Hasty's first
+- **Starter table.** It is Explorers of Sky's, row for row. 12 of the 16
+  rows match Time/Darkness's table exactly. Four differ: Jolly's second column is Eevee (Munchlax there), Hasty's first
   is Shinx (Skitty there), Sassy's first is Riolu (Meowth there), and Relaxed
   is Phanpy / Vulpix (Munchlax / Meowth there).
 - **Point table.** The answers spot-checked against the Mystery Dungeon
@@ -97,11 +103,10 @@ The only number that scales is the count, because the quiz has no threshold
 or early finish. A Long sitting drawn from the same random stream as a
 Standard one asks the same first ten questions and then fifteen more.
 
-- **Standard is unchanged.** `quiz-sitting.spec.ts` keeps a verbatim copy of
-  the scene's code from before the choice, and holds Standard to it: the
-  same ten questions from the same random stream (500 seeds), and the same
-  nature and total for the same answers (5,000 random sittings), with
-  pinned verdicts besides, a three-way tie included.
+- **The scoring is unchanged.** `quiz-sitting.spec.ts` holds the points to a
+  copy of the scene's code from before the choice: the same answers give the
+  same totals. The draw and the tie-break are not the old ones (both changed
+  on 2026-12-02, above), and the spec pins the new ones.
 - **The choice** is the quiz's own answer menu, before the first question:
   Standard first with the cursor and focus on it, Long below. Arrow keys or
   the pad move, Enter, Space or A picks, a tap picks. The box under the menu
@@ -116,38 +121,245 @@ Standard one asks the same first ten questions and then fifteen more.
 
 ## Nature spread
 
-`scripts/quiz-length-table.ts`, 20,000 seeded sittings a cell. The random
-player picks every answer uniformly. The consistent player answers as one
-nature would: on each question the answer worth the most to that nature,
-and a random one where no answer names it. Its column is how often the quiz
-names the nature that player leans to.
+`scripts/quiz-length-table.ts`, 20,000 seeded sittings a cell, run again on
+2026-12-23 with the balanced draw. The random player picks every answer
+uniformly. The consistent player answers as one nature would: on each
+question the answer worth the most to that nature, and a random one where no
+answer names it. Its column is how often the quiz names the nature that
+player leans to.
 
 | Nature | random, standard (10) | random, long (25) | consistent, standard (10) | consistent, long (25) |
 |---|---:|---:|---:|---:|
-| Hardy | 6.9% | 4.3% | 42.0% | 64.3% |
-| Docile | 7.9% | 5.8% | 48.5% | 76.5% |
-| Brave | 9.3% | 8.2% | 46.4% | 76.5% |
-| Jolly | 8.2% | 7.3% | 44.3% | 70.7% |
-| Impish | 6.8% | 6.3% | 39.3% | 69.2% |
-| Naive | 10.1% | 12.0% | 54.7% | 88.1% |
-| Timid | 6.3% | 6.2% | 52.8% | 87.1% |
-| Hasty | 5.1% | 4.5% | 33.6% | 60.6% |
-| Sassy | 4.9% | 4.1% | 27.8% | 49.4% |
-| Calm | 2.9% | 1.9% | 21.3% | 35.5% |
-| Relaxed | 2.1% | 1.2% | 18.6% | 32.5% |
-| Lonely | 9.1% | 13.7% | 60.6% | 93.5% |
-| Quirky | 4.3% | 4.2% | 30.2% | 55.5% |
-| Quiet | 2.3% | 1.6% | 24.8% | 51.2% |
-| Rash | 5.4% | 6.7% | 36.2% | 70.7% |
-| Bold | 8.4% | 12.0% | 56.2% | 91.6% |
-| mean | 6.25% | 6.25% | 39.8% | 67.1% |
+| Hardy | 7.7% | 7.6% | 66.0% | 98.2% |
+| Docile | 5.9% | 5.7% | 57.9% | 98.1% |
+| Brave | 5.0% | 5.7% | 49.4% | 94.6% |
+| Jolly | 5.9% | 5.5% | 49.7% | 90.8% |
+| Impish | 5.4% | 5.8% | 47.5% | 93.9% |
+| Naive | 8.7% | 8.3% | 69.9% | 98.3% |
+| Timid | 7.4% | 6.5% | 78.1% | 99.4% |
+| Hasty | 5.3% | 5.6% | 46.4% | 90.1% |
+| Sassy | 3.6% | 4.2% | 31.6% | 80.0% |
+| Calm | 4.2% | 4.6% | 33.6% | 83.8% |
+| Relaxed | 4.3% | 4.7% | 36.0% | 85.1% |
+| Lonely | 10.6% | 9.6% | 86.1% | 99.9% |
+| Quirky | 6.3% | 6.5% | 54.1% | 94.1% |
+| Quiet | 4.4% | 4.4% | 53.5% | 95.5% |
+| Rash | 6.1% | 6.2% | 55.3% | 94.6% |
+| Bold | 9.1% | 9.2% | 73.9% | 99.4% |
 
-- Every nature is reachable at both lengths, by either player.
+- Every nature is within half to double the even 6.25% at both lengths
+  (0.58x to 1.69x at Standard, 0.67x to 1.53x at Long). The uniform draw it
+  replaced ran from 0.23x to 2.45x at Long.
 - Long does what its line says: a player who leans one way is named for it
-  67% of the time on average, against 40% at Standard, and more often for
-  every one of the sixteen.
-- Random answers spread a little less evenly at Long: the natures with the
-  most points on offer in the pool (Lonely, Bold, Naive) gain, and the ones
-  with the fewest (Relaxed, Calm, Quiet) fall to 1 to 2%. That is the
-  original pool's own weighting showing through more answers, not a change
-  to it.
+  more often than at Standard, for every one of the sixteen.
+
+## Generation 5 to 9 starters
+
+_Provenance: written by a fleet job (2026-12-23) from the owner's brief and
+the owner's note of 2026-12-22. Only what is under "Decided" is decided._
+
+Design only; nothing here is built. The owner, 2026-12-22: "What about
+starters from the other generations too? gen 7 8 9? they are likely missing
+more sprites/animations so we need to make sure before we proceed. but it
+would be nice to also base the quiz on those. [...] we can always use
+fallbacks for starters missing that."
+
+So each nature's pair gets one newcomer beside it, from the fifteen first
+partners of generations 5 to 9. The questions, the points, the draw, the
+tie-break and today's pairs, their order and their genders stay as they are.
+
+### Decided
+
+The owner's answers, 2026-12-22.
+
+1. **How they are offered: a third card** beside the nature's two (the
+   owner's note keeps the brief's recommendation). The owner sees pictures
+   of it on a phone and on a computer before it ships.
+2. **The table: approved as written**, all 16 rows, genders included. It is
+   the one under "The table" below.
+3. **Who is in: all fifteen** (the owner's note). None is left out, because
+   none is missing a basic animation. Axew stays a partner only (the
+   recommendation, kept).
+4. **Partners: Chespin joins `PARTNER_CANDIDATES`** (the recommendation,
+   kept). The nine of generations 7 to 9 are starters only; nothing here
+   makes them partners.
+5. **A missing animation uses the fallbacks** listed under "Sprites". Nobody
+   waits for art.
+
+### The table
+
+Approved by the owner, 2026-12-22. Newcomers are matched to the quiz's own
+words for each nature (`personality_quiz.nature_descriptions`), because that
+is what the player reads just before the cards. "Quiz" quotes that text,
+"Pokédex" and "announced as" quote the official text (sources below).
+
+| Nature | Today's pair (M / F) | Newcomer | Gender | Reason |
+|---|---|---|---|---|
+| Hardy | Torchic / Treecko | Popplio | M | Quiz: "You work toward your goals steadily". Pokédex: "famous for being a hard worker"; "It takes daily practice". |
+| Docile | Charmander / Bulbasaur | Quaxly | F | Quiz: laughed at "for being so earnest". Announced as "earnest and tidy". |
+| Brave | Pikachu / Charmander | Oshawott | M | Quiz: "not afraid to keep moving forward in the face of danger". Pokédex: "In response to an attack, it retaliates immediately by slashing." |
+| Jolly | Totodile / Eevee | Grookey | M | Quiz: "You're always making others around you laugh." Pokédex: "it has more and more fun, and its rhythm becomes livelier". |
+| Impish | Piplup / Chimchar | Tepig | M | Quiz: "You really like to play a lot! And you enjoy eating a lot!" Pokédex: "a ravenous glutton"; "sometimes it gets too excited" and burns its berries. |
+| Naive | Chimchar / Skitty | Grookey | F | Quiz: "What a strong sense of curiosity you have!" and an artistic spirit. Announced as "full of boundless curiosity"; it drums. |
+| Timid | Cyndaquil / Turtwig | Sobble | M | Quiz: "a little shy", and a "great benefit in being cautious". Pokédex: "a very cautious Pokémon". Announced as "a bit timid". |
+| Hasty | Shinx / Pikachu | Scorbunny | F | Quiz: "you're always moving around so fast". Announced as "always running about, bursting with energy". |
+| Sassy | Riolu / Totodile | Snivy | F | Quiz: "You like to keep your distance from groups". Pokédex: "It prefers to avoid groups." |
+| Calm | Chikorita / Cyndaquil | Rowlet | M | Quiz: "compassionate and considerate". Pokédex: "It feels relaxed in tight, dark places" and nestles into its Trainer's jacket. The weakest match of the sixteen. |
+| Relaxed | Phanpy / Vulpix | Fuecoco | F | Quiz: "You don't rush or stress yourself out". Announced as "laid-back", a Pokémon "that does things at its own pace". |
+| Lonely | Bulbasaur / Mudkip | Litten | F | Quiz: "a Lonely and solitary type", who keeps it to themselves. Pokédex: "It doesn't allow its emotions to be easily seen. [...] It prefers solitude." |
+| Quirky | Squirtle / Piplup | Sprigatito | M | Quiz: "you follow your desires", "you change so quickly". Announced as "capricious" and "attention-seeking". |
+| Quiet | Treecko / Chikorita | Froakie | F | Quiz: "you analyze information before making decisions" and keep your feelings to yourself. Pokédex: "Beneath its happy-go-lucky air, it keeps a watchful eye on its surroundings." |
+| Rash | Mudkip / Torchic | Fennekin | F | Quiz: "a rash and hasty type". Pokédex: "This Pokémon gets worked up easily." |
+| Bold | Turtwig / Squirtle | Chespin | M | Quiz: "you aren't fazed", "you'll be the last one standing". Pokédex: "even a direct hit from a truck wouldn't faze it". |
+
+- **Spread.** Fifteen species, sixteen natures: everybody has a row, and
+  Grookey has two, because its official text fits both Jolly and Naive.
+- **Genders.** Each nature keeps the gender the brief proposed for it: eight
+  male, eight female, Grookey one of each. All fifteen species can be either
+  (one in eight is female in the wild).
+- **How often each is offered.** A newcomer is offered whenever its nature
+  wins, so its share is the nature's in the table above: from Snivy's 3.6% to
+  Litten's 10.6% at Standard, and Grookey 14.6% from two natures. That is
+  0.58x to 1.69x of even, inside the bar today's starters are held to.
+- **No nature offers three of one type.**
+
+**What changed from the brief's table, and why.** Its reasons were written
+from memory. Four rows stand: Brave Oshawott, Sassy Snivy, Quiet Froakie and
+Rash Fennekin. With fifteen species instead of six, most rows had to change
+anyway, but these reasons did not hold up:
+
+| The brief's reason | What the sources say |
+|---|---|
+| Chespin is curious, gets into trouble, ignores small details (Impish, Naive, Relaxed) | Not in any of its four Pokédex texts, which are only about its shell and quills. The shell line is the quiz's Bold. |
+| Froakie is Timid | It is watchful, not shy: its carefree look "is an act intended to fool its enemies". |
+| Snivy is haughty | Not in the Pokédex. It is "very intelligent and calm" and avoids groups, which is the quiz's Sassy, so the row stands for another reason. The quiz's Calm is about kindness, so the word alone does not make it Calm. |
+| Tepig charges in (Bold) | It "can deftly dodge" and is "more nimble than it looks". Its appetite and excitement are confirmed, and are the quiz's Impish. |
+| Fennekin keeps others away with its heat (Lonely) | It "intimidates opponents" with hot air, in battle. Nothing says it wants to be alone. |
+
+**How the later Mystery Dungeon games matched them.** Neither gives a nature
+to copy.
+
+- **Gates to Infinity has no quiz.** The player picks the hero and the
+  partner outright from Pikachu, Snivy, Oshawott, Tepig and Axew.
+- **Super Mystery Dungeon has a quiz but no natures.** It asks eight
+  questions; the sixth picks the player's species and the seventh the
+  partner's, by single answers about tastes (a favorite cake or view, a kind
+  of music). This is from search summaries of Bulbapedia's walkthrough: the
+  page itself, and Project Pokémon's, refused automated reads, so the exact
+  answers are not cited here.
+
+### Sprites
+
+Read on 2026-12-23 from the CDN's sprite and portrait manifests and from
+SpriteCollab itself (its `tracker.json` and each `AnimData.xml`). The two
+agree: the only names SpriteCollab has and the CDN does not are its
+`CopyOf` aliases, which are not separate drawings.
+
+**All fifteen have Idle, Walk, Attack, Hurt, Sleep and Hop, plain and
+shiny**, so all fifteen are in and today's cutscenes (which stage the hero in
+Idle, Walk, Sleep and Hop) need no fallback for any of them. So do both later
+stages of every line, which matters because the hero evolves.
+
+"Full" below means every animation an emote row names except Appeal, Shake
+and Dance, the registry's rare shelf.
+
+| Dex | Starter | Basics and Hop, plain / shiny | Plain sheet | Shiny sheet | Rare ones it has |
+|---|---|---|---|---|---|
+| 0495 | Snivy | yes / yes | full | full | Appeal |
+| 0498 | Tepig | yes / yes | full | full | none |
+| 0501 | Oshawott | yes / yes | full | full | none |
+| 0650 | Chespin | yes / yes | full | full | none |
+| 0653 | Fennekin | yes / yes | full | full | none |
+| 0656 | Froakie | yes / yes; Hurt has no `left` row | full | full | none |
+| 0722 | Rowlet | yes / yes | full | full | Shake |
+| 0725 | Litten | yes / yes | full | full | none |
+| 0728 | Popplio | yes / yes | full | full | none |
+| 0810 | Grookey | yes / yes; Hurt has no `down-right` row | full | **short** (12) | none |
+| 0813 | Scorbunny | yes / yes | full | full | none |
+| 0816 | Sobble | yes / yes | full | full | none |
+| 0906 | Sprigatito | yes / yes | full | full | Appeal |
+| 0909 | Fuecoco | yes / yes | full | **short** (14) | none |
+| 0912 | Quaxly | yes / yes | full | **short** (12) | Appeal, both coats |
+
+What plays instead:
+
+| Missing | On | Plays instead |
+|---|---|---|
+| Appeal | everyone but Snivy, Sprigatito and Quaxly | Pose; Swing on a shiny Grookey |
+| Shake | everyone but Rowlet | Rotate |
+| Dance (and Twirl) | all fifteen | Rotate |
+| Pose | shiny Grookey, shiny Quaxly | Swing |
+| Eat | shiny Grookey, shiny Quaxly | Idle |
+| Nod, DeepBreath, Sit, LookUp | shiny Grookey, Fuecoco, Quaxly | Idle |
+| Cringe, Trip, Faint | shiny Grookey, Fuecoco, Quaxly | Hurt |
+| Laying, EventSleep, Wake | shiny Grookey, Fuecoco, Quaxly | no emote or current hero scene asks for these first; Sleep, which they stand in for, is there |
+| Hurt facing `left` | Froakie | its `down-left` row (`drawn-direction.ts`) |
+| Hurt facing `down-right` | Grookey | its `right` row |
+
+The emote rows are each emote's own chain (`emote-registry.ts`). A cutscene
+that asks for an animation the sheet lacks uses `ANIMATION_FALLBACKS` (Idle,
+Eat and Sleep only), and past that the driver's Idle, then Walk. So a future
+cutscene with a hero-only animation should name its own chain, as the emotes
+do: a shiny Grookey, Fuecoco or Quaxly hero would otherwise just stand there.
+A shiny sheet never borrows from the plain one.
+
+**Portraits.** All fifteen have the sixteen standard emotions, plain and
+shiny, except **shiny Quaxly, which has only Normal**. A shiny Quaxly hero
+keeps its shiny Normal face for every emotion (`pickPortraitFace`: the coat
+outranks the emotion).
+
+### What the build has to cover
+
+For #7551, #7552 and #7553, whose briefs were written for six species; all
+of it applies to the fifteen. In this order:
+
+1. The contract (`pmd-contracts`): the newcomer table, the dex numbers and
+   Chespin on the partner list. The server has to be running it before the
+   client offers a newcomer.
+2. The client's data: the table, the genders, the register filing, the homes.
+   Nothing a player sees changes yet.
+3. The third card and the longer full list, with the pictures for the owner.
+4. Chespin as a partner in the client. It needs only the first.
+
+What each part involves:
+
+- **The table.** A newcomer and its gender per nature, beside
+  `nature_to_pokemon` and `NATURE_STARTERS` (`pmd-contracts`), not inside the
+  pairs: the pairs stay pinned to Explorers of Sky's. The scoring and the
+  draw are not touched.
+- **Gender.** `starterGender` answers a nature's own newcomer with the
+  table's gender. A newcomer picked from the full list takes the gender its
+  rows lean to, and Grookey, with one of each, takes the roll.
+- **The dialog.** Three cards, the newcomer third and marked suggested in the
+  full list. The full list grows from 20 to 35. "The {{nature}} nature suits
+  these two" and "The two Pokémon..." change in en, es and ja.
+- **The register.** `isStarterForNature` accepts the newcomer, still one row
+  per nature (doc 28 §3). `REGISTER_SPECIES_DEX` has no row for Chespin or
+  the nine of generations 7 to 9. `starter-mint.ts` reads the pairs to decide
+  what is a quiz starter.
+- **Homes.** None of the fifteen lines has a themed tent or house, so they
+  join `STARTER_HOMES_AWAITING_ART` and stand the plain ones.
+- **Chespin as a partner.** `PARTNER_CANDIDATES` in `pmd-contracts` and
+  `partner-registry.ts`, and the specs that pin the list
+  (`friend-area.spec.ts` names every partner's area).
+
+### Sources
+
+Read on 2026-12-23.
+
+- Pokédex texts: every English entry of the fifteen species in the main
+  games, through PokéAPI (`pokeapi.co/api/v2/pokemon-species/<dex>`).
+- Announcement texts, as quoted in search results for press coverage; the
+  official game sites refused automated reads or are gone. Grookey and
+  Scorbunny: Twinfinite
+  (`twinfinite.net/2019/02/pokemon-sword-shield-three-starters-what-are/`). Sobble: the Pokémon Company's own post. Sprigatito, Fuecoco and
+  Quaxly: PokéBeach, "Pokemon Scarlet and Pokemon Violet Announced!" (2022),
+  and the coverage beside it.
+- Gates to Infinity: Nintendo Life's review ("Gone are the obfuscating
+  personality quizzes from past installments").
+- Super Mystery Dungeon: Bulbapedia, "Walkthrough: Pokémon Super Mystery
+  Dungeon/Chapter 0" (search summaries only). That it has a personality test
+  and Gates to Infinity does not: Mystery Dungeon Franchise Wiki,
+  "Pkmn:Personality Test".
+- Sprites: `assets.tahatime.com/sprites/<id>/manifest.json` and
+  `/portraits/<id>/manifest.json`; `github.com/PMDCollab/SpriteCollab`.

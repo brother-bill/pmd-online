@@ -632,6 +632,7 @@ export class ImportsCounterComponent {
             title: name,
             sub: parts.filter(Boolean).join(' '),
             description: describeItem(good.itemId),
+            itemId: good.itemId,
         };
     });
 

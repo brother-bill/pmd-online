@@ -119,9 +119,23 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(text('.helps')).toBe('Helps: Bulbasaur.');
         // Before the description, so a long one never pushes it out of the box.
         const order = [...box.querySelector('.body')!.children].map(child => child.classList[1] ?? child.classList[0]);
-        expect(order.slice(0, 3)).toEqual(['head', 'helps', 'desc']);
+        expect(order.slice(0, 3)).toEqual(['head', 'helps', 'who']);
         // Any other item has no such line.
         expect(render({ itemId: 'oran_berry', name: 'Oran Berry' }).box.querySelector('.helps')).toBeNull();
+    });
+
+    it('says who can use an exclusive item in one plain line, then only what it does (owner 2026-12-22)', () => {
+        const pack = switchablePack('en');
+        const { box, text } = render({ itemId: 'blaze_torc', name: 'Blaze Torc', helps: 'Helps nobody on this team.' }, pack.providers);
+        expect(text('.who')).toBe('Torchic and its evolutions can use it.');
+        const does = text('.desc')!;
+        expect(does).toBe('Water damage heals instead.');
+        // Words only: the item's own sprite is the one picture in the box.
+        expect(box.querySelectorAll('img, app-type-icon, svg').length).toBe(box.querySelectorAll('.art img').length);
+        // Any other item keeps its whole description and has no such line.
+        const berry = render({ itemId: 'oran_berry', name: 'Oran Berry' });
+        expect(berry.box.querySelector('.who')).toBeNull();
+        expect(berry.text('.desc')).toBe(describeItem('oran_berry'));
     });
 
     it('says the town cue on its own line, last', () => {
@@ -137,8 +151,8 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
             { itemId: TM, name: 'TM Flamethrower' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', townHint: 'cue' },
-            { itemId: 'grass_silk', name: 'Grass Silk', helps: 'Helps: Bulbasaur.' },
         ];
+        // An exclusive item's lines depend on its sentence: exclusive-item-box.fit.spec.ts.
         for (const inputs of cases) {
             const { box, lines } = render(inputs);
             expect(lines(), JSON.stringify(inputs)).toBe(ITEM_BOX_LINES);
