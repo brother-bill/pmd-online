@@ -295,6 +295,7 @@ import {
     exclusiveRegenIntervalScalar,
 } from '../exclusive/exclusive-mechanics';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
+import { readBerryGuards, type BerryGuard, type BerryGuardTurns } from '../../../../shared/lib/berry-guards/berry-guards';
 import {
     exclusiveSetFor,
     exclusiveSetKey,
@@ -1923,6 +1924,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private readonly pendingPpRestore = new Map<string, number[]>();
+
+    /**
+     * A resumed run's member gets back the berry guards it was parked with
+     * (doc 07 §6), at the turns they had left. Quiet: the line was printed
+     * when the berry was eaten.
+     */
+    restoreBerryGuards(body: DungeonEntity, saved: BerryGuardTurns | undefined): void {
+        for (const [guard, turns] of Object.entries(readBerryGuards(saved) ?? {}) as [BerryGuard, number][]) {
+            this.statusEngine.layBerryGuard(body, guard, undefined, turns);
+        }
+    }
 
     /**
      * True when any of a tracked entity's moves is below its max PP — what

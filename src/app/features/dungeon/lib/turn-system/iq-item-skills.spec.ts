@@ -227,9 +227,11 @@ describe('Nature Gifter — the leader’s berry reaches the allies who need it'
         hurt.statuses = [{ type: 'poison', turnsLeft: 5 }];
         const w = itemWorld(['pecha_berry'], [hurt]);
         const cure = vi.fn((target: DungeonEntity) => (target.statuses = []));
-        (w.handler as unknown as { statusEngine: unknown }).statusEngine = { cure };
+        const layBerryGuard = vi.fn();
+        (w.handler as unknown as { statusEngine: unknown }).statusEngine = { cure, layBerryGuard };
         await w.handler.useItem('pecha_berry', leader, w.context);
         expect(cure).toHaveBeenCalledWith(hurt, 'poison', expect.any(Function));
+        expect(layBerryGuard).toHaveBeenCalledWith(hurt, 'poisonGuard', expect.any(Function));
     });
 
     it('keeps a harmful seed the leader’s alone', async () => {

@@ -18,6 +18,7 @@ import { moneyPileCenter } from './money-curve';
 import { canBreakWall } from './wall-break/wall-break';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
+import { SHELF_LEFT_PREFIX, isRoomEntry } from '../../../shared/lib/floor-taken/floor-taken';
 
 /**
  * A tile that cannot take a NEW floor item: it holds the stairs (any kind,
@@ -128,13 +129,6 @@ export interface TileState {
     };
     // Add other tile features as needed
 }
-/**
- * The one entry of a parked run's looted tiles that is no "x,y" tile: how
- * many wares Kecleon's shelf still had (`getLootedTiles`). A build that does
- * not know it finds no such tile and passes it over.
- */
-const SHELF_LEFT_PREFIX = 'shelf:';
-
 /** What lies buried in a wall tile: an item id (or Poké) and how many. */
 export interface BuriedItem {
     itemKey: string;
@@ -254,6 +248,12 @@ export class DungeonStateManager {
     private readonly takenTiles = new Set<string>();
     /** A ware was taken off this floor's shelf, so a resume must not restock it (`SHELF_LEFT_PREFIX`). */
     private shelfTouched = false;
+    /**
+     * What the run took in the rooms off this floor's staircases
+     * (`isRoomEntry`), handed over by a resume and by the next park again:
+     * nothing on the floor itself reads it.
+     */
+    private readonly roomsTaken = new Set<string>();
 
     /** The loot key the current floor was built (or last rerolled) with. */
     lootKey(): FloorLootKey {
@@ -289,6 +289,7 @@ export class DungeonStateManager {
         this.itemPools.clear();
         this.takenTiles.clear();
         this.shelfTouched = false;
+        this.roomsTaken.clear();
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -1088,9 +1089,10 @@ export class DungeonStateManager {
      * Rest, the entry save, an SOS), so a resumed floor can't respawn looted
      * items from the seed. A shelf something was taken off adds one entry
      * that is no tile: how many wares it still has (`SHELF_LEFT_PREFIX`).
+     * What was taken in the rooms off the floor rides along (`floor-taken.ts`).
      */
     getLootedTiles(): string[] {
-        const looted = [...this.takenTiles];
+        const looted = [...this.takenTiles, ...this.roomsTaken];
         if (this.shelfTouched) looted.push(`${SHELF_LEFT_PREFIX}${this.waresLeft().length}`);
         return looted;
     }
@@ -1111,6 +1113,10 @@ export class DungeonStateManager {
         const left = wares === undefined ? NaN : Number(wares.slice(SHELF_LEFT_PREFIX.length));
         const byCount = Number.isInteger(left) && left >= 0;
         for (const key of keys) {
+            if (isRoomEntry(key)) {
+                this.roomsTaken.add(key);
+                continue;
+            }
             if (key.startsWith(SHELF_LEFT_PREFIX) || (byCount && this.shopTiles.has(key))) continue;
             this.markTaken(key);
         }

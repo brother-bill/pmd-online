@@ -31,6 +31,7 @@ import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
 import { traversalOf, type TerrainTraversal } from './terrain-traversal';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { berryGuardBlocks, isBerryGuard, type BerryGuard } from '../../../../shared/lib/berry-guards/berry-guards';
 import {
     holdTravelSpeed,
     raiseTravelSpeedBase,
@@ -290,6 +291,25 @@ interface StatusMeta {
     applyMsg: (name: LogName, data?: EntityStatus['data']) => LogLine;
     /** `null` for the states that vanish without a line (cringe, recharging). */
     expireMsg: (name: LogName) => LogLine | null;
+}
+
+/**
+ * One cure berry's guard. `beneficial`, so no cure, Wonder Tile or Natural
+ * Cure takes it off, and a boss that was thrown one keeps the whole count.
+ */
+function berryGuard(type: BerryGuard, label: string, glyph: string, icon: string): StatusMeta {
+    return {
+        label,
+        glyph,
+        icon,
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.berryGuardTurns, BALANCE.berryGuardTurns],
+        immuneTypes: [],
+        bossFullDuration: true,
+        applyMsg: msg(`dungeon.log.status.${type}.applied`),
+        expireMsg: msg(`dungeon.log.status.${type}.expired`),
+    };
 }
 
 export const STATUS_META: Record<StatusType, StatusMeta> = {
@@ -1262,6 +1282,18 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.roosting.applied'),
         expireMsg: msg('dungeon.log.status.roosting.expired'),
     },
+
+    // ─── The cure berries' guards (doc 07 §6) ───
+    // Laid by `StatusEngine.layBerryGuard`. Last in the table, so a badge row
+    // with no room left drops a guard before a condition. Each wears a shield
+    // in its condition's color; the shields ran out at four, so burn and Lum
+    // take the two swords nothing else wears.
+    poisonGuard: berryGuard('poisonGuard', 'Poison Guard', '🍑', 'Sword_Shield_Green.None'),
+    paralysisGuard: berryGuard('paralysisGuard', 'Paralysis Guard', '🍒', 'Sword_Shield_Yellow.None'),
+    sleepGuard: berryGuard('sleepGuard', 'Sleep Guard', '🫐', 'Sword_Shield_DarkBlue.None'),
+    burnGuard: berryGuard('burnGuard', 'Burn Guard', '🥬', 'Sword_Red.None'),
+    freezeGuard: berryGuard('freezeGuard', 'Freeze Guard', '🍐', 'Sword_Shield_Blue.None'),
+    lumGuard: berryGuard('lumGuard', 'Lum Guard', '🍏', 'Sword_Green.None'),
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1440,6 +1472,13 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     trickOrTreated: FREE,
     discharged: FREE,
     roosting: FREE,
+    // The cure berries' guards only refuse a condition (`statusRefused`).
+    poisonGuard: FREE,
+    paralysisGuard: FREE,
+    sleepGuard: FREE,
+    burnGuard: FREE,
+    freezeGuard: FREE,
+    lumGuard: FREE,
 };
 
 /**
@@ -2240,7 +2279,7 @@ const FIXED_TYPE_ABILITIES: readonly string[] = ['Multitype', 'RKS System'];
  * a seed with no seeder, a Disable naming no move, Foresight on a
  * non-Ghost, a type change that changes nothing, Smack Down on a body that
  * neither flies nor floats, Magnet Rise on a Grounded one), Sleepless, type immunity (which a Corrosion `source` passes
- * for poison), the boss block, held-item, ability
+ * for poison), the boss block, held-item immunity, a cure berry's guard, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
  * eventual sleep does not; an Infiltrator `source` passes it), the same
@@ -2294,6 +2333,7 @@ export function statusRefused(
     if (liveTypes(entity).some(t => meta.immuneTypes.includes(t)) && !abilityPoisonsAnyType(source, type)) return true;
     if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
+    if (berryGuardBlocks(getStatuses(entity), type)) return true;
     if (abilityBlocksStatus(entity, type, weather)) return true;
     if (iqBlocksStatus(entity, type)) return true;
     if (abilityTeamVeilAgainstStatus(entity, type, source, floorBodies)) return true;
@@ -2543,9 +2583,11 @@ export class StatusEngine {
         // Shed Skin ability: end-of-turn chance to clear ALL status conditions.
         // Owner-local roll on the seeded stream (this.rng) — netcode-safe: each
         // client ticks its own entities, host ticks enemies.
+        // A cure berry's guard is no condition to shed (doc 07 §6).
         const cureChance = abilityEndTurnCureChance(entity);
-        if (cureChance > 0 && this.rng() < cureChance) {
-            for (const s of [...statuses]) this.remove(entity, s.type);
+        const shed = statuses.filter(s => !isBerryGuard(s.type));
+        if (cureChance > 0 && shed.length > 0 && this.rng() < cureChance) {
+            for (const s of shed) this.remove(entity, s.type);
             this.redrawIndicator(entity, entity.statuses ?? []);
             addMessage?.('dungeon.log.ability.shed-status', {
                 name: who(entity),
@@ -2949,6 +2991,19 @@ export class StatusEngine {
         if (changed) {
             this.redrawIndicator(entity, entity.statuses ?? []);
         }
+    }
+
+    /**
+     * The guard a cure berry leaves on its eater (doc 07 §6), at its full
+     * count: one already up starts again, and never adds up. Nothing refuses
+     * it and nothing is rolled, so a berry moves no seeded draw. `turnsLeft`
+     * is a parked run's saved count, put back without a line.
+     */
+    layBerryGuard(entity: DungeonEntity, guard: BerryGuard, addMessage?: AddMessage, turnsLeft: number = BALANCE.berryGuardTurns): void {
+        const others = getStatuses(entity).filter(s => s.type !== guard);
+        entity.statuses = [...others, { type: guard, turnsLeft, data: {} }];
+        addMessage?.(STATUS_META[guard].applyMsg(who(entity)));
+        this.redrawIndicator(entity, entity.statuses);
     }
 
     /**

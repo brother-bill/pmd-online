@@ -29,8 +29,8 @@ its "As built" note._
   comes from the base forms of the Pokémon on **the floor the mission was
   on**, and the gender from **that floor's number** (odd: male, even:
   female), as in EoS. EoS's other source, an Egg from a Juice Bar patron at
-  Spinda's Café, has no host: our café is the cooking game (doc 45), with
-  no drink counter.
+  Spinda's Café, is not here: our café's Juice Bar, built after this plan,
+  gives no Egg.
 - **One Egg at a time** (§3.4), as in EoS.
 - **Where it waits** (§3.4, §9). In the bag, where it is walked, or in
   **the Eggs tab of Kangaskhan's storage**, apart from the item list
@@ -68,7 +68,7 @@ its "As built" note._
 | An Egg is the reward of a mission listed as "???". | The same (§3). |
 | The species is chosen at random from the base forms of the Pokémon on the floor the mission was completed on, whether or not that dungeon lets you recruit. | The same (§3.2). |
 | Odd floors give males and even floors give females, where the species has both. | The same (§3.3). |
-| An Egg can also come from a patron at Spinda's Café when you make a drink. | No host: there is no Juice Bar in the game (§3.5). |
+| An Egg can also come from a patron at Spinda's Café when you make a drink. | Not here: the café's Juice Bar (built after this plan) gives no Egg (§3.5). |
 | Only one Egg is kept at a time. | The same (§3.4). |
 | The Egg waits at Chansey's Day Care and hatches after 6 to 9 days, where a day passes each time you leave a dungeon. | **The owner's rule replaces this** (§2): the first daily roll after about a day, and 250 dungeon steps with the Egg in the bag. It waits in the bag or in the Eggs tab of Kangaskhan's storage. |
 | The hatchling comes at level 1 and asks to join. | The same (§4). |
@@ -314,9 +314,9 @@ has both. A species with one gender, or none, keeps its own.
 
 - **Spinda's Café drinks.** EoS's café Eggs need a Juice Bar (make a drink
   from an item, a small chance of an "event": a recruit, a dungeon or an
-  Egg). Our café is doc 45's cooking game and has none. If the owner wants a
-  Juice Bar, its Egg list is the source's café list, and that is a ticket
-  of its own.
+  Egg). Our café got a Juice Bar after this plan was written, and it has no
+  such events. If the owner wants café Eggs, the list is the source's café
+  list, and that is a ticket of its own.
 - Eggs from raids, the Colosseum, story scenes or the market.
 
 ### 3.6 As built (EG-4, #6570, 2026-12-15)
@@ -860,8 +860,8 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   preset egg move (§5.3); the game's starters have none.
 - none (owner's call, outside this plan) EoS never relearns an egg move;
   the Guild Grounds relearner sells them (§5.4).
-- none (owner's call, outside this plan) A Juice Bar at Spinda's Café would
-  bring EoS's second Egg source (§3.5).
+- none (owner's call, outside this plan) Eggs from the Juice Bar at Spinda's
+  Café would bring EoS's second Egg source (§3.5).
 - none (EG-2 decides it with api-time's code in hand) Whether api-time's
   board claim record keeps the server time EG-2's check needs, or the egg
   mint records its own, and whether the mint can also check the species

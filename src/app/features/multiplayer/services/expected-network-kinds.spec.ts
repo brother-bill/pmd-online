@@ -1,4 +1,4 @@
-import { expectedNetworkKind } from '../../../core/services/crash-report/expected-network';
+import { expectedNetworkKind, sentFromEveryDevice } from '../../../core/services/crash-report/expected-network';
 import { LINK_DEGRADED_KINDS } from '../lib/link-health';
 import { WORLD_UNAVAILABLE_WHERE, worldUnavailableBudgetMessage, type WorldUnavailableCause } from '../lib/world-availability';
 import { CONNECTIVITY_WHERE, DROP_CAUSES, FAILURE_CATEGORIES, LINK_HELD_MESSAGE, connectionFailedMessage, linkDroppedMessage } from './mp-event-log.service';
@@ -19,7 +19,11 @@ describe('expected-network kinds (the party\'s reports)', () => {
             'join-error': null,
             unavailable: null,
             'no-peer': 'party-failed:no-peer',
+            'no-signaling': 'party-failed:no-signaling',
         });
+        // The owner's own-relay question is decided on this count (doc 49 §5).
+        expect(sentFromEveryDevice('party-failed:no-signaling')).toBe(true);
+        expect(sentFromEveryDevice('party-failed:no-peer')).toBe(false);
     });
 
     it('every link drop but a graceful one (a breadcrumb already) is a kind', () => {

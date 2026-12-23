@@ -47,6 +47,7 @@ import {
     type PartyConnectionDiagnostics,
     type RecordedJoinFailure,
     type RelaySocketState,
+    type SignalingFacts,
 } from './connection-diagnostics';
 import type { MpLogDir, MpLogEntry, MpLogRoom } from '../../../shared/lib/net/mp-event-log';
 import {
@@ -59,6 +60,7 @@ import {
     type MessageRate,
 } from './link-health';
 import { parseReportTag } from './party-report-tag';
+import { SIGNALING_KIND } from './signaling-delivery';
 import { turnReportTags, type TurnAccount } from './turn-report-tags';
 import { WORLD_UNAVAILABLE_CAUSE } from './world-availability';
 
@@ -311,6 +313,13 @@ export interface IssueReportAttempt {
     measuredAt: string | null;
     /** Each signalling socket's state; null when they could not be read. */
     sockets: RelaySocketState[] | null;
+    /**
+     * What each signaling relay did for the room, by its position in the
+     * pinned list, and whose events came back (`signaling-delivery.ts`). Null
+     * when the sockets could not be read. Not in the bug report's contract:
+     * there the `signaling` event-log entry says it (`reportRecentEvents`).
+     */
+    signaling: SignalingFacts | null;
     /** How the TURN credential request ended; null when none had. */
     turn: JoinAttemptDiagnostics['turn'];
     connectedPeers: number;
@@ -516,6 +525,7 @@ export function exportJoinAttempts(attempts: readonly JoinAttemptDiagnostics[] |
                       .slice(0, BALANCE.mpDiagnosticConnectionCap)
                       .flatMap((socket: unknown) => oneOfOr(socket, SOCKET_STATES, null) ?? [])
                 : null,
+            signaling: exportSignaling(attempt.signaling),
             turn: oneOfOr(attempt.turn, TURN_OUTCOMES, null),
             connectedPeers: count(attempt.connectedPeers),
             failure: oneOfOr(attempt.failure, FAILURES, null),
@@ -525,6 +535,22 @@ export function exportJoinAttempts(attempts: readonly JoinAttemptDiagnostics[] |
                 .slice(0, BALANCE.mpDiagnosticConnectionCap)
                 .map((connection: LooseConnection) => exportConnection(connection, attempt.startedAt)),
         }));
+}
+
+/** The relays' facts, copied field by field: positions, words and flags, never a URL. */
+function exportSignaling(facts: SignalingFacts | null | undefined): SignalingFacts | null {
+    if (!facts || !Array.isArray(facts.relays)) return null;
+    return {
+        relays: facts.relays.slice(0, BALANCE.mpDiagnosticConnectionCap).map(relay => ({
+            relay: count(relay?.relay),
+            state: oneOfOr(relay?.state, SOCKET_STATES, 'closed') ?? 'closed',
+            announced: relay?.announced === true,
+            delivered: relay?.delivered === true,
+            refused: relay?.refused === true,
+        })),
+        heard: oneOfOr(facts.heard, ['peer', 'own', 'none'] as const, 'none') ?? 'none',
+        observed: facts.observed === true,
+    };
 }
 
 /** The attempt's start to its first connection's pairing start; null when none paired. */
@@ -1012,9 +1038,17 @@ export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound 
  * The newest `recentEventsMax` event-log entries, oldest first: closed
  * words, an alias, numbers, and the `detail` scrubbed. An entry in a room or
  * direction the contract does not know is left out.
+ *
+ * The newest `signaling` entry (what the relays did for the last party room)
+ * is always among them, in the oldest one's place when it is older: a player
+ * writes "can't join" minutes later, from a square whose presence has pushed
+ * it out of the window.
  */
 export function reportRecentEvents(events: readonly MpLogEntry[]): BugReportRecentEvent[] {
-    return events.slice(-L.recentEventsMax).flatMap(entry => {
+    const recent = events.slice(-L.recentEventsMax);
+    const signaling = events.filter(entry => entry?.kind === SIGNALING_KIND).at(-1);
+    if (signaling && !recent.includes(signaling)) recent.splice(0, 1, signaling);
+    return recent.flatMap(entry => {
         const room = oneOfOr(entry?.room, ROOMS, null);
         const dir = oneOfOr(entry?.dir, REPORT_LOG_DIRS, null);
         if (!room || !dir) return [];

@@ -67,6 +67,10 @@
  * dex's top-level `smackdown` volatile: a Flying type, a Levitate holder or
  * a Magnet Rise floater is held on the ground, so Ground-type moves reach
  * it. Nothing that already stands on the ground can take it.
+ *
+ * The last six are the guards the cure berries leave on whoever ate one
+ * (doc 07 §6), one per berry: what each keeps off is `BERRY_GUARDS`
+ * (`shared/lib/berry-guards`).
  */
 export type StatusType =
     | 'sleep'
@@ -217,4 +221,17 @@ export type StatusType =
     /** Discharged (Double Shock): the user spent its Electric type for the floor. */
     | 'discharged'
     /** Roosting (Roost): no Flying type until its next turn. */
-    | 'roosting';
+    | 'roosting'
+    // The cure berries' guards (doc 07 §6): `BERRY_GUARDS` says what each keeps off.
+    /** Pecha Berry: cannot be poisoned. */
+    | 'poisonGuard'
+    /** Cheri Berry: cannot be paralyzed. */
+    | 'paralysisGuard'
+    /** Chesto Berry: cannot be put to sleep or made drowsy. */
+    | 'sleepGuard'
+    /** Rawst Berry: cannot be burned. */
+    | 'burnGuard'
+    /** Aspear Berry: cannot be frozen. */
+    | 'freezeGuard'
+    /** Lum Berry: all five of the above, and confusion. */
+    | 'lumGuard';
