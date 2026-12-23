@@ -195,7 +195,7 @@ export class RoomViewComponent {
     private readonly device = inject(InputDeviceService);
     protected readonly hintText = computed(() => this.hintFor(button => this.device.padGlyph(button)));
     /** The hint as a screen reader should say it: a pad's buttons by name. */
-    protected readonly hintSpoken = computed(() => this.hintFor(button => this.device.spokenShortcut([], [button], (key, params) => this.t(key, params))));
+    protected readonly hintSpoken = computed(() => this.hintFor(button => this.device.spokenShortcut([], [button], (key, params) => this.t(key, { ...params }))));
     protected readonly shown = computed(() => this.status().kind === 'shown');
     protected readonly statusText = computed(() => {
         const status = this.status();
