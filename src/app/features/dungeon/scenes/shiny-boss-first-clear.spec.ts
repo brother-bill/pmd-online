@@ -11,6 +11,7 @@ import { NEVER, of } from 'rxjs';
 import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossWasTaken, withBossTaken, type BossMet, type PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { bossRecruitChance, bossRecruitRoll } from '../lib/progression';
 import { DungeonRunService } from '../services/dungeon-run.service';
@@ -67,6 +68,7 @@ function device(cleared: readonly string[] = []) {
     const db = new FakeDatabaseService();
     const clearedIds = new Set(cleared);
     const roster: { species: string; shiny: boolean }[] = [];
+    let bossesTaken: PmdBossesTakenRecord | undefined;
     const rowOf = async (id: string) => (await db.getRunState(id)) as PmdRunState | null;
 
     /** Beat the boss of a run and settle it. */
@@ -108,6 +110,10 @@ function device(cleared: readonly string[] = []) {
                     roster.push({ species, shiny: o.shiny === true });
                     return {};
                 },
+                noteBossTaken: async (boss: BossMet, taken: boolean) => {
+                    bossesTaken = withBossTaken(bossesTaken, boss, taken);
+                },
+                wasBossTaken: async (boss: BossMet) => bossWasTaken(bossesTaken, boss),
                 earnMoney: () => undefined,
                 awardRp: () => void steps.push('rp'),
                 getMissions: async () => [],
