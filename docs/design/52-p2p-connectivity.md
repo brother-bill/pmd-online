@@ -908,7 +908,9 @@ is its own. Only the skewed device can correct itself.
   the graph, and `nostr-clock.spec.ts` drives the installed module (the
   patched export, `created_at`, `since`, and that the event is still signed),
   so a patch that no longer applies fails there. Upstream has no such option
-  in 0.27 either; filing one is the way to drop the patch.
+  in 0.27 either; we asked for one on 2026-12-23
+  ([dmotz/trystero#219](https://github.com/dmotz/trystero/issues/219), text in
+  [`docs/audit/upstream-fixes.md`](../audit/upstream-fixes.md)).
 - **Trystero 0.27 (2026-12-23) subscribes 60 seconds back** (`since: now - 60`)
   by itself. That helps two clocks a little apart. It does nothing for this
   case: a strfry relay still refuses the event of a device 47 minutes slow

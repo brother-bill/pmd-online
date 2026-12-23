@@ -119,7 +119,12 @@ interface MenuPrompt {
 }
 
 /** The banner lines `checkOnBoot` raises, so the hub can take its own back down. */
-const ARRIVED_KEYS: ReadonlySet<string> = new Set(['story.gift.notice.arrived', 'story.gift.notice.arrivedMany']);
+const ARRIVED_KEYS: ReadonlySet<string> = new Set([
+    'story.gift.notice.arrived',
+    'story.gift.notice.arrivedMany',
+    'story.gift.notice.message',
+    'story.gift.notice.messageMany',
+]);
 
 interface Answer {
     status: number;
@@ -260,8 +265,14 @@ export class GiftService {
                 // The main menu's prompt says it already, and better: it opens them.
                 if (this.menuPromptRaised) return;
                 const waiting = this._gifts().filter(gift => gift.status === 'pending' && !this.offered.has(gift.id));
-                if (waiting.length === 1) this.notices.show('story.gift.notice.arrived');
-                else if (waiting.length > 1) this.notices.show('story.gift.notice.arrivedMany', { count: waiting.length });
+                if (waiting.length === 0) return;
+                // Messages alone are never announced as a gift; a mix is.
+                const messages = waiting.every(isMessageOnly);
+                if (waiting.length === 1) {
+                    this.notices.show(messages ? 'story.gift.notice.message' : 'story.gift.notice.arrived');
+                } else {
+                    this.notices.show(messages ? 'story.gift.notice.messageMany' : 'story.gift.notice.arrivedMany', { count: waiting.length });
+                }
             })
             .catch(this.crashReports.reportRejection('gifts/boot-check'));
     }

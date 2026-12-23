@@ -55,6 +55,13 @@
  * map's layer, the Colosseum crowd). An object that frees its own art is no
  * lead, so `isDestroyed` counts as destroyed too.
  *
+ * …and so is an object that has no texture yet. The title's looping `Video`
+ * shows nothing until its first frame is decoded, and the loading screen's
+ * art (`front-door-textures.ts`) is freed as the title comes up: whichever
+ * key went, the empty Video was found "without a frame" and reported ("A
+ * texture was removed under a live Video in TitleScene", texture `bootGlow`,
+ * read 2026-12-23). The `destroy` in those stacks is the texture's own.
+ *
  * The removal event alone did not hold the floor. PMD-ONLINE-M went on in
  * Chrome's words ("Cannot read properties of null (reading 'resolution') at
  * initialize.run", 171 events, 2026-12-07 to -08, #6007): `initialize.run`
@@ -218,6 +225,17 @@ export function isDestroyedObject(object: object): boolean {
     return fields.isDestroyed === true || ('scene' in object && fields.scene == null);
 }
 
+/**
+ * Has this object never been given a texture? Phaser's `Texture` components
+ * start with `texture` and `frame` both null, and a `Video` keeps them so
+ * until its first decoded frame. A removal leaves the dead frame and its
+ * texture on the object, so two nulls mean it never held one. A double with
+ * no `texture` field is not taken as one.
+ */
+function neverTextured(object: ObjectLike): boolean {
+    return object.texture === null && object.frame == null;
+}
+
 /** Does this object show a texture frame (an Image, a Sprite, a Text…)? */
 function showsFrame(object: ObjectLike): boolean {
     return 'frame' in object && typeof object.setTexture === 'function';
@@ -265,7 +283,7 @@ export function repairOrphanedObjects(scenes: readonly SceneLike[], texture?: st
             // A body destroyed this step, still in the update list's queue.
             if (isDestroyedObject(node)) return;
             const object = node as ObjectLike;
-            if (repairOrphanedObject(object)) {
+            if (!neverTextured(object) && repairOrphanedObject(object)) {
                 found.push({ scene: key, live, ...describe(object), ...(texture ? { texture } : {}) });
             }
             if (Array.isArray(object.list)) for (const child of object.list) visit(child, depth + 1);

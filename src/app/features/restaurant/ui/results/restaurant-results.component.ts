@@ -212,6 +212,7 @@ export class RestaurantResultsComponent {
     protected readonly title = computed(() => {
         const run = this.s.run;
         if (this.data.mode === 'tutorial') return this.t('story.restaurant.tutorial.resultsTitle');
+        if (this.data.mode === 'weekly') return this.t('story.restaurant.weekly.resultsTitle', { layout: this.t(this.s.blueprintKey) });
         if (!run) return this.t('story.restaurant.results.title', { layout: this.t(this.s.blueprintKey) });
         if (run.status === 'complete') return this.t('story.restaurant.results.runComplete');
         if (run.status === 'lost') return this.t('story.restaurant.results.dayLost', { day: run.day });
@@ -225,7 +226,12 @@ export class RestaurantResultsComponent {
         const pay = this.data.payout;
         const lines: PayLine[] = [];
         const say = (key: string, params?: Record<string, string | number>) => lines.push({ text: this.t(key, params) });
-        if (!pay.fresh) {
+        const weekly = pay.weekly;
+        if (weekly && !weekly.kept) {
+            say('story.restaurant.weekly.notKept');
+        } else if (weekly && !pay.fresh) {
+            say('story.restaurant.weekly.replay');
+        } else if (!pay.fresh) {
             say('story.restaurant.results.alreadyPaid');
         } else if (pay.run) {
             say('story.restaurant.results.lastShare', { share: pay.share });
@@ -266,6 +272,8 @@ export class RestaurantResultsComponent {
         }
         if (pay.newBest && pay.fresh) say('story.restaurant.results.newBest');
         if (pay.run?.newBestRun) say('story.restaurant.results.newBestRun');
+        if (weekly?.newBest) say('story.restaurant.weekly.newBest');
+        if (weekly?.best) say('story.restaurant.weekly.best', { ...weekly.best });
         return lines;
     });
 

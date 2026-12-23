@@ -1,4 +1,5 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
+import { chefPaceOver, type ChefPace, type ChefTrailRow } from './chef-pace';
 
 /**
  * Movement parity in the café (owner 2026-11-26: "it would be nice if
@@ -22,7 +23,10 @@ interface PaceWindow {
         worldClientPoint(x: number, y: number): { x: number; y: number; onCanvas: boolean } | null;
         restaurantState(): { tick: number; self: number; chefs: { x: number; y: number; move: number; run?: number; held: number; face: number }[] } | null;
         restaurantGrid(): KitchenGridView | null;
+        restaurantChefTrail(on: boolean): ChefTrailRow[] | null;
     };
+    /** `chefPace`'s recording: every machine tick from before the press. */
+    __chefTrail?: ChefTrailRow[] | null;
 }
 
 /** `__pmdTestApi.walkerPace()`: the district walker's pace this frame. */
@@ -74,26 +78,6 @@ export async function walkerPace(page: Page, direction: 'ArrowLeft' | 'ArrowRigh
     }
 }
 
-/** The chef's pace over at least `ticks` of the machine's own ticks: units a tick, and whether it ran. */
-export interface ChefPace {
-    unitsPerTick: number;
-    sprinting: boolean;
-}
-
-/** One machine tick as `chefPace`'s recorder saw it. */
-interface PaceSample {
-    tick: number;
-    x: number;
-    move: number;
-    run: boolean;
-}
-
-/** `chefPace`'s in-page recorder (`window.__paceRecorder`): every tick from before the press. */
-interface PaceRecorder {
-    list: PaceSample[];
-    on: boolean;
-}
-
 /** How the chef is moved for `chefPace`: the arrow keys (Shift for a sprint), or the virtual pad's stick (Ⓑ for a sprint). */
 export type PaceInput = 'keys' | 'stick';
 
@@ -124,10 +108,10 @@ export function clearRun(grid: Pick<KitchenGridView, 'w' | 'way'>, x: number, y:
  * ticks in which nothing could stop it: the direction is the side with the
  * longer clear run (`clearRun`), and that run must hold the whole sample at
  * the top speed, or this throws rather than measure a walk into a counter. The
- * sample starts on the first tick the machine shows the chef moving that
- * way (a moving chef has stepped on that tick; an in-page recorder started
- * before the press sees it), a tick ending at the run's end is left out,
- * and every tick in it must have moved the chef. `sprint` holds Shift with the keys, or the pad's Ⓑ
+ * machine's own ticks are recorded from before the press
+ * (`restaurantChefTrail`), and `chefPaceOver` reads the pace off them: from
+ * the first tick the chef moves that way, without a tick ending at the
+ * run's end, and every tick in it must have moved the chef. `sprint` holds Shift with the keys, or the pad's Ⓑ
  * (button 1) with the stick.
  */
 export async function chefPace(page: Page, input: PaceInput, sprint: boolean): Promise<ChefPace> {
@@ -241,67 +225,41 @@ export async function chefPace(page: Page, input: PaceInput, sprint: boolean): P
             { x: down ? sign : 0, b: down && sprint },
         );
     };
-    // The recorder runs BEFORE the key goes down, every frame, so the sample
-    // starts on the first tick the machine moves the chef, not on whatever
-    // tick the page has reached once a wait sent after the press arrives.
-    // That wait used to be the sampler: a press and a CDP round trip late,
-    // the chef had already run three sprint ticks of its lane (576 of 1444
-    // units, 2026-11-29), and a loaded nightly ran the window's last tick
-    // into the counter (642 units over four ticks, read as a 160.5 sprint).
-    await page.evaluate(() => {
-        const w = window as unknown as PaceWindow & { __paceRecorder?: PaceRecorder };
-        const list: PaceSample[] = [];
-        const recorder: PaceRecorder = { list, on: true };
-        const record = () => {
-            if (!recorder.on) return;
-            const s = w.__pmdTestApi.restaurantState();
-            const c = s?.chefs[s.self];
-            if (s && c && (list.length === 0 || list[list.length - 1].tick !== s.tick)) {
-                list.push({ tick: s.tick, x: c.x, move: c.move, run: c.run === 1 });
-            }
-            requestAnimationFrame(record);
-        };
-        w.__paceRecorder = recorder;
-        record();
+    // Recorded BEFORE the key goes down, so the sample starts on the first
+    // tick the machine moves the chef, not on whatever tick the page has
+    // reached once a wait sent after the press arrives (2026-11-29: three
+    // sprint ticks of the lane were gone by then). And recorded by the
+    // machine, not by a frame reading its state: a frame that ran late
+    // applied two ticks at once, and a sampler that saw 383, 384 and 386
+    // had no tick 385 to end on (nightly 2026-12-23).
+    const recording = await page.evaluate(() => {
+        const w = window as unknown as PaceWindow;
+        w.__chefTrail = w.__pmdTestApi.restaurantChefTrail(true);
+        return !!w.__chefTrail;
     });
+    if (!recording) throw new Error('chefPace: no service to record');
     await press(true);
     try {
-        // The recorded ticks from the first one moving this way, until the
-        // window is long enough or the chef reaches the end of its clear run.
-        const recorded = (await (
+        // Until the window is long enough or the chef reaches the end of its clear run.
+        const dir = sign > 0 ? 3 : 7;
+        const trail = (await (
             await page.waitForFunction(
                 ({ want, dir, ticks, x0, sign, room }) => {
-                    const list = (window as unknown as { __paceRecorder?: PaceRecorder }).__paceRecorder?.list ?? [];
-                    const from = list.findIndex(sample => sample.move === dir && sample.run === want);
-                    if (from < 0) return null;
-                    const last = list[list.length - 1];
-                    const atEdge = sign * (last.x - x0) >= room;
-                    return last.tick >= list[from].tick + ticks || atEdge ? list.slice(from) : null;
+                    const trail = (window as unknown as PaceWindow).__chefTrail ?? [];
+                    const first = trail.find(row => row.move === dir && row.run === want);
+                    const last = trail[trail.length - 1];
+                    return first && (last.tick >= first.tick + ticks || sign * (last.x - x0) >= room) ? trail : null;
                 },
-                { want: sprint, dir: sign > 0 ? 3 : 7, ticks, x0: chef.x, sign, room },
+                { want: sprint, dir, ticks, x0: chef.x, sign, room },
                 { timeout: 15_000, polling: 'raf' },
             )
         ).jsonValue())!;
-        // A tick that ends at the run's end may have been cut short by what
-        // is there; every tick before it moved a whole table entry.
-        const samples = recorded
-            .filter(sample => sample.tick <= recorded[0].tick + ticks)
-            .filter(sample => sign * (sample.x - chef.x) < room);
-        const first = samples[0];
-        const last = samples[samples.length - 1];
-        if (!first || last.tick - first.tick < 2) {
-            throw new Error(`chefPace: fewer than two whole ticks before the chef at (${chef.x},${chef.y}) reached the end of its ${room}-unit run: ${JSON.stringify(recorded)}`);
-        }
-        for (let i = 1; i < samples.length; i++) {
-            const step = Math.abs(samples[i].x - samples[i - 1].x);
-            if (step === 0 || samples[i].move === 0) throw new Error(`chefPace: the chef stood still on tick ${samples[i].tick}: ${JSON.stringify(samples)}`);
-        }
-        return { unitsPerTick: Math.abs(last.x - first.x) / (last.tick - first.tick), sprinting: samples.every(sample => sample.run) };
+        return chefPaceOver(trail, { dir, run: sprint, x0: chef.x, room, ticks });
     } finally {
         await page.evaluate(() => {
-            const w = window as unknown as { __paceRecorder?: PaceRecorder };
-            if (w.__paceRecorder) w.__paceRecorder.on = false;
-            delete w.__paceRecorder;
+            const w = window as unknown as PaceWindow;
+            w.__pmdTestApi.restaurantChefTrail(false);
+            delete w.__chefTrail;
         });
         await press(false);
         await page.waitForFunction(() => {
