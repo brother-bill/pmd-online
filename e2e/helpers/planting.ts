@@ -130,7 +130,7 @@ export function plantingGuide(page: Page): Locator {
  * clock pinned at this instant. Trusted, because an untrusted clock plants
  * no `plantedAt` and grows nothing (#1453, #4607); the Forest, because it is
  * a pilot camp, so its 3D view is offered. `resetGame` unpins the clock and
- * stores 2D for the camp, so the plot comes up in 2D.
+ * pins 2D for the camp, so the plot comes up in 2D.
  */
 export async function standOnForestPlot(page: Page): Promise<void> {
     await page.evaluate(async () => {
@@ -278,29 +278,24 @@ export function camp3dDampBeds(page: Page): Promise<number | null> {
     return page.evaluate(() => ((window as any).__pmdTestApi.camp3d?.state()?.counts?.damp ?? null) as number | null);
 }
 
-/** The dock's 3D switch: the camp's offer in 2D, its "2D view" while 3D is up. */
-function dockButton(page: Page, name: string): Locator {
-    return page.locator('app-hud-dock').getByRole('button', { name, exact: true });
-}
-
 /**
- * Up into the camp's 3D view by the dock's "3D view (preview)", and wait for
+ * Up into the camp's 3D view by the dock's "3D view", and wait for
  * a second drawn frame. Resolves the 3D canvas.
  */
 export async function openCamp3d(page: Page): Promise<Locator> {
     await expect
         .poll(() => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state().offered), { message: 'the Forest offers no 3D view' })
         .toBe(true);
-    await dockButton(page, '3D view (preview)').click();
+    await page.locator('app-hud-dock').getByRole('button', { name: '3D view', exact: true }).click();
     const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await camp3dState(page))?.frames ?? 0, { message: 'the camp drew no second frame', timeout: 30_000 }).toBeGreaterThan(1);
     return canvas;
 }
 
-/** Back to the painted camp by the dock's "2D view"; the 3D probe goes with the view. */
+/** Back to the painted camp by the suite's pin (a player has no way to 2D); the 3D probe goes with the view. */
 export async function closeCamp3d(page: Page, canvas: Locator): Promise<void> {
-    await dockButton(page, '2D view').click();
+    await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.pin2d());
     await expect(canvas).toBeHidden();
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
 }

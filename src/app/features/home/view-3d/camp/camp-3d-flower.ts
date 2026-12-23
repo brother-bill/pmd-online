@@ -2,10 +2,12 @@ import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { flowerPoseFor } from '../../config/flower-pose.config';
+import { packFlowers, packHasBud } from '../../../../shared/config/pack-flowers.config';
 import { budLiftFor } from '../../lib/flower-pose-fit';
 import type { FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { FlowerLook } from '../../../../shared/lib/garden/garden';
+import type { ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 
 /**
  * A flower bed's model in the camp (doc 31 §2.4, the art order's §3).
@@ -71,10 +73,12 @@ export function flowerHeads(model: THREE.Object3D): THREE.Object3D[] {
 /**
  * Pose every head node as the species' row says (`flowerPoseFor`): a bud
  * scaled toward its pivot and raised by its lift (`budLiftFor`), a wilt
- * tipped forward about its own pivot.
+ * tipped forward about its own pivot. A bud with a file of its own
+ * (`packHasBud`) stands as its file has it.
  */
 export function poseFlowerHead(model: THREE.Object3D, stage: FlowerLook['stage'], species: FlowerSpecies | undefined): void {
     if (stage !== 'bud' && stage !== 'wilted') return;
+    if (packFlowers() && packHasBud(species, stage)) return;
     const pose = flowerPoseFor(species);
     for (const head of flowerHeads(model)) {
         if (stage === 'bud') {
@@ -136,5 +140,28 @@ export function plantPerCell(model: THREE.Object3D, cells: { readonly w: number;
         copy.position.set(offset.x / scaleX, 0, offset.z / scaleZ);
         copy.userData[FLOWER_PLANT_CELL] = index;
         model.add(copy);
+    });
+}
+
+/** How much of its cell a plant's own shade covers, across: about its leaves, not the whole cell. */
+const PLANT_SHADE_SHARE = 0.5;
+const shadeAt = new THREE.Vector3();
+
+/**
+ * What a standing flower bed's contact shadow is laid over: one small
+ * footprint under each plant, where one over the whole bed would read as a
+ * dark tile between plants that stand apart. Null for anything that is not
+ * a flower (`userData['flower']`, set as it is stood).
+ */
+export function flowerFootprints(standing: THREE.Object3D): ContactBlob[] | null {
+    if (standing.userData['flower'] === undefined) return null;
+    const plants: THREE.Object3D[] = [];
+    standing.traverse(child => {
+        if (child.userData[FLOWER_PLANT_CELL] !== undefined) plants.push(child);
+    });
+    const w = CAMP_3D.worldPerPx * CELL_PX * PLANT_SHADE_SHARE;
+    return (plants.length ? plants : [standing]).map(plant => {
+        const { x, y, z } = plant.getWorldPosition(shadeAt);
+        return { x, y, z, w, d: w };
     });
 }

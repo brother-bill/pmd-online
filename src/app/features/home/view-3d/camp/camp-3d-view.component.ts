@@ -18,7 +18,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
-import { ConnectionHealthService, LibGameButtonDirective, LibGameStageDirective } from '@singularity/ngx-ui';
+import { ConnectionHealthService, LibGameStageDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { environment } from '../../../../../environments/environment';
@@ -38,6 +38,7 @@ import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
@@ -45,11 +46,13 @@ import { TownLightingService } from '../../../../core/services/scene-lighting/to
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { PANEL_DECORATE, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { PANEL_DECORATE, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { loadCampSeason } from '../../lib/camp-season-load';
+import type { CampSeasonSet } from './camp-3d-season';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
@@ -187,14 +190,14 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * as one) the walk's buttons are ONE row (owner 2026-11-23: "UI buttons
  * take up too much space"; 2026-11-30: the two-column panel "takes up too
  * much height", and the toolbar should scroll sideways rather than stack):
- * rotate left and right, zoom in and out as one control, recenter, Decorate
- * and "2D view", all icons in 44 px boxes (`VIEW_3D_PHONE_ROW`), with no key
+ * rotate left and right, zoom in and out as one control, recenter and
+ * Decorate, all icons in 44 px boxes (`VIEW_3D_PHONE_ROW`), with no key
  * text, scrolling sideways where it does not fit, and a pinch icon beside it
  * until the player first pinches. Editing on touch keeps the two turns
  * behind their fold toggle (owner 2026-11-06, remembered on the device,
  * `View3dTouchService`); editing in a narrow window, the five camera icons
  * in the row. A desktop keeps the full strip, Recenter with its words, and
- * Decorate and "2D view" stay the HUD dock's.
+ * Decorate stays the HUD dock's.
  *
  * On the way out everything is disposed, the context force-lost and Phaser
  * woken BEFORE the view reports itself gone (`Camp3dWalkService.attach`),
@@ -240,7 +243,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameButtonDirective, LibGameStageDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent, PmdSpeechBubbleComponent],
+    imports: [LibGameStageDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent, PmdSpeechBubbleComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.editing]': 'editing()' },
     /*
@@ -442,6 +445,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly ui = inject(UiSettingsService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
+    private readonly clock = inject(ServerClock);
     private readonly townLighting = inject(TownLightingService);
     private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
@@ -541,7 +545,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly phone = inject(View3dPhoneService).isPhone;
     /**
      * The phone row (owner 2026-11-23, 2026-11-30): walking on a phone, every
-     * camera button and Decorate and "2D view" are icons in ONE row
+     * camera button and Decorate are icons in ONE row
      * (`View3dCameraToolsComponent.panel`). Walking only: the HUD's buttons
      * are the row's while it stands.
      */
@@ -554,7 +558,7 @@ export class Camp3dViewComponent implements OnInit {
     /**
      * The camera buttons, named, with the key each stands for (the lake's
      * strip is the same table): all five on a desktop, Recenter with its
-     * words; all five as icons, then the row's own two walking, on the phone
+     * words; all five as icons, then the row's own Decorate walking, on the phone
      * row; the turns alone editing on touch.
      */
     protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
@@ -572,8 +576,8 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * Decorate (where the house editor's entry shows it at all: refused,
-     * described by its reason, where it cannot open) and "2D view", as the
-     * phone row's icons, each with its key for `aria-keyshortcuts`. No
+     * described by its reason, where it cannot open), as the phone row's
+     * icon, with its key for `aria-keyshortcuts`. No
      * Residents: nobody lives in the camp.
      */
     private panelHudTools(): View3dCameraTool[] {
@@ -591,15 +595,15 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * What the canvas answers to, for `aria-keyshortcuts`: the directions
-     * and W/A/S/D (the walk's, or the editor's cursor), then interact and the
-     * 2D/3D toggle walking, or confirm and the Controls key editing, and the
+     * and W/A/S/D (the walk's, or the editor's cursor), then interact
+     * walking, or confirm and the Controls key editing, and the
      * camera's — all from the player's bindings, so a remap re-labels it.
      */
     protected readonly keyShortcuts = computed(() => {
         this.bindings.bindings();
         const verbs = this.editing()
             ? [INPUT_ACTIONS.HOME_CONFIRM]
-            : [INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D];
+            : [INPUT_ACTIONS.HOME_INTERACT];
         const tokens = [
             ...WALK_KEY_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             'w', 'a', 's', 'd',
@@ -631,7 +635,7 @@ export class Camp3dViewComponent implements OnInit {
                 ...turns,
             };
         }
-        return { interact: first(INPUT_ACTIONS.HOME_INTERACT), view: first(INPUT_ACTIONS.HOME_VIEW_3D), ...turns };
+        return { interact: first(INPUT_ACTIONS.HOME_INTERACT), ...turns };
     });
 
     /**
@@ -687,7 +691,7 @@ export class Camp3dViewComponent implements OnInit {
             untracked(() => this.scene?.setGraphics(settings));
         });
         effect(() => {
-            const limits = this.graphics.limits();
+            const limits = this.graphics.campLimits();
             untracked(() => this.scene?.setLimits(limits));
         });
         effect(() => {
@@ -777,8 +781,8 @@ export class Camp3dViewComponent implements OnInit {
         }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
-        // The phone row carries Decorate and "2D view" while it stands, so
-        // the dock leaves its own out; walking only, given back on the way out.
+        // The phone row carries Decorate while it stands, so the dock
+        // leaves its own out; walking only, given back on the way out.
         effect(() => {
             const held = this.touchPanel();
             untracked(() => this.hudPanel.hold(held));
@@ -790,14 +794,10 @@ export class Camp3dViewComponent implements OnInit {
         if (step.tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), step.preset));
     }
 
-    /** A camera button: one step of the gesture it stands for; the phone row's Decorate and "2D view" their own. */
+    /** A camera button: one step of the gesture it stands for; the phone row's Decorate its own. */
     protected pressTool(command: string): void {
         if (command === PANEL_DECORATE) {
             this.editor.pressDecorate();
-            return;
-        }
-        if (command === PANEL_TO_2D) {
-            this.walk.to2d();
             return;
         }
         const known = camp3dCameraCommand(command);
@@ -824,11 +824,13 @@ export class Camp3dViewComponent implements OnInit {
         let field: CampHeightfield;
         let gardenDay: string | undefined;
         let crowns: CampCrowns;
+        let season: CampSeasonSet | null;
         try {
-            [field, gardenDay, crowns] = await Promise.all([
+            [field, gardenDay, crowns, season] = await Promise.all([
                 this.loadField(facts.terrainId),
                 this.garden.today().catch(() => undefined),
                 this.loadCrowns(),
+                loadCampSeason(facts.terrainId, this.clock.gameDay(), this.crashReports.reportRejection('camp-3d/season')),
             ]);
         } catch (error) {
             this.crashReports.reportRejection('camp-3d/heightmap')(error);
@@ -849,6 +851,7 @@ export class Camp3dViewComponent implements OnInit {
                 source,
                 field,
                 crowns,
+                season,
                 resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 sheets: key => this.sheets.get('objects', key),
                 // A watering's drops and splash: the sheets the 2D plot plays.
@@ -873,7 +876,7 @@ export class Camp3dViewComponent implements OnInit {
                     this.autoRun.begin(gpu);
                     return this.graphics.settings();
                 },
-                limits: this.graphics.limits(),
+                limits: this.graphics.campLimits(),
                 timeOfDay: this.timeOfDay(),
                 gardenDay,
                 models: {
@@ -883,7 +886,7 @@ export class Camp3dViewComponent implements OnInit {
                     manifest: () => this.prefetch.manifest(),
                     prefetched: this.prefetch,
                     // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
-                    registry: isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined,
+                    registry: season?.registry ?? (isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined),
                 },
             });
         } catch (error) {
@@ -1170,7 +1173,7 @@ export class Camp3dViewComponent implements OnInit {
         } else {
             // Whole px: a camera easing to rest moves the point by fractions
             // of one for many frames, and each would be a change-detection pass.
-            const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, scene.actorLift(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld), width, height);
+            const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
             const chipX = Math.round(at.x);
             const chipY = Math.round(promptChipFootY(at.y, head?.y ?? null));
             const chip = this.promptChip();
@@ -1179,7 +1182,7 @@ export class Camp3dViewComponent implements OnInit {
         const chips: ChatChip[] = [];
         for (const line of frame.chat) {
             const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
-            const spot = body ? scene.plotToCanvas(body.x, body.y, scene.actorLift(body.x, body.y, CAMP_3D.chatHeadWorld), width, height) : null;
+            const spot = body ? scene.plotToCanvas(body.x, body.y, CAMP_3D.chatHeadWorld, width, height) : null;
             if (!spot) continue;
             const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
             chips.push({
@@ -1203,7 +1206,7 @@ export class Camp3dViewComponent implements OnInit {
     private updateEmoteChips(scene: Camp3dScene, frame: PlotFrame, width: number, height: number): void {
         const chips: EmoteChip[] = [];
         for (const emote of frame.emotes ?? []) {
-            const at = scene.plotToCanvas(emote.x, emote.y, scene.actorLift(emote.x, emote.y, CAMP_3D.chatHeadWorld), width, height);
+            const at = scene.plotToCanvas(emote.x, emote.y, CAMP_3D.chatHeadWorld, width, height);
             if (at) chips.push({ glyph: emote.glyph, color: emote.color, x: Math.round(at.x), y: Math.round(at.y) });
         }
         const current = this.emoteChips();

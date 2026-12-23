@@ -28,6 +28,7 @@ function grandYard(): RoomLayout {
 function scene(options: { snapshot?: { terrain: string; rooms: RoomLayout[] } | null; rooms?: RoomLayout[] } = {}) {
     const applyRooms = vi.fn(async (_rooms: RoomLayout[]) => undefined);
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
+        view2d: { camp: () => false, room: () => false },
         visits: { snapshot: () => options.snapshot ?? null, readOnly: () => !!options.snapshot },
         editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), applyRooms },
         terrains: { def: () => terrainFor('garden') },

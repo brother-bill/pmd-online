@@ -19,6 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { terrainFor } from '../../../../../shared/config/terrain-registry';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -475,6 +476,8 @@ export class PersianBankDialogComponent {
     private readonly deedsService = inject(HomeDeedsService);
     private readonly yardPlots = inject(HomeYardPlotsService);
     private readonly homes = inject(HomeService);
+    /** 2D-only mode (owner 2026-12-21): no ground picker. */
+    private readonly view2d = inject(View2dOnlyService);
     protected readonly buying = signal(false);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
@@ -629,8 +632,13 @@ export class PersianBankDialogComponent {
      * house on the ground they already chose, not a second move. And a
      * failure to open the picker costs nothing — the default terrain is a
      * real camp, and the Wares row can still move them.
+     *
+     * Not asked in 2D-only mode (`View2dOnlyService.camp`, owner
+     * 2026-12-21): the camp is not customizable there. Nothing is written,
+     * so a device that later draws 3D is asked then.
      */
     private async maybeAskForGround(): Promise<void> {
+        if (this.view2d.camp()) return;
         try {
             await this.terrains.load();
             if (this.terrains.chosen()) return;

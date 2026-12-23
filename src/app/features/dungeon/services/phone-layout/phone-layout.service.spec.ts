@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -56,7 +57,7 @@ describe('PhoneLayoutService', () => {
 
     it('is what the HUD overlay folds its bottom bar (the leader), map and team rail on', () => {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const { store } = setup(true);
         const fixture = TestBed.createComponent(DungeonHudOverlayComponent);

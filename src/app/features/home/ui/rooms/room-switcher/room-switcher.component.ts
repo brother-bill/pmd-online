@@ -1,0 +1,155 @@
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
+import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
+import type { PackRoomSet } from '../../../view-3d/rooms/pack-room';
+import { roomLabel, roomPicture } from '../room-view/room-view.component';
+
+/**
+ * Which room is on show, over the view: the one before and the one after,
+ * each with its picture, and between them the name, which opens every room
+ * at once as pictures to choose from.
+ */
+@Component({
+    selector: 'app-room-switcher',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '(keydown.escape)': 'close($event)' },
+    imports: [HudIconComponent, LibGameButtonDirective, LibGameSearchComponent, PmdDialogScrollDirective],
+    template: `
+        <div class="bar" role="group" [attr.aria-label]="t('packRooms.list')">
+            <button type="button" libGameBtn variant="secondary" data-testid="room-back" [attr.aria-label]="t('packRooms.roomBack', { name: label(before()) })" (click)="go(before())">
+                <app-hud-icon name="chevron-left" />
+                @if (picture(before()); as picture) {
+                    <img [src]="picture" alt="" />
+                }
+            </button>
+            <button #name type="button" libGameBtn variant="secondary" class="name" data-testid="room-all" [attr.aria-expanded]="open()" (click)="flip()">
+                {{ label(selected()) }}
+                <app-hud-icon [name]="open() ? 'chevron-up' : 'chevron-down'" />
+            </button>
+            <button type="button" libGameBtn variant="secondary" data-testid="room-on" [attr.aria-label]="t('packRooms.roomOn', { name: label(after()) })" (click)="go(after())">
+                @if (picture(after()); as picture) {
+                    <img [src]="picture" alt="" />
+                }
+                <app-hud-icon name="chevron-right" />
+            </button>
+        </div>
+        @if (open()) {
+            <section class="gallery" [attr.aria-label]="t('packRooms.list')">
+                <lib-game-search class="search" data-testid="room-search" [label]="t('packRooms.searchRooms')" [clearLabel]="t('packRooms.clearSearch')" [(value)]="query" />
+                <p class="note" [class.sr-only]="kinds().length > 0" role="status">{{ kinds().length ? '' : t('packRooms.noRoom') }}</p>
+                <div #kindsAt class="kinds" appPmdDialogScroll>
+                    @for (kind of kinds(); track kind.key) {
+                        <div role="group" [attr.aria-label]="kind.name">
+                            <h3 class="kind">{{ kind.name }}</h3>
+                            <div class="tiles">
+                                @for (set of kind.sets; track set.id) {
+                                    <button type="button" libGameBtn variant="secondary" class="tile" [attr.data-room]="set.id" [attr.aria-pressed]="set.id === selected().id" (click)="go(set)">
+                                        @if (picture(set); as picture) {
+                                            <img [src]="picture" alt="" loading="lazy" />
+                                        }
+                                        <span>{{ label(set) }}</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    `,
+    styles: [
+        `
+            :host { position: absolute; inset: var(--ui-space-3); display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); pointer-events: none; z-index: 3; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; --lib-game-btn-padding: 2px 4px; --lib-game-btn-min-height: var(--ui-target-min); --hud-icon-size: var(--ui-icon-sm); }
+            button { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
+            .bar { display: flex; gap: 3px; padding: 3px; max-width: calc(100% - 60px); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
+            .bar img { width: 30px; height: 21px; object-fit: cover; border-radius: 2px; }
+            .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.96); pointer-events: auto; }
+            .search { display: flex; }
+            .note { margin: 0; }
+            .kinds { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ui-space-3); }
+            .kind { margin: 0 0 var(--ui-space-1); font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1))); line-height: 1.3; }
+            .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+            .tile > * { display: block; }
+            .tile img { width: 100%; aspect-ratio: 10 / 7; object-fit: cover; border-radius: 2px; background: #0a0c14; }
+        `,
+    ],
+})
+export class RoomSwitcherComponent {
+    readonly rooms = input.required<readonly PackRoomSet[]>();
+    readonly selected = input.required<PackRoomSet>();
+    readonly picked = output<PackRoomSet>();
+
+    protected readonly open = signal(false);
+    protected readonly query = signal('');
+    protected readonly picture = roomPicture;
+    private readonly name = viewChild.required<string, ElementRef<HTMLElement>>('name', { read: ElementRef });
+    private readonly kindsAt = viewChild<string, ElementRef<HTMLElement>>('kindsAt', { read: ElementRef });
+    private readonly injector = inject(Injector);
+    private readonly translations = inject(TranslationService);
+    private readonly at = computed(() => this.rooms().findIndex(({ id }) => id === this.selected().id));
+    protected readonly before = computed(() => this.beside(-1));
+    protected readonly after = computed(() => this.beside(1));
+    protected readonly kinds = computed(() => {
+        const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const kinds = new Map<string, PackRoomSet[]>();
+        for (const set of this.rooms()) {
+            const label = this.label(set).toLowerCase();
+            if (!words.every(word => label.includes(word))) continue;
+            // The homes and the design rooms are the player's own: together, first.
+            const key = set.parts[0].home && !set.picture ? 'packRooms.own' : set.parts.length > 1 ? 'packRooms.joined' : set.labelKey;
+            kinds.set(key, [...(kinds.get(key) ?? []), set]);
+        }
+        return [...kinds].map(([key, sets]) => ({ key, name: this.t(key), sets }));
+    });
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.translations.instant(key, params) as string;
+    }
+
+    protected label(set: PackRoomSet): string {
+        return roomLabel((key, params) => this.t(key, params), set);
+    }
+
+    private beside(by: -1 | 1): PackRoomSet {
+        const rooms = this.rooms();
+        return rooms[(this.at() + by + rooms.length) % rooms.length];
+    }
+
+    protected go(set: PackRoomSet): void {
+        this.shut();
+        this.picked.emit(set);
+    }
+
+    protected close(event: Event): void {
+        if (!this.open()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.shut();
+    }
+
+    /** Open it at the room on show, not at the top of the list. */
+    protected flip(): void {
+        this.open.update(open => !open);
+        if (!this.open()) return;
+        afterNextRender(() => {
+            const kinds = this.kindsAt()?.nativeElement;
+            const tile = kinds?.querySelector<HTMLElement>('[aria-pressed="true"]');
+            if (!kinds || !tile) return;
+            // The dialog is magnified: what is measured on screen is not in the list's own pixels.
+            const [to, from] = [tile.getBoundingClientRect(), kinds.getBoundingClientRect()];
+            const zoom = from.height / Math.max(1, kinds.offsetHeight);
+            kinds.scrollTop += (to.top - from.top - (from.height - to.height) / 2) / (zoom || 1);
+        }, { injector: this.injector });
+    }
+
+    /** The list goes with whatever had focus in it: focus returns to the button that opened it. */
+    private shut(): void {
+        if (!this.open()) return;
+        this.open.set(false);
+        this.name().nativeElement.focus({ preventScroll: true });
+    }
+}

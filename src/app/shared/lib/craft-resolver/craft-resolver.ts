@@ -96,7 +96,7 @@ export function craftCountLimit(
     counts: ReadonlyMap<string, number>,
     fits: (outputQty: number) => boolean,
 ): CraftCountLimit {
-    if (recipe.output.kind === 'accessory') return { max: Math.min(1, affordable(recipe, counts)), limitedBy: 'once' };
+    if (recipe.output.kind === 'accessory' || recipe.output.kind === 'level') return { max: Math.min(1, affordable(recipe, counts)), limitedBy: 'once' };
     const byMaterials = affordable(recipe, counts);
     const byStack = Math.max(1, Math.floor(BALANCE.itemStackCap / recipe.output.qty));
     const max = Math.min(byMaterials, byStack);

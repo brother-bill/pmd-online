@@ -360,15 +360,14 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             }
         });
 
-        it('Escape puts the piece in hand back first, then goes back to 2D with the editor still open (#4474)', async () => {
+        it('Escape puts the piece in hand back first, then closes the editor (#4474, owner 2026-12-21)', async () => {
             const ui = await setup();
             ui.take();
             ui.press('Escape');
             expect(ui.home3d.isOpen(), 'the first Escape is the piece in hand').toBe(true);
             expect(ui.store.heldFurnitureId()).toBeNull();
             ui.press('Escape');
-            expect(ui.home3d.isOpen()).toBe(false);
-            expect(ui.store.open()).toBe(true);
+            expect(ui.store.open()).toBe(false);
         });
     });
 
@@ -456,7 +455,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.home3d.isOpen()).toBe(true);
             expect(document.activeElement).toBe(ui.canvas);
             // Again, and A on Move lifts; B then puts it back; B then opens
-            // the shut Bag (#4474 part 3); B then leaves 3D.
+            // the shut Bag (#4474 part 3); B then closes the editor.
             ui.pad.press(LibGamepadButton.A);
             await ui.settle();
             ui.pad.press(LibGamepadButton.A);
@@ -469,8 +468,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.bagOpen()).toBe(true);
             expect(ui.home3d.isOpen()).toBe(true);
             ui.pad.press(LibGamepadButton.B);
-            expect(ui.home3d.isOpen()).toBe(false);
-            expect(ui.store.open()).toBe(true);
+            expect(ui.store.open()).toBe(false);
             ui.undraw();
         });
 
@@ -490,7 +488,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.undraw();
         });
 
-        it('Escape closes the bar, then opens the shut Bag, then the surface: one layer a press', async () => {
+        it('Escape closes the bar, then opens the shut Bag, then closes the editor: one layer a press', async () => {
             const ui = await withBar();
             ui.press('Enter');
             await ui.settle();
@@ -504,7 +502,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.home3d.isOpen()).toBe(true);
             ui.canvas.focus();
             ui.press('Escape');
-            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.store.open()).toBe(false);
             ui.undraw();
         });
 
@@ -561,11 +559,10 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             await expect.poll(() => ui.store.room()!.placed.length).toBe(1);
         });
 
-        it('B goes back to 2D, the editor still open', async () => {
+        it('B from the open Bag closes the editor', async () => {
             const ui = await setup();
             ui.pad.press(LibGamepadButton.B);
-            expect(ui.home3d.isOpen()).toBe(false);
-            expect(ui.store.open()).toBe(true);
+            expect(ui.store.open()).toBe(false);
         });
 
         it('neither stick turns the camera: a right-stick flick or hold, any way, and the left stick leave it standing', async () => {

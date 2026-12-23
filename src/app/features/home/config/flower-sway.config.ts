@@ -1,3 +1,4 @@
+import { packFlowers } from '../../../shared/config/pack-flowers.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerSpecies } from '../../../shared/config/flower-genetics';
 import type { FlowerLeanRange } from '../lib/flower-pose-fit';
@@ -57,7 +58,14 @@ export const FLOWER_LEAN_ROWS: Readonly<Partial<Record<FlowerSpecies, Readonly<R
     gracidea: { head: [-6, 1.5], head_2: [-5.25, 6] },
 };
 
+/** The same for the pack flowers (`pack-flowers.config.ts`). */
+export const PACK_LEAN_ROWS: Readonly<Partial<Record<FlowerSpecies, Readonly<Record<string, FlowerLeanRange>>>>> = {
+    daisy: { head: [-1.75, 6] },
+    orchid: { head: [-6, 2.5], head_4: [-6, 4] },
+};
+
 /** The range this head leans in. */
-export function flowerLeanRange(species: FlowerSpecies | undefined, head: string): FlowerLeanRange {
-    return (species === undefined ? undefined : FLOWER_LEAN_ROWS[species]?.[head]) ?? FLOWER_LEAN_DEFAULT;
+export function flowerLeanRange(species: FlowerSpecies | undefined, head: string, pack = packFlowers()): FlowerLeanRange {
+    const rows = pack && species !== 'gracidea' ? PACK_LEAN_ROWS : FLOWER_LEAN_ROWS;
+    return (species === undefined ? undefined : rows[species]?.[head]) ?? FLOWER_LEAN_DEFAULT;
 }

@@ -6,7 +6,7 @@ import { CUSTOM_ELEMENTS_SCHEMA, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
@@ -457,7 +457,7 @@ describe('a pick reaches the ground menu as the bar’s press does', () => {
         const pad = new Subject<{ type: string; action: string }>();
         const submitAction = vi.fn();
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective, DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [

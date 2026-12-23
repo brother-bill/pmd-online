@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../../shared/config/model-registry';
 import { modelFileCandidates, type ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
@@ -28,7 +29,6 @@ import {
     type ModelViewerShown,
     type ModelViewerStage,
     type ModelViewerStageDeps,
-    type ModelViewerTime,
 } from './model-viewer';
 
 /**
@@ -163,7 +163,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     private readonly manifest: Promise<ModelManifest | null>;
 
     /** The camp's light rig over its three rows; no fog and no shadow map on a turntable. */
-    private readonly rig: StageLightRig<ModelViewerTime>;
+    private readonly rig: StageLightRig<StageTime>;
     private readonly hemi: THREE.HemisphereLight;
     private readonly sun: THREE.DirectionalLight;
     private readonly lamps = new Camp3dLights();
@@ -277,7 +277,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         };
     }
 
-    setTime(time: ModelViewerTime): void {
+    setTime(time: StageTime): void {
         const blend = campTimeBlend(time);
         this.rig.setBlend(blend);
         this.rig.follow(STAGE_CENTER, KEY_DISTANCE);

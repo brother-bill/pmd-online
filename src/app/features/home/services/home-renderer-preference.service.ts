@@ -2,65 +2,42 @@ import { Injectable, computed, signal } from '@angular/core';
 
 export type HomeRenderer = '2d' | '3d';
 
+/** Where the choice was kept while there was one, until 2026-12-21. */
 export const HOME_RENDERER_STORAGE_KEY = 'pmd:home-renderer';
 
 /**
- * The view a player who has never chosen gets (owner playtest 2026-10-07:
- * "the 3D view should be the DEFAULT view"). It is a WISH, not a promise:
- * the editor still asks the device (`HOME_3D_DEVICE`) and stays in 2D, with
- * the reason beside its toggle, where 3D cannot be drawn.
- */
-const DEFAULT_RENDERER: HomeRenderer = '3d';
-const HOME_RENDERERS: readonly HomeRenderer[] = ['2d', '3d'];
-
-/**
- * Which picture of the room walking and editing show on this device (ticket
- * #1583): the 2D room or the 3D one. Both edit.
+ * Which picture of the room is wanted: always the 3D one (owner
+ * 2026-12-21: "get rid of 2d view for everyone"; its furniture is 3D models,
+ * and 2D is not drawn for them). 2D is only what a device gets that cannot
+ * draw 3D, or where 3D failed: `HOME_3D_DEVICE` and the walk service's `held`
+ * say so, never a choice.
  *
- * Presentation only: it lives in localStorage and never enters the save, a
- * home snapshot or a party message, so a visitor never inherits it.
- *
- * Nothing is stored until the player presses the toggle. Until then — and
- * for anything unreadable in storage — `renderer()` is the default, 3D, and
- * `choice()` is null; once a press has stored a choice it wins every time.
+ * A choice of 2D stored by an older build is dropped unread, or that player
+ * would never leave it. `setRenderer` is for the e2e suite, whose software
+ * renderer draws 2D scenes many times faster (`__pmdTestApi.resetGame`), and
+ * for the way back out of that; it lasts for the page.
  */
 @Injectable({ providedIn: 'root' })
 export class HomeRendererPreferenceService {
     private readonly _choice = signal<HomeRenderer | null>(null);
 
-    /** What this device stored, or null when the player has never chosen. */
+    /** What a test pinned, or null: nothing else ever does. */
     readonly choice = this._choice.asReadonly();
-
-    /** The view the room and editor should open in: the stored choice, else the default. */
-    readonly renderer = computed<HomeRenderer>(() => this._choice() ?? DEFAULT_RENDERER);
+    readonly renderer = computed<HomeRenderer>(() => this._choice() ?? '3d');
 
     constructor() {
         try {
-            const stored = localStorage.getItem(HOME_RENDERER_STORAGE_KEY);
-            if (stored && HOME_RENDERERS.includes(stored as HomeRenderer)) {
-                this._choice.set(stored as HomeRenderer);
-            }
+            localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
         } catch {
-            /* Storage may be blocked; the default stands for this session. */
+            /* Storage may be blocked; then nothing is stored in it either. */
         }
     }
 
-    /** Forget this device's choice, returning to the default without storing it. */
     clearChoice(): void {
         this._choice.set(null);
-        try {
-            localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
-        } catch {
-            /* Storage blocked — the default still applies to this session. */
-        }
     }
 
     setRenderer(renderer: HomeRenderer): void {
         this._choice.set(renderer);
-        try {
-            localStorage.setItem(HOME_RENDERER_STORAGE_KEY, renderer);
-        } catch {
-            /* Storage full/blocked — the choice lasts for this session. */
-        }
     }
 }

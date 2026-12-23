@@ -218,19 +218,27 @@ export function campGroundMaterial(level: CampGroundDetail, uniforms: CampGround
 }
 
 /**
- * Grid lines along one axis: `coarse` apart from `from` to the camp's
- * `lo`, every `fine` across the camp, then `coarse` again to `to`. The
- * camp's own lines are exact multiples of `fine` from `lo`.
+ * Grid lines along one axis: every `fine` across the camp, `lo` to `hi`,
+ * then `coarse` apart out to `from` and `to`. Past `near` of the camp each
+ * step is an eighth longer than the last, up to `far`: a hill on the horizon
+ * drawn as finely as one by the fence was most of a phone's triangles.
  */
 export function gridLines(from: number, lo: number, hi: number, to: number, fine: number, coarse: number): number[] {
-    const lines: number[] = [];
-    const before = Math.max(0, Math.ceil((lo - from) / coarse));
-    for (let k = before; k >= 1; k--) lines.push(lo - k * coarse);
+    const { near, far } = CAMP_3D.world;
+    const out = (reach: number): number[] => {
+        const steps: number[] = [];
+        for (let at = 0, step = coarse; at < reach - 1e-6; steps.push(at)) {
+            if (at > near) step = Math.max(coarse, Math.min(far, step * 1.125));
+            at += step;
+        }
+        return steps;
+    };
     const steps = Math.round((hi - lo) / fine);
-    for (let k = 0; k <= steps; k++) lines.push(lo + k * fine);
-    const after = Math.max(0, Math.ceil((to - hi) / coarse));
-    for (let k = 1; k <= after; k++) lines.push(hi + k * coarse);
-    return lines;
+    return [
+        ...out(lo - from).reverse().map(at => lo - at),
+        ...Array.from({ length: steps + 1 }, (_, k) => lo + k * fine),
+        ...out(to - hi).map(at => hi + at),
+    ];
 }
 
 export function buildCampGround(world: CampWorld, options: CampGroundOptions): CampGround {

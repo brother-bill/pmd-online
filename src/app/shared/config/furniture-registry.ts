@@ -6,6 +6,7 @@ import type { RoomEffects } from './room-effects.config';
 import type { CraftStationId } from './craft-recipes.config';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { Compass } from '../lib/home-layout/facing';
+import { artPreviewBox } from '../lib/graphics/art-preview';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -323,6 +324,8 @@ export interface FurnitureDef extends ObjectConfig {
     /** Which Wares shelf stocks it (doc 31 §4 D1) — a shop tab, not a layer. */
     category: FurnitureCategory;
     source: FurnitureSource;
+    /** Sold and found nowhere any more; a placed or owned one still works (`ItemDef.retired`). */
+    retired?: true;
     /** Relative chance in the Wares daily rotation; 0 = never stocked. */
     shopWeight: number;
     /** Low-weight dungeon floor drop (doc 22 §5.2). */
@@ -693,7 +696,14 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         baseTexture,
         ...rest,
         ...(PERCH_ROWS.has(id) ? { perch: true as const } : {}),
+        ...previewArt(id),
     };
+}
+
+/** The art reset's preview box (`art-preview.ts`; dev or debugHooks only): new art box, no turnaround. */
+function previewArt(id: string): Partial<FurnitureDef> {
+    const art = artPreviewBox(id);
+    return art ? { art: { w: art.w, h: art.h }, turnaround: undefined } : {};
 }
 
 /**
@@ -714,11 +724,12 @@ function animatedProp(id: string, baseTexture: string, rest: FurnitureRow): Furn
  * (`flowers_town_1`), and every frame stands on pixel row 28, three empty
  * rows above the frame's bottom edge (measured on the delivered PNGs), so
  * `feet` is 3. A `shopWeight` above 0 is a `shop` species' bed on the
- * Wares roll; every other bed is reached through its species' `firstSeed`.
+ * Wares roll; every other bed is reached through its species' `firstSeed`,
+ * most of them on the garden shelf's rotation.
  * The row stays a `prop('<id>', '<sheet>', …)` call with its `itemTexture`
  * spelled out, which is the shape `scripts/audit-item-assets.ts` reads.
  */
-function stageStripBed(stock: Pick<FurnitureRow, 'shopWeight' | 'tint' | 'itemTexture'>): FurnitureRow {
+function stageStripBed(stock: Pick<FurnitureRow, 'shopWeight' | 'tint' | 'itemTexture' | 'retired'>): FurnitureRow {
     return {
         footprint: { w: 2, h: 2 },
         feet: 3,
@@ -1140,9 +1151,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('flowers_lotus_1', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf0d24a, itemTexture: 'Seed_Yellow.None' })),
     prop('flowers_lotus_2', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
     prop('flowers_lotus_wild', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xffd76b, itemTexture: 'Seed_Yellow.None' })),
-    prop('flowers_gracidea_1', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
-    prop('flowers_gracidea_2', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
-    prop('flowers_gracidea_wild', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_1', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_2', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_wild', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
 
     // ─── crop beds (doc 58 §4.2, item 4) ───
     //

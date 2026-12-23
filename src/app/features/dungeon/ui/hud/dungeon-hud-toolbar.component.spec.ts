@@ -10,6 +10,7 @@ import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The HUD view toolbar (doc 69 §3 [E]): since the owner's 2026-11-03
@@ -116,7 +117,7 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         it('names HUD focus mode\'s key, the one that lands on it, and draws it', () => {
             const { tool } = offered();
             expect(tool('skip').getAttribute('aria-keyshortcuts')).toBe('F6');
-            expect(tool('skip').title).toBe(logText('dungeon.hud.log.fold_hint', { label: logText('story.tutorial.skip.label'), key: 'F6' }));
+            expect(tooltipText(tool('skip'))).toBe(logText('dungeon.hud.log.fold_hint', { label: logText('story.tutorial.skip.label'), key: 'F6' }));
             expect(tool('skip').querySelector('lib-game-glyph')?.textContent?.trim()).toBe('F6');
         });
 
@@ -140,7 +141,7 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
             fixture.detectChanges();
             expect(tool('skip').disabled).toBe(true);
             expect(tool('skip').getAttribute('aria-busy')).toBe('true');
-            expect(tool('skip').title).toContain(logText('story.tutorial.skip.busy'));
+            expect(tooltipText(tool('skip'))).toContain(logText('story.tutorial.skip.busy'));
             expect(host.querySelector('[role="status"]')).toBeNull();
             skip.write.working(false);
             skip.write.failure(true);

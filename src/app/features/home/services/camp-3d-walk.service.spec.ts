@@ -133,7 +133,6 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     });
 
     it('shows with every term true, and closes when any one of them goes', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, editorOpen, flush } = setup();
         const detach = walk.attachSource(source());
         flush();
@@ -159,14 +158,14 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.plotFacts()).toBeNull();
     });
 
-    it('never shows on a camp outside the pilot, and its toggle stores nothing there', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
+    it('never shows on a camp outside the pilot, and offers nothing there', () => {
         const { walk, preference, flush } = setup({ pilot: ['forest'] });
         walk.attachSource(source('canyon'));
         flush();
         expect(walk.isOpen()).toBe(false);
         preference.setRenderer('2d');
-        walk.toggle();
+        expect(walk.offered()).toBe(false);
+        walk.to3d();
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(preference.renderer()).toBe('2d');
@@ -177,60 +176,47 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.isOpen()).toBe(true);
     });
 
-    it('stays in 2D on a device without WebGL2, and the toggle is inert', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup({ block: 'no-webgl' });
+    it('stays in 2D on a device without WebGL2, and "3D view" does nothing', () => {
+        const { walk, flush } = setup({ block: 'no-webgl' });
         walk.attachSource(source());
         flush();
         expect(walk.isOpen()).toBe(false);
-        walk.toggle();
+        walk.to3d();
         flush();
         expect(walk.isOpen()).toBe(false);
-        expect(preference.renderer()).toBe('3d');
     });
 
-    it('stays closed with no source attached, whatever is stored', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        walk.toggle();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(preference.choice()).toBe('3d');
-    });
-
-    it("reads the camp's own choice, never the room's", () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+    it('stays closed with no source attached', () => {
         const { walk, flush } = setup();
-        expect(TestBed.inject(HomeRendererPreferenceService).renderer()).toBe('2d');
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        walk.to3d();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
+    it("reads the camp's own pin, never the room's", () => {
+        const { walk, flush } = setup();
+        TestBed.inject(HomeRendererPreferenceService).setRenderer('2d');
         walk.attachSource(source());
         flush();
         expect(walk.isOpen()).toBe(true);
     });
 
-    it('remembers both toggle directions under pmd:camp-renderer-v2', () => {
+    it('walks in 3D for a player whose device stored 2D before the choice was gone', () => {
+        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '2d');
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
         expect(walk.isOpen()).toBe(true);
-        walk.toggle();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('2d');
-        expect(preference.choice()).toBe('2d');
-        walk.toggle();
-        flush();
-        expect(walk.isOpen()).toBe(true);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
-    it('a stored 2D is kept on the next plot visit: the default never overrides a choice', async () => {
-        const { walk, flush } = setup();
+    it("keeps a test's pinned 2D on the next plot visit", async () => {
+        const { walk, preference, flush } = setup();
+        preference.setRenderer('2d');
         walk.attachSource(source());
-        flush();
-        walk.toggle();
         flush();
         expect(walk.isOpen()).toBe(false);
         await walk.leavePlot();
@@ -240,32 +226,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it('the toggle is inert while the editor owns the yard', () => {
-        const { walk, preference, editorOpen, flush } = setup();
-        walk.attachSource(source());
-        editorOpen.set(true);
-        flush();
-        walk.toggle();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(preference.choice()).toBeNull();
-    });
-
-    it('the walk chip\'s "2D view" is stored and closes the view', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup();
-        walk.attachSource(source());
-        flush();
-        expect(walk.isOpen()).toBe(true);
-        walk.to2d();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('2d');
-        expect(preference.choice()).toBe('2d');
-    });
-
     it('a lost context closes the view with one notice, and stores nothing', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
@@ -273,16 +234,16 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(walk.interrupted()).toBe(true);
-        expect(preference.choice()).toBe('3d');
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
         walk.dismissInterruption();
         flush();
         expect(walk.interrupted()).toBe(false);
         expect(walk.isOpen()).toBe(false);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
-    it('a lost context with no stored choice stores none either, and the next plot visit stays 2D this session (owner 2026-11-19)', async () => {
+    it('the plot visit after a lost context stays 2D this session (owner 2026-11-19)', async () => {
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
@@ -299,25 +260,28 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(walk.held()).toBe(true);
+        // 2D-only mode (owner 2026-12-21): the notice once on this visit too.
+        expect(walk.interrupted()).toBe(true);
+        walk.dismissInterruption();
+        // An attach again on the same visit (an exit cancelled) does not repeat it.
+        walk.attachSource(source());
         expect(walk.interrupted()).toBe(false);
     });
 
-    it('after a lost context the toggle leads to 3D, the view not on screen', () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
+    it('after a lost context "3D view" brings 3D back', () => {
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
         walk.contextLost();
         flush();
-        walk.toggle();
+        walk.to3d();
         flush();
-        expect(preference.choice()).toBe('3d');
+        expect(preference.renderer()).toBe('3d');
         expect(walk.interrupted()).toBe(false);
         expect(walk.isOpen()).toBe(true);
     });
 
     it('leavePlot drops the source and waits for the mounted renderer to dispose', async () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, flush } = setup();
         walk.attachSource(source());
         flush();
@@ -376,7 +340,6 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     });
 
     it('drops the parting cover once the view that was left has unmounted, so the next view (the docked editor) never mounts under it', async () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, flush } = setup();
         walk.attachSource({ ...source(), shade: () => ({ alpha: 1, color: 'rgb(0, 0, 0)' }) });
         flush();
@@ -418,26 +381,24 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.offered()).toBe(false);
     });
 
-    it('the dock\'s "3D view (preview)" stores 3D and opens, and clears a lost context\'s hold', () => {
-        const { walk, preference, flush } = setup();
+    it('the dock\'s "3D view" lifts a lost context\'s hold and opens, and stores nothing', () => {
+        const { walk, flush } = setup();
         walk.attachSource(source());
         flush();
-        walk.to3d();
-        flush();
-        expect(walk.isOpen()).toBe(true);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
         walk.contextLost();
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(walk.interrupted()).toBe(true);
+        expect(walk.offered()).toBe(true);
         walk.to3d();
         flush();
         expect(walk.interrupted()).toBe(false);
+        expect(walk.held()).toBe(false);
         expect(walk.isOpen()).toBe(true);
-        expect(preference.choice()).toBe('3d');
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
-    it('the dock\'s "3D view (preview)" does nothing off the pilot or with the editor open', () => {
+    it('the dock\'s "3D view" does nothing off the pilot or with the editor open', () => {
         const { walk, preference, editorOpen, flush } = setup();
         walk.attachSource(source('canyon'));
         flush();

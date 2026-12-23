@@ -154,6 +154,13 @@ context has been lost on this visit.
     (no WebGL2, Save-Data) keeps the 2D camp. B3D-2's 2D default is gone;
     choices stored under it (`pmd:camp-renderer`) are dropped once, unread,
     so everyone starts from the new default and a choice made since sticks.
+  - **2D-only mode (owner 2026-12-21).** A device that cannot draw 3D, or
+    a camp whose 3D failed this session, gets ONE default 2D camp
+    (`DEFAULT_TERRAIN`, none of the yard's pieces, beds or flowers, at home
+    and on a visit alike) with nothing customizable (no Decorate, no ground
+    picker, no ground ware) and a notice once per visit asking for a bug
+    report (`View2dOnlyService`, `View3dFallbackNoticeComponent`). The 3D
+    furniture has no 2D art. The save is never changed by it.
   - The arrival's curtain lifts onto the camp's first 3D frame with its
     house and yard models standing (`Camp3dWalkService.holdFirstFrame`,
     within `HOME_3D_WALK.firstFrameSettleMs`): a placeholder card waits out
@@ -684,7 +691,8 @@ grass clumps and torch posts. These are the pilot's 15 Tripo models
   camera's clear arm reads the scenery's bounds beside the trees'. To later
   replace a procedural kind with a model, list its spots here and drop that
   kind's count in `CAMP_3D`; nothing else changes.
-- **Never solid, and why.** A piece adds no collider. Instead, every piece
+- **Never solid, and why.** (§5.4 since holds a tall piece a walker can now
+  reach, by its drawn foot.) A piece adds no collider. Instead, every piece
   stands where the 2D walker can never be: on the tree bank under the
   painting's edge trees, or off the painting. A collider would change the
   2D camp's mechanics (§5's reach specs and the yard's rules) for a picture
@@ -819,6 +827,43 @@ its own models, with the same rules applied to each.
   a model fails to load: nothing is drawn but the stand-in rocks and the
   dais mark.
 
+### 5.4 What the walker bumps into in 3D (owner, 2026-12-21)
+
+"We should be able to walk through shrubs/bushes or step over rocks or other
+objects if they are small height." The map's walls were traced from the
+painting, so in 3D a walker stopped on open lawn a few cells short of the
+bank. On the seven camps the plot now stands the walls the 3D view DRAWS.
+
+- **One rule** (`CAMP_WALK`, `features/home/config/camp-walk.config.ts`): a
+  thing is solid when its top stands more than `solidAboveL` (0.4 leader
+  heights, 0.375 world units) over its ground. `kinds` names the exceptions:
+  plants are walked through at any height, fences and torches stay solid.
+- **The ground.** A map wall opens where the camp draws level lawn: off the
+  bank, no steeper than `maxWalkSlope`, 8 px clear of water and the cliff's
+  drop, 16 px clear of the painting's edge, off anything drawn tall (a
+  boulder, a bridge's rails, a trunk). A strip across the whole map is the
+  camp's border and never opens. The two wooded camps also open the foot of
+  their bank (`CAMP_WALK.bank`: the Forest 48 px, the Spring 40, no steeper
+  than 1), where their bushes, mushrooms, stumps and slabs stand; every trunk
+  and boulder there holds its own foot. `closed` holds the woods round the
+  Spring's pool by hand. The Garden's hedges are bushes: they are walked
+  through, into the meadows behind.
+- **Tall props** keep a box, cut down to the drawn foot (`SCENERY_FOOTPRINT`'s
+  `base`): the Cliff's fences are 8 px deep, not 16.
+- **Frozen, not worked out in the game.** `pnpm run emit:camp-walk-ground`
+  writes `camp-walk-ground.generated.ts` from the maps, the heightmaps, the
+  seeded forest and the scenery rows (`src/testing/camp-walk-ground.ts`). Run
+  it after any of them changes: the file is `camp-walk-ground.spec.ts`'s
+  snapshot. That spec also holds that the ground only grows and that every
+  way stays in reach.
+- **Who reads it.** `PlotScene.standCampWalls` swaps the walls in, so keys,
+  click-to-walk, visitors and a story's cast all share them. The yard still
+  refuses pieces on the MAP's walls, and the house's size is still fitted to
+  them. 2D-only mode shows the painting and keeps the map's walls.
+- **Stepping up.** `campStepField` (`camp-3d-step-lift.ts`) raises the ground
+  under the actors' feet over each low rock, an eased hump `CAMP_WALK.step`
+  tunes. It rides the bushes' chunk: the camp's own is at its ceiling.
+
 ## §6 Pickups and regrowth
 
 Before this, a camp paid no material at all. Wood, twigs and fiber came from
@@ -896,12 +941,12 @@ keyed off.
 
 The house asks its slots in order (`camp3dHouseModelIds`,
 `features/home/lib/camp-model-ids.ts`), the first model that comes standing: the
-structure the plot stands for the owner (`Home3dYardHouse.intended`, even while
-the CDN lacks its sheets and the plot draws a stand-in), then the one it draws.
-So a themed owner's camp stands its `house_h1sNN` once the file is on the
-CDN. Without it, the camp stands `house_house` while the hero sheets are not
-up, and the hero sheet on its plane while they are (owner 2026-11-10: the 3D
-camp stands a themed house as a model). A model takes the scene's light and
+structure the plot stands for the owner (`Home3dYardHouse.intended`), then the
+one 2D draws, which is the plain tent or house for every starter (owner
+2026-12-21, doc 56 §3). So a themed owner's camp stands its `house_h1sNN` or
+`house_tent_<starter>`, and the plain model without that file (owner 2026-11-10:
+the 3D camp stands a themed house as a model). The sixteen lines are a closed
+list: a new starter needs no model and stands `house_tent` and `house_house`. A model takes the scene's light and
 the camp's night grade, never the 2D night sheet.
 
 **Shipping one** is a one-row change: `status: 'shipped'`, its `scale` and
@@ -1094,7 +1139,12 @@ the row existed.
   2048/1024/512 textures with its unsharp mask) and encodes the textures as
   KTX2 (or `--textures webp` at the slice's qualities), then writes
   `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) Publishing the staged tiers is the operator's step,
-  in the private asset-publishing runbook. The tools live in their own prefix (the script's header), not in the
+  in the private asset-publishing runbook. `models:tiers compress <dir> --out <dir>`
+  re-encodes derived tiers with meshopt (2026-12-20: all 398 shipped models,
+  phone 37.8 → 23.1 MB, desktop 107.7 → 62.8, high 242.4 → 132.5). Publish
+  those only once the live client carries the decoder (`model-parser.ts`): an
+  older one shows placeholders for them. The textures stay WebP: as KTX2 they
+  measured twice the download (ETC1S) for an eighth of the GPU memory. The tools live in their own prefix (the script's header), not in the
   workspace.
 - **The camp and the home room read it.** The room applies the row and the
   caps live, as the camp does (`Home3dScene.setGraphics` / `setLimits`): the
@@ -1131,6 +1181,10 @@ the row existed.
 **B3D-13 (#1256, open at the time of writing)** adds the tiers' last pieces.
 It is not on `main`, so the names below are its own:
 
+- **Changed 2026-12-21:** the blade grass draws fewer, wider and simpler blades
+  the farther a tile is from the lens (`CAMP_3D.blades.thin`), and a tree
+  between the lens and the leader fades, where the camera used to move in
+  (`cameraClear.fade`).
 - **Grass** becomes its own instanced draw (`CampGrass`), scattered from
   `hashString('camp-3d-grass:' + terrainId)` / `mulberry32` and never the
   gameplay RNG. It grows on grass ground only, and is shown from
@@ -1816,7 +1870,7 @@ The fourth camp in the pilot, and the first with its own models placed
    - The pilot, collider and walk-service lists include the Snow.
 10. **e2e.** "walks the Snow in 3D" in `e2e/tests/home-3d.spec.ts`:
     - the real J and a non-blank canvas;
-    - the real Up arrow from (176,300), stopped by the lump box at (168,240) (y in [256, 280), short of the rock);
+    - the real Up arrow from (176,300), over the low lump at (168,240) (it stopped there until 2026-12-22, `CAMP_WALK`);
     - a pickup taken;
     - J back to 2D.
 11. **Frame rate.** Measured with `camp3d.bench(8000)` at the default zoom and
@@ -1926,7 +1980,7 @@ path was made to work with the house's boxes in.
    hedge line covered end to end, the hedge natural, the specimens from
    Medium up); the pilot lists.
 8. **e2e:** "walks the Garden in 3D": the real Left arrow from (204,320)
-   stops at the west hedge (x in [160,184)), a pickup, J back to 2D.
+   passes through the west hedge (it stopped there until 2026-12-22, `CAMP_WALK`), a pickup, J back to 2D.
 
 ### 14.7 The Cliff, as built (2026-11-05)
 

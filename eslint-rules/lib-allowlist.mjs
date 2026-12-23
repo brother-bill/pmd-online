@@ -53,7 +53,7 @@ export const LIB_ALLOWLIST = {
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
         'src/app/features/story/ui/dialog/team-log-dialog/team-log-dialog.component.ts': {
-            count: 2,
+            count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
         'src/app/features/multiplayer/ui/chat/chat-widget.component.ts': {
@@ -161,6 +161,56 @@ export const LIB_ALLOWLIST = {
         'src/app/features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
             count: 1,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
+        },
+    },
+    'pmd/no-private-scale': {
+        'src/app/features/colosseum/ui/colosseum-3d-host.component.ts': {
+            count: 2,
+            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+        },
+        'src/app/features/dev-tools/ui/debug-menu/debug-asset-gallery.component.ts': {
+            count: 1,
+            reason: 'Dev tools hub tab, outside any pane: undoes the shared parts\' pane arithmetic there.',
+        },
+        'src/app/features/home/ui/home-3d/home-3d-walk-host.component.ts': {
+            count: 2,
+            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+        },
+        'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts': {
+            count: 1,
+            reason: 'The docked editor\'s bag sets its own target size inside the editor\'s zoom; read the token once the editor drops that zoom.',
+        },
+        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
+            count: 3,
+            reason: 'The docked editor undoes the HUD\'s zoom over the canvas and re-applies the model by hand; goes when it becomes a full view.',
+        },
+        'src/app/features/town/ui/hub-menu/hub-menu.component.ts': {
+            count: 2,
+            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+        },
+        'src/app/features/town/ui/player-card/player-card.component.ts': {
+            count: 1,
+            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+        },
+        'src/app/features/wiki/ui/dialog/journal-dialog/journal-dialog.component.ts': {
+            count: 1,
+            reason: 'Embeds the public wiki reader, which is written for a page and not for a pane.',
+        },
+        'src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss': {
+            count: 1,
+            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
+        },
+        'src/app/shared/components/overlays/full-view/full-view.component.ts': {
+            count: 1,
+            reason: 'The full view IS a pane without the CDK: it applies the model\'s own magnification (ui-scale.config.spec.ts pins it).',
+        },
+        'src/app/shared/components/overlays/pmd-menu-panel.scss': {
+            count: 2,
+            reason: 'The phone band\'s sheet, not in a dialog pane: it sets the scale its content is authored for, and its 14px text floor (#7390), both on main before the rule.',
+        },
+        'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.scss': {
+            count: 1,
+            reason: 'The HUD\'s design-space box, one of the model\'s two mount points (ui-scale.config.spec.ts pins it).',
         },
     },
 };

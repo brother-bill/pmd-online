@@ -45,7 +45,7 @@ describe('KecleonShopDialogComponent — who can learn a TM', () => {
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getRoster = vi.fn(async () => this.roster.map(entry => ({ ...entry })));
         getBag = async () => this.bag.map(row => ({ ...row }));
         canAddToBag = async () => true;

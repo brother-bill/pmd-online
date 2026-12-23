@@ -4,7 +4,6 @@ import {
     feetFromLowestOpaqueRow,
     feetFromShadow,
     handTexel,
-    integerTexelScale,
     opaqueHalfWidths,
     pmdDirectionForView,
     pmdFrameAt,
@@ -12,7 +11,8 @@ import {
     PMD_DIRECTIONS,
     rimBacklight,
     rimTexelStep,
-    snappedFrameOrigin,
+    frameOrigin,
+    texelScreenPx,
     texelToScreenPx,
     type RgbaBlock,
 } from './pmd-billboard-math';
@@ -107,19 +107,12 @@ describe('pmdFrameOnce', () => {
     });
 });
 
-describe('integerTexelScale', () => {
-    const fov = (45 * Math.PI) / 180;
-
-    it('rounds to whole pixels per texel and grows as the camera closes in', () => {
-        const far = integerTexelScale(1 / 24, 16, fov, 1080);
-        const near = integerTexelScale(1 / 24, 4, fov, 1080);
-        expect(Number.isInteger(far)).toBe(true);
-        expect(Number.isInteger(near)).toBe(true);
-        expect(near).toBeGreaterThan(far);
-    });
-
-    it('never drops below one pixel per texel', () => {
-        expect(integerTexelScale(1 / 24, 500, fov, 320)).toBe(1);
+describe('texelScreenPx', () => {
+    it('is the perspective size: twice as near, twice as big, and never rounded', () => {
+        const fov = (45 * Math.PI) / 180;
+        const far = texelScreenPx(1 / 24, 16, fov, 1080);
+        expect(far).toBeCloseTo(1080 / 24 / (32 * Math.tan(fov / 2)), 9);
+        expect(texelScreenPx(1 / 24, 8, fov, 1080)).toBeCloseTo(2 * far, 9);
     });
 });
 
@@ -130,21 +123,12 @@ function block(w: number, h: number, opaque: readonly [number, number][]): RgbaB
     return { data, w, h };
 }
 
-describe('snappedFrameOrigin / texelToScreenPx', () => {
-    it('floors the frame onto whole pixels, so every corner and texel edge is an integer', () => {
-        const frame = { w: 32, h: 40 };
-        for (const anchor of [{ x: 640.37, y: 211.9 }, { x: 13.5, y: 0.49 }, { x: 999.999, y: 500 }]) {
-            for (const scale of [1, 3, 6, 7]) {
-                const origin = snappedFrameOrigin(anchor, frame, 9, scale);
-                expect(Number.isInteger(origin.x)).toBe(true);
-                expect(Number.isInteger(origin.y)).toBe(true);
-                // The far corner is origin + frame * scale: whole pixels too.
-                expect(Number.isInteger(origin.x + frame.w * scale)).toBe(true);
-                // The feet row sits on the anchor, to within the snap.
-                expect(Math.abs(origin.y + 9 * scale - anchor.y)).toBeLessThanOrEqual(0.5);
-                expect(Math.abs(origin.x + 16 * scale - anchor.x)).toBeLessThanOrEqual(0.5);
-            }
-        }
+describe('frameOrigin / texelToScreenPx', () => {
+    it('stands the feet row, at the middle of the frame, exactly on the anchor', () => {
+        const anchor = { x: 640.37, y: 211.9 };
+        const origin = frameOrigin(anchor, { w: 32, h: 40 }, 9, 6.3);
+        expect(origin.x + 16 * 6.3).toBeCloseTo(anchor.x, 9);
+        expect(origin.y + 9 * 6.3).toBeCloseTo(anchor.y, 9);
     });
 
     it('puts a texel at its block centre, y flipped from atlas-down to GL-up', () => {

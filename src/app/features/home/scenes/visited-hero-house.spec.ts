@@ -21,7 +21,9 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
  * Walking up to a hero house (ticket #2474), end to end on the client: the
  * HOST's real `HomeService.buildMine` over a tier-1+ save, the payload across
  * the party link as JSON, the visitor's real `HomeVisitStore`, then the plot
- * scene's own `viewStructure`.
+ * scene's own `standingStructure` (whose model the 3D camp stands: the host's)
+ * and `viewStructure` (what 2D draws: the plain house for every starter,
+ * owner 2026-12-21).
  *
  * The visitor is a Charmander hero on other ground, so a design that came
  * from the visitor's cast, or from either ground, would show here.
@@ -95,7 +97,7 @@ function gridEntry(key: string): SheetEntry {
     };
 }
 
-const viewStructure = (PlotScene.prototype as unknown as { viewStructure(): HouseDef }).viewStructure;
+const methods = PlotScene.prototype as unknown as { viewStructure(): HouseDef; standingStructure(): HouseDef };
 
 /** The visitor's plot scene; `live` is what the visitor's CDN carries. */
 function visitorScene(store: HomeVisitStore, live: readonly string[]) {
@@ -110,19 +112,23 @@ function visitorScene(store: HomeVisitStore, live: readonly string[]) {
         terrains,
         sheetLoader: { get: (_category: string, sheet: string) => live.includes(sheet) ? gridEntry(sheet) : undefined },
     });
-    return { structure: () => viewStructure.call(subject), terrains };
+    return { drawn: () => methods.viewStructure.call(subject), standing: () => methods.standingStructure.call(subject), terrains };
 }
 
 const PLAIN = ['House_Normal_V2.None', 'House_Normal.None'];
 
+/** A CDN that still carries the Pikachu line's own 2D sheet: it is never drawn. */
+const WITH_HERO = ['House_Hero_Pikachu_V1.None', ...PLAIN];
+
 describe('visiting a hero house, through the real producer (#2474)', () => {
-    it.each([1, 2, 3, 4])('stands the host\'s Pikachu house at tier %i, never the visitor\'s Charmander one', async tier => {
+    it.each([1, 2, 3, 4])('draws the plain house at tier %i and stands the host\'s Pikachu model, never the visitor\'s Charmander one', async tier => {
         const payload = await hostHome('Pikachu', tier);
         expect(payload['house']).toBe('h1s04');
         const store = await visitWith(payload);
         expect(store.visit()?.status).toBe('ready');
-        const { structure, terrains } = visitorScene(store, ['House_Hero_Pikachu_V1.None', ...PLAIN]);
-        expect(structure()).toBe(heroHouseFor('pikachu'));
+        const { drawn, standing, terrains } = visitorScene(store, WITH_HERO);
+        expect(drawn()).toBe(getHouse('house'));
+        expect(standing()).toBe(heroHouseFor('pikachu'));
         expect(terrains.structureFor).not.toHaveBeenCalled();
     });
 
@@ -130,33 +136,36 @@ describe('visiting a hero house, through the real producer (#2474)', () => {
         const payload = await hostHome('Raichu');
         expect(payload['house']).toBe('h1s04');
         const store = await visitWith(payload);
-        expect(visitorScene(store, ['House_Hero_Pikachu_V1.None', ...PLAIN]).structure().id).toBe('h1s04');
+        expect(visitorScene(store, WITH_HERO).standing().id).toBe('h1s04');
     });
 
     it('a host with no starter hero publishes the plain house, and the visitor draws it', async () => {
         for (const hero of [null, 'Bidoof']) {
             const payload = await hostHome(hero, 2);
             expect(payload['house']).toBe('house');
-            const store = await visitWith(payload);
-            expect(visitorScene(store, PLAIN).structure()).toBe(getHouse('house'));
+            const { drawn, standing } = visitorScene(await visitWith(payload), PLAIN);
+            expect(drawn()).toBe(getHouse('house'));
+            expect(standing()).toBe(getHouse('house'));
         }
     });
 
-    it('a visitor whose CDN lacks the design draws the plain house in its place', async () => {
+    it('a visitor whose CDN lacks the redrawn plain house draws its legacy painting', async () => {
         const store = await visitWith(await hostHome('Pikachu'));
-        expect(visitorScene(store, PLAIN).structure()).toBe(getHouse('house'));
-        expect(visitorScene(store, ['House_Normal.None']).structure()).toBe(getHouse('house')!.visual!.legacy);
+        expect(visitorScene(store, PLAIN).drawn()).toBe(getHouse('house'));
+        expect(visitorScene(store, ['House_Normal.None']).drawn()).toBe(getHouse('house')!.visual!.legacy);
     });
 
     it('a host\'s dome stays the dome on the visitor\'s screen', async () => {
         const payload = await hostHome('Pikachu', 2, 'dome');
         expect(payload['house']).toBe('dome');
         const store = await visitWith(payload);
-        expect(visitorScene(store, PLAIN).structure().id).toBe('dome');
+        expect(visitorScene(store, PLAIN).drawn().id).toBe('dome');
     });
 
     it('a design id this build does not know arrives as the plain house', async () => {
         const store = await visitWith({ ...(await hostHome('Pikachu')), house: 'h1s99' });
-        expect(visitorScene(store, ['House_Hero_Pikachu_V1.None', ...PLAIN]).structure()).toBe(getHouse('house'));
+        const { drawn, standing } = visitorScene(store, WITH_HERO);
+        expect(drawn()).toBe(getHouse('house'));
+        expect(standing()).toBe(getHouse('house'));
     });
 });

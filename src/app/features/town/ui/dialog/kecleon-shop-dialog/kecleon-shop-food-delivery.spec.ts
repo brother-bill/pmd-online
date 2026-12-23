@@ -44,7 +44,7 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;

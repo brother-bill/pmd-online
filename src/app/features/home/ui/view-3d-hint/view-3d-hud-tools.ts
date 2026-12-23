@@ -5,7 +5,6 @@ import type { View3dCameraTool } from './view-3d-camera-tools.component';
 /** The phone row's own buttons' commands, beside the camera's (each view's `pressTool`). */
 export const PANEL_RESIDENTS = 'residents';
 export const PANEL_DECORATE = 'decorate';
-export const PANEL_TO_2D = 'to2d';
 
 /** What the walking view knows of the house's HUD buttons, for its phone row. */
 export interface View3dHudToolsInput {
@@ -24,9 +23,9 @@ export interface View3dHudToolsInput {
 /**
  * The house's buttons as the phone row's icons (owner 2026-11-23 for the
  * camp, 2026-11-30 for the house: "All buttons need to be better
- * consolidated"), after the camera's: Residents (the house only), Decorate
+ * consolidated"), after the camera's: Residents (the house only) and Decorate
  * (refused where it cannot open, and described by its reason, a line the
- * toolbar draws for a reader) and "2D view".
+ * toolbar draws for a reader).
  * While a view's row holds them the HUD dock leaves its own out
  * (`View3dHudPanelService`).
  */
@@ -46,6 +45,5 @@ export function view3dHudTools(input: View3dHudToolsInput): View3dCameraTool[] {
             reason: entry.kind === 'blocked' ? input.name(DECORATE_BLOCK_KEYS[entry.block], { team: input.team }) : null,
         });
     }
-    tools.push({ command: PANEL_TO_2D, icon: '2d', name: input.name('story.home.view3d.to-2d'), shortcut: input.shortcut(INPUT_ACTIONS.HOME_VIEW_3D) });
     return tools;
 }

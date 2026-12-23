@@ -25,6 +25,7 @@
  *   pnpm run measure:flower-models            # report only
  *   pnpm run measure:flower-models -- --write # and rewrite the table
  *   pnpm run measure:flower-models -- --dir /tmp/glbs   # local files instead
+ *   pnpm run measure:flower-models -- --pack --dir <dir> # the pack flowers' (uncompressed) files and rows
  *
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com), the tree read
  * without `--dir` (`scripts/assets/asset-base.ts`).
@@ -55,7 +56,7 @@ import {
     type FlowerPose,
     type FlowerPlantBounds,
 } from '../src/app/features/home/lib/flower-pose-fit.ts';
-import { FLOWER_LEAN_DEFAULT, FLOWER_LEAN_ROWS, flowerLeanRange } from '../src/app/features/home/config/flower-sway.config.ts';
+import { FLOWER_LEAN_DEFAULT, FLOWER_LEAN_ROWS, PACK_LEAN_ROWS, flowerLeanRange } from '../src/app/features/home/config/flower-sway.config.ts';
 import { flowerSwayFaults, sproutSwayFaults, widestLeanRange } from '../src/app/features/home/lib/flower-sway.ts';
 import { assetBase } from './assets/asset-base.ts';
 
@@ -388,9 +389,19 @@ function render(rows: Record<string, FlowerModelBounds>, sprout: FlowerPlantBoun
     return `${lines.join('\n')}\n`;
 }
 
+/** The pack flowers' table: the same shape under its own names, with no row for the retired Gracidea. */
+function packed(text: string): string {
+    return text
+        .replaceAll('export const FLOWER_', 'export const PACK_FLOWER_')
+        .replace('Readonly<Record<FlowerSpecies, FlowerModelBounds>>', "Readonly<Record<Exclude<FlowerSpecies, 'gracidea'>, FlowerModelBounds>>")
+        .replace('from the CDN\'s phone-tier flower models', 'from the pack flowers\' phone-tier files')
+        .replace('-- --write`', '-- --pack --dir <dir> --write`');
+}
+
 async function main(): Promise<void> {
     const args = process.argv.slice(2);
     const write = args.includes('--write');
+    const pack = args.includes('--pack');
     const dirIndex = args.indexOf('--dir');
     const dir = dirIndex >= 0 ? args[dirIndex + 1] : null;
     // The asset tree (`ASSET_BASE_URL`), named only by a run that reads it.
@@ -403,7 +414,9 @@ async function main(): Promise<void> {
     const rows: Record<string, FlowerModelBounds> = {};
     let faulty = 0;
     for (const species of FLOWER_SPECIES) {
-        const file = `models/flower_${species}_bloom.phone.glb`;
+        if (pack && species === 'gracidea') continue;
+        // The pack's files are not on the CDN yet, so the note names the file, not a CDN key (`audit:asset-refs`).
+        const file = `${pack ? 'plant' : 'models/flower'}_${species}_bloom.phone.glb`;
         if (manifest && !manifest.models[`flower_${species}_bloom`]?.phone) {
             console.log(`${species}: no phone tier in the manifest`);
             continue;
@@ -411,7 +424,7 @@ async function main(): Promise<void> {
         const bytes = dir ? new Uint8Array(readFileSync(join(dir, `flower_${species}_bloom.phone.glb`))) : await fetchBytes(`${base}/${file}?v=${bust}`);
         const { bounds, fileFaults, tree } = measure(species, file, bytes);
         rows[species] = bounds;
-        const current = flowerPoseFor(species);
+        const current = flowerPoseFor(species, pack);
         const poseFaults = flowerPoseFaults(bounds, current);
         const suggested = suggest(species, bounds);
         const suggestedFaults = flowerPoseFaults(bounds, suggested);
@@ -424,20 +437,20 @@ async function main(): Promise<void> {
         }
         console.log(`  pose now ${JSON.stringify(current)}: ${poseFaults.length ? poseFaults.join('; ') : 'fits'}`);
         console.log(`  suggested ${JSON.stringify(suggested)}${suggestedFaults.length ? `: STILL ${suggestedFaults.join('; ')}` : ''}`);
-        const swayFaults = flowerSwayFaults(bounds, current, head => flowerLeanRange(species, head));
+        const swayFaults = flowerSwayFaults(bounds, current, head => flowerLeanRange(species, head, pack));
         const lean: Record<string, readonly [number, number]> = {};
         for (const head of bounds.heads) {
             const widest = widestLeanRange(bounds, current, head.name);
             if (widest[0] !== FLOWER_LEAN_DEFAULT[0] || widest[1] !== FLOWER_LEAN_DEFAULT[1]) lean[head.name] = widest;
         }
-        const leanNow = JSON.stringify(FLOWER_LEAN_ROWS[species] ?? {});
+        const leanNow = JSON.stringify((pack ? PACK_LEAN_ROWS : FLOWER_LEAN_ROWS)[species] ?? {});
         const leanWidest = JSON.stringify(lean);
         console.log(`  sway now ${leanNow}: ${swayFaults.length ? swayFaults.join('; ') : 'fits'}${leanNow === leanWidest ? '' : `; widest ${leanWidest}`}`);
         if (swayFaults.length) faulty++;
         for (const fault of fileFaults) console.log(`  file: ${fault}`);
         if (poseFaults.length) faulty++;
     }
-    const sproutFile = 'models/flower_sprout.phone.glb';
+    const sproutFile = `${pack ? 'plant' : 'models/flower'}_sprout.phone.glb`;
     const sproutBytes = dir ? new Uint8Array(readFileSync(join(dir, 'flower_sprout.phone.glb'))) : await fetchBytes(`${base}/${sproutFile}?v=${bust}`);
     const sprout = measurePlant(sproutFile, sproutBytes);
     const sproutFaults = sproutSwayFaults(sprout, FLOWER_LEAN_DEFAULT);
@@ -446,8 +459,10 @@ async function main(): Promise<void> {
     if (sproutFaults.length) faulty++;
     console.log(`\n${faulty} species' pose or sway rows do not fit their file.`);
     if (write) {
-        writeFileSync(OUT, render(rows, sprout, new Date().toISOString().slice(0, 10)));
-        console.log(`wrote ${OUT}`);
+        const text = render(rows, sprout, new Date().toISOString().slice(0, 10));
+        const out = pack ? OUT.replace('flower-model-bounds', 'pack-flower-bounds') : OUT;
+        writeFileSync(out, pack ? packed(text) : text);
+        console.log(`wrote ${out}`);
     }
 }
 

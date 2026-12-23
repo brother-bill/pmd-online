@@ -48,6 +48,7 @@ import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
 import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
+import { provideWaresShop } from './features/town/ui/dialog/wares-shop-dialog/provide-wares-shop';
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
@@ -83,6 +84,7 @@ import { provideNostrClock } from './features/multiplayer/services/nostr-clock';
 import { deviceReportInterceptor } from './core/services/device-report/device-report.interceptor';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
+import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
@@ -126,6 +128,7 @@ export const appConfig: ApplicationConfig = {
         // request, deviceReportInterceptor above), and the view it names.
         provideDeviceReport(),
         provideDeviceReportView(),
+        provideHome2dOnlyDevice(),
         // The API-down banner's monitor. A build with no server has no API to
         // watch: the config names a base nothing requests, and the monitor
         // never starts (no fetch wrapper, no probe on an `online` event).
@@ -194,6 +197,7 @@ export const appConfig: ApplicationConfig = {
         provideFriendAreasDialog(),
         provideFriendsDialog(),
         provideShopDialog(),
+        provideWaresShop(),
         provideBulletinBoardDialog(),
         provideSettingsDialog(),
         provideControlsDialog(),

@@ -49,7 +49,7 @@ export function filterCatalog(entries: readonly ManifestEntry[], filter: Catalog
     const needle = filter.query.trim().toLowerCase();
     return entries.filter(entry => {
         if (filter.kind !== 'all' && entry.kind !== filter.kind) return false;
-        if (filter.source === 'none' && entry.sources.length > 0) return false;
+        if (filter.source === 'none' && (entry.sources.length > 0 || entry.retiredIn !== undefined)) return false;
         if (filter.source === 'missing-art' && entry.placeholder === 'none') return false;
         if (
             filter.source !== 'all' &&

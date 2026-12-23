@@ -25,9 +25,9 @@ import { VIEW_3D_PHONE_MAX_WIDTH_PX, VIEW_3D_PHONE_SIDE_QUERY, VIEW_3D_PHONE_SID
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
- * editor's toggle. These pin the surface — its name, the modal gate that
- * stands the editor down, the pad, the "2D view" mirror and every other way
- * back to 2D, and the one `@defer` door to the three.js chunk — against the
+ * editor. These pin the surface — its name, the modal gate that stands the
+ * editor down, the pad, the ways out (Done, Escape and B close the editor;
+ * a failure alone leaves the 2D one), and the one `@defer` door to the three.js chunk — against the
  * real en.json. The room inside it has its own specs (`features/home/view-3d/home`).
  */
 
@@ -131,8 +131,8 @@ describe('The home in 3D — full view', () => {
         const intro = el.querySelector<HTMLElement>(`#${root.getAttribute('aria-describedby')}`)!;
         expect(intro.textContent?.trim()).toBe(enText('story.home.view3d.intro'));
         expect(intro.hidden).toBe(true);
-        // No "2D view" on the bar (owner 2026-11-20: it was there AND in the
-        // editor): its one button is Done (owner playtest 2026-11-21).
+        // Nothing on the bar leads to 2D (owner 2026-12-21): its one button is
+        // Done (owner playtest 2026-11-21).
         const buttons = el.querySelectorAll<HTMLButtonElement>('.bar button');
         expect(buttons).toHaveLength(1);
         expect(buttons[0].classList).toContain('done');
@@ -151,8 +151,8 @@ describe('The home in 3D — full view', () => {
             expect(home3d.isOpen()).toBe(false);
             expect(walk.held()).toBe(true);
             expect(walk.interrupted()).toBe(true);
-            // The player's 3D, chosen on the way in, is still their choice.
-            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+            // A failure is not a choice.
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
         };
 
         it('a chunk that will not download falls back by itself', async () => {
@@ -266,7 +266,7 @@ describe('The home in 3D — full view', () => {
             await fixture.whenStable();
             expect(close).toHaveBeenCalledOnce();
             expect(TestBed.inject(Home3dWalkService).held()).toBe(true);
-            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
         });
 
         it('goes down to the 2D editor on a yard with no camp, storing nothing and holding nothing', async () => {
@@ -277,7 +277,7 @@ describe('The home in 3D — full view', () => {
             expect(room().dataset['view']).toBe('none');
             await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
             expect(setRenderer).not.toHaveBeenCalled();
-            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
             const walk = TestBed.inject(Home3dWalkService);
             expect(walk.held()).toBe(false);
             expect(walk.interrupted()).toBe(false);
@@ -337,8 +337,8 @@ describe('The home in 3D — full view', () => {
         expect(done.getAttribute('aria-keyshortcuts')).toBe(editorKey);
         // Not in the room: the piece toolbar's box is the room's.
         expect(done.closest('.room')).toBeNull();
-        // No other view control on the surface itself: the docked editor's
-        // small "2D view" is the one toggle (home-editor.component.spec.ts).
+        // No view control on the surface: nothing leads to 2D (owner
+        // 2026-12-21).
         expect(el.querySelectorAll('.quick-actions, app-view-3d-toggle')).toHaveLength(0);
     });
 
@@ -413,43 +413,46 @@ describe('The home in 3D — full view', () => {
         expect(source).toContain(`.room.bag-open > app-home-piece-toolbar {\n                    bottom: ${dock![1]};`);
     });
 
-    it('"2D view" (its key here; its button is the docked editor\'s) goes back to 2D through its own host, and remembers 2D', async () => {
-        const { el, home3d } = await render();
-        const show2d = vi.spyOn(home3d, 'show2d');
-        const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
-
-        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
-        el.querySelector('.full-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true }));
-        expect(show2d).toHaveBeenCalledTimes(1);
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
-        expect(home3d.isOpen()).toBe(false);
-        expect(pondClose).not.toHaveBeenCalled();
-    });
-
-    it('B and Escape go back to 2D through its own host, and store nothing', async () => {
-        const { el, dialogs, home3d } = await render();
-        const preference = TestBed.inject(HomeRendererPreferenceService);
-        const setRenderer = vi.spyOn(preference, 'setRenderer');
-        const close = vi.spyOn(home3d, 'close');
+    it('B and Escape close the editor, never leaving a player in the 2D one, and store nothing', async () => {
+        const { el, dialogs } = await render();
+        const editor = TestBed.inject(HomeEditorStore);
+        vi.spyOn(editor, 'open').mockReturnValue(true);
+        vi.spyOn(editor, 'bagOpen').mockReturnValue(true);
+        const closeEditor = vi.spyOn(editor, 'close').mockImplementation(() => undefined);
+        const setRenderer = vi.spyOn(TestBed.inject(HomeRendererPreferenceService), 'setRenderer');
         const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
 
         dialogs.claims[0].cancel();
-        expect(close).toHaveBeenCalledTimes(1);
+        expect(closeEditor).toHaveBeenCalledTimes(1);
         el.querySelector('.full-view')!.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
-        expect(close).toHaveBeenCalledTimes(2);
+        expect(closeEditor).toHaveBeenCalledTimes(2);
         expect(setRenderer).not.toHaveBeenCalled();
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
-        expect(home3d.isOpen()).toBe(false);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
         expect(pondClose).not.toHaveBeenCalled();
     });
 
+    it('B takes the surface down by itself when no editor is open under it', async () => {
+        const { dialogs, home3d } = await render(60_000, steerDockedView);
+        const close = vi.spyOn(home3d, 'close');
+        dialogs.claims[0].cancel();
+        expect(close).toHaveBeenCalledOnce();
+    });
+
+    it("has no way to 2D: the 3D view's key does nothing here, and no button names it", async () => {
+        const { el, home3d } = await render(60_000, steerDockedView);
+        const close = vi.spyOn(home3d, 'close');
+        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
+        el.querySelector('.full-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true }));
+        expect(close).not.toHaveBeenCalled();
+        expect(el.textContent).not.toContain('2D');
+    });
+
     it('Escape opens a shut Bag before it leaves, as the docked editor\'s B does (#4474 part 3)', async () => {
-        const { fixture, home3d } = await render();
+        const { fixture } = await render();
         const editor = TestBed.inject(HomeEditorStore);
-        const close = vi.spyOn(home3d, 'close').mockResolvedValue();
+        const close = vi.spyOn(editor, 'close').mockImplementation(() => undefined);
         vi.spyOn(editor, 'open').mockReturnValue(true);
         const bagOpen = vi.spyOn(editor, 'bagOpen').mockReturnValue(false);
         const openBag = vi.spyOn(editor, 'openBag').mockImplementation(() => {
@@ -460,24 +463,6 @@ describe('The home in 3D — full view', () => {
         expect(close).not.toHaveBeenCalled();
         await fixture.componentInstance['back']();
         expect(close).toHaveBeenCalledTimes(1);
-    });
-
-    it("the toggle's own key comes back to 2D too — but not from a prompt raised over it", async () => {
-        const { el, home3d } = await render();
-        const show2d = vi.spyOn(home3d, 'show2d');
-        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
-        const outside = document.createElement('input');
-        document.body.appendChild(outside);
-        try {
-            outside.dispatchEvent(new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true }));
-            expect(show2d).not.toHaveBeenCalled();
-        } finally {
-            outside.remove();
-        }
-        const event = new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true });
-        el.querySelector('.full-view')!.dispatchEvent(event);
-        expect(show2d).toHaveBeenCalledOnce();
-        expect(event.defaultPrevented).toBe(true);
     });
 
     it('reports itself mounted, so close() waits for the view to go (and Phaser to wake)', async () => {

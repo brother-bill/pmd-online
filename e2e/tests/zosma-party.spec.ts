@@ -507,12 +507,14 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
             [bFrom!.x, bFrom!.y + 56] as [number, number],
         );
         expect(placed, 'B could not be placed').toBe(true);
-        await walkerRested(b.page);
-        // B's ghost on A's screen has caught up with B and stands still.
+        const bAt = await walkerRested(b.page);
+        // B's ghost on A's screen has caught up with B and stands still: at
+        // B's new spot, since it stood still at the old one too.
         await expect
             .poll(async () => {
                 const ghost = (await ghosts(a.page)).find(g => g.peerId === bId);
-                return !!ghost && !ghost.walking && Math.hypot(ghost.x - ghost.targetX, ghost.y - ghost.targetY) < 1;
+                return !!ghost && !ghost.walking && Math.hypot(ghost.x - ghost.targetX, ghost.y - ghost.targetY) < 1
+                    && Math.hypot(ghost.x - bAt!.x, ghost.y - bAt!.y) < 8;
             }, { message: "B's ghost never came to rest on A's screen" })
             .toBe(true);
 
