@@ -22711,8 +22711,8 @@
             "stageLabel": "The chosen model",
             "stageShows": "The 3D model {{id}}",
             "view": "View",
-            "turnLeft": "Turn left",
-            "turnRight": "Turn right",
+            "turnLeft": "Turn camera left",
+            "turnRight": "Turn camera right",
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out",
             "reset": "Reset view",
@@ -23351,12 +23351,12 @@
             }
         },
         "split": {
-            "label": "Picture and list",
-            "more": "More room for the list",
-            "less": "More room for the picture",
             "grip": "Resize the list"
         },
-        "light": "Light: {{time}}"
+        "light": "Light: {{time}}",
+        "tools": {
+            "label": "Buttons for the picture"
+        }
     },
     "site_home": {
         "title": "PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game",

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { STAGE_TIMES, type StageTime } from '../../../../../shared/lib/three/stage-time';
@@ -11,23 +11,18 @@ const LABELS: Readonly<Record<StageTime, string>> = {
     night: 'devTools.modelViewer.time.night',
 };
 
-/** The hour a room is seen at, as one button that goes on to the next: what glows shows at night. */
+/** The hour a room is seen at, as one button that goes on to the next: what glows shows at night. For a `libRovingToolbar`. */
 @Component({
     selector: 'app-light-buttons',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, RoomIconComponent],
+    imports: [LibGameButtonDirective, LibRovingToolbarItemDirective, LibToolTipDirective, RoomIconComponent],
     template: `
-        <button type="button" libGameBtn variant="secondary" data-testid="room-light" [attr.data-time]="time()" [attr.aria-label]="name()" (click)="picked.emit(next())">
+        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="room-light" [attr.data-time]="time()" [attr.aria-label]="name()" [libTooltip]="name()" libTooltipPosition="above" (click)="picked.emit(next())">
             <app-room-icon [name]="time()" />
         </button>
     `,
-    styles: [
-        `
-            :host { display: flex; padding: 3px; border-radius: 6px; background: rgb(8 14 34 / 0.88); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
-            button { display: flex; align-items: center; justify-content: center; }
-        `,
-    ],
+    styles: [':host { display: contents; } button { align-self: stretch; }'],
 })
 export class LightButtonsComponent {
     readonly time = input.required<StageTime>();

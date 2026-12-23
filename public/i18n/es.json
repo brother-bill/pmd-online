@@ -22374,8 +22374,8 @@
                 "night": "Noche"
             },
             "title": "Visor de modelos",
-            "turnLeft": "Girar a la izquierda",
-            "turnRight": "Girar a la derecha",
+            "turnLeft": "Girar la cámara a la izquierda",
+            "turnRight": "Girar la cámara a la derecha",
             "view": "Vista",
             "zoomIn": "Acercar",
             "zoomOut": "Alejar"
@@ -22982,12 +22982,12 @@
             }
         },
         "split": {
-            "label": "Imagen y lista",
-            "more": "Más espacio para la lista",
-            "less": "Más espacio para la imagen",
             "grip": "Cambiar el tamaño de la lista"
         },
-        "light": "Luz: {{time}}"
+        "light": "Luz: {{time}}",
+        "tools": {
+            "label": "Botones de la imagen"
+        }
     },
     "site_home": {
         "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",

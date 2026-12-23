@@ -3,7 +3,6 @@ import {
     LibGameButtonDirective,
     LibGameSearchComponent,
     LibInfoTipComponent,
-    LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
     LibToolTipDirective,
 } from '@singularity/ngx-ui';
@@ -86,7 +85,6 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
         LibGameButtonDirective,
         LibGameSearchComponent,
         LibInfoTipComponent,
-        LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         LibToolTipDirective,
         LookPickerComponent,
@@ -114,7 +112,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                         <div splitStage class="middle">
                             <app-room-view [name]="label(room())" [keysLabel]="t('next')" [keysText]="t('keys')" [kept]="kept" (decor)="onDecor($event)" (pressed)="onPress($event)" (entered)="within.set($event)">
                                 @if (decor().chosen) {
-                                    <div roomViewFloat class="acts" libRovingToolbar [attr.aria-label]="text('packRooms.decor.pieceActs', { name: piece()?.label ?? '' })">
+                                    <div roomViewTools class="acts" role="group" [attr.aria-label]="piece()?.label ?? null">
                                         @for (turn of turns; track turn.act) {
                                             <button
                                                 type="button"
@@ -123,6 +121,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                                 libRovingToolbarItem
                                                 [attr.data-act]="turn.act"
                                                 [attr.aria-label]="text(turn.label)"
+                                                [libTooltip]="text(turn.label)"
+                                                libTooltipPosition="above"
                                                 (click)="view()?.stage?.decorate(turn.act)">
                                                 <app-hud-icon [name]="turn.icon" />
                                             </button>
@@ -224,7 +224,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             .sale { color: var(--pmd-ok); }
             .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ui-space-2); }
             .designs { flex: 0 1 auto; max-height: 40%; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
-            .acts { box-sizing: border-box; display: flex; gap: 3px; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
+            /* The chosen piece's own, apart from the camera's. */
+            .acts { display: flex; gap: 3px; margin-inline-end: 4px; padding-inline-end: 7px; border-inline-end: 1px solid rgb(255 215 106 / 0.6); }
             .price { color: var(--pmd-gold); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; }
         `,
     ],

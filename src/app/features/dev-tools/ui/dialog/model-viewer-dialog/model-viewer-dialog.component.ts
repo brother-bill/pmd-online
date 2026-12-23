@@ -19,6 +19,7 @@ import {
     LibGameMenuComponent,
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
+    LibRovingToolbarDirective,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -142,6 +143,7 @@ type ViewerStatus =
         LibGameMenuComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
+        LibRovingToolbarDirective,
         ViewButtonsComponent,
     ],
     template: `
@@ -199,7 +201,9 @@ type ViewerStatus =
                         <div class="stage-row">
                             <div class="stage" #stageHost data-testid="model-viewer-stage" (wheel)="onWheel($event)">
                                 <canvas #canvas class="canvas" [attr.aria-label]="stageAria()" role="img"></canvas>
-                                <app-view-buttons prefix="model-viewer" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+                                <div class="view-tools" libRovingToolbar [attr.aria-label]="t('devTools.modelViewer.view')">
+                                    <app-view-buttons prefix="model-viewer" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+                                </div>
                             </div>
                             @if (sprite(); as s) {
                                 <figure class="sprite" data-testid="model-viewer-sprite">
@@ -286,6 +290,7 @@ type ViewerStatus =
             .stage-row { display: flex; gap: 8px; align-items: stretch; }
             .stage { position: relative; flex: 1 1 auto; height: 360px; min-width: 0; background: #10141c; }
             .canvas { display: block; width: 100%; height: 100%; }
+            .view-tools { position: absolute; right: var(--ui-space-3); bottom: var(--ui-space-3); display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: rgb(8 14 34 / 0.88); --hud-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             .sprite { flex: 0 0 160px; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #10141c; }
             .sprite img { max-width: 150px; max-height: 300px; image-rendering: pixelated; }
             .sprite figcaption { font-size: 0.6875rem; line-height: 1.3; word-break: break-all; text-align: center; }

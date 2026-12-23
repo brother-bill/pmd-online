@@ -22374,8 +22374,8 @@
                 "night": "夜"
             },
             "title": "モデルビューア",
-            "turnLeft": "左に回す",
-            "turnRight": "右に回す",
+            "turnLeft": "カメラを左に回す",
+            "turnRight": "カメラを右に回す",
             "view": "表示",
             "zoomIn": "ズームイン",
             "zoomOut": "ズームアウト"
@@ -22982,12 +22982,12 @@
             }
         },
         "split": {
-            "label": "画面とリスト",
-            "more": "リストを広げる",
-            "less": "画面を広げる",
             "grip": "リストの大きさを変える"
         },
-        "light": "明かり：{{time}}"
+        "light": "明かり：{{time}}",
+        "tools": {
+            "label": "画面のボタン"
+        }
     },
     "site_home": {
         "title": "PMD Online：無料で遊べるマルチプレイのポケモン不思議のダンジョン ファンゲーム",

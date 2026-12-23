@@ -109,6 +109,7 @@ let railSeq = 0;
     template: `
         <div
             class="rail"
+            [class.single]="list().pageCount() <= 1"
             [attr.role]="label() ? 'group' : null"
             [attr.aria-label]="label() || null">
             @if (showCue()) {
@@ -154,6 +155,8 @@ let railSeq = 0;
             }
 
             .rail {
+                /* An arrow's side, and the height of the key beside it. */
+                --pmd-rail-box: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -183,8 +186,8 @@ let railSeq = 0;
                    context; styles.scss "Chrome sizing"). A fixed size rather
                    than a min box: the icon fills whatever room the padding
                    leaves, so nothing inside pushes the button past it. */
-                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));
-                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));
+                width: var(--pmd-rail-box);
+                height: var(--pmd-rail-box);
                 flex: 0 0 auto;
                 display: flex;
                 align-items: center;
@@ -207,19 +210,27 @@ let railSeq = 0;
                 background: rgba(255, 255, 255, 0.2);
             }
 
-            /* Hidden, not removed, at the ends: the row must not reflow as
-               the player pages, and a disabled control is already out of the
+            /* Dimmed, not removed, at the ends: the row must not reflow as
+               the player pages, and an arrow on one side only looks broken
+               (owner, 2026-12-22). A disabled control is already out of the
                dialog's focus walk. */
             .chev:disabled {
+                opacity: 0.35;
+                cursor: default;
+            }
+
+            /* One page: there is nothing to turn at all. */
+            .single .chev {
                 visibility: hidden;
             }
 
             /* The button's whole content box, so the icon scales with the
-               box and never with a px size of its own. */
+               box; in the box a finger needs it stays near the counter's size. */
             .glyph {
                 display: block;
                 width: 100%;
                 height: 100%;
+                max-width: calc(20px * var(--ui-font-scale, 1));
             }
 
             /* One line, panned rather than ellipsed (appAutoScrollLine,

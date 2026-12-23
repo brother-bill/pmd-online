@@ -335,8 +335,9 @@ function barCost(chrome: number, shared: boolean): number {
 /** The pager under the grid: 2 px over a chevron of 24 px of chrome, never under 44 real px in a pane. */
 function railHeight(magnification: number, chrome: number): number {
     expect(RAIL).toMatch(/margin-top:\s*2px;/);
+    expect(RAIL).toContain('height: var(--pmd-rail-box);');
     expect(RAIL).toContain(
-        'height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));',
+        '--pmd-rail-box: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));',
     );
     return 2 + Math.max(24 * chrome, 44 / magnification);
 }

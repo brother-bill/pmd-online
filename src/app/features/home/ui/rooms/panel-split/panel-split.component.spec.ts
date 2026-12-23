@@ -2,11 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { PanelSplitComponent } from './panel-split.component';
 
 /** The space the two share on screen, and the panel's usual third of it. */
 const ROOM = 1000;
+/** No share of its own: the style's. */
+const USUAL = 0;
 
 async function mount() {
     const fixture = TestBed.createComponent(PanelSplitComponent);
@@ -15,15 +18,20 @@ async function mount() {
     document.body.appendChild(root);
     await fixture.whenStable();
     const share = (): number => Number(root.querySelector<HTMLElement>('.split')!.style.getPropertyValue('--panel-share'));
-    const press = async (id: string): Promise<void> => {
-        root.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
+    const line = root.querySelector<HTMLButtonElement>('[data-testid="split-line"]')!;
+    const press = async (detail = 1): Promise<void> => {
+        line.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
         await fixture.whenStable();
     };
     const key = async (name: string): Promise<void> => {
-        root.querySelector('[data-testid="split-grip"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+        line.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
         await fixture.whenStable();
     };
-    return { fixture, root, share, press, key };
+    const point = async (type: string, clientX: number): Promise<void> => {
+        line.dispatchEvent(new PointerEvent(type, { button: 0, isPrimary: true, clientX, bubbles: true }));
+        await fixture.whenStable();
+    };
+    return { fixture, root, line, share, press, key, point };
 }
 
 describe('the split between a picture and its panel', () => {
@@ -40,41 +48,82 @@ describe('the split between a picture and its panel', () => {
         localStorage.clear();
     });
 
-    it('gives the list more room and then all of it, and the picture likewise, by presses alone', async () => {
-        const { root, share, press } = await mount();
-        await press('split-more');
+    it('goes by presses alone through wider, all of the list, all of the picture, and back', async () => {
+        const { root, line, share, press } = await mount();
+        await press();
         expect(share()).toBe(0.55);
-        await press('split-more');
+        expect(line.getAttribute('aria-valuenow')).toBe('55');
+        await press();
         expect(share()).toBe(1);
-        expect(root.querySelector('[data-testid="split-more"]')!.getAttribute('aria-disabled')).toBe('true');
         // What is out of sight is out of reach.
         expect(root.querySelector('.stage')!.hasAttribute('inert')).toBe(true);
-        for (let i = 0; i < 3; i++) await press('split-less');
+        await press();
         expect(share()).toBe(0);
         expect(root.querySelector('.stage')!.hasAttribute('inert')).toBe(false);
+        await press();
+        expect(share()).toBe(USUAL);
     });
 
-    it('moves by the arrow keys on its grip, and stops where a side would be too small', async () => {
+    it('is dragged, no further than a side stays of use, and the click that ends a drag is no press', async () => {
+        const { share, press, point } = await mount();
+        await point('pointerdown', 640);
+        await point('pointermove', 642);
+        expect(share()).toBe(USUAL);
+        await point('pointermove', 540);
+        expect(share()).toBeCloseTo(0.46, 3);
+        await point('pointermove', 0);
+        expect(share()).toBe(0.76);
+        await point('pointerup', 0);
+        await press();
+        expect(share()).toBe(0.76);
+    });
+
+    it('goes back to where it was when a drag is given up', async () => {
+        const { share, key, point } = await mount();
+        await point('pointerdown', 640);
+        await point('pointermove', 540);
+        await key('Escape');
+        expect(share()).toBe(USUAL);
+    });
+
+    it('is put back by a double click', async () => {
+        const { share, press, key } = await mount();
+        await key('ArrowLeft');
+        await press(1);
+        await press(2);
+        expect(share()).toBe(USUAL);
+    });
+
+    it('moves by the arrow keys, and stops where a side would be too small', async () => {
         const { share, key } = await mount();
         await key('ArrowLeft');
-        expect(share()).toBeCloseTo(0.384, 3);
+        expect(share()).toBeCloseTo(0.385, 3);
         for (let i = 0; i < 40; i++) await key('ArrowRight');
         expect(share()).toBe(0.24);
     });
 
+    it('hands the other two arrows on, so a d-pad is never held at the line', async () => {
+        const { fixture, share, key } = await mount();
+        const walk = vi.spyOn(fixture.debugElement.injector.get(DialogService), 'walkFocus').mockImplementation(() => undefined);
+        await key('ArrowDown');
+        await key('ArrowUp');
+        expect(walk.mock.calls).toEqual([[1], [-1]]);
+        expect(share()).toBe(USUAL);
+    });
+
     it('is as it was left the next time', async () => {
         const first = await mount();
-        await first.press('split-more');
+        await first.press();
         first.fixture.destroy();
         expect((await mount()).share()).toBe(0.55);
     });
 
     it('opens a panel that was put away, and leaves one that is there', async () => {
         const { fixture, share, press } = await mount();
-        await press('split-less');
+        for (let i = 0; i < 3; i++) await press();
         expect(share()).toBe(0);
         fixture.componentInstance.open();
         await fixture.whenStable();
-        expect(share()).toBe(0.36);
+        expect(share()).toBe(USUAL);
     });
 });
