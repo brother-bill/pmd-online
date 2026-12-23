@@ -32,6 +32,7 @@ import { staleChunkNavigationError } from './core/services/app-update/app-update
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
+import { provideTouchMenuStick } from './core/services/input/touch-menu-stick';
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
@@ -161,6 +162,8 @@ export const appConfig: ApplicationConfig = {
         provideAudioSettings(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
+        // One push of the on-screen stick is one menu step, not two.
+        provideTouchMenuStick(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
         provideGameClock(),
         // Trystero's Nostr timestamps read that clock too, so a device whose
