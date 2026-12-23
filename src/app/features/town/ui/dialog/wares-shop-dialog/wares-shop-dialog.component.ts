@@ -32,6 +32,7 @@ import { WaresTodayService } from '../../../../home/services/wares-today.service
 import { PACK_HOME_MOST, lookWare } from '../../../../home/view-3d/rooms/pack-home';
 import { LeftOffService } from '../../../../home/services/left-off.service';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
+import { WaresStockService } from '../../../services/wares-stock.service';
 import { WaresTrackedService } from '../../../../home/services/wares-tracked.service';
 import { LookPickerComponent } from '../../../../home/ui/rooms/look-picker/look-picker.component';
 import { PanelSectionComponent } from '../../../../home/ui/rooms/panel-section/panel-section.component';
@@ -250,6 +251,7 @@ export class WaresShopDialogComponent {
     protected readonly allowed = packsOn();
     protected readonly kept = UNTOUCHED;
     protected readonly turns = TURNS;
+    private readonly counter = inject(WaresStockService);
     protected readonly today = inject(WaresTodayService);
     protected readonly tracked = inject(WaresTrackedService);
     protected readonly tabs = computed<readonly PmdTab<Shelf>[]>(() => {
@@ -418,6 +420,14 @@ export class WaresShopDialogComponent {
         this.buying.set(true);
         this.notice.set('');
         try {
+            // Before any Poké moves, as at the counter: only the server's yes sells.
+            const verdict = await this.counter.check({ dayKey: this.today.day(), itemKey: ware.id, qty: 1, buyPrice: ware.price });
+            if (verdict !== 'ok') {
+                // Another day there: have the shop follow it.
+                if (verdict === 'stale-day') this.today.start();
+                this.notice.set(verdict === 'stale-day' ? this.text('story.shop.wares.changed') : this.text('packRooms.wares.failed', { name: ware.name }));
+                return;
+            }
             const bought = await this.homes.buy(ware.id, ware.price);
             this.notice.set(this.text(bought ? 'packRooms.wares.bought' : 'packRooms.wares.failed', { name: ware.name }));
         } catch (error) {

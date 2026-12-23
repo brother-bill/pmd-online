@@ -1,7 +1,8 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
@@ -10,7 +11,7 @@ import { GraphicsSettingsService } from '../../../../../core/services/graphics/g
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { DECOR_IDLE, type CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
-import { ROLLED_ROOMS, SHOWROOMS, WARES_ROOMS, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
+import { ROLLED_ROOMS, WARES_ROOMS, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { planOf, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
 import { homeSave } from '../../../../../../testing/fakes/home-save';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -18,14 +19,18 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
-import { roomsToday } from '../../../../home/view-3d/rooms/wares-today';
 import { warePrice } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
+import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
 import { WaresShopDialogComponent } from './wares-shop-dialog.component';
+
+/** The server's word on a sale. */
+const check = vi.fn<(request: WaresPurchaseCheckRequest) => Promise<WaresCheckResult>>();
+beforeEach(() => { check.mockReset().mockResolvedValue('ok'); });
 
 afterEach(() => {
     TestBed.resetTestingModule();
@@ -36,7 +41,7 @@ afterEach(() => {
 
 const DAY = '2026-12-22';
 /** The rooms in the shop that day; the sofa's is one, the couch's is not. */
-const SOLD = roomsToday(ROLLED_ROOMS, DAY, SHOWROOMS);
+const SOLD = wareRoomsForDayKey(ROLLED_ROOMS, DAY);
 const FIRST = SOLD[0];
 const OTHER = ROLLED_ROOMS.map(({ file }) => file).find(file => !SOLD.includes(file) && file !== WARES_ROOMS[0].parts[0].file)!;
 const SHOP = `shop-${SOLD.join('-')}`;
@@ -60,6 +65,7 @@ async function mount(allowed = true, save = homeSave()) {
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: 4, kind: 'paint' }], floors: [{ file: 7, kind: 'wood' }], windows: [] }) },
             { provide: ServerClock, useValue: { gameDay: () => DAY, now: () => new Date(`${DAY}T12:00:00Z`), ensureSynced: async () => undefined } },
             { provide: SaveService, useValue: save },
+            { provide: WaresStockService, useValue: { check } },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
@@ -178,6 +184,25 @@ describe('the Sudowoodo Wares preview', () => {
         expect(save.state.placed).toEqual([expect.objectContaining({ owned: { [`${SOFA.file}/${SOFA.picture}`]: 1 } })]);
         expect(text('wares-state')).toContain('Sofa 1 is yours');
         expect(text('wares-card')).toContain('You own 1');
+        expect(check.mock.calls).toEqual([[{ dayKey: DAY, itemKey: `${SOFA.file}/${SOFA.picture}`, qty: 1, buyPrice: warePrice(SOFA) }]]);
+    });
+
+    it.each([
+        ['stale-day', 'stock just changed'],
+        ['not-in-stock', 'Nothing was paid'],
+        ['unreachable', 'Nothing was paid'],
+    ] as const)('takes nothing when the server says %s, and says so', async (verdict, words) => {
+        check.mockResolvedValue(verdict);
+        const save = homeSave({ money: warePrice(SOFA) });
+        const { root, create, settle, text } = await mount(true, save);
+        choose(create);
+        await settle();
+        root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!.click();
+        await settle();
+        expect(save.state).toEqual({ money: warePrice(SOFA), placed: [] });
+        expect(text('wares-state')).toContain(words);
+        // Free to try again.
+        expect(root.querySelector('[data-testid="wares-buy"]')!.getAttribute('aria-disabled')).toBeNull();
     });
 
     it('sells nothing to a player who is short, and says by how much', async () => {

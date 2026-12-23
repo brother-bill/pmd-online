@@ -1,15 +1,15 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { nextGameDayRollover } from '@singularity/pmd-contracts';
+import { daysUntilWareRoom, nextGameDayRollover, wareRoomsForDayKey } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
-import { ROLLED_ROOMS, SHOWROOMS } from '../view-3d/rooms/pack-room-wares';
-import { daysUntilRoom, roomsToday } from '../view-3d/rooms/wares-today';
+import { ROLLED_ROOMS } from '../view-3d/rooms/pack-room-wares';
 
 /**
  * Which furnished rooms stand in the shop today, on the server's clock
- * (`wares-today.ts`): all that is in them is for sale. Everything it answers
+ * (`wareRoomsForDayKey`, the rule the server checks a purchase by): all
+ * that is in them is for sale. Everything it answers
  * follows the game day by itself.
  */
 @Injectable({ providedIn: 'root' })
@@ -17,12 +17,14 @@ export class WaresTodayService {
     private readonly clock = inject(ServerClock);
     private readonly translations = inject(TranslationService);
 
+    /** The game day everything here is of. */
+    readonly day = computed(() => this.clock.gameDay());
     /** The files of the rooms in the shop. */
-    readonly rooms = computed<readonly number[]>(() => roomsToday(ROLLED_ROOMS, this.clock.gameDay(), SHOWROOMS), { equal: (a, b) => a.join() === b.join() });
+    readonly rooms = computed<readonly number[]>(() => wareRoomsForDayKey(ROLLED_ROOMS, this.day()), { equal: (a, b) => a.join() === b.join() });
     /** For every room, in how many days it is in the shop. */
     private readonly waits = computed(() => {
-        const day = this.clock.gameDay();
-        return new Map(ROLLED_ROOMS.map(({ file }) => [file, daysUntilRoom(ROLLED_ROOMS, file, day, SHOWROOMS)]));
+        const day = this.day();
+        return new Map(ROLLED_ROOMS.map(({ file }) => [file, daysUntilWareRoom(ROLLED_ROOMS, file, day)]));
     });
 
     /** Ask the server what day it is. */

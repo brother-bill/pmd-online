@@ -1,10 +1,9 @@
+import type { WareBand, WareRoom } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { FurnitureSize } from '../../../../shared/config/furniture-registry';
 import { homePart, makeRoom, type HomePlan } from './home-plan';
 import { PACK_ROOM_ROOMS, type PackRoomSet } from './pack-room';
 import { sortOf } from './pack-room-arrange';
 import type { CatalogPiece } from './pack-room-decor';
-import type { WareRoom } from './wares-today';
 import { WARES_DEPARTMENTS, departmentOf, type WaresDepartment } from './wares-departments';
 
 /** The pack sold as Sudowoodo's wares: what a piece costs, and what goes with it. Free of three.js. */
@@ -12,17 +11,15 @@ import { WARES_DEPARTMENTS, departmentOf, type WaresDepartment } from './wares-d
 /** The rooms a buyer flips through: every furnished one. */
 export const WARES_ROOMS: readonly PackRoomSet[] = PACK_ROOM_ROOMS;
 
-/** The rooms as the day's roll takes them (`wares-today.ts`). */
+/** The rooms as the day's roll takes them (`wareRoomsForDayKey`, pmd-contracts). The server rolls the same ones from its own list: `pnpm run generate:ware-rooms`. */
 export const ROLLED_ROOMS: readonly WareRoom[] = WARES_ROOMS.map(({ labelKey, parts: [{ file }] }) => ({ file, kind: labelKey }));
 
-/** As many showrooms as the shop has round its hall. */
-export const SHOWROOMS = 5;
 /** The counter the shop is kept from: a room's, by the till on it. */
 const TILL = { file: 411, register: 'R411_Cash_Register_1' } as const;
 
 /**
  * The shop to walk into (owner ask 2026-12-21): a hall with Sudowoodo at
- * the counter, and round it the day's rooms (`wares-today.ts`), furnished as
+ * the counter, and round it the day's rooms (`WaresTodayService`), furnished as
  * the pack has them. All that stands in it is for sale.
  */
 export function shopFloor(files: readonly number[]): PackRoomSet {
@@ -52,8 +49,8 @@ export function waresRoom(file: number): PackRoomSet | undefined {
 }
 
 /** The game's price band for a piece, by its longest side; what lies or hangs flat is one band less. */
-export function wareSize({ size }: Pick<CatalogPiece, 'size'>): FurnitureSize {
-    const bands: readonly FurnitureSize[] = ['decor', 'small', 'medium', 'large'];
+export function wareSize({ size }: Pick<CatalogPiece, 'size'>): WareBand {
+    const bands: readonly WareBand[] = ['decor', 'small', 'medium', 'large'];
     const longest = Math.max(...size);
     const band = longest < 0.4 ? 0 : longest < 0.9 ? 1 : longest < 1.7 ? 2 : 3;
     return bands[Math.min(...size) < 0.08 ? Math.max(0, band - 1) : band];

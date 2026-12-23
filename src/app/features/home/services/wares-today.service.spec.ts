@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { WARE_SHOWROOMS } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
-import { ROLLED_ROOMS, SHOWROOMS } from '../view-3d/rooms/pack-room-wares';
+import { ROLLED_ROOMS } from '../view-3d/rooms/pack-room-wares';
 import { WaresTodayService } from './wares-today.service';
 
 /** A chair of every room there is. */
@@ -27,7 +28,7 @@ describe('WaresTodayService', () => {
         const sold = CATALOG.filter(piece => today.isOnSaleToday(piece));
         // All of a room or none of it.
         expect(sold.map(({ file }) => file).sort()).toEqual([...today.rooms()].sort());
-        expect(sold).toHaveLength(SHOWROOMS);
+        expect(sold).toHaveLength(WARE_SHOWROOMS);
         // What only decorates the maps is never sold.
         expect(today.daysUntil({ file: 1001 })).toBeNull();
         expect(today.whyNot(sold[0])).toBeNull();
