@@ -504,9 +504,10 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 cursor: not-allowed;
             }
 
+            /* A bare 32px beat the lib's touch floor: 44 CSS px under a finger. */
             .swap {
                 align-self: flex-start;
-                min-height: 32px;
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
