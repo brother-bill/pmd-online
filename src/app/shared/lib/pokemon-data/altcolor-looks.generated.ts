@@ -1,8 +1,10 @@
 /**
- * SpriteCollab's alternate-color forms of each species' base form, by dex
- * number: the looks a player can pick for a Pokémon at Chansey's desk
- * (`altcolor-look.ts`). `form` is SpriteCollab's form number, the same
- * under sprites/ and portraits/; `plain` and `shiny` say which coats the
+ * SpriteCollab's recolors of each species' base form (rule class `look`,
+ * src/testing/sprite-form-classes.ts: its `Altcolor` forms and Magearna's
+ * `Original`), by dex number: the looks a player can pick for a Pokémon at
+ * Chansey's desk (`altcolor-look.ts`). `form` is SpriteCollab's form
+ * number, the same under sprites/ and portraits/; `kind` is which recolor
+ * (absent: an `Altcolor`); `plain` and `shiny` say which coats the
  * CDN carries; `lacks` names the core animations it has no sheet for,
  * which are drawn from the base coat's sheet instead. The row type is
  * spelled out here rather than imported, so the table imports nothing
@@ -14,7 +16,10 @@
  * CDN). Source: https://assets.tahatime.com/sprites/<id>/manifest.json
  */
 export const ALTCOLOR_LOOKS: Readonly<
-    Record<number, readonly { form: string; plain: boolean; shiny: boolean; lacks?: readonly string[] }[]>
+    Record<
+        number,
+        readonly { form: string; kind?: 'original'; plain: boolean; shiny: boolean; lacks?: readonly string[] }[]
+    >
 > = {
     1: [{ form: '0001', plain: true, shiny: true }],
     2: [{ form: '0001', plain: true, shiny: false }],
@@ -233,4 +238,5 @@ export const ALTCOLOR_LOOKS: Readonly<
     487: [{ form: '0002', plain: true, shiny: true }],
     491: [{ form: '0003', plain: true, shiny: false }],
     492: [{ form: '0003', plain: true, shiny: false }],
+    801: [{ form: '0001', kind: 'original', plain: true, shiny: true }],
 };
