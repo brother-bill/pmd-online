@@ -6,6 +6,7 @@ import { PartyStoryListener } from '../../features/player-stories/services/party
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
+import { OlderPageNoticeService } from '../../features/multiplayer/services/older-page-notice.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { PartyLinkHealthService } from '../../features/multiplayer/services/party-link-health.service';
@@ -63,6 +64,7 @@ import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls
 import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
 import { DebugToolsService } from '../../features/dev-tools/services/debug-tools.service';
+import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { environment } from '../../../environments/environment';
 import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-dock.component';
 import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/restaurant-compact-hud.component';
@@ -328,6 +330,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly devToolsMountable = computed(
         () => isDevMode() || environment.debugHooks || this.devTools.canUseDevTools(),
     );
+    /** The story browser's dev slot is up, over a reload too: its banner's `@defer`. */
+    protected readonly storyDevSlot = inject(StoryDevStateService).devSlot;
 
     constructor() {
         inject(SparArenaEntryService).start();
@@ -354,6 +358,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();
+        // And for a teammate whose page is on another build, which cannot
+        // link to this one: whichever of the two is ours, the player hears it.
+        inject(OlderPageNoticeService).start();
         // And for a party member's trade request (doc 54 §6.2). Starting it
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).

@@ -3682,9 +3682,8 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * Ring the Colosseum's hop-in bell before turn `turn` of every
-             * bout from now on (null: the bout's seed decides again), so a
-             * test reaches the hop-in on any bout (doc 64 §3.6).
+             * Open control in the Colosseum before turn `turn` of every bout
+             * from now on, not before turn 1 (null: back to turn 1).
              */
             colosseumHopBell: (turn: number | null) => {
                 this.colosseumRun.useTestHopBell(turn);

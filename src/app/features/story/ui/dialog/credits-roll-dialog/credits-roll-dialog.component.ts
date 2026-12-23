@@ -12,11 +12,10 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import type { Provider } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CREDITS_ROLL_DIALOG } from '../../../../../core/dialogs/credits-roll.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -548,9 +547,4 @@ function requestFrame(callback: (now: number) => void): () => void {
     }
     const timer = setTimeout(() => callback(performance.now()), 16);
     return () => clearTimeout(timer);
-}
-
-/** `CREDITS_ROLL_DIALOG` is this component (Pecharunt's scene opens it by key). Provided once, in `app.config.ts`. */
-export function provideCreditsRollDialog(): Provider {
-    return provideDialog(CreditsRollDialogComponent);
 }

@@ -1,0 +1,22 @@
+# The North American relay's planned settings, laid over the relay chart's
+# values, so its coturn runs in the matrix before that box exists. Numbers and
+# reasons: the superproject's guidelines/platform/pmd-turn-na-relay.md, "Quotas"
+# and "Phase A only" (no TLS). Everything not named here is the chart's.
+#
+# The box is not a chart release. When its own turnserver.conf lands in the
+# infrastructure repository, render that instead and delete this file.
+#
+# The addresses are documentation ranges (RFC 5737, RFC 3849): no box yet.
+publicIPv4: 198.51.100.7
+listeningIps:
+  - 198.51.100.7
+  - "2001:db8::7"
+realm: turn-na.test
+tls:
+  enabled: false
+quotas:
+  user: 120
+  total: 600
+bandwidth:
+  maxBps: 20833
+  bpsCapacity: 12499800

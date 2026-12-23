@@ -1676,14 +1676,14 @@
         },
         "choice": {
             "title": "Who are you?",
-            "prompt": "The {{nature}} nature suits these two. Which one are you?",
-            "candidates": "The two Pokémon the {{nature}} nature suits",
+            "prompt": "The {{nature}} nature suits these three. Which one are you?",
+            "candidates": "The three Pokémon the {{nature}} nature suits",
             "types": "Type: {{types}}",
             "hint": "Pick one, then confirm.",
             "confirm": "Start as {{name}}?",
             "yes": "Yes, that's me!",
             "back": "Choose again",
-            "neither": "Neither, let me choose",
+            "neither": "None of these, let me choose",
             "grid_prompt": "None of these feel like you? Choose for yourself.",
             "grid_candidates": "Every Pokémon you can start as",
             "suggested": "Suggested for you",
@@ -2211,12 +2211,15 @@
                 "right": "Facing right",
                 "up-right": "Facing back right",
                 "up": "Facing away",
-                "portrait": "Portrait (the game cannot draw this look here)"
+                "portrait": "Portrait (the game cannot draw this look here)",
+                "down-left": "Facing front left",
+                "left": "Facing left",
+                "up-left": "Facing back left",
+                "not_drawn": "Cannot be drawn"
             },
             "adjust": {
                 "slot": "Adjust which piece",
                 "nudge_group": "Nudge",
-                "nudge": "Nudge",
                 "up": "Nudge up one pixel",
                 "down": "Nudge down one pixel",
                 "left": "Nudge left one pixel",
@@ -2233,10 +2236,7 @@
                 "layer_behind": "always behind",
                 "join": "{{first}}, {{second}}",
                 "limit": "That is as far as it goes.",
-                "hint_touch": "Tap an arrow to move it one pixel.",
-                "hint_keys": "Press {{enter}} on Nudge, then use the arrow keys. {{escape}} stops.",
                 "hint_keys_on": "The arrow keys move it one pixel. {{escape}} or {{enter}} stops.",
-                "hint_pad": "Press {{confirm}} on Nudge, then use the d-pad. {{cancel}} stops.",
                 "hint_pad_on": "The d-pad moves it one pixel. {{cancel}} or {{confirm}} stops.",
                 "layer": "Layer",
                 "layer_option_auto": "Auto",
@@ -2246,7 +2246,31 @@
                 "rotate_left": "Rotate left",
                 "rotate_right": "Rotate right",
                 "reset": "Reset to default",
-                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here."
+                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here.",
+                "layer_front_here": "in front",
+                "layer_behind_here": "behind",
+                "direction": "Direction to adjust",
+                "all_directions": "All directions",
+                "facing": {
+                    "down": "Front",
+                    "down-right": "Front right",
+                    "right": "Right",
+                    "up-right": "Back right",
+                    "up": "Back",
+                    "up-left": "Back left",
+                    "left": "Left",
+                    "down-left": "Front left"
+                },
+                "follows_all": "{{fit}} (as in All directions)",
+                "own": "{{facing}}, has its own setting",
+                "own_kept": "Marked directions keep their own setting.",
+                "mirror": "Mirror left and right",
+                "move_piece": "Move on the picture: {{slot}}, {{facing}}",
+                "reset_direction": "Reset this direction",
+                "follows_already": "This direction has no setting of its own.",
+                "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
+                "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
+                "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
             }
         },
         "bazaar": {
@@ -7908,7 +7932,8 @@
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
                 "no-signaling": "Can't reach the party service right now, so party {{code}} can't find other players yet. The room stays open and keeps trying. Check your internet connection, or try again.",
                 "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
-                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
+                "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks.",
+                "older-page": "Someone on an older version of the game is trying to reach party {{code}}. Ask them to reload the page: the two versions can't play together."
             },
             "dialog": {
                 "label": "Play together",
@@ -10214,6 +10239,7 @@
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
+                "throw-power": "Its throws do {{percent}}% more damage for each level above {{level}}.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
                 "klutz": "Does nothing: its {{ability}} keeps it from working.",
@@ -13295,7 +13321,6 @@
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
-                "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
                 "endWin": "{{side}} wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
@@ -13320,7 +13345,7 @@
                 "backed": "Your army"
             },
             "hop": {
-                "bell": "Hop-in! Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter on {{side}}.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -13347,7 +13372,7 @@
                 "arrows": "Arrow keys",
                 "dpad": "D-pad",
                 "switchTitle": "Switch to another fighter",
-                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order. Hop-ins left this run: {{left}}.",
+                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order.",
                 "keep": "Back, keep this fighter",
                 "release": "Hand back to the AI",
                 "switch": "Switch fighter",
@@ -13364,12 +13389,9 @@
             "control": {
                 "take": "Take control ({{key}})",
                 "release": "Hand back ({{key}})",
-                "open": "Hop-in open",
                 "taking": "Taking control next turn",
                 "releasing": "Handing {{name}} back next turn",
-                "pilot": "Controlling {{name}}",
-                "bell": "Hop-in at turn {{n}}",
-                "spent": "No hop-ins left"
+                "pilot": "Controlling {{name}}"
             },
             "panel": {
                 "scrollSides": "Both sides' fighters"
@@ -23505,6 +23527,10 @@
         "light": "Light: {{time}}",
         "tools": {
             "label": "Buttons for the picture"
+        },
+        "visit": {
+            "title": "{{team}}'s home",
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
         }
     },
     "site_home": {

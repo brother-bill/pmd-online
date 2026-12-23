@@ -99,7 +99,7 @@ Pause button.
 control from turn 1 in every bout. Doc 64 §2.2 already recommends that, but the
 older numbers are still in the game (`hopInChance`, `hopInBellTurns`,
 `hopInPerRun`). It does not change the computer-played odds. Put focus on Pause
-when a bout starts.
+when a bout starts. *Built 2026-12-23: control from turn 1.*
 
 ### 5. Difficulty zigzags (small)
 

@@ -136,5 +136,5 @@ allowBuilds:
 #   error now instead of waiting forever. Its test,
 #   scripts/rxdb-dexie-patch.test.mjs, fails on the stock storage.
 patchedDependencies:
-  '@trystero-p2p/nostr@0.26.0': patches/@trystero-p2p__nostr@0.26.0.patch
+  '@trystero-p2p/nostr@0.27.0': patches/@trystero-p2p__nostr@0.27.0.patch
   rxdb@16.21.1: patches/rxdb@16.21.1.patch

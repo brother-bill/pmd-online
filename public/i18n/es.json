@@ -958,12 +958,15 @@
                 "right": "Hacia la derecha",
                 "up-right": "De espaldas, a la derecha",
                 "up": "De espaldas",
-                "portrait": "Retrato (el juego no puede dibujar este aspecto aquí)"
+                "portrait": "Retrato (el juego no puede dibujar este aspecto aquí)",
+                "down-left": "De frente, a la izquierda",
+                "left": "Hacia la izquierda",
+                "up-left": "De espaldas, a la izquierda",
+                "not_drawn": "No se puede dibujar"
             },
             "adjust": {
                 "slot": "Qué pieza ajustar",
                 "nudge_group": "Mover",
-                "nudge": "Mover",
                 "up": "Mover un píxel hacia arriba",
                 "down": "Mover un píxel hacia abajo",
                 "left": "Mover un píxel a la izquierda",
@@ -980,10 +983,7 @@
                 "layer_behind": "siempre detrás",
                 "join": "{{first}}, {{second}}",
                 "limit": "No se puede mover más.",
-                "hint_touch": "Toca una flecha para moverlo un píxel.",
-                "hint_keys": "Pulsa {{enter}} en Mover y usa las flechas. {{escape}} termina.",
                 "hint_keys_on": "Las flechas lo mueven un píxel. {{escape}} o {{enter}} termina.",
-                "hint_pad": "Pulsa {{confirm}} en Mover y usa la cruceta. {{cancel}} termina.",
                 "hint_pad_on": "La cruceta lo mueve un píxel. {{cancel}} o {{confirm}} termina.",
                 "layer": "Capa",
                 "layer_option_auto": "Auto",
@@ -993,7 +993,31 @@
                 "rotate_left": "Girar a la izquierda",
                 "rotate_right": "Girar a la derecha",
                 "reset": "Restablecer",
-                "none_worn": "Todavía no lleva nada. Elige una pieza en la pestaña Piezas y ajústala aquí."
+                "none_worn": "Todavía no lleva nada. Elige una pieza en la pestaña Piezas y ajústala aquí.",
+                "layer_front_here": "delante",
+                "layer_behind_here": "detrás",
+                "direction": "Dirección que ajustar",
+                "all_directions": "Todas las direcciones",
+                "facing": {
+                    "down": "De frente",
+                    "down-right": "De frente a la derecha",
+                    "right": "Derecha",
+                    "up-right": "De espaldas a la derecha",
+                    "up": "De espaldas",
+                    "up-left": "De espaldas a la izquierda",
+                    "left": "Izquierda",
+                    "down-left": "De frente a la izquierda"
+                },
+                "follows_all": "{{fit}} (como en Todas las direcciones)",
+                "own": "{{facing}}, tiene su propio ajuste",
+                "own_kept": "Las direcciones marcadas conservan su propio ajuste.",
+                "mirror": "Reflejar izquierda y derecha",
+                "move_piece": "Mover en la imagen: {{slot}}, {{facing}}",
+                "reset_direction": "Restablecer esta dirección",
+                "follows_already": "Esta dirección no tiene ajuste propio.",
+                "drag_touch": "Arrastra la imagen para moverlo, o toca una flecha para un píxel.",
+                "drag_keys": "Arrastra la imagen para moverlo, o pulsa {{enter}} en ella y usa las flechas.",
+                "drag_pad": "Pulsa {{confirm}} en la imagen y usa la cruceta."
             }
         },
         "bazaar": {
@@ -6076,7 +6100,8 @@
                 "no-peer": "Nadie ha respondido en el equipo {{code}}. Comprueba el código con quien te lo dio y que su equipo siga abierto. Esta sala sigue abierta, así que aún pueden unirse; o sal del equipo y vuelve a intentarlo.",
                 "no-signaling": "Ahora mismo no se puede conectar con el servicio de equipos, así que el equipo {{code}} aún no puede encontrar a otros jugadores. La sala sigue abierta y lo sigue intentando. Comprueba tu conexión a internet o vuelve a intentarlo.",
                 "no-route": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Vuelve a intentarlo o prueba otra red. Si compartís wifi, uno de los dos puede pasarse a datos móviles.",
-                "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes."
+                "no-route-guest": "Un compañero respondió en el equipo {{code}}, pero vuestras conexiones no han podido llegar la una a la otra. Algunas redes lo bloquean: las de centros de estudio, de trabajo y móviles, y algunas wifi cuando los dos jugadores están en ella. Inicia sesión y vuelve a intentarlo: con la sesión iniciada, la conexión puede pasar por el servidor de retransmisión del juego, que supera la mayoría de estas redes.",
+                "older-page": "Alguien con una versión anterior del juego intenta entrar en el equipo {{code}}. Pídele que recargue la página: las dos versiones no pueden jugar juntas."
             },
             "desync": {
                 "title": "El piso se desincronizó",
@@ -8371,6 +8396,7 @@
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
+                "throw-power": "Lo que lanza hace un {{percent}}% más de daño por cada nivel por encima del {{level}}.",
                 "none": "Sin efecto pasivo mientras se lleva equipado.",
                 "sticky": "Bien pegado: solo un Orbe Limpieza lo despega.",
                 "klutz": "No hace nada: su {{ability}} impide que funcione.",
@@ -11427,7 +11453,6 @@
                 "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
-                "hopBell": "¡Suena la campana! Puedes controlar a un luchador de tu bando.",
                 "endWin": "{{side}} gana el combate.",
                 "endDraw": "El combate termina en empate.",
                 "endLimit": "Se alcanzó el límite de turnos: empate.",
@@ -11452,7 +11477,7 @@
                 "backed": "Tu ejército"
             },
             "hop": {
-                "bell": "¡Entra en acción! Controla a un luchador de {{side}}.",
+                "pickTitle": "Controla a un luchador de {{side}}.",
                 "decline": "Volver; sigo mirando",
                 "title": "Tu turno: {{name}}",
                 "turn": "Turno {{n}} · {{hp}}/{{max}} PS",
@@ -11479,7 +11504,7 @@
                 "arrows": "Flechas",
                 "dpad": "Cruceta",
                 "switchTitle": "Cambiar a otro luchador",
-                "pickLede": "Antes del turno {{n}}. El combate espera tu orden en cada uno de sus turnos. Entradas restantes en esta racha: {{left}}.",
+                "pickLede": "Antes del turno {{n}}. El combate espera tu orden en cada uno de sus turnos.",
                 "keep": "Volver; sigo con este luchador",
                 "release": "Devolver el control a la IA",
                 "switch": "Cambiar de luchador",
@@ -11496,12 +11521,9 @@
             "control": {
                 "take": "Tomar el control ({{key}})",
                 "release": "Devolver ({{key}})",
-                "open": "Entrada abierta",
                 "taking": "Tomas el control el próximo turno",
                 "releasing": "{{name}} vuelve a la IA el próximo turno",
-                "pilot": "Controlas a {{name}}",
-                "bell": "Entrada en el turno {{n}}",
-                "spent": "Sin entradas"
+                "pilot": "Controlas a {{name}}"
             },
             "panel": {
                 "scrollSides": "Luchadores de ambos bandos"
@@ -19607,8 +19629,8 @@
         },
         "choice": {
             "title": "¿Quién eres?",
-            "prompt": "Una naturaleza {{nature}} encaja con estos dos. ¿Cuál eres tú?",
-            "candidates": "Los dos Pokémon que encajan con una naturaleza {{nature}}",
+            "prompt": "Una naturaleza {{nature}} encaja con estos tres. ¿Cuál eres tú?",
+            "candidates": "Los tres Pokémon que encajan con una naturaleza {{nature}}",
             "types": "Tipo: {{types}}",
             "hint": "Elige uno y luego confírmalo.",
             "confirm": "¿Empezar como {{name}}?",
@@ -23136,6 +23158,10 @@
         "light": "Luz: {{time}}",
         "tools": {
             "label": "Botones de la imagen"
+        },
+        "visit": {
+            "title": "La casa de {{team}}",
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
         }
     },
     "site_home": {

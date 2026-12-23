@@ -1157,8 +1157,8 @@ export class ColosseumScene extends BaseScene {
     /**
      * Play the open bout from its seal, then settle it (once). A run's bout
      * plays LIVE (`openLiveBout`): each turn is simulated as it comes, so it
-     * can wait on the player first, for a seed or an orb at any turn
-     * boundary and, once the hop-in bell rings, for an order. The sealed
+     * can wait on the player first, for a seed or an orb or for an order,
+     * at any turn boundary from the one before turn 1. The sealed
      * plan is the fallback when the live bout cannot be opened. Both are the
      * same `ColosseumSim` run from the same seed with the same saved orders
      * and uses, so the settle (which re-runs the plan) agrees with what was
@@ -1247,7 +1247,6 @@ export class ColosseumScene extends BaseScene {
                 if (!hop) {
                     await this.runService.openHopIn(seed);
                     hop = this.runService.receipt()?.boutRecord?.hop;
-                    if (hop) this.hud.appendLog([this.logWriter!.line(turn, 'hopBell')]);
                 }
                 if (hop && !hop.orders.some(o => o.turn === turn) && turn > hopFrontier(hop)) {
                     ordered = await this.controlTurn(live, seed, turn);
@@ -1310,8 +1309,7 @@ export class ColosseumScene extends BaseScene {
 
     private publishControl(live: LiveBout): void {
         const record = this.runService.receipt()?.boutRecord;
-        const bell = this.controlBell;
-        if (!record || bell === null) {
+        if (!record || this.controlBell === null) {
             this.hud.setControl(null);
             return;
         }
@@ -1319,8 +1317,9 @@ export class ColosseumScene extends BaseScene {
         const standing = pilot && live.sim.entities.some(e => e.id === pilot && e.stats.hp > 0);
         this.presenter?.setPilot(standing ? pilot : null);
         this.hud.setControl({
-            bell,
-            open: !!record.hop && (pilot !== null || this.canTakeControl()),
+            // Before the first turn too, while the fighters walk in: that is
+            // when a take for turn 1 has to be asked for.
+            open: pilot !== null || this.canTakeControl(),
             pilot: pilot ? this.fighterView(live, pilot) : null,
             pending: this.pendingControl,
         });
@@ -1412,7 +1411,7 @@ export class ColosseumScene extends BaseScene {
                 choices: [],
                 resolve: v => resolve(v === 'release' ? 'release' : typeof v === 'string' && fighters.some(f => f.id === v) ? v : null),
             };
-            this.hud.setHop({ phase: 'pick', turn, left: this.runService.hopInsLeft(), fighters, current });
+            this.hud.setHop({ phase: 'pick', turn, fighters, current });
         });
     }
 
@@ -1609,6 +1608,9 @@ export class ColosseumScene extends BaseScene {
             this.hud.startBout();
             this.logRoster = logRoster(staging.opening, staging.sides);
             this.logWriter = new LogWriter(this.logRoster);
+            // Before the walk-in, not after it: turn 1 follows it at once, so
+            // this is the only time a player can ask for control of it.
+            if (this.liveBout) this.publishControl(this.liveBout);
             // Each line goes out as its blow lands on the sand (`LogPacer`).
             const pacer = new LogPacer(lines => this.hud.appendLog(lines));
             this.frameCamera(true);
@@ -1635,8 +1637,6 @@ export class ColosseumScene extends BaseScene {
                 return summary;
             };
             const first = publish(0);
-            // With the scoreboard, whose turn its words are read against.
-            if (this.liveBout) this.publishControl(this.liveBout);
             this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
             this.cheer(staging.matchup.bout >= FINAL_ROW ? 1 : 0.6);
             // The Final opens to the whole house on its feet.
@@ -1779,7 +1779,7 @@ export class ColosseumScene extends BaseScene {
                                 seed: record.seed,
                                 formation: !!record.formation,
                                 finalBet: record.finalBet?.stake ?? null,
-                                hop: !!record.hop,
+                                hop: record.hop ? { at: record.hop.at, orders: record.hop.orders } : null,
                                 uses: record.uses ?? [],
                                 seen: record.seen ?? null,
                             }

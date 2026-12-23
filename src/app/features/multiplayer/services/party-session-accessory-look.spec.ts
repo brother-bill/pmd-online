@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from '../lib/room-transport';
 import { ACCESSORY_FIT_FACINGS, isWorldPresenceValue } from '@singularity/pmd-contracts';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';

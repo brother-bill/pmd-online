@@ -1027,6 +1027,18 @@ export const BALANCE = {
      * opens on the device's clock after it, as it always did.
      */
     partyClockSyncWaitMs: 1_500,
+    /**
+     * The app's start waits at most this for the page's own peer id
+     * (`PartySelfService`): one key pair, a few milliseconds and no network,
+     * so this is only reached by a browser whose WebCrypto never answers.
+     */
+    partySelfIdWaitMs: 2_000,
+    /**
+     * A page of Trystero 0.26 counts as still trying our party for this long
+     * after it was last heard (`OlderPageWatch`). It announces every 60 s, so
+     * this rides out one lost announcement and then lets the notice go.
+     */
+    partyOlderPageStaleMs: 130_000,
     turnCredentialsFetchTimeoutMs: 8_000,
     turnCredentialsRefreshFraction: 0.75,
     turnCredentialsRetryMs: 60_000,
@@ -6053,13 +6065,12 @@ export const BALANCE = {
      * turn while a team member holds one, that one clean bag pile turns
      * sticky (`TurnEngine.rollNoSlipCap`).
      *
-     * ASSUMED, not Explorers of Sky's: Sky's rate is not in this repo's
-     * data, and the item text says only that the bag's items turn sticky
-     * over time. 1 in 50 glues down about one pile every fifty turns, a
-     * handful over a floor, which is "slowly" without emptying a bag in
-     * one floor. Replace it when Sky's number is found.
+     * The owner's own number (2026-12-23), on purpose between our old
+     * assumed 0.02 and Explorers of Sky's average of about 0.27 (its chance
+     * climbs each turn; doc 06 §3.12 has the source). 1 in 10 glues down
+     * one pile about every ten turns.
      */
-    noSlipCapStickyChancePerTurn: 0.02,
+    noSlipCapStickyChancePerTurn: 0.1,
     /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future
@@ -6110,6 +6121,18 @@ export const BALANCE = {
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
+    /**
+     * Pierce Band (owner 2026-12-23): extra damage the holder's throws do for
+     * each level it has above `pierceBandThrowFromLevel`. 0.01 is ×1.2 at
+     * level 40, ×1.5 at 70 and ×1.8 at 100, and it multiplies with Power
+     * Pitcher. The owner asked for 0.02 with one condition: no throw more than
+     * about 10% over an average move. A Blast Seed with Power Pitcher broke it
+     * (84 against 65 at level 40), so the number is 0.01, where the same seed
+     * does 72. Measured in docs/audit/held-item-value.md §4.
+     */
+    pierceBandThrowDamagePerLevel: 0.01,
+    /** The level up to which a Pierce Band adds no throw damage. */
+    pierceBandThrowFromLevel: 20,
     /** Half-angle tangent: 1 gives a 90-degree forward cone for ammunition. */
     throwAimConeSlope: 1,
     throwWhirlStepMs: 45,
@@ -6872,15 +6895,18 @@ export const BALANCE = {
             'X-Scissor', 'Rock Slide', 'Iron Head', 'Crunch', 'Body Slam', 'Aerial Ace',
         ],
 
-        // Hop-in (doc 64 §3.6). The bell is drawn from the bout's sealed
-        // seed on a stream of its own (`colosseum-hop-in.ts`), so whether
-        // it rings never moves the battle's draws or the bank's odds.
-        /** Chance the hop-in bell rings, per bout (index = bout; the Finale always). */
-        hopInChance: [0, 0, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 1],
-        /** The turn the bell rings on, inclusive range. */
-        hopInBellTurns: [3, 8],
-        /** Bouts a player may hop into per run. */
-        hopInPerRun: 2,
+        // Hop-in (doc 64 §2.2 C3). The player may take control from turn 1
+        // in every bout (owner, 2026-12-22). The bell that opens control is
+        // drawn from the bout's sealed seed on a stream of its own
+        // (`colosseum-hop-in.ts`), so these never move the battle's draws or
+        // the bank's odds. No player text says "bell" or counts hop-ins: put
+        // the words back before rationing control again.
+        /** Chance control opens at all, per ladder row. */
+        hopInChance: [1, 1, 1, 1, 1, 1, 1, 1, 1],
+        /** The turn control opens before, inclusive range. */
+        hopInBellTurns: [1, 1],
+        /** Bouts a player may take control in per run: every one (`bouts`). */
+        hopInPerRun: 6,
 
         // ─── v2: the army run (doc 64 v2 §1, §5, §6; v2.1 rules, owner 2026-10-29) ───
         // Read by the run core (`colosseum-army*.ts`, `colosseum-opponents.ts`).
@@ -8851,12 +8877,11 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long the wardrobe's preview strip waits after the last change to
-     * the draft look before it asks the game for its pictures (parent #7316,
-     * `WardrobePreviewComponent`). Each picture is a sheet load and a
-     * texture export per facing, five a set, so a run of presses on the
-     * nudge pad asks once, when it settles. Short enough that one press
-     * still reads as an immediate redraw.
+     * How long the wardrobe's pictures wait after the last change to the
+     * draft look before the game is asked for the set (parent #7316,
+     * `WardrobePictures`). Each picture is a texture export, eight a set, so
+     * a run of presses asks once, when it settles. The direction being
+     * adjusted does not wait: it is drawn at once, one picture at a time.
      */
     wardrobePreviewDebounceMs: 200,
     /**

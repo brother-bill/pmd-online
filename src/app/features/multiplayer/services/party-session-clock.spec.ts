@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import type { JoinRoomConfig, joinRoom } from 'trystero';
+import type { JoinRoomConfig, joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';

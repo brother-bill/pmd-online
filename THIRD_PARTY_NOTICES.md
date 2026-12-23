@@ -57,7 +57,7 @@ generate:notice-versions`; the unit suite fails when it no longer matches).
 | three.js (`three`) | 0.185 | MIT | https://github.com/mrdoob/three.js |
 | Draco 3D decoder (Google), the glTF build three.js ships in `examples/jsm/libs/draco/gltf/`, served by the game at `/draco/` | the copy in three.js | Apache-2.0 | https://github.com/google/draco ([license](https://github.com/google/draco/blob/main/LICENSE)) |
 | Basis Universal transcoder (Binomial LLC), the build three.js ships in `examples/jsm/libs/basis/`, served by the game at `/basis/` | the copy in three.js | Apache-2.0 | https://github.com/BinomialLLC/basis_universal ([license](https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE)) |
-| Trystero (`trystero`) | 0.26 | MIT | https://github.com/dmotz/trystero |
+| Trystero (`trystero`) | 0.27 | MIT | https://github.com/dmotz/trystero |
 | RxDB (`rxdb`) | 16 | Apache-2.0 | https://github.com/pubkey/rxdb |
 | RxJS (`rxjs`) | 7 | Apache-2.0 | https://github.com/ReactiveX/rxjs |
 | `@pkmn/data`, `@pkmn/dex` (data from Pokémon Showdown) | 0.10 | MIT | https://github.com/pkmn/ps, https://github.com/smogon/pokemon-showdown |

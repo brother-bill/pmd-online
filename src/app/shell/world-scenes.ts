@@ -13,7 +13,11 @@
  *
  * Nothing else imports these classes by value (`game-scenes.spec.ts`); this
  * file and the catalog's `import()` are the one way in.
+ *
+ * The dialogs those scenes open by key come with it (`world-dialogs.ts`).
  */
+import './world-dialogs';
+
 export { PlotScene } from '../features/home/scenes/plot.scene';
 export { BeachIntroScene } from '../features/story/scenes/beach-intro/beach-intro.scene';
 export { PersonalityQuizScene } from '../features/story/scenes/personality-quiz/personality-quiz.scene';

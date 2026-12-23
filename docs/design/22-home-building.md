@@ -701,6 +701,22 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
+**The home of the furniture packs** (2026-12-23). A host who furnished it
+sends it along in the same snapshot, as `pack` (`HomePackSchema`: rooms,
+openings and pieces, 48 KB at most, and nothing else of the save). An older
+client drops the key and shows the old rooms, and so does a visitor whose
+device has no 3D. Everyone else walks into it from the host's door
+(`PackVisitDialogComponent`):
+
+- Doors, drawers, lamps and seats work for that visit only, and the party
+  members inside one home see each other and what they use
+  (`RoomSyncService`, kept apart by whose home it is). Nothing can be moved.
+- When the host saves a change, the visitor is shown it and stays where they
+  stand; one who was sitting gets up. When the host leaves, the visitor is
+  let out.
+- A host who has put no furniture in the new home is still visited in the old
+  rooms, and so are the model homes.
+
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and
 own-plot edits require the account layer (§6.4).

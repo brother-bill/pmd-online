@@ -19,6 +19,7 @@ import { homeSave } from '../../../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
@@ -71,6 +72,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: SaveService, useValue: save },
             { provide: DIALOG_DATA, useValue: stay },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
@@ -363,17 +365,17 @@ describe('the player\'s own home', () => {
     const HOUSEMATE = { species: 'Snorlax', variant: {} };
     const CHAIR: DecorPiece = { id: 'a', file: 1, name: 'R1_Chair_1', x: 1, y: 0, z: 1, turn: 0, on: null } as DecorPiece;
     const saved = (more: Record<string, unknown> = {}) => homeSave({ placed: [{ id: 'pack-home', rooms: {}, owned: { '1/R1_Chair_1': 2 }, tracked: [], designs: [], ...more }] });
-    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
+    const stay = (more: Partial<HomeStay> = {}): HomeStay => ({ rooms: 1, key: 'me', leader: LEADER, others: [HOUSEMATE], acts: [], ...more });
     const SHOWN: PackRoomResult = { kind: 'shown' };
 
-    it('opens on their home at the size their deeds give it, with their own Pokemon and nobody of the party', async () => {
+    it('opens on their home at the size their deeds give it, with their own Pokemon, to whoever of the party visits it', async () => {
         attach.mockClear();
         const { root, stage } = await mount(true, SHOWN, stay(), saved());
         const [[shown]] = stage.show.mock.calls as unknown as [[PackRoomSet]];
         expect(shown.id).toBe(BIG_HOME.id);
         expect(planOf(shown)!.rooms).toHaveLength(1);
         expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
-        expect(attach).not.toHaveBeenCalled();
+        expect(attach).toHaveBeenCalledExactlyOnceWith(stage, 'me');
         expect(root.querySelector('h2')?.textContent).toBe('Your home');
     });
 

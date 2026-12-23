@@ -17,7 +17,7 @@ type Device = 'keyboard' | 'gamepad' | 'touch';
 
 const PILOT = { id: 'r0', species: 'Machop', label: 'Machop #1', hp: 60, maxHp: 67 };
 const TWIN = { id: 'r1', species: 'Machop', label: 'Machop #2', hp: 41, maxHp: 67 };
-const PICK: ColosseumHopPrompt = { phase: 'pick', turn: 2, left: 2, fighters: [{ ...PILOT, n: 1 }, { ...TWIN, n: 2 }], current: null };
+const PICK: ColosseumHopPrompt = { phase: 'pick', turn: 2, fighters: [{ ...PILOT, n: 1 }, { ...TWIN, n: 2 }], current: null };
 const ORDER: ColosseumHopPrompt = {
     phase: 'order',
     turn: 2,
@@ -121,6 +121,9 @@ describe('ColosseumHopPanelComponent — the panel', () => {
             ['1', 'Machop #1'],
             ['2', 'Machop #2'],
         ]);
+        // No bell and no count of hop-ins: control is always there to take.
+        expect(el.querySelector('#colosseum-hop-title')?.textContent?.trim()).toMatch(/^Take control of a fighter on/);
+        expect(el.querySelector('.lede')?.textContent?.trim()).toBe('Before turn 2. The bout waits on each of its turns for your order.');
         // Not under control yet: back keeps watching, nothing to hand back.
         expect(el.querySelector('[data-testid=colosseum-hop-release]')).toBeNull();
     });

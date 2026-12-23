@@ -1,5 +1,8 @@
 # Spawn variety and late-game loot: what repeats, and what to swap
 
+**Built since, on 2026-12-23: see "What was built" near the end.** The rest of
+this document is the report as written, and "today" in it means before that.
+
 A report only: no spawn table, item row, balance number or player-facing text
 changed. A player told the owner in Discord direct messages (2026-12-23) that
 late dungeons feel the same, both in the Pokémon faced and the items found,
@@ -487,14 +490,38 @@ The design:
     Gouging Fire and Raging Bolt, about 1% each in Future Temporal Tower (#98),
     where the species data lacks the tag the generator filters on.
 
+## What was built
+
+On 2026-12-23 (#7679): proposals 1, 2, 3 and 5, section 2.5 and the two
+legendary Pokémon above, all as rows in `dungeon-spawn-overrides.ts`
+([doc 02 §5.1](../design/02-dungeon-progression.md)). World Abyss was left as
+it is, so these figures fall a little short of the ones under "The answer".
+"Before" is measured again here, and its one difference (317, not 319) is the
+two legendary Pokémon, which the generator no longer counts.
+
+| Measure                                                                  | Before | After |
+| ------------------------------------------------------------------------ | ------ | ----- |
+| Species met properly (4% or more of spawns) in four or more dungeons     | 40     | 11    |
+| The most dungeons any species is met properly in                         | 7      | 5     |
+| Dungeon pairs that share 25% or more of their spawns                     | 19     | 8     |
+| #15–#44: spawns the player already met properly in the last ten dungeons | 24.7%  | 17.5% |
+| #53–#104: the same                                                       | 17.5%  | 12.3% |
+| Species that are never above 2% of any dungeon's spawns                  | 317    | 253   |
+
+Crawdaunt was already in Southern Cavern Pit at weight 1. It took Corsola's
+row at weight 10, and the old row went.
+
 ## Open items
 
 Decided by the owner on 2026-12-23:
 
--   #7679: proposals 1, 2, 3 and 5, and section 2.5.
+-   #7679 done: proposals 1, 2, 3 and 5, and section 2.5 without Yungoos,
+    Rolycoly and Bramblin. The measured result is under "What was built".
+-   none (waiting for art): Yungoos, Rolycoly and Bramblin get a dungeon when
+    their evolutions have sprites (§2.5).
 -   #7680: proposal 6.
 -   none (declined): proposal 4. World Abyss keeps the Explorers of Sky list.
--   none (a question for the owner): whether the legendary Pokémon in the wild
-    tables stay.
+-   #7679 done: Gouging Fire and Raging Bolt are out of Future Temporal Tower.
+    The legendary Pokémon that come with Explorers of Sky's rows stay (owner).
 -   none (left alone on purpose): the pairs marked "Leave" in §1, and letting
     the final stage of two-stage families into the middle dungeons.

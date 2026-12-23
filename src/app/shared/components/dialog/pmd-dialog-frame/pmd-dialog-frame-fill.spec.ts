@@ -159,6 +159,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         fixture.detectChanges();
         expect(isRegion(column)).toBe(false);
         expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen\.scroll-child\) \.frame-column \{\s*overflow-y: hidden;/);
+        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen\.scroll-none\) \.frame-column \{\s*overflow-y: hidden;/);
     });
 
     it('size="screen" outside a dialog is its host\'s to lay out', () => {
