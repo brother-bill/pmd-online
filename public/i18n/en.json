@@ -10239,6 +10239,7 @@
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
+                "throw-power": "Its throws do {{percent}}% more damage for each level above {{level}}.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
                 "klutz": "Does nothing: its {{ability}} keeps it from working.",

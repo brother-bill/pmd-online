@@ -3,7 +3,8 @@
 A player told the owner on Discord on 2026-12-23 that the +10 bands are cheap
 and flatten the early game, that Pierce Band is only good early, and that
 Friend Bow should be tied to a quest. The owner approved this look the same
-day. It is a report only: no price, strength, loot table or text changed.
+day. The report itself changed nothing. Choices 1 and 2 shipped the same day,
+the second at a lower number than proposed ([what shipped](#what-shipped)).
 
 Measured on `main` at 5843515f3.
 
@@ -217,6 +218,53 @@ fair payoff for a build around throwing. The price stays 1,500 / 450.
 B is closer to Sky, but it makes throwing stronger for every team and leaves
 the band as narrow as today.
 
+### What shipped
+
+The owner approved both on 2026-12-23, Pierce Band at +2% per level above 20
+instead of 4%, on the condition that no throw passes an average move by more
+than about 10%, and that the number goes down if one does.
+
+**One does, so it shipped at +1%** (`BALANCE.pierceBandThrowDamagePerLevel`):
+×1.2 at level 40, ×1.5 at 70, ×1.8 at 100. The throw that broke the rule is
+the Blast Seed, which this report missed: it does 40 thrown, more than a Golden
+Thorn. At +2% with Power Pitcher it does 84 against an average move's 65 at
+level 40, 30% over, and 17% over at level 70. A Golden Thorn is 15% over at
+level 40. At +1% the Blast Seed is 11% over at level 40, and every other throw
+is under the average move from level 40 up.
+
+Damage, throws to knock out a typical foe, and the share of an average move,
+with the band:
+
+| Item | Lv 20 | Lv 40 | Lv 70 | Lv 100 |
+| --- | --- | --- | --- | --- |
+| Average move | 18, 4 hits | 65, 2 hits | 103, 2 hits | 158, 2 hits |
+| Gravelerock | 10, 7 throws, 56% | 12, 9 throws, 19% | 15, 12 throws, 15% | 18, 16 throws, 11% |
+| Silver Spike | 20, 4 throws, 113% | 24, 5 throws, 37% | 30, 6 throws, 29% | 36, 8 throws, 23% |
+| Golden Thorn | 35, 2 throws, 198% | 42, 3 throws, 65% | 53, 4 throws, 52% | 63, 5 throws, 40% |
+| Blast Seed | 40, 2 throws, 226% | 48, 3 throws, 74% | 60, 3 throws, 59% | 72, 4 throws, 46% |
+| Gravelerock, Power Pitcher | 15, 5 throws, 85% | 18, 6 throws, 28% | 23, 8 throws, 22% | 27, 11 throws, 17% |
+| Silver Spike, Power Pitcher | 30, 3 throws, 169% | 36, 3 throws, 56% | 45, 4 throws, 44% | 54, 6 throws, 34% |
+| Golden Thorn, Power Pitcher | 53, 2 throws, 299% | 63, 2 throws, 98% | 79, 3 throws, 77% | 95, 3 throws, 60% |
+| Blast Seed, Power Pitcher | 60, 2 throws, 339% | 72, 2 throws, 111% | 90, 2 throws, 88% | 108, 3 throws, 69% |
+
+-   **Level 20 is today's damage.** The band adds nothing there, so no value of
+    the number changes that column. Throws beat an average move at low levels
+    with or without the band, and up to about level 35 the best ones still do.
+-   **How it was measured:** section 1's method again, for levels 20
+    (Magma Cavern), 40 (Lush Prairie), 70 (Dark Hill) and 100 (Crystal Cave
+    Depths). Only level-up evolutions are counted, which puts the average move
+    at 65 and 103 where section 1 has 68 and 113, so the shares above are on
+    the strict side. Other dungeons near level 40 vary: averaged over levels 38
+    to 42 the move does 53, and the same Golden Thorn and Blast Seed are 18%
+    and 35% over it.
+-   **Who gets it:** the holder's own throws, nobody else's. On a party floor
+    the host works the throw out from the thrower's level and held item, so
+    every player sees one number. A Klutz holder gets nothing.
+-   **Foes** can pick a Pierce Band up and hold it, but no foe ever throws an
+    item, so it does nothing for them, as before.
+
+`pierce-band-throws.spec.ts` holds the damage and the limit.
+
 ## 5. Friend Bow
 
 | Source                          | How often it really gives one                                                                                   |
@@ -279,7 +327,7 @@ So most players get their first bow from Gold rank or a lucky box.
 
 Decided by the owner on 2026-12-23:
 
--   #7681: the four +10 bands cost 1,900. Pierce Band's holder throws harder at
-    high levels, at +2% per level above 20 instead of the 4% proposed here, so
-    throwing does not become too strong.
+-   #7681 done: the four +10 bands cost 1,900. Pierce Band's holder throws
+    harder at high levels, at +1% per level above 20 (the owner's +2% put a
+    Blast Seed 30% over an average move, so the number was lowered).
 -   #7682: reaching Gold rank opens a quest that gives the Friend Bow.

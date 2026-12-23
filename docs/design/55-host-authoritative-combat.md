@@ -611,7 +611,7 @@ As built (ticket 8, throws and hand-offs):
   answer `strikeRefused`) and calls the scene's `resolveThrow`: the sheet on a
   DETACHED mirror at the thrower's ordered tile, `resolvePartyThrow` on the
   action's sub-stream, through `ItemUseHandler.resolveHostThrow` — the same
-  `itemThrowPath`, `thrownItemDamage` (Power Pitcher off the sheet) and
+  `itemThrowPath`, `thrownItemDamage` (Power Pitcher and the Pierce Band off the sheet) and
   effect executors (`executeSync`) a local throw uses. It orders ONE
   `itemUsed` (`action: 'throw'`, `direction`, `at`, `flight` with the
   flight's own `impactMs`, `hits` with `hpAfter`/`fainted`/`status`/`boosts`/
@@ -661,6 +661,8 @@ As built (ticket 8, throws and hand-offs):
 - **Thrown damage is item damage.** It is `throwable.damage` × Power
   Pitcher, not a level formula, so the sheet moves it through its IQ skills
   (and its held item and Pierce Hurler through the flight), not its level.
+  The one exception is a held Pierce Band (#7681, 2026-12-23): the sheet's
+  `level` and `heldItem` then raise it (`thrownDamageFromHeldItem`).
 - **Cures and levels.** A hit also carries `cured` (the statuses it took
   off: a thrown Lum Berry, or one a new status superseded) and `levelAfter`
   (the level it left the body at: a thrown Doom Seed), measured by
