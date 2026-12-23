@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
@@ -21,7 +20,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
  * How much of the sheet a host shows.
  *
  * - `full`: everything the report carries, which is the Status panel's body
- *   (stats, then the stage table and the speed rule when the subject has
+ *   (HP and the five stats as six tiles, then the stage table and the speed rule when the subject has
  *   them, then every modifier group, then every unlocked IQ skill).
  * - `stats`: the HP line and the five stats, one per line, with no heading.
  *   The team desk's cursor card, whose height must not change with the
@@ -57,34 +56,28 @@ export type StatusSheetPart = 'full' | 'stats';
     selector: 'app-status-sheet',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet],
     host: { '[class.part-stats]': "part() === 'stats'" },
     template: `
-        <!-- The HP line and the five stats: ONE copy, shown by both parts. -->
-        <ng-template #stats>
-            <p class="hp" data-testid="status-hp">
-                {{ hpText() }}@if (report().maxHpVitaminBoost > 0) {&ngsp;<span class="vitamin">{{
-                    vitaminText(report().maxHpVitaminBoost)
-                }}</span>}
-            </p>
-            <ul class="stat-grid">
-                @for (row of report().baseStats; track row.stat) {
-                <!-- &ngsp; keeps a real space between the parts, which the
-                     template compiler would otherwise strip: without it the
-                     line's accessible name ran together as "Sp. Atk20". -->
-                <li class="stat-cell" [attr.data-stat]="row.stat">
-                    <span class="stat-name">{{ line(row.label) }}</span>&ngsp;<span class="stat-value">{{
-                        row.value
-                    }}</span>@if (row.vitaminBoost > 0) {&ngsp;<span class="vitamin">{{
-                        vitaminText(row.vitaminBoost)
-                    }}</span>}
-                </li>
-                }
-            </ul>
-        </ng-template>
-
+        <!-- &ngsp; keeps a real space between the parts, which the template
+             compiler would otherwise strip: without it a stat's accessible
+             name ran together as "Sp. Atk20". -->
         @if (part() === 'stats') {
-        <ng-container [ngTemplateOutlet]="stats" />
+        <p class="hp" data-testid="status-hp">
+            {{ hpText() }}@if (report().maxHpVitaminBoost > 0) {&ngsp;<span class="vitamin">{{
+                vitaminText(report().maxHpVitaminBoost)
+            }}</span>}
+        </p>
+        <ul class="stat-grid">
+            @for (row of report().baseStats; track row.stat) {
+            <li class="stat-cell" [attr.data-stat]="row.stat">
+                <span class="stat-name">{{ line(row.label) }}</span>&ngsp;<span class="stat-value">{{
+                    row.value
+                }}</span>@if (row.vitaminBoost > 0) {&ngsp;<span class="vitamin">{{
+                    vitaminText(row.vitaminBoost)
+                }}</span>}
+            </li>
+            }
+        </ul>
         } @else {
         <div class="content">
             <section class="block">
@@ -97,7 +90,31 @@ export type StatusSheetPart = 'full' | 'stats';
                     [attr.cdkFocusInitial]="focusFirst() ? '' : null">
                     {{ t('story.status.section.stats') }}
                 </p>
-                <ng-container [ngTemplateOutlet]="stats" />
+                <!-- Six tiles (owner 2026-12-23), the name over the number.
+                     HP's words are one sentence that puts "HP" after the
+                     numbers or, in Japanese, before them; it is cut there and
+                     read in its own order, and only drawn name first. -->
+                <div class="tiles-box">
+                    <ul class="stat-tiles">
+                        <li class="stat-tile" data-testid="status-hp">
+                            @for (piece of hpPieces(); track piece.kind) {
+                            <span [class]="piece.kind">{{ piece.text }}</span>&ngsp;
+                            }
+                            @if (report().maxHpVitaminBoost > 0) {
+                            <span class="vitamin">{{ vitaminText(report().maxHpVitaminBoost) }}</span>
+                            }
+                        </li>
+                        @for (row of report().baseStats; track row.stat) {
+                        <li class="stat-tile" [attr.data-stat]="row.stat">
+                            <span class="tile-name">{{ line(row.label) }}</span>&ngsp;<span class="tile-value">{{
+                                row.value
+                            }}</span>@if (row.vitaminBoost > 0) {&ngsp;<span class="vitamin">{{
+                                vitaminText(row.vitaminBoost)
+                            }}</span>}
+                        </li>
+                        }
+                    </ul>
+                </div>
             </section>
 
             @if (report().stages.length > 0) {
@@ -221,8 +238,13 @@ export type StatusSheetPart = 'full' | 'stats';
                 gap: var(--ui-space-2);
             }
 
+            /* No ring is ever drawn on the first one (data-lib-focus-target),
+               so it needs none of the room every [tabindex] in a pane gets,
+               which set it in from the rows under it and from the others. */
             .block-title {
+                padding: 0;
                 font-size: 1.08em;
+                line-height: 1.15;
                 color: var(--pmd-gold-bright);
             }
 
@@ -237,10 +259,66 @@ export type StatusSheetPart = 'full' | 'stats';
                 opacity: 0.65;
             }
 
+            /* The full sheet's six tiles, all one width and one height
+               whichever of them has a vitamin line (1fr both ways). One row
+               as wide as its content where six fit, else three and three
+               across the page, else two and two for the largest text on the
+               smallest phone. Asked of the box and in em, so the player's
+               text size and the host's width both count. */
+            .tiles-box {
+                container-type: inline-size;
+            }
+
+            .stat-tiles {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-auto-rows: 1fr;
+                gap: var(--ui-space-2);
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            @container (min-width: 15em) {
+                .stat-tiles {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+            }
+
+            @container (min-width: 32em) {
+                .stat-tiles {
+                    grid-template-columns: repeat(6, minmax(0, 1fr));
+                    width: fit-content;
+                }
+            }
+
+            .stat-tile {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                min-width: 0;
+                padding: var(--ui-space-1) var(--ui-space-4);
+                border-radius: var(--ui-radius-sm);
+                background: rgba(255, 255, 255, 0.06);
+                text-align: center;
+                line-height: 1.15;
+            }
+
+            .tile-name {
+                order: -1;
+                font-size: max(var(--ui-text-floor, 0px), 0.92em);
+                opacity: 0.75;
+            }
+
+            .tile-value {
+                font-size: 1.4em;
+                color: var(--pmd-gold-bright);
+                white-space: nowrap;
+            }
+
+            /* The card's own six lines. */
             .stat-grid {
                 display: grid;
-                grid-template-columns: repeat(2, 1fr);
-                gap: var(--ui-space-1) var(--ui-space-5);
                 list-style: none;
                 margin: 0;
                 padding: 0;
@@ -248,20 +326,21 @@ export type StatusSheetPart = 'full' | 'stats';
 
             .stat-cell {
                 display: flex;
-                flex-wrap: wrap;
-                justify-content: space-between;
                 column-gap: var(--ui-space-4);
-                background: rgba(255, 255, 255, 0.06);
-                border-radius: calc(3px * var(--ui-chrome, 1));
-                padding: var(--ui-space-1) var(--ui-space-3);
+            }
+
+            .stat-name {
+                flex: none;
+                min-width: 4.5em;
+                color: var(--pmd-info);
             }
 
             .stat-value {
                 color: var(--pmd-gold-bright);
             }
 
-            /* Words first ("+2 from vitamins"), color third. In the panel
-               it takes its own line under the stat; in the card it trails
+            /* Words first ("+2 from vitamins"), color third. In a tile it
+               takes its own line under the number; in the card it trails
                the number, so every stat stays one line. */
             .vitamin {
                 font-size: max(var(--ui-text-floor, 0px), 0.92em);
@@ -269,34 +348,12 @@ export type StatusSheetPart = 'full' | 'stats';
             }
 
             .stat-cell .vitamin {
-                flex: 1 0 100%;
+                flex: none;
+                white-space: nowrap;
             }
 
             .hp .vitamin {
                 margin-left: var(--ui-space-3);
-            }
-
-            :host(.part-stats) .stat-grid {
-                grid-template-columns: 1fr;
-                gap: 0;
-            }
-
-            :host(.part-stats) .stat-cell {
-                flex-wrap: nowrap;
-                justify-content: flex-start;
-                background: none;
-                padding: 0;
-            }
-
-            :host(.part-stats) .stat-name {
-                flex: none;
-                min-width: 4.5em;
-                color: var(--pmd-info);
-            }
-
-            :host(.part-stats) .stat-cell .vitamin {
-                flex: none;
-                white-space: nowrap;
             }
 
             .rows {
@@ -396,6 +453,21 @@ export class StatusSheetComponent {
     protected readonly hpText = computed(() =>
         this.t('story.status.hp', { hp: this.report().hp, max: this.report().maxHp }),
     );
+
+    /**
+     * The HP line cut into the numbers and the word beside them ("89 / 89"
+     * and "HP"), in the pack's own order: nothing reworded, so the tile reads
+     * out as the line does.
+     */
+    protected readonly hpPieces = computed(() => {
+        const text = this.hpText();
+        const numbers = `${this.report().hp} / ${this.report().maxHp}`;
+        const at = text.indexOf(numbers);
+        if (at < 0) return [{ kind: 'tile-value', text }];
+        const name = { kind: 'tile-name', text: (text.slice(0, at) + text.slice(at + numbers.length)).trim() };
+        const value = { kind: 'tile-value', text: numbers };
+        return at > 0 ? [name, value] : [value, name];
+    });
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));

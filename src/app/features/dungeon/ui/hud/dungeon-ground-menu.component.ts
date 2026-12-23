@@ -64,6 +64,7 @@ import { megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DungeonFishingSpotService } from '../../services/dungeon-fishing-spot.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -655,6 +656,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 --lib-game-menu-cursor-content: '';
             }
 
+            /* A phone on its side: centered in what START and ! leave, not
+               in the screen (the bag's foot ran under START at 640x360). */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+                .ground-menu {
+                    top: calc(50% - var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) / 2);
+                }
+            }
+
             .ground-rows {
                 display: block;
             }
@@ -780,6 +789,7 @@ export class DungeonGroundMenuComponent {
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
     protected readonly store = inject(DungeonTurnStore);
+    private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly crashReports = inject(CrashReportService);
@@ -1600,6 +1610,10 @@ export class DungeonGroundMenuComponent {
         }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
         if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
+        // Face in place, stay-on (doc 69 §7): on a touch phone on its side
+        // the bar that holds the toggle is put away, and holding Y is the
+        // only other way to turn on the spot.
+        if (this.phoneLayout.sideways()) rows.push(this.faceOption());
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
         // on a floor, behind the developer gate (F3 is the keyboard's).
         if (this.debugTools.canUseDevTools()) {
@@ -1619,6 +1633,21 @@ export class DungeonGroundMenuComponent {
         }
         return rows;
     });
+
+    /** The Face in place row: On or Off in sight and in its name. A pick flips it and hands the floor back. */
+    private faceOption(): GroundOption {
+        const label = this.t('dungeon.hud.toolbar.face');
+        const on = this.store.faceInPlaceToggled();
+        const fact = this.t(on ? 'story.settings.interface.motionOn' : 'story.settings.interface.motionOff');
+        return groundRow(
+            label,
+            () => {
+                this.store.setFaceInPlaceToggled(!on);
+                this.closeMenu();
+            },
+            { fact, ariaLabel: `${label}, ${fact}` },
+        );
+    }
 
     /** The Chat row, with the unread count in sight and in its name. */
     private chatOption(): GroundOption {

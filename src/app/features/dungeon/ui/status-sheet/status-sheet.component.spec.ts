@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { describeStatus, rosterStatusSubject } from '../../lib/status/describe-status';
@@ -62,10 +62,52 @@ describe('the status sheet', () => {
         }
     });
 
+    it('draws HP and the five stats as six tiles, each a name and a number (owner 2026-12-23)', () => {
+        const { fixture, el } = render(DOSED);
+        try {
+            const tiles = [...el.querySelectorAll('.stat-tiles > li')];
+            expect(tiles.map(tile => words(tile.querySelector('.tile-name')))).toEqual([
+                'HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed',
+            ]);
+            expect(tiles.map(tile => words(tile.querySelector('.tile-value')))).toEqual([
+                `${DOSED.hp} / ${DOSED.maxHp}`,
+                ...DOSED.baseStats.map(row => String(row.value)),
+            ]);
+            // Only the raised ones carry the vitamin line.
+            expect(tiles.map(tile => !!tile.querySelector('.vitamin'))).toEqual([true, false, true, false, false, false]);
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it.each([
+        ['es', '{{hp}} / {{max}} PS', 'PS'],
+        ['ja', 'HP {{hp}} / {{max}}', 'HP'],
+    ])('keeps the HP sentence in the %s pack\'s own order, cut into name and numbers', (_lang, sentence, name) => {
+        const instant = transStub.instant;
+        const spy = vi.spyOn(transStub, 'instant').mockImplementation((key, params) =>
+            key === 'story.status.hp'
+                ? sentence.replace('{{hp}}', String(params!['hp'])).replace('{{max}}', String(params!['max']))
+                : instant(key, params),
+        );
+        const { fixture, el } = render(DOSED);
+        try {
+            const tile = el.querySelector('[data-testid="status-hp"]')!;
+            expect(words(tile)).toBe(
+                `${sentence.replace('{{hp}}', String(DOSED.hp)).replace('{{max}}', String(DOSED.maxHp))} +4 from vitamins`,
+            );
+            expect(words(tile.querySelector('.tile-name'))).toBe(name);
+        } finally {
+            fixture.destroy();
+            spy.mockRestore();
+        }
+    });
+
     it('shows the card part as the HP line and five stats, with no heading and no modifiers', () => {
         const { fixture, el } = render(DOSED, 'stats');
         try {
             expect(el.querySelectorAll('.stat-cell')).toHaveLength(DOSED.baseStats.length);
+            expect(el.querySelector('.stat-tile')).toBeNull();
             expect(el.querySelectorAll('[role="heading"]')).toHaveLength(0);
             expect(words(el)).not.toContain('Power Band');
             expect(el.querySelector('[tabindex]')).toBeNull();

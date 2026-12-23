@@ -5374,6 +5374,8 @@ export class TestApiService implements TestApiHookSink {
                 if (next !== undefined) this.uiSettings.setScale(next);
                 return this.uiSettings.scale();
             },
+            /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
+            setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 
             spriteLoadStats: (scope?: string) =>
                 scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),

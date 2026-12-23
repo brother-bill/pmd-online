@@ -8,6 +8,7 @@ import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { isEnemy, isNeutralToAi } from './entity-queries';
 import { reachFor } from './movement-corners';
 import { floorMoveReach } from './floor-conditions';
+import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import type { MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 
 const ROOM_FLOOD_CAP = 100;
@@ -246,6 +247,30 @@ export class RangeResolver {
         confused = false,
     ): DungeonEntity[] {
         return this.resolveTargets(attacker, moveName, context, confused, 'strike');
+    }
+
+    /**
+     * The one tile `attacker`'s regular attack reaches in `direction`, or
+     * null when it reaches none: the same tile `findTargetsInRange` looks for
+     * a body on, so a wall or a wall corner that stops the attack stops this
+     * too. `from` is where it attacked, when it may have been moved since.
+     * Reads the board only.
+     */
+    static regularAttackTile(
+        attacker: DungeonEntity,
+        direction: Direction8,
+        context: TurnEngineContext,
+        from: GridPosition = attacker.position,
+    ): GridPosition | null {
+        const move = getPMDMove(REGULAR_ATTACK_MOVE);
+        const [tile] = this.getTargetTiles(
+            from,
+            direction,
+            move.range,
+            reachFor(attacker, context),
+            passesWallCorner(move),
+        );
+        return tile ?? null;
     }
 
     /**

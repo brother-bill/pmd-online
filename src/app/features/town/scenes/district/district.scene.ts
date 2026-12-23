@@ -3504,6 +3504,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (!leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
         const target = ownCardTargetOf(this.session.localPresence(), {
             rosterId: leader.id,
+            nickname: leader.nickname,
             species: leader.species,
             shiny: leader.shiny === true,
             origin: leader.origin,
