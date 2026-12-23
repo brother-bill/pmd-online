@@ -330,18 +330,6 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     (`test.use({ assetSource: 'live' })`), and `PMD_E2E_ASSETS=live` turns
     the mirror off for a whole run. Unit spec:
     `src/testing/asset-mirror.spec.ts`.
-  - **The game's own files reach the page through Node too** (2026-12-23,
-    `e2e/helpers/build-files.ts`, put on a context by the same
-    `mirrorAssets`). Chromium aborts every request in flight with
-    `net::ERR_NETWORK_CHANGED` when a network interface of the host changes,
-    and containers come and go beside the CI runner. A page caught mid-boot
-    lost 35-41 chunks at once and stood on "Downloading the game…" until the
-    test's timeout, in whichever spec was loading a page. A "timeout" whose
-    `boot-stall` attachment lists failed requests is a lost download, not a
-    slow box.
-  - **`page.waitForFunction(fn, { timeout })` has no timeout**: the second
-    argument is the predicate's. Write `waitForFunction(fn, undefined,
-    { timeout })`, or a lost press waits out the test's 90s.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
@@ -907,9 +895,6 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     inline copies (and `main.ts`'s chunk retry delays) equal. A new boot
     step needs its own bound (`BootStep.limitMs` is the backstop), and
     anything retryable registers with `BootWatchService.setRetry`.
-    A code file that fails to download before Angular is up reloads the page
-    on those delays (`boot-code-reload.ts`): Chromium keeps a failed
-    `import()` for the life of the page, so importing again sends nothing.
   - **The offline shell**: `@angular/service-worker`, production build only
     (`ngsw-config.json`, `environment.serviceWorker`). `AppUpdateService`
     checks for deploys and prompts; a version that fails to install, or
