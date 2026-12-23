@@ -218,7 +218,7 @@ const MAX_BASE_EXP = Math.max(...Object.values(EOS_BASE_EXP), ...Object.values(D
  */
 function maxXpMultiplier(): number {
     const eliteHolder = { stats: { iqSkills: ['Exp. Elite'] } } as unknown as DungeonEntity;
-    const bagShare = Math.max(...EXCLUSIVE_ITEM_DEFS.map(({ exclusive: { effect } }) => (effect.kind === 'xpScale' ? effect.scalar! - 1 : 0)));
+    const bagShare = Math.max(...EXCLUSIVE_ITEM_DEFS.map(({ exclusive: { effect } }) => (effect.kind === 'xpScale' ? BALANCE.exclusiveItems.expBoost : 0)));
     return cafeMealXpMultiplier(iqXpMultiplier(eliteHolder), 'bright') + bagShare;
 }
 

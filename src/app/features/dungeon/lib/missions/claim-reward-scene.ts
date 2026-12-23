@@ -38,7 +38,9 @@ export function dailyThanksKey(missionId: string): (typeof DAILY_THANKS_KEYS)[nu
  * - **Player rescue** — the fallen team's leader (the species the marker
  *   wore in the dungeon) thanks the rescuer. On a shared SOS another
  *   rescuer reached first (`pointsOnly`), it says the reward went to them
- *   and hands over the rescue points alone. A completion past the pair caps
+ *   and hands over the rescue points alone. When nobody has the reward
+ *   (`rewardLeft`: this rescuer was past a cap), it only gives its thanks,
+ *   and the caller says why. A completion past the pair caps
  *   (`rpWithheld`, #6390) is paid no rank points: the caller passes the
  *   mission with its `rp` at 0, so none is handed over.
  *
@@ -52,11 +54,11 @@ export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
     itemName?: (itemId: string) => string,
-    options: { pointsOnly?: boolean; rpWithheld?: boolean; treasure?: string | null; dust?: string | null } = {},
+    options: { pointsOnly?: boolean; rewardLeft?: boolean; rpWithheld?: boolean; treasure?: string | null; dust?: string | null } = {},
 ): RewardSceneSpec {
-    // A shared SOS another rescuer reached first (`pointsOnly`, a player
-    // rescue only): the reward went to them, so the scene hands over the
-    // rank points alone, as the turn-in paid them.
+    // A shared SOS this rescuer did not win the reward of (`pointsOnly`, a
+    // player rescue only): the scene hands over the rank points alone, as
+    // the turn-in paid them.
     const pointsOnly = options.pointsOnly === true && mission.kind === 'player-rescue';
     const rewards: RewardSceneReward[] = [];
     if (!pointsOnly) {
@@ -85,13 +87,17 @@ export function claimRewardScene(
                           // aside for whoever saved them (owner 2026-12-02).
                           // Past the pair caps too (#6390): nothing was
                           // paid, so the line thanks without promising points.
-                          pointsOnly && options.rpWithheld === true
-                              ? { key: 'story.reward.thanks.rescue.no-points' }
+                          // With the reward still on offer nobody else has
+                          // it, so neither of those two lines is true.
+                          ...(pointsOnly && options.rewardLeft === true
+                              ? []
+                              : pointsOnly && options.rpWithheld === true
+                              ? [{ key: 'story.reward.thanks.rescue.no-points' }]
                               : pointsOnly
-                              ? { key: 'story.reward.thanks.rescue.points-only' }
+                              ? [{ key: 'story.reward.thanks.rescue.points-only' }]
                               : mission.reward.bonusItem
-                              ? { key: 'story.reward.thanks.rescue.offer', params: { item: itemName?.(mission.reward.bonusItem) ?? mission.reward.bonusItem } }
-                              : { key: 'story.reward.thanks.rescue.2' },
+                              ? [{ key: 'story.reward.thanks.rescue.offer', params: { item: itemName?.(mission.reward.bonusItem) ?? mission.reward.bonusItem } }]
+                              : [{ key: 'story.reward.thanks.rescue.2' }]),
                       ],
                   },
               ]

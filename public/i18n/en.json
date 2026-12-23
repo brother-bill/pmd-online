@@ -7284,7 +7284,6 @@
                 "tickets": "Whiscash hands over {{n}} pond ticket(s).",
                 "contest": "Today's contest catch: a {{species}}! Bonus {{n}} tickets!",
                 "storageFull": "The {{species}} thrashes free. The team storage is full, so Whiscash releases it gently.",
-                "shinyHeld": "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
                 "rodUnlocked": {
                     "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
@@ -18153,8 +18152,8 @@
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
                 "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
-                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
-                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
+                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
                 "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
@@ -18181,7 +18180,7 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
+                "set-out-in-time": "Set out before the first rescue lands and you get the item too"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18206,6 +18205,7 @@
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
                 "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-past-daily-limit": "Claimed {{rp}} RP! You are past today's limit for rescue rewards, so the item stays on offer.",
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
                 "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
@@ -21017,7 +21017,6 @@
                 "quiet": "The water here has gone quiet.",
                 "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
                 "shiny": "✨ Its coat glitters… a shiny!",
-                "held": "You landed {{species}}! ({{size}} cm) The team storage is full, so it is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
                 "tickets": "Pond tickets earned: {{n}}.",
                 "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",

@@ -6,7 +6,6 @@ import type { BossFloor } from './boss-floor';
 import { bossRecruitChance, bossRecruitRoll } from '../lib/progression';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getDefaultMoveset } from '../lib/turn-system';
 import type { PrizeToHold } from '../../../shared/lib/registry/registry-types';
 
 /**
@@ -248,37 +247,19 @@ describe('boss revisit recruit — owning one already (#7036)', () => {
 });
 
 /**
- * A full roster on a revisit (doc 93 §5.3): a shiny guardian's coat is this
- * run's seed, so it is held at the Guild Register. A plain boss may ask
- * again, so it is not.
+ * A full roster on a revisit (doc 28 §4, doc 93 §5.3): the refusal is a log
+ * line, for a shiny guardian too, and nobody is held at the Guild Register.
  */
 describe('boss revisit recruit — a full roster', () => {
-    const CAP_PARAMS = { species: 'skarmory', cap: BALANCE.rosterCap };
-
-    it('holds a shiny guardian as a boss recruit with no prize source, and asks nothing', async () => {
-        const [seed] = refusedSeeds(1);
-        const full = shinyClient(seed, { shiny: true, accept: true, full: true });
+    it.each([false, true])('asks nothing, holds nothing and logs the full-roster line (shiny: %s)', async shiny => {
+        const full = shinyClient(offeredSeed(), { shiny, accept: true, full: true });
         await full.recruit();
         expect(full.offers).toEqual([]);
         expect(full.added).toEqual([]);
-        expect(full.held).toEqual([{
-            species: 'skarmory',
-            level: 20,
-            moves: await getDefaultMoveset('skarmory', 20),
-            shiny: true,
-            isBossRecruit: true,
-            origin: 'boss',
-            prizeSource: null,
-        }]);
-        expect(full.log).toEqual([{ key: 'story.register.cap.prize_held', params: CAP_PARAMS }]);
-    });
-
-    it('does not hold a plain guardian: it may ask again', async () => {
-        const full = shinyClient(offeredSeed(), { shiny: false, accept: true, full: true });
-        await full.recruit();
-        expect(full.offers).toEqual([]);
         expect(full.held).toEqual([]);
-        expect(full.log).toEqual([{ key: 'story.register.cap.boss', params: CAP_PARAMS }]);
+        expect(full.log).toEqual([
+            { key: 'story.register.cap.boss', params: { species: 'skarmory', cap: BALANCE.rosterCap } },
+        ]);
     });
 
     it('stays behind the roll and the owned-in-a-party gate', async () => {
@@ -289,16 +270,6 @@ describe('boss revisit recruit — a full roster', () => {
 
         const owner = shinyClient(seed, { shiny: true, accept: true, full: true, owned: true, peers: [ENTRANT] });
         await owner.recruit();
-        expect(owner.held).toEqual([]);
         expect(owner.log.map(line => line.key)).toEqual(['dungeon.log.recruit.boss-owned-party']);
-    });
-
-    it('with room a shiny guardian is asked for, not held', async () => {
-        const [seed] = refusedSeeds(1);
-        const room = shinyClient(seed, { shiny: true, accept: true });
-        await room.recruit();
-        expect(room.offers).toHaveLength(1);
-        expect(room.added).toHaveLength(1);
-        expect(room.held).toEqual([]);
     });
 });
