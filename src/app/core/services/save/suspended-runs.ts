@@ -318,6 +318,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
+        ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, 100000)),
         updatedAt,
     };
 }
@@ -415,6 +416,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
         coatsTaken: row.coatsTaken,
+        bossTakenFloor: row.bossTakenFloor,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
     const { lootedTiles: _tiles, trapUses: _traps, coatsTaken: _taken, ...floorless } = whole;
@@ -449,6 +451,7 @@ type ParkedRunDetail = Partial<
         | 'storyGuest'
         | 'coatSalt'
         | 'coatsTaken'
+        | 'bossTakenFloor'
     >
 >;
 
@@ -503,6 +506,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
+        ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, 100000)),
     };
 }
 

@@ -9,6 +9,7 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
 import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
+import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
 import { parkedRunResume, type RunResume } from './parked-resume';
 import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
@@ -349,6 +350,13 @@ export class DungeonRunService implements RunInPlay {
      * rebuilt from nothing, and only the parked floor is built again.
      */
     private _coatsTaken: { floor: number; draws: Set<number> } | null = null;
+
+    /**
+     * The boss floor whose boss joined this save, or whose Pit trial paid
+     * it, on this run (`noteBossTaken`): a park records it, so its resume
+     * offers and pays that boss no second time (owner 2026-12-23).
+     */
+    private _bossTakenFloor: number | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
@@ -555,6 +563,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatSalt = null;
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
+        this._bossTakenFloor = null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
@@ -1088,11 +1097,22 @@ export class DungeonRunService implements RunInPlay {
     /**
      * A shiny on `floor` was knocked out: its coat draw (`EnemyEntity.coatDraw`)
      * is spent, and the next park of this floor records it. A new floor
-     * starts a new list.
+     * starts a new list. Never more than a parked row can store: in a party
+     * the draws can be the host's word, and one too many would refuse the save.
      */
     noteCoatTaken(floor: number, draw: number): void {
         if (this._coatsTaken?.floor !== floor) this._coatsTaken = { floor, draws: new Set() };
-        this._coatsTaken.draws.add(draw);
+        if (this._coatsTaken.draws.size < RUN_COATS_TAKEN_MAX) this._coatsTaken.draws.add(draw);
+    }
+
+    /** The boss on `floor` joined this save, or its Pit trial paid; `taken` false takes it back. */
+    noteBossTaken(floor: number, taken = true): void {
+        this._bossTakenFloor = taken ? floor : null;
+    }
+
+    /** Has the boss on `floor` already joined this save, or its Pit trial already paid, on this run? */
+    bossTakenOn(floor: number): boolean {
+        return this._bossTakenFloor === floor;
     }
 
     /** The coat draws spent on `floor`, ascending; none for any other floor. */
@@ -1103,13 +1123,15 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
-     * `coatsTaken`), so its resume rolls the same ones: nothing on a run
-     * whose contents replay (no salt).
+     * `coatsTaken`), so its resume rolls the same ones: nothing of them on a
+     * run whose contents replay (no salt). With it, salt or none, the boss
+     * already taken (`bossTakenFloor`), until the run is past its floor.
      */
-    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken'> {
+    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor'> {
+        const boss = this._bossTakenFloor !== null && this._bossTakenFloor >= floor ? { bossTakenFloor: this._bossTakenFloor } : {};
         const salt = this.coatSalt();
-        if (salt === null) return {};
-        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor) };
+        if (salt === null) return boss;
+        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss };
     }
 
     /**
@@ -1181,6 +1203,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatSalt = null;
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
+        this._bossTakenFloor = null;
         this._resume = null;
         this._followingParty = false;
         this._joiningInProgress = false;
@@ -1204,6 +1227,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = resume.coatsTaken?.length
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
+        this._bossTakenFloor = resume.bossTakenFloor ?? null;
         this._doughEatenOn = null;
         this._restedArmed = false;
         this._mealArmed = false;
