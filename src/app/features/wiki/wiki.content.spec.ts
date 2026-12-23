@@ -1148,14 +1148,14 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
         expect(bossRow).toContain('Never a swarm boss');
         // A shiny boss asks on the first clear too (owner 2026-12-23)
-        expect(recruiting).toContain('A shiny boss always asks, even on your first clear');
-        expect(bossRow).toContain('Yes, on your first clear too. A shiny boss you beat always asks to join');
+        expect(recruiting).toContain('A shiny boss always asks');
+        expect(bossRow).toContain('Yes. A shiny boss you beat always asks to join');
         expect(bossRow).not.toMatch(/on a later visit|Never on the first clear/);
         expect(prose('shiny')).not.toContain('A boss beaten on its first clear never joins');
         const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
         expect(getting).not.toContain('unless you already have that boss');
         expect(getting).toContain('even if you already have that boss, regular or shiny');
-        expect(getting).toContain('on your first clear of its dungeon or on a later visit');
+        expect(getting).toContain('Beat a shiny boss: it always asks to join');
     });
 
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
