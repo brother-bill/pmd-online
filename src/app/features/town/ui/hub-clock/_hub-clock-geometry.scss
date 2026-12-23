@@ -32,6 +32,17 @@ $phone-query: '(max-height: 500px), (max-width: 500px)';
             var(--hub-clock-label-pad-top) + var(--hub-clock-label-pad-bottom) + var(--hub-clock-reading-pad-top) +
             var(--hub-clock-reading-pad-bottom) + #{2 * chrome.$frame-width}
     );
+    // The clock's lower edge in REAL px from the canvas's top, for what is
+    // drawn outside the design box (the Bag's sheet on an upright phone): the
+    // same sum at the design font scale, times the box's own scale.
+    --hub-clock-foot: calc(
+        (
+                (var(--hub-clock-label-px) + var(--hub-clock-time-px)) * #{chrome.$line-height} *
+                    var(--ui-design-font-scale, 3) + var(--hub-clock-label-pad-top) +
+                    var(--hub-clock-label-pad-bottom) + var(--hub-clock-reading-pad-top) +
+                    var(--hub-clock-reading-pad-bottom) + #{2 * chrome.$frame-width} + var(--hub-clock-edge)
+            ) * var(--ui-magnification, 1) / var(--ui-design-font-scale, 3)
+    );
 
     @media #{$phone-query} {
         --hub-clock-edge: 10px;

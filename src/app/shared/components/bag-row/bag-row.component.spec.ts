@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -5,6 +7,7 @@ import { switchablePack } from '../../../../testing/switchable-pack';
 import { AssetService } from '../../../core/services/asset.service';
 import { getItemDef, tmItemId } from '../../config/item-registry';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
+import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { BagRowComponent } from './bag-row.component';
 
@@ -160,6 +163,28 @@ describe('BagRowComponent (doc 85 §4)', () => {
         expect(glyph.textContent).toBe('🎒');
         expect(glyph.getAttribute('aria-hidden')).toBe('true');
         expect(mark.textContent!.replace('🎒', '').trim()).toBe('Works from bag');
+    });
+
+    it('stands every "Works from bag" and "Usable" in one column of one width, on one edge (owner 2026-12-22)', () => {
+        const mark = (itemId: string, townUse: boolean) => {
+            TestBed.resetTestingModule();
+            const { row } = render(host => {
+                host.itemId.set(itemId);
+                host.townUse.set(townUse);
+            });
+            return row.querySelector<HTMLElement>('.mark.column')!;
+        };
+        // Each is as wide as the widest word, which it carries hidden.
+        const exclusive = mark('grass_silk', false);
+        const town = mark('grass_gummi', true);
+        expect(exclusive.dataset['column']).toContain('Works from bag');
+        expect(town.dataset['column']).toBe(exclusive.dataset['column']);
+        const styles = readFileSync(join(APP_ROOT, 'src/app/shared/components/bag-row/bag-row.component.ts'), 'utf8');
+        expect(styles).toMatch(/\.mark\.column\s*\{[^}]*margin-left:\s*auto/);
+        // What follows it is one width too: the host's marks close up, the count has the host's floor.
+        expect(styles).toMatch(/\.mark\.column ~ \.marks\s*\{[^}]*flex-grow:\s*0/);
+        expect(styles).toMatch(/\n\s*\.count\s*\{[^}]*min-width:\s*var\(--bag-row-count-min, 0\)/);
+        expect(styles).toMatch(/:host\s*\{[^}]*align-items:\s*center/);
     });
 
     it('carries no exclusive marker on an item that is not exclusive', () => {

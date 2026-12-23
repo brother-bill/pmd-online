@@ -69,6 +69,27 @@ describe('PmdItemShelfComponent', () => {
         expect(desc.hasAttribute('lang')).toBe(false);
     });
 
+    it('says who can use an exclusive item in one plain line, and where it works and what it does instead of whom twice (owner 2026-12-22)', () => {
+        const { fixture, el } = render();
+        const detail = { label: 'What to do with it', title: 'Cruel Ring', sub: '×1', description: 'The whole sentence.' };
+        fixture.componentInstance.detail.set({ ...detail, itemId: 'cruel_ring' });
+        fixture.detectChanges();
+        const desc = el.querySelector('.panel-desc')!;
+        expect(desc.textContent).toContain('story.bag.exclusive.marker · ');
+        expect(desc.textContent).not.toContain('The whole sentence.');
+        expect(desc.querySelector('[lang="en"]')!.textContent).toMatch(/^[A-Z].*\.$/);
+        expect(el.querySelector('.panel-who')!.textContent).toBe('story.bag.exclusive.who_family');
+        expect(el.querySelector('.panel-who')!.children.length).toBe(0);
+
+        // Any other item, and anything that is no item at all, keeps its own words and has no such line.
+        for (const itemId of ['oran_berry', null, undefined]) {
+            fixture.componentInstance.detail.set({ ...detail, itemId });
+            fixture.detectChanges();
+            expect(el.querySelector('.panel-desc')!.textContent!.trim()).toBe('The whole sentence.');
+            expect(el.querySelector('.panel-who')).toBeNull();
+        }
+    });
+
     it('puts the shelf first and the pane beside it, with the projected art and moves', () => {
         const { el } = render();
         const shelf = el.querySelector('.shelf')!;
