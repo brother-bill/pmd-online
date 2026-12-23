@@ -31,7 +31,8 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
  * beside them) and is walked by the arrow keys and the pad, the next bout's
  * panel scouts both sides and offers To the sand or Cash out, and after a
  * bout the army picker takes the new Pokémon (and hides the column), with no
- * skip. The scene's part (the
+ * skip. The Daily Card beside the normal start (§16) goes the same way, and
+ * leaves the first focus where it was. The scene's part (the
  * sand, the placement) is stubbed: `toSand` only records.
  */
 
@@ -107,6 +108,7 @@ async function mount(money = 777, keep = false, extra: unknown[] = []): Promise<
     const sand: number[] = [];
     store.bind({
         start: () => run.start(),
+        startDaily: () => run.startDaily(),
         starter: index => run.chooseStarter(index),
         recruit: choice => run.recruit(choice),
         spoils: (pick, replace) => run.spoils(pick, replace),
@@ -412,5 +414,64 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(m.run.money()).toBe(777 - FEE);
         expect(panelPhase(m.root)).toBe('start');
         expect(q(m.root, 'colosseum-last-run')!.textContent).toContain('Cashed out: 0 P paid out.');
+        // A normal run spends nothing of the day's card.
+        expect(q(m.root, 'colosseum-daily-start')).not.toBeNull();
+    });
+
+    it('takes the Daily Card from the start panel, names it on the top bar, and shows its result after', async () => {
+        const m = await mount();
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        q<HTMLButtonElement>(m.root, 'colosseum-daily-start')!.click();
+        await m.settle();
+        expect(m.run.receipt()!.daily).toEqual({ dayKey: '2026-10-29', outcomes: [] });
+        expect(m.run.money()).toBe(777 - FEE);
+        expect(q(m.root, 'colosseum-picker')!.getAttribute('data-phase')).toBe('starter');
+        expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Daily Card 2026-10-29 · Bout 1 of ${BALANCE.colosseum.bouts}`);
+
+        await pickStarter(m);
+        q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
+        await m.settle();
+        expect(q(m.root, 'colosseum-daily')!.getAttribute('data-state')).toBe('done');
+        expect(q(m.root, 'colosseum-daily-start')).toBeNull();
+        expect(q<HTMLTextAreaElement>(m.root, 'colosseum-daily-line')!.value).toMatch(
+            /^Daily Card 2026-10-29 · [0-9A-F]{4} · no bouts fought · Cashed out · 0 Poké$/,
+        );
+        // The normal start is still open, with its place and the focus.
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        await enter(m);
+        expect(m.run.receipt()!.daily).toBeUndefined();
+        expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Bout 1 of ${BALANCE.colosseum.bouts}`);
+    });
+
+    it.each(['arrows', 'pad'] as const)('walks the start panel by the %s: the line, Copy result, the manual, Start, and back', async by => {
+        onTestFinished(makeElementsVisible());
+        const m = await mount();
+        await m.run.startDaily();
+        await m.run.cashOut();
+        await m.settle();
+        const id = () => active()?.getAttribute('data-testid');
+        const step = async (down: boolean) => {
+            if (by === 'arrows') press(down ? 'ArrowDown' : 'ArrowUp');
+            else m.pad.next({ type: 'down', action: down ? 'pmdDialogDown' : 'pmdDialogUp' });
+            await m.settle();
+            return id();
+        };
+        expect(id()).toBe('colosseum-start');
+        const up = ['colosseum-marowak-how-to', 'colosseum-daily-copy', 'colosseum-daily-line'];
+        for (const stop of up) expect(await step(false)).toBe(stop);
+        // The text box is not a trap: Up leaves it too.
+        expect(await step(false)).not.toBe('colosseum-daily-line');
+        expect(await step(true)).toBe('colosseum-daily-line');
+        for (const stop of ['colosseum-daily-copy', 'colosseum-marowak-how-to', 'colosseum-start']) expect(await step(true)).toBe(stop);
+    });
+
+    it('the pad\'s A takes the Daily Card, one stop up from the manual', async () => {
+        onTestFinished(makeElementsVisible());
+        const m = await mount();
+        const onDaily = () => active()?.getAttribute('data-testid') === 'colosseum-daily-start';
+        expect(await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogUp' }), onDaily)).toBe(2);
+        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await m.settle();
+        expect(m.run.receipt()!.daily).toBeDefined();
     });
 });

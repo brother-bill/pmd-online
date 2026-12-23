@@ -11604,6 +11604,42 @@
                 "short": "Necesitas llevar {{fee}} P para entrar.",
                 "last": "Última campaña:"
             },
+            "daily": {
+                "heading": "Cartel diario {{day}}",
+                "lede": "Una campaña al día, con el mismo cartel para todos los jugadores: los mismos {{bouts}} rivales y los mismos {{starters}} Pokémon iniciales para elegir. Tienes un solo intento, y llega un cartel nuevo a las 2:00 h, hora de Nueva York.",
+                "go": "Pagar {{fee}} P por el Cartel diario",
+                "short": "Necesitas llevar {{fee}} P para jugar el Cartel diario.",
+                "closed": "Ya has ganado bastante en la arena hoy, así que el Cartel diario también está cerrado. Llega uno nuevo a las 2:00 h, hora de Nueva York.",
+                "spent": "Ese fue el único intento de hoy. Llega un cartel nuevo a las 2:00 h, hora de Nueva York.",
+                "outcomes": "Combates: {{list}}.",
+                "noBouts": "ningún combate",
+                "outcome": {
+                    "W": "victoria",
+                    "L": "derrota",
+                    "D": "empate"
+                },
+                "letter": {
+                    "W": "V",
+                    "L": "D",
+                    "D": "E"
+                },
+                "end": {
+                    "champion": "Campeón",
+                    "cashOut": "Cobrado",
+                    "finalDrawn": "Final empatada",
+                    "betLost": "Final y apuesta perdidas",
+                    "finalLost": "Final perdida",
+                    "hearts": "Sin corazones"
+                },
+                "best": "Mejor día {{day}}:",
+                "bestToday": "Este es tu mejor día hasta ahora.",
+                "line": "Cartel diario {{day}} · {{code}} · {{outcomes}} · {{end}} · {{amount}} Poké",
+                "lineLabel": "Resultado para compartir",
+                "copy": "Copiar resultado",
+                "copied": "Resultado copiado.",
+                "copyFailed": "No se pudo copiar. Selecciona la línea y cópiala tú.",
+                "bout": "Cartel diario {{day}} · {{bout}}"
+            },
             "end": {
                 "champion": "¡Campeón! Se pagan {{amount}} P.",
                 "cashOut": "Cobrado: se pagan {{amount}} P.",

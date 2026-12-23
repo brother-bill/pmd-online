@@ -66,6 +66,7 @@ import type { HopReach } from './features/colosseum/lib/colosseum-hop-in';
 import type { PlacementMenuItem } from './features/colosseum/ui/placement/colosseum-placement.component';
 import type { ArmyRefusal } from './features/colosseum/lib/colosseum-army-receipt';
 import type { ArmyEndReason, BoutOutcome } from './features/colosseum/lib/colosseum-army-run';
+import type { DailyOutcome } from './features/colosseum/lib/colosseum-daily';
 import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
@@ -493,6 +494,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.result.heading.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
     'story.colosseum.end.*': one(
         members<ArmyEndReason>()(['champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts', 'calledOff']),
+    ),
+    'story.colosseum.daily.letter.*': one(members<DailyOutcome>()(['W', 'L', 'D'])),
+    'story.colosseum.daily.outcome.*': one(members<DailyOutcome>()(['W', 'L', 'D'])),
+    // A called-off Daily Card is given back, never recorded (`readAttempt`).
+    'story.colosseum.daily.end.*': one(
+        members<Exclude<ArmyEndReason, 'calledOff'>>()(['champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts']),
     ),
     'story.colosseum.refusal.*': one(
         members<ArmyRefusal | 'corrupt'>()([
