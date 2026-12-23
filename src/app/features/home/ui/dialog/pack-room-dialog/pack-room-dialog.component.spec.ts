@@ -49,7 +49,7 @@ const attach = vi.fn((_stage: unknown) => () => undefined);
 async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
     usePacks(allowed);
     const stage = {
-        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setFollow: vi.fn(),
+        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setEffects: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async () => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
@@ -367,6 +367,28 @@ describe('the player\'s own home', () => {
         expect(stage.setBodies).toHaveBeenCalledWith(LEADER, [HOUSEMATE]);
         expect(attach).not.toHaveBeenCalled();
         expect(root.querySelector('h2')?.textContent).toBe('Your home');
+    });
+
+    it('counts the furniture sets of each room, and brings a finished one to life', async () => {
+        const { root, stage, settle, create } = await mount(true, SHOWN, stay(), saved());
+        const change = async (pieces: readonly DecorPiece[]): Promise<void> => {
+            stage.standing.mockReturnValue(pieces);
+            (create.mock.calls[0][0] as unknown as { onDecor(state: DecorState): void }).onDecor({ ...DECOR_IDLE });
+            await settle();
+        };
+        expect(root.querySelector('[data-testid="home-sets-none"]')).not.toBeNull();
+        const jar = (i: number): DecorPiece => ({ ...CHAIR, id: `jar${i}`, file: 3, name: `R3_Jar_${i}`, x: 0, z: 0 });
+        await change([jar(1), jar(2)]);
+        const listed = () => [...root.querySelectorAll('[data-testid="home-sets"] li')].map(row => row.textContent!.replace(/\s+/g, ' ').trim());
+        expect(listed()).toHaveLength(1);
+        expect(listed()[0]).toContain('2 of 12');
+        await change(Array.from({ length: 12 }, (_, i) => jar(i + 1)));
+        expect(listed()[0]).toContain('Finished');
+        expect(stage.setEffects.mock.lastCall).toEqual([[expect.objectContaining({ room: 1 })]]);
+        // Out of the room, it is no part of it.
+        await change([{ ...jar(1), x: 40 }]);
+        expect(listed()).toEqual([]);
+        expect(stage.setEffects.mock.lastCall).toEqual([[]]);
     });
 
     it('lists only what they own and have not put out, and says how many are left', async () => {

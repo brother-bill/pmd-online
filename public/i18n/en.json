@@ -23318,6 +23318,19 @@
             "left": "{{count}} left",
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
             "unread": "Your home could not be read from the save. Leave and come in again."
+        },
+        "sets": {
+            "title": "Furniture sets",
+            "info": "Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it.",
+            "none": "No set started yet. Put a few pieces from the same Wares room together.",
+            "progress": "{{placed}} of {{needed}}",
+            "does": {
+                "sleep": "Finished: your team sleeps here",
+                "petals": "Finished: petals drift here",
+                "fireflies": "Finished: fireflies drift here",
+                "sparkles": "Finished: sparkles drift here",
+                "music": "Finished: music notes drift here"
+            }
         }
     },
     "site_home": {

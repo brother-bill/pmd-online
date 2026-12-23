@@ -324,6 +324,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.name.*': one([...new Set([...PACK_ROOM_KINDS, ...PACK_ROOM_HOMES, ...HOME_KINDS, 'hall'])]),
     // …the packs on show, and the nature pack's scenes.
     'packRooms.controls.*': one(Object.entries(ROOM_CONTROLS).flatMap(([device, rows]) => rows.flatMap(row => [`${device}.${row}.does`, `${device}.${row}.press`]))),
+    'packRooms.sets.does.*': one(['sleep', 'petals', 'fireflies', 'sparkles', 'music']),
     'packRooms.extra.*': one(PACK_ROOM_EXTRA_NAMES),
     // …and what a press would do to the thing in front.
     'packRooms.use.*': one(PACK_ROOM_ACTIONS),

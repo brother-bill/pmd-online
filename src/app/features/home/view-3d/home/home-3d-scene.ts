@@ -41,7 +41,7 @@ import { seatItemAt } from '../../lib/home-interact';
 import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet, type ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
@@ -514,6 +514,8 @@ export class Home3dScene {
      * none: no ambience named, no sheet for it, or Reduce Motion.
      */
     private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
+    /** More of them over spots of their own (`playAt`), by which it is. */
+    private readonly placed = new Map<RoomAmbience, { flipbook: ParticleFlipbook | null }>();
     /** The last ambience's sheet and chunk, until both landed or one failed (`ambienceSettled`). */
     private ambienceLoading: Promise<void> | null = null;
     private disposed = false;
@@ -1235,6 +1237,8 @@ export class Home3dScene {
         this.sunShadows = null;
         this.cursor.dispose();
         this.clearAmbience();
+        for (const { flipbook } of this.placed.values()) flipbook?.dispose();
+        this.placed.clear();
         this.digOutline.dispose();
         this.emoteParticles?.dispose();
         this.room.dispose();
@@ -1342,6 +1346,7 @@ export class Home3dScene {
             this.digOutline.mesh,
             ...(this.emoteParticles ? [this.emoteParticles.group] : []),
             ...(this.ambience?.flipbook ? [this.ambience.flipbook.mesh] : []),
+            ...[...this.placed.values()].flatMap(({ flipbook }) => (flipbook ? [flipbook.mesh] : [])),
             this.cursor.group,
             ...(this.outline?.meshes() ?? []),
             ...(this.dressing?.afterOutput?.() ?? []),
@@ -1425,15 +1430,40 @@ export class Home3dScene {
         this.ambienceLoading = Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
             ([texture, chunk]) => {
                 if (this.disposed || this.ambience !== playing) return;
-                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, layout);
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, home3dAmbienceSpots(layout));
                 this.stage.scene.add(playing.flipbook.mesh);
             },
             () => undefined,
         );
     }
 
+    /** Play these over spots of the caller's own, in place of the last ones played so; what was playing already goes on. */
+    playAt(wanted: ReadonlyMap<RoomAmbience, readonly ParticleFlipbookSpot[]>): void {
+        if (this.disposed) return;
+        for (const [ambience, { flipbook }] of this.placed) {
+            const spots = this.reducedMotion ? undefined : wanted.get(ambience);
+            if (spots) flipbook?.setSpots(spots);
+            else {
+                flipbook?.dispose();
+                this.placed.delete(ambience);
+            }
+        }
+        if (this.reducedMotion) return;
+        for (const [ambience, spots] of wanted) {
+            const sheet = this.placed.has(ambience) ? null : this.options.particleSheet?.(AMBIENCE_PARTICLE[ambience]);
+            if (!sheet) continue;
+            const playing: { flipbook: ParticleFlipbook | null } = { flipbook: null };
+            this.placed.set(ambience, playing);
+            void Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(([texture, chunk]) => {
+                if (this.disposed || this.placed.get(ambience) !== playing) return;
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, spots);
+                this.stage.scene.add(playing.flipbook.mesh);
+            }, () => undefined);
+        }
+    }
+
     private ambienceFlipbook(
-        Flipbook: typeof Home3dEmoteChunk.ParticleFlipbook, sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout,
+        Flipbook: typeof Home3dEmoteChunk.ParticleFlipbook, sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, spots: readonly ParticleFlipbookSpot[],
     ): ParticleFlipbook {
         const flipbook = new Flipbook(sheet, texture, {
             name: 'home-3d-ambience',
@@ -1441,7 +1471,7 @@ export class Home3dScene {
             loop: true,
             opacity: HOME_3D.effects.ambienceOpacity,
         });
-        flipbook.setSpots(home3dAmbienceSpots(layout));
+        flipbook.setSpots(spots);
         return flipbook;
     }
 
@@ -1654,6 +1684,7 @@ export class Home3dScene {
         this.emoteParticles?.step(nowMs);
         this.room.garden.step(nowMs);
         this.ambience?.flipbook?.step(nowMs);
+        for (const { flipbook } of this.placed.values()) flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;

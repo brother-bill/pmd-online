@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
     LibGameCheckboxDirective,
@@ -21,7 +21,7 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/compone
 import { HudIconComponent, type HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { NO_LOOKS, type HomeLooks } from '../../../view-3d/rooms/home-looks';
-import { readPlan, refitPieces, roomById, stretches, type HomePlan } from '../../../view-3d/rooms/home-plan';
+import { floorOf, readPlan, refitPieces, roomById, stretches, type HomePlan } from '../../../view-3d/rooms/home-plan';
 import {
     BIG_HOME,
     DESIGN_ROOMS,
@@ -43,6 +43,7 @@ import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorPiece, type Deco
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { countWares, lookWare, startPlan } from '../../../view-3d/rooms/pack-home';
+import { packSetEffect, packSets, setsIn, type PackSet, type RoomEffect } from '../../../view-3d/rooms/pack-sets';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { LeftOffService } from '../../../services/left-off.service';
@@ -110,6 +111,16 @@ interface PlanStep {
 }
 
 const NOWHERE: HomeSpot = { room: 1, wall: null };
+
+/** How far past a room's floor its wall pieces hang, meters. */
+const WALL_REACH = 0.2;
+/** The sets nearest to complete that are listed. */
+const SETS_LISTED = 6;
+
+function doing(set: PackSet): string {
+    const { ambience, sleep } = packSetEffect(set);
+    return sleep ? 'sleep' : ambience!;
+}
 
 /** What is done to the room, beside it; the chosen piece's own buttons float over the piece. */
 const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDecorAct[];
@@ -261,6 +272,20 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                 <button type="button" libGameBtn variant="secondary" [attr.data-stay]="act.key" (click)="doAct(act)"><app-room-icon [name]="act.icon" />{{ act.label }}</button>
                                             }
                                         </div>
+                                        <app-panel-section icon="sofa" [label]="t('packRooms.sets.title')" [info]="t('packRooms.sets.info')">
+                                            @if (sets().length) {
+                                                <ul class="sets" data-testid="home-sets">
+                                                    @for (each of sets(); track each.key) {
+                                                        <li class="set" [class.changed]="each.complete">
+                                                            <strong>{{ each.name }}</strong>
+                                                            <span>{{ each.text }}</span>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            } @else {
+                                                <p class="note" data-testid="home-sets-none">{{ t('packRooms.sets.none') }}</p>
+                                            }
+                                        </app-panel-section>
                                     </div>
                                 }
                                 @case ('plan') {
@@ -349,6 +374,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .stay { display: flex; flex-direction: column; gap: 4px; --room-icon-size: 16px; --lib-game-btn-padding: 6px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
             .stay button { display: flex; align-items: center; gap: 8px; text-align: start; }
+            .sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+            .set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; line-height: 1.35; }
             .options { display: flex; flex-direction: column; gap: var(--ui-space-4); }
             @media (max-aspect-ratio: 1/1) {
                 .layout { flex-direction: column; }
@@ -441,6 +468,35 @@ export class PackRoomDialogComponent {
         return countWares(this.view()?.stage?.standing() ?? [], piece => this.wareOf(piece));
     });
     private readonly shown = signal(0);
+    private readonly packSets = computed(() => packSets(this.catalog() ?? []));
+    /** The sets each room of the player's home has something of, by the room. */
+    private readonly setsByRoom = computed(() => {
+        const plan = this.plan();
+        if (!this.living() || !plan) return [];
+        this.decor();
+        this.shown();
+        const standing = this.view()?.stage?.standing() ?? [];
+        return plan.rooms.map(room => {
+            const { minX, maxX, minZ, maxZ } = floorOf(plan, room);
+            // What hangs on a wall is just outside the floor.
+            const its = standing.filter(({ x, z }) => x > minX - WALL_REACH && x < maxX + WALL_REACH && z > minZ - WALL_REACH && z < maxZ + WALL_REACH);
+            return { room: room.id, sets: setsIn(this.packSets(), new Set(its.flatMap(piece => this.wareOf(piece) ?? []))) };
+        });
+    });
+    protected readonly sets = computed(() => this.setsByRoom()
+        .flatMap(({ room, sets }) => sets.map(each => ({ room, ...each })))
+        .sort((a, b) => b.placed / b.set.needed - a.placed / a.set.needed)
+        .slice(0, SETS_LISTED)
+        .map(({ room, set, placed, complete }) => ({
+            key: `${room}/${set.room.id}`,
+            name: this.label(set.room),
+            complete,
+            text: complete ? this.t(`packRooms.sets.does.${doing(set)}`) : this.t('packRooms.sets.progress', { placed, needed: set.needed }),
+        })));
+    private readonly effects = computed<readonly RoomEffect[]>(
+        () => this.setsByRoom().flatMap(({ room, sets }) => sets.filter(({ complete }) => complete).map(({ set }) => ({ room, ...packSetEffect(set) }))),
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    );
     protected readonly leftText = (piece: CatalogPiece): string => this.t('packRooms.stay.left', { count: this.leftOf(wareId(piece)) });
     /** The walls and floors to choose from: at home, the bought ones, the first ones and what is up already. */
     protected readonly ownLooks = computed<HomeLooks>(() => {
@@ -511,6 +567,10 @@ export class PackRoomDialogComponent {
         inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
         if (!this.allowed) return;
         afterNextRender(() => void this.arrive());
+        effect(() => {
+            const effects = this.effects();
+            this.view()?.stage?.setEffects(effects);
+        });
         void this.loadLooks().then(looks => !this.destroyed && this.looks.set(looks), () => undefined);
         void this.loadCatalog();
     }
