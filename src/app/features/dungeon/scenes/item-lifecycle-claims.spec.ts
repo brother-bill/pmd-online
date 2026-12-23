@@ -16,6 +16,7 @@ import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { DungeonScene } from './dungeon.scene';
 import { applyCollapseItemLoss } from './expedition-settlement';
 import { carryBagIntoRun } from './carry-bag';
+import { parkedRunResume } from '../services/parked-resume';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
@@ -47,7 +48,7 @@ import {
 } from '../../../shared/lib/items/storage-pools';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { SaveService } from '../../../core/services/save/save.service';
-import { DatabaseService, type PmdRosterEntry } from '../../../core/services/database/database.service';
+import { DatabaseService, type PmdRosterEntry, type PmdRunState } from '../../../core/services/database/database.service';
 import { SosPostDialogComponent } from '../ui/dialog/sos-post-dialog/sos-post-dialog.component';
 import {
     pmdBagSchema,
@@ -648,20 +649,32 @@ describe('SOS freeze and quicksave', () => {
     it.each([
         ['board post (maybePostRescue)', { signedIn: true }],
         ['code (freezeWithRescueCode)', { signedIn: false }],
-    ] as const)('dungeon-run.service.ts "Looted tiles … no respawn on resume" (DEFECT, ticketed): an SOS freeze by %s writes no looted tiles or trap uses', async (_label, opts) => {
+    ] as const)('parked-resume.ts "no respawn on resume" and returnToHub "frozen runs keep it in the quicksave" (FIXED 2026-12-23): an SOS freeze by %s writes the looted tiles, trap uses and run money, and the resume hands them back', async (_label, opts) => {
         const { scene, saveRunState } = freezeScene(opts);
         await sceneMethod('maybePostRescue').call(scene, DUNGEON_REGISTRY[0]);
-        const written = saveRunState.mock.calls[0][0] as Record<string, unknown>;
-        // A rescued team resumes on the same seeded floor, so everything it
-        // already picked up there is on the floor again AND in its bag.
-        expect(written).not.toHaveProperty('lootedTiles');
-        expect(written).not.toHaveProperty('trapUses');
+        const kept = { lootedTiles: ['4,7'], trapUses: { '2,2': 1 }, money: 250 };
+        const written = saveRunState.mock.calls[0][0] as PmdRunState;
+        expect(written).toMatchObject({ ...kept, status: 'awaiting-rescue' });
+        expect(parkedRunResume(written, 2)).toMatchObject(kept);
     });
 
-    it('dungeon.scene.ts returnToHub "frozen runs keep it in the quicksave" (DEFECT, ticketed): an SOS freeze writes no run money', async () => {
-        const { scene, saveRunState } = freezeScene({ signedIn: true });
-        await sceneMethod('maybePostRescue').call(scene, DUNGEON_REGISTRY[0]);
-        expect(saveRunState.mock.calls[0][0]).not.toHaveProperty('money');
+    it('expedition-settlement: a frozen run given up or expired loses its Poké with the collapse, once, and never pays it out', async () => {
+        const { db, save } = await saveHarness();
+        await db.saveRunState({
+            dungeonId: 'tiny-woods', runSeed: 7, floorNumber: 2, belly: 50, status: 'awaiting-rescue', inventory: [], money: 250,
+        });
+        const frozen = (await db.getRunState())!;
+        expect(frozen.money).toBe(250);
+        expect(await save.settleFrozenCollapse(frozen, () => true)).toBe(true);
+        // The wallet's own cut, and nothing of the run's 250.
+        const after = 100 - Math.floor(100 * BALANCE.collapseMoneyLossPct);
+        expect((await save.getProfile()).money).toBe(after);
+        expect(await db.getRunState()).toBeNull();
+
+        // Settled again (the board and the hub can both ask): nothing more.
+        await save.earnMoney(80);
+        expect(await save.settleFrozenCollapse(frozen, () => true)).toBe(false);
+        expect((await save.getProfile()).money).toBe(after + 80);
     });
 });
 

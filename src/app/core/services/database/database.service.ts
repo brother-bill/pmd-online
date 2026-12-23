@@ -561,7 +561,11 @@ export interface PmdRunState {
     /** 'pit' runs resume from pitParty copies, not the roster. */
     mode?: 'story' | 'pit';
     pitParty?: PmdPitPartyMember[];
-    /** Looted "x,y" tiles on the current floor — resume must not respawn them. */
+    /**
+     * Looted "x,y" tiles on the current floor — resume must not respawn them.
+     * Written and read by `DungeonStateManager` alone, which adds one entry
+     * that is no tile: how many wares a shelf that was sold from has left.
+     */
     lootedTiles?: string[];
     /**
      * "x,y" → times sprung, for the current floor's traps with a use limit
