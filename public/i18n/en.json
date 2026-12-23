@@ -2211,12 +2211,15 @@
                 "right": "Facing right",
                 "up-right": "Facing back right",
                 "up": "Facing away",
-                "portrait": "Portrait (the game cannot draw this look here)"
+                "portrait": "Portrait (the game cannot draw this look here)",
+                "down-left": "Facing front left",
+                "left": "Facing left",
+                "up-left": "Facing back left",
+                "not_drawn": "Cannot be drawn"
             },
             "adjust": {
                 "slot": "Adjust which piece",
                 "nudge_group": "Nudge",
-                "nudge": "Nudge",
                 "up": "Nudge up one pixel",
                 "down": "Nudge down one pixel",
                 "left": "Nudge left one pixel",
@@ -2233,10 +2236,7 @@
                 "layer_behind": "always behind",
                 "join": "{{first}}, {{second}}",
                 "limit": "That is as far as it goes.",
-                "hint_touch": "Tap an arrow to move it one pixel.",
-                "hint_keys": "Press {{enter}} on Nudge, then use the arrow keys. {{escape}} stops.",
                 "hint_keys_on": "The arrow keys move it one pixel. {{escape}} or {{enter}} stops.",
-                "hint_pad": "Press {{confirm}} on Nudge, then use the d-pad. {{cancel}} stops.",
                 "hint_pad_on": "The d-pad moves it one pixel. {{cancel}} or {{confirm}} stops.",
                 "layer": "Layer",
                 "layer_option_auto": "Auto",
@@ -2246,7 +2246,31 @@
                 "rotate_left": "Rotate left",
                 "rotate_right": "Rotate right",
                 "reset": "Reset to default",
-                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here."
+                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here.",
+                "layer_front_here": "in front",
+                "layer_behind_here": "behind",
+                "direction": "Direction to adjust",
+                "all_directions": "All directions",
+                "facing": {
+                    "down": "Front",
+                    "down-right": "Front right",
+                    "right": "Right",
+                    "up-right": "Back right",
+                    "up": "Back",
+                    "up-left": "Back left",
+                    "left": "Left",
+                    "down-left": "Front left"
+                },
+                "follows_all": "{{fit}} (as in All directions)",
+                "own": "{{facing}}, has its own setting",
+                "own_kept": "Marked directions keep their own setting.",
+                "mirror": "Mirror left and right",
+                "move_piece": "Move on the picture: {{slot}}, {{facing}}",
+                "reset_direction": "Reset this direction",
+                "follows_already": "This direction has no setting of its own.",
+                "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
+                "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
+                "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
             }
         },
         "bazaar": {

@@ -5,13 +5,13 @@ import {
     FIGURE_SNAPSHOT,
     type FigureSnapshotFacingRequest,
 } from '../../core/services/figure-snapshot/figure-snapshot';
-import { snapshotFigure } from '../../shared/lib/pokemon-sprite/figure-snapshot';
+import { snapshotFigurePicture, type FigurePicture } from '../../shared/lib/pokemon-sprite/figure-snapshot';
 import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
 
 /**
- * The real side of `FIGURE_SNAPSHOT` (parent #7316): `snapshotFigure` on the
- * running game's top running scene, with the loader every scene injects
- * (`PokemonLoaderService` is a root singleton, so it is the scenes' own and
+ * The real side of `FIGURE_SNAPSHOT` (parent #7316): `snapshotFigurePicture`
+ * on the running game's top running scene, with the loader every scene
+ * injects (`PokemonLoaderService` is a root singleton, so it is the scenes' own and
  * its cache is the one a town ghost already holds the sheet in).
  *
  * The game host (`PhaserGameComponent`) hands its `Phaser.Game` over once
@@ -19,12 +19,12 @@ import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-lo
  * between games, or after one stopped, resolves `null`.
  */
 
-/** Draws a figure on a scene: `snapshotFigure`, or a spec's stand-in. */
+/** Draws a figure on a scene: `snapshotFigurePicture`, or a spec's stand-in. */
 export type FigureDraw = (
     scene: Phaser.Scene,
     loader: PokemonLoaderService,
     request: FigureSnapshotFacingRequest,
-) => Promise<string | null>;
+) => Promise<FigurePicture | null>;
 
 /** What of a `Phaser.Game` this reads. */
 export type FigureSnapshotGame = Pick<Phaser.Game, 'renderer'> & {
@@ -36,15 +36,15 @@ export type FigureSnapshotGame = Pick<Phaser.Game, 'renderer'> & {
  * (none built yet, or the host let it go on teardown), a headless one (Phaser
  * builds no renderer for it, so there is nothing to draw a texture with), no
  * running scene (a game between scenes, or one whose scenes were shut down),
- * or a draw that failed (`snapshotFigure` already answers null for a scene
+ * or a draw that failed (`snapshotFigurePicture` already answers null for a scene
  * that closed while the sheet loaded). Never rejects.
  */
 export async function snapshotOnGame(
     game: FigureSnapshotGame | null,
     loader: PokemonLoaderService,
     request: FigureSnapshotFacingRequest,
-    draw: FigureDraw = snapshotFigure,
-): Promise<string | null> {
+    draw: FigureDraw = snapshotFigurePicture,
+): Promise<FigurePicture | null> {
     if (!game || !game.renderer) return null;
     // Running only (`Systems.isActive`), the top of the stack first.
     const scene = game.scene.getScenes(true, true)[0];
@@ -70,7 +70,7 @@ export class FigureSnapshotHost {
         };
     }
 
-    snapshot(request: FigureSnapshotFacingRequest): Promise<string | null> {
+    snapshot(request: FigureSnapshotFacingRequest): Promise<FigurePicture | null> {
         return snapshotOnGame(this.game, this.loader, request);
     }
 }

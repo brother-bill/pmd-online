@@ -22,46 +22,77 @@ the standard page rail on smaller screens. CDK supplies the modal focus trap and
 restores focus to the opener. Copy is keyed in English, Spanish and Japanese.
 
 The dialog has two tabs, **Pieces** (the list above) and **Adjust**, switched
-like every tabbed dialog (`app-pmd-tab-strip`: Q/E, LB/RB, or a tap). Over
-both tabs, pinned under the title, a **preview strip** shows the Pokémon in
-the unsaved look, one picture per facing (front, front right, right, back
-right, back; the left side is the right side mirrored, so it is not drawn
-again). The running game draws them through `FIGURE_SNAPSHOT`, from the
-species and coat on the roster entry (read by `rosterId` through
-`SaveService`, since the title's name may be a nickname), the draft ids and
-the draft nudge. A change redraws once it settles
-(`BALANCE.wardrobePreviewDebounceMs`), so a run of presses asks for one set
-of pictures. When the game draws nothing, the strip shows the portrait and
-its art note ("Portrait only", "No art yet") instead.
+like every tabbed dialog (`app-pmd-tab-strip`: Q/E, LB/RB, or a tap). Both
+show the Pokémon in the unsaved look in **all 8 directions** (owner,
+2026-12-23): on Pieces a strip over the list, one row on a desktop and two on
+a phone held upright; on Adjust the direction picker. One source draws them,
+`WardrobePictures` (`wardrobe-dialog/wardrobe-pictures.ts`):
+
+- The running game draws each one through `FIGURE_SNAPSHOT`, from the species
+  and coat on the roster entry (read by `rosterId` through `SaveService`,
+  since the title's name may be a nickname), the draft ids and the draft nudge.
+- `snapshotFigurePicture` says where each picture lies from the body's origin,
+  and all of them show one shared square around the drawn pixels. So a body
+  pixel is the same size in every picture, and nothing shifts while a piece
+  moves.
+- A change redraws all 8 once it settles (`BALANCE.wardrobePreviewDebounceMs`).
+  The direction in view is redrawn at once, one picture at a time, so a
+  dragged piece follows the finger.
+- A direction the game could not draw while others were says "Cannot be drawn"
+  in its place. No species is known to need it: on 2026-12-23 Farigiraf (no
+  `left` or `right` Idle row) and Galarian Weezing (no `down-left` row) drew
+  all 8, because the driver stands a missing row in (`drawnDirection`).
+- When the game draws nothing at all, the portrait and its art note
+  ("Portrait only", "No art yet") stand in, and the picker names its
+  directions in words.
 
 **Adjust** works on one worn slot at a time (`WardrobeAdjustComponent`); with
 nothing worn it says to choose a piece first. Every limit and step comes
 from `ACCESSORY_FIT_RULES` in pmd-contracts (`accessory-fit.ts`), which the
 owner changes there; the pure steps are `shared/lib/wardrobe/accessory-nudge.ts`.
 
-- **Adjust which piece**: a radio group of the worn slots only.
-- **Nudge pad**: four arrow buttons around a middle **Nudge** button, one
-  pixel a press. The arrows are for a pointer; the middle button is the
-  pad's one stop, and a group the player opts in to (doc 86 §2.3): Enter,
-  Space or A on it starts nudging (it shows as pressed), then the arrow keys,
-  W/A/S/D or the d-pad move the piece. Escape, B, Enter, Space or A again
-  stops, and focus stays on the pad; leaving the pad stops too. While
-  nudging, B stops nudging instead of closing the dialog. The hint under the
-  words names the keys or buttons of the device in hand (`controls-labels.ts`).
-- The nudge is always said in words beside the pad ("Hat: 2 px right, 1 px
-  up, turned 10° right, always behind"), never by position alone. A press
-  past a limit moves nothing and says "That is as far as it goes."
-- **Layer**: Auto (the catalog's layer for each facing), Front or Behind, a
-  `libGameChoice` radio group as in the player card's Edit look.
-- **Rotate left**, **Rotate right** and **Reset to default**: one toolbar
-  (`libRovingToolbar`), a rotation step a press.
+- **The large picture** is the direction being adjusted, and the piece moves
+  on it: drag it with a mouse or a finger, a body pixel at a time
+  (ngx-ui's `libGameDragHandle`). For the keys and the pad it is a group the
+  player opts in to (doc 86 §2.3), or walking down the dialog would move the
+  hat on the way past: Enter, Space, A or a click on it, then the arrow keys,
+  W/A/S/D or the d-pad. Escape, B, Enter, Space or A again stops, and so does
+  moving focus away; the piece stays where it was put. Escape in the middle of
+  a drag puts it back. While it is held, B stops the move instead of closing
+  the dialog.
+- **Four one-pixel arrows** under it are for a pointer, because dragging must
+  never be the only way (WCAG 2.5.7). They are not tab stops.
+- **The directions** are one radio group beside it, each picture where it
+  faces and **All directions**, the default, in the middle. A direction with a
+  nudge of its own carries a diamond, and its name says so.
+- The words name the direction: "Front right: 1 px up". A move past a limit
+  stops there and says "That is as far as it goes."
+- **Layer** (Auto, Front or Behind, a `libGameChoice` radio group), **Rotate
+  left**, **Rotate right**, **Reset this direction** and **Reset to default**
+  (one `libRovingToolbar`) act on the chosen direction, except Reset to
+  default, which clears the whole slot.
+
+What an edit does (Behavior (decided), 2026-12-23):
+
+- **An All directions edit never touches a direction with a nudge of its
+  own.** That direction keeps it until "Reset this direction", which makes it
+  follow All directions again. The tab says so while All directions is chosen
+  and any direction is marked.
+- **A direction's own nudge starts from what it drew**, so the first press
+  moves the piece one pixel from where it is.
+- **Mirror left and right** is on by default: an edit or a reset on one side
+  also sets its twin, `x` and rotation the other way, over whatever the twin
+  had. Front and back have no twin. It is not saved, so on a slot whose saved
+  sides already differ it starts off: the first press would otherwise
+  overwrite one of them.
 
 Nothing is written until **Save appearance**, which saves the ids and the
-nudge together (`AppearanceService.setLook`). **Cancel** writes nothing. In
+nudges together (`AppearanceService.setLook`). **Cancel** writes nothing. In
 the draft, as on save, swapping to another piece in a slot keeps that slot's
-nudge and "No hat" (or the slot's other "none" row) clears it. Every control
-is a visible button or radio at least `--ui-target-min` (24 CSS px, 44 on a
-coarse pointer) on each side.
+nudges and "No hat" (or the slot's other "none" row) clears them. Every control
+is a visible button, radio or checkbox at least `--ui-target-min` (24 CSS px,
+44 on a coarse pointer) on each side. `scripts/capture-wardrobe-adjust.cjs`
+takes the tab's desktop and phone stills.
 
 Appearances are stored under `profile.settings["accessories:<rosterId>"]` as
 comma-joined catalog ids. This uses the existing RxDB and cloud-save settings
@@ -209,9 +240,7 @@ mirroring: a facing's own `x` is stored as drawn there and never mirrored.
 `resolveAccessoryPose` draws what it returns for the displayed frame's facing,
 so a hat can sit higher on the diagonals and lower facing front, for the player
 and for everyone who sees them. A facing's own nudge that moves nothing holds
-that facing on its usual seat. The wardrobe's Adjust tab writes only the "all
-directions" nudge so far: its steps keep any facing's own, and Reset clears
-them with the slot's.
+that facing on its usual seat. The wardrobe's Adjust tab writes both (above).
 
 Because the nudge comes last, a nudged piece still follows the head frame by
 frame and still sits on each facing's own seat; the nudge only moves it on
