@@ -249,6 +249,21 @@ The choices made while building it:
   rows) and the dungeon's quick slot chip (#6105, projected after the
   markers). The exclusive item's "Helps: …" line, which led the info line,
   is the box's line right under the name.
+- **"Works from bag" and "Usable" are one column** (owner, 2026-12-22: the
+  words stood wherever each name ended). Every marker in it starts on one
+  edge at the row's end, whatever the name's length, level with the name.
+  A long name takes two lines in the town Bag, whose rows have the height;
+  the dungeon's nine-a-page rows end it in an ellipsis, and the box says it
+  whole. Sticky stays by the name.
+- **The Bag on a phone held upright takes the screen on both sides of the
+  L / START / R row** (owner, 2026-12-22: "only one list item per page which
+  is odd"). In the square and the districts the title and the list stand on
+  the map, from under the town clock down to that row, and the pager and the
+  description are under it: nine rows at 390x844, four at 360x640. On a
+  dungeon floor the game is a strip, so the bag's pages leave it for the same
+  sheet in the free screen below: eight rows at 390x844, five at 360x640,
+  where the description stands over the strip. The row itself stays clear and
+  live. Desktop and a phone on its side are unchanged.
 - **Behavior (decided):** the learners line is the purple counter's
   (`story.shop.tm-learners.*`): who in the party can learn the disc, then
   who already knows it, or "Checking…" while the learnset is read.
