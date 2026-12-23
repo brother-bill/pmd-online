@@ -563,10 +563,13 @@ async function expectChatFloatingClear(page: Page, where: string, viewport: { wi
     await expect
         .poll(
             async () => {
+                const before = last?.rect;
                 last = await readChatPlacement(page);
                 if (last.where !== 'floating') return `the chat is ${last.where === 'dock' ? 'still in the dock' : 'not drawn'}`;
                 if (!last.minimap) return 'the minimap is not laid out';
                 if (last.hits.length > 0) return `over ${last.hits.join(', ')}`;
+                // A new size is saved before it is drawn: on a busy box a single reading had the old height beside it.
+                if (JSON.stringify(before) !== JSON.stringify(last.rect)) return 'still moving';
                 return 'clear';
             },
             { message: `${where}: the floating chat against the HUD`, timeout: 15_000 },
