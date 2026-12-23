@@ -52,7 +52,7 @@ describe('OlderPageNoticeService', () => {
     });
 
     it('asks whether this page is the old one when nobody answers a join, and only then', () => {
-        for (const why of ['no-relay', 'no-route'] as const) {
+        for (const why of ['no-signaling', 'no-route'] as const) {
             joinUnanswered.set(why);
             TestBed.tick();
         }
