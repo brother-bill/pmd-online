@@ -158,11 +158,11 @@ player leans to.
 _Provenance: written by a fleet job (2026-12-23) from the owner's brief and
 the owner's note of 2026-12-22. Only what is under "Decided" is decided._
 
-Design only; nothing here is built. The owner, 2026-12-22: "What about
-starters from the other generations too? gen 7 8 9? they are likely missing
-more sprites/animations so we need to make sure before we proceed. but it
-would be nice to also base the quiz on those. [...] we can always use
-fallbacks for starters missing that."
+Design only, except Chespin as a partner (Decided 4), built on 2026-12-23.
+The owner, 2026-12-22: "What about starters from the other generations too?
+gen 7 8 9? they are likely missing more sprites/animations so we need to make
+sure before we proceed. but it would be nice to also base the quiz on those.
+[...] we can always use fallbacks for starters missing that."
 
 So each nature's pair gets one newcomer beside it, from the fifteen first
 partners of generations 5 to 9. The questions, the points, the draw, the

@@ -156,6 +156,7 @@ describe('starterTerrainFor — the ground follows the partner, onto a camp (own
             Tepig: ['scorched-plains', 'canyon'],
             Oshawott: ['turtleshell-pond', 'spring'],
             Axew: ['dragon-cave', 'cavestop'],
+            Chespin: ['beau-plains', 'forest'],
             Fennekin: ['scorched-plains', 'canyon'],
             Froakie: ['turtleshell-pond', 'spring'],
         });
