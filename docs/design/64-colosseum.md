@@ -1567,8 +1567,9 @@ biggest step (9.5pp).
 These are the first tables at the 100 fee and the 50 prize for bout 1
 (owner, 2026-11-04), so the net columns do not compare with §9.6's.
 
-**Targets** (§13.2, `runs --check --shards 3`): all but one pass, so the
-check **exits 1**.
+**Targets** (§13.2, `runs --check --shards 3`): all but one passed, so the
+check exited 1. The owner dropped that one, `restart2` loses Poké, later the
+same day (below), and the check exits 0 since.
 
 | Target | Before | After | |
 |---|---|---|---|
@@ -1580,7 +1581,7 @@ check **exits 1**.
 | `random` mean net below `steady`'s | 387 | 236 | pass |
 | `restart1`–`3` earn less a minute than `steady` | −64, 41, 103 against 401 | −74, 43, 123 against 295 | pass |
 | `restart1` loses Poké | −56 | −65 | pass |
-| `restart2` loses Poké | **+59** | **+62** | **miss, before and after** |
+| `restart2` loses Poké | **+59** | **+62** | **miss, before and after**; dropped 2026-12-23 |
 | a run pays at most 5,400 | 5,400 | 5,400 | pass |
 | draw rate < 3% | 0.1% | 0.0% | pass |
 
@@ -1610,8 +1611,10 @@ pass on three shards):
 - **The Final's gap is +6, not +4.** Both pass. At +4 the Final was a 3.6pp
   step, smaller than the one from bout 1 to bout 2, and §1.1 wants the Final
   to be the biggest.
-- **The `restart2` target stays as it is and stays missed.** Dropping it, or
-  changing the fee or the prizes, is the owner's call (Open items).
+- **`restart2` no longer has to lose Poké** (owner, 2026-12-23: change only
+  the check). Its target is the one it already had beside it: it earns less a
+  minute than `steady`. The fee and the prizes stay, and `restart1` must
+  still lose Poké.
 - **The full check now takes about 3 hours** on three shards, nearly all of
   it the oracle (about 135 CPU-seconds a run). `COLOSSEUM_BOTS` without the
   oracle takes about 8 minutes and checks every target.
@@ -2900,7 +2903,7 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | `steady` mean net per run (payout − fee) | above 0, so a reference player's run is worth its fee |
 | `random` mean net per run | below `steady`'s |
 | `oracle` mean payout per run | **any value is acceptable** up to the 5,400 ceiling (owner: profit is fine) |
-| **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1`, `restart2` lose Poké |
+| **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1` loses Poké (~~`restart2` too~~, dropped 2026-12-23, §9.7) |
 | a run's payout | ≤ 5,400, every run |
 | P(one run reaches the daily cap) | **0** by construction (5,500 < 30,000) |
 | draw rate | < 3% |
@@ -2908,10 +2911,9 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
 Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
-`opponentLevelGap` was re-tuned: every target passes but `restart2` loses
-Poké (+62). That one cannot pass at the 100 fee, whatever the gaps (§9.7),
-so `runs --check` exits 1 until the owner settles it. Re-run `curve` and
-`runs --check` whenever `simVersion` or the starter rules move.
+`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
+exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+starter rules move.
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
@@ -3758,10 +3760,6 @@ Checked against the code on 2026-12-12. The #3120 children are built
   first.
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
-- none (the owner's call, reported with the 2026-12-23 re-tune) **`restart2`
-  cannot lose Poké at the 100 fee** (§9.7), so `runs --check` exits 1. Either
-  the target goes, keeping "earns less a minute than `steady`", or the fee or
-  the first two prizes change.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 
