@@ -460,6 +460,9 @@
 app-full-view {
     --ui-chrome: var(--ui-pane-chrome, 1);
     --ui-real-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333));
+    // A dialog's page arrows (app-pmd-cursor-rail) are a finger's 44 CSS px
+    // whatever points at them (owner, 2026-12-22).
+    --pmd-rail-target: calc(44 * var(--ui-real-px));
 }
 
 :root,

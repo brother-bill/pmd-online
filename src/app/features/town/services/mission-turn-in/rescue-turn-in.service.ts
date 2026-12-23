@@ -16,10 +16,11 @@ import {
     rescueMissionAsPaid,
     rescueOfferPaid,
     rescuePointsWithheld,
+    rescueRewardLeft,
 } from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { MissionPayoutService } from './mission-payout.service';
-import { postCreditLine } from './mission-turn-in.service';
+import { postCreditLine, rescueLimitLine } from './mission-turn-in.service';
 
 /** One rescue the square turned in by itself. */
 export interface RescueTurnedIn {
@@ -49,7 +50,9 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  *
  * A shared SOS another rescuer reached first is confirmed with
  * `reward: 'points-only'`: it pays the rank points alone
- * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why. One
+ * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why. So is
+ * one past the rescuer's own daily limit, whose reward stays on offer
+ * (`rescueRewardLeft`): a box after its scene says that. One
  * past the pair caps (`rpWon: false`, #6390) pays no rank points at all.
  *
  * After its scene, a board rescue says what it paid into the Post Vault, or
@@ -90,8 +93,8 @@ export class RescueTurnInService {
         if (!alive()) return [];
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
         const paid: {
-            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rpWithheld: boolean;
-            crossed: RankUp[]; credit: string;
+            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rewardLeft: boolean; rpWithheld: boolean;
+            crossed: RankUp[]; after: string[];
         }[] = [];
         const text = (key: string, params?: Record<string, string | number>): string => String(this.trans.instant(key, params));
         for (const doc of docs) {
@@ -99,17 +102,19 @@ export class RescueTurnInService {
             let mission = doc.missionJson as unknown as Mission;
             let bonusItem: string | null = null;
             let pointsOnly = false;
+            let rewardLeft = false;
             let rpWithheld = false;
-            let credit = '';
+            let after: string[] = [];
             let vaultPoke: number | undefined;
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
                 const result = await this.confirmer.confirm(jobId);
                 if (!alive()) break;
                 if (result.kind !== 'success') continue;
-                // A shared SOS another rescuer reached first: their
-                // completion won the reward, and this one the points alone.
+                // A shared SOS another rescuer reached first, or a rescuer
+                // past their own limit: this completion won the points alone.
                 pointsOnly = result.reward === 'points-only';
+                rewardLeft = rescueRewardLeft(result.job);
                 // The offer the completion's own copy names (`rescueOfferPaid`),
                 // as the board's turn-in pays it.
                 bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
@@ -118,28 +123,31 @@ export class RescueTurnInService {
                 // Past the pair caps (#6390): the rescue counts, the rank points do not.
                 rpWithheld = rescuePointsWithheld(result.job);
                 mission = rescueMissionAsPaid(mission, rpWithheld);
-                credit = postCreditLine(result.job.postCredit, text);
+                after = [
+                    rescueLimitLine({ rewardLeft, rpWithheld }, mission.reward.rp, text),
+                    postCreditLine(result.job.postCredit, text),
+                ].filter(line => line !== '');
                 vaultPoke = result.job.postCredit?.paid;
             }
             const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival', vaultPoke });
-            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed, credit });
+            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rewardLeft, rpWithheld, crossed: payment.crossed, after });
         }
         if (paid.length === 0) return [];
         // Make room BEFORE the scenes, as the board does: a reward handed
         // over inside a scene the player cannot skip must not find the bag full.
         if (alive()) await this.grants.drain({ interactive: true });
-        for (const { mission, bonusItem, pointsOnly, rpWithheld, credit } of paid) {
+        for (const { mission, bonusItem, pointsOnly, rewardLeft, rpWithheld, after } of paid) {
             if (!alive()) break;
             const scene = claimRewardScene(
                 { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
                 undefined,
                 itemId => itemNameText(itemId, text),
-                { pointsOnly, rpWithheld },
+                { pointsOnly, rewardLeft, rpWithheld },
             );
             await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
-            if (!credit || !alive()) continue;
+            if (after.length === 0 || !alive()) continue;
             await this.rewardScene
-                .play({ thankers: [], narration: [credit], rewards: [] })
+                .play({ thankers: [], narration: after, rewards: [] })
                 .catch(this.crashReports.reportRejection('hub/rescue-post-credit'));
         }
         if (alive()) await this.payout.showRankUps(paid.flatMap(entry => entry.crossed));

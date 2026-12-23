@@ -196,13 +196,19 @@ Rules added 2026-07-11 (implemented):
 Shared SOS rules (2026-12-09, parent #6019; the wire contract is
 `RescueJobSchema` in `@singularity/pmd-contracts`):
 
-- **Several rescuers, one reward.** Claims are per rescuer, so more than one
-  player can hold the same SOS at once, and it stays on the board after its
-  first rescue until the server's `closesAt`. The first completion wins the
-  reward: the job's own item and the poster's offer, the post credit and the
-  thank-you. api-time decides that winner in one transaction. Every later
-  completion still succeeds with `rewardWon: false` and earns
-  `RESCUE_REWARD_RP` alone.
+- **Several rescuers, each paid who set out in time** (doc 100 §4.4). Claims
+  are per rescuer, so more than one player can hold the same SOS at once, and
+  it stays on the board after its first rescue until the server's `closesAt`.
+  The first rescue, and that of everyone who set out before it landed, wins
+  the reward: the job's own item, the poster's offer and the post credit. The
+  thank-you is the first rescuer's alone. api-time decides each one in a
+  transaction. A completion that set out later, or is past one of the
+  rescuer's caps, still succeeds with `rewardWon: false` and earns
+  `RESCUE_REWARD_RP` alone. One past a cap takes the reward from nobody, so
+  it stays on offer (`rewardClaimed: false`).
+- **The board's note** (owner 2026-12-22). With other rescuers on the way and
+  the reward still there, a row reads "Set out before the first rescue lands
+  and you get the item too".
 - **Before accepting.** A board row whose reward is gone (`rewardClaimed`)
   reads "Reward claimed: rescue points only" and shows no offer item, and
   accepting it maps to a mission paying the rescue points only
@@ -235,7 +241,12 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   `completed → claimed` flip and grant ids keyed by the mission id (which
   carries the SOS id) mean a retry, a second tab or a refresh pays once.
   The board's notice and the reward scene say the reward went to the
-  rescuer who reached the team first.
+  rescuer who reached the team first, but only when somebody has it. A
+  rescuer past the daily limit (`rewardWon: false` with `rewardClaimed:
+  false`, `rescueRewardLeft`, and their rescue points paid) reads "Claimed
+  50 RP! You are past today's limit for rescue rewards, so the item stays on
+  offer." (owner 2026-12-22): in the board's notice, and in a box after the
+  scene, whose leader then only gives thanks.
 - **The poster** sees `rescuersOnTheWay` on their own SOS row when it is
   above 0.
 - **An older server** sends none of these fields, and the client then

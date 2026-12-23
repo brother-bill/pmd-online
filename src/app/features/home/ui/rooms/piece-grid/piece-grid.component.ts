@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
@@ -19,9 +21,9 @@ const PAGE = 60;
     selector: 'app-piece-grid',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HudIconComponent, LibGameButtonDirective, PmdDialogScrollDirective, PmdPagerDirective],
+    imports: [HudIconComponent, LibGameButtonDirective, PmdCursorRailComponent, PmdDialogScrollDirective, PmdPagerDirective],
     template: `
-        <div class="grid" appPmdDialogScroll appPmdPager (pmdPageTurn)="turnPage($event)">
+        <div class="grid" appPmdDialogScroll appPmdPager [attr.aria-describedby]="rail.describedBy() || null" (pmdPageTurn)="rail.pageBy($event)">
             @for (piece of shown(); track piece.name) {
                 <button
                     type="button"
@@ -43,29 +45,7 @@ const PAGE = 60;
                 </button>
             }
         </div>
-            <div class="pager">
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    data-testid="piece-grid-back"
-                    [attr.aria-label]="t('packRooms.decor.pageBack')"
-                    [attr.aria-disabled]="page() === 0 || null"
-                    (click)="turnPage(-1)">
-                    <app-hud-icon name="chevron-left" />
-                </button>
-                <span class="note" role="status" data-testid="piece-grid-count">{{ countText() }}</span>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    data-testid="piece-grid-on"
-                    [attr.aria-label]="t('packRooms.decor.pageOn')"
-                    [attr.aria-disabled]="page() + 1 >= pages() || null"
-                    (click)="turnPage(1)">
-                    <app-hud-icon name="chevron-right" />
-                </button>
-            </div>
+        <app-pmd-cursor-rail [list]="rail"><span class="note" data-testid="piece-grid-count">{{ countText() }}</span></app-pmd-cursor-rail>
     `,
     styles: [
         `
@@ -77,7 +57,6 @@ const PAGE = 60;
             .line { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
             .extra { color: var(--pmd-gold); }
             .mark { position: absolute; top: 2px; right: 2px; color: var(--pmd-gold); --hud-icon-size: 9px; }
-            .pager { display: flex; align-items: center; justify-content: space-between; --hud-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); }
         `,
     ],
 })
@@ -129,10 +108,19 @@ export class PieceGridComponent {
         ].join(', ');
     }
 
-    protected turnPage(by: -1 | 1): void {
-        const page = this.page() + by;
-        if (page < 0 || page >= this.pages()) return;
-        this.page.set(page);
-        if (this.place()) this.leftOff.set(`page:${this.place()}`, page);
-    }
+    /** What the pages are to the shared pager under the grid. */
+    protected readonly rail: PmdCursorRailHost = {
+        total: computed(() => this.pieces().length),
+        pageIndex: this.page,
+        pageCount: this.pages,
+        atStart: computed(() => this.page() === 0),
+        atEnd: computed(() => this.page() + 1 >= this.pages()),
+        describedBy: signal(''),
+        pageBy: by => {
+            const page = this.page() + by;
+            if (page < 0 || page >= this.pages()) return;
+            this.page.set(page);
+            if (this.place()) this.leftOff.set(`page:${this.place()}`, page);
+        },
+    };
 }

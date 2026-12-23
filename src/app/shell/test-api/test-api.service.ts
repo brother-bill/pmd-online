@@ -52,6 +52,7 @@ import type { AppEvents as AppEventsType } from '../../shared/events/event-types
 import { isAllyTactic } from '../../features/dungeon/lib/turn-system/ally-tactics';
 import { leaderSwitchRefusal } from '../../features/dungeon/lib/turn-system/leader-switch';
 import type { TurnEngine } from '../../features/dungeon/lib/turn-system/turn-engine';
+import { CraftingService } from '../../core/services/craft-bench/crafting.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
@@ -379,6 +380,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly trans = inject(TranslationService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly save = inject(SaveService);
+    private readonly crafting = inject(CraftingService);
     private readonly appearance = inject(AppearanceService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
@@ -445,7 +447,6 @@ export class TestApiService implements TestApiHookSink {
     private readonly reads = inject(PmdReadService);
     private readonly dojo = inject(DojoSessionService);
     private readonly playerCard = inject(PlayerCardService);
-    private readonly crafting = inject(CraftingService);
     /**
      * Resolves the trade services at the first trade hook, never at install:
      * `PhaserGameComponent` builds `TradePromptService`, and its constructor
@@ -703,8 +704,8 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
-        // What those beats teach is learned with them: the square would name it
-        // in a notice that covers the next test's view and takes its first Escape.
+        // Learn what those beats teach now: the hub's "Learned: …" notice would
+        // otherwise cover the next test's view and take its first Escape.
         await this.crafting.learnTaught();
         if (opts?.starter) {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);

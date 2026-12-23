@@ -18,6 +18,9 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { SpriteViewerLiveComponent, SpriteViewerPortraitsComponent } from './sprite-viewer-extras.component';
 import { SpriteViewerSpotsComponent } from './sprite-viewer-spots.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 import { AssetService } from '../../../../../core/services/asset.service';
@@ -144,6 +147,8 @@ interface SheetSweep {
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         PmdTabStripComponent,
+        PmdCursorRailComponent,
+        PmdPagerDirective,
         TranslatePipe,
         SpriteViewerPortraitsComponent,
         SpriteViewerLiveComponent,
@@ -373,28 +378,8 @@ interface SheetSweep {
                                 <li class="note">{{ 'spriteViewer.search.none' | translate }}</li>
                             }
                         </ul>
-                        @if (pages() > 1) {
-                            <div class="pager">
-                                <button
-                                    type="button"
-                                    libGameBtn
-                                    variant="secondary"
-                                    data-testid="sprite-viewer-prev-page"
-                                    [disabled]="page() === 0"
-                                    (click)="turnPage(-1)">
-                                    {{ 'spriteViewer.search.prevPage' | translate }}
-                                </button>
-                                <button
-                                    type="button"
-                                    libGameBtn
-                                    variant="secondary"
-                                    data-testid="sprite-viewer-next-page"
-                                    [disabled]="page() >= pages() - 1"
-                                    (click)="turnPage(1)">
-                                    {{ 'spriteViewer.search.nextPage' | translate }}
-                                </button>
-                            </div>
-                        }
+                        <app-pmd-cursor-rail data-testid="sprite-viewer-pager" [list]="searchPager" [hideSingle]="true" [inPlace]="true"
+                            appPmdPager (pmdPageTurn)="turnPage($event)" />
                                 }
                                 @case ('playback') {
                                 <div class="toggles">
@@ -629,7 +614,7 @@ interface SheetSweep {
             }
             .missing { color: var(--pmd-warn); word-break: break-all; }
             .missing ul, .sweep ul { margin: 4px 0 0; padding-left: 18px; }
-            .transport, .toggles, .speeds, .chips, .pager { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+            .transport, .toggles, .speeds, .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
             .group-label { font-size: 0.8125rem; line-height: 1.3; margin-right: 4px; }
             .compass-row { display: flex; flex-direction: column; align-items: center; gap: 2px; }
             .pad-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: center; }
@@ -701,6 +686,15 @@ export class SpriteViewerDialogComponent {
         const start = this.page() * SPRITE_VIEWER_PAGE_SIZE;
         return this.results().slice(start, start + SPRITE_VIEWER_PAGE_SIZE);
     });
+    protected readonly searchPager: PmdCursorRailHost = {
+        total: computed(() => this.results().length),
+        pageIndex: this.page,
+        pageCount: this.pages,
+        atStart: computed(() => this.page() === 0),
+        atEnd: computed(() => this.page() >= this.pages() - 1),
+        describedBy: signal(''),
+        pageBy: direction => this.turnPage(direction),
+    };
 
     protected readonly selected = signal<SpriteViewerSpecies | null>(null);
     protected readonly manifest = signal<PokemonManifest | null>(null);

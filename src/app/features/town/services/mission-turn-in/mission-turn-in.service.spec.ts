@@ -198,6 +198,7 @@ describe('MissionTurnInService', () => {
                 quest: null,
                 recruit: null,
                 pointsOnly: false,
+                rewardLeft: false,
                 rpWithheld: false,
             });
             expect(recordClaim).not.toHaveBeenCalled();
@@ -323,6 +324,7 @@ describe('MissionTurnInService', () => {
                 mission: { ...RESCUE, reward: { ...RESCUE.reward, rp: 0 } },
                 bonusItem: 'oran_berry',
                 pointsOnly: false,
+                rewardLeft: false,
                 rpWithheld: true,
             };
             const target = docOf(RESCUE);

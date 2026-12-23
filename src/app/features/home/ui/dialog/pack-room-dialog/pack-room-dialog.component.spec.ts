@@ -182,7 +182,7 @@ describe('the furnished rooms dialog', () => {
         expect([...root.querySelectorAll('[data-aisle]')].map(each => each.getAttribute('data-aisle'))).toEqual(['all', 'seats', 'lights', 'kitchen']);
         expect(root.querySelectorAll('[data-piece]')).toHaveLength(60);
         expect(root.querySelector('[data-testid="piece-grid-count"]')!.textContent).toBe('1–60 of 62 pieces');
-        await click('[data-testid="piece-grid-on"]');
+        await click('app-pmd-cursor-rail button:last-of-type');
         expect(root.querySelectorAll('[data-piece]')).toHaveLength(2);
         const search = root.querySelector<HTMLInputElement>('[data-testid="aisles-search"] input')!;
         search.value = 'lamp';
