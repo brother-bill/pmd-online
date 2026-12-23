@@ -489,10 +489,12 @@ The design:
 
 ## Open items
 
--   none (waits for the owner's answer to this report's gate; the build is
-    filed once they choose): proposals 1 to 6 above.
--   none (a question for the owner, outside the gate): whether the legendary
-    Pokémon in the wild tables stay. If not, Gouging Fire and Raging Bolt can go
-    with proposal 3, and the Explorers of Sky ones need a rule in the generator.
+Decided by the owner on 2026-12-23:
+
+-   #7679: proposals 1, 2, 3 and 5, and section 2.5.
+-   #7680: proposal 6.
+-   none (declined): proposal 4. World Abyss keeps the Explorers of Sky list.
+-   none (a question for the owner): whether the legendary Pokémon in the wild
+    tables stay.
 -   none (left alone on purpose): the pairs marked "Leave" in §1, and letting
     the final stage of two-stage families into the middle dungeons.

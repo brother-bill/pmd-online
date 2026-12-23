@@ -176,6 +176,11 @@ One mistake found on the way: the wiki's page on Eggs says "Spinda's Café has n
 
 ## Open items
 
--   none (waits for the owner's choice; the build is filed separately once they answer): A to E in section 1, or the parts the owner picks.
+Decided by the owner on 2026-12-23:
+
+-   #7680: part A, the Heal Seed's price and weight.
+-   #7683: parts B, C and E, with a guard that lasts a number of turns and ends
+    at the next floor, instead of the whole floor. It also corrects the wiki's
+    Egg page.
+-   #7684: part D, at three berries for +1 IQ and with a daily limit.
 -   none (not recommended for this build, and it needs an art order first): four more berry baskets, for Pecha, Chesto, Rawst and Aspear.
--   none (player-facing text, which this report may not change; it can go in the same build as E): correct the wiki's Egg page, which says the café has no Juice Bar.

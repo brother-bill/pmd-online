@@ -277,8 +277,9 @@ So most players get their first bow from Gold rank or a lucky box.
 
 ## Open items
 
--   none (waiting for the owner's pick): the +10 bands' price, 800 → 1,900.
--   none (waiting for the owner's pick): Pierce Band's holder throws harder, +4%
-    per level above 20.
--   none (waiting for the owner's pick): Friend Bow moves from the Gold rank gift
-    to a quest that opens at Gold.
+Decided by the owner on 2026-12-23:
+
+-   #7681: the four +10 bands cost 1,900. Pierce Band's holder throws harder at
+    high levels, at +2% per level above 20 instead of the 4% proposed here, so
+    throwing does not become too strong.
+-   #7682: reaching Gold rank opens a quest that gives the Friend Bow.
