@@ -23137,6 +23137,10 @@
         "light": "Luz: {{time}}",
         "tools": {
             "label": "Botones de la imagen"
+        },
+        "visit": {
+            "title": "La casa de {{team}}",
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
         }
     },
     "site_home": {
