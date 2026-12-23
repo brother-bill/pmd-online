@@ -3358,8 +3358,8 @@ describe('ChatWidgetComponent — the town on a phone held upright', () => {
  */
 describe('ChatWidgetComponent — the field never collapses (polish pass 2026-11-22)', () => {
     const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-    const styles = (): string =>
-        readFileSync(join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'), 'utf8').replace(
+    const styles = (file = 'chat-widget'): string =>
+        readFileSync(join(appRoot, `src/app/features/multiplayer/ui/chat/${file}.component.ts`), 'utf8').replace(
             /\/\*[\s\S]*?\*\//g,
             '',
         );
@@ -3371,10 +3371,15 @@ describe('ChatWidgetComponent — the field never collapses (polish pass 2026-11
     it('folds Quick Chat to its icon under a row width, keeping the words as its name', async () => {
         const css = styles();
         expect(css).toMatch(/container:\s*chat-row\s*\/\s*inline-size/);
-        expect(css).toMatch(/@container chat-row \(width < calc\(120px \+ 12em\)\)/);
+        // The fold is the label's own (ChatQuickLabelComponent): it folds sooner while a line is being written.
+        const fold = styles('chat-quick-label');
+        expect(fold).toMatch(/@container chat-row \(width < calc\(120px \+ 12em\)\) \{\s*:host\(\.resting\)/);
+        expect(fold).toMatch(/@container chat-row \(width < calc\(120px \+ 15em\)\) \{\s*:host\(:not\(\.resting\)\)/);
         const ui = await setup();
         const quick = ui.root.querySelector<HTMLButtonElement>('.quick-btn');
-        expect(quick?.querySelector('.quick-label')?.textContent?.trim()).toBe('story.chat.quick');
+        const label = quick?.querySelector('.quick-label');
+        expect(label?.textContent?.trim()).toBe('story.chat.quick');
+        expect(label?.classList.contains('resting')).toBe(ui.root.querySelector('.chat-panel')?.classList.contains('resting'));
         expect(tooltipText(quick)).toBe('story.chat.quick');
     });
 

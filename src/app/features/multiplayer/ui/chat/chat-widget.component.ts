@@ -39,6 +39,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
+import { ChatQuickLabelComponent } from './chat-quick-label.component';
 import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
@@ -302,6 +303,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         ChatHelpComponent,
         ChatLineActionsComponent,
         ChatFriendPickerComponent,
+        ChatQuickLabelComponent,
         LibButtonToggleComponent,
         LibButtonToggleGroupComponent,
         DungeonLogLineComponent,
@@ -626,8 +628,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="chat" />
                     <!-- Folds to the icon alone when the row is short, before
                          the field gives up any of its 120px (the label stays
-                         the button's name; .quick-label below). -->
-                    <span class="quick-label">{{ t('story.chat.quick') }}</span>
+                         the button's name; ChatQuickLabelComponent). -->
+                    <app-chat-quick-label class="quick-label" [class.resting]="!chat.panelOpen()">{{ t('story.chat.quick') }}</app-chat-quick-label>
                 </button>
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
@@ -1145,7 +1147,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * ── The footer: the chat input ──────────────────────────────
              */
             .input-row {
-                /* Queried by .quick-label's fold, below. */
+                /* Queried by ChatQuickLabelComponent's fold. */
                 container: chat-row / inline-size;
                 display: flex;
                 flex: none;
@@ -1166,7 +1168,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 flex: 1 1 6em;
                 /* Never narrower than 120px (polish pass 2026-11-22: a
                    390px window drew it 20px wide, "En" of its placeholder).
-                   Quick Chat folds to its icon first (.quick-label below),
+                   Quick Chat folds to its icon first (ChatQuickLabelComponent),
                    and the panel's floor (.chat-panel min-width) keeps the
                    row wide enough for this and the icons beside it. */
                 min-width: 120px;
@@ -1200,53 +1202,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 white-space: nowrap;
                 --hud-icon-size: 1em;
             }
-
-            /*
-             * Quick Chat folds to its icon before the field gives up any of
-             * its 120px (polish pass 2026-11-22). The row is the container
-             * (chat-row, .input-row), and each width below is what the row
-             * needs to show the label: 120px of field, the label (6.5em in
-             * English and Spanish, 9em in Japanese, measured at the row's
-             * own em), the keyboard and send icons, and the help icon while
-             * composing, with the gaps between. Under it the words leave the
-             * screen and stay the button's name (and its tooltip). On a
-             * 1920 desktop the row is twice what it needs, so nothing folds.
-             *
-             * Emitted eight times (four queries here, four for touch), so it
-             * holds only what does work: 'white-space: nowrap' is inherited
-             * from .quick-btn, and an absolutely positioned label is no
-             * longer a flex item, so the button's gap has nothing to space.
-             */
-            @mixin quick-label-folded {
-                .quick-label {
-                    position: absolute;
-                    width: 1px;
-                    height: 1px;
-                    overflow: hidden;
-                    clip: rect(0, 0, 0, 0);
-                }
-            }
-            @container chat-row (width < calc(120px + 12em)) {
-                .chat-panel.resting {
-                    @include quick-label-folded;
-                }
-            }
-            @container chat-row (width < calc(120px + 15em)) {
-                .chat-panel:not(.resting) {
-                    @include quick-label-folded;
-                }
-            }
-            @container chat-row (width < calc(120px + 14.5em)) {
-                :lang(ja) .chat-panel.resting {
-                    @include quick-label-folded;
-                }
-            }
-            @container chat-row (width < calc(120px + 17.5em)) {
-                :lang(ja) .chat-panel:not(.resting) {
-                    @include quick-label-folded;
-                }
-            }
-            /* A finger's 44px icons: the touch block below has its widths. */
 
             /* The on-screen keyboard, send and help: small icon buttons
                (owner 2026-11-03), named by aria-label and title. */
@@ -1505,29 +1460,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                    padding (see .talk-input). */
                 .chat-panel {
                     min-width: min(340px, calc(100dvw - 24px));
-                }
-
-                /* Quick Chat's fold (above) with 44px icons whatever the
-                   font: the same parts, the icons in real px. */
-                @container chat-row (width < calc(208px + 8em)) {
-                    .chat-panel.resting {
-                        @include quick-label-folded;
-                    }
-                }
-                @container chat-row (width < calc(252px + 8.5em)) {
-                    .chat-panel:not(.resting) {
-                        @include quick-label-folded;
-                    }
-                }
-                @container chat-row (width < calc(208px + 10.5em)) {
-                    :lang(ja) .chat-panel.resting {
-                        @include quick-label-folded;
-                    }
-                }
-                @container chat-row (width < calc(252px + 11em)) {
-                    :lang(ja) .chat-panel:not(.resting) {
-                        @include quick-label-folded;
-                    }
                 }
             }
 

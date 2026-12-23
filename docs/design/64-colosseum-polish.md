@@ -124,6 +124,11 @@ the other.
 harness's check whenever the opponent file is rebuilt, so it cannot drift
 quietly again.
 
+**Done 2026-12-23** ([doc 64 §9.7](64-colosseum.md)): the levels are tuned
+again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
+1 to 6. One money target of the check still fails (`restart2`). It fails
+because of the 100 Poké fee, not the levels.
+
 ### 6. Cash out ends the run on one press (small)
 
 "Cash out" sits right beside "To the sand", one arrow press away, and asks

@@ -14,8 +14,8 @@ import { SAVE_CLOSED_BY_VERSIONCHANGE_REPORT, SAVE_CLOSED_REPORT, SAVE_REOPENED_
  *  - a kind below sends at most ONE event per kind per session, and only on a
  *    sampled share of devices' days (`BALANCE.crashReportExpectedNetworkSampleRate`,
  *    the event's `sample_rate` tag, so a count scales back up);
- *  - except a link that keeps dropping (`sentFromEveryDevice`): every device
- *    sends it, at most `BALANCE.crashReportRepeatedDropsPerDay` times a day;
+ *  - except a link that keeps dropping and a party service that cannot be
+ *    reached (`sentFromEveryDevice`): every device sends it, at most `BALANCE.crashReportRepeatedDropsPerDay` times a day;
  *  - every occurrence of a kind is still counted, per device and UTC day, and
  *    that day's counts ride on the existing daily summary
  *    (`ForeignReportTally`, "filtered N foreign reports").
@@ -44,6 +44,8 @@ export const EXPECTED_NETWORK_KINDS = [
     // `password`, `join-error` and `unavailable` are not the network's: they
     // stay ordinary degradations.
     { kind: 'party-failed:no-peer', where: 'party/connectivity', prefix: 'Party connection failed: no-peer' },
+    // No signaling relay delivered anything for the room (doc 49 §6 item 5).
+    { kind: 'party-failed:no-signaling', where: 'party/connectivity', prefix: 'Party connection failed: no-signaling' },
     { kind: 'party-failed:pairing', where: 'party/connectivity', prefix: 'Party connection failed: pairing' },
     // A live link lost its transport (`MpEventLogService.reportLinkDrop`,
     // PMD-ONLINE-23). A graceful drop is already a breadcrumb only.
@@ -107,9 +109,13 @@ export const EXPECTED_NETWORK_KIND_IDS: readonly ExpectedNetworkKind[] = EXPECTE
  * relayed players every 30 s for 17 days, and each drop read as one of a
  * few, recovered in seconds. It is rare enough to send whole (about 8 a day
  * across all players, 2026-12); the single drops behind it stay sampled.
+ *
+ * So is a room no signaling relay delivered anything for: whether the project
+ * runs a relay of its own is decided on this count (owner 2026-12-23, doc 49
+ * §5), and one join in ten would hide the few it is about.
  */
 export function sentFromEveryDevice(kind: ExpectedNetworkKind): boolean {
-    return kind === 'link-degraded:rejoins';
+    return kind === 'link-degraded:rejoins' || kind === 'party-failed:no-signaling';
 }
 
 /** The kind a degradation is, or null when it is not on the list (and so sends as before). */

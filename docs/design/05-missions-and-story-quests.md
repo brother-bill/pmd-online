@@ -3,7 +3,7 @@
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-12-17): current.** The board, the quest runtime, rescue jobs
-and the turn-in on return (§2) match the code; `story-quests.ts` holds 32
+and the turn-in on return (§2) match the code; `story-quests.ts` holds 33
 quests, two of which record a story beat when claimed (`setsBeat`, doc 82
 §3). Two notes from doc 61:
 the quest flags are read only as the next quest's prerequisite in their own

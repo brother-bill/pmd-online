@@ -20,13 +20,13 @@ import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
-import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
+import { RANK_TIERS, RP_AWARDS, type RankTier } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
-import { STORY_QUESTS } from '../story/config/story-quests';
+import { STORY_QUESTS, getStoryQuest } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
 import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
@@ -669,7 +669,7 @@ const IQ_SKILLS_ADAPTED: Record<string, string> = {
     Collector: 'A foe it knocks out sometimes leaves a Nifty, Heavy or Dainty Box (a 4% chance).',
     'Item Master': 'An ally uses its held item when it needs to: a healing berry at half HP, a cure for its condition, a Leppa Berry for an empty move. A held Reviver Seed revives it on the spot. Does nothing for the leader.',
     'Item Catcher': 'It catches anything thrown at it into the bag, seeds and thorns included, when the throw reaches it first.',
-    'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect.',
+    'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect. The guard of a cure berry reaches every ally.',
 };
 
 /**
@@ -1204,6 +1204,12 @@ const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
 export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(tier => tier.name);
 export const RANK_BADGE_GLYPH = RANK_TIERS.filter(tier => !tier.badge.image).map(tier => tier.name);
 
+/** The item the side quest a rank opens pays (`RankTier.opensQuest`), by name; none for a rank that opens no quest. */
+function rankQuestItem(tier: RankTier): string | undefined {
+    const item = tier.opensQuest ? getStoryQuest(tier.opensQuest)?.reward.item : undefined;
+    return item && (getItemDef(item)?.name ?? item);
+}
+
 export const RANK_TABLE: WikiTable = {
     caption: 'The rank ladder: what each rank opens',
     headings: ['Rank', 'Rank points', 'Bag slots', 'Kangaskhan storage (spaces)', 'Recruit bonus', 'Trade Post stalls', 'Reward'],
@@ -1214,6 +1220,8 @@ export const RANK_TABLE: WikiTable = {
             const name = getItemDef(item.itemId)?.name ?? item.itemId;
             rewards.push(item.qty > 1 ? `${name} ×${item.qty}` : name);
         }
+        const questItem = rankQuestItem(tier);
+        if (questItem) rewards.push(`a side quest that gives a ${questItem}`);
         if (tier.unlocksPhrases?.length) rewards.push(`${tier.unlocksPhrases.length} Quick Chat phrases`);
         return [
             tier.name,
@@ -2359,7 +2367,7 @@ export const SHINY_TABLE: WikiTable = {
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
             'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. Never on the first clear, and never a swarm boss.'],
+            'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. Never a swarm boss.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
             'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
@@ -2837,6 +2845,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
                 `Dropeye, from a Dropeye Seed, leaves the leader seeing only the hallway’s distance around itself even in a lit room: ${BALANCE.dropeyeSightTiles} tiles on a floor with no darkness, that floor’s own distance on a dark one. Its map still works, and an Eyedrop Seed clears it, as in Explorers of Sky.`,
                 'Slip, from a Slip Seed, lets its holder walk on water until the floor ends. Lava and chasms stay closed to it. A Heal Seed or a Lum Berry leaves it, and the other conditions a Pokémon puts on itself, alone.',
+                `A Pecha, Cheri, Chesto, Rawst or Aspear Berry also guards its eater against the condition it cures for ${BALANCE.berryGuardTurns} turns, or until the next floor if that comes first. A Lum Berry guards against sleep, poison, burn, paralysis, freezing and confusion for as long. Eating another starts the count again and never adds to it. No cure takes the guard off, but fainting does.`,
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
@@ -3043,7 +3052,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Recruiting', paragraphs: [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
-                `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
+                `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
                 'A swarm boss never asks to join, on any visit.',
@@ -3088,7 +3097,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: once the job is turned in, it asks to join your team.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
-            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
+            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. In Explorers of Sky a drink at Spinda’s Café can also lead to an Egg. The Juice Bar here never gives one.' },
             { title: 'One Egg at a time', paragraphs: [
                 'You can hold one Egg. A new Egg goes into your bag, or into the Eggs tab of Kangaskhan Storage when your bag is full. While you hold one, an Egg job says “You can carry only one Egg.” and pays no Egg.',
                 'Move the Egg between your bag and the Eggs tab at Kangaskhan Storage with Take along and Leave here. It never counts against storage space.',
@@ -3174,7 +3183,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
-                'Beat a shiny boss on a later visit to its dungeon: it always asks to join and stays shiny, even if you already have that boss, regular or shiny. In a party, a teammate who already has it is not asked.',
+                'Beat a shiny boss: it always asks to join and stays shiny, even if you already have that boss, regular or shiny. In a party, a teammate who already has it is not asked.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -3183,7 +3192,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Keeping a shiny', bullets: [
                 'A recruited shiny stays shiny for good.',
                 'Evolving keeps the coat: the Luminous Spring changes the species and nothing else.',
-                'A boss beaten on its first clear never joins, so a shiny one there cannot be kept. Colosseum fighters never join either.',
+                'Colosseum fighters never join, so a shiny one there cannot be kept.',
             ], links: [
                 section('where-pokemon-live', 'Where each Pokémon lives'),
                 section('events', 'The weekly raid'),
@@ -3214,6 +3223,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The ladder', paragraphs: [
                 `Rank points come from jobs, side quests, rescues and first clears, and the table below says how many each pays. A job pays when you turn it in at the bulletin board; a finished rescue is turned in for you when you are back in the square. The one thing that takes points away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
                 `Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once: drop below it and climb back, and you get ${BALANCE.rankRepeatReward.qty === 1 ? 'one' : BALANCE.rankRepeatReward.qty} ${getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? 'item'} instead. The ladder table lists all four for every rank.`,
+                ...RANK_TIERS.flatMap(tier => {
+                    const item = rankQuestItem(tier);
+                    return item ? [`Reaching ${tier.name} for the first time also puts a side quest on the bulletin board, and finishing it gives a ${item}. Teams that reached ${tier.name} before this quest was added were given the ${item} then, so they do not see it.`] : [];
+                }),
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [

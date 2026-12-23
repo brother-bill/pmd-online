@@ -380,6 +380,19 @@ describe('buildBugReportConnection (#6942)', () => {
         expect(kept.at(-1)?.t).toBe(44);
     });
 
+    it('always carries what the relays did for the last room, however much has happened since (doc 49 §6)', () => {
+        const signaling = entry(2, { dir: 'sys', kind: 'signaling', detail: 'none delivered (open 1,3,6, refused 4)' });
+        const events = [entry(0), entry(1, { dir: 'sys', kind: 'signaling', detail: 'relay 2 delivered after <1s' }), signaling,
+            ...Array.from({ length: 45 }, (_, i) => entry(i + 3))];
+        const kept = reportRecentEvents(events);
+        expect(kept).toHaveLength(BUG_REPORT_CONNECTION_LIMITS.recentEventsMax);
+        expect(kept[0]).toMatchObject({ t: 2, kind: 'signaling', detail: 'none delivered (open 1,3,6, refused 4)' });
+        expect(kept[1].t).toBe(19);
+        expect(kept.filter(({ kind }) => kind === 'signaling')).toHaveLength(1);
+        // Still inside the window: nothing is moved.
+        expect(reportRecentEvents([entry(0), signaling]).map(({ t }) => t)).toEqual([0, 2]);
+    });
+
     it('is null off a floor for the round', () => {
         expect(reportRound(null)).toBeNull();
     });

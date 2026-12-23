@@ -159,13 +159,14 @@ describe('ItemUseHandler — registry effect verification', () => {
         expect(entity.stats.hp).toBe(10);
     });
 
-    it('rawst berry without a burn is consumed but changes nothing', async () => {
+    it('rawst berry without a burn is consumed and leaves only its guard', async () => {
         const entity = makeEntity({ hp: 10, maxHp: 30 });
         const { handler, context, messages } = makeHandler(['rawst_berry'], entity);
         const used = await handler.useItem('rawst_berry', entity, context);
         expect(used).toBe(true);
         expect(entity.stats.hp).toBe(10);
-        expect(messages.some(m => m.includes('Nothing happened'))).toBe(true);
+        expect(entity.statuses?.map(s => s.type)).toEqual(['burnGuard']);
+        expect(messages.some(m => m.includes('Nothing happened'))).toBe(false);
     });
 
     it('every cure-status item cures exactly its listed statuses', async () => {

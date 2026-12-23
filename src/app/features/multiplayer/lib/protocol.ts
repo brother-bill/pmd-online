@@ -76,6 +76,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { ExclusiveType } from '../../../shared/config/exclusive-items/exclusive-effects';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 
 export interface GridPos {
@@ -172,6 +173,17 @@ export interface RunStartPayload {
      * as from a starter on an older build. Never sent empty.
      */
     floorBoosts?: FloorBoosts;
+    /**
+     * Resumes only: what the run took on `floor` before it was parked, the
+     * rooms off its stairs included (`floor-taken.ts`). The starter's parked
+     * record is THE record: every member builds the floor from it, whoever
+     * the floor host turns out to be, and a member's own parked copy of the
+     * run gives way to it. Without it only the starter's floor was short,
+     * and a teammate took the same items again (owner 2026-12-23). Absent
+     * means a fresh start or a starter on an older build: a member then has
+     * only its own parked record, as before.
+     */
+    floorTaken?: FloorTaken;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */

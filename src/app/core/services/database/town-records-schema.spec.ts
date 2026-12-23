@@ -44,6 +44,7 @@ const everyField: Required<PmdTownRecords> = {
     crafting: {} as PmdCraftingRecord,
     playtime: {} as PmdPlaytimeRecord,
     eggs: {} as PmdEggsRecord,
+    bossesTaken: { v: 1, marks: [] },
     shopRefreshes: { dateUtc: '2026-09-22', counts: { items: 1 } },
     shopSales: { dateUtc: '2026-09-27', sold: { items: { '0': { 'oran-berry': 1 } } } },
     pendingRegistrations: [],
@@ -63,8 +64,9 @@ describe('pmdTownRecordsSchema', () => {
         expect(missing).toEqual([]);
     });
 
-    it('is at version 10, the bump that added eggs (v9 playtime, v8 pendingAcquisitions, v7 crafting, v6 shopSales, v5 wardrobe, v4 restaurant, v3 shopRefreshes)', () => {
-        expect(pmdTownRecordsSchema.version).toBe(10);
+    it('is at version 11, the bump that added bossesTaken (v10 eggs, v9 playtime, v8 pendingAcquisitions, v7 crafting, v6 shopSales, v5 wardrobe, v4 restaurant, v3 shopRefreshes)', () => {
+        expect(pmdTownRecordsSchema.version).toBe(11);
+        expect(pmdTownRecordsSchema.properties.bossesTaken).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.eggs).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.playtime).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.pendingAcquisitions).toEqual({

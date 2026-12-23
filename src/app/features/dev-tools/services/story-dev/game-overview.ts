@@ -203,6 +203,7 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
             (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : '') +
             (quest.requires.beat ? `, after beat ${quest.requires.beat}` : '') +
             (quest.requires.notBeat ? `, never after beat ${quest.requires.notBeat}` : '') +
+            (quest.requires.flag ? `, after flag ${quest.requires.flag}` : '') +
             (quest.setsBeat ? `; claiming records beat ${quest.setsBeat}` : ''),
         action: { kind: 'quest', questId: quest.id },
         actionLabel: 'Start now',

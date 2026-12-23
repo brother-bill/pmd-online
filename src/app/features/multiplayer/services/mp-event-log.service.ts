@@ -12,6 +12,7 @@ import {
     type ObservedConnectionDiagnostics,
     type CandidateType,
     type IceRoute,
+    type SignalingFacts,
 } from '../lib/connection-diagnostics';
 import { attachMpLogSink } from '../lib/mp-debug';
 import {
@@ -46,6 +47,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { medianMs, rttBucket } from '../../../core/services/crash-report/paired-outcomes';
 import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
 import { SignalingClock, type SignalingSocket } from '../lib/signaling-clock';
+import { SIGNALING_KIND, SignalingDelivery, signalingTags, signalingVerdict, type RelaySocketReading } from '../lib/signaling-delivery';
 import type { LinkDropRestartEvent, LinkUpkeepSink } from '../lib/peer-link-upkeep';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
@@ -75,7 +77,7 @@ export type MpTradeLogEvent =
 const TRADE_TAG_CHARS = 4;
 
 /** Every failure `pairingFailure` reports; anything else is dropped. */
-export const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable', 'no-peer'];
+export const FAILURE_CATEGORIES: readonly JoinFailureCategory[] = ['password', 'pairing', 'join-error', 'unavailable', 'no-peer', 'no-signaling'];
 
 /** Where every connectivity report is filed in Sentry. */
 export const CONNECTIVITY_WHERE = 'party/connectivity';
@@ -143,12 +145,14 @@ interface PendingLinkDrop {
 /**
  * Why a join has no teammate yet, for the join notice (`MpEventLogService.joinUnanswered`):
  * `no-peer` when a relay answered and nobody was in the room (or the relays
- * could not be read), `no-relay` when no relay socket is open at all, and
- * `no-route` when a teammate DID answer (the offer and answer were
+ * could not be read), `no-signaling` when no relay delivered anything for the
+ * room, not even our own announcement (`signaling-delivery.ts`: every socket
+ * closed, or open and silent), so whether anybody is there cannot be known,
+ * and `no-route` when a teammate DID answer (the offer and answer were
  * exchanged) but no network path between the two devices connected: the
  * `pairing` failure, set at once rather than after the no-peer wait.
  */
-export type JoinUnanswered = 'no-peer' | 'no-relay' | 'no-route';
+export type JoinUnanswered = 'no-peer' | 'no-signaling' | 'no-route';
 
 /**
  * How far a join got before it failed, as one searchable tag (`stage`):
@@ -304,11 +308,17 @@ export class MpEventLogService {
      */
     private attemptFirstPeerMs: number | null = null;
     private noPeerTimer?: ReturnType<typeof setTimeout>;
+    private noSignalingTimer?: ReturnType<typeof setTimeout>;
+    /** The relay sockets as last polled (`watchRelaySockets`); null when they could not be read. */
+    private relayReadings: RelaySocketReading[] | null = null;
     private readonly _joinUnanswered = signal<JoinUnanswered | null>(null);
     /**
      * Set `BALANCE.partyJoinNoPeerMs` into a join that still has no peer, and
      * cleared by a peer, the next attempt or the leave: what the join notice
      * tells the player to do instead of "waiting…" for ever (PMD-ONLINE-Y).
+     * `no-signaling` comes sooner (`BALANCE.partyNoSignalingMs`), is the one
+     * a party WE created gets too, and also clears the moment a relay
+     * delivers something for the room.
      */
     readonly joinUnanswered = this._joinUnanswered.asReadonly();
     /** A paired breadcrumb waiting for its link's route (`flushPaired`). */
@@ -349,7 +359,7 @@ export class MpEventLogService {
     onLinkLost?: (lost: PartyLinkLost) => void;
     /**
      * A join the player is waiting on stopped looking like it will connect
-     * by itself (`joinUnanswered` became `no-route` or `no-relay`). The party
+     * by itself (`joinUnanswered` became `no-route`). The party
      * session retries once from here (`PartySessionService.joinParty`'s
      * `retryOnce`). One listener, set by that service.
      */
@@ -368,17 +378,68 @@ export class MpEventLogService {
         this.attemptFirstPeerMs = null;
         this._joinUnanswered.set(null);
         this.signalingClock.reset();
-        const attempt = this.currentAttempt;
-        if (intent === 'join') this.noPeerTimer = setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs);
+        this.signalingDelivery.reset();
+        this.relayReadings = null;
+        this.armJoinChecks(this.currentAttempt);
         this.breadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
+    }
+
+    /** (Re)start the two waits an attempt with no peer is judged by. Nobody has to join a party we created. */
+    private armJoinChecks(attempt: JoinAttemptDiagnostics): void {
+        clearTimeout(this.noSignalingTimer);
+        clearTimeout(this.noPeerTimer);
+        this.noSignalingTimer = setTimeout(() => this.checkSignaling(attempt), BALANCE.partyNoSignalingMs);
+        this.noPeerTimer = attempt.intent === 'join'
+            ? setTimeout(() => this.checkNoPeer(attempt), BALANCE.partyJoinNoPeerMs)
+            : undefined;
+    }
+
+    /** What the relays did for the current room so far. */
+    private signalingFacts(): SignalingFacts | null {
+        return this.signalingDelivery.facts(this.relayReadings);
+    }
+
+    /**
+     * `BALANCE.partyNoSignalingMs` into a room with no peer: has any relay
+     * delivered anything for it, our own announcement included? None has, so
+     * the player is told the party service cannot be reached instead of
+     * waiting on a room nobody can find, and it is reported once.
+     *
+     * Not judged while the page is hidden: a browser throttles the timers the
+     * announcements run on and may close the sockets, and
+     * `PartyRejoinService` holds Trystero's reconnects then. The waits start
+     * again when it is shown (`page`). A device that says it is offline is
+     * told, and not reported: that is not the relays.
+     */
+    private checkSignaling(attempt: JoinAttemptDiagnostics): void {
+        if (this.currentAttempt !== attempt || this.attemptFirstPeerMs !== null || this.pageHidden) return;
+        // A teammate that answered was heard through a relay.
+        if (this._joinUnanswered() !== null) return;
+        if (signalingVerdict(this.signalingFacts()) !== 'none') return;
+        const { relays_open, relays_refused } = signalingTags(this.signalingFacts());
+        this.push({ room: 'party', dir: 'sys', kind: SIGNALING_KIND, detail: `none delivered (open ${relays_open}, refused ${relays_refused})` });
+        this._joinUnanswered.set('no-signaling');
+        if (globalThis.navigator?.onLine !== false) this.pairingFailure('no-signaling');
+    }
+
+    /** The attempt's first event came back from a relay: signaling works, and a "cannot reach" notice is over. */
+    private noteSignalingDelivered(relay: number): void {
+        const attempt = this.currentAttempt;
+        if (!attempt) return;
+        this.push({ room: 'party', dir: 'sys', kind: SIGNALING_KIND,
+            detail: `relay ${relay} delivered after ${durationBucket(Date.now() - attempt.startedAt)}` });
+        if (this._joinUnanswered() !== 'no-signaling') return;
+        this._joinUnanswered.set(null);
+        // The room can be found from now on, so nobody has had time to answer yet.
+        this.armJoinChecks(attempt);
     }
 
     /**
      * `BALANCE.partyJoinNoPeerMs` into a join with nobody there. The join
      * notice changes from "waiting" to what to do (`joinUnanswered`). When a
      * relay answered, it is also the `no-peer` report: a wrong code, or a
-     * host that is gone. With no relay open it is not reported: that is the
-     * network, and the socket breadcrumbs already say so.
+     * host that is gone. With nothing delivered by any relay it says nothing:
+     * an empty room is not something we can know then (`checkSignaling`).
      *
      * Nothing is retried, because nothing failed: the room stays open and
      * Trystero keeps announcing on every relay, so a teammate who opens the
@@ -389,11 +450,12 @@ export class MpEventLogService {
         if (this.currentAttempt !== attempt || this.attemptFirstPeerMs !== null) return;
         // A teammate that answered and could not be reached already said so.
         if (this._joinUnanswered() === 'no-route') return;
-        const anyOpen = attempt.sockets?.some(state => state === 'open') === true;
-        const why: JoinUnanswered = anyOpen || attempt.sockets === null ? 'no-peer' : 'no-relay';
-        this._joinUnanswered.set(why);
-        if (anyOpen) this.pairingFailure('no-peer');
-        if (why === 'no-relay') this.onJoinStuck?.(why);
+        if (signalingVerdict(this.signalingFacts()) === 'none') {
+            this.checkSignaling(attempt);
+            return;
+        }
+        this._joinUnanswered.set('no-peer');
+        if (attempt.sockets?.some(state => state === 'open')) this.pairingFailure('no-peer');
     }
 
     endAttempt(): void {
@@ -402,6 +464,8 @@ export class MpEventLogService {
         this.socketTimer = undefined;
         clearTimeout(this.noPeerTimer);
         this.noPeerTimer = undefined;
+        clearTimeout(this.noSignalingTimer);
+        this.noSignalingTimer = undefined;
         this._joinUnanswered.set(null);
         for (const remove of this.socketListeners.values()) remove();
         this.socketListeners.clear();
@@ -427,19 +491,20 @@ export class MpEventLogService {
     attemptSnapshots(): JoinAttemptDiagnostics[] {
         if (this.currentAttempt) {
             this.currentAttempt.measuredAt = Date.now();
+            this.currentAttempt.signaling = this.signalingFacts();
             this.currentAttempt.connections = [...this.watched.values()].map(entry => entry.snapshot);
         }
         return structuredClone([this.endedAttempt, this.currentAttempt].filter((a): a is JoinAttemptDiagnostics => a !== null));
     }
 
     /**
-     * `no-peer` is reported but not recorded on the attempt
+     * `no-peer` and `no-signaling` are reported but not recorded on the attempt
      * (`RecordedJoinFailure`): the diagnostics a player sees stay as they were.
      */
     pairingFailure(category: JoinFailureCategory): void {
         const attempt = this.currentAttempt;
         if (!attempt || attempt.failure === category || !FAILURE_CATEGORIES.includes(category)) return;
-        if (category !== 'no-peer') attempt.failure = category;
+        if (category !== 'no-peer' && category !== 'no-signaling') attempt.failure = category;
         this.breadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
         this.crashReports.captureDegradation(CONNECTIVITY_WHERE, connectionFailedMessage(category),
             this.failureTags(attempt, category));
@@ -518,6 +583,8 @@ export class MpEventLogService {
             // A failed join made no link, so `turn_used` is `none`.
             ...turnReportTags({ offered: this.turnPresent, route: 'none', intent: attempt.intent, account: this.lastAccount }),
             sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
+            // Which relays, by position in the pinned list: open, and heard from.
+            ...signalingTags(this.signalingFacts()),
             ...this.tagFact(),
         };
     }
@@ -551,6 +618,8 @@ export class MpEventLogService {
         this.attemptFirstPeerMs = ms;
         clearTimeout(this.noPeerTimer);
         this.noPeerTimer = undefined;
+        clearTimeout(this.noSignalingTimer);
+        this.noSignalingTimer = undefined;
         this._joinUnanswered.set(null);
         const peer = this.aliases.alias(peerId);
         this.push({ room: 'party', dir: 'sys', kind: 'first-peer', peer, detail: `${Math.round(ms)}ms` });
@@ -806,7 +875,13 @@ export class MpEventLogService {
             try {
                 const sockets = read();
                 const values = Object.values(sockets ?? {}).slice(0, BALANCE.mpDiagnosticConnectionCap);
-                this.signalingClock.watch(signalingSockets(sockets));
+                const relays = signalingSockets(sockets);
+                this.signalingClock.watch(relays);
+                this.relayReadings = sockets === null ? null : relays.map(({ relay, socket }) => ({
+                    relay,
+                    state: relaySocketState((socket as { readyState?: unknown } | undefined)?.readyState),
+                    watched: this.signalingClock.watches(socket),
+                }));
                 states = sockets === null ? null : values.map(s => relaySocketState(s.readyState));
                 for (const [target, remove] of this.socketListeners) {
                     if (!values.includes(target as EventTarget & { readyState: number })) {
@@ -875,7 +950,14 @@ export class MpEventLogService {
     private readonly bufferedMax = new Map<string, number>();
     private lastBufferRead = 0;
     /** Offer→answer timing per relay (`signaling-clock.ts`), into `signal` entries. */
-    private readonly signalingClock = new SignalingClock(detail => this.push({ room: 'party', dir: 'sys', kind: 'signal', detail }));
+    private readonly signalingClock = new SignalingClock(
+        detail => this.push({ room: 'party', dir: 'sys', kind: 'signal', detail }),
+        undefined,
+        undefined,
+        (relay, data, direction) => this.signalingDelivery.frame(relay, data, direction),
+    );
+    /** Which relays delivered anything for the current room (`signaling-delivery.ts`). */
+    private readonly signalingDelivery = new SignalingDelivery(relay => this.noteSignalingDelivered(relay));
     /** An ICE restart's steps (`peer-link-upkeep.ts`), logged like the connection's other reports. */
     readonly linkUpkeepSink: LinkUpkeepSink = {
         report: (pc, detail, route, relayProtocol) =>
@@ -1289,6 +1371,10 @@ export class MpEventLogService {
         // The page is going away: count the first link now, with what it has.
         else this.settlePairedOutcome();
         this.push({ room: 'party', dir: 'sys', kind: 'page', detail });
+        // Silence while hidden was not judged (`checkSignaling`): wait again.
+        const attempt = this.currentAttempt;
+        if (detail === 'visible' && attempt && this.attemptFirstPeerMs === null && this._joinUnanswered() === null
+            && signalingVerdict(this.signalingFacts()) === 'none') this.armJoinChecks(attempt);
     }
 
     /**

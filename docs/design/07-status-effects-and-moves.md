@@ -340,6 +340,7 @@ of the two lists on purpose, or that spec goes red.
 | Light Screen | Ditto. |
 | Safeguard | Ditto — and stripping it would make the tile a way to *open* someone up to a status. |
 | Mist | Ditto. |
+| The cure berries' guards | Ditto (§6). |
 
 ### Notes
 
@@ -353,6 +354,63 @@ of the two lists on purpose, or that spec goes red.
 - `BALANCE.wonderTileMaxStatusesCured` caps how many one tile may shake off
   (99 = all of them, EoS behavior). A future "one at a time" ruling is a
   number there, not a rewrite.
+
+## §6 The cure berries' guards (owner, 2026-12-23)
+
+A Heal Seed cured everything a Pecha, Cheri, Chesto, Rawst or Aspear Berry
+did, so the berries had no use of their own (a player, on Discord). Each now
+cures as before and then guards its eater:
+
+| Berry | Guard | Cannot land while it is up |
+|---|---|---|
+| Pecha | Poison Guard | poison, bad poison |
+| Cheri | Paralysis Guard | paralysis |
+| Chesto | Sleep Guard | sleep, yawning, Nightmare (Rest still works: the holder lays that itself) |
+| Rawst | Burn Guard | burn |
+| Aspear | Freeze Guard | freeze |
+| Lum | Lum Guard | all of the above, and confusion |
+
+- **Length:** `BALANCE.berryGuardTurns` (100) turns or the end of the floor,
+  whichever comes first. The first proposal was the whole floor; the owner
+  shortened it. Eating a second one starts the count again and never adds.
+- **What ends it early:** nothing that cures. The guards are `beneficial`
+  statuses, so a Heal Seed, a Wonder Tile and the team cures leave them, and
+  Shed Skin, which sheds the holder's other boons too, skips them. Fainting
+  ends them with everything else (§5), a Reviver Seed's faint included.
+- **Who gets it:** whoever the berry's cure reaches: the eater, a teammate it
+  was fed or thrown to, every ally a Nature Gifter leader shares it with, and
+  a foe it was thrown at. With nothing to cure the berry still guards, so the
+  bag no longer refuses a healthy Pokémon.
+- **Party:** each guard is a status, so it rides presence (`st`) to every
+  screen and the floor host reads it off the mirror before a condition lands.
+- **Parked runs:** the turns left are saved with each member's vitals
+  (`PmdRunPartyMember.guards`, `PmdRunStoryGuest.guards`) and put back on the
+  same floor. A rejoin on a later floor drops them, and so does a rescue,
+  whose team had fainted.
+- **The Colosseum's Lum Berry** is a draft pick with its own rule
+  (`LUM_STATUSES` in `colosseum-sim.ts`), which this does not touch.
+- One table: `BERRY_GUARDS` (`shared/lib/berry-guards/berry-guards.ts`).
+
+**Is 100 fair?** Measured 2026-12-23 with the run simulator
+(`OpeningRunSim`): three seeded runs of all 104 dungeons, 10,233 regular
+floors, four teams three levels over the dungeon, four foes met a floor. The
+clock leaves out turns spent standing still to heal. The middle floor took
+168 turns, and a quarter took 331 or more.
+
+| Guard lasts | Stops the same condition landing again after a cure | Stops it landing when eaten on arrival |
+|---|---|---|
+| 25 turns | 34% | 0% |
+| 50 turns | 51% | 16% |
+| 75 turns | 62% | 34% |
+| **100 turns** | **64%** | **40%** |
+| 150 turns | 80% | 59% |
+| 200 turns | 91% | 68% |
+| The whole floor | 100% | 100% |
+
+So 100 turns covers more than half of an ordinary floor and stops about two
+of three repeats, while one berry never makes a floor safe. Repeats are rare
+(179 of them), so read the middle column as a rough size. The simulator walks
+a set 30 turns between fights and has no traps.
 
 ## Definition of done (M1)
 

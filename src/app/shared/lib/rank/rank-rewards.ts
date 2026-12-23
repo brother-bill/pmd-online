@@ -20,6 +20,45 @@ export function rankTierPaidFlag(tier: number): string {
 }
 
 /**
+ * The profile flag that opens a tier's quest (`RankTier.opensQuest`). Written
+ * in the same commit as the tier's money and never taken back, so it travels
+ * with the save, and a team docked below the tier keeps the quest. A save
+ * that reached the tier before the quest existed has no flag, and so is
+ * never offered it: it was given the item itself.
+ */
+export function rankQuestFlag(questId: string): string {
+    return `rank-quest:${questId}`;
+}
+
+/**
+ * Gold's Friend Bow as builds before 2026-12-23 gave it: a row in the grant
+ * ledger, which stays on the device that queued it. Nothing queues a new one
+ * except the replay of a turn-in one of those builds committed.
+ */
+export const OLD_GOLD_GIFT = {
+    grantId: 'rank:4:friend_bow',
+    itemId: 'friend_bow',
+    qty: 1,
+    tier: 4,
+    questId: 'skitty-first-day',
+} as const;
+
+/**
+ * What a still-undelivered old Gold gift is worth to the save now open:
+ *
+ * - `owed`: the save reached Gold and was never offered the quest. Deliver it.
+ * - `replaced`: the save has the quest, which pays the bow. Drop the gift.
+ * - `waiting`: the save has not reached Gold (an older or another save was
+ *   restored over the one that did). Its own Gold will open the quest.
+ */
+export function oldGoldGiftState(
+    profile: { readonly rankPoints: number; readonly storyFlags: Readonly<Record<string, boolean>> },
+): 'owed' | 'replaced' | 'waiting' {
+    if (profile.storyFlags[rankQuestFlag(OLD_GOLD_GIFT.questId)] === true) return 'replaced';
+    return highestTierReached(profile.rankPoints, profile.storyFlags) >= OLD_GOLD_GIFT.tier ? 'owed' : 'waiting';
+}
+
+/**
  * A tier the rank points crossed. `repeat` marks a tier whose money and
  * items were paid on an earlier climb: the team gets
  * `BALANCE.rankRepeatReward` for it instead, and the ceremony says so.
@@ -31,7 +70,7 @@ export interface RankUps {
     readonly rankUps: RankUp[];
     /** The money of the tiers crossed for the first time. */
     readonly money: number;
-    /** The flags to write with that money: one per first-time tier. */
+    /** The flags to write with that money: one per first-time tier, and one per quest such a tier opens. */
     readonly paidFlags: Record<string, true>;
 }
 
@@ -48,6 +87,7 @@ export function rankUpsFor(oldRp: number, newRp: number, flags: Readonly<Record<
         rankUps.push(tier);
         money += tier.rewardMoney;
         paidFlags[rankTierPaidFlag(tier.tier)] = true;
+        if (tier.opensQuest) paidFlags[rankQuestFlag(tier.opensQuest)] = true;
     }
     return { rankUps, money, paidFlags };
 }

@@ -324,13 +324,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdTownRecords": {
-        "version": 10,
-        "fingerprint": "da146877",
+        "version": 11,
+        "fingerprint": "30ce1a6d",
         "previous": {
-            "version": 9,
-            "commit": "2f024144",
+            "version": 10,
+            "commit": "4a590ea2",
             "schema": {
-                "version": 9,
+                "version": 10,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -390,6 +390,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "object"
                     },
                     "playtime": {
+                        "type": "object"
+                    },
+                    "eggs": {
                         "type": "object"
                     },
                     "pendingRegistrations": {
@@ -636,13 +639,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 21,
-        "fingerprint": "3f7c8b19",
+        "version": 22,
+        "fingerprint": "19294a33",
         "previous": {
-            "version": 20,
-            "commit": "7c04ca88",
+            "version": 21,
+            "commit": "204fe594",
             "schema": {
-                "version": 20,
+                "version": 21,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -983,6 +986,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                             "minimum": 0,
                             "maximum": 100000
                         }
+                    },
+                    "bossTakenFloor": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000
                     },
                     "updatedAt": {
                         "type": "string"

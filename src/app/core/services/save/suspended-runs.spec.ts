@@ -220,6 +220,17 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatsTaken');
         });
 
+        it('a cure berry\'s guard on a member or the story guest comes back at its turns, and a count that does not read is dropped (doc 07 §6)', () => {
+            const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
+            const guest = { id: 'story-guest-tyranitar', level: 30, hp: 9, maxHp: 90, moves: ['Crunch'], pp: [1] };
+            const row = (guards: Record<string, number>) => ({ ...SKY_TOWER, party: [{ ...member, guards }], storyGuest: { ...guest, guards } }) as PmdRunState;
+            for (const back of [parkedRunOf(record(row({ poisonGuard: 41 }))), carriedRunOf(row({ poisonGuard: 41 }))]) {
+                expect(back?.party).toEqual([{ ...member, guards: { poisonGuard: 41 } }]);
+                expect(back?.storyGuest).toEqual({ ...guest, guards: { poisonGuard: 41 } });
+            }
+            expect(carriedRunOf(row({ poisonGuard: 9999, reflect: 4 }))?.party).toEqual([member]);
+        });
+
         it('a detail over the bound leaves the knocked-out shinies with the floor\'s tiles, and keeps the salt', () => {
             const state = suspendedRunState({
                 ...SKY_TOWER,
