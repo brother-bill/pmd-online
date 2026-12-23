@@ -22,6 +22,8 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
+// Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
+import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
 import { LeaveDecoratingDialogComponent } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 import { PackRoomDialogComponent, type HomeStay } from './pack-room-dialog.component';

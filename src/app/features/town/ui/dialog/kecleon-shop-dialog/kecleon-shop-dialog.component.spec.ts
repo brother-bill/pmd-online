@@ -29,6 +29,8 @@ import { ProgressService } from '../../../../../core/services/progress/progress.
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
+// Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
+import '../../../../../shared/config/model-registry';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';

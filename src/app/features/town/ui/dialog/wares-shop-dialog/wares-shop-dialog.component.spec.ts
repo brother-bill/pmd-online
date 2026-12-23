@@ -22,6 +22,8 @@ import { roomsToday } from '../../../../home/view-3d/rooms/wares-today';
 import { warePrice } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
+// Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
+import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
 import { WaresShopDialogComponent } from './wares-shop-dialog.component';
 
