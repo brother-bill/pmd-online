@@ -130,9 +130,9 @@ export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport>
 
 /**
  * A Pokémon the player earned but could not take home because the roster was
- * at cap: a raid legendary, a Pit trial's, or a shiny caught at Whiscash
- * Pond (doc 93 §5.3). It waits on the register (doc 28 §4) instead of
- * evaporating — the Register page claims it the moment there is space.
+ * at cap: a raid legendary or a Pit trial's. It waits on the register
+ * (doc 28 §4) instead of evaporating — the Register page claims it the moment
+ * there is space.
  */
 export interface PendingPrize {
     /** Stable id so a double-claim can't materialize the same prize twice. */
@@ -149,9 +149,10 @@ export interface PendingPrize {
      */
     weekKey?: string;
     /**
-     * How the register files it once claimed. No build holds a `wild` or an
-     * unprized `boss` any more (owner, 2026-12-22), but a save may still hold
-     * one from the day they were, and it is handed over like the rest.
+     * How the register files it once claimed. Only a prize is held now
+     * (owner, 2026-12-22, doc 93 §5.3), but a save may still hold a `wild`, a
+     * `pond` or an unprized `boss` from the day they were, and it is handed
+     * over like the rest.
      */
     origin: 'raid' | 'boss' | 'wild' | 'pond';
     /**
@@ -181,13 +182,14 @@ export interface PendingPrize {
 }
 
 /**
- * What `RegistryService.holdPrize` takes. A raid or a Pit trial (`boss`)
- * always names its prize rule; a pond catch never has one. A wild or a
- * guardian that would have joined is refused at the cap, never held (owner,
- * 2026-12-22, doc 93 §5.3).
+ * What `RegistryService.holdPrize` takes: a raid's prize or a Pit trial's
+ * (`boss`), always with the rule it was won under. Any other Pokémon is
+ * refused when there is no room, a shiny too (owner, 2026-12-22, doc 93 §5.3).
  */
-export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource' | 'spotSeed'> &
-    ({ origin: 'raid' | 'boss'; prizeSource: PrizeSource } | { origin: 'pond'; prizeSource: null });
+export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource' | 'spotSeed'> & {
+    origin: 'raid' | 'boss';
+    prizeSource: PrizeSource;
+};
 
 /** Canonical API envelope; exact signed bytes travel unchanged to peers and cache. */
 export type {

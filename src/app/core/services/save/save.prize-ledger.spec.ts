@@ -195,7 +195,7 @@ describe('RegistryService.claimPrize — a held prize keeps the source it was wo
 });
 
 describe('RegistryService.claimPrize — a held recruit that is no prize (doc 93 §5.3)', () => {
-    /** A row as the save holds it: a wild or a guardian is not held any more, but one already held stays. */
+    /** A row as the save holds it: none is held any more, but one already held stays. */
     const row = (over: Partial<PendingPrize>): PendingPrize => ({
         id: 'held-shiny',
         species: 'Pikachu',
@@ -224,20 +224,6 @@ describe('RegistryService.claimPrize — a held recruit that is no prize (doc 93
         expect(roster.rows[0]).toMatchObject({ species: recruit.species, origin: recruit.origin, shiny: true });
         expect(recruits(rows)).toEqual([]);
         expect(await registry.pendingPrizes()).toEqual([]);
-    });
-
-    it('holds a pond catch with "no prize" said out loud: absent would read as legacy', async () => {
-        const { registry } = setup();
-        await registry.holdPrize({
-            species: 'Magikarp',
-            level: 5,
-            moves: [],
-            shiny: true,
-            isBossRecruit: false,
-            origin: 'pond',
-            prizeSource: null,
-        });
-        expect((await registry.pendingPrizes())[0].prizeSource).toBeNull();
     });
 
     it('hands a Spinda over with the spots it was seen with', async () => {

@@ -356,7 +356,7 @@ does not.
 | Trade Post / parcel Pokémon withdrawal | **none** (`applyVaultWithdrawal`, `save.service.ts:4204`) | Nothing | No, but it **can pass 1,000**. |
 | Quiz tent retake | **none** (`completeQuiz`, `save.service.ts:1072`) | Nothing | No, but it **can pass 1,000**. |
 | Minecraft / brobot bring | `minecraft-transfer.service.ts:190`, `brobot-transfer.service.ts:170` | `…refusal.rosterFull` | No: it stays away. |
-| Pond catch | `CatchLandingService`, `rosterStorageCap` (500 stored) | Log: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…". A shiny: `story.fishing.msg.shinyHeld`, "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register…" | **Yes**, from 500 stored. A shiny is not: since 2026-12-22 it is held in `pendingPrizes`, claimed at the register. |
+| Pond catch | `CatchLandingService`, `rosterStorageCap` (500 stored) | Log, in either coat: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…" | **Yes**, from 500 stored, a shiny too (owner, 2026-12-22). |
 | Dungeon fishing catch | `DungeonFishingService`, the same 500 stored | Dungeon log, in either coat: `dungeon.log.fish.storage-full` with room left in the roster, `story.register.cap.wild` with none (since 2026-12-22) | **Yes**, a shiny too (owner, 2026-12-22). |
 
 The count shows in one place: the team desk's header meter, "{{used}} /
@@ -408,19 +408,14 @@ string in en, es and ja, and no number changes. **(decided)**
    without.
    **The owner's rule (2026-12-22): "we also don't want to store shinies
    either even if we reach the cap. Do we really need to overflow
-   pokemon?"** A shiny in a dungeon is refused like any other: a wild one,
-   one fished up there (doc 27 §2.3), and a guardian on a revisit, which
-   keeps `story.register.cap.boss`. This item first had them held in
+   pokemon?"** A shiny is refused like any other: a wild one, one fished up
+   in a dungeon (doc 27 §2.3) or at Whiscash Pond, and a guardian on a
+   revisit, which keeps `story.register.cap.boss`. The pond says
+   `story.fishing.msg.storageFull`. This item first had them held in
    `pendingPrizes` and claimed at the register. That was built on 2026-12-22
    and taken back before it was deployed. A row a save already holds is
    still handed over (`RegistryService.claimPrize`). Prizes keep being
    held: the raid legendary and the Pit trial's.
-   *The pond, built 2026-12-22:* a shiny catch at the storage cap is held
-   (`CatchLandingService.landOrHoldShiny`), with origin `pond` and no prize
-   source. It counts as caught (Log, tickets, contest bonus). The pond has
-   its own line, `story.fishing.msg.shinyHeld`, because `prize_held` says
-   the roster is full, and at 500 stored it need not be: Chansey hands it
-   over at once when the roster has room.
 3. **Warn before the wall.** At 950 and at each 10 after it, entering the
    square shows one notice: "Your roster holds {{used}} of {{cap}} Pokémon.
    Set some free at Chansey's desk to make room for new recruits." The team
@@ -530,7 +525,7 @@ raised. Whatever raises one decides the other in the same change.
 - none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
 - #7071 done: §7 ticket 3's warning, §5.3 item 3 (the meter and the square's notice), built on 2026-12-22
-- #7071 done: §7 ticket 3's hold for the pond, §5.3 item 2 (a shiny catch at 500 stored waits at the Guild Register), built on 2026-12-22
+- #7071 done: §7 ticket 3's hold for the pond, §5.3 item 2, built on 2026-12-22 and taken back by the owner's rule (a shiny catch at 500 stored is let go)
 - none (the rest of §7 ticket 3, and ticket 4, §5.3 items 2 and 5: proposed from this doc's pull request)
 - #7071 done: §7 ticket 3's dungeon half of §5.3 item 2 (no "wants to join" line at the cap), built on 2026-12-22; its hold for a shiny was taken back the same day by the owner's rule
 - none (§7 ticket 4, §5.3 item 5: proposed from this doc's pull request)

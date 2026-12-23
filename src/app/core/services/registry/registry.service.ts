@@ -1604,10 +1604,10 @@ export class RegistryService {
         }), { housekeeping: true });
     }
 
-    // ─── held prizes and recruits (doc 28 §4, doc 93 §5.3) ───
+    // ─── held prizes (doc 28 §4, doc 93 §5.3) ───
 
     /**
-     * Park a prize, or a shiny pond catch, that the roster had no room for. It is NOT lost, and a raid's week is NOT marked claimed —
+     * Park a prize the roster had no room for. It is NOT lost, and a raid's week is NOT marked claimed —
      * it waits on the register and the Register page hands it over once space
      * exists.
      */
