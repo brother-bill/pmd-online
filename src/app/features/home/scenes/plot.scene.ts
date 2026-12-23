@@ -5009,8 +5009,14 @@ export class PlotScene extends DistrictScene {
     /** Sudowoodo's shop to walk into, or his counter where there is none. */
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
-        const shop = await (this.livesInPacks() ? this.waresShop() : null);
-        this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+        try {
+            const shop = this.livesInPacks() ? await this.waresShop() : null;
+            this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+        } catch (error) {
+            // The shop's own files did not come: the walker is let go, to try again.
+            this.dialogBusy = false;
+            throw error;
+        }
     }
 
     /** The home of the packs' furniture, over the camp; what it is left for is done out here. */

@@ -141,7 +141,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
-            .filter(path => /view-3d\/home\//.test(appSourceText(path)))
+            .filter(path => /view-3d\/home\/|'\.\.\/home\/home-3d/.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
         expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, PACK_ROOM_STAGE, PACK_ROOM_LOOK, PACK_ROOM_SET, LAKE_VIEW].sort());
         // The lake takes the room's input helpers and nothing else of the room.

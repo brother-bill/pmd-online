@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import type { CampSeason } from '../../../../shared/config/pack-seasons.config';
 import type { ModelRow } from '../../../../shared/config/model-registry';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import type { CampBiome } from '../../config/camp-biome.config';
+import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
-import { seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { campRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { shapeOf, treeShapes, type CampFoliage, type FoliageDraws, type FoliagePart } from './camp-3d-foliage';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 
@@ -30,7 +30,9 @@ export interface SeasonModels {
     load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D>;
 }
 
-export function campSeasonSet(terrain: string, season: CampSeason, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
+export function campSeasonSet(terrain: string, season: CampSeason | null, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
+    // The Canyon's desert never changes: its own ground and plants, with the pack's landmarks.
+    if (!season) return { biome: campBiome(terrain), registry: campRegistry(base), dress: async (_foliage, _models, _uniforms, worn) => worn?.() };
     return {
         biome: seasonBiome(terrain, season),
         registry: seasonRegistry(season, base),

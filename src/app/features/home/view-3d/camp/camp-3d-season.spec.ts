@@ -6,7 +6,7 @@ import { CAMP_SEASONS } from '../../../../shared/config/pack-seasons.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
 import { FISHING_3D } from '../../../fishing/config/fishing-3d.config';
-import { pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { campRegistry, pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { campSeasonSet, SeasonDress } from './camp-3d-season';
 import type { CampFoliage } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
@@ -61,8 +61,18 @@ describe('a camp in its season', () => {
         expect(rows['scenery_boulder'].path).toContain('autumn/scenery_boulder.glb');
         expect(rows['house_house'].path).toContain('all/house_house.glb');
         expect(rows[SEASON_FOLIAGE_MODEL].path).toContain('autumn/');
-        expect(rows['sudowoodo_stand']).toBe(MODEL_REGISTRY.sudowoodo_stand);
+        expect(rows['sudowoodo_stand'].path).toContain('camp/sudowoodo_stand.glb');
+        expect(rows['campfire']).toBe(MODEL_REGISTRY.campfire);
         for (const id of Object.keys(rows)) if (id !== SEASON_FOLIAGE_MODEL) expect(id in MODEL_REGISTRY, id).toBe(true);
+    });
+
+    it('leaves the Canyon its own ground and plants, with the pack’s landmarks', async () => {
+        const { campSeasonSet } = await import('./camp-3d-season');
+        const set = campSeasonSet('canyon', null);
+        expect(set.biome).toBe(campBiome('canyon'));
+        expect(set.registry).toEqual(campRegistry());
+        expect(set.registry['scenery_dead_tree'].path).toContain('camp/scenery_dead_tree.glb');
+        expect(set.registry['scenery_boulder']).toBe(MODEL_REGISTRY.scenery_boulder);
     });
 
     it('gives Whiscash Pond its own props, and nowhere else', () => {
