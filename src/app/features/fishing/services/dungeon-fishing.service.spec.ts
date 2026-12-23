@@ -149,58 +149,22 @@ describe('DungeonFishingService (doc 27 §2.3)', () => {
         await expect(h.cast(CATCH_SEED)).resolves.toMatchObject({ kind: 'caught', level: 3 });
     });
 
-    it('refuses with the species when storage is full, and adds nothing', async () => {
-        const h = setup({ roster: stored(BALANCE.rosterStorageCap) });
-        await expect(h.cast(CATCH_SEED)).resolves.toEqual({
-            kind: 'storage-full',
-            species: rollDungeonCast(CATCH_SEED, ROLL)!.entry.species,
+    it.each([
+        ['a plain catch, storage full', CATCH_SEED, BALANCE.rosterStorageCap, 'storage-full'],
+        ['a shiny, storage full', SHINY_SEED, BALANCE.rosterStorageCap, 'storage-full'],
+        ['a plain catch, roster full', CATCH_SEED, BALANCE.rosterCap, 'roster-full'],
+        ['a shiny, roster full', SHINY_SEED, BALANCE.rosterCap, 'roster-full'],
+    ] as const)('refuses %s: names the species, adds nothing and holds nothing (doc 93 §5.3)', async (_what, seed, size, kind) => {
+        const h = setup({ roster: stored(size) });
+        await expect(h.cast(seed)).resolves.toEqual({
+            kind,
+            species: rollDungeonCast(seed, ROLL)!.entry.species,
         });
-        expect(await h.save.getRoster()).toHaveLength(BALANCE.rosterStorageCap);
+        expect(await h.save.getRoster()).toHaveLength(size);
+        expect(await h.pendingPrizes()).toEqual([]);
         const log = await h.records.getFishing();
         expect(log.totalCatches).toBe(0);
         expect(log.tickets).toBe(0);
-        expect(await h.pendingPrizes()).toEqual([]);
-    });
-
-    describe('a shiny at the storage cap waits at the Guild Register (doc 93 §5.3)', () => {
-        const rolled = rollDungeonCast(SHINY_SEED, ROLL)!;
-
-        it('is held once, from the pond, and counts as caught', async () => {
-            const h = setup({ roster: [leader(40), ...stored(BALANCE.rosterStorageCap)] });
-            await expect(h.cast(SHINY_SEED)).resolves.toEqual({
-                kind: 'held',
-                species: rolled.entry.species,
-                sizeCm: rolled.sizeCm,
-                ticketsAwarded: BALANCE.fishTicketsPerCatch,
-                ticketCapReached: false,
-                rodUnlocked: null,
-            });
-            expect(await h.save.getRoster()).toHaveLength(BALANCE.rosterStorageCap + 1);
-            expect(await h.pendingPrizes()).toEqual([
-                expect.objectContaining({
-                    species: rolled.entry.species,
-                    level: BALANCE.fishCatchLevel,
-                    shiny: true,
-                    origin: 'pond',
-                    prizeSource: null,
-                }),
-            ]);
-            const log = await h.records.getFishing();
-            expect(log.totalCatches).toBe(1);
-            expect(log.bySpecies[rolled.entry.species]).toMatchObject({ best: rolled.sizeCm, shiny: true });
-        });
-
-        it('names the rod it opened', async () => {
-            const h = setup({ roster: stored(BALANCE.rosterStorageCap) });
-            await h.record({ totalCatches: 24 });
-            await expect(h.cast(SHINY_SEED)).resolves.toMatchObject({ kind: 'held', rodUnlocked: 'good' });
-        });
-
-        it('lands in storage with one place left', async () => {
-            const h = setup({ roster: stored(BALANCE.rosterStorageCap - 1) });
-            await expect(h.cast(SHINY_SEED)).resolves.toMatchObject({ kind: 'caught', shiny: true });
-            expect(await h.pendingPrizes()).toEqual([]);
-        });
     });
 
     describe('tickets share the pond\'s day', () => {

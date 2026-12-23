@@ -21017,7 +21017,6 @@
                 "quiet": "The water here has gone quiet.",
                 "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
                 "shiny": "✨ Its coat glitters… a shiny!",
-                "held": "You landed {{species}}! ({{size}} cm) The team storage is full, so it is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
                 "tickets": "Pond tickets earned: {{n}}.",
                 "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",

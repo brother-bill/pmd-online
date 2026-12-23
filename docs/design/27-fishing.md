@@ -253,9 +253,9 @@ keeps legal by being a subset of the pond's species) and no Keep or Let it
 go card: the combat log names it, and Set free in the team dialog releases
 it later. Full storage refuses it with a log line that names the species,
 as the pond does (§5.4); a refusal does not count against the floor's cap.
-A shiny is not refused: it is held at the Guild Register, as at the pond
-(doc 93 §5.3), with a log line of its own (`dungeon.log.fish.held`). It was
-caught, so it counts against the floor's cap, in the Log and for tickets.
+With the whole roster at its cap the line is a wild's,
+`story.register.cap.wild`. A shiny is refused the same way (owner,
+2026-12-22, doc 93 §5.3): it is not held at the Guild Register.
 A catch counts in the Log (`totalCatches`, `bySpecies`, so it moves the
 rod ladder) and earns pond tickets under the same daily cap
 (`fishTicketCapPerDay`). It never pays the daily contest bonus. Collapsing

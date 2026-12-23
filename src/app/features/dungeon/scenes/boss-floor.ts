@@ -3602,9 +3602,7 @@ export class BossFloor {
      * Boss revisit recruitment (doc 03 §2): 20% base. A shiny guardian skips
      * the roll and always asks, and joins in its shiny coat (owner,
      * 2026-12-06, #5810): a boss cannot be rescued, so a failed roll lost the
-     * shiny for good. Still a revisit only. With a full roster nobody is
-     * asked: a shiny is held at the Guild Register, a plain boss may ask
-     * again on a later visit (doc 93 §5.3).
+     * shiny for good. Still a revisit only, still refused on a full roster.
      *
      * Owning one already (owner, 2026-12-20, #7036): solo, the boss asks
      * anyway, in either coat. In a party, a member who already has one is
@@ -3641,26 +3639,8 @@ export class BossFloor {
 
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit
-        // today can still ask on a later revisit once there's room. A shiny
-        // cannot: its coat is this run's seed, so it is held instead.
+        // today can still ask on a later revisit once there's room.
         if (!(await this.host.saveService.canAddToRoster())) {
-            if (shiny) {
-                const level = this.host.run.bossLevel();
-                await this.host.guildRegistry.holdPrize({
-                    species: def.boss.species,
-                    level,
-                    moves: await getDefaultMoveset(def.boss.species, level),
-                    shiny: true,
-                    isBossRecruit: true,
-                    origin: 'boss',
-                    prizeSource: null,
-                });
-                this.host.dungeonTurnStore.addMessage(
-                    'story.register.cap.prize_held',
-                    { species: def.boss.species, cap: BALANCE.rosterCap },
-                );
-                return;
-            }
             this.host.dungeonTurnStore.addMessage(
                 'story.register.cap.boss',
                 { species: def.boss.species, cap: BALANCE.rosterCap },
