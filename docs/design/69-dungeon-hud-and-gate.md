@@ -527,7 +527,7 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
 side (preview, 2026-12-23) the whole bar is put away unless the player asks
-for its slim row, which has the first two to four slots (§7).
+for its slim row, which has the first one to four slots (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1281,9 +1281,10 @@ short side ≤ 500px):
     be opt in, otherwise hidden because all the functionality can be reached
     through the joypad/gamepad buttons right?" The pictures:
     [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
-    [turned on](previews/landscape-3/2-turned-on-844x390.png),
-    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png) and
-    [turned on, on the smallest phone](previews/landscape-3/4-smallest-phone-640x360.png).
+    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png),
+    [turned on, with four long-named moves](previews/landscape-4/1-four-moves-844x390.png),
+    [the same on the smallest phone](previews/landscape-4/2-four-moves-smallest-phone-640x360.png)
+    and [R with all eight slots](previews/landscape-4/3-R-opens-all-eight-844x390.png).
     It is for a touch phone on its side alone
     (`PhoneLayoutService.sideways`). Upright phones, tablets, desktops and
     small desktop windows keep the bar they had.
@@ -1308,11 +1309,19 @@ short side ≤ 500px):
     - **Turned on** in Settings, Controls, "Moves and items on screen"
       (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
       everybody until then.
-    - **The slim row:** one row 44 CSS px high, above START, with no panel:
-      each known move with its name, type and PP (or the word for why it is
-      shut), then as many quick slots as fit (`slimSlotCount`: two at
-      640×360, four at 844×390). They are the bar's own buttons drawn small,
-      with the same names for a screen reader.
+    - **The slim row:** one row 44 CSS px high, above START, with no panel.
+      First each known move, with its name, type and PP (or the word for why
+      it is shut), then the first quick slots. They are the bar's own
+      buttons drawn small, with the same names for a screen reader.
+      - **The moves come first.** A long name takes two lines at the HUD's
+        text floor ("Dynamic / Punch"), and a slot is left out before a name
+        is squeezed (`slimSlotCount`). Four moves are 66 CSS px each beside
+        one slot at 640×360, and 81 beside four at 844×390.
+      - **It never pages** and has no arrows. A mark on the last cell's edge,
+        "R +4", counts the slots it leaves out that hold an item and names
+        the button that opens all eight. It is not a control: a tap goes to
+        the cell. A screen reader hears it in words on the row. The whole bag
+        is START, then Items, a list that pages.
     - **Always on screen:** HP, Belly, the floor and turn, the map, the party
       column with its faces and HP, the wind warning, and the requests once
       one is taken (left of the map).
