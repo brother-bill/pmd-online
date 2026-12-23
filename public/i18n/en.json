@@ -8692,6 +8692,8 @@
             "title": {
                 "arrival": "A gift has arrived!",
                 "arrivalMany": "Gifts have arrived!",
+                "message": "A message has arrived!",
+                "messageMany": "Messages have arrived!",
                 "mailbox": "Mailbox"
             },
             "intro": {
@@ -8751,7 +8753,9 @@
             "close": "Close",
             "notice": {
                 "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
-                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square."
+                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square.",
+                "message": "You have a new message! It's waiting in the mailbox in the square.",
+                "messageMany": "You have {{count}} new messages! They're waiting in the mailbox in the square."
             },
             "prompt": {
                 "gift": "You have a gift waiting",

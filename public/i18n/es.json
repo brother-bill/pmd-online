@@ -6860,6 +6860,8 @@
             "title": {
                 "arrival": "¡Ha llegado un regalo!",
                 "arrivalMany": "¡Han llegado regalos!",
+                "message": "¡Ha llegado un mensaje!",
+                "messageMany": "¡Han llegado mensajes!",
                 "mailbox": "Buzón"
             },
             "intro": {
@@ -6909,7 +6911,9 @@
             "close": "Cerrar",
             "notice": {
                 "arrived": "¡Ha llegado un regalo para tu equipo! Te espera en el buzón de la plaza.",
-                "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza."
+                "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza.",
+                "message": "¡Tienes un mensaje nuevo! Te espera en el buzón de la plaza.",
+                "messageMany": "¡Tienes {{count}} mensajes nuevos! Te esperan en el buzón de la plaza."
             },
             "prompt": {
                 "gift": "Tienes un regalo esperándote",
