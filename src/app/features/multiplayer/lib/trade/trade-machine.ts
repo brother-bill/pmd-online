@@ -99,6 +99,10 @@ export interface TradeNegotiation {
     readonly theirKey: string | null;
     /** When I pressed Ready: the `readyTimeoutMs` clock. */
     readonly readyAt: number | null;
+    /** How many more items I may take from other players today (doc 100 §4.8). */
+    readonly myRoom: number;
+    /** The same for them, as they last said it; null from a build that never does. */
+    readonly theirRoom: number | null;
 }
 
 /** What the live region announces (doc 54 §6.3). */
@@ -183,6 +187,7 @@ export type TradeAnomaly = 'take-after-reclaim' | 'take-after-refund';
  *   `give`'s replies, from whoever answered).
  * - `accept` / `decline` / `offer` / `ready` / `unready` / `cancel` /
  *   `reclaim`: the local player.
+ * - `room`: how many items I may take from others today moved.
  * - `tick`: time passed. Drives timeouts and the `give` resend.
  * - `peerLeft`: the counterparty's peer id left the party.
  * - `peerJoined`: SOMEONE joined the party (a reloaded partner has a new id).
@@ -198,6 +203,7 @@ export type TradeEvent =
     | { e: 'unready' }
     | { e: 'cancel' }
     | { e: 'reclaim' }
+    | { e: 'room'; room: number }
     | { e: 'tick' }
     | { e: 'peerLeft' }
     | { e: 'peerJoined' }
@@ -213,9 +219,9 @@ export interface TradeStep {
 
 const DAY_MS = 86_400_000;
 
-const EMPTY_NEGOTIATION: TradeNegotiation = {
+const EMPTY_NEGOTIATION: Omit<TradeNegotiation, 'myRoom'> = {
     mine: [], myRev: 0, theirs: [], theirRev: 0,
-    myReady: null, theirReady: null, theirKey: null, readyAt: null,
+    myReady: null, theirReady: null, theirKey: null, readyAt: null, theirRoom: null,
 };
 
 interface TradeOpening {
@@ -223,12 +229,14 @@ interface TradeOpening {
     myKey: string;
     peer: TradePeer;
     now: number;
+    /** How many more items I may take from other players today. */
+    room: number;
 }
 
 function fresh(role: TradeRole, phase: TradePhase, o: TradeOpening): TradeState {
     return {
         id: o.id, role, phase, phaseAt: o.now, myKey: o.myKey, peer: o.peer,
-        peerPresent: true, neg: EMPTY_NEGOTIATION, ledger: null, lastGiveAt: null,
+        peerPresent: true, neg: { ...EMPTY_NEGOTIATION, myRoom: o.room }, ledger: null, lastGiveAt: null,
         changeSeq: 0, change: null,
     };
 }
@@ -237,16 +245,18 @@ function fresh(role: TradeRole, phase: TradePhase, o: TradeOpening): TradeState 
 export function openTrade(o: TradeOpening): TradeStep {
     return {
         state: fresh('requester', 'asking', o),
-        commands: [send('peer', { k: 'ask', id: o.id, v: 1 })],
+        commands: [send('peer', { k: 'ask', id: o.id, v: 1, room: o.room })],
     };
 }
 
 /**
  * The partner heard an `ask` it will prompt for. Refusing one (busy, muted,
  * a seen id, the rate limit) is the session's, before this is called.
+ * `theirRoom` is the `ask`'s own `room`.
  */
-export function receiveTrade(o: TradeOpening): TradeState {
-    return fresh('partner', 'asked', o);
+export function receiveTrade(o: TradeOpening, theirRoom: number | null = null): TradeState {
+    const state = fresh('partner', 'asked', o);
+    return state.neg === null ? state : { ...state, neg: { ...state.neg, theirRoom } };
 }
 
 /**
@@ -291,7 +301,10 @@ export function stepTrade(state: TradeState, event: TradeEvent, now: number): Tr
         case 'recv': return receive(state, event.msg, now);
         case 'accept':
             return state.phase === 'asked'
-                ? step(phase(state, 'open', now), send('peer', { k: 'ans', id: state.id, r: 'accept' }))
+                ? step(
+                    phase(state, 'open', now),
+                    send('peer', { k: 'ans', id: state.id, r: 'accept', ...(state.neg ? { room: state.neg.myRoom } : {}) }),
+                )
                 : step(state);
         case 'decline':
             return state.phase === 'asked'
@@ -313,6 +326,7 @@ export function stepTrade(state: TradeState, event: TradeEvent, now: number): Tr
                 ? step(phase(state, 'cancelled', now), send('peer', { k: 'cancel', id: state.id }))
                 : step(state);
         case 'reclaim': return reclaim(state, now);
+        case 'room': return step(withMyRoom(state, event.room));
         case 'tick': return tick(state, now);
         case 'peerLeft':
             return NEGOTIATING.includes(state.phase)
@@ -355,8 +369,12 @@ function receive(state: TradeState, msg: TradeMessage, now: number): TradeStep {
         case 'ask': return step(state);
         case 'ans':
             if (state.role !== 'requester' || state.phase !== 'asking') return step(state);
-            return step(phase(state, msg.r === 'accept' ? 'open' : msg.r === 'decline' ? 'declined' : 'busy', now));
-        case 'offer': return theirOffer(state, msg.rev, msg.rows);
+            return step(phase(
+                withTheirRoom(state, msg.room),
+                msg.r === 'accept' ? 'open' : msg.r === 'decline' ? 'declined' : 'busy',
+                now,
+            ));
+        case 'offer': return theirOffer(withTheirRoom(state, msg.room), msg.rev, msg.rows);
         case 'ready': return theirReady(state, msg.h, msg.rk, now);
         case 'unready': {
             const neg = state.neg;
@@ -379,6 +397,37 @@ function receive(state: TradeState, msg: TradeMessage, now: number): TradeStep {
             );
         }
     }
+}
+
+// ─── the daily limit on goods from others (doc 100 §4.8) ───
+
+const copies = (rows: readonly TradeRow[]): number => rows.reduce((sum, [, qty]) => sum + qty, 0);
+
+function withMyRoom(state: TradeState, room: number): TradeState {
+    return state.neg === null || state.neg.myRoom === room ? state : { ...state, neg: { ...state.neg, myRoom: room } };
+}
+
+function withTheirRoom(state: TradeState, room: number | undefined): TradeState {
+    return state.neg === null || room === undefined ? state : { ...state, neg: { ...state.neg, theirRoom: room } };
+}
+
+/** What stands in the way of Ready: one side would take in more items than it may today. */
+export interface TradeOverLimit {
+    /** `mine`: I would take too many. `theirs`: they would, by their own word. */
+    readonly side: 'mine' | 'theirs';
+    /** Items the trade would bring that side. */
+    readonly items: number;
+    /** How many more that side may take today. */
+    readonly room: number;
+}
+
+function overLimit(neg: TradeNegotiation): TradeOverLimit | null {
+    const getting = copies(neg.theirs);
+    if (getting > neg.myRoom) return { side: 'mine', items: getting, room: neg.myRoom };
+    const giving = copies(neg.mine);
+    return neg.theirRoom !== null && giving > neg.theirRoom
+        ? { side: 'theirs', items: giving, room: neg.theirRoom }
+        : null;
 }
 
 // ─── negotiation ───
@@ -407,7 +456,7 @@ function setOffer(state: TradeState, raw: readonly TradeRow[]): TradeStep {
     };
     return step(
         cleared ? announce(next, { c: 'readyCleared' }) : next,
-        send('peer', { k: 'offer', id: state.id, rev: myRev, rows: [...rows] }),
+        send('peer', { k: 'offer', id: state.id, rev: myRev, rows: [...rows], room: neg.myRoom }),
     );
 }
 
@@ -441,6 +490,10 @@ function pressReady(state: TradeState, now: number): TradeStep {
     if (state.phase !== 'open' || neg === null || h === null || neg.myReady === h) return step(state);
     // Nothing on the table at all is not a trade; it would write two ledger rows for nothing.
     if (neg.mine.length === 0 && neg.theirs.length === 0) return step(state);
+    // My own game's rule (doc 100 §4.8): no Ready on more than I may take
+    // today, and so no commit either, since both need it. Theirs is asked
+    // too, so nobody is left waiting on a Ready that cannot come.
+    if (overLimit(neg) !== null) return step(state);
     const next: TradeState = { ...state, neg: { ...neg, myReady: h, readyAt: now } };
     const ready = send('peer', { k: 'ready', id: state.id, h, rk: state.myKey });
     return state.role === 'requester' && neg.theirReady === h
@@ -661,6 +714,8 @@ export interface TradeView {
     readonly handingOver: boolean;
     /** When my Ready gives up (`readyTimeoutMs`), or null. */
     readonly readyDeadline: number | null;
+    /** Why Ready is off for the day's limit on goods from others, or null. */
+    readonly overLimit: TradeOverLimit | null;
     /** The newest announcement; `seq` changes on every one, so a repeat re-announces. */
     readonly lastChange: { readonly seq: number; readonly change: TradeChange } | null;
 }
@@ -685,6 +740,7 @@ export function tradeView(state: TradeState): TradeView {
         readyDeadline: state.phase === 'open' && neg?.readyAt != null
             ? neg.readyAt + BALANCE.trade.readyTimeoutMs
             : null,
+        overLimit: state.phase === 'open' && neg !== null ? overLimit(neg) : null,
         lastChange: state.change === null ? null : { seq: state.changeSeq, change: state.change },
     };
 }

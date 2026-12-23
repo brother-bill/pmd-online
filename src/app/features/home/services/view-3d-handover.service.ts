@@ -105,8 +105,7 @@ export const VIEW_3D_HANDOVER_FRAMES = new InjectionToken<(count: number) => Pro
  * The callers are the swaps' own seams, never a guess: walk mode closing
  * because the editor opened (`Home3dWalkService`, `Camp3dWalkService`) and
  * the docked view closing because the editor closed (`HomeEditorComponent`).
- * A press of "2D view", J or Escape back to the 2D editor is the player
- * choosing 2D, and is never held.
+ * A failure that falls back to the 2D editor is never held.
  */
 @Injectable({ providedIn: 'root' })
 export class View3dHandoverService {

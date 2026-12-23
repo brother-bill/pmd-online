@@ -34,11 +34,11 @@ import { TownLightingService } from '../../../../../core/services/scene-lighting
 import { lightingPhaseAtTime } from '../../../../../shared/lib/lighting/lighting-clock';
 import { HUB_CLOCK_PHASE_KEYS, formatTownTime } from '../../hub-clock/hub-clock.component';
 import { REGIONS } from '../../../../../shared/config/regions/regions.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
-import { depositBox } from '../../../../../shared/config/deposit-box.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { itemSources } from '../../../../../shared/lib/items/treasure-rates';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
@@ -46,6 +46,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { pmdGenerations } from '../../../../../shared/lib/pokemon-data';
+import { hourFormChangeOpen, hourFormFixedFlag } from '../../../../../shared/config/hour-form-rule';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 
 /** An item a need or an option names: its art, its name, and how many the player holds. */
 interface ItemView {
@@ -109,9 +111,10 @@ export const SPRING_HOUR_KEYS: Readonly<Record<EvolutionHour, string>> = {
 export const SPRING_CLOCK_TICK_MS = 15_000;
 
 /**
- * A Pokémon of a family the hour decides (a Lycanroc), as the Spring lists
- * it: the form of the hour on offer, free, or, already in that form, which
- * form comes next and when (#6651).
+ * A Lycanroc that still has its one free change of form (owner 2026-12-19:
+ * one from before the hour rule, `hourFormChangeOpen`), as the Spring lists
+ * it: the form of the hour on offer, or, already in that form, which form
+ * comes next and when.
  */
 type FormView =
     | {
@@ -127,13 +130,22 @@ type FormView =
           line: string;
       };
 
+/** One reading of the save and the game clock: everything the rows are worded from. */
+interface SpringReading {
+    roster: PmdRosterEntry[];
+    bag: Awaited<ReturnType<SaveService['getBag']>>;
+    storage: Awaited<ReturnType<SaveService['getStorage']>>;
+    storyFlags: Awaited<ReturnType<SaveService['getProfile']>>['storyFlags'];
+    now: Date;
+}
+
 interface EvolutionRow {
     member: PmdRosterEntry;
     options: EvolutionOption[];
     needs: NeedView[];
     /** The forms the game clock decides between, in the day's order (empty for most). */
     hours: HourView[];
-    /** A Lycanroc's change into the form of the hour (#6651); absent for most. */
+    /** A Lycanroc's one free change into the form of the hour; absent for most, and for every Lycanroc whose form is fixed. */
     form?: FormView;
 }
 
@@ -174,12 +186,15 @@ interface EvolutionRow {
  * game clock is the town sky's (`TownLightingService.now()`, New York
  * time), and one line says so, naming the phase it is in now.
  *
- * A Pokémon already in one of those forms may change into the form of the
- * current hour, free and as often as wanted (owner 2026-12-15, #6651:
- * `hourFormSwapFor`), and one line says that rule. A Lycanroc already in the
- * hour's form gets a quiet line instead of a button: the form it is in, and
- * when the next one opens. A registered one is offered only a change the
- * Guild Register accepts (`registerSpeciesChange`).
+ * A Lycanroc's form is permanent (owner 2026-12-19, replacing #6651's free
+ * change as often as wanted), and one line says that rule wherever a row
+ * depends on the hour. A Lycanroc from before the hour rule gets ONE free
+ * change into the form of the hour (`hourFormChangeOpen`): a button behind
+ * a confirm, after which its form is fixed (`hourFormFixedFlag`). Already in
+ * the hour's form, it gets a quiet line instead: the form it is in, and
+ * when its one change could bring the next. A Rockruff that evolves here
+ * is fixed as it evolves. A registered Lycanroc is offered only a change
+ * the Guild Register accepts (`registerSpeciesChange`).
  */
 @Component({
     selector: 'app-luminous-spring-dialog',
@@ -230,7 +245,7 @@ interface EvolutionRow {
                                     <app-item-icon class="art" [itemId]="option.evoItem" (failed)="iconFailed(option.evoItem)" />
                                 </span>
                                 }
-                                ({{ option.evoItemName }})
+                                ({{ costItemName(option) }})
                             </small>
                             } @else if (option.condition === 'iq') {
                             <small class="cost">{{ t('story.spring.cost-iq', { iq: option.iqReq }) }}</small>
@@ -515,21 +530,30 @@ export class LuminousSpringDialogComponent {
     /** This Spring's regional forms, or null for the town's Spring. */
     protected readonly regionalSpring = regionalSpringAt(this.data?.regionId);
     private readonly save = inject(SaveService);
+    private readonly dialogs = inject(DialogService);
     private readonly evolutionScene = inject(EvolutionSceneService);
     private readonly sync = inject(SyncService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly translate = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     /** The game clock: the town sky's instant (a developer's pinned hour included). */
     private readonly lighting = inject(TownLightingService);
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
     protected t(key: string, params?: Record<string, unknown>): string {
+        this.language();
         const value: unknown = this.translate.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 
-    protected readonly rows = signal<EvolutionRow[]>([]);
+    /** What the last `refresh` read; the rows are worded from it, so they follow a language switch. */
+    private readonly read = signal<SpringReading | null>(null);
+    protected readonly rows = computed<EvolutionRow[]>(() => {
+        const read = this.read();
+        return read ? this.rowsOf(read) : [];
+    });
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
@@ -596,7 +620,7 @@ export class LuminousSpringDialogComponent {
             if (!spent) {
                 this.notice.set(
                     option.evoItemName
-                        ? this.t('story.spring.need-item', { item: option.evoItemName })
+                        ? this.t('story.spring.need-item', { item: this.costItemName(option) })
                         : this.t('story.spring.need-special-item'),
                 );
                 return;
@@ -610,6 +634,8 @@ export class LuminousSpringDialogComponent {
         this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
         // Saved first, played after: a tab closed mid-scene keeps the evolution.
         const evolved = await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
+        // A Rockruff becomes a Lycanroc for good: its form is fixed as it evolves.
+        if (evolved && option.hour !== undefined) await this.save.setStoryFlag(hourFormFixedFlag(member.id));
         this.sync.markDirty();
         await this.refresh();
         if (!evolved) return;
@@ -618,10 +644,13 @@ export class LuminousSpringDialogComponent {
     }
 
     /**
-     * Change a Lycanroc into the form of the hour (#6651): free, so nothing
-     * is spent, and saved as an evolution is (`applyEvolution` keeps its id,
-     * level, moves, IQ, held item and nickname). The hour may have turned
-     * since the rows were read, and the form is the hour's, never the row's.
+     * A Lycanroc's one free change into the form of the hour (owner
+     * 2026-12-19): asked first, since it cannot be undone, then saved as an
+     * evolution is (`applyEvolution` keeps its id, level, moves, IQ, held
+     * item and nickname) and marked spent (`hourFormFixedFlag`). The hour may
+     * have turned since the rows were read, and the form is the hour's, never
+     * the row's; the change is read fresh after the question, so a second
+     * press, or another tab, never spends it twice.
      */
     protected async changeForm(member: PmdRosterEntry, swap: HourFormSwap): Promise<void> {
         if (swap.hour !== evolutionHourAt(this.lighting.now())) {
@@ -629,10 +658,33 @@ export class LuminousSpringDialogComponent {
             this.notice.set(this.t('story.spring.hour-passed'));
             return;
         }
+        const sure = await this.dialogs.confirm({
+            title: this.t('story.spring.form-confirm-title'),
+            body: this.t('story.spring.form-confirm-body', { species: this.nameOf(member), into: swap.toSpecies }),
+            confirmLabel: this.t('story.spring.form-confirm-yes'),
+            cancelLabel: this.t('story.spring.form-confirm-no'),
+            defaultTo: 'cancel',
+        });
+        // Not now: the confirm hands focus back to the button that asked.
+        if (!sure) return;
+        if (swap.hour !== evolutionHourAt(this.lighting.now())) {
+            await this.refresh();
+            this.notice.set(this.t('story.spring.hour-passed'));
+            return;
+        }
+        const fresh = (await this.save.getRoster()).find(entry => entry.id === member.id);
+        if (!fresh || fresh.species !== member.species || !hourFormChangeOpen(fresh, (await this.save.getProfile()).storyFlags)) {
+            await this.refresh();
+            return;
+        }
         emitColumn('evolution-start');
         this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
         // Saved first, played after: a tab closed mid-scene keeps the change.
+        // The form is changed before the change is marked spent, so a write
+        // that fails between the two leaves the player their change rather
+        // than taking it for nothing.
         const changed = await this.save.applyEvolution(member.id, swap.toSpecies, swap.toDexNo);
+        if (changed) await this.save.setStoryFlag(hourFormFixedFlag(member.id));
         this.sync.markDirty();
         await this.refresh();
         if (!changed) return;
@@ -662,8 +714,12 @@ export class LuminousSpringDialogComponent {
 
     /** The name of the item an option spends. */
     protected costItemName(option: EvolutionOption): string {
-        if (option.condition === 'ribbon') return getItemDef(LUMINOUS_RIBBON_ID)?.name ?? LUMINOUS_RIBBON_ID;
-        return option.evoItemName ?? option.evoItem ?? '';
+        const itemId = option.condition === 'ribbon' ? LUMINOUS_RIBBON_ID : option.evoItem;
+        return itemId ? this.itemName(itemId) : '';
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /**
@@ -703,13 +759,20 @@ export class LuminousSpringDialogComponent {
     }
 
     private async refresh(): Promise<void> {
-        const [roster, bag, storage] = await Promise.all([
+        const [roster, bag, storage, profile] = await Promise.all([
             this.save.getRoster(),
             this.save.getBag(),
             this.save.getStorage(),
+            this.save.getProfile(),
         ]);
         const now = this.lighting.now();
         this.now.set(now);
+        this.ribbons.set(bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0);
+        this.read.set({ roster, bag, storage, storyFlags: profile.storyFlags, now });
+    }
+
+    /** The rows of one reading of the save, in the player's language. */
+    private rowsOf({ roster, bag, storage, storyFlags, now }: SpringReading): EvolutionRow[] {
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
         const bagItemIds = bag.map(e => e.itemId);
         const held = (itemId: string, member: PmdRosterEntry): Omit<ItemView, 'id' | 'name'> => {
@@ -721,38 +784,35 @@ export class LuminousSpringDialogComponent {
                 ...(holder ? { heldBy: pokemonName(holder) } : {}),
             };
         };
-        this.ribbons.set(ribbons);
-        this.rows.set(
-            roster
-                .map(member => {
-                    // Its own held item counts as one in the bag (`spend` takes it first).
-                    const own = spendableHeldItem(member);
-                    const args = [
-                        member.species,
-                        member.level,
-                        ribbons + (own === LUMINOUS_RIBBON_ID ? 1 : 0),
-                        member.iq ?? 0,
-                        own ? [...bagItemIds, own] : bagItemIds,
-                        member.moves,
-                        member.gender,
-                        this.siteFor(member, now),
-                    ] as const;
-                    const options = evolutionOptionsFor(...args);
-                    const needs = evolutionNeedsFor(...args);
-                    return {
-                        member,
-                        options: options.filter(option => option.condition !== 'time'),
-                        needs: needs
-                            .filter(need => need.need !== 'time')
-                            .map(need => this.needView(need, member, id => held(id, member))),
-                        hours: this.hourViews(member, options, needs, now),
-                        form: this.formView(member, now),
-                    };
-                })
-                .filter(
-                    row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0 || row.form !== undefined,
-                ),
-        );
+        return roster
+            .map(member => {
+                // Its own held item counts as one in the bag (`spend` takes it first).
+                const own = spendableHeldItem(member);
+                const args = [
+                    member.species,
+                    member.level,
+                    ribbons + (own === LUMINOUS_RIBBON_ID ? 1 : 0),
+                    member.iq ?? 0,
+                    own ? [...bagItemIds, own] : bagItemIds,
+                    member.moves,
+                    member.gender,
+                    this.siteFor(member, now),
+                ] as const;
+                const options = evolutionOptionsFor(...args);
+                const needs = evolutionNeedsFor(...args);
+                return {
+                    member,
+                    options: options.filter(option => option.condition !== 'time'),
+                    needs: needs
+                        .filter(need => need.need !== 'time')
+                        .map(need => this.needView(need, member, id => held(id, member))),
+                    hours: this.hourViews(member, options, needs, now),
+                    form: hourFormChangeOpen(member, storyFlags) ? this.formView(member, now) : undefined,
+                };
+            })
+            .filter(
+                row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0 || row.form !== undefined,
+            );
     }
 
     /**
@@ -819,11 +879,12 @@ export class LuminousSpringDialogComponent {
     }
 
     /**
-     * A member of a family the hour decides (a Lycanroc): the form of the
-     * hour to change into, free, or, when it is already that form, a line
-     * naming it and when the next form's window opens. Undefined for any
-     * other Pokémon, and for a registered one whose change the Guild
-     * Register would refuse (mirroring `siteFor`).
+     * A member of a family the hour decides (a Lycanroc) that still has its
+     * one free change (the caller asks `hourFormChangeOpen`): the form of the
+     * hour to change into, or, when it is already that form, a line naming it
+     * and when its change could bring the next form. Undefined for any other
+     * Pokémon, and for a registered one whose change the Guild Register would
+     * refuse (mirroring `siteFor`).
      */
     private formView(member: PmdRosterEntry, now: Date): FormView | undefined {
         const swap = hourFormSwapFor(member.species, now);
@@ -889,7 +950,7 @@ export class LuminousSpringDialogComponent {
         held: (itemId: string) => Omit<ItemView, 'id' | 'name'>,
     ): NeedView {
         const into = need.toSpecies;
-        const itemView = (id: string): ItemView => ({ id, name: getItemDef(id)?.name ?? id, ...held(id) });
+        const itemView = (id: string): ItemView => ({ id, name: this.itemName(id), ...held(id) });
         switch (need.need) {
             case 'item': {
                 const item = itemView(need.item ?? '');
@@ -956,7 +1017,7 @@ export class LuminousSpringDialogComponent {
         }
         const boxNames = (filter: (box: (typeof sources.boxes)[number]) => boolean): string =>
             this.list(
-                sources.boxes.filter(filter).map(box => depositBox(box.boxId)?.name ?? box.boxId),
+                sources.boxes.filter(filter).map(box => this.itemName(box.boxId)),
                 'disjunction',
             );
         if (sources.boxes.some(box => box.onFloors && box.inChambers)) {

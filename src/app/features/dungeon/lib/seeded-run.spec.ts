@@ -1,19 +1,24 @@
-import { SEEDED_WEEKLY_SCHEDULE, seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
+import { SEEDED_GENERATOR_PINS, SEEDED_WEEKLY_SCHEDULE, seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { writePitMovePick } from './progression/pit-move-picks';
 import {
     SEEDED_DAILY_KIT,
     SEEDED_REFUSAL_KEYS,
     isSeededWeek,
+    SEEDED_SERVER_GENERATOR_KEY,
     seededCopyOf,
+    seededFirstDateOn,
+    seededGeneratorFit,
     seededKit,
     seededPresetEntry,
     seededPresetId,
     seededRampFloor,
     seededRunRefusal,
     seededSegmentDef,
+    seededServerGeneratorLine,
 } from './seeded-run';
 
 /** What a seeded run adds to the day's definition (`seeded-run.ts`, doc 87 §4.1, §4.3). */
@@ -80,11 +85,88 @@ describe('seeded-run', () => {
             key: SEEDED_REFUSAL_KEYS.dailyGenerator,
             params: { build: day.generatorVersion - 1, run: day.generatorVersion },
         });
-        expect(seededRunRefusal(week, week.generatorVersion + 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
+        expect(seededRunRefusal(week, week.generatorVersion - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
         const missing = { ...day, segments: [{ ...day.segments[0], dungeonId: 'no-such-dungeon' }, ...day.segments.slice(1)] };
         expect(seededRunRefusal(missing, day.generatorVersion)).toEqual({
             key: SEEDED_REFUSAL_KEYS.unknownDungeon,
             params: { dungeon: 'no-such-dungeon' },
+        });
+    });
+
+    describe('the generator pin has a direction (#7345)', () => {
+        // A pin table of the spec's own, so nothing here moves with today's
+        // rows: the day's generator, and the next one from Wednesday
+        // 2027-01-06 (its first Monday is 2027-01-11).
+        const run = day.generatorVersion;
+        const PINS = [
+            { fromDay: '2026-12-01', version: run },
+            { fromDay: '2027-01-06', version: run + 1 },
+        ];
+
+        it('tells an older build to reload, and the same build nothing', () => {
+            expect(seededGeneratorFit(day, run, PINS)).toEqual({ kind: 'plays' });
+            expect(seededGeneratorFit(day, run - 1, PINS)).toEqual({ kind: 'older', build: run - 1, run });
+            expect(seededRunRefusal(week, week.generatorVersion - 1, PINS)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.weeklyGenerator,
+                params: { build: week.generatorVersion - 1, run: week.generatorVersion },
+            });
+        });
+
+        it('tells a newer build the day its floors start, and never to reload', () => {
+            expect(seededGeneratorFit(day, run + 1, PINS)).toEqual({ kind: 'newer', build: run + 1, run, from: '2027-01-06' });
+            expect(seededRunRefusal(day, run + 1, PINS)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
+                params: { build: run + 1, run, date: '2027-01-06' },
+            });
+            // The weekly's first week on it is the one whose Monday is on or after that day.
+            const weekRun = { ...week, generatorVersion: run };
+            expect(seededRunRefusal(weekRun, run + 1, PINS)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.weeklyGeneratorNewer,
+                params: { build: run + 1, run, date: '2027-01-11' },
+            });
+        });
+
+        it('names the first Monday on or after the row\'s day for the weekly', () => {
+            expect(seededFirstDateOn('weekly', run + 1, PINS)).toBe('2027-01-11');
+            // A row that starts on a Monday names that Monday; one on a Sunday, the next day.
+            expect(seededFirstDateOn('weekly', 7, [{ fromDay: '2027-01-11', version: 7 }])).toBe('2027-01-11');
+            expect(seededFirstDateOn('weekly', 7, [{ fromDay: '2027-01-10', version: 7 }])).toBe('2027-01-11');
+            expect(seededFirstDateOn('daily', 7, [{ fromDay: '2027-01-10', version: 7 }])).toBe('2027-01-10');
+        });
+
+        it('names no day when no row has the build\'s generator, or a later row takes its Monday', () => {
+            expect(seededGeneratorFit(day, run + 5, PINS)).toEqual({ kind: 'newer', build: run + 5, run, from: null });
+            expect(seededRunRefusal(day, run + 5, PINS)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.generatorNewerUndated,
+                params: { build: run + 5, run },
+            });
+            const crowded = [...PINS, { fromDay: '2027-01-08', version: run + 2 }];
+            expect(seededFirstDateOn('daily', run + 1, crowded)).toBe('2027-01-06');
+            expect(seededFirstDateOn('weekly', run + 1, crowded)).toBeNull();
+        });
+
+        it('tells the build on the newest row, on a day still pinned to the row before, that row\'s day', () => {
+            // The shape of #7345 over the real table, whatever its rows are.
+            const newest = SEEDED_GENERATOR_PINS.at(-1)!;
+            const before = SEEDED_GENERATOR_PINS.at(-2)!;
+            const pinned = seededRunFor(before.fromDay)!;
+            expect(pinned.generatorVersion).toBe(before.version);
+            expect(seededRunRefusal(pinned, newest.version)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
+                params: { build: newest.version, run: before.version, date: newest.fromDay },
+            });
+        });
+
+        it('words the server\'s generator refusal by the same rule', () => {
+            expect(seededServerGeneratorLine(day, run + 1, PINS)).toEqual({
+                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
+                params: { build: run + 1, run, date: '2027-01-06' },
+            });
+            // Behind the run, level with it (the server disagrees with this
+            // device's table), or no run for the key: reload for the update.
+            expect(seededServerGeneratorLine(day, run - 1, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
+            expect(seededServerGeneratorLine(day, run, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
+            expect(seededServerGeneratorLine(null, run, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
         });
     });
 
@@ -113,6 +195,23 @@ describe('seeded-run', () => {
         expect(copy.heldItemSticky).toBe(false);
         // The real entry is not touched.
         expect(entry.level).toBe(42);
+    });
+
+    it('ignores the moves picked for the Pit: everyone starts on the level learnset', async () => {
+        const entry: PmdRosterEntry = {
+            id: 'roster-1',
+            species: 'Pikachu',
+            dexNo: 25,
+            level: 42,
+            xp: 9000,
+            moves: ['Thunderbolt'],
+            partySlot: 0,
+            isBossRecruit: false,
+            recruitedAt: '2026-01-01T00:00:00.000Z',
+        };
+        writePitMovePick(entry.id, ['Growl'], [entry.id]);
+        const copy = await seededCopyOf(entry, async (_species, level) => [`move-at-${level}`]);
+        expect(copy.moves).toEqual([`move-at-${BALANCE.seededRunEntryLevel}`]);
     });
 
     it('makes a weekly preset member an entry no roster row owns', () => {

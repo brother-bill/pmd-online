@@ -39,6 +39,8 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    `appPmdDialogScroll`, its overflow set by `appAutoScrollOverflow`'s
  *    host binding on the y axis, inside an `app-pmd-scroll-shell` — never
  *    a literal `overflow-y: auto`, and never two.
+ *    The other named exception is a long text inside a card of a body-scrolled
+ *    list (`SCROLLING_CARD_TEXT`).
  * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
  *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
  *    scroller the frame cannot see — marks it itself. One that forgets is a
@@ -93,6 +95,20 @@ const CHOOSER_BESIDE_PROSE = new Set<string>([
 ]);
 
 /**
+ * A dialog whose frame body scrolls a LIST OF CARDS, one text of which may
+ * itself be long: that text scrolls inside its card, so the card's buttons
+ * stay on screen (owner, 2026-12-21: a gift's message runs to 1,000
+ * characters). The body keeps the frame's ownership; the text is the one
+ * other scroller, capped by a `max-height` in `dvh`, marked
+ * `appPmdDialogScroll` in an `app-pmd-scroll-shell` so the keyboard and pad
+ * reach it. Named rather than inferred, so a dialog that nests a scroller by
+ * accident still fails.
+ */
+const SCROLLING_CARD_TEXT = new Set<string>([
+    'features/town/ui/dialog/gifts-dialog/gifts-dialog.component.ts',
+]);
+
+/**
  * The sources of the components a dialog imports from its own folder, or a
  * folder under it, that window rows themselves: an embedded windowed list is
  * the dialog's windowed list, and its host has to tell the frame so all the
@@ -103,6 +119,16 @@ function embeddedWindowedSources(file: string, source: string): string[] {
     return [...source.matchAll(/from '\.\/((?:[\w-]+\/)*[\w-]+\.component)'/g)]
         .map(match => readFileSync(join(dirname(file), `${match[1]}.ts`), 'utf8'))
         .filter(embedded => WINDOWS_ITS_ROWS.test(embedded));
+}
+
+/**
+ * The components a dialog composes from its feature's `ui/` that scroll
+ * themselves, marked for the keyboard: the dialog hands them the scroll.
+ */
+function embeddedScrollers(file: string, source: string): string[] {
+    return [...source.matchAll(/from '(\.\.\/\.\.\/[\w-]+\/[\w-]+\.component)'/g)]
+        .map(match => readFileSync(join(dirname(file), `${match[1]}.ts`), 'utf8'))
+        .filter(embedded => VERTICAL_SCROLLER.test(embedded) && MARKS_SCROLL_REGION.test(embedded));
 }
 
 describe('dialog scroll ownership', () => {
@@ -242,6 +268,20 @@ describe('dialog scroll ownership', () => {
                 continue;
             }
 
+            if (SCROLLING_CARD_TEXT.has(name)) {
+                it(`${name}: the body scrolls the cards, and one capped, marked text scrolls inside its card`, () => {
+                    expect(declaresChild).toBe(false);
+                    const rules = source.match(/\{[^{}]*overflow-y:\s*auto[^{}]*\}/g) ?? [];
+                    expect(rules).toHaveLength(1);
+                    expect(rules[0]).toMatch(/max-height:\s*calc\(\d+dvh \* var\(--ui-dialog-zoom-inv/);
+                    const marked = source.match(MARKED_REGION_TAG) ?? [];
+                    expect(marked).toHaveLength(1);
+                    const before = source.slice(0, source.indexOf(marked[0] ?? ''));
+                    expect(before.lastIndexOf('<app-pmd-scroll-shell')).toBeGreaterThan(before.lastIndexOf('</app-pmd-scroll-shell>'));
+                });
+                continue;
+            }
+
             if (hasOwnScroller) {
                 it(`${name}: declares its own scroller, so it must hand the frame scroll ownership (scroll="child")`, () => {
                     expect(declaresChild).toBe(true);
@@ -251,6 +291,10 @@ describe('dialog scroll ownership', () => {
                         expect(MARKS_SCROLL_REGION.test(source)).toBe(true);
                     });
                 }
+            } else if (embeddedScrollers(file, source).length > 0) {
+                it(`${name}: a part of it scrolls itself, so it must hand the frame scroll ownership (scroll="child")`, () => {
+                    expect(declaresChild).toBe(true);
+                });
             } else {
                 it(`${name}: has no scroller of its own, so the body must stay the scroll owner (no scroll="child")`, () => {
                     expect(declaresChild).toBe(false);

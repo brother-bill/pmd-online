@@ -30,10 +30,11 @@ export interface Mission {
   id: string;
   kind: 'daily' | 'story' | 'player-rescue';
   type: MissionType;                 // reuse dungeon-mystery enum
+  variant?: MissionVariant;          // the special job it is, if any (#7152), read through missionVariantOf
   dungeonId: string;                 // any unlocked dungeon (or bonus-pool dungeon)
-  targetFloor: number;               // 1..5
+  targetFloor: number;               // 1..99; a daily job's is a regular floor of its dungeon (§2)
   client: string;                    // species asking (flavor + escort body)
-  target?: string;                   // species to rescue/defeat, item to fetch
+  target?: string;                   // species to rescue/defeat, item to fetch, a bodyguard job's attacker
   difficulty: 1 | 2 | 3 | 4 | 5;     // drives RP + reward table
   reward: { money: number; rp: number; item?: string };
   expiresAt?: string;                // dailies expire at board reset
@@ -46,9 +47,27 @@ Mission types at launch (each maps to generator + runtime behavior):
 |---|---|---|
 | Rescue | Client Pokémon spawns on a tile ("Help me!") | Player reaches it → warps out with them |
 | Defeat outlaw | Stronger hostile with outlaw marker (+3 levels, slight stat boost) | Outlaw defeated |
+| Thief (an outlaw, #7152) | The outlaw, marked `runsFromFoes`: while it sees a foe it steps away, over tiles that foe could stand on too, and it fights when it has no step to take. It never leaves the floor | Outlaw defeated |
+| Monster house (an outlaw, #7152) | The outlaw waits in a room armed as the floor's Monster House (`outlawRoom`): the floor's own house when it has one, else the drawn tile's room or the nearest that fits, never the leader's starting room or a Kecleon shop. The ambush drops on whoever steps in. With no room that fits, it is an ordinary outlaw | Outlaw defeated; the gang does not have to fall |
+| Impostor (an outlaw, #7152) | The outlaw wears the guise of another species from the floor's spawn table (`impostorGuise`) until a hit takes HP. The floor's line names the wanted species, never the guise. With nobody to pass for, it is an ordinary outlaw | Outlaw defeated |
 | Find item | Mission item guaranteed in floor item pool | Item picked up + dungeon exited (any direction) |
+| Treasure hunt (a find-item whose `target` is the Deluxe Box, #7152) | The client's box lies on a tile, tagged with the job; any other Deluxe Box is the player's own and never counts | Box carried off that floor: stairs, pitfall, detour or a live exit. The box leaves the bag with the job, so the player never keeps it. Until then it stays in the bag, as the Egg does (`staysInBag`): it cannot be placed, thrown, given, traded, sold or put in an SOS, and unlike the Egg a Trip Trap cannot shake it loose. The player's own Deluxe Boxes can. Leaving without it, or a collapse, keeps the job; an SOS freeze keeps the box; Save & leave puts it back on its floor |
 | Deliver item | Client waits on floor | Hand over the requested item from bag |
 | Escort | Client joins as fragile ally on floor 1 | Client alive at target floor destination |
+| Bodyguard (an escort with a `target`, #7152) | The client stands beside the leader and one attacker of the target species is staged as an outlaw is | Attacker beaten while the client stands. A fallen client, or leaving the floor first, ends the attempt and keeps the job |
+
+**Special jobs are a `variant`, not five more types** (#7152). Each of the
+five is played on a base type and is worded and staged on its own; the rest,
+reward included, is the base job's. `missionVariantOf` (pmd-contracts) is the one
+reader: a variant that does not fit its `type`, that lacks the `target` it
+needs (bodyguard, treasure hunt) or that a build does not know is played as
+the plain base job. The daily board posts them from `BOARD_VARIANTS_FROM_DAY`
+(2026-12-28) on, rolled on a stream of their own, so nothing but `variant`
+and `target` differs from the plain notice: half the escorts are bodyguard
+jobs, half the find-item notices are treasure hunts, and an outlaw notice is
+equally likely plain, a thief, a monster house or an impostor. The same boards
+also reach deeper floors (§2, "How deep a job points"), so on them `targetFloor`
+and the pay that reads it changed as well.
 
 **Overlap is allowed and encouraged:** multiple accepted missions can point
 at the same dungeon and resolve in a single run ("you can overlap quests for
@@ -68,6 +87,28 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
   integrity, not for the data.
+- **How deep a job points** (owner 2026-12-19: "there should be larger floor
+  missions that scale with what you unlock"). From
+  `BOARD_DEEP_FLOORS_FROM_DAY` (2026-12-28) on, a notice points at any
+  regular floor of its dungeon from B2F down (`rollDeepTargetFloor`), two in
+  three of them in the deeper half, each half even. Before that day every
+  notice pointed at B1F to B5F, and those boards are unchanged. The dungeon
+  lengths travel in the board universe (`BoardDungeon.floors`, held equal to
+  `DUNGEON_FLOORS` by `pmd-contracts.spec.ts` and
+  `validate-dungeon-registry.ts`), so changing a length moves the floors of
+  boards already served and needs a from-day of its own.
+  - **The board never asks who is reading it**, so the game and api-time cannot
+    disagree. Depth follows progress because each notice comes from its own
+    stretch of the 104 dungeons, which grow from 3 to 98 floors: the dungeons
+    a player has opened decide how deep a job they can finish. Team rank is not
+    read.
+  - **Pay is linear in depth and has no cap**: 12% of the base for each floor
+    below the first (`floorDepthBonus`). A 5★ job pays 2,220 Poké and 222 RP
+    on B5F, 12,120 and 1,212 on B60F, 18,960 and 1,896 on B98F, before the
+    random change. Pay for each floor walked falls with depth (44 RP a floor
+    at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
+    Player rescues read the same bonus. The vault Post credit is a quarter of
+    the Poké, so it grows too: doc 100 §1.9 has what one account can claim.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
@@ -99,9 +140,9 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   the guild has not confirmed or refused, and a lapsed rescue claim with its
   reclaim prompt. Each claimed doc carries a claim record of what it paid
   (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
-  section, listing today's and yesterday's turned-in jobs with what each
-  paid, is doc 82 child 3's board half, not on `main` yet (#5360, doc 82
-  Open items).
+  section lists today's and yesterday's turned-in jobs with what each paid
+  (`turnedInRows` in `bulletin-board-dialog.component.ts`); it is doc 82
+  child 3's board half, built under #5360 (doc 82 Open items).
 
 ## §3 Story questlines
 
@@ -179,13 +220,19 @@ Rules added 2026-07-11 (implemented):
 Shared SOS rules (2026-12-09, parent #6019; the wire contract is
 `RescueJobSchema` in `@singularity/pmd-contracts`):
 
-- **Several rescuers, one reward.** Claims are per rescuer, so more than one
-  player can hold the same SOS at once, and it stays on the board after its
-  first rescue until the server's `closesAt`. The first completion wins the
-  reward: the job's own item and the poster's offer, the post credit and the
-  thank-you. api-time decides that winner in one transaction. Every later
-  completion still succeeds with `rewardWon: false` and earns
-  `RESCUE_REWARD_RP` alone.
+- **Several rescuers, each paid who set out in time** (doc 100 §4.4). Claims
+  are per rescuer, so more than one player can hold the same SOS at once, and
+  it stays on the board after its first rescue until the server's `closesAt`.
+  The first rescue, and that of everyone who set out before it landed, wins
+  the reward: the job's own item, the poster's offer and the post credit. The
+  thank-you is the first rescuer's alone. api-time decides each one in a
+  transaction. A completion that set out later, or is past one of the
+  rescuer's caps, still succeeds with `rewardWon: false` and earns
+  `RESCUE_REWARD_RP` alone. One past a cap takes the reward from nobody, so
+  it stays on offer (`rewardClaimed: false`).
+- **The board's note** (owner 2026-12-22). With other rescuers on the way and
+  the reward still there, a row reads "Set out before the first rescue lands
+  and you get the item too".
 - **Before accepting.** A board row whose reward is gone (`rewardClaimed`)
   reads "Reward claimed: rescue points only" and shows no offer item, and
   accepting it maps to a mission paying the rescue points only
@@ -218,7 +265,12 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   `completed → claimed` flip and grant ids keyed by the mission id (which
   carries the SOS id) mean a retry, a second tab or a refresh pays once.
   The board's notice and the reward scene say the reward went to the
-  rescuer who reached the team first.
+  rescuer who reached the team first, but only when somebody has it. A
+  rescuer past the daily limit (`rewardWon: false` with `rewardClaimed:
+  false`, `rescueRewardLeft`, and their rescue points paid) reads "Claimed
+  50 RP! You are past today's limit for rescue rewards, so the item stays on
+  offer." (owner 2026-12-22): in the board's notice, and in a box after the
+  scene, whose leader then only gives thanks.
 - **The poster** sees `rescuersOnTheWay` on their own SOS row when it is
   above 0.
 - **An older server** sends none of these fields, and the client then
@@ -263,3 +315,10 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Accept/turn-in loop in hub with RP + rewards
 - [x] Story quest engine + first quest arc playable end-to-end
 - [x] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor
+
+## Open items
+
+- #5360 The e2e assertion of the Accepted tab's read-only "Turned in" row:
+  the row is built (§2), but `e2e/tests/hub.spec.ts`'s return-journey test
+  still carries a comment marking where its assertion goes (doc 82 Open
+  items).

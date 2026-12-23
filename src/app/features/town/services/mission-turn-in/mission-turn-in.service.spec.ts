@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, POST_CREDIT_REASONS, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -14,8 +14,11 @@ import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../dun
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
+import { boardDust } from '../../lib/missions/board-dust';
+import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
+import { enInstant } from '../../../../../testing/en-pack';
 import { MissionPayoutService, type MissionPayment } from './mission-payout.service';
-import { MissionTurnInService, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
+import { MissionTurnInService, postCreditLine, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
 
 const TODAY = '2026-11-10';
 const YESTERDAY = '2026-11-09';
@@ -51,6 +54,29 @@ const RESCUE = {
     client: 'Team 42', target: 'Pikachu', difficulty: 1, reward: { money: 40, rp: 30, item: 'max_elixir', bonusItem: 'old_offer' },
 } as Mission;
 
+/** What a claim paid into the Post Vault, in the server's own words for it (doc 100 §6). */
+describe('postCreditLine', () => {
+    it('says how much a paid claim put in the vault', () => {
+        expect(postCreditLine({ paid: 750, reason: null }, enInstant)).toBe(enInstant('story.board.vault-credit', { poke: 750 }));
+        expect(postCreditLine({ paid: 750, reason: null }, enInstant)).toContain('750 Poké');
+    });
+
+    it('says why for every reason the contract lists, each in its own words', () => {
+        const lines = POST_CREDIT_REASONS.map(reason => postCreditLine({ paid: 0, reason }, enInstant));
+        for (const line of lines) {
+            expect(line).toContain('No Post credit');
+            expect(line).not.toContain('story.');
+        }
+        expect(new Set(lines).size).toBe(POST_CREDIT_REASONS.length);
+    });
+
+    it('says nothing for an older server, or for a reason this build has no words for', () => {
+        expect(postCreditLine(undefined, enInstant)).toBe('');
+        expect(postCreditLine({ paid: 0, reason: null }, enInstant)).toBe('');
+        expect(postCreditLine({ paid: 0, reason: 'some-later-reason' }, enInstant)).toBe('');
+    });
+});
+
 /** The one turn-in decision (doc 82 §6): each outcome, and what it leaves unpaid. */
 describe('MissionTurnInService', () => {
     let completion: BoardCompletionOutcome;
@@ -79,7 +105,7 @@ describe('MissionTurnInService', () => {
 
     beforeEach(() => {
         completion = { kind: 'recorded', credited: false };
-        payment = { itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
+        payment = { itemIds: ['max_elixir'], itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
         loadTables = async () => DUNGEON_SPAWN_TABLES;
         for (const spy of [completeBoardMission, abandonMission, pay, recordClaim, reported]) spy.mockClear();
     });
@@ -152,6 +178,7 @@ describe('MissionTurnInService', () => {
             expect(pay).toHaveBeenCalledExactlyOnceWith(target, mission, {
                 bonusItem: null,
                 treasure: boardTreasure(mission),
+                dust: null,
                 egg: noticeEgg(mission, DUNGEON_SPAWN_TABLES),
                 pointsOnly: false,
                 flags: undefined,
@@ -167,11 +194,60 @@ describe('MissionTurnInService', () => {
                 vaultCredited: true,
                 bonusItem: null,
                 treasure: boardTreasure(mission),
+                dust: null,
                 quest: null,
+                recruit: null,
                 pointsOnly: false,
+                rewardLeft: false,
                 rpWithheld: false,
             });
             expect(recordClaim).not.toHaveBeenCalled();
+        });
+
+        it("a daily rescue notice whose \"???\" is the rescued Pokémon: the payout adds nobody, and the outcome carries the ask (owner 2026-12-21)", async () => {
+            completion = { kind: 'recorded', credited: false };
+            const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'rescue', target: 'Togepi', dungeonId: 'mt-thunder', targetFloor: 3 };
+            let mission = base;
+            for (let i = 0; boardRecruit(mission) === null; i++) mission = { ...base, id: `daily-${TODAY}-r${i}` };
+            const target = docOf(mission, TODAY);
+
+            const outcome = await service().turnIn(target, { via: 'board' });
+
+            expect(pay).toHaveBeenCalledOnce();
+            expect((pay.mock.calls[0] as unknown[])[2]).not.toHaveProperty('recruit');
+            expect(outcome).toMatchObject({
+                kind: 'paid',
+                recruit: { missionId: mission.id, species: 'Togepi', level: boardRecruitLevel(mission) },
+            });
+        });
+
+        it('a turn-in that did not pay carries no ask, and a plain daily job carries none', async () => {
+            const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'rescue', target: 'Togepi' };
+            let mission = base;
+            for (let i = 0; boardRecruit(mission) === null; i++) mission = { ...base, id: `daily-${TODAY}-r${i}` };
+            payment = null;
+            const turnIns = service();
+            expect(await turnIns.turnIn(docOf(mission, TODAY), { via: 'board' })).toEqual({ kind: 'already-turned-in' });
+            payment = { itemIds: [], itemNames: [], crossed: [], egg: null };
+            let plain: Mission = { ...base, type: 'find-item' };
+            for (let i = 0; boardEgg(plain); i++) plain = { ...plain, id: `daily-${TODAY}-p${i}` };
+            expect(await turnIns.turnIn(docOf(plain, TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', recruit: null });
+        });
+
+        it("carries the server's own word on the vault credit, and records the Poké it says", async () => {
+            completion = { kind: 'recorded', credited: true, postCredit: { paid: 123, reason: null } };
+            const paidOne = await service().turnIn(daily(TODAY), { via: 'board' });
+            expect(paidOne).toMatchObject({ kind: 'paid', vaultCredited: true, postCredit: { paid: 123, reason: null } });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ vaultPoke: 123 }));
+
+            TestBed.resetTestingModule();
+            completion = { kind: 'recorded', credited: false, postCredit: { paid: 0, reason: 'no-run' } };
+            const unpaid = await service().turnIn(daily(TODAY), { via: 'board' });
+            // The job itself is paid; only the vault is not.
+            expect(unpaid).toMatchObject({ kind: 'paid', vaultCredited: false, postCredit: { paid: 0, reason: 'no-run' } });
+            expect(pay).toHaveBeenLastCalledWith(
+                expect.anything(), expect.anything(), expect.not.objectContaining({ vaultPoke: expect.anything() }),
+            );
         });
 
         it('a daily job whose completion was a replay, refused or never sent is paid without the vault line', async () => {
@@ -206,6 +282,26 @@ describe('MissionTurnInService', () => {
             expect(outcome.kind === 'paid' && outcome.treasure).toBe(treasure);
         });
 
+        it('pays and carries the type Dust a top-rank notice names, and none on one that names none (doc 88 §5)', async () => {
+            const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'find-item', client: 'Wooper', difficulty: 5 };
+            const under = (wanted: boolean): Mission => {
+                for (let i = 0; ; i++) {
+                    const mission = { ...base, id: `daily-${TODAY}-d${i}` };
+                    if (!boardEgg(mission) && (boardDust(mission) !== null) === wanted) return mission;
+                }
+            };
+            const mission = under(true);
+            const dust = boardDust(mission)!;
+            const turnIns = service();
+
+            const outcome = await turnIns.turnIn(docOf(mission, TODAY), { via: 'board' });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), mission, expect.objectContaining({ dust, treasure: null }));
+            expect(outcome).toMatchObject({ kind: 'paid', dust });
+
+            expect(await turnIns.turnIn(docOf(under(false), TODAY), { via: 'board' })).toMatchObject({ kind: 'paid', dust: null });
+            expect(pay).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ dust: null }));
+        });
+
         it('a story quest: its flags go in the payout\'s commit, its beat is recorded after it, and the quest comes back', async () => {
             const quest = getStoryQuest('whismur-lost-sibling')!;
             const target = docOf(storyQuestToMission(quest));
@@ -228,6 +324,7 @@ describe('MissionTurnInService', () => {
                 mission: { ...RESCUE, reward: { ...RESCUE.reward, rp: 0 } },
                 bonusItem: 'oran_berry',
                 pointsOnly: false,
+                rewardLeft: false,
                 rpWithheld: true,
             };
             const target = docOf(RESCUE);

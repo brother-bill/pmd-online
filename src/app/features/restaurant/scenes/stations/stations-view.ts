@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
+import { ingredientNameText } from '../../../../shared/lib/items/item-name';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { StationDef, StationKind } from '../../lib/kitchen/kitchen-grid';
 import { griddleDish, vesselBand, vesselStage, vesselTimer } from '../../lib/kitchen/kitchen-machine';
@@ -314,7 +314,7 @@ export class StationsView {
         }
         const { x } = this.centre(station.c);
         const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
-        const name = ingredientName(station.crate);
+        const name = ingredientNameText(station.crate, this.ctx.storyText);
         let text = this.tagText(x, bottom + 0.5, name);
         const space = name.lastIndexOf(' ');
         if (text.displayWidth > PX - 1 && space > 0) {
@@ -652,7 +652,7 @@ export class StationsView {
 
     private stationName(state: KitchenState, station: StationDef, at: number): string {
         if (station.kind === 'crate' && station.crate !== '') {
-            const item = ingredientName(station.crate);
+            const item = ingredientNameText(station.crate, this.ctx.storyText);
             return this.ctx.storyText('story.restaurant.station.crateOf', { item });
         }
         // The front's "Pan" is behind the chef standing at it; the name over the block says it too.

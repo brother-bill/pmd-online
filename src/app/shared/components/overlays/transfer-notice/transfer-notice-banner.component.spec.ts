@@ -2,23 +2,27 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthFlowHostService } from '../../../../core/services/auth/auth-flow-host.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
 import { TransferNoticeBannerComponent } from './transfer-notice-banner.component';
 
 /**
- * The notice banner's one action: the cloud save paused on a refused
- * session asks the player to sign in again, and its line carries the button
- * that does it (`TransferNotice.action`). Every other line keeps Dismiss alone.
+ * The notice banner's actions (`TransferNotice.action`): the cloud save
+ * paused on a refused session asks the player to sign in again, and Pokémon
+ * registered to another account send them to support; each line carries the
+ * button that does it. Every other line keeps Dismiss alone.
  */
 describe('TransferNoticeBannerComponent', () => {
     async function setup() {
         const openSignIn = vi.fn(() => Promise.resolve());
+        const openReport = vi.fn(() => true);
         await TestBed.configureTestingModule({
             imports: [TransferNoticeBannerComponent],
             providers: [
                 { provide: TranslateService, useValue: { instant: (key: string) => key } },
                 { provide: AuthFlowHostService, useValue: { openSignIn } },
+                { provide: IssueReportInputService, useValue: { open: openReport } },
                 { provide: BrobotTransferService, useValue: { consumeLinkResult: vi.fn() } },
                 { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
             ],
@@ -29,7 +33,7 @@ describe('TransferNoticeBannerComponent', () => {
         const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('button')].map(b => b.textContent?.trim());
         const button = (label: string) =>
             [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label) ?? null;
-        return { notices, fixture, root, buttons, button, openSignIn };
+        return { notices, fixture, root, buttons, button, openSignIn, openReport };
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -47,6 +51,18 @@ describe('TransferNoticeBannerComponent', () => {
         // save takes it down (`SyncService`), and a player who closes the
         // dialog comes back to the button.
         expect(notices.notice()?.key).toBe('transfer.sync.paused');
+    });
+
+    it('a line with the support action carries Contact support, which opens the issue report', async () => {
+        const { notices, fixture, buttons, button, openSignIn, openReport } = await setup();
+        notices.show('transfer.sync.registeredElsewhereMany', { count: 40 }, 'contact-support');
+        fixture.detectChanges();
+
+        expect(buttons()).toEqual(['transfer.banner.contactSupport', 'transfer.banner.dismiss']);
+        button('transfer.banner.contactSupport')?.click();
+        expect(openReport).toHaveBeenCalledOnce();
+        expect(openSignIn).not.toHaveBeenCalled();
+        expect(notices.notice()?.key).toBe('transfer.sync.registeredElsewhereMany');
     });
 
     it('a line with no action keeps Dismiss alone', async () => {

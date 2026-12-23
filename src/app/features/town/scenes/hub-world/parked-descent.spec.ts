@@ -58,6 +58,7 @@ describe('a parked expedition resumes as the descent it was parked as', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => dueBeat },
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
@@ -246,6 +247,7 @@ describe('a save at each Act 4 movement, across the per-movement road (R59)', ()
         const hub = {
             run,
             session: { isActive: () => false },
+            settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => beat },
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
@@ -280,6 +282,7 @@ describe('a Chasm descent parked in its dark band (doc 71 §8)', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            settleFloorBoosts: vi.fn(async () => undefined),
             storyDirector: { bossBeatAt: async () => PECHARUNT },
             changeScene: vi.fn(() => {
                 atScene = darknessForFloor(run.dungeon(), floor);

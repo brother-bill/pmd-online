@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { AssetService } from '../../../../core/services/asset.service';
+import { esInstant } from '../../../../../testing/en-pack';
 import { RestaurantCompactHudComponent } from './restaurant-compact-hud.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
 
@@ -27,11 +28,11 @@ describe('RestaurantCompactHudComponent', () => {
         return s;
     }
 
-    function render(compact: boolean, pausable = true) {
+    function render(compact: boolean, pausable = true, instant: (key: string, params?: Record<string, unknown>) => string = key => key) {
         TestBed.configureTestingModule({
             imports: [RestaurantCompactHudComponent],
             providers: [
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             ],
         });
@@ -77,6 +78,16 @@ describe('RestaurantCompactHudComponent', () => {
         chip().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         fixture.detectChanges();
         expect(host.querySelector('#cafe-compact-ticket')).toBeNull();
+    });
+
+    it('says each step of the order, and the crate to go to, in the player’s language', () => {
+        const { fixture, host } = render(true, true, esInstant);
+        host.querySelector<HTMLButtonElement>('button.order')!.click();
+        fixture.detectChanges();
+        const words = (selector: string) =>
+            Array.from(host.querySelectorAll(`#cafe-compact-ticket ${selector}`)).map(el => el.textContent!.trim());
+        expect(words('.steps li')).toEqual(['2× Baya Aranja', 'Manzana en trozos']);
+        expect(words('.chain li.next')).toEqual(['Caja: Baya Aranja']);
     });
 
     it('toggles Glance and asks for the menu through the store, and has no menu when the pause is not there', () => {

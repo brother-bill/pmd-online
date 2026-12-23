@@ -1,5 +1,6 @@
 import { Injector } from '@angular/core';
 import { vi, type Mock } from 'vitest';
+import { BALANCE } from '../app/shared/config/balance.config';
 import type { FloorSimState } from '../app/features/multiplayer/lib/floor-state';
 import type {
     FloorEvent,
@@ -58,6 +59,8 @@ export class FakeSession {
     peers = () => this.presence;
     peersOnFloor = (floor: number) =>
         this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
+    /** Nobody here has a Long Toss: a drop lands within a throw's range. */
+    throwReach = (): number => BALANCE.throwRange;
     broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
     /** Intents this client put on the wire (non-host path). */
     intentsSent: IntentEnvelope[] = [];
@@ -240,7 +243,7 @@ export function roundEngine() {
     const engine = new TurnEngine(
         store as never, new EntityGrid(), { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
     );
     engine.mpRoundMode = () => true;
     engine.mpSelfEngaged = () => true;

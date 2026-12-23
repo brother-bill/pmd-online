@@ -100,8 +100,8 @@ describe('A5 — the Electric fallback (extends G7s type table)', () => {
 
     it('covers Electric moves nobody authored, straight off the type', () => {
         // No override row for these at all — the type table is the floor.
-        expect(PMD_MOVE_OVERRIDES['wildcharge']).toBeUndefined();
-        expect(getPMDMove('Wild Charge').beamFallbackKey).toBe('Lightning');
+        expect(PMD_MOVE_OVERRIDES['zingzap']).toBeUndefined();
+        expect(getPMDMove('Zing Zap').beamFallbackKey).toBe('Lightning');
         // An authored row that names no beam fallback still inherits it.
         expect(PMD_MOVE_OVERRIDES['thunderpunch']?.beamFallbackKey).toBeUndefined();
         expect(getPMDMove('Thunder Punch').beamFallbackKey).toBe('Lightning');

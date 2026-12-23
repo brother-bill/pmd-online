@@ -59,7 +59,7 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                     class="pmd-scrollbar"
                     data-pmd-scrollbar-control
                     role="scrollbar"
-                    tabindex="0"
+                    [attr.tabindex]="barStop() ? 0 : -1"
                     aria-orientation="vertical"
                     aria-valuemin="0"
                     aria-valuemax="100"
@@ -211,6 +211,15 @@ export class PmdScrollShellComponent {
     /** The slim bar (`--lib-game-scrollbar-size-thin`), for a HUD list or a tight panel. */
     readonly thin = input(false, { transform: booleanAttribute });
 
+    /**
+     * Whether the bar is a keyboard and pad stop. Off only for a region whose
+     * every row takes focus itself, so focus already brings all of it into
+     * view: there the bar would be one more stop between the last row and the
+     * next control, and Up/Down on it scroll instead of leaving. It still
+     * shows, drags and pages for a pointer.
+     */
+    readonly barStop = input(true, { transform: booleanAttribute });
+
     protected readonly region = contentChild(PmdDialogScrollDirective);
 
     /** The bar's column is held whenever the region can scroll at all. */
@@ -251,7 +260,8 @@ export class PmdScrollShellComponent {
         const trackRect = track.getBoundingClientRect();
         const thumbRect = thumb.getBoundingClientRect();
         const thumbHeight = thumbRect.height || region.thumbHeightPx();
-        host.focus();
+        // A press on a bar that is no stop leaves the cursor on its row.
+        if (this.barStop()) host.focus();
         if (event.pointerType === 'touch' || event.pointerType === 'pen') {
             const slop = BALANCE.scrollbarTouchThumbSlopPx;
             const thumbTop = thumbRect.height ? thumbRect.top : trackRect.top + region.thumbTopPx();

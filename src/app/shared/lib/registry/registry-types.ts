@@ -129,9 +129,10 @@ export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport>
 };
 
 /**
- * A raid legendary won but not yet taken home because the roster was at cap.
- * It waits on the register (doc 28 §4) instead of evaporating — the Register
- * page claims it the moment there is space.
+ * A Pokémon the player earned but could not take home because the roster was
+ * at cap: a raid legendary or a Pit trial's. It waits on the register
+ * (doc 28 §4) instead of evaporating — the Register page claims it the moment
+ * there is space.
  */
 export interface PendingPrize {
     /** Stable id so a double-claim can't materialize the same prize twice. */
@@ -147,16 +148,27 @@ export interface PendingPrize {
      * legendaries), which are simply handed over.
      */
     weekKey?: string;
-    /** How the register files it once claimed. */
-    origin: 'raid' | 'boss';
+    /**
+     * How the register files it once claimed. Only a prize is held now
+     * (owner, 2026-12-22, doc 93 §5.3), but a save may still hold a `wild`, a
+     * `pond` or an unprized `boss` from the day they were, and it is handed
+     * over like the rest.
+     */
+    origin: 'raid' | 'boss' | 'wild' | 'pond';
     /**
      * The prize rule it was won under, handed to `addToRoster` when it is
      * claimed so the unlock audit ledger records the prize the holder won —
      * never re-derived from `origin`, which cannot tell a Pit trial from an
-     * ordinary boss recruit. Absent on prizes held by a build that predates
-     * it; `RegistryService.claimPrize` says what those read as.
+     * ordinary boss recruit.
+     *
+     * `null` and absent are different answers. `null` says it is an ordinary
+     * recruit and no prize, so claiming it writes no ledger row. Absent means
+     * it was held by a build that predates the field;
+     * `RegistryService.claimPrize` says what those read as.
      */
-    prizeSource?: PrizeSource;
+    prizeSource?: PrizeSource | null;
+    /** The spots a shiny Spinda was seen with (doc 94 §7), from the day a wild one could be held. */
+    spotSeed?: number;
     /**
      * The run it was won in — dungeon, floor and the party's shared run seed.
      * Carried through the hold so the unlock audit ledger's row still names
@@ -169,6 +181,16 @@ export interface PendingPrize {
     wonAt: string;
 }
 
+/**
+ * What `RegistryService.holdPrize` takes: a raid's prize or a Pit trial's
+ * (`boss`), always with the rule it was won under. Any other Pokémon is
+ * refused when there is no room, a shiny too (owner, 2026-12-22, doc 93 §5.3).
+ */
+export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource' | 'spotSeed'> & {
+    origin: 'raid' | 'boss';
+    prizeSource: PrizeSource;
+};
+
 /** Canonical API envelope; exact signed bytes travel unchanged to peers and cache. */
 export type {
     AttestationPayload,
@@ -180,10 +202,12 @@ export type {
  *
  * - `signed-out` — no account, so no attestation can be ours.
  * - `no-key` — no DEVICE key: the key store is unavailable, or WebCrypto has
- *   no Ed25519. (An unpublished REGISTER key surfaces as `no-attestation`,
- *   with `RegistryService.attestationRejection()` saying `no-key`.)
+ *   no Ed25519. (No REGISTER key to verify under surfaces as
+ *   `no-attestation`, with `RegistryService.attestationRejection()` saying
+ *   `no-key`.)
  * - `no-attestation` — nothing verified for this account: offline with no
- *   cache, the backend not deployed (404), or the register's key unpublished.
+ *   cache, the backend not deployed (404), or an answer that failed to
+ *   verify (a dev build against a local api-time's ephemeral key).
  * - `legacy-attestation` — the only one we hold carries no `holder`.
  * - `holder-mismatch` — the one we hold names another device's key.
  */

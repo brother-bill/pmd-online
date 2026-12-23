@@ -15,6 +15,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
+import { canBreakWall } from './wall-break/wall-break';
+import type { KeeperKind } from '../config/secret-bazaar.config';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 /**
@@ -47,6 +49,12 @@ export interface TileState {
          * purchase instead of owning it (tile-interaction-handler).
          */
         shopPrice?: number;
+        /**
+         * It lies on this player's floor alone: they put down an item that
+         * cannot change hands (doc 100 §4.8). The party's ledger has no entry
+         * for it, so nobody's claim and no snapshot may take it away.
+         */
+        own?: true;
     };
     /**
      * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
@@ -87,8 +95,8 @@ export interface TileState {
      * stepping on them. The turn engine's `canMoveTo` refuses both.
      */
     hasBazaarStall?: {
-        /** `BazaarServiceKind` — kept as a string so state stays config-free. */
-        kind: string;
+        /** Which counter: the input log's stall too (`PlayerInput`'s `bazaar`). */
+        kind: KeeperKind;
         species: string;
     };
     hasTrap?: {
@@ -173,11 +181,20 @@ export interface StairLocation {
     sealed: boolean;
 }
 
+/** One stack Trawl gathers off a floor (`takeLyingItems`), and the tile it lay on. */
+export interface LyingItem {
+    readonly x: number;
+    readonly y: number;
+    readonly itemKey: string;
+    readonly count: number;
+}
+
 interface ItemTypeTest {
     x: number;
     y: number;
     itemKey: string;
     count: number;
+    own?: true;
 }
 /** Share of floor item spawns that are Poké piles instead of items. */
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
@@ -197,6 +214,9 @@ export class DungeonStateManager {
     /** "x,y" tiles inside this floor's Monster House room (empty = none). */
     private monsterHouseTiles = new Set<string>();
     private monsterHouseSprung = false;
+
+    /** This floor is a room off a staircase (`markDetourRoom`), not a floor of the run. */
+    private detourRoom = false;
 
     /** "x,y" carpet tiles of this floor's Kecleon shop (empty = none). */
     private shopTiles = new Set<string>();
@@ -246,6 +266,7 @@ export class DungeonStateManager {
         this.changes.clear();
         this.monsterHouseTiles.clear();
         this.monsterHouseSprung = false;
+        this.detourRoom = false;
         this.shopTiles.clear();
         this.shopDoorTiles = [];
         this.itemPools.clear();
@@ -433,6 +454,14 @@ export class DungeonStateManager {
      * walked in scan order, so every peer derives the same buried items from
      * the floor seed alone, and the gameplay stream is spent exactly as if
      * nothing were buried. Returns how many it buried.
+     *
+     * Only a wall something can open holds one (`canBreakWall`, the rule
+     * Rock Smash, a Tunnel Wand, an Absolute Mover and a Ghost's phasing all
+     * read): the generator also flags the map's border and other
+     * impassable rock, and an item there showed through X-Ray Specs where
+     * nobody could dig it (player report 2026-12-10, generator 20). Such a
+     * tile still spends its draws on the stream, so every item buried in a
+     * wall that can be opened is the one generator 19 put there.
      */
     buryItems(listTiles: Tile[][], floorSeed: number): number {
         const rng = mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT));
@@ -447,6 +476,7 @@ export class DungeonStateManager {
                     itemKey === POKE_MONEY_ITEM_ID
                         ? this.rollMoneyAmount(rng)
                         : this.rollItemCount(itemKey, rng);
+                if (!canBreakWall(listTiles, { x, y })) continue;
                 const key = `${x},${y}`;
                 const state = this.tileStates.get(key) ?? {};
                 state.hasBuriedItem = { itemKey, count };
@@ -516,6 +546,8 @@ export class DungeonStateManager {
      * teammate took out of the rock. Returns whether anything went.
      */
     retireClaimedItem(x: number, y: number): boolean {
+        // The claim was about something else that lay here: ours alone is in no ledger.
+        if (this.ownItemAt(x, y)) return false;
         if (this.pickUpItem(x, y)) return true;
         return this.takeBuriedItem(x, y) !== null;
     }
@@ -630,6 +662,18 @@ export class DungeonStateManager {
         }
     }
 
+    /** The item on this tile that only this player's floor holds (`TileState.hasItem.own`), or null. */
+    ownItemAt(x: number, y: number): { itemKey: string; count: number } | null {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        return item?.own && !item.pickedUp ? { itemKey: item.itemKey, count: item.count } : null;
+    }
+
+    /** What lies here stays on this player's floor alone. */
+    markOwnItem(x: number, y: number): void {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        if (item && !item.pickedUp) item.own = true;
+    }
+
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
     setItemAt(x: number, y: number, itemKey: string, count = 1, missionId?: string): void {
         const key = `${x},${y}`;
@@ -694,7 +738,7 @@ export class DungeonStateManager {
     }
 
     /** Where this floor's Secret Bazaar keepers stand (doc 30 §1.3.2). */
-    setBazaarStall(x: number, y: number, stall: { kind: string; species: string }): void {
+    setBazaarStall(x: number, y: number, stall: { kind: KeeperKind; species: string }): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasBazaarStall = stall;
@@ -755,16 +799,15 @@ export class DungeonStateManager {
     }
 
     /**
-     * Lay a Monster House on these tiles, re-arming it (`?debug` / e2e only).
+     * Lay a Monster House on these tiles, armed: the ordinary trigger path
+     * does the rest. For a floor the generator gave none, a monster house
+     * outlaw's room (`outlawRoom`) and `DungeonScene.forceMonsterHouse`.
      *
-     * The generator rolls one on a share of floors set by dungeon level
-     * (`BALANCE.floorHazardsByDL`) and only when the floor has no Kecleon
-     * shop. Until generator 18 it built none at all, so 35 floors of hunting
-     * for one is how this got written.
-     * The counterpart of `DungeonScene.forceKecleonShop`, and the same
-     * shape: mark the tiles, let the ordinary trigger path do the rest.
+     * It replaces any house the floor has and re-arms a sprung one, so a
+     * caller in play asks `hasMonsterHouse` first. The next floor build
+     * (`processGenerationResult`) clears it.
      */
-    debugMarkMonsterHouse(tiles: readonly { x: number; y: number }[]): number {
+    markMonsterHouse(tiles: readonly { x: number; y: number }[]): number {
         this.monsterHouseTiles.clear();
         for (const tile of tiles) this.monsterHouseTiles.add(`${tile.x},${tile.y}`);
         this.monsterHouseSprung = false;
@@ -1037,6 +1080,18 @@ export class DungeonStateManager {
         }
     }
 
+    /** Where each mission client stands (a test probe's read, doc 05). */
+    getMissionClientLocations(): { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] {
+        const clients: { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] = [];
+        this.tileStates.forEach((state, key) => {
+            const client = state.hasMissionClient;
+            if (!client) return;
+            const [x, y] = key.split(',').map(Number);
+            clients.push({ x, y, missionId: client.missionId, kind: client.kind });
+        });
+        return clients;
+    }
+
     // Item-related methods
     getItemLocations(): ItemTypeTest[] {
         const locations: ItemTypeTest[] = [];
@@ -1048,10 +1103,48 @@ export class DungeonStateManager {
                     y,
                     itemKey: state.hasItem.itemKey,
                     count: state.hasItem.count,
+                    ...(state.hasItem.own ? { own: true as const } : {}),
                 });
             }
         });
         return locations;
+    }
+
+    /**
+     * This build is a one-floor detour (doc 30 §1.3): the treasure room, the
+     * Secret Bazaar or a sealed chamber. What lies in it is behind its own
+     * door, so Trawl gathers none of it. `processGenerationResult` clears it.
+     */
+    markDetourRoom(): void {
+        this.detourRoom = true;
+    }
+
+    /**
+     * What Trawl gathers (doc 95 §4.1): every item lying on a floor tile that
+     * nobody has picked up, the treasure row's Key included, in scan order,
+     * so every player of a week is offered the same list. Left out:
+     *
+     * - Kecleon's wares (`shopPrice`), which are for sale;
+     * - everything in a detour room (`markDetourRoom`): a sealed chamber's
+     *   box, the Secret Bazaar's items, the treasure room;
+     * - Poké piles, which never go in the bag (doc 95 §7 Q4);
+     * - buried items, which are in the wall and not in `hasItem` at all.
+     */
+    getLyingItems(): LyingItem[] {
+        if (this.detourRoom) return [];
+        return [...this.tileStates.keys()].sort(byScanOrder).flatMap(key => {
+            const item = this.tileStates.get(key)?.hasItem;
+            if (!item || item.pickedUp || item.shopPrice !== undefined || item.itemKey === POKE_MONEY_ITEM_ID) return [];
+            const [x, y] = key.split(',').map(Number);
+            return [{ x, y, itemKey: item.itemKey, count: item.count }];
+        });
+    }
+
+    /** Take everything `getLyingItems` lists off the floor, and hand the list back. No draws. */
+    takeLyingItems(): LyingItem[] {
+        const lying = this.getLyingItems();
+        for (const { x, y } of lying) this.pickUpItem(x, y);
+        return lying;
     }
 
     pickUpItem(x: number, y: number): boolean {
@@ -1063,6 +1156,16 @@ export class DungeonStateManager {
             return true;
         }
         return false;
+    }
+
+    /** Undo `pickUpItem`: the item taken off this tile lies on it again. False when none was. */
+    putItemBack(x: number, y: number): boolean {
+        const key = `${x},${y}`;
+        const item = this.tileStates.get(key)?.hasItem;
+        if (!item?.pickedUp) return false;
+        item.pickedUp = false;
+        this.changes.add(key);
+        return true;
     }
 
     // Stair-related methods

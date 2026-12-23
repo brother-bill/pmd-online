@@ -3,7 +3,7 @@ import { cpSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { OPEN_MOVES_URL, WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { WIKI_MEDIA, wikiMediaLoop, wikiMediaStill } from '../../../../src/app/features/wiki/wiki-media.ts';
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
@@ -17,9 +17,10 @@ import {
 import { buildSite } from '../../core/build.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
+import { APP_ROOT, PAGES_DIR, SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
 import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as contentsPages } from '../contents/page.ts';
+import { OPEN_MOVES_PATH } from '../open-moves/page.ts';
 import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
 import {
     COMMUNITY_LINKS_CONFIG,
@@ -189,6 +190,14 @@ test('/wiki#id links become /wiki/<id>/ pages that exist; https links carry rel=
         for (const anchor of anchors) assert.ok(!/^\/wiki#/.test(anchor.getAttribute('href') ?? '') || spa['/wiki'].includes(anchor.getAttribute('href')!.slice(6)));
     }
     assert.ok(rewritten > 20, `the features list alone links most sections (${rewritten})`);
+});
+
+test('the moves and abilities pages link the generated open-moves page on this origin', () => {
+    assert.equal(OPEN_MOVES_URL, SITE_ORIGIN + OPEN_MOVES_PATH);
+    for (const id of ['moves', 'abilities']) {
+        const hrefs = [...docOf(id).querySelectorAll('main a')].map(a => a.getAttribute('href'));
+        assert.ok(hrefs.includes(OPEN_MOVES_URL), `/wiki/${id}/ links ${OPEN_MOVES_URL}`);
+    }
 });
 
 test('Co-op turns shows the Journal lines from en.json with the reader params', () => {
@@ -381,4 +390,15 @@ test('a gallery and a table row draw the game’s own art beside their words, al
         assert.equal(text(head), EVOLUTION_ITEM_TABLE.rows[i][0]);
     });
     assert.ok(docOf(TREASURE_SECTION_ID).querySelector('main figure.site-gallery img[src$="Key_Brown.None.png"]'), 'the Key’s icon');
+});
+
+test('a topic\'s keyed bullets are English list items on its static page', () => {
+    const section = WIKI_SECTIONS.find(candidate => candidate.topics.some(topic => topic.keyedBullets))!;
+    const topic = section.topics.find(candidate => candidate.keyedBullets)!;
+    const items = [...docOf(section.id).querySelectorAll('main li')].map(text);
+    for (const line of topic.keyedBullets!) {
+        const words = englishWords(line);
+        assert.ok(!words.startsWith('story.'), words);
+        assert.ok(items.includes(words), words);
+    }
 });

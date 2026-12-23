@@ -703,7 +703,9 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             for (const [, classes, body] of source.matchAll(
                 /<h2 class="(title(?: [^"]*)?)"[^>]*>([\s\S]*?)<\/h2>/g,
             )) {
-                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '')];
+                // An element inside the heading (the Guild Roll's emblem) is
+                // markup, not drawn text: only its words are checked.
+                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '').replace(/<[^>]*>/g, '')];
                 for (const [, key] of body.matchAll(/t\('([^']+)'\)/g)) {
                     const value = lookup(key);
                     if (value !== undefined) strings.push(value);
@@ -2138,6 +2140,7 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         'src/app/features/restaurant/ui/planning',
         'src/app/features/restaurant/ui/spinda-shop',
         'src/app/features/restaurant/ui/title',
+        'src/app/features/home/ui/rooms',
     ];
 
     /** A font size that draws under the floor at a phone's pane zoom unless floored. */
@@ -2218,7 +2221,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'side-panel', 'wheel', 'banner', 'full-view', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'side-panel', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -2246,6 +2249,13 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         expect(z('screen-notice')).toBeGreaterThan(z('dock'));
         expect(z('screen-notice')).toBeGreaterThan(z('touch-deck'));
         expect(z('screen-notice')).toBeLessThan(z('connection'));
+    });
+
+    it('puts the performance overlay over the full views whose numbers it shows, under the notices and every dialog (owner 2026-12-21)', () => {
+        const overlay = read('src/app/features/settings/ui/performance-overlay/performance-overlay.component.ts');
+        expect(overlay).toMatch(/z-index:\s*var\(--pmd-z-performance\);/);
+        expect(z('performance')).toBeGreaterThan(z('full-view'));
+        expect(z('performance')).toBeLessThan(z('screen-notice'));
     });
 
     it('puts the connection notice over every scene and full view, under the dev tools and the dialogs (2026-11-23)', () => {

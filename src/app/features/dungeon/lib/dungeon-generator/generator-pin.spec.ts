@@ -1,4 +1,4 @@
-import { SEEDED_GENERATOR_PINS } from '@singularity/pmd-contracts';
+import { SEEDED_GENERATOR_PINS, seededGeneratorVersionFor } from '@singularity/pmd-contracts';
 import { GENERATOR_VERSION } from './generator-version';
 
 /**
@@ -31,5 +31,22 @@ describe('the seeded-run generator pin', () => {
             expect(SEEDED_GENERATOR_PINS[i].version).toBeGreaterThan(SEEDED_GENERATOR_PINS[i - 1].version);
             expect(SEEDED_GENERATOR_PINS[i].fromDay > SEEDED_GENERATOR_PINS[i - 1].fromDay).toBe(true);
         }
+    });
+
+    it('never plays generator 20, which shipped but whose day was never reached (#7345)', () => {
+        // 20 shipped in build 2026.12.19+579d11c while its row said
+        // 2026-12-23, so every live client refused the days still pinned to
+        // 19. A client plays only its own GENERATOR_VERSION, so the row was
+        // dropped before its day, as 18's was, and 21 took the day.
+        expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(20);
+        expect(seededGeneratorVersionFor('2026-12-20')).toBe(19);
+    });
+
+    it('plays generator 21 from 2026-12-22, the game day after its deploy (#7345)', () => {
+        const v21 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 21);
+        expect(v21?.fromDay).toBe('2026-12-22');
+        expect(seededGeneratorVersionFor(v21?.fromDay ?? '')).toBe(21);
+        expect(seededGeneratorVersionFor('2026-12-21')).toBe(19);
+        expect(seededGeneratorVersionFor('2026-12-24')).toBe(21);
     });
 });

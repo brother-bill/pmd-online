@@ -111,9 +111,9 @@ export const pmdProfileSchema = {
     required: ['id', 'teamName', 'money', 'rankPoints', 'storyFlags', 'updatedAt'],
 };
 
-/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
+/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1–2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 16,
+    version: 17,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -338,6 +338,19 @@ export const pmdRosterSchema = {
             minimum: 1,
             maximum: 9,
         },
+        /**
+         * v17: a Spinda's spot seed (doc 94 §7), the 32-bit seed its own
+         * spot pattern is painted from, rolled once when it joins
+         * (`SaveService.addToRoster`). Only Spinda carries one. Absent = a
+         * Spinda saved before this, which derives its seed from its id.
+         * Read through `spotSeedOf` (`shared/lib/sprites/spot-seed.ts`),
+         * never raw.
+         */
+        spotSeed: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 4294967295,
+        },
     },
     required: [
         'id',
@@ -369,7 +382,9 @@ export const pmdRosterSchema = {
  * (a saved Pokémon arrives in its base forme, which is the one it was
  * always in), v15 `iqSkillsOff` (a saved Pokémon arrives with every IQ
  * skill on, which is what every skill always was), v16 `look` (a saved
- * Pokémon arrives in its usual colors, which is what it always wore). All
+ * Pokémon arrives in its usual colors, which is what it always wore), v17
+ * `spotSeed` (a saved Spinda arrives with none and derives its pattern from
+ * its id, so it keeps the one it is first drawn with). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -391,6 +406,7 @@ export const pmdRosterMigrations = {
     14: (doc: unknown) => doc,
     15: (doc: unknown) => doc,
     16: (doc: unknown) => doc,
+    17: (doc: unknown) => doc,
 };
 
 /**
@@ -421,6 +437,7 @@ export const pmdBagSchema = {
          * until a Cleanse Orb frees them, and that has to survive a save.
          * Absent means none, which is exactly what a pre-v1 bag held.
          */
+        // A parked run's bag coming home leaves its receipts here too (`SaveService.returnParkedItems`).
         tutorialSkipReceipts: { type: 'object', additionalProperties: { type: 'boolean' } },
         stickyQty: {
             type: 'number',
@@ -515,7 +532,7 @@ export const pmdStorageSchema = {
  * were already flushed from the device that made them, and the ones that were
  * not are that device's to deliver.
  */
-export const pmdUnlockLedgerSchema = {
+const pmdUnlockLedgerSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -582,7 +599,7 @@ export const pmdUnlockLedgerSchema = {
  * api-time redeploy to carry it), because a pending grant is an in-flight
  * UI transaction, not durable player property.
  */
-export const pmdPendingGrantSchema = {
+const pmdPendingGrantSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -654,7 +671,7 @@ export const pmdPendingGrantSchema = {
  * Local-only, like the grant ledger: an in-flight transfer is not durable
  * player property and never enters the sync blob.
  */
-export const pmdFurnitureTransferSchema = {
+const pmdFurnitureTransferSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -732,7 +749,7 @@ export const pmdFurnitureTransferSchema = {
  * the sync blob. An in-flight hand-over is not durable player property, and
  * pmd-contracts would need an api-time redeploy to carry it.
  */
-export const pmdTradeSchema = {
+const pmdTradeSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -817,7 +834,7 @@ export const pmdTradeSchema = {
  * restore onto a second device must not make it the first device's install.
  * `resetSave` keeps it as well: starting a new save is the same install.
  */
-export const pmdInstallSchema = {
+const pmdInstallSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -984,7 +1001,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 19,
+    version: 20,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1173,6 +1190,20 @@ export const pmdRunStateSchema = {
                 moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
             },
             required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
+        },
+        /** The salt the run's shiny coats rolled on (v20, owner 2026-12-19):
+         *  a resume rolls them on it again. Absent = parked before it. */
+        coatSalt: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 2147483647,
+        },
+        /** Coat draws on the parked floor whose shiny was knocked out (v20):
+         *  they come back plain on the resume. Absent = none. */
+        coatsTaken: {
+            type: 'array',
+            maxItems: 256,
+            items: { type: 'integer', minimum: 0, maximum: 100000 },
         },
         updatedAt: {
             type: 'string',
@@ -1475,7 +1506,21 @@ export const pmdHomeSchema = {
     required: ['id'],
 };
 
-export const quizAnswerSchema = {
+/**
+ * The personality quiz's raw answers, one row per answer. Written on every
+ * answer and never read; kept because deleting player data is the owner's
+ * call (doc 74 §9 Q2).
+ *
+ * RETIRED as a collection (doc 74), like the five local-only schemas above:
+ * `pmdLocal` kind `quiz` stores these rows now, and its sub-schema is this
+ * schema's `properties` and `required`. None of the six is exported, and
+ * none is registered again: a save from before the switch still holds them,
+ * and the fold (`saveFolds()`) reads each one there under the schema RxDB
+ * stored for it, not under this copy. Their version and primary key are
+ * kept so the code says what those saves hold; the generator's retired
+ * section (`RETIRED_SAVE_SCHEMAS`) is what the specs build such a save from.
+ */
+const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',
     type: 'object',
@@ -1496,3 +1541,166 @@ export const quizAnswerSchema = {
     },
     required: ['id', 'questionId', 'selectedOption', 'timestamp'],
 };
+
+/**
+ * The kinds of row `pmdLocal` holds (doc 74 §4.2): one per local-only
+ * collection it replaces. A closed vocabulary with no `|` in it, so a key
+ * splits unambiguously at its first `|` whatever the `ref` holds.
+ */
+export type PmdLocalKind = 'grant' | 'unlock' | 'transfer' | 'trade' | 'install' | 'quiz';
+
+/**
+ * Local-only rows (doc 74 §4.2): never in the sync blob, one kind per former
+ * collection. Registered by `saveCollections()` in place of the six
+ * collections it replaces (`RETIRED_SAVE_COLLECTIONS`), whose rows the fold
+ * (`saveFolds()`) moves here on a save's first open by this build. Every
+ * store reads and writes it through `localRows` (`local-rows.ts`), the only
+ * writer: nothing in this schema ties a row's `kind` to its sub-object.
+ *
+ * Each row is stored verbatim under its kind, with its own `id` included
+ * (`ref === row.id`), so `doc.toJSON()[kind]` is exactly today's
+ * `PmdPendingGrant` / `PmdTrade` / ... Each sub-object keeps its own
+ * `required`, which the save's validator enforces on a nested object, so a
+ * kind's validation survives the merge. A flat union of every kind's fields
+ * would have lost that, and would have clashed on types (`createdAt` is an
+ * ISO string on grants and transfers, epoch ms on trades) and on names (the
+ * unlock row's own `kind`).
+ *
+ * The sub-schemas are the six retired collections' own `properties` and
+ * `required`, the same objects, so every row a pre-merge save holds files
+ * under its kind (`database.schema.spec.ts` holds them to the fixture's
+ * retired section).
+ *
+ * A new local-only record is a new kind: a sub-schema here and therefore a
+ * version bump, whose strategy switches on `doc.kind` and returns the other
+ * kinds untouched (doc 74 §4.4).
+ */
+export const pmdLocalSchema = {
+    version: 0,
+    primaryKey: { key: 'key', fields: ['kind', 'ref'], separator: '|' },
+    type: 'object',
+    properties: {
+        key: {
+            type: 'string',
+            maxLength: 150,
+        },
+        /** 'grant' | 'unlock' | 'transfer' | 'trade' | 'install' | 'quiz' | 'orphan' */
+        kind: {
+            type: 'string',
+            maxLength: 16,
+        },
+        /** The row's own id: what its collection used to key it by. */
+        ref: {
+            type: 'string',
+            maxLength: 128,
+        },
+        grant: {
+            type: 'object',
+            properties: pmdPendingGrantSchema.properties,
+            required: pmdPendingGrantSchema.required,
+        },
+        unlock: {
+            type: 'object',
+            properties: pmdUnlockLedgerSchema.properties,
+            required: pmdUnlockLedgerSchema.required,
+        },
+        transfer: {
+            type: 'object',
+            properties: pmdFurnitureTransferSchema.properties,
+            required: pmdFurnitureTransferSchema.required,
+        },
+        trade: {
+            type: 'object',
+            properties: pmdTradeSchema.properties,
+            required: pmdTradeSchema.required,
+        },
+        install: {
+            type: 'object',
+            properties: pmdInstallSchema.properties,
+            required: pmdInstallSchema.required,
+        },
+        quiz: {
+            type: 'object',
+            properties: quizAnswerSchema.properties,
+            required: quizAnswerSchema.required,
+        },
+        /** A retired row the fold could not file under its kind (doc 74 §5.4). Free-form, never read by the game. */
+        orphan: {
+            type: 'object',
+        },
+    },
+    required: ['key', 'kind', 'ref'],
+    indexes: ['kind'],
+};
+
+/**
+ * How a fold decides between a retired row and the `pmdLocal` row already
+ * under its key (doc 74 §5.3): `field`'s value, ranked. `foldRank` turns it
+ * into the fold engine's `precedence`.
+ */
+export interface FoldPrecedence {
+    readonly field: string;
+    readonly rank: Readonly<Record<string, number>>;
+}
+
+/** One collection `pmdLocal` replaces (doc 74 §4.1). */
+export interface RetiredSaveCollection {
+    /** The collection's name, never to be registered again (doc 74 §4.4). */
+    readonly name: string;
+    /** The `pmdLocal` kind its rows are filed under. */
+    readonly kind: PmdLocalKind;
+    /** Null: the existing row always wins (an install id, a quiz answer). */
+    readonly precedence: FoldPrecedence | null;
+}
+
+/**
+ * The six collections `pmdLocal` replaces, in fold order (doc 74 §5.2): grants
+ * last, so a fold that fails partway leaves the owed items in their own
+ * collection longest. The names are permanent: a `saveCollections()` key that
+ * reused one would be folded into `pmdLocal` on its own first open.
+ */
+export const RETIRED_SAVE_COLLECTIONS: readonly RetiredSaveCollection[] = [
+    { name: 'quizAnswers', kind: 'quiz', precedence: null },
+    { name: 'pmdInstall', kind: 'install', precedence: null },
+    {
+        name: 'pmdUnlockLedger',
+        kind: 'unlock',
+        precedence: { field: 'status', rank: { queued: 0, sent: 1 } },
+    },
+    {
+        name: 'pmdFurnitureTransfers',
+        kind: 'transfer',
+        precedence: { field: 'status', rank: { open: 0, settled: 1 } },
+    },
+    {
+        name: 'pmdTrades',
+        kind: 'trade',
+        precedence: {
+            field: 'phase',
+            rank: { escrowing: 0, committing: 0, escrowed: 1, committed: 1, done: 2, refunded: 2, reclaimed: 2, void: 2 },
+        },
+    },
+    {
+        name: 'pmdPendingGrants',
+        kind: 'grant',
+        precedence: { field: 'status', rank: { queued: 0, delivering: 1, settled: 2 } },
+    },
+];
+
+/**
+ * A kind's precedence as the fold engine takes it (`SaveFold.precedence`,
+ * `save-fold.ts`): how far along a row is. The engine files an incoming row
+ * over the stored one only when its rank is STRICTLY higher, so a settled
+ * grant is never made owed again, which is the double payment the grant
+ * ledger exists to prevent. A value this build does not rank (a later
+ * build's status) is NaN, which compares higher than nothing, so the stored
+ * row stays either way round. No precedence ranks every row the same: the
+ * stored install id and quiz answer always win.
+ */
+export function foldRank(precedence: FoldPrecedence | null): (row: Readonly<Record<string, unknown>>) => number {
+    return row => {
+        if (!precedence) return 0;
+        const value = row[precedence.field];
+        return typeof value === 'string' && Object.hasOwn(precedence.rank, value) ? precedence.rank[value] : Number.NaN;
+    };
+}

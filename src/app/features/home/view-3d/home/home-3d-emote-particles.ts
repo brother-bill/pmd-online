@@ -35,6 +35,13 @@ export interface EmoteParticleSpot extends ParticleFlipbookSpot {
  * (`Camp3dSparkleSource.player`).
  */
 export { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
+/**
+ * The flipbook itself, for the room's ambience (`Home3dScene.syncAmbience`):
+ * a room whose rows name one waits on its sheet's picture anyway, so it
+ * waits on this chunk too, and the room's first draw carries neither
+ * (2026-12-21, paying for the diary lying on its table, doc 30 A6).
+ */
+export { ParticleFlipbook } from '../../../../shared/lib/three/particle-flipbook';
 
 /** How long a one-shot sheet plays, ms: its row at the 2D loader's rate. */
 export { particleFlipbookMs as emoteParticleMs } from '../../../../shared/lib/three/particle-flipbook';
@@ -44,19 +51,16 @@ export { particleFlipbookMs as emoteParticleMs } from '../../../../shared/lib/th
  * speaker's feet as the view stands them (`feet`, world units), as high as
  * 2D plays it over them (`lift`, sprite px at the views' px-to-world scale,
  * the scale `chatHeadWorld` is in), from its own start for one play.
- * `liftScale` is how many times its true size the body is drawn there
- * (`ActorSteadyScale.worldScaleAt`), so the particle stays at the drawn head.
  */
 export function emoteParticleSpot(
     effect: Pick<WalkEffectFrame, 'startedMs' | 'lift'>,
     feet: { readonly x: number; readonly y: number; readonly z: number },
     sheet: ParticleFlipbookSheet,
-    liftScale = 1,
 ): EmoteParticleSpot {
     return {
         sheet: sheet.key,
         x: feet.x,
-        y: feet.y + (effect.lift ?? 0) * HOME_3D_WORLD_PER_PX * liftScale,
+        y: feet.y + (effect.lift ?? 0) * HOME_3D_WORLD_PER_PX,
         z: feet.z,
         startedMs: effect.startedMs,
         endMs: effect.startedMs + particleFlipbookMs(sheet),
@@ -72,8 +76,6 @@ export interface EmoteParticlesOptions {
     readonly texture: (sheet: ParticleFlipbookSheet) => Promise<THREE.Texture>;
     /** The speaker's feet in the view's world for an effect's frame px; null to play nothing. */
     readonly place: (effect: WalkEffectFrame) => { readonly x: number; readonly y: number; readonly z: number } | null;
-    /** How many times its true size a body standing on `feet` is drawn (the view's steady size); absent, 1. */
-    readonly liftScale?: (feet: { readonly x: number; readonly y: number; readonly z: number }) => number;
 }
 
 /**
@@ -111,7 +113,7 @@ export class EmoteParticles {
             const feet = sheet ? this.options.place(effect) : null;
             if (!sheet || !feet) continue;
             // Handed out under the key it was asked by.
-            started.push({ ...emoteParticleSpot(effect, feet, sheet, this.options.liftScale?.(feet) ?? 1), sheet: effect.sheet });
+            started.push({ ...emoteParticleSpot(effect, feet, sheet), sheet: effect.sheet });
         }
         this.player.add(started);
     }

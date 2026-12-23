@@ -3,17 +3,23 @@ import { ACCESSORIES, isEarnedAccessory } from './accessories.config';
 import {
     CRAFT_RECIPES,
     CRAFT_STATIONS,
+    CRAFT_STATION_LEVEL,
+    CRAFT_TABLE_UPGRADES,
+    RETIRED_STATION_LEVEL,
+    craftLevelOf,
     craftRecipeForEarnedBy,
     craftedAccessoryEarnedBy,
     getCraftRecipe,
+    levelFromStations,
+    upgradeLevelOf,
     NEVER_CRAFTABLE_ITEMS,
     starterCraftRecipeIds,
     type CraftRecipeDef,
-    type CraftStationId,
+    type CraftTeachingGate,
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
-import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
+import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
 import { spendPlan } from '../lib/craft-resolver/craft-resolver';
 import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable, materialSources } from '../lib/craft-resolver/craft-catalog';
 import { FISHING_PRIZES } from './fishing/fishing.config';
@@ -47,7 +53,7 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('no_such_recipe')).toBeUndefined();
     });
 
-    it('ships the refining steps, every crafting tool, the crafted stations and v2\'s power-ups', () => {
+    it('ships the refining steps, every crafting tool, the Tool Rack and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
         // Six steps, v2's second way to string (from plant fiber), its
         // paper and dye, and the garden's Compost (doc 31 v2).
@@ -70,8 +76,8 @@ describe('craft-recipes.config', () => {
             .sort();
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
         const outputs = new Set(furniture.map(recipe => recipe.output.id));
-        expect(crafted.filter(id => !outputs.has(id))).toEqual([]);
-        expect(crafted).toContain('anvil');
+        // …but the five stations the table took over, which nobody can get any more.
+        expect(crafted.filter(id => !outputs.has(id))).toEqual(Object.keys(RETIRED_STATION_LEVEL).sort());
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
         const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         const powerUps = CRAFT_RECIPES.filter(recipe => craftCategory(recipe) === 'powerup');
@@ -165,7 +171,8 @@ describe('craft-recipes.config', () => {
         ]);
         for (const recipe of wearables) {
             expect(recipe.id, recipe.id).toBe(recipe.output.id.replace(/-/g, '_'));
-            expect(recipe.learn, recipe.id).toBe('scroll');
+            // The guild badge is the guild induction's (doc 53 §15); a scroll teaches every other.
+            expect(recipe.learn, recipe.id).toBe(recipe.id === 'guild_badge' ? 'story' : 'scroll');
             expect(recipe.output.qty, recipe.id).toBe(1);
             const def = ACCESSORIES.find(row => row.id === recipe.output.id)!;
             expect(isEarnedAccessory(def), def.id).toBe(true);
@@ -185,32 +192,36 @@ describe('craft-recipes.config', () => {
         expect(craftRecipeForEarnedBy(undefined)).toBeUndefined();
     });
 
-    it('makes every station from what stations made before it can make (doc 53 §3.1)', () => {
-        // Which stations an item needs, all the way down: its recipe's own
-        // station, plus whatever its inputs and tools need. A raw find needs
-        // none. A station whose own recipe needs that station is one only
-        // crafting could ever enter: the Anvil from ingots, say.
-        const needs = new Map<string, Set<CraftStationId>>();
-        const stationsFor = (itemId: string): Set<CraftStationId> => {
-            const known = needs.get(itemId);
-            if (known) return known;
-            const recipe = MADE_BY.get(itemId)?.[0];
-            const out = new Set<CraftStationId>(recipe ? [recipe.station] : []);
-            needs.set(itemId, out);
-            for (const from of recipe ? prerequisites(recipe) : []) {
-                for (const station of stationsFor(from)) out.add(station);
+    it('upgrades the table from raw finds and shop goods, so no level waits on a scroll', () => {
+        expect(CRAFT_TABLE_UPGRADES.map(upgradeLevelOf)).toEqual([2, 3]);
+        for (const upgrade of CRAFT_TABLE_UPGRADES) {
+            expect(CRAFT_RECIPES).not.toContain(upgrade);
+            for (const { itemId } of upgrade.inputs) {
+                expect(MADE_BY.get(itemId), `${upgrade.id}: ${itemId}`).toBeUndefined();
+                expect(materialSources(itemId).length, `${upgrade.id}: ${itemId}`).toBeGreaterThan(0);
             }
-            return out;
-        };
-        for (const recipe of CRAFT_RECIPES.filter(r => getFurnitureDef(r.output.id)?.category === 'workshop')) {
-            const station = getFurnitureDef(recipe.output.id)?.station;
-            expect(recipe.station, recipe.id).toBe('table');
-            expect(recipe.learn, recipe.id).toBe('scroll');
-            if (station) expect([...stationsFor(recipe.output.id)], recipe.id).not.toContain(station);
+            for (const tool of upgrade.tools ?? []) expect(WORKSHOP_TOOLS, upgrade.id).toContain(tool);
         }
-        // …and every station kind has a row to make (or buy) it.
-        const placeable = new Set(Object.values(FURNITURE_REGISTRY).map(def => def.station).filter(Boolean));
-        expect([...placeable].sort()).toEqual([...CRAFT_STATIONS].sort());
+    });
+
+    it('opens every recipe at some level, with no recipe below its own trade', () => {
+        for (const recipe of CRAFT_RECIPES) {
+            expect(craftLevelOf(recipe), recipe.id).toBeGreaterThanOrEqual(CRAFT_STATION_LEVEL[recipe.station]);
+            expect(craftLevelOf(recipe), recipe.id).toBeLessThanOrEqual(3);
+        }
+        for (const id of ['escape_orb', 'warp_orb', 'power_drink']) expect(craftLevelOf(getCraftRecipe(id)!), id).toBe(3);
+        expect(craftLevelOf(getCraftRecipe('glass')!)).toBe(2);
+    });
+
+    it('credits each retired station with a level that opens all it could make', () => {
+        for (const [id, level] of Object.entries(RETIRED_STATION_LEVEL)) {
+            const station = getFurnitureDef(id)!.station!;
+            for (const recipe of CRAFT_RECIPES.filter(row => row.station === station)) {
+                expect(craftLevelOf(recipe), `${id}: ${recipe.id}`).toBeLessThanOrEqual(level);
+            }
+        }
+        expect(levelFromStations([])).toBe(1);
+        expect(levelFromStations(['anvil', 'sewing_machine', 'chest'])).toBe(3);
     });
 
     it('names only real rows: inputs and tools in ITEM_REGISTRY, an output where its kind says', () => {
@@ -415,6 +426,20 @@ describe('craft-recipes.config', () => {
     });
 
     describe('v2 (doc 53 §15)', () => {
+        /** The recipes the story and the rank ladder teach, and what teaches each. */
+        const TAUGHT: Readonly<Record<string, CraftTeachingGate>> = {
+            statue_lugia: { kind: 'beat', beat: 'act1.lugia' },
+            statue_groudon: { kind: 'beat', beat: 'act2.groudon' },
+            statue_jirachi: { kind: 'beat', beat: 'act2.jirachi-day-7' },
+            statue_manaphy: { kind: 'beat', beat: 'square.pond' },
+            guild_badge: { kind: 'beat', beat: 'act1.guild-induction' },
+            trophy_bronze: { kind: 'rank', tier: 2 },
+            trophy_silver: { kind: 'rank', tier: 3 },
+            trophy_gold: { kind: 'rank', tier: 4 },
+            trophy_diamond: { kind: 'rank', tier: 5 },
+            trophy_master: { kind: 'rank', tier: 9 },
+        };
+
         it('fills every station with a trade of its own, about sixty recipes or more in all', () => {
             expect(CRAFT_RECIPES.length).toBeGreaterThanOrEqual(60);
             for (const station of CRAFT_STATIONS) {
@@ -431,7 +456,7 @@ describe('craft-recipes.config', () => {
         it('files each recipe under what it makes', () => {
             expect(craftCategory(getCraftRecipe('plank')!)).toBe('material');
             expect(craftCategory(getCraftRecipe('hammer')!)).toBe('tool');
-            expect(craftCategory(getCraftRecipe('anvil')!)).toBe('tool');
+            expect(craftCategory(CRAFT_TABLE_UPGRADES[0])).toBe('tool');
             expect(craftCategory(getCraftRecipe('statue_guild')!)).toBe('statue');
             expect(craftCategory(getCraftRecipe('doll_eevee')!)).toBe('statue');
             expect(craftCategory(getCraftRecipe('mission_board')!)).toBe('decor');
@@ -497,14 +522,13 @@ describe('craft-recipes.config', () => {
             for (const id of rewards) expect(isNeverCraftable(id), id).toBe(true);
         });
 
-        it('wires the art order: one recipe a piece, on the station it names, each a scroll for now', () => {
+        it('wires the art order: one recipe a piece, on the station it names, learned the way it names', () => {
             // docs/art/orders/2026-11-18-crafting-art-order.md. Its story and
-            // rank learn sources (Lugia, Jirachi, Manaphy, Groudon, the five
-            // trophies, the guild badge) do not exist yet, so all are scrolls.
+            // rank pieces are pinned row by row below; the rest are scrolls.
             const station = (id: string) => getCraftRecipe(id)?.station;
             for (const { id } of CRAFTING_V2_PIECES) {
                 expect(getCraftRecipe(id)?.output, id).toEqual({ kind: 'furniture', id, qty: 1 });
-                expect(getCraftRecipe(id)?.learn, id).toBe('scroll');
+                expect(getCraftRecipe(id)?.learn, id).toBe(id in TAUGHT ? (TAUGHT[id].kind === 'beat' ? 'story' : 'rank') : 'scroll');
             }
             for (const id of [...STARTER_TENT_IDS, 'cafe_juice_press', 'tile_signal']) {
                 expect(getCraftRecipe(id)?.output.id, id).toBe(id);
@@ -521,6 +545,27 @@ describe('craft-recipes.config', () => {
             expect(getCraftRecipe('dye')!.output).toEqual({ kind: 'item', id: 'dye', qty: 4 });
             for (const id of ['pecha_scarf_look', 'xray_specs_look', 'guild_badge', 'ribbon_bow']) {
                 expect(getCraftRecipe(id)?.output.kind, id).toBe('accessory');
+            }
+        });
+
+        it('teaches ten recipes from the story and the rank ladder, and no others', () => {
+            const taught = CRAFT_RECIPES.filter(recipe => recipe.learn === 'story' || recipe.learn === 'rank');
+            expect(Object.fromEntries(taught.map(recipe => [recipe.id, recipe.taughtBy]))).toEqual(TAUGHT);
+        });
+
+        it('gives every story and rank row a gate of its own kind and no themes, and no other row a gate', () => {
+            const kinds = { story: 'beat', rank: 'rank' } as const;
+            for (const recipe of CRAFT_RECIPES) {
+                if (recipe.learn !== 'story' && recipe.learn !== 'rank') {
+                    expect(recipe.taughtBy, recipe.id).toBeUndefined();
+                    continue;
+                }
+                expect(recipe.taughtBy?.kind, recipe.id).toBe(kinds[recipe.learn]);
+                expect(recipe.themeTags, recipe.id).toBeUndefined();
+                if (recipe.taughtBy?.kind === 'rank') {
+                    const { tier } = recipe.taughtBy;
+                    expect(RANK_TIERS.some(row => row.tier === tier), recipe.id).toBe(true);
+                }
             }
         });
 

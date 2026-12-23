@@ -48,7 +48,7 @@ const DEFEATED_ID = 'f:';
  * space (inside `.overlay-wrapper`: raw 1920×1080 px, font sizes times
  * `--ui-font-scale`).
  *
- * - **Top bar**: the venue and the bout, the hearts (an icon AND the words,
+ * - **Top bar**: the venue and the bout (a Daily Card's day before it), the hearts (an icon AND the words,
  *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
  *   buttons and How to play (the manual, `JournalService`), which are
  *   always there, and Leave.
@@ -838,14 +838,18 @@ export class ColosseumHudComponent {
         const r = this.receipt();
         if (!r || r.paid) return null;
         const bout = Math.min(r.run.bout, FINAL_BOUT);
-        return bout >= FINAL_BOUT
+        const label = bout >= FINAL_BOUT
             ? this.t('story.colosseum.title.finale')
             : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINAL_BOUT + 1 });
+        // A Daily Card is named with its own day, which a run open over the rollover keeps.
+        return r.daily ? this.t('story.colosseum.daily.bout', { day: r.daily.dayKey, bout: label }) : label;
     });
 
     protected readonly announce = computed(() => {
         const s = this.store.settled();
         if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
+        // Between bouts, why the last press did nothing.
+        if (this.store.stage() === 'ready' && this.refusalText()) return this.refusalText();
         const hop = this.store.hop();
         const item = this.store.item();
         if (item) return this.t('story.colosseum.items.title');
@@ -873,8 +877,9 @@ export class ColosseumHudComponent {
         if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
         if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
         if (c.open) return this.t('story.colosseum.control.open');
-        const w = this.store.watch();
-        if (c.bell !== null && w && w.turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
+        // No scoreboard yet (the fighters are walking in) is before turn 1.
+        const turn = this.store.watch()?.turn ?? 0;
+        if (c.bell !== null && turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
         return this.t('story.colosseum.control.spent');
     }
 

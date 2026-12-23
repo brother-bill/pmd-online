@@ -4,6 +4,9 @@
  * written by `pages/wiki-sections/`). Furniture is left out: its pages
  * belong to the home wiki (`wiki-home`). So is the Egg: it gets an Eggs
  * entry with the hatch (doc 91 §9, EG-6), not an item table. So are the
+ * exclusive items (doc 88): the wiki's `exclusive-items` section
+ * (`wiki-exclusive.content.ts`, /wiki/exclusive-items/) lists them by type
+ * and by line of Pokémon, which is how a player looks for one. So are the
  * lookalikes (doc 06 §3.12): a row here says what `describeItem` says, which
  * for a lookalike is its disguise, so they are listed only in the wiki's
  * "Lookalike items" table (`LOOKALIKE_TABLE`), on the `/wiki/items/` page
@@ -37,8 +40,11 @@ import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
 /** The `items` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/items/';
 
-/** The categories with a page here. Furniture's are the home wiki's; the Egg's is EG-6's Eggs entry. */
-export type PageCategory = Exclude<ItemCategoryId, 'furniture' | 'egg'>;
+/**
+ * The categories with a page here. Furniture's are the home wiki's; the Egg's is EG-6's Eggs entry.
+ * Exclusive items have a wiki section of their own, /wiki/exclusive-items/ (`wiki-exclusive.content.ts`).
+ */
+export type PageCategory = Exclude<ItemCategoryId, 'furniture' | 'egg' | 'exclusive'>;
 
 /** The asset CDN the production build reads (`environment.prod.ts`), no trailing slash. */
 export const ASSET_BASE = environment.assetBaseUrl.replace(/\/+$/, '');
@@ -118,10 +124,10 @@ export const CATEGORY_PAGES: Readonly<Record<PageCategory, CategoryCopy>> = {
         lede: 'A Key opens a sealed staircase, and a Link Box links two of a team member’s moves together.',
     },
     box: {
-        h1: 'Deposit boxes',
-        title: 'Deposit boxes | PMD Online wiki',
-        description: 'Every deposit box in PMD Online, the free Pokémon Mystery Dungeon fan game, found in dungeons and opened back in town.',
-        lede: 'A deposit box is carried out of a dungeon and opened by Xatu at the guild. It is never used from the bag.',
+        h1: 'Deposit boxes and the Treasure Box',
+        title: 'Deposit boxes and the Treasure Box | PMD Online wiki',
+        description: 'Every box in PMD Online, the free Pokémon Mystery Dungeon fan game: the deposit boxes and the Treasure Box, opened back in town.',
+        lede: 'A box is carried out of a dungeon and opened by Xatu in the square. It is never used from the bag.',
     },
     material: {
         h1: 'Crafting materials',

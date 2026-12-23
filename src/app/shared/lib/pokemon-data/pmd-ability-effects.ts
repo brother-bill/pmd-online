@@ -302,8 +302,13 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * ## Afflictions the holder spreads
  *
- * `contactStatus` (Static, Poison Point) is the DEFENDER's: a hit on the
- * holder rolls a status onto whoever struck it. Poison Touch and Toxic
+ * `contactStatus` (Static, Poison Point, Flame Body, Cute Charm, Stench) is
+ * the DEFENDER's: a hit on the holder rolls a status onto whoever struck it.
+ * Static, Poison Point, Flame Body and Cute Charm answer a PHYSICAL hit only
+ * (`physicalOnly`; owner 2026-12-21, #7240, for the first three): a special
+ * move never sets them off, at any range, and a physical ranged move (Rock
+ * Throw) or the regular attack does. Stench answers any damaging hit.
+ * Poison Touch and Toxic
  * Chain are its twin on the attacker's side (`strikeStatus`): once the
  * holder's own damaging hit lands and leaves the target standing, it rolls
  * a status onto the target, after the move's own effects, through the
@@ -680,6 +685,28 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * was: Levitate's footing, Klutz's held-item gate (read off the body's own
  * abilities) and the floor's weather and terrain. None of these draws.
  *
+ * ## Neutralizing Gas
+ *
+ * While a holder stands anywhere on the floor (as Damp does), every other
+ * body's abilities do nothing, on both sides (`suppressOtherAbilities`).
+ * It goes through the door Gastro Acid and Mold Breaker take:
+ * `activeAbilities` (ability-engine.ts) reads `abilitiesNeutralized`
+ * (held-abilities.ts), so every rule and the damage context hear it. The
+ * holder's own abilities work, and so does an ability bound to a species or
+ * form (`UNSWAPPABLE_ABILITIES`). The state is the floor's: the turn engine
+ * owns one cloud a floor, naming the bodies there that hold the ability,
+ * and hands it to every body on the floor (`TurnEngine.settleNeutralizingGas`)
+ * as the floor begins (before the weather roll, Pickup, Screen Cleaner and
+ * the terrain setters, so a suppressed Drizzle or Surge sets nothing), as a
+ * body arrives (`addEnemy`) or leaves (`removeEntity`), after an ability
+ * swap (`changeAbilities`) and as each round begins. Whether a holder's gas
+ * is on is read when asked: one that faints or takes Gastro Acid lets the
+ * others' abilities back at once. A holder that turns up partway through a
+ * floor leaves the weather and terrain as they were, as a copied weather
+ * ability does. On a party floor each screen works it out from the bodies it
+ * sees, a teammate's mirror among them (its abilities ride its combat
+ * sheet), with no wire field of its own. It reads no RNG.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -722,9 +749,11 @@ export type PMDAbilityMechanic =
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
     | { kind: 'smogonDamage' }
     /**
-     * When the holder is damaged by a physical/contact attacker, roll `chance`
-     * to inflict `status` on that attacker (Static, Poison Point, Flame Body…).
-     * `physicalOnly` narrows it to physical hits (Cute Charm), and the holder
+     * When the holder is damaged by another Pokémon's hit, roll `chance` to
+     * inflict `status` on that attacker. `physicalOnly` narrows it to physical
+     * hits, contact or not (Static, Poison Point, Flame Body, Cute Charm; the
+     * category is tested before the draw, so a special hit draws nothing);
+     * without it any damaging hit counts (Stench). The holder
      * goes in as the status SOURCE, which is what lets an infatuation know who
      * charmed it (and refuse a same-gender or genderless pairing). The
      * attacker's twin, a status the holder's own hit lays, is `strikeStatus`.
@@ -886,6 +915,12 @@ export type PMDAbilityMechanic =
     | { kind: 'unburdenSpeed' }
     /** No explosion resolves while the holder stands on the floor (Damp). */
     | { kind: 'suppressExplosions' }
+    /**
+     * While the holder stands anywhere on the floor, every other body's
+     * abilities do nothing, but for one bound to its species or form
+     * (Neutralizing Gas). See "Neutralizing Gas" in the header. Reads no RNG.
+     */
+    | { kind: 'suppressOtherAbilities' }
     /** Casting a move leaves the holder unable to act next turn (Truant). */
     | { kind: 'pauseAfterMove' }
     /** Sleeping entities within `radius` bleed every turn (Bad Dreams). */
@@ -1851,7 +1886,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        description: "In sunny weather, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
@@ -1867,12 +1902,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Color Change': {
         name: 'Color Change',
         description: 'It has no effect in this game. In the main series it takes on the type of a move that hits it.',
-        // Retyping an entity cannot reach damage here: pmd-damage.ts builds
-        // both sides from the SPECIES name, and type effectiveness is read off
-        // the species' own types, not `stats.types`. A Color Change that
-        // flipped `stats.types` would change the AI's move scoring and the
-        // weather chip immunity while every damage roll carried on as before —
-        // an ability that half-works reads as a bug, so it does not fire.
+        // Declined while a retype could not reach damage. A type change with
+        // one fixed result is a status now (doc 98, `liveTypes`), and a type
+        // chosen by the hit is AI Brooch's (doc 88 §8 EX-6g,
+        // `EntityStats.typeShift`), sent to the party. So this one can be
+        // built (doc 88 §11.4); until then it does not fire.
         mechanic: {
             kind: 'declined',
             reason: 'The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll.',
@@ -1935,8 +1969,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Flame Body': {
         name: 'Flame Body',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be burned.',
-        mechanic: { kind: 'contactStatus', status: 'burn', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be burned. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'burn', chance: 0.12, physicalOnly: true },
     },
     'Flash Fire': {
         name: 'Flash Fire',
@@ -1951,10 +1986,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Forecast: {
         name: 'Forecast',
         description: 'It has no effect in this game. In the main series it changes type with the weather.',
-        // Same wall as Color Change: the damage path types both sides from
-        // the species. Castform's three forms are also separate species rows,
-        // and swapping an entity's species mid-floor is a sprite/atlas change,
-        // not a stat one.
+        // Castform's three weather forms are species rows of their own, so
+        // this is a forme change (`battle-formes.ts`) that follows the sky,
+        // not a type state like Soak's (doc 98 §1). Not built.
         mechanic: {
             kind: 'declined',
             reason: 'Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts.',
@@ -1978,7 +2012,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Guts: {
         name: 'Guts',
-        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken them.',
+        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken any of its hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Huge Power': {
@@ -2124,8 +2158,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Poison Point': {
         name: 'Poison Point',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be poisoned.',
-        mechanic: { kind: 'contactStatus', status: 'poison', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be poisoned. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'poison', chance: 0.12, physicalOnly: true },
     },
     Pressure: {
         name: 'Pressure',
@@ -2253,8 +2288,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Static: {
         name: 'Static',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be paralyzed.',
-        mechanic: { kind: 'contactStatus', status: 'paralysis', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be paralyzed. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'paralysis', chance: 0.12, physicalOnly: true },
     },
     Steadfast: {
         name: 'Steadfast',
@@ -2267,6 +2303,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         // Terrified landed with G4d, and this needed no new mechanic at all:
         // "roll a chance to inflict a status on whoever hit me" is exactly
         // Static's and Poison Point's row, with a different status in it.
+        // Unlike theirs it answers ANY damaging hit, special too: the owner's
+        // physical-only call (2026-12-21, #7240) named Static, Poison Point
+        // and Flame Body, not Stench.
         mechanic: {
             kind: 'contactStatus',
             status: 'terrified',
@@ -2305,7 +2344,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        description: "In rain, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {
@@ -2537,6 +2576,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: 'Its pulse moves, such as Dark Pulse and Aura Sphere, deal 1.5 times their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
+    // Gallade's second ability since #7033 (today's pair for Gen 1-4).
+    Sharpness: {
+        name: 'Sharpness',
+        description: 'Its slicing moves, such as Leaf Blade and Night Slash, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
     'Sheer Force': {
         name: 'Sheer Force',
         description: 'Its moves never cause their extra effects, such as a burn or a stat drop, and a move that has one deals 1.3 times its damage instead.',
@@ -2628,14 +2673,14 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sand Rush': {
         name: 'Sand Rush',
-        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        description: "In a sandstorm, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         // Swift Swim's and Chlorophyll's rule, in its own weather: a speed
         // ability's extra action, as this engine reads those two.
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sandstorm' },
     },
     'Slush Rush': {
         name: 'Slush Rush',
-        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        description: "In hail, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
     },
     Gluttony: {
@@ -3376,6 +3421,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
             kind: 'declined',
             reason: 'Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll.',
         },
+    },    // ─── Neutralizing Gas (#7033): Koffing and Weezing's second ability ───
+    'Neutralizing Gas': {
+        name: 'Neutralizing Gas',
+        description:
+            "While it is anywhere on the floor, the abilities of every other Pokémon there, on both sides, do nothing: a foe's Intimidate no longer weakens a physical hit, and a Pokémon with Levitate is hit by Ground-type moves. Its own abilities still work, and so does an ability that belongs to a species or form, such as Stance Change, Schooling or Disguise. When it faints or leaves the floor, the others' abilities work again at once. When a floor begins with it there, the others' weather and terrain abilities, such as Drizzle or Electric Surge, set nothing; when it turns up partway through a floor, the weather and terrain already there stay. What a Pokémon's abilities did as it was built stays as it was: Levitate still carries it over water and lava. On a party floor it works the same way, on any player's team or on the wild side: each player's game reads it from the Pokémon it sees.",
+        mechanic: { kind: 'suppressOtherAbilities' },
     },
 };
 

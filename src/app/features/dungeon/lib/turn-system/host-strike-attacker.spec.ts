@@ -112,7 +112,7 @@ function harness(moves = ['Ember', 'Thunder Shock'], links: boolean[] = [false])
     let settle: (landed: boolean) => void = () => undefined;
     const send = vi.fn((request: HostStrikeRequest): HostStrikeTicket | null => {
         requests.push(request);
-        return { settled: new Promise<boolean>(resolve => (settle = resolve)) };
+        return { settled: new Promise<boolean>(resolve => (settle = resolve)), swungTo: () => undefined };
     });
     const ppOf = (move: string) =>
         internals.ppTracker.getMoveSlotsForEntity('player')!.find(slot => slot.name === move)!.currentPp;
@@ -273,6 +273,14 @@ describe('what the host resolved, applied on our own screen (doc 55 §4.1, §4.5
         ]);
         // Every one of those lines is in the strike's own log already.
         expect(h.store.lines).toEqual([]);
+    });
+
+    it('shuts the moves the host says it got sealed, once each, and no move the leader does not know', () => {
+        const h = harness();
+        h.engine.applyOwnStrikeSelf({ sealed: ['Ember', 'Not My Move'] });
+        h.engine.applyOwnStrikeSelf({ sealed: ['Ember'] });
+        expect(h.adapter.stats.sealedMoves).toEqual(['Ember']);
+        expect(h.engine.canEntityUseMove('player', 'Ember')).toBe(false);
     });
 
     it("replays a strike's enemy effects quietly — the event's log says them once", () => {

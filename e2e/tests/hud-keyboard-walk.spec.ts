@@ -64,7 +64,7 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.move', '.chat-panel .chat-move'],
     ['chat.resize', '.chat-panel .chat-resize'],
     ['chat.fold', '.chat-panel .log-fold'],
-    ['chat.channel', '.chat-panel .channel-btn'],
+    ['chat.channel', '.chat-panel .channel-group button'],
     ['chat.log', '.chat-panel [role="log"]'],
     ['chat.quick', '.chat-panel .quick-btn'],
     ['chat.field', '.chat-panel .talk-input'],
@@ -186,9 +186,11 @@ interface PanelBox {
 }
 
 function panelBox(page: Page): Promise<PanelBox> {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
         const panel = document.querySelector<HTMLElement>('section.chat-panel')!;
         const row = panel.querySelector<HTMLElement>('.input-row')!;
+        // A panel just drawn slides in (chat-panel-in): measured where it ends.
+        await Promise.allSettled(panel.getAnimations().map(each => each.finished));
         const box = panel.getBoundingClientRect();
         const style = getComputedStyle(panel);
         const gap = box.bottom - row.getBoundingClientRect().bottom;
@@ -252,7 +254,7 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
     test('on a floor, Tab walks the HUD region by region, a toolbar is one stop, and the arrows stay with the HUD until Escape', async ({ game }) => {
         await game.skipWithoutAssets(DUNGEON_ASSETS);
         const page = game.page;
-        // A partner, so the team column (one stop for every card) is drawn.
+        // A partner, so the team column is drawn inside the party panel's stop.
         await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Piplup'));
         await enterDungeon(page, 'tiny-woods', { seed: TURN_PACING_RUN_SEED });
         await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
@@ -260,12 +262,18 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
 
         const forward = await walk(page, 'Tab');
         expectSeen(forward);
-        // The party panel (Status, the leader's card, the team column as
-        // one stop, its collapse tab), the minimap and the requests, the
-        // bottom bar left to right, then the log.
-        expectInOrder(forward, ['party.status', 'party.member', 'party.team', 'party.collapse', 'map', 'requests', 'toolbar', 'moves', 'items', 'menu', 'chat.fold', 'chat.log']);
-        for (const roving of ['party.team', 'toolbar', 'moves', 'items']) {
+        // The party panel (ONE stop since doc 86 §6 row 1, landing on
+        // Status), the minimap and the requests, the bottom bar left to
+        // right, then the log. Bag and Menu are one stop (§6 row 2): Bag,
+        // or Menu while an empty bag disables Bag.
+        const system = count(forward, 'bag') === 1 ? 'bag' : 'menu';
+        expectInOrder(forward, ['party.status', 'map', 'requests', 'toolbar', 'moves', 'items', system, 'chat.fold', 'chat.log']);
+        for (const roving of ['party.status', 'toolbar', 'moves', 'items']) {
             expect(count(forward, roving), `${roving} is ONE tab stop with roving focus`).toBe(1);
+        }
+        expect(count(forward, 'bag') + count(forward, 'menu'), 'Bag and Menu are ONE tab stop').toBe(1);
+        for (const item of ['party.member', 'party.team', 'party.collapse']) {
+            expect(count(forward, item), `${item} is an item of the party panel's stop, not a stop of its own`).toBe(0);
         }
         await expect(page.locator('.chat-panel')).toHaveClass(/resting/);
 

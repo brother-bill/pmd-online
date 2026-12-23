@@ -1,25 +1,14 @@
 import type { LibIconName } from '@singularity/ngx-ui';
+import { PLAYER_BADGES, isPlayerBadge, type PlayerBadge } from '@singularity/pmd-contracts';
 
-/*
- * LOCAL until the pin moves. The contract's copy of these (`PLAYER_BADGES`,
- * `PlayerBadge`, `isPlayerBadge` and the card's optional `badges` list) is
- * pmd-shared #42, not yet on the pinned libs/pmd-shared. Once the pin
- * carries it, these three give way to the contract's imports, and
- * `cardBadges` reads `card.badges` straight off the typed card. Until then
- * the contract's `PlayerCardSchema` strips `badges` on parse, so a live card
- * shows none (the "absent" case); `MyPlayerCard.helper` already arrives.
+/**
+ * The badges a client knows how to show on a player card (#6137, doc 100 §6)
+ * are the contract's list, so a badge the pin adds needs its view here
+ * (`PLAYER_BADGE_VIEWS` is keyed by every id, and `tsc` says which is missing).
  */
+export { PLAYER_BADGES, isPlayerBadge, type PlayerBadge };
 
-/** The badges a client knows how to show on a player card (#6137), as pmd-shared #42 lists them. */
-export const PLAYER_BADGES = ['sos-rescuer', 'helper', 'playtester'] as const;
-export type PlayerBadge = (typeof PLAYER_BADGES)[number];
-
-/** True for a badge id this client knows how to show (`PLAYER_BADGES`). */
-export function isPlayerBadge(id: string): id is PlayerBadge {
-    return (PLAYER_BADGES as readonly string[]).includes(id);
-}
-
-/** A player card as pmd-shared #42 types it: the card, plus its optional badge ids. */
+/** A player card with its badges: the card, plus its optional badge ids. */
 export type CardWithBadges<C extends object> = C & { badges?: readonly string[] };
 
 /**
@@ -66,6 +55,24 @@ export const PLAYER_BADGE_VIEWS: Readonly<Record<PlayerBadge, PlayerBadgeView>> 
         icon: 'videogame_asset',
         nameKey: 'story.player-card.badges.playtester.name',
         aboutKey: 'story.player-card.badges.playtester.about',
+    },
+    'rescue-regular': {
+        id: 'rescue-regular',
+        icon: 'verified',
+        nameKey: 'story.player-card.badges.rescue-regular.name',
+        aboutKey: 'story.player-card.badges.rescue-regular.about',
+    },
+    'board-regular': {
+        id: 'board-regular',
+        icon: 'assignment',
+        nameKey: 'story.player-card.badges.board-regular.name',
+        aboutKey: 'story.player-card.badges.board-regular.about',
+    },
+    'raid-veteran': {
+        id: 'raid-veteran',
+        icon: 'shield',
+        nameKey: 'story.player-card.badges.raid-veteran.name',
+        aboutKey: 'story.player-card.badges.raid-veteran.about',
     },
 };
 

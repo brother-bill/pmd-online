@@ -42,6 +42,16 @@ export function correctionLabel(entry: Pick<SaveCorrectionEntry, 'path' | 'subje
     return { path: entry.path };
 }
 
+/**
+ * Whether a clamp's subject is an item's English name (`subjectOf` in
+ * `save-correction.ts`), which the notice shows translated. A `roster.N…`
+ * subject is a nickname or a species and is never translated: a Pokémon
+ * named "Apple" keeps its name.
+ */
+export function isItemCorrection(path: string): boolean {
+    return /^(bag|storage)\./.test(path);
+}
+
 /** A clamped value as the player reads it: a number in their language, anything else as it is. */
 export function correctionValue(value: SaveCorrectionEntry['before'], locale: string): string {
     if (typeof value === 'number') return value.toLocaleString(locale);

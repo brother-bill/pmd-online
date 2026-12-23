@@ -22,8 +22,10 @@ import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject, NEVER, of } from 'rxjs';
 import { TownItemUseDialogComponent } from '../town-item-use-dialog/town-item-use-dialog.component';
-import { tmItemId } from '../../../../../shared/config/item-registry';
+import { describeItem, tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { EggService } from '../../../services/egg.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -1625,6 +1627,74 @@ describe('StorageDialogComponent', () => {
                 expect(el.querySelector('app-chat-keyboard')).toBeNull();
                 expect(field(el).readOnly).toBe(false);
             });
+        });
+    });
+
+    describe("item names in the player's language", () => {
+        let pack: ReturnType<typeof switchablePack>;
+
+        beforeEach(() => {
+            pack = switchablePack('es');
+            TestBed.overrideProvider(TranslateService, { useValue: { instant: pack.instant } });
+            TestBed.overrideProvider(PAGE_LANGUAGE, { useValue: pack.language });
+            const save = TestBed.inject(SaveService);
+            const rows = [
+                { itemId: 'oran_berry', qty: 4, stickyQty: 0 },
+                { itemId: 'power_band', qty: 1, stickyQty: 0 },
+            ];
+            vi.spyOn(save, 'getBag').mockResolvedValue(rows);
+            vi.spyOn(save, 'getStorage').mockResolvedValue([
+                { itemId: 'oran_berry', qty: 40, lockedQty: 2 },
+                { itemId: 'reviver_seed', qty: 2, lockedQty: 0 },
+            ]);
+        });
+
+        const names = (el: HTMLElement): string[] =>
+            cells(el).map(cell => cell.querySelector('.name')!.textContent!.trim());
+
+        function search(el: HTMLElement, text: string): string[] {
+            const field = el.querySelector<HTMLInputElement>('lib-game-search input[type="search"]')!;
+            field.value = text;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            fixture.detectChanges();
+            return cells(el).flatMap(cell => cell.querySelector('.name')?.textContent!.trim() ?? []);
+        }
+
+        it('names both sides, the locked bin and the pane in Spanish, the description still English', async () => {
+            const el = await render();
+            expect(names(el)).toEqual(['Baya Aranja', 'Lazo Energía']);
+            expect(cells(el)[0].querySelector('button')!.getAttribute('aria-label')).toMatch(/^Baya Aranja, /);
+            expect(paneTitle(el)).toBe('Baya Aranja');
+            const description = el.querySelector('.panel-desc [lang="en"]')!;
+            expect(description.textContent).toBe(describeItem('oran_berry'));
+            await openSide(el, 'vault');
+            expect(names(el)).toEqual(['Baya Aranja', 'Semilla Revivir', 'Baya Aranja']);
+        });
+
+        it('finds an item by its Spanish name, in any case, and by the English one', async () => {
+            const el = await render();
+            for (const query of ['aranja', 'ARANJA', 'baya', 'oran', 'Oran Berry']) {
+                expect(search(el, query), query).toEqual(['Baya Aranja']);
+            }
+            // Accents fold the same way.
+            expect(search(el, 'energia')).toEqual(['Lazo Energía']);
+            expect(search(el, 'zzz')).toEqual([]);
+        });
+
+        it('follows a language switch with the dialog open, the Egg too', async () => {
+            waitingEgg = egg();
+            const el = await render();
+            pack.language.set('en');
+            fixture.detectChanges();
+            expect(names(el)).toEqual(['Oran Berry', 'Power Band']);
+            expect(paneTitle(el)).toBe('Oran Berry');
+            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!.click();
+            await settle();
+            const eggName = () => el.querySelector('.egg-name')!.textContent!.trim();
+            expect(eggName()).toBe('Egg');
+            pack.language.set('es');
+            fixture.detectChanges();
+            expect(eggName()).toBe('Huevo');
         });
     });
 

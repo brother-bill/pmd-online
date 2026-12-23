@@ -39,15 +39,19 @@ describe('resuming a run another team rescued', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     async function launch(rescued?: boolean) {
+        const settleFloorBoosts = vi.fn(async () => undefined);
         const hub = {
             run,
             session: { isActive: () => false },
+            settleFloorBoosts,
             storyDirector: { bossBeatAt: async () => null },
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         await (rescued === undefined
             ? HubWorldScene.prototype['launchFrozenRun'].call(hub, TINY_WOODS, sosState())
             : HubWorldScene.prototype['launchFrozenRun'].call(hub, TINY_WOODS, sosState(), rescued));
+        // Solo, the floor boosts are read off the parked bag (doc 88 §8, EX-6d).
+        expect(settleFloorBoosts).toHaveBeenCalledExactlyOnceWith({ parked: sosState() });
         return run.consumeResume()!;
     }
 

@@ -386,3 +386,8 @@ Every shared boot recipe passes it:
 3. **Skipping the film on repeat visits.** The ticket is explicit — every
    load, no flag — and that is what shipped. Worth revisiting only with
    real playtest reaction to seeing it on the tenth refresh of a session.
+
+## §8 Open items
+
+- none (owner's call, no work until the project has a name) The game's displayed name: `title.game` is still the placeholder `"PMD Online"` (§7.2).
+- none (idea, not approved: the ticket asked for the film on every load) Skipping the film on repeat visits, to revisit only with playtest reaction (§7.3).

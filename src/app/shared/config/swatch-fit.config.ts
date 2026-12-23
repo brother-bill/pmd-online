@@ -10,6 +10,8 @@ import type { SwatchDef } from './swatch-registry';
  * - `best`: leads its shelf and the editor's list.
  * - `fine`: offered, after the `best` rows.
  * - `unsuited`: never offered — not on the Wares shelf, not in the editor.
+ *   A retired row (`SwatchDef.retired`, the two animated walls whose strip
+ *   never reached the CDN) is refused the same way, by `swatchOffered`.
  *
  * One explicit row per tileset in `DUNGEON_REGISTRY`, as `ZONE_ACCESS` has
  * one per zone, so a new atlas cannot slip onto a shelf unjudged:
@@ -149,9 +151,11 @@ export const SWATCH_FIT: SwatchFitTable = {
 const GRADE_RANK: Record<SwatchGrade, number> = { best: 0, fine: 1, unsuited: 2 };
 
 /**
- * A swatch's grade. An animated (sheet) swatch is always `fine`: it was
- * chosen as a fill in the first place, and its atlas pair is only the still
- * it shows until its strip is on the CDN, not the art being judged.
+ * A swatch's grade. A sheet-shaped row is always `fine`, whatever its
+ * tileset's plain grade: an animated strip was chosen as a fill in the first
+ * place, and a named still floor (`SwatchDef.stillTile`) was kept as an
+ * option by the owner (2026-12-21, #7148 item 5), which is the only way to
+ * lay Miracle Sea's and Waterfall Pond's floors.
  *
  * An atlas with no row reads `fine`, so a gap never hides a theme a player
  * may already own; the spec is what keeps the table whole.
@@ -161,9 +165,12 @@ export function swatchGrade(def: SwatchDef, fit: SwatchFitTable = SWATCH_FIT): S
     return fit[def.art.tileset]?.[def.section] ?? 'fine';
 }
 
-/** Whether a swatch is offered at all: on the shelf, in the editor. */
+/**
+ * Whether a swatch is offered at all: on the shelf, in the editor. A retired
+ * row (`SwatchDef.retired`) never is, whatever its grade.
+ */
 export function swatchOffered(def: SwatchDef, fit: SwatchFitTable = SWATCH_FIT): boolean {
-    return swatchGrade(def, fit) !== 'unsuited';
+    return !def.retired && swatchGrade(def, fit) !== 'unsuited';
 }
 
 /** The order the shelf and the editor list swatches in: grade, then id. */

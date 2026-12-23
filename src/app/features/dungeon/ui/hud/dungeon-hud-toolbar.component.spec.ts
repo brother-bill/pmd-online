@@ -10,13 +10,14 @@ import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The HUD view toolbar (doc 69 §3 [E]): since the owner's 2026-11-03
  * playtest, Face in place alone, with the input that does the same thing
  * drawn beside it; states in ARIA, a pointer press that never takes focus.
  */
-function render() {
+function render(sideways = false) {
     TestBed.resetTestingModule();
     try {
         localStorage.clear();
@@ -26,7 +27,7 @@ function render() {
     TestBed.configureTestingModule({
         imports: [DungeonHudToolbarComponent],
         providers: [
-            { provide: PhoneLayoutService, useValue: { phone: signal(false), portrait: signal(false) } },
+            { provide: PhoneLayoutService, useValue: { phone: signal(sideways), portrait: signal(false), sideways: signal(sideways) } },
             {
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },
@@ -55,6 +56,18 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         const bar = host.querySelector('[role="toolbar"]')!;
         expect(bar.getAttribute('aria-label')).toBe(logText('dungeon.hud.toolbar.aria'));
         expect([...host.querySelectorAll('[data-hud-tool]')].map(b => b.getAttribute('data-hud-tool'))).toEqual(['face']);
+    });
+
+    it('a touch phone on its side shows Face only while it is on, and a tap turns it off (owner 2026-12-23)', () => {
+        const { fixture, tool, store } = render(true);
+        expect(tool('face')).toBeNull();
+        store.setFaceInPlaceToggled(true);
+        fixture.detectChanges();
+        expect(tool('face').getAttribute('aria-pressed')).toBe('true');
+        tool('face').click();
+        fixture.detectChanges();
+        expect(store.faceInPlaceToggled()).toBe(false);
+        expect(tool('face')).toBeNull();
     });
 
     it('names every key that faces in place, and draws its input', () => {
@@ -116,7 +129,7 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         it('names HUD focus mode\'s key, the one that lands on it, and draws it', () => {
             const { tool } = offered();
             expect(tool('skip').getAttribute('aria-keyshortcuts')).toBe('F6');
-            expect(tool('skip').title).toBe(logText('dungeon.hud.log.fold_hint', { label: logText('story.tutorial.skip.label'), key: 'F6' }));
+            expect(tooltipText(tool('skip'))).toBe(logText('dungeon.hud.log.fold_hint', { label: logText('story.tutorial.skip.label'), key: 'F6' }));
             expect(tool('skip').querySelector('lib-game-glyph')?.textContent?.trim()).toBe('F6');
         });
 
@@ -140,7 +153,7 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
             fixture.detectChanges();
             expect(tool('skip').disabled).toBe(true);
             expect(tool('skip').getAttribute('aria-busy')).toBe('true');
-            expect(tool('skip').title).toContain(logText('story.tutorial.skip.busy'));
+            expect(tooltipText(tool('skip'))).toContain(logText('story.tutorial.skip.busy'));
             expect(host.querySelector('[role="status"]')).toBeNull();
             skip.write.working(false);
             skip.write.failure(true);

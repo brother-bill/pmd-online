@@ -159,6 +159,7 @@ test.describe('f3 debug menu', () => {
 
             await page.getByRole('button', { name: /reset story: everything/i }).click();
             await expect(panel.locator('.debug-status')).toContainText('✔');
+            await panel.getByRole('tab', { name: /^player$/i }).click();
             await page.getByRole('button', { name: /reset dungeon progression/i }).click();
 
             await page.waitForFunction(

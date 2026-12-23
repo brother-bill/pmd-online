@@ -24,7 +24,9 @@ import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
 import { EVOLUTION_BANDS, type EvolutionBand } from '../../shared/config/evolution-band.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
+import { TREASURE_BOX } from '../../shared/config/treasure-box.config';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
+import { TREASURE_BOX_PRIZES } from '../../shared/lib/items/treasure-box';
 import { evolutionItemsInBand } from '../../shared/lib/items/evolution-bands';
 import { isTradeable } from '../../shared/lib/items/item-trade';
 import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/items/treasure-rates';
@@ -33,6 +35,7 @@ import { LUMINOUS_RIBBON_ID, evolutionTargets } from '../dungeon/lib/progression
 import { PMD_EVOLUTIONS, type EvoReq } from '../dungeon/lib/progression/pmd-evolution.generated';
 import { evolutionLine } from './lib/evolution-line';
 import { chanceText, listAnd, listOr, percent, sentenceCase, wikiSection } from './lib/wiki-words';
+import { EXCLUSIVE_SECTION_ID, TYPE_ITEMS_TITLE } from './wiki-exclusive.content';
 import type { WikiArt, WikiGalleryFigure, WikiSection, WikiTable, WikiTopic } from './wiki.models';
 
 export const EVOLUTION_SECTION_ID = 'evolution';
@@ -358,6 +361,25 @@ export const CHAMBER_BOX_TABLE: WikiTable = {
     rowArt: DEPOSIT_BOXES.map(box => [item(box.id)]),
 };
 
+/**
+ * The Treasure Box (doc 88 §5): it has no tier and no chamber odds, so it is
+ * in none of the tables above, and both pages that explain boxes say this.
+ */
+export const TREASURE_BOX_TEXT =
+    `A ${TREASURE_BOX.name} has no tier. On an expedition, a foe your team knocks out sometimes leaves one (a ${percent(BALANCE.exclusiveItems.treasureBoxDropChance)} chance). A boss never does. It holds one of ${TREASURE_BOX_PRIZES.length} exclusive items, each of which helps one family of Pokémon just by being in your bag. ${percent(BALANCE.exclusiveItems.treasureBoxTeamShare)} of the time Xatu finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`;
+
+/**
+ * How a box that remembers its foe is opened, every box since 2026-12-22
+ * (doc 88 §8 EX-4d). Beside `TREASURE_BOX_TEXT` wherever that stands: its
+ * last two sentences are the older box's rule.
+ */
+export const TREASURE_BOX_FOE_TEXT =
+    `Every ${TREASURE_BOX.name} you find now remembers which Pokémon left it, and Xatu’s counter says which. What is inside goes by that Pokémon, not by your team. Only an older box, with no Pokémon named, still goes by your team. ${percent(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of the newer boxes hold an ordinary item, the kind a ${BALANCE.exclusiveItems.treasureBoxOrdinaryStars}-star job pays. In the rest, ${percent(BALANCE.exclusiveItems.treasureBoxFoeShare)} of the time the item is one that helps the Pokémon that left the box, if there is any. Otherwise it can be any of the ${TREASURE_BOX_PRIZES.length}. So to get an item for one Pokémon, knock out that Pokémon.`;
+
+/** How boxes here differ from Explorers of Sky's. */
+export const BOX_DIFFERENCE =
+    `Only the ${TREASURE_BOX.name} holds exclusive items, as the boxes in Explorers of Sky do. A deposit box holds items you cannot find on a floor.`;
+
 /** The boxes a floor can hold (`onFloors`), and the tier-2 ones among them. */
 const FLOOR_BOXES = DEPOSIT_BOXES.filter(box => loot.boxPerItemTile[box.id] !== undefined);
 const FLOOR_TIER2 = FLOOR_BOXES.filter(box => box.tier === 2);
@@ -394,10 +416,10 @@ export const TRADE_VS_POST_TABLE: WikiTable = {
 /** Where Vault goods come from (`MINT_SOURCES`), as the page names each. */
 const MINT_WORDS: Readonly<Record<(typeof MINT_SOURCES)[number], string>> = {
     import: 'Buying from Pelipper’s Import stall',
-    board: `A daily board job: Vault Poké worth ${percent(MARKET_CONFIG.postCreditRate)} of its reward, and at ${MARKET_CONFIG.postCreditItemDifficulty} stars or more one item (${listOr(POST_CREDIT_ITEMS.map(itemName))})`,
-    rescue: `A rescue: ${MARKET_CONFIG.rescuePostCreditPoke} Vault Poké`,
+    board: `A daily board job: up to ${percent(MARKET_CONFIG.postCreditRate)} of its reward in Vault Poké, and at ${MARKET_CONFIG.postCreditItemDifficulty} stars or more one item (${listOr(POST_CREDIT_ITEMS.map(itemName))})`,
+    rescue: `A rescue: up to ${MARKET_CONFIG.rescuePostCreditPoke} Vault Poké`,
     'coin-flip': `A winning daily coin flip: ${MARKET_CONFIG.coinFlipPostCreditPoke} Vault Poké`,
-    raid: `The weekly raid: ${MARKET_CONFIG.raidPostCreditPoke.toLocaleString('en')} Vault Poké for the winners`,
+    raid: `The weekly raid: up to ${MARKET_CONFIG.raidPostCreditPoke.toLocaleString('en')} Vault Poké for the winners`,
     event: 'Events',
 };
 
@@ -409,6 +431,7 @@ export const TRADE_VS_POST_TOPICS: readonly WikiTopic[] = [
     ], table: TRADE_VS_POST_TABLE,
     links: [wikiSection(EVOLUTION_SECTION_ID, 'Evolution items and where they come from')] },
     { title: 'How goods get into your Vault', paragraphs: [
+        'Vault Poké is ordinary Poké kept in your Post wallet. Spend it at the Trade Post, or withdraw it. What you withdraw cannot go back into the wallet.',
         'Only the server puts goods in your Vault. They come from:',
     ], bullets: MINT_SOURCES.map(source => MINT_WORDS[source]),
     more: { paragraphs: [
@@ -532,7 +555,8 @@ export const EVOLUTION_SECTION: WikiSection = {
         { title: 'Rockruff and the hour', paragraphs: [
             `Rockruff evolves into the Lycanroc of the hour on the town clock, the clock the sky in town follows: ${listAnd(ROCKRUFF_EVOLUTIONS.map(evo => `${evo.species} ${evo.condition}`))}.`,
             'The Luminous Spring lists all three forms with their hours written out in your own time, and says what time it is on the town clock. Only the form whose hours it is now can be picked, so to get Lycanroc-Midnight, bring a Rockruff of the right level to the Spring at night on the town clock.',
-            'A Lycanroc can change into the form of the hour at the Luminous Spring, free and as often as you like: bring it at night on the town clock and it may become Lycanroc-Midnight. Its level, moves, IQ, held item and nickname stay the same.',
+            'A Lycanroc\'s form is permanent: the form a Rockruff evolves into is the one it keeps, so choose the hour before you evolve it.',
+            'A Lycanroc you already had before this rule came in may change once, free, into the form of the hour at the Luminous Spring: bring it at night on the town clock and it may become Lycanroc-Midnight. Its level, moves, IQ, held item and nickname stay the same, and after that one change its form is permanent too.',
         ], difference: 'In the main series only a Rockruff with Own Tempo becomes Dusk Form, in one evening hour. Here any Rockruff can, for the whole dusk.',
         figure: ROCKRUFF_CHART },
         { title: 'Evolution items', paragraphs: [
@@ -568,7 +592,11 @@ export const TREASURE_SECTION: WikiSection = {
     sources: [
         'src/app/shared/config/deposit-box.config.ts',
         'src/app/shared/lib/items/deposit-box.ts',
+        'src/app/shared/config/treasure-box.config.ts',
+        'src/app/shared/lib/items/treasure-box.ts',
         'src/app/shared/lib/dungeon-detour/dungeon-detour.ts',
+        'src/app/shared/config/exclusive-items/exclusive-chamber-placements.ts',
+        'src/app/features/dungeon/lib/secret-room/exclusive-chamber.ts',
         'src/app/shared/lib/items/treasure-rates.ts',
         'src/app/features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component.ts',
     ],
@@ -583,13 +611,17 @@ export const TREASURE_SECTION: WikiSection = {
             `About ${percent(chamber.perFloor)} of floors have a sealed staircase: a way down you can see, with a lock on it. Step onto it with a Key in your bag and the game asks whether to use it.`,
             `It leads to a sealed chamber: a room with one deposit box and ${chamber.itemsBesideBox} other items. The stairs out of it take you on to the next floor, as the plain stairs would.`,
             'Without a Key it stays shut, so keep the one you find for the next sealed staircase.',
+            `Some floors always have one on an expedition: each floor named in the table under “${TYPE_ITEMS_TITLE}”, and each floor where a legendary Pokémon’s item lies. The item is in the chamber on every visit, beside the deposit box.`,
         ], table: CHAMBER_BOX_TABLE,
         more: { paragraphs: [
             `The tier is the same at every depth: tier 1 ${percent(TREASURE_RATES.chamberBox.byTier[1])}, tier 2 ${percent(TREASURE_RATES.chamberBox.byTier[2])} and tier 3 ${percent(TREASURE_RATES.chamberBox.byTier[3])}. Only which tier-2 box it is changes with the dungeon’s level, moving evenly between level ${shallowLevel} and level ${deepLevel}.`,
-        ] } },
+        ] },
+        links: [wikiSection(EXCLUSIVE_SECTION_ID, 'Exclusive items: the table of type items, and the floor of each Silk')] },
         { title: 'Deposit boxes', paragraphs: [
             'You cannot open a box yourself. Carry it out of the dungeon, and Xatu in the square opens it for free. He will not open one while your bag is full.',
             'Inside is one item, drawn evenly from what that box can hold.',
+            TREASURE_BOX_TEXT,
+            TREASURE_BOX_FOE_TEXT,
         ], table: BOX_TABLE,
         more: { bullets: [
             `A tier-1 box holds one of: ${listAnd(TIER1_PRIZES)}.`,
@@ -598,6 +630,7 @@ export const TREASURE_SECTION: WikiSection = {
             `A tier-3 box holds any of the ${MEGA_STONE_COUNT} Mega stones.`,
             `On a floor, about ${chanceText(loot.anyBoxPerItemTile)} items is a box: ${withArticle(listOr(FLOOR_BOXES.map(box => box.name)))}. The others are never found lying there.`,
         ] },
-        difference: 'Boxes here hold items you cannot find on a floor, not species-only items.' },
+        difference: BOX_DIFFERENCE,
+        links: [wikiSection(EXCLUSIVE_SECTION_ID, 'Exclusive items: what a Treasure Box can hold, and who each item helps')] },
     ],
 };

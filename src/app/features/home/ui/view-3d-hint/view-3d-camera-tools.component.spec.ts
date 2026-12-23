@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
 import { VIEW_3D_PHONE_CAROUSEL, VIEW_3D_PHONE_ROW, View3dCameraToolsComponent, view3dPhoneCarouselWidth, view3dPhoneRowSize, view3dToolSegments, type View3dCameraTool } from './view-3d-camera-tools.component';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 const TOOLS: readonly View3dCameraTool[] = [
     { command: 'turnLeft', icon: 'rotate_left', name: 'Turn left', shortcut: ',' },
@@ -100,24 +101,23 @@ describe('View3dCameraToolsComponent', () => {
     });
 
     describe('the phone row (owner 2026-11-23, then 2026-11-30: icons only, ONE row that scrolls sideways)', () => {
-        /** The camp's phone row as it builds it: the five camera icons (zoom one group), then Decorate (refused here) and "2D view". */
+        /** The camp's phone row as it builds it: the five camera icons (zoom one group), then Residents and Decorate (refused here). */
         const PANEL: readonly View3dCameraTool[] = [
             { command: 'turnLeft', icon: 'rotate_left', name: 'Turn left', shortcut: ',' },
             { command: 'turnRight', icon: 'rotate_right', name: 'Turn right', shortcut: '.' },
             { command: 'zoomIn', icon: 'zoom_in', name: 'Zoom in', shortcut: '=', group: 'Zoom' },
             { command: 'zoomOut', icon: 'zoom_out', name: 'Zoom out', shortcut: '-', group: 'Zoom' },
             { command: 'recentre', icon: 'recenter', name: 'Recenter camera', shortcut: 'C', labelled: false },
+            { command: 'residents', icon: 'group', name: 'Residents', shortcut: 'G' },
             { command: 'decorate', icon: 'edit', name: 'Decorate', shortcut: 'F', refused: true, describedBy: 'why-not' },
-            { command: 'to2d', icon: '2d', name: '2D view', shortcut: 'J' },
         ];
-        /** The house's walking row: zoom, recenter, Residents, Decorate and "2D view". */
+        /** The house's walking row: zoom, recenter, Residents and Decorate. */
         const HOUSE: readonly View3dCameraTool[] = [
             { command: 'zoomIn', icon: 'zoom_in', name: 'Zoom in', group: 'Zoom' },
             { command: 'zoomOut', icon: 'zoom_out', name: 'Zoom out', group: 'Zoom' },
             { command: 'recentre', icon: 'recenter', name: 'Recenter camera' },
             { command: 'residents', icon: 'group', name: 'Residents' },
             { command: 'decorate', icon: 'edit', name: 'Decorate' },
-            { command: 'to2d', icon: '2d', name: '2D view' },
         ];
 
         @Component({
@@ -153,7 +153,7 @@ describe('View3dCameraToolsComponent', () => {
                 expect(button.querySelector('.label')).toBeNull();
                 expect(button.textContent?.trim()).toBe('');
                 expect(button.classList).not.toContain('labelled');
-                expect(button.getAttribute('title')).toBe(PANEL[i].name);
+                expect(tooltipText(button)).toBe(PANEL[i].name);
                 expect(button.getAttribute('aria-keyshortcuts')).toBe(PANEL[i].shortcut);
                 expect(button.hasAttribute('libgamebtn')).toBe(true);
             }
@@ -164,7 +164,7 @@ describe('View3dCameraToolsComponent', () => {
             const { buttons } = renderPanel(tools);
             const recentre = buttons().find(button => button.dataset['command'] === 'recentre')!;
             expect(recentre.getAttribute('aria-label')).toBe('Recenter camera');
-            expect(recentre.getAttribute('title')).toBe('Recenter camera');
+            expect(tooltipText(recentre)).toBe('Recenter camera');
             expect(recentre.textContent?.trim()).toBe('');
         });
 
@@ -216,18 +216,18 @@ describe('View3dCameraToolsComponent', () => {
             decorate.focus();
             expect(document.activeElement).toBe(decorate);
             decorate.click();
-            buttons().find(button => button.dataset['command'] === 'to2d')!.click();
-            expect(host.pressed).toEqual(['decorate', 'to2d']);
+            buttons().find(button => button.dataset['command'] === 'residents')!.click();
+            expect(host.pressed).toEqual(['decorate', 'residents']);
             // Only a refused one says so.
             expect(buttons().filter(button => button.hasAttribute('aria-disabled'))).toEqual([decorate]);
         });
 
         it('Enter and Space both press a row button', () => {
             const { buttons, host } = renderPanel();
-            const to2d = buttons().find(button => button.dataset['command'] === 'to2d')!;
-            pressActivationKey(to2d, 'Enter');
-            pressActivationKey(to2d, ' ');
-            expect(host.pressed).toEqual(['to2d', 'to2d']);
+            const residents = buttons().find(button => button.dataset['command'] === 'residents')!;
+            pressActivationKey(residents, 'Enter');
+            pressActivationKey(residents, ' ');
+            expect(host.pressed).toEqual(['residents', 'residents']);
         });
 
         it('publishes its count and runs, for its natural width (view3dPhoneRowSize)', () => {

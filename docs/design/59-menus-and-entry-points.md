@@ -37,7 +37,7 @@ of its dialogs. This doc lists them, sets the rule for which way is the
 | **Dungeon ground menu** | `features/dungeon/ui/hud/dungeon-ground-menu.component.ts` (`mainRows`, `teamRows`) | Moves, Items, Team, Options, Report a bug, then the context rows (Share seed, Stairs, Rest, Mega, Dev tools, Skip tutorial). Team lists you, your allies and your online teammates, then Connection (the party status screen), shown only in a co-op party (owner, 2026-12-17, §3.2). At `ee3ca58c` it was Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
 
 The in-game control reference already says **"Menu / Items: Tab / Esc"**
-(`audio-settings-dialog.component.ts:210`). Only the dungeon behaves that way.
+(`settings-dialog.component.ts:210`). Only the dungeon behaves that way.
 
 ### 1.2 Stations, per map
 
@@ -62,7 +62,7 @@ Walk up, press E. Each map's `openStation` is the one switch.
 | **Party status** (Connection since 2026-12-17) | Dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`); Play Together's button `party-dialog.component.ts:482` |
 | **World roster** | Tab → Zosma & Reports → Zosma (Tab → Zosma in a build with no server); Play Together's button `party-dialog.component.ts:490` |
 | **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
-| **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
+| **Settings** (`settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
 | **World map** | gate (step onto it, or its `[E]` prompt); Enter in the square until 2026-11-01, when the owner gave Enter back to chat |
 | **Home residents** | residents hotkey `plot.scene.ts:836`; home editor button `home-editor.component.ts:1798` |
 | **Restaurant lobby, records** | their stations; the title card's Cook together / Records |
@@ -259,11 +259,15 @@ submenu, and two of those three do nothing.
 *Owner's alternative:* keep Controls as its own Tab row and title row next
 to Settings.
 
-*As built* (#800): `AudioSettingsDialogComponent` has a **Change
+*As built* (#800): the Settings dialog has a **Change
 controls…** button that opens `ControlsDialogComponent` over it, so the
 remap screen's Done lands back in Settings, from every surface that opens
-Settings. The title menu's submenu is one Settings row. (The class name no
-longer fits what it holds; #800 left the rename as a follow-up.)
+Settings. The title menu's submenu is one Settings row. #800 left the old
+name, `AudioSettingsDialogComponent`, which no longer fit what it holds; it
+was renamed on 2026-12-21 to `SettingsDialogComponent`
+(`features/settings/ui/dialog/settings-dialog/`), opened by key as
+`SETTINGS_DIALOG` (`core/dialogs/settings.dialog.ts`) and registered by
+`provideSettingsDialog()`. Its element is `app-settings-dialog`.
 
 ### 3.4 Escape opens the Tab menu in town
 
@@ -376,10 +380,15 @@ Found while taking the inventory. Each is a ticket of its own:
   (`:128`, `:162`), but nothing calls `isRemembered('post')` or
   `isRemembered('yard')`. The Trade Post and Play Yard doors read story
   beats instead.
-- **Portrait-loading code is copied in four dialogs**, each with its own
+- ~~**Portrait-loading code is copied in four dialogs**, each with its own
   `loadPortraits`, for example `team-management-dialog`,
   `home-residents-dialog`, `partner-select-dialog` and
-  `travelling-pokemon-pane`.
+  `travelling-pokemon-pane`.~~ Fixed: a list of portraits is one
+  `SpeciesArtCache` (`shared/components/species-art-note/species-art-cache.ts`,
+  one lookup per `PortraitSubject`, held in a signal). Team management, the
+  residents and the traveling-Pokémon pane were on it already. The partner pick,
+  the starter choice, the Daily Dig and the stash labels moved onto it on
+  2026-12-21, so no component keeps its own URL map any more.
 
 
 ## Journal (ticket 2002, 2026-10-14)
@@ -399,3 +408,12 @@ The existing handbook remains an English edition. Journal chrome and the
 Co-op turns subsection are translated into en/es/ja. The subsection cites
 doc 10 §2.1: danger-scoped rounds, five tiles, a per-player 25-second clock,
 and exempt cutscene readers. No server authority or new co-op rule is added.
+
+## Open items
+
+- none (nothing left undone: all seven §3 decisions and §4's doc edits
+  landed by 2026-10-13, and the "Not in scope" findings have since been
+  answered in code: the Post Office and Guild Grounds read
+  `isRemembered('post')` and `isRemembered('yard')`, every portrait list
+  loads through the shared `SpeciesArtCache` (2026-12-21), and §3.3's
+  rename to `SettingsDialogComponent` is done (2026-12-21))

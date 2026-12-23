@@ -38,7 +38,8 @@ building, MP-1).
 - **Characters are the lake's `PmdBillboard`**: pixel-snapped,
   eight-direction rows picked from the camera. Paper Mario's flip is a
   subset of that.
-- **The 2D room stays** the simulation, the fallback (no WebGL 2, a lost context; save-data opens 3D at the Low preset since 2026-11-19) and a choice the player can always make. **3D is the default** (owner, 2026-10-07): #1651 flips it for the editor, and walk mode is the default the day it ships (H58-W6).
+- **The 2D room stays** the simulation and the fallback (no WebGL 2, a lost context; save-data opens 3D at the Low preset since 2026-11-19). **3D is the default** (owner, 2026-10-07): #1651 flips it for the editor, and walk mode is the default the day it ships (H58-W6).
+- **2D-only mode** (owner 2026-12-21): the player can no longer choose 2D. Where the device cannot draw 3D, or the room's 3D failed this session, the 2D room is the default room with nothing placed, nothing is customizable (Decorate is hidden and the editor does not open), and a notice once per visit to the house asks for a bug report (`View2dOnlyService`). The save is never changed by it.
 - **Furniture gets a 3D kind** (§2): `card` (today), `box` (built from the art the row already has: top face and front face cut from the sprite), `turnaround` (PixelLab views picked by the piece's rotation), and the existing floor and wall decals. A rule assigns every row a kind, and a registry field `view3d` overrides it.
   - **Box** costs no generations and covers about 44 rows: the tables, counters, shelves, cupboards and chests. Each row's cut is measured from its pixels and confirmed by eye.
   - **Turnaround** covers the 21 pieces a box cannot draw: beds, seating, the irregular stations and the bath. The walk camera turns only ±20°, so a piece only ever shows the one view for its rotation: 78 views in all, 195–420 of the 1,515 generations left (§2.5), plus the Driftwood pilot, which is already generated.
@@ -912,3 +913,20 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
     - "Runs" is read as one unbroken run. Ink summed across a row passes on the outlines of things standing on a top (the counter's kettle, the desk's lamp).
     - The 25 rejects are in `BOX_CUT_REJECTED` with what the sheet showed. Eight are a cut in the wrong place. Seventeen have no line to find: round or corner-on art, a shade step between top and front (the three blocks), or an edge broken by what stands on it (the trophies, the dining table's runner).
     - So §2.4's "about 44 boxes" is 19 today, and the 25 stay cards. Raising it needs either a hand-confirmed cut the rule does not measure (the field's comment forbids that today) or a redraw with an outline under the top.
+
+## Open items
+
+- #1652 done: every §7 ticket landed by 2026-10-08 ([As built](#as-built-2026-10-12)
+  maps each to its PR).
+- none (conditional: only if the walk-mode PR's heap and texture report at
+  the phone profile came in over budget) Sleep Phaser's renderer textures for
+  the room's atlases while walk mode draws (§1.7, Memory).
+- none (no decision to raise it: the field forbids a hand-confirmed cut) The
+  25 box candidates that stay cards (`BOX_CUT_REJECTED`); more boxes need a
+  rule change or a redraw with an outline under the top (§8 item 10).
+- none (owned by doc 53's Open items, CR-8) The recipe prize kind on the
+  yard and pond walls (§5, §8 item 3).
+- none (parked by §5, not approved) More crops, a comfort score, set bonuses
+  beyond cosmetics, a trophy display, a "Storage Chest" starter recipe, a
+  visitor guestbook, per-chest contents, diagonal turnaround views and
+  stacking. The Tripo models and the yard in 3D were taken up by doc 67.

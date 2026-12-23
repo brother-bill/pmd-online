@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ES_PACK } from '../../../../testing/es-pack';
 import { AssetService } from '../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
 import { portraitOf, speciesPortrait } from '../../lib/portraits/species-portrait';
@@ -95,6 +96,20 @@ describe('PmdTradeSummaryComponent', () => {
         expect(heading.classList).toContain('sr-only');
         expect(text(heading)).toBe('Trade summary');
         expect(sections[0].getAttribute('aria-labelledby')).toBe(heading.id);
+    });
+
+    it('names the items in Spanish, and follows a language switch while it is up', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('es', ES_PACK as Record<string, string>);
+        const { fixture, el } = render({
+            give: [{ kind: 'item', itemId: 'oran_berry', qty: 3 }],
+            get: [{ kind: 'item', itemId: 'tm_ice_beam', qty: 1 }],
+        });
+        expect(lines(el, 'give')).toEqual(['Oran Berry ×3']);
+        translate.use('es');
+        fixture.detectChanges();
+        expect(lines(el, 'give')).toEqual(['Baya Aranja ×3']);
+        expect(lines(el, 'get')).toEqual(['MT Ice Beam ×1']);
     });
 
     it('gives two summaries different heading ids', () => {

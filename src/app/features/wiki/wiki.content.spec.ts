@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
-    stallSlotsForTier, type BoardDifficulty, type RescueJob,
+    ACQUISITION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
+    stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
@@ -13,11 +13,11 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
-    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
@@ -25,6 +25,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
+    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -37,12 +38,13 @@ import { ReelSim, reelParamsFor } from '../fishing/lib/reel-sim';
 import { fishingEmotes } from '../../shared/config/emotes/emote-registry';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
-import { enText } from '../../../testing/en-pack';
+import { enInstant, enText } from '../../../testing/en-pack';
+import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
-import { MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import { SHARE_CODE_LENGTH, generateShareCode, normalizeShareCode } from '../../shared/lib/net/share-code';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { wildRecruitChance } from '../dungeon/lib/progression/recruitment';
@@ -66,12 +68,16 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
-import { PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
+import { MAX_MOVES } from '../../shared/types/pokemon';
+import type { PmdRosterEntry } from '../../core/services/database/database.service';
+import { hasPitMoveChoice } from '../dungeon/ui/dialog/pit-moves-dialog/pit-move-sheet';
+import { pickedPitMoves, pitCopyOf } from '../dungeon/lib/progression/run-copy';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem, rescueRewardRp } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
@@ -217,7 +223,7 @@ describe('what the game has to offer', () => {
         for (const id of [
             'exploring', 'floors', 'battle', 'moves', 'items', 'traps', 'party', 'recruitment', 'rank',
             'multiplayer', 'trading-rescues', 'home', 'crafting', 'flowers', 'fishing', 'cafe',
-            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure',
+            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure', 'exclusive-items',
         ]) {
             expect(linked.has(id), id).toBe(true);
         }
@@ -324,8 +330,20 @@ describe('battle calculations', () => {
     it('quotes the tuning numbers the engine uses', () => {
         const text = prose('battle');
         expect(text).toContain(ENEMY_DAMAGE_SCALAR_WORDS);
-        for (const row of BALANCE.enemyDamageScalarByLevel) expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(`×${row.scalar}`);
-        expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
+        // Every row of the engine's table, its scalar AND its level bound, is
+        // on the page: a retune that the wiki's words do not follow fails here.
+        const rows = BALANCE.enemyDamageScalarByLevel;
+        rows.forEach((row, i) =>
+            expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(
+                Number.isFinite(row.maxLevel)
+                    ? `×${row.scalar} up to level ${row.maxLevel}`
+                    : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
+            ),
+        );
+        expect(text).toContain(BURN_WORDS);
+        expect(BURN_WORDS).toContain(`${Math.round(BALANCE.burnDamageScalar * 256)}/256`);
+        expect(BURN_WORDS).toContain('physical or special');
+        expect(BURN_WORDS).toContain('unless it has Guts');
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
@@ -414,6 +432,11 @@ describe('player wiki derived tables', () => {
 
     it('lists every status the engine models, and none it does not', () => {
         expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        // Wide Open (Glaive Rush) lasts until its holder's next turn, the
+        // clock only bounding it, and a boss keeps the whole bound.
+        expect(STATUS_TABLE.rows.find(row => row[0] === 'Wide Open')?.slice(2)).toEqual([
+            `Until its next turn, ${BALANCE.wideOpenTurns} turns at most`, 'None', 'Full length',
+        ]);
         const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
         for (const missing of WIKI_CURATED.unmodelledStatuses) {
             expect(labels.has(missing), `${missing} now exists: update the wiki`).toBe(false);
@@ -428,6 +451,14 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         for (const name of listed) expect(isMoveImplemented(name), name).toBe(false);
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+    });
+
+    it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
+        const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
+        for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
+            expect(topic(id, title).links, `${id} / ${title}`).toContainEqual({ label: 'Moves and abilities still open', href: OPEN_MOVES_URL });
+        }
+        expect(OPEN_MOVES_URL).toBe('https://pmd-online.com/wiki/open-moves/');
     });
 
     it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
@@ -463,6 +494,15 @@ describe('player wiki derived tables', () => {
         const sentence = abilityGapSentence();
         expect(sentence).not.toMatch(/\b0 /);
         expect(sentence).toContain(String(ABILITY_COUNTS.declined));
+    });
+
+    it('says Static, Poison Point and Flame Body answer a physical hit only (owner 2026-12-21, #7240)', () => {
+        for (const name of ['Static', 'Poison Point', 'Flame Body']) {
+            const row = ABILITY_TABLE.rows.find(r => r[0] === name);
+            expect(row, name).toBeDefined();
+            expect(row![2], name).toMatch(/\bphysical hit\b/);
+            expect(row![2], name).toContain('A special move never sets it off');
+        }
     });
 
     it('lists every ability a Pokémon or a Mega has that the table does not describe, with who has it', () => {
@@ -654,7 +694,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items, the Egg and exclusive items', () => {
         // The lookalikes have a table of their own (doc 06 §3.12), and are in
         // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
@@ -665,8 +705,10 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table.
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
+            // not a row in an item table. Exclusive items have a section of their
+            // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
+            // lists them by type and by line of Pokémon.
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -705,7 +747,9 @@ describe('player wiki derived tables', () => {
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
         const rows = [HELD_TABLE, STONE_TABLE, FOOD_TABLE, SEED_ORB_TABLE, THROWABLE_TM_TABLE, KEY_BOX_TABLE]
             .flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Tradable at the Trade Post'), name).toBe(isVaultEligible(byName.get(name)!));
         }
@@ -714,7 +758,9 @@ describe('player wiki derived tables', () => {
     it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
         }
@@ -729,10 +775,18 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried', 'traps']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the Goggle Specs show every trap on the map only, in the held table', () => {
+        const goggles = XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('traps'));
+        expect(goggles.map(i => i.id)).toEqual(['goggle_specs']);
+        const row = HELD_TABLE.rows.find(([name]) => name === 'Goggle Specs');
+        expect(row?.[1]).toContain('the minimap shows every trap');
+        expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
     });
 
     it('says the X-Ray Specs mark buried items in the held table', () => {
@@ -787,6 +841,19 @@ describe('player wiki derived tables', () => {
         for (const name of [...STARTER_RECIPES, ...UNUSED_TOOLS]) expect(name).not.toMatch(/_/);
         for (const row of HAUL_TABLE.rows) for (const cell of row) expect(cell, row[0]).not.toMatch(/_/);
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
+    });
+
+    it('names every recipe the story and the ranks teach, and only those', () => {
+        const text = prose('crafting');
+        const names = (learn: string) => CRAFT_RECIPES.filter(recipe => recipe.learn === learn)
+            .map(recipe => recipe.output.kind === 'accessory'
+                ? CRAFT_WEARABLE_NAMES[recipe.output.id]
+                : getItemDef(recipe.output.id)!.name);
+        expect(STORY_RECIPES).toEqual(names('story'));
+        expect(text).toContain(`The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}.`);
+        expect(RANK_RECIPES.map(line => line.split(' at ')[0])).toEqual(names('rank'));
+        expect(RANK_RECIPES.map(line => line.split(' at ')[1])).toEqual(['Bronze', 'Silver', 'Gold', 'Diamond', 'Master']);
+        expect(text).toContain(`Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}.`);
     });
 
     describe('recipe scrolls by dungeon', () => {
@@ -1063,6 +1130,26 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('The leader level bonus and Fast Friend do not count for a boss');
     });
 
+    it('states the boss revisit rule (owner 2026-12-20, #7036): solo repeats ask, a party member who has it is not asked', () => {
+        const recruiting = section('recruitment').topics.find(t => t.title === 'Recruiting')!.paragraphs!.join(' ');
+        expect(recruiting).toContain('even if you already have one, regular or shiny, in either order');
+        expect(recruiting).toContain('You do not need to release the one you have');
+        expect(recruiting).toContain('In a party, a teammate who already has that boss is not asked');
+        expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
+        expect(recruiting).toContain('the log tells the one who was passed over why');
+        expect(recruiting).toContain('A beaten boss can join only on a later visit');
+        expect(recruiting).toContain('A swarm boss never asks to join');
+        const bossRow = SHINY_TABLE.rows[1][2];
+        expect(bossRow).not.toContain('One of each boss species');
+        expect(bossRow).toContain('always asks to join');
+        expect(bossRow).toContain('even if you already have that boss');
+        expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
+        expect(bossRow).toContain('Never on the first clear, and never a swarm boss');
+        const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
+        expect(getting).not.toContain('unless you already have that boss');
+        expect(getting).toContain('even if you already have that boss, regular or shiny');
+    });
+
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
         const text = prose('rank');
         expect(text).not.toMatch(/only go up/);
@@ -1138,7 +1225,7 @@ describe('wild Pokémon moves (#6025)', () => {
 
     it('quotes the base-power cap and the enemy damage rows from BALANCE', () => {
         expect(ENEMY_BP_CAP_WORDS).toBe('nothing above 40 power up to dungeon level 10, 60 up to 25 and 80 up to 50');
-        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker’s level');
+        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker’s level');
     });
 
     it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {
@@ -1290,6 +1377,18 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
     });
 
+    it('explains the Daily Card on the normal money rule (doc 64 §16)', () => {
+        const topic = section('colosseum').topics.find(t => t.title === 'The Daily Card');
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain('the same for every player');
+        expect(text).toContain('one attempt a day');
+        expect(text).toContain(`${C.entryFee.toLocaleString('en')} Poké to enter`);
+        expect(text).toContain(`${C.dailyNetWinCap.toLocaleString('en')} Poké daily limit`);
+        expect(text).toContain('2:00 AM New York time');
+        expect(text).toContain('your attempt back');
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily.ts');
+    });
+
     it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {
         expect(COLOSSEUM_RUN_CEILING).toBe(runCeiling());
         expect(COLOSSEUM_TURN_LIMIT).toBe(colosseumTurnLimit(C.teamCap * 2));
@@ -1380,6 +1479,15 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         expect(text).toContain('Dragon Ascent');
     });
 
+    it('says a Mega stays on its member through a leader switch, and the stone coming off a partner ends it (owner 2026-12-20)', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Switch leaders and it fights on as a Mega partner');
+        expect(text).toContain('the whole team can be Mega at once');
+        expect(text).toContain('Take the stone off any Mega, leader or partner');
+        expect(text).toContain('has never led is not Mega');
+        expect(text).not.toContain('the old leader goes back to its base form');
+    });
+
     it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
         expect(stoneRows.length).toBeGreaterThanOrEqual(40);
         for (const [name, line] of stoneRows) {
@@ -1434,11 +1542,30 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(prose('recruitment')).toContain('IQ alone does not help');
     });
 
+    it('writes which knockouts recruit from RECRUIT_KNOCKOUTS, the table recruit-knockouts.spec.ts plays through the engine', () => {
+        const topic = section('recruitment').topics.find(t => t.title === 'What raises the recruit chance')!;
+        expect(topic.bullets).toContain(RECRUIT_KNOCKOUT_LINE);
+        expect(RECRUIT_KNOCKOUT_LINE).toBe(
+            'Your leader’s knockout can recruit, whatever landed it: a move, a thrown item or regular attacks alone. ' +
+            'A Pokémon that falls to your partner, a status such as poison or a trap never asks to join. ' +
+            'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.',
+        );
+        expect(topic.links).toContain(RECRUIT_EOS_SOURCE);
+    });
+
     it('states the Trade Post price band as the Import stall’s own prices', () => {
         expect(MARKET_CONFIG.minPriceFactor).toBe(MARKET_CONFIG.importBuyback);
         expect(POST_TABLE.rows.find(row => row[0] === 'Item prices')?.[1]).toContain('From what the Import stall pays for it up to 2 times what the stall asks');
         expect(prose('trading-rescues')).not.toMatch(/starters, partners, raid prizes/);
         expect(prose('trading-rescues')).toContain('Persian’s bank');
+    });
+
+    it('says the Import stall’s limit on one item and the fee on Poké in a parcel, from the server’s numbers', () => {
+        const rule = (name: string) => POST_TABLE.rows.find(row => row[0] === name)?.[1];
+        expect(rule('Import stall limit')).toContain(`at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day`);
+        expect(rule('Parcel fee')).toContain(`${MARKET_CONFIG.parcelPokeFeeRate * 100}% of the Poké you send`);
+        expect(rule('Parcel fee')).toContain(`a friend sent 1,000 Poké gets ${1000 - parcelPokeFeeFor(1000)}.`);
+        expect(rule('Parcel fee')).toContain('a swap of goods costs nothing');
     });
 
     it('says what a party code is, and what needs an account', () => {
@@ -1551,23 +1678,52 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest (5) at the highest.
-            const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            // The shallowest floor at the lowest step, and at the highest the
+            // last floor of the longest dungeon with that many stars: never the
+            // mission schema's cap (99), which only a player rescue reaches.
+            const deepest = Math.max(...DUNGEON_REGISTRY.filter(def => boardDifficultyFor(def.index) === star).map(def => def.floors));
+            // Multiplied in the payout's own order: 2★ on B24F is an exact half before rounding.
+            const pay = (floor: number, step: number): number => Math.round(base * ((1 + (floor - 1) * T.floorDepthBonus) * (1 + step)));
+            const low = pay(MIN_BOARD_TARGET_FLOOR, Math.min(...T.jitterSteps));
+            const high = pay(deepest, Math.max(...T.jitterSteps));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers, so a retune is read again here.
-        expect(boardRpRange(1)).toEqual([9, 19]);
-        expect(boardRpRange(5)).toEqual([128, 278]);
+        // Today's numbers, so a retune or a longer dungeon is read again here.
+        expect(boardRpRange(1)).toEqual([10, 26]);
+        expect(boardRpRange(5)).toEqual([143, 2370]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
         expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
     });
 
+    it('says what each special job on the board asks for', () => {
+        const words: Record<MissionVariant, string> = {
+            'bodyguard': 'A client to guard',
+            'treasure-hunt': `A client’s treasure is a ${getItemDef(TREASURE_HUNT_BOX_ID)!.name}`,
+            'thief': 'A thief runs',
+            'monster-house': 'An outlaw with a gang',
+            'impostor': 'An outlaw in disguise',
+        };
+        const bullets = section('rank').topics.find(t => t.title === 'The bulletin board')!.bullets!;
+        for (const [variant, start] of Object.entries(words)) {
+            expect(bullets.filter(line => String(line).startsWith(start)), variant).toHaveLength(1);
+        }
+    });
+
+    it('says how deep a daily job goes and what depth pays, by the numbers the board rolls', () => {
+        const board = section('rank').topics.find(t => t.title === 'The bulletin board')!;
+        const [reach, unlock, pay] = board.keyedBullets!.map(line => resolveWikiText(line, enInstant));
+        expect(board.keyedBullets).toHaveLength(3);
+        expect(reach).toContain('from B2F down to the last one before the boss. About 67% of them');
+        expect(unlock).toContain(`The deepest go down to B${MAX_DUNGEON_FLOORS}F.`);
+        expect(pay).toContain('adds 12% of the job’s base pay');
+        expect(pay).toContain('a 5-star job pays 2220 Poké and 222 points on B5F, and 18960 Poké and 1896 points on B98F.');
+    });
+
     it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {
         const kinds = new Set<string>();
-        for (let day = 1; day <= 90; day++) {
-            const date = `2026-${String(Math.ceil(day / 30)).padStart(2, '0')}-${String(((day - 1) % 28) + 1).padStart(2, '0')}`;
+        for (let day = 0; day < 90; day++) {
+            const date = new Date(Date.parse(BOARD_DEEP_FLOORS_FROM_DAY) + day * 86_400_000).toISOString().slice(0, 10);
             for (const notice of generateDailyBoard(date)) {
                 const [low, high] = boardRpRange(notice.difficulty as BoardDifficulty);
                 expect(notice.reward.rp, notice.id).toBeGreaterThanOrEqual(low);
@@ -1584,7 +1740,10 @@ describe('rank points by source (#6139 audit)', () => {
         expect(SIDE_QUEST_RP).toEqual([20, 150]);
         expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
         expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
-        expect(row('Rescuing another player')[1]).toBe('30');
+        expect(row('Rescuing another player')[1]).toBe(`30–${rescueRewardRp(MAX_DUNGEON_FLOORS)}`);
+        expect(row('Rescuing another player')[1]).toBe('30–379');
+        expect(row('Rescuing another player')[2]).toBe(
+            `30 on the first floor, plus ${Math.round(BOARD_REWARD_TUNING.floorDepthBonus * 100)}% for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, 379 on B98F. The same for an SOS from the board and for a rescue code, at any stars.`);
         const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
         expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
         expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
@@ -1624,8 +1783,8 @@ describe('rescues spelled out (#6139 audit)', () => {
         const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
         const mission = rescueJobToMission(job);
         expect(mission.reward.money).toBe(0);
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
-        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
+        expect(sides('When the rescue lands')[2]).toMatch(/^Rank points by how deep your team fell \(30 on the first floor, plus 12% for each floor/);
         expect(sides('When the rescue lands')[2]).toContain('No Poké.');
         // Each rung of the ladder, once, earliest first.
         expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);
@@ -1647,6 +1806,63 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carry and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    it("gives the Pit's rest floors their range and the relearner there his limits, while they are on (doc 97)", () => {
+        const { minGapFloors, maxGapFloors, foesAfterRest, relearnCost, movesPerRun, maxMovePower, enabled } = BALANCE.pitRest;
+        expect(PIT_REST_BULLETS).toHaveLength(enabled ? 1 : 0);
+        expect(PIT_TUTOR_PARAGRAPHS).toHaveLength(enabled ? 1 : 0);
+        const [rest = ''] = PIT_REST_BULLETS;
+        const [tutor = ''] = PIT_TUTOR_PARAGRAPHS;
+        expect(rest).toContain(`Every ${minGapFloors} to ${maxGapFloors} floors`);
+        expect(rest).toContain(`${foesAfterRest} times as many`);
+        expect(tutor).toContain(`${relearnCost} Poké`);
+        expect(tutor).toContain(`power ${maxMovePower} or less`);
+        expect(tutor).toContain(`can buy ${movesPerRun} in one run`);
+        expect(tutor).toContain('for that run only');
+        const pages = JSON.stringify(WIKI_SECTIONS);
+        for (const line of [rest, tutor]) expect(pages).toContain(line);
+    });
+
+    const pitTopic = () => section('exploring').topics.find(t => t.title === 'The Pit, the raid and the board')!;
+
+    it("names the relearner in the Pit's own topic, with his price, his limit and how long a move lasts (doc 97 §3)", () => {
+        const { relearnCost, movesPerRun, enabled } = BALANCE.pitRest;
+        expect(PIT_KEEPER_BULLETS).toHaveLength(enabled ? 1 : 0);
+        for (const line of [...PIT_REST_BULLETS, ...PIT_KEEPER_BULLETS]) expect(pitTopic().bullets).toContain(line);
+        if (!enabled) return;
+        const [keeper] = PIT_KEEPER_BULLETS;
+        expect(keeper).toContain(`for ${relearnCost.toLocaleString('en')} Poké from what you carry`);
+        expect(keeper).toContain(`can buy ${movesPerRun} ${movesPerRun === 1 ? 'move' : 'moves'} a run`);
+        expect(keeper).toContain('for that run only');
+        // Which moves he sells is said once, with the other relearning.
+        expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
+        expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {
+        for (const line of PIT_PICKER_BULLETS) expect(pitTopic().bullets).toContain(line);
+        const [picker, kept] = PIT_PICKER_BULLETS;
+        expect(picker).toContain(enText('set_out.pit_moves.open'));
+        expect(picker).toContain(`up to ${MAX_MOVES} moves for each team member, for free`);
+        expect(picker).toContain(`can know by level ${PIT_ENTRY_LEVEL}`);
+        expect(picker).toContain(`knows ${MAX_MOVES} moves or fewer by then has nothing to choose`);
+        const sheet = (count: number) => ({ learnable: Array.from({ length: count }, (_, i) => `Move ${i}`), usual: [], pick: null });
+        expect([MAX_MOVES, MAX_MOVES + 1].map(count => hasPitMoveChoice(sheet(count)))).toEqual([false, true]);
+        expect(kept).toContain('each player picks for their own Pokémon');
+
+        // The rule the run enters by: the pick, else its own moves when it could know them all, else the level's.
+        const learnable = ['Growl', 'Tackle', 'Leer', 'Ember', 'Scratch'];
+        const copyMoves = async (moves: string[], pick: string[] | null) =>
+            (await pitCopyOf(
+                { id: 'mine', species: 'Charmander', level: 40, moves } as PmdRosterEntry, undefined,
+                async () => ['Scratch', 'Growl'], PIT_ENTRY_LEVEL, async () => learnable, () => pick,
+            )).moves;
+        expect(await copyMoves(['Flamethrower'], ['Ember', 'Leer'])).toEqual(['Ember', 'Leer']);
+        expect(await copyMoves(['Ember', 'Tackle'], null)).toEqual(['Ember', 'Tackle']);
+        expect(await copyMoves(['Flamethrower', 'Tackle'], null)).toEqual(['Scratch', 'Growl']);
+        expect(pickedPitMoves(learnable.slice(0, MAX_MOVES), learnable)).toHaveLength(MAX_MOVES);
+        expect(pickedPitMoves(learnable, learnable)).toBeNull();
     });
 
     it('says what a waiting team cannot do, and that the Pit stays open', () => {
@@ -1803,7 +2019,7 @@ describe('Spinda’s Café', () => {
         }
         expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
         expect(R.softCapPayMult).toBe(0.5);
-        expect(prose).toContain(`at ×1 after ${R.run.staleBankDays} game days`);
+        expect(prose).toContain(`walk into the café ${R.run.staleBankDays} or more game days`);
     });
 });
 
@@ -1818,6 +2034,13 @@ describe('Fishing at Whiscash Pond', () => {
         expect(features?.label).toContain('Whiscash Pond');
         expect(allProse()).not.toMatch(/Landing pond/);
         expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
+    });
+
+    it('says a catch is let go when storage is full (doc 93 §5.3)', () => {
+        const bites = section('fishing').topics.find(topic => topic.title === 'What bites')?.paragraphs?.join(' ');
+        expect(bites).toContain(
+            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go.`,
+        );
     });
 
     it('names rods, tiers, junk and prizes as the game does', () => {

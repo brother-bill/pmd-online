@@ -78,7 +78,7 @@ server already witnesses or can be made to witness cheaply:
 
 | Origin | Event | Server side today | Change |
 |---|---|---|---|
-| `starter` | The personality quiz's starter (`SaveService.completeQuiz`, `save.service.ts:86`, stamps `heroRosterId`) | none — the quiz is client-only | `POST /pmd/registry/starter { nature, species }` on quiz completion; server validates `species` against the shared quiz result table for `nature` (the pairs already live in the quiz config; move the table to `libs/pmd-shared/pmd-contracts`), mints one row. **Retakes** (doc 08 §6, unlimited) mint too, capped at **one registered starter per nature** (16) so a retake loop cannot farm the roll |
+| `starter` | The personality quiz's starter (`SaveService.completeQuiz`, `save.service.ts:86`, stamps `heroRosterId`) | none — the quiz is client-only | `POST /pmd/registry/starter { nature, species }` on quiz completion; server validates `species` against the shared quiz result table for `nature` (the pairs already live in the quiz config; move the table to `libs/pmd-shared/pmd-contracts`), mints one row. **Retakes** (doc 08 §6, unlimited) mint too, capped at **one registered starter per nature** (16) so a retake loop cannot farm the roll. **Newcomers** (approved by the owner 2026-12-22, not built; `docs/implementation/personality-quiz-length.md`, "Generation 5 to 9 starters"): a nature may also claim its newcomer, the third Pokémon it offers, and it is still one row per nature |
 | `partner` | The partner pick after the first quiz (`recruitPartner`, `:103`, stamps `partnerRosterId`) | none | same route with `kind: 'partner'`; exactly one per account, species validated against `PARTNER_CANDIDATES` (also to contracts) |
 | `raid` | The weekly raid prize (`dungeon.scene.ts:3272-3308`, `hasClaimedRaid`/`markRaidClaimed` on `storyFlags`) | none — the claim is a client flag | the `PmdRaidClaim { user, weekKey }` row doc 24 §2.3 proposes; `POST /pmd/raid/claim` mints the prize Pokémon as a register row (species/shiny per the shared `raid-gen` table for that week — the server rolls shiny itself, `raidShinyChance` moves to the server side of the table) |
 | `vault` | Market buy / parcel accept | doc 24 | the row changes `holder`, never identity |
@@ -199,7 +199,8 @@ a timestamp, a seed or a coat, and the server would not read one.
 Asked once per run instance, in the background, when a signed-in player's
 run in a supported dungeon begins: on floor 1, on joining a party run that
 is already under way, or on resuming a parked run that has no `runKey`.
-Refused when the protocol or catalog version is not the server's, the
+Refused when the protocol version is not the server's or the catalog
+version is neither the server's nor the one before it (#7062), the
 dungeon is not in the catalog, or the account has spent its run grants for
 the game day (60, a design value whose only job is to bound rows). `partyRunId` is `RunStartPayload.runId` (`protocol.ts:86`). It is
 stored for the audit trail and is never evidence of anything.
@@ -229,7 +230,7 @@ and writes nothing:
 
 | # | Check | Code on failure |
 |---|---|---|
-| 1 | `protocolVersion` supported, `catalogVersion` equals the server's | `acquisition.protocol-unsupported` / `acquisition.catalog-mismatch` |
+| 1 | `protocolVersion` supported, `catalogVersion` is the server's catalog or the one before it (#7062, option A; the slot is checked against the catalog its run was opened under) | `acquisition.protocol-unsupported` / `acquisition.catalog-mismatch`, whose body also names the server's `catalogVersion` |
 | 2 | the run is this account's | `acquisition.run-unknown` |
 | 3 | received before `slotsUntil` (run grant + 12 h) | `acquisition.run-expired` |
 | 4 | `1 ≤ floor ≤` the dungeon's catalog depth | `acquisition.floor-out-of-range` |
@@ -266,6 +267,39 @@ from the grant row, never from the request. In order:
 The catalog is not rechecked at redemption: the grant already passed it, and
 a deploy between the two must not void an honest recruit.
 
+**A catalog refusal, end to end** (#7062). The run grant echoes the catalog
+it was opened under, and the client drops a grant whose `catalogVersion` is
+not its own (`RegistryService.requestRunGrant`), so a server that accepts
+the previous catalog answers with that catalog, never its newer one. A
+`catalog-mismatch` refusal's body is
+`{ statusCode, code: 'acquisition.catalog-mismatch', message, catalogVersion }`,
+`catalogVersion` being the server's current catalog. The client reads it
+with `AcquisitionCatalogVersionSchema` (`parseAcquisitionCatalogVersion`) and
+takes null when the body names none (an api-time from before #7062) or
+names something malformed. On every run or slot refusal with that code,
+`RegistryService.acquisitionWrite` hands the server's catalog to
+`AcquisitionCatalogMismatchService`, without holding up the answer. It
+does two things, at most once per pair of catalogs per tab:
+
+1. **Reports the pair once per device**: a Sentry warning
+   (`CrashReportService.reportCatalogMismatch`, fingerprint
+   `acquisition / acquisition catalog mismatch / <verdict>`), tagged with
+   both catalogs (12 hex each), the running and served builds, and the
+   verdict from comparing them: `stale-client`, `same-build` or `unknown`.
+   The pairs already sent live in localStorage
+   (`pmd-acquisition-catalog-mismatch-reported`).
+2. **Takes the stale-build path** (`AppUpdateService.staleBuildSuspected`,
+   the generalized #6246 chunk-miss path, under the same once-per-build
+   guard): when the server serves another build, the tab saves and reloads
+   once, or puts the update prompt up while a dungeon floor is held, which
+   is where a run's refusal lands. The same build served does nothing,
+   since a reload would bring back the same catalog.
+
+The dungeon log line (`story.register.acquisition.catalog-mismatch`) no
+longer promises that a reload fixes it. It says the records do not match
+this version, that recruits join without a seal for now, and to take the
+update if the game offers one.
+
 #### 3.1.6 Caps, atomically
 
 | Rule | Value (design) | Counted from |
@@ -277,7 +311,7 @@ a deploy between the two must not void an honest recruit.
 | Run window | 12 h | slots are granted only within 12 h of the run grant's receipt |
 | Redemption window | 48 h | from the slot grant's receipt |
 | Run grants per game day | 60 | the day row; bounds storage, not gameplay |
-| `rareCoatChance` | 1/256 | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
+| `rareCoatChance` | 1/1024 (1/256 until 2026-12-19) | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
 
 A slot counts the moment it is granted, redeemed or not. A timed-out
 request or a reload keeps its count, because a cap that refunded unredeemed
@@ -348,10 +382,22 @@ generate:acquisition-catalog`, with a `--check` in `validate:content`):
 
 A client spec (`shared/config/acquisition-catalog.spec.ts`, modeled on
 `evolution.spec.ts`) compares the catalog with the registry and the spawn
-tables in both directions. The server supports exactly the catalog
-it was built with. A client on an older bundle gets `catalog-mismatch` and
-plays on with unsealed recruits until it reloads. That fails closed, and it
-is the honest cost of a deploy.
+tables in both directions. The server supports the catalog it was built
+with and the one before it (#7062, option A, owner 2026-12-20), so a tab
+left open across one content deploy keeps its sealed recruits. Before
+that, the server supported exactly its own catalog, and every open tab lost
+its seals at each deploy until it reloaded, even when the reloaded bundle
+carried the same catalog. A client the server still refuses gets
+`catalog-mismatch` and plays on with unsealed recruits (§3.1.5, "A catalog
+refusal, end to end"). That fails closed. Two cases remain where it does:
+
+- **Frontend ahead of the server.** A site deployed before api-time carries
+  a catalog the server has never seen. A reload cannot help, since it is the
+  server that is behind; the report says so (`same-build`, the server's
+  catalog named), and the seals come back when api-time deploys.
+- **Two catalogs behind.** A tab open across two content deploys carries a
+  catalog older than the previous one. It is refused, and the stale-build
+  path reloads it onto the served build.
 
 #### 3.1.9 The online slot, end to end (solo)
 
@@ -480,6 +526,11 @@ with no `runKey`, or in a slot the server refused, stays **unsealed and
 fully playable** — party, storage, dungeons, home, evolution, everything
 but trading and sparring, as today (§2).
 
+A catalog mismatch is one such missed slot, and since #7062 a rarer one:
+the server accepts the previous catalog too, and what it still refuses is
+reported once per device and sent down the stale-build reload path
+(§3.1.5, §3.1.8).
+
 **No route seals an existing local Pokémon by assertion.** Redemption names
 a server grant by its keys, and the grant was written before the roster
 entry existed. There is no request that says "this Pokémon of mine". None of the
@@ -508,12 +559,19 @@ witnessed clear, rod or cast to check a pond grant against. So the pond
 (`origin: 'pond'`, `resolvePokemon`, `:553`), unsealed and playable, and no
 grant, queue entry or request is made for it.
 
-Ticket 8 owns a pond protocol, and it must start from server-owned
-eligibility. Two rules bind it now. It never accepts a client boolean or
+Any future pond protocol must start from server-owned eligibility, and
+[doc 63](63-pond-eligibility-evidence.md)'s verdict below is that none can
+be built today. Two rules bind it. It never accepts a client boolean or
 flag (`isKeeperFreed`, a rod id, `hasLinesBeat`, a catch count) as
 eligibility. And it never treats a raid clear as freeing a Keeper: a raid
 run wears its SOURCE dungeon's id (`raid-config.ts`), which is why the
 client already skips `recordClear` for raids (`dungeon.scene.ts:5475`).
+
+[Doc 63](63-pond-eligibility-evidence.md) (2026-10-16) is the evidence check
+that ticket 8 asked for. No server-owned producer of rod or Keeper eligibility
+can be built today, and no existing server table or route witnesses either
+fact. So the pond stays fail-closed as this section says, and doc 63
+recommends that no pond implementation ticket be filed.
 
 #### 3.1.14 Out of scope
 
@@ -538,6 +596,14 @@ change, which moves `ACQUISITION_CATALOG_VERSION` by itself. A server
 refuses versions it does not speak with `protocol-unsupported`, which the
 client treats as a missed slot. A server keeps redeeming grants of every
 version it issued until their `redeemBy`.
+
+The catalog has a window of two (#7062, option A): a server accepts run and
+slot asks under its own `ACQUISITION_CATALOG_VERSION` and under the one it
+replaced, and names its own in a `catalog-mismatch` body. The client
+reports a refused pair once per device and reloads only when the server
+serves a newer build than the tab runs (§3.1.5, "A catalog refusal, end to
+end"). The limits of that window, a site ahead of api-time and a tab two
+catalogs behind, are in §3.1.8.
 
 ---
 
@@ -587,7 +653,8 @@ with the dex number from the shared table. The edges are
 fails when the two disagree. A registered Pokémon may also change between
 the forms of one `REGISTER_FORM_SWAPS` group (Lycanroc's three, owner
 2026-12-15, #6651): the Spring turns a Lycanroc into the form of the current
-hour (`hourFormSwapFor`), and the register accepts any change inside the
+hour (`hourFormSwapFor`; once, and only for a Lycanroc from before the hour
+rule, since owner 2026-12-19: doc 12), and the register accepts any change inside the
 group through `registerSpeciesChange`, with the coat and gender kept as for
 an evolution. The hour is the Spring's to enforce, since the server has no
 clock to check it against. The groups are the client's `HOUR_EVOLUTIONS`
@@ -603,11 +670,31 @@ boot and checkpoint alike — and the server kept the last save from before it.
 ≤ 1000` on every mint (§6).
 
 **Set free.** `POST /pmd/registry/:id/release` — the row goes `released`,
-final; it can never be re-added, sold or listed. The client deletes the
-roster entry only after the server confirms (offline: the local delete is
-queued in `pmdTownRecords.pendingReleases` and replayed on the next sync;
-the roster cap counts the entry as gone immediately so the player is never
-stuck).
+final; it can never be re-added, sold or listed. The client never waits for
+it. The roster entry is deleted locally first, so the roster cap counts it as
+gone at once, online or off. Then `RegistryService.release()`:
+
+- **Stores the batch first.** The registered ids go into
+  `pmdTownRecords.pendingReleases` as one entry, and only then does
+  `release()` resolve and the first request leave. A tab closed at any
+  moment after that loses no id. Signed out, it is stored and nothing is sent.
+- **Sends in the background, one request per id.** One pass runs at a time:
+  a set-free and the drain on hub entry (`syncPending()`) share it, so an id
+  is never out twice at once, and a batch stored while a pass runs is sent by
+  that pass or by one right behind it.
+- **Keeps its progress.** Each id the server confirms, or refuses for good
+  (a 4xx other than 401, 403, 408, 425 and 429), leaves the stored batch
+  before the next is sent. A pass that stops keeps only the ids still to send.
+- **Has its own budget:** `REGISTRY.drainReleaseBudget` (60) a pass, spaced by
+  `drainSpacingMs`, against the server's 300 an hour (doc 93 §3.2). Mints and
+  redemptions keep `drainWriteBudget` (6). What is left waits for the next
+  hub entry or set-free, so a batch of 200 takes four passes.
+- **Stops** on a 429 (every register write then waits for `Retry-After`),
+  when no answer comes, when the account or the save changes, and after
+  `releaseMissLimit` (3) failed answers in a row. One id the server keeps
+  failing on is passed over and asked about again next time.
+
+The Register notice counts the Pokémon still to release, not the batches.
 
 **Pagination** — see §7.
 
@@ -688,6 +775,59 @@ instead of hiding the option. Freeing is a
 soft delete on the server (status), a hard delete locally (the RxDB row goes;
 the save is the player's).
 
+**Spare duplicates, all at once** (#7371, owner 2026-12-21). The select mode has
+one button for them beside "Select this page". With the Duplicates filter (§7)
+off it reads "Show duplicates" and turns the filter on. With it on it reads
+"Select all duplicates" and marks every spare of the view, on every page; once
+they are all marked it unmarks them. Marks made on anyone else stay either way.
+
+- **What a spare is**: `spareDuplicates` (`roster-duplicates.ts`), read through
+  `SaveService.spareDuplicates(filters)`. Copies share a species, a coat and an
+  arrived form. They are grouped over the whole roster, party included, and one
+  copy of each group is kept before the view's filters narrow the answer, so one
+  of each always stays. Favorites, the party, raid prizes and gifts are never
+  marked this way, though the player can still mark them one by one.
+- **Keeping one out**: a press on a marked cell unmarks it for this time. The
+  favorite star keeps it out every time. There is no second flag.
+- **Who can never be marked** (`permanentReason`): the hero, the partner, the
+  leader, and any Pokémon that joined as a starter or a partner, which quiz
+  retakes can make many of. Neither a press, nor "Select this page", nor the
+  duplicates button takes them; they carry the ⚓, and a press says why. This is
+  stricter than what can be freed: a retake's starter can still be set free from
+  its own cell's menu.
+- **The confirmation** says which ones are shiny in words, and says that one of
+  each stays when every mark is a spare (over the whole roster, whatever the
+  view). Its list scrolls between the title and the two buttons, on a phone too.
+
+**Gummis for the spares** (#7371). The owner's words, 2026-12-22: "1 Gummi per 5
+spares freed together, a spare shiny counts as 5, at most 3 a day". The numbers
+are `BALANCE.duplicateThanks` and the arithmetic is `duplicateThanks`
+(`duplicate-thanks.ts`), which the confirmation and the release both read.
+
+- **How many**: a plain spare is 1 point, a shiny one 5, and every 5 points of
+  one release give 1 Gummi, at most 3 a game day. Points left over are lost, and
+  the confirmation says so before the player says yes.
+- **Which**: all of one type, the type with the most points among the paying
+  spares, both types of a dual-type Pokémon counted. A tie goes to the first in
+  `GUMMI_TYPES` order.
+- **What pays**: a copy that leaves at least one of its `duplicateKey` on the
+  roster, party included. When every copy goes, one of them earns nothing, and
+  that is a copy that would not have paid anyway if there is one. Only `wild`,
+  `boss`, `pond`, `egg` and `unfiled` pay. Quiz retakes are unlimited and
+  arrivals from Minecraft and Twitch have no daily limit (doc 100 P3), so
+  `quiz`, `partner`, `minecraft`, `brobot`, `vault`, `gift` and `raid` never do.
+- **Where**: any release at the team desk, from the select mode or one cell's
+  menu. A pond catch let go on its card is not one. The reward is an item in the
+  player's own save, never a Pokémon, a seal, tickets or Post Poké (doc 100
+  §1.2, §4.6), and setting free works the same without it, offline or as a
+  guest.
+- **Once**: the save works it out from what was really freed. The day's count
+  and what is owed are one profile write (`settings.spareThanks`) in the
+  release's own save operation, then the grant row, then what is owed is struck
+  off. A tab closed in between finishes on the next `ItemGrantService.drain`,
+  under the same grant id. The count, not the grant id, is the cap, and a stamp
+  ahead of today is clamped to today (`healGameDayStamp`).
+
 ---
 
 ## §7 Pagination: a thousand rows on a retro list
@@ -705,11 +845,16 @@ to jump. `BALANCE.rosterPageSize = 50`. A `RosterQueryStore` (signals) holds
 `{ page, pageSize, sort, filter }` and derives the visible slice from the
 RxDB query — RxDB itself does `.find().sort().skip().limit()` on the Dexie
 index, so the DB pages, not the component. Filters: species text, type,
-registered/unregistered, origin, level band, shiny, favorite; sort: level,
-name, recruited date, registered first. Favorites (a star set from a cell's
-menu at Chansey, roster schema v13, owner 2026-12-06) come first under every
-sort, the chosen sort ordering the starred and the rest, and have a
-Favorites tab beside All / Registered / Unregistered. The store is one
+registered/unregistered, origin, level band, shiny, favorite, duplicates (a
+checkbox at Chansey, with ×N on each cell while it is on); sort: level, name,
+recruited date, registered first. Favorites (a star set from a cell's menu at
+Chansey, roster schema v13, owner 2026-12-06) come first under every sort, the
+chosen sort ordering the starred and the rest, and have a
+Favorites tab beside All / Registered / Unregistered. The `duplicates` filter
+(#7371, `roster-duplicates.ts`) is the one RxDB cannot page: a group's size is
+counted over the whole roster, so `queryRoster` reads it all and pages it in
+memory, and while it is on the order is favorites, then most copies, then copies
+side by side, then the chosen sort. The store is one
 shared piece used by all three dialogs. CDK virtual scroll is deliberately not used: it fights the
 cursor model and the `--ui-magnification` pane sizing (doc 22 §5.4 makes the same
 call for the palette).
@@ -790,7 +935,7 @@ the same header text as the local roster.
 | Raid claim registration | same queue; the weekly prize is not lost — the server mints it on replay against the same week key |
 | Attestation for sparring | cached ≤ 24 h; otherwise solo only |
 | Wild recruit slots (§3.1, not built) | a slot is only ever granted online; a redemption queued after the grant has 48 h from the grant's server receipt, else the recruit stays caught and unsealed. A run that started offline gets no slots |
-| Set free | local delete now, server release queued |
+| Set free | local delete now, server release queued and sent in the background (§4) |
 | Cap | enforced locally from the roster count; the server re-checks on sync |
 | Paging | local roster pages need no network; server lists show the cached last page + the feature's authored line |
 
@@ -841,3 +986,13 @@ tickets, declared paths and decisions are in
 `records/handoffs/wild-recruit-acquisition-protocol.md`.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).
+
+## Open items
+
+- #2278 done: the §3.1 acquisition protocol architecture. The client half has since shipped (the slot asked for after the player accepts, #6029; the run grant carrying the bag, #6247). The §3 table row and the §3.1 and §9 status lines that still say "not built" are stale.
+- none (split into the wild-recruit handoff's own tickets, `records/handoffs/wild-recruit-acquisition-protocol.md`, whose ids this doc does not carry) What remains of the §3.1 protocol on the server side (api-time). That repository is not checked out here, so this doc cannot say which of those tickets are open.
+- none (doc 63 recommends filing no pond ticket: no server-owned rod or Keeper evidence exists) A pond acquisition protocol, ticket 8 of §3.1.13. Pond catches stay unsealed and fail closed.
+- #7062 The api-time half of option A (block 2): accept the previous catalog beside the current one, echo the run's catalog in its grant, and name the server's `catalogVersion` in the `catalog-mismatch` refusal body. The client half is built: it reads that version (null until api-time sends it), reports each pair once per device, takes the stale-build reload path and no longer promises a reload in the log line.
+- none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
+- none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
+- none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).

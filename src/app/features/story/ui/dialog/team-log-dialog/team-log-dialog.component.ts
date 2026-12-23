@@ -3,6 +3,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
 import { FeatureGateService } from '../../../../town/services/feature-gate.service';
 import type { TownFeatureState } from '../../../../town/services/feature-gate.service';
 import { HubChatterService } from '../../../services/hub-chatter.service';
@@ -113,7 +114,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
     selector: 'app-team-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent, LibGameButtonDirective],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, LibGameButtonDirective, FlowerPictureComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
@@ -198,7 +199,8 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 <ul class="garden-rows" role="list">
                     @for (row of group.rows; track row.colour) {
                     <li>
-                        <button type="button" class="feature-row garden-row">
+                        <button type="button" libGameBtn variant="card" class="feature-row garden-row">
+                            <app-flower-picture class="garden-flower" [species]="row.species" [colour]="row.colour" [known]="!!row.day" />
                             <span class="feature-head">
                                 <span class="feature-name">
                                     {{ t(row.colourKey) }}
@@ -535,8 +537,37 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 padding: 0;
             }
 
+            /* A tile each, the flower over its words: a species' colors side by side, on a phone too. */
+            .garden-rows:has(.garden-row) {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 4px;
+            }
+
+            .garden-row {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+                height: 100%;
+                margin-bottom: 0;
+                padding: 5px;
+                text-align: center;
+            }
+
+            .garden-row .feature-head {
+                flex-direction: column;
+                align-items: center;
+                gap: 0;
+            }
+
+            .garden-flower {
+                width: 40px;
+                height: 40px;
+            }
+
             .garden-hybrid {
-                margin-left: 6px;
+                display: block;
                 font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 color: #d7a8ff;

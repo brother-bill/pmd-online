@@ -31,6 +31,9 @@ import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../
 import { LakesideViewComponent } from './lakeside-view.component';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import type { FestivalId } from '../../story/lib/festival-afterglow';
+import type { CampSeason } from '../../../shared/config/pack-seasons.config';
+import type { LakesideGrass } from './lakeside-grass';
+import type { LakeTextures } from './lakeside-textures';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -64,6 +67,7 @@ function fakeClock(iso: string) {
     const listeners = new Set<() => void>();
     return {
         now: () => now,
+        gameDay: () => iso.slice(0, 10),
         ensureSynced: async () => true,
         onSync: (listener: () => void) => {
             listeners.add(listener);
@@ -336,6 +340,24 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         // The edge effect does not take it a second time.
         expect(setReelPhase).toHaveBeenCalledTimes(2);
         expect(action(el).textContent).toContain('story.fishing.ui.lake.action.reeling');
+        lake.scene = null;
+    });
+
+    it('stands the Town look on the jetty with its coat and, for a Spinda, its own spots (doc 94 §7)', async () => {
+        const { fixture } = render();
+        const save = TestBed.inject(SaveService) as unknown as { getTownLook: () => Promise<unknown> };
+        const lake = fixture.componentInstance as unknown as { scene: unknown; showLeader(): Promise<void> };
+        const showLeader = vi.fn(async () => true);
+        lake.scene = { showLeader, dispose: vi.fn() };
+        const spinda = { id: 'r1', species: 'Spinda', dexNo: 327, shiny: true, spotSeed: 0x2c5e91a7 };
+        save.getTownLook = () => Promise.resolve({ leader: spinda, look: spinda });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '327', shiny: true, spots: 0x2c5e91a7 });
+        // Any other species carries no seed at all.
+        const pikachu = { id: 'r2', species: 'Pikachu', dexNo: 25, shiny: false };
+        save.getTownLook = () => Promise.resolve({ leader: pikachu, look: pikachu });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25', shiny: false });
         lake.scene = null;
     });
 
@@ -690,6 +712,41 @@ describe('LakesideViewComponent — fishing feedback', () => {
         el.querySelector<HTMLButtonElement>('.result-choice button')!.click();
         expect(fishing.keepCatch).toHaveBeenCalledTimes(1);
         expect(fishing.releaseCatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the result card on the player\'s word, until the next result (owner 2026-12-19)', () => {
+        const { fixture, el } = render();
+        const karp: FishingCatchView = { kind: 'pokemon', label: 'Magikarp', species: 'Magikarp', sizeCm: 95, tier: 'common', choice: 'open' };
+        fishing.lastCatch.set(karp);
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        const hide = el.querySelector<HTMLButtonElement>('.result .result-hide')!;
+        expect(hide.getAttribute('aria-label')).toBe('story.fishing.ui.lake.hideResult');
+        expect(hide.hasAttribute('libgamebtn')).toBe(true);
+
+        // Enter presses it like any button; the card goes, Keep / Let it go
+        // with it (the catch stays kept), and focus goes back to Cast.
+        pressKeyOn(hide, 'Enter');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+        expect(fishing.keepCatch).not.toHaveBeenCalled();
+        expect(fishing.releaseCatch).not.toHaveBeenCalled();
+        expect(el.ownerDocument.activeElement).toBe(action(el));
+
+        // A choice landing on the same catch does not bring it back...
+        fishing.lastCatch.set({ ...karp, choice: 'kept' });
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+
+        // ...the next cast and its result do.
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.missed');
+        el.querySelector<HTMLButtonElement>('.result-hide')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
     });
 
     it('rumbles the pad through the shared haptics on the bite and the catch, and nowhere else', () => {
@@ -1194,6 +1251,23 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         lake.dispose();
         expect(gpu.dispose).toHaveBeenCalledOnce();
         expect(gpu.forceContextLoss).toHaveBeenCalledOnce();
+    });
+
+    it('paints the bank in the season the pond wears, and stands no grass in the snow', () => {
+        stubFrames();
+        const bank = (season?: CampSeason) => {
+            const { lake } = build({ season });
+            const { textures, grass } = lake as unknown as { textures: LakeTextures; grass: LakesideGrass };
+            const seen = { ground: textures.grass.mean.getHex(), sand: textures.sand.mean.getHex(), tufts: grass.scattered };
+            lake.dispose();
+            return seen;
+        };
+        const plain = bank();
+        expect(bank('summer')).toEqual(plain);
+        const seasons = (['spring', 'autumn', 'winter'] as const).map(bank);
+        expect(new Set([plain, ...seasons].map(({ ground }) => ground)).size).toBe(4);
+        expect(seasons.map(({ sand }) => sand)).toEqual([plain.sand, plain.sand, plain.sand]);
+        expect(seasons.map(({ tufts }) => tufts)).toEqual([plain.tufts, plain.tufts, 0]);
     });
 
     it('builds at the row Auto guessed from the context’s GPU, and moves with the store live', () => {

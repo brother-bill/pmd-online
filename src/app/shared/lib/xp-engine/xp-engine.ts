@@ -22,7 +22,9 @@
  * - **One departure**: the award is scaled to this game's dungeon ladder,
  *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`),
  *   except in the opening, which pays EoS's pace and slides down to it
- *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`).
+ *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`). The Pit of 104
+ *   Trials pays EoS's whole award and a catch-up on top for a receiver
+ *   below the foe's level (`BALANCE.pitExp`, `experienceCatchUp`).
  */
 
 import { pmdXpForLevel } from '@singularity/pmd-contracts';
@@ -120,6 +122,26 @@ export function xpYield(
     return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * ladderScale));
 }
 
+/** A catch-up on a kill's award for a receiver below the foe's level (`BALANCE.pitExp.catchUp`). */
+export interface ExperienceCatchUp {
+    /** The award doubles for every this many levels the receiver trails the foe. */
+    readonly levelsPerDoubling: number;
+    /** The most the catch-up multiplies an award by. */
+    readonly maxMultiplier: number;
+}
+
+/**
+ * What a catch-up multiplies a kill's award by: 1 for a receiver at the
+ * foe's level or above it, doubling for every `levelsPerDoubling` levels it
+ * trails, never past `maxMultiplier`. `receiverLevel` is the receiver's REAL
+ * level (a first-clear-capped body's banked one), as `xpYield` converts at.
+ */
+export function experienceCatchUp(foeLevel: number, receiverLevel: number, rule: ExperienceCatchUp): number {
+    const trails = foeLevel - receiverLevel;
+    if (!(trails > 0)) return 1;
+    return Math.min(Math.max(1, rule.maxMultiplier), 2 ** (trails / rule.levelsPerDoubling));
+}
+
 /**
  * Total XP required to reach a level (medium-fast curve). The contract's
  * curve, not a copy of it: a Pokémon brought over from brobot starts at
@@ -131,6 +153,22 @@ export { pmdXpForLevel as xpForLevel } from '@singularity/pmd-contracts';
 export function levelForXp(xp: number): number {
     if (xp <= 0) return 1;
     return Math.min(MAX_LEVEL, Math.max(1, Math.floor(Math.cbrt(xp))));
+}
+
+/**
+ * A Pokémon's XP total as every reader and every award must take it: never
+ * below its level's floor. A total is only written once XP is earned, so a
+ * recruit, a gift or a hatchling holds 0 (or none, on a dungeon body) and
+ * stands at the start of its level.
+ *
+ * Add an award to this, never to a bare `xp ?? 0`. Joy Ribbon did that until
+ * 2026-12-22: the first hit a new recruit took left it a total of a few
+ * points, and it then earned a low level's EXP and gained no level until the
+ * total had climbed all the way back ("my Noibat doesn't seem to be gaining
+ * EXP"). A save holding such a total is put right by its next award.
+ */
+export function xpTotal(level: number, xp: number | undefined): number {
+    return Math.max(xp ?? 0, pmdXpForLevel(level));
 }
 
 /** Where a Pokémon stands between two levels: what `xpToNextLevel` returns. */
@@ -155,11 +193,12 @@ export interface XpToNextLevel {
  * its level. The dungeon HUD's EXP bar and the log's EXP line both read this.
  */
 export function xpToNextLevel(level: number, xp: number | undefined): XpToNextLevel | null {
-    const real = xp === undefined ? level : Math.max(level, levelForXp(xp));
+    const total = xpTotal(level, xp);
+    const real = Math.max(level, levelForXp(total));
     if (real >= MAX_LEVEL) return null;
     const floor = pmdXpForLevel(real);
     const ceil = pmdXpForLevel(real + 1);
-    const into = Math.max(0, (xp ?? floor) - floor);
+    const into = total - floor;
     const span = ceil - floor;
     return { level: real, next: real + 1, remaining: Math.max(1, span - into), into, span };
 }

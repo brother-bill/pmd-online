@@ -6,8 +6,8 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import {
     CAFE_COSMETIC_SLOTS,
     MILESTONES,
@@ -53,7 +53,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
     selector: 'app-spinda-shop',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.reward.boardTitle')">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.reward.boardTitle') }}</h2>
@@ -81,7 +81,11 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                         <span>{{ questText(row.def) }}</span>
                                         <span class="note">
                                             {{ t('story.restaurant.quest.progress', { at: row.progress, n: row.def.target }) }}
-                                            · {{ rewardText(row.def) }}
+                                            ·
+                                            @if (rewardItemId(row.def); as itemId) {
+                                                <app-item-icon class="item-icon" [itemId]="itemId" />
+                                            }
+                                            {{ rewardText(row.def) }}
                                         </span>
                                     </div>
                                     @if (row.claimed) {
@@ -105,7 +109,12 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                 <li class="row" [class.locked]="!hasMilestone(m.id)">
                                     <div class="what">
                                         <span>{{ t(milestoneKey(m.id)) }}</span>
-                                        <span class="note">{{ milestoneGives(m) }}</span>
+                                        <span class="note">
+                                            @for (f of m.furniture; track f.itemId) {
+                                                <app-item-icon class="item-icon" [itemId]="f.itemId" />
+                                            }
+                                            {{ milestoneGives(m) }}
+                                        </span>
                                     </div>
                                     <span class="done">{{
                                         t(hasMilestone(m.id) ? 'story.restaurant.reward.earned' : 'story.restaurant.reward.locked')
@@ -224,6 +233,14 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 font-size: 12px;
                 opacity: 0.8;
             }
+            /* Decoration beside the item's name, on the text's own line. */
+            .item-icon {
+                display: inline-flex;
+                width: 18px;
+                height: 18px;
+                margin-right: 4px;
+                vertical-align: middle;
+            }
             .done {
                 color: var(--pmd-gold, #f8d030);
                 font-size: 12px;
@@ -311,6 +328,12 @@ export class SpindaShopComponent {
         }
     }
 
+    /** The item a quest hands over, for its picture; null for Poké or a record. */
+    protected rewardItemId(def: QuestDef): string | null {
+        const reward = resolveQuestReward(def, this.record(), this.dayKey);
+        return reward.kind === 'item' ? reward.itemId : null;
+    }
+
     protected hasMilestone(id: string): boolean {
         return (this.record().milestones ?? []).includes(id);
     }
@@ -393,8 +416,7 @@ export class SpindaShopComponent {
     }
 
     private itemName(itemId: string): string {
-        const furniture = getFurnitureDef(itemId);
-        return furniture ? this.t(furniture.nameKey) : (getItemDef(itemId)?.name ?? itemId);
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

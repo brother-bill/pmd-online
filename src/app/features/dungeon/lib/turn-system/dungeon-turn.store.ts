@@ -12,13 +12,37 @@ import type { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
+import {
+    addStacked,
+    mergeLooseStacks,
+    slotsUsed,
+    spendStacks,
+    stackCapFor,
+} from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
+import { isHeldForClient } from '../../../../shared/lib/items/stays-in-bag';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
 import type { CarriedItemCounts } from '../floor-gains';
+import { takeOneStacked } from '../missions/treasure-hunts';
+import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
+import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
+
+/**
+ * What the bag hook last worked out its grants from (doc 88 §6, EX-1f): the
+ * player's exclusive set and the team it reached. `TurnEngine.syncExclusiveGrants`
+ * publishes it, so the bag's "Helps:" line names exactly the bodies the hook
+ * reaches, egg bindings and all.
+ */
+export interface ExclusiveTeamView {
+    readonly set: readonly ExclusiveBagEntry[];
+    readonly members: readonly ExclusiveTeamMember[];
+}
+
+/** The hook is off (a dojo bout, a spar) or has not run yet: it reaches nobody. */
+export const NO_EXCLUSIVE_TEAM: ExclusiveTeamView = { set: [], members: [] };
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -54,32 +78,6 @@ function stickableSlotIndices(inventory: readonly InventoryItem[]): number[] {
     return inventory.flatMap((slot, index) =>
         !slot.sticky && slot.count > 0 ? [index] : [],
     );
-}
-
-/**
- * `count` of an item taken off loose stacks, in order, sticky piles skipped
- * and emptied stacks dropped: `removeFromInventory`'s rule, pure, so a check
- * can run it on a copy (`hasRoomForSwap`) and agree with the real spend.
- */
-function spendLoose(
-    inventory: readonly InventoryItem[],
-    itemKey: string,
-    count: number,
-): { stacks: InventoryItem[]; removed: number } {
-    let left = count;
-    let removed = 0;
-    const stacks: InventoryItem[] = [];
-    for (const slot of inventory) {
-        if (left <= 0 || slot.itemKey !== itemKey || slot.sticky) {
-            stacks.push(slot);
-            continue;
-        }
-        const take = Math.min(slot.count, left);
-        left -= take;
-        removed += take;
-        if (slot.count > take) stacks.push({ ...slot, count: slot.count - take });
-    }
-    return { stacks, removed };
 }
 
 /**
@@ -193,6 +191,11 @@ export interface DungeonTurnState {
     dungeonActive: boolean;
     floorNumber: number;
     inventory: InventoryItem[];
+    /**
+     * The clients' boxes in the bag, one item id per open treasure hunt.
+     * `TreasureHunts` keeps it; `staysInBag` reads it.
+     */
+    clientBoxes: readonly string[];
     statusEffects: StatusEffect[];
     weather: WeatherState | null;
     floorConditions: FloorConditionState[];
@@ -215,6 +218,13 @@ export interface DungeonTurnState {
     minimapBuried: { x: number; y: number }[];
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
+    /**
+     * Hazard traps nobody has found yet (doc 06 §3.14). Every one, whatever
+     * the leader holds, as `minimapBuried` is: the minimap draws them only
+     * while the leader's reveals include `traps` (Goggle Specs). A trap
+     * leaves this list for `minimapTraps` the moment it is revealed.
+     */
+    minimapHiddenTraps: { x: number; y: number }[];
     terrainData: number[][] | null;
     /**
      * This floor's visibility level (doc 30 §1.3), set by the scene on every
@@ -394,6 +404,12 @@ export interface DungeonTurnState {
      * the def by the time the run's close reaches `endDungeon`.
      */
     runDungeonName: string | null;
+    /**
+     * The bag hook's last inputs (`ExclusiveTeamView`), for the bag's
+     * "Helps:" line. Not saved: the hook publishes it again as the next
+     * floor starts.
+     */
+    exclusiveTeam: ExclusiveTeamView;
 }
 
 const initialState: DungeonTurnState = {
@@ -407,6 +423,7 @@ const initialState: DungeonTurnState = {
     dungeonActive: false,
     floorNumber: 1,
     inventory: [],
+    clientBoxes: [],
     statusEffects: [],
     weather: null,
     floorConditions: [],
@@ -419,6 +436,7 @@ const initialState: DungeonTurnState = {
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
@@ -449,6 +467,7 @@ const initialState: DungeonTurnState = {
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
     runDungeonName: null,
+    exclusiveTeam: NO_EXCLUSIVE_TEAM,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -594,6 +613,41 @@ export const DungeonTurnStore = signalStore(
         };
     }),
 
+    // The bag stack the player picked for the item action being resolved
+    // (player report 2026-12-17). The action names an item key, because that
+    // is what every downstream path and the party wire speak; the index rides
+    // beside it only for `removeFromInventory`, which is the one place that
+    // turns a key into a stack. Held in a closure, never in state: it lives
+    // for one action, is never saved and never synced.
+    withMethods(() => {
+        let chosen: { itemKey: string; index: number } | null = null;
+        return {
+            /**
+             * The next spend of `itemKey` comes off the stack at `index`
+             * first (`spendStacks`). The turn engine sets it around the
+             * player's item action and clears it after, so a refused action
+             * leaves nothing behind for a later removal.
+             */
+            chooseStack(itemKey: string, index: number | undefined): void {
+                chosen = index === undefined ? null : { itemKey, index };
+            },
+            clearChosenStack(): void {
+                chosen = null;
+            },
+            /** The picked index for `itemKey`, left in place (a check on a copy). */
+            peekChosenStack(itemKey: string): number | undefined {
+                return chosen?.itemKey === itemKey ? chosen.index : undefined;
+            },
+            /** The picked index for `itemKey`, used up: one action spends from it once. */
+            takeChosenStack(itemKey: string): number | undefined {
+                if (chosen?.itemKey !== itemKey) return undefined;
+                const index = chosen.index;
+                chosen = null;
+                return index;
+            },
+        };
+    }),
+
     withMethods((store, runs = inject(DungeonRunService)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
@@ -612,6 +666,7 @@ export const DungeonTurnStore = signalStore(
                 maxBellyRaise: 0,
                 floorNumber: 1,
                 inventory: [],
+                clientBoxes: [],
                 statusEffects: [],
                 weather: null,
                 floorConditions: [],
@@ -624,6 +679,7 @@ export const DungeonTurnStore = signalStore(
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
                 floorLit: false,
@@ -646,6 +702,7 @@ export const DungeonTurnStore = signalStore(
                 leaderSwitchLocked: false,
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
+                exclusiveTeam: NO_EXCLUSIVE_TEAM,
             });
             // The wallet the party brings in, read once the run is live.
             void store.refreshWallet();
@@ -766,6 +823,10 @@ export const DungeonTurnStore = signalStore(
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
         },
+        /** The bag hook's last inputs (`TurnEngine.syncExclusiveGrants`, doc 88 §6). */
+        setExclusiveTeam(exclusiveTeam: ExclusiveTeamView) {
+            patchState(store, { exclusiveTeam });
+        },
         /**
          * Put the run bag back to a layout it held before (#6007): a carry
          * whose entry save failed went home, so it leaves the run bag too
@@ -782,12 +843,14 @@ export const DungeonTurnStore = signalStore(
             items: { x: number; y: number }[],
             traps: MinimapTrap[] = [],
             buried: { x: number; y: number }[] = [],
+            hiddenTraps: { x: number; y: number }[] = [],
         ) {
             patchState(store, {
                 minimapStairs: stairs,
                 minimapItems: items,
                 minimapTraps: traps,
                 minimapBuried: buried,
+                minimapHiddenTraps: hiddenTraps,
             });
         },
         setGroundMenuOpen(open: boolean) {
@@ -909,6 +972,20 @@ export const DungeonTurnStore = signalStore(
             );
             patchState(store, { inventory: result.stacks });
         },
+        /** The clients' boxes the bag now holds (`TreasureHunts`). */
+        setClientBoxes(clientBoxes: readonly string[]) {
+            patchState(store, { clientBoxes });
+        },
+        /**
+         * A client's box leaves the bag (`treasure-hunts.ts`): one of them,
+         * a stuck one when that is all there is. False when it holds none.
+         */
+        takeMissionItem(itemKey: string): boolean {
+            const left = takeOneStacked(store.inventory(), itemKey);
+            if (!left) return false;
+            patchState(store, { inventory: left });
+            return true;
+        },
         /**
          * Put a PREPARED stack in the bag — the home bag being carried into
          * a run, where the sticky flag is already decided (doc 30 §1.4). A
@@ -941,19 +1018,21 @@ export const DungeonTurnStore = signalStore(
                 .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
         },
         /**
-         * Spend `count` of an item, walking stacks in order. Sticky piles are
-         * skipped — they cannot be used, thrown or given, so a Reviver Seed
-         * stuck to your paws must not quietly satisfy the seed you meant to
-         * spend. Emptied stacks free their slot.
+         * Spend `count` of an item under `spendStacks`' rule: the stack the
+         * player picked for this action first (`chooseStack`), then the
+         * smallest loose stacks, then the item's partial stacks merge
+         * (player report 2026-12-17). Sticky piles are skipped — they cannot
+         * be used, thrown or given. Emptied stacks free their slot.
          *
          * Returns how many it actually removed, which is less than `count`
          * when the loose piles ran out. Most callers have already checked
          * and ignore it; the ones that can't afford to guess don't.
          */
         removeFromInventory(itemKey: string, count = 1): number {
+            const fromIndex = store.takeChosenStack(itemKey);
             let removed = 0;
             patchState(store, s => {
-                const spent = spendLoose(s.inventory, itemKey, count);
+                const spent = spendStacks(s.inventory, itemKey, count, fromIndex);
                 removed = spent.removed;
                 return { inventory: spent.stacks };
             });
@@ -967,23 +1046,27 @@ export const DungeonTurnStore = signalStore(
          * go and was destroyed (Discord, 2026-12-13).
          */
         hasRoomForSwap(givenKey: string, returnedKey: string): boolean {
-            const after = spendLoose(store.inventory(), givenKey, 1).stacks;
+            const after = spendStacks(store.inventory(), givenKey, 1, store.peekChosenStack(givenKey)).stacks;
             return addStacked(after, returnedKey, 1, store.bagCap()).added >= 1;
         },
         /**
          * Remove from ONE slot by index — the bag UI's own verb, since an
          * itemKey no longer names a single pile. Sticky slots are refused
          * here too; `count` defaults to the whole stack (the full-bag swap
-         * trades a stack, not an item).
+         * trades a stack, not an item). What is left of the item's split
+         * stacks merges after (`mergeLooseStacks`).
          */
         removeInventorySlot(index: number, count?: number): InventoryItem | null {
             const slot = store.inventory()[index];
             if (!slot || slot.sticky) return null;
             const take = Math.min(slot.count, count ?? slot.count);
             patchState(store, s => ({
-                inventory: s.inventory
-                    .map((i, idx) => (idx === index ? { ...i, count: i.count - take } : i))
-                    .filter(i => i.count > 0),
+                inventory: mergeLooseStacks(
+                    s.inventory
+                        .map((i, idx) => (idx === index ? { ...i, count: i.count - take } : i))
+                        .filter(i => i.count > 0),
+                    slot.itemKey,
+                ),
             }));
             return { ...slot, count: take };
         },
@@ -996,7 +1079,9 @@ export const DungeonTurnStore = signalStore(
          * Free, local and never on the wire: no party message names a bag
          * INDEX (every item action and floor message carries an `itemKey`),
          * so a peer's bag order is nobody else's business, and the quick
-         * slots name items, not stacks (`resolveQuickSlots`). The
+         * slots name items, not stacks (`resolveQuickSlots`). A local
+         * action's `bagIndex` is checked against its item when it is spent
+         * (`spendStacks`), so a sort under a waiting action is harmless. The
          * order reaches the save with the bag at the next quicksave
          * (`RunResume.inventory` keeps stack order). Returns false when the
          * bag was already in order.
@@ -1200,12 +1285,15 @@ export const DungeonTurnStore = signalStore(
          * scattered a DIFFERENT item on every client — the floor and the
          * bags then disagreed about what was on the ground, with nothing in
          * the state hash able to see it.
+         *
+         * Never a client's box, which a teammate could pick up and keep. The
+         * Egg can fall (owner, doc 91 §2.4).
          */
         dropRandomItem(): string | null {
             const droppable = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky);
+                .filter(e => !e.slot.sticky && !isHeldForClient(e.slot.itemKey, store.inventory(), store.clientBoxes()));
             if (droppable.length === 0) return null;
             const { slot: dropped, index: idx } = droppable[randInt(droppable.length)];
             patchState(store, s => {
@@ -1300,6 +1388,7 @@ export const DungeonTurnStore = signalStore(
                 minimapItems: [] as { x: number; y: number }[],
                 minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
+                minimapHiddenTraps: [] as { x: number; y: number }[],
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,
                 unpaidItems: [],

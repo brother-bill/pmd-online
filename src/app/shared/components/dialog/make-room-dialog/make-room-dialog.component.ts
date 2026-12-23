@@ -21,7 +21,11 @@ import {
     storagePoolFor,
     type StoragePool,
 } from '../../../lib/items/storage-pools';
-import { describeItem, getItemDef } from '../../../config/item-registry';
+import { describeItem } from '../../../config/item-registry';
+import { hasItemIcon } from '../../../lib/items/item-icon';
+import { itemNameText } from '../../../lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -51,12 +55,16 @@ export interface MakeRoomChoice {
  */
 export type MakeRoomResult = MakeRoomChoice | undefined;
 
-interface OwnedRow {
+/** A pile the player could throw away, as read from the save. */
+interface OwnedPile {
     itemId: string;
-    name: string;
     qty: number;
     /** How many units this button throws away. */
     discardQty: number;
+}
+
+interface OwnedRow extends OwnedPile {
+    name: string;
 }
 
 /** One storage limit's counter line, visible and spoken. */
@@ -95,6 +103,7 @@ const SOURCE_KEYS: Record<string, string> = {
     yard: 'story.grant.from.yard',
     sentry: 'story.grant.from.sentry',
     gift: 'story.grant.from.gift',
+    spares: 'story.grant.from.spares',
     generic: 'story.grant.from.generic',
 };
 
@@ -133,7 +142,8 @@ const SOURCE_KEYS: Record<string, string> = {
     selector: 'app-make-room-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective,
+        ItemIconComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
@@ -153,6 +163,11 @@ const SOURCE_KEYS: Record<string, string> = {
                     @for (row of incoming(); track row.key) {
                     <li class="row inline">
                         <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
+                        <span class="item-art" aria-hidden="true">
+                            @if (hasIcon(row.itemId)) {
+                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
+                            }
+                        </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         <span class="fitness">{{
@@ -178,6 +193,11 @@ const SOURCE_KEYS: Record<string, string> = {
                 <ul class="rows">
                     @for (row of bag(); track row.itemId) {
                     <li class="row inline">
+                        <span class="item-art" aria-hidden="true">
+                            @if (hasIcon(row.itemId)) {
+                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
+                            }
+                        </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         @if (confirming() === 'bag:' + row.itemId) {
@@ -225,6 +245,11 @@ const SOURCE_KEYS: Record<string, string> = {
                 <ul class="rows">
                     @for (row of storage(); track row.itemId) {
                     <li class="row inline">
+                        <span class="item-art" aria-hidden="true">
+                            @if (hasIcon(row.itemId)) {
+                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
+                            }
+                        </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         @if (confirming() === 'vault:' + row.itemId) {
@@ -265,7 +290,8 @@ const SOURCE_KEYS: Record<string, string> = {
             <p class="notice" role="status">{{ notice() }}</p>
             }
 
-            <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
+            <!-- An item's description is English in every language. -->
+            <div class="info" role="note" pmdDialogFooter [attr.lang]="hovered() ? 'en' : null">{{ infoText() }}</div>
             <!-- Never disabled: this is the exit that cannot depend on space,
                  so a cutscene can always carry on. -->
             <button type="button" libGameBtn variant="secondary" class="continue" pmdDialogFooter (click)="finish()">
@@ -356,6 +382,20 @@ const SOURCE_KEYS: Record<string, string> = {
                 flex: 0 0 auto;
             }
 
+            /* The item's picture. The box is there on every row, art or not,
+               and is shorter than the row's button, so rows keep one height. */
+            .item-art {
+                display: inline-flex;
+                flex: 0 0 auto;
+                width: calc(16px * var(--ui-font-scale, 1));
+                height: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .item-art app-item-icon {
+                width: 100%;
+                height: 100%;
+            }
+
             /* One line, panned rather than ellipsed: this dialog asks the
                player to choose what to DROP, and a name they cannot finish
                reading is not a choice. appAutoScrollLine owns the
@@ -413,6 +453,8 @@ export class MakeRoomDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly trans = inject(TranslationService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly bagSlotsUsed = bagSlotsUsed;
     protected readonly space = signal<GrantSpace>({
@@ -424,8 +466,12 @@ export class MakeRoomDialogComponent {
     /** Still wanted, in arrival order. Leaving a row removes it from here. */
     private readonly kept = signal<MakeRoomIncoming[]>([...this.data.incoming]);
     private readonly declined = signal<string[]>([]);
-    protected readonly bag = signal<OwnedRow[]>([]);
-    protected readonly storage = signal<OwnedRow[]>([]);
+    private readonly bagPiles = signal<OwnedPile[]>([]);
+    private readonly storagePiles = signal<OwnedPile[]>([]);
+    protected readonly bag = computed<OwnedRow[]>(() => this.named(this.bagPiles()));
+    protected readonly storage = computed<OwnedRow[]>(() => this.named(this.storagePiles()));
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly notice = signal('');
     protected readonly hovered = signal<string | null>(null);
     /** `'bag:<itemId>'` / `'vault:<itemId>'` while that row asks "Sure?". */
@@ -544,28 +590,38 @@ export class MakeRoomDialogComponent {
     }
 
     private itemLabel(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    private named(piles: readonly OwnedPile[]): OwnedRow[] {
+        return piles.map(pile => ({ ...pile, name: this.itemLabel(pile.itemId) }));
+    }
+
+    protected hasIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     private async refresh(): Promise<void> {
         const space = await readGrantSpace(this.save);
         this.space.set(space);
-        this.bag.set(
+        this.bagPiles.set(
             (await this.save.getBag()).map(entry => ({
                 itemId: entry.itemId,
-                name: this.itemLabel(entry.itemId),
                 qty: entry.qty,
                 discardQty: entry.qty,
             })),
         );
         const short = storageShortfall(space, this.kept());
         const pools = this.pools();
-        this.storage.set(
+        this.storagePiles.set(
             (await this.save.getStorage())
                 .filter(entry => entry.qty > 0 && pools.includes(storagePoolFor(entry.itemId)))
                 .map(entry => ({
                     itemId: entry.itemId,
-                    name: this.itemLabel(entry.itemId),
                     qty: entry.qty,
                     discardQty: Math.max(
                         1,
@@ -576,6 +632,7 @@ export class MakeRoomDialogComponent {
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

@@ -382,6 +382,53 @@ export function readGpuRenderer(gl: Pick<WebGLRenderingContext, 'getExtension' |
 }
 
 /**
+ * What the performance overlay reads off a 3D view's renderer: the part of
+ * three's `WebGLRenderer` it needs, by shape, so this module (the main
+ * chunk's) never imports three.js.
+ */
+export interface LiveRenderer {
+    readonly info: {
+        /** three clears the counters at every `render` call while this is on, so only the last pass is left to read. */
+        autoReset: boolean;
+        reset(): void;
+        readonly render: { readonly calls: number; readonly triangles: number };
+    };
+    /** The view's canvas: its `width` and `height` are the drawing buffer's. */
+    readonly domElement: { readonly width: number; readonly height: number };
+    getContext(): Pick<WebGLRenderingContext, 'getExtension' | 'getParameter'>;
+}
+
+/**
+ * The renderer of every 3D view up now, newest last. A view adds its own
+ * when it is built and takes it out when it is disposed (`releaseRenderer`);
+ * that is the whole hook, and it costs a view nothing per frame. The performance overlay
+ * (`PerformanceSampler`) reads the set, and only while it is shown.
+ */
+export const LIVE_RENDERERS = new Set<LiveRenderer>();
+
+/** Frees a view's renderer: off `LIVE_RENDERERS`, its programs and render lists, then the context itself. */
+export function releaseRenderer(renderer: LiveRenderer & {
+    dispose(): void;
+    /** A headless spec's renderer may carry none. */
+    readonly renderLists?: { dispose(): void };
+    forceContextLoss(): void;
+}): void {
+    LIVE_RENDERERS.delete(renderer);
+    renderer.dispose();
+    renderer.renderLists?.dispose();
+    renderer.forceContextLoss();
+}
+
+/** The GPU a renderer's context runs on (`readGpuRenderer`), for Auto's first guess; '' where hidden or the context is gone. */
+export function webglGpuRenderer(renderer: Pick<LiveRenderer, 'getContext'>): string {
+    try {
+        return readGpuRenderer(renderer.getContext());
+    } catch {
+        return '';
+    }
+}
+
+/**
  * Auto's probe as frames arrive: the rate between frame `fromFrame` and
  * frame `toFrame` (`GRAPHICS.probe`), counted from the first frame this
  * sees. `frame()` answers that rate once, on the last frame, and null on

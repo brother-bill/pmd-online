@@ -80,25 +80,41 @@
    design space. Floored at 1: nothing in a sheet draws under its authored
    px.
 
-   The top edge is the canvas strip's height (100vw over the game's aspect,
-   the chat dock's recipe) plus the deck's L / START / R row, which stays
-   uncovered so START still closes the menu. The rows are 44px tap targets
-   (SC 2.5.5's size, real px because a finger is) and no text is under 14px,
-   the floor the audit asked for (hub UI audit 2026-11-06). The sheet
-   scrolls when a page is taller than the band (a 360x640 phone, the main
-   page with Skip).
+   It stands on the screen's bottom edge and is as tall as its page, and at
+   the least it fills the band: from the canvas's height (100vw over the
+   game's aspect, the chat dock's recipe) plus the deck's L / START / R row
+   down. The band alone was the sheet's box until 2026-12-23, and in the
+   town's portrait-fill scenes (game-aspect.ts) it is too short for the main
+   page with the deck up (282px of 374), and is no band at all with the deck
+   hidden (a controller or a keyboard in use): the canvas takes the deck's
+   place, and the sheet opened below the screen. A page taller than the band
+   now goes up over the L / START / R row and the canvas, and the sheet's own
+   Close stands in for START there. Percentages, not dvh: a fixed box's are
+   of the very viewport its bottom edge is held to. The rows are 44px tap
+   targets (SC 2.5.5's size, real px because a finger is) and no text is
+   under 14px, the floor the audit asked for (hub UI audit 2026-11-06). Only
+   a page taller than the screen scrolls.
 
    The strong focus ring's two tokens (brand.config.json's game block, on
    :root) divide by --ui-scale to stay 2.5 real px through design space's
    transform. Nothing transforms a sheet, so there they came out at ~7px
    and took the cursor rail's chevrons with them (the clearance they set
-   was half the button): restated here as what they mean in real px. */
+   was half the button): restated here as what they mean in real px.
+
+   --ui-text-floor is the sheet's 14px, real px like a pane's 12 (styles.scss,
+   "Phone floors"), so whatever floors its text against it holds there too:
+   the key caps a keyboard or pad player sees and a finger never does
+   (Sort's S, the rail's PgUp/PgDn cue, ngx-ui's lib-game-glyph), which drew
+   at 11.9 and 11.6px on a 390x844 phone. */
 .ground-menu.sheet {
     --ui-font-scale: max(1, var(--ui-magnification, 1));
+    --ui-text-floor: 14px;
     --lib-game-ring-strong-width: 3px;
     --lib-game-ring-strong-frame: 2px;
     position: fixed;
-    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    top: auto;
+    min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
+    max-height: calc(100% - env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
     left: 0;
@@ -143,6 +159,123 @@
 .ground-menu.sheet .menu-info {
     font-size: calc(14px * var(--ui-font-scale, 1));
     height: calc(4 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* The item box docked at the sheet's foot, at the sheet's 14px floor */
+.ground-menu.sheet {
+    --sheet-item-box-h: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
+.ground-menu.sheet .menu-info.item-box {
+    height: var(--sheet-item-box-h);
+}
+
+/* The move box at the sheet's 14px floor, its size's lines */
+.ground-menu.sheet .menu-info.move-box {
+    height: calc(var(--move-box-lines, 5) * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* A browse page's window takes what the band leaves after the title and the
+   info slot, and has to be DEFINITE for pageSize auto, which a flex basis of
+   0 in a column of definite height is (.bag-sheet, below, has one). A row
+   and the rail at least, never none. */
+.ground-menu.sheet .pane {
+    flex: 1 1 0;
+    height: auto;
+    min-height: calc(2 * 44px + 8px);
+}
+
+/* The Bag's rows (doc 85 §5): the row's count and markers are no smaller
+   than the sheet's 14px floor. */
+.ground-menu.sheet {
+    --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
+    /* Sort takes the sheet's 44px too, wide as well as tall
+       (ui-scale-probe's portrait phone). */
+    --bag-sort-min-h: 44px;
+    --bag-sort-min-w: 44px;
+}
+
+/* The rail's chevrons are the only way to page a windowed list by touch, so
+   in the sheet they are 44px targets, and its counter is no smaller than the
+   rows' 14px floor. The rail sizes both off two inherited multipliers (its
+   own styles), so the sheet sets those rather than reaching inside it: a font
+   scale 7/6 of the sheet's (12px x 7/6 = 14px) and a chrome factor that
+   brings its 24px chevron box to 44. */
+.ground-menu.sheet app-pmd-cursor-rail {
+    --ui-font-scale: calc(max(1, var(--ui-magnification, 1)) * 7 / 6);
+    --ui-chrome: max(1, calc(44 / (24 * var(--ui-font-scale))));
+}
+
+/* Back / Close, top right of the sheet, over the title row's end: the title
+   reserves its width, and is as tall as it (44px of row under the 8px the
+   header strip covers). */
+.ground-menu.sheet .menu-title {
+    box-sizing: border-box;
+    min-height: 52px;
+    align-items: center;
+    padding-right: calc(24px + 5em);
+}
+
+.sheet-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    min-height: 44px;
+    font-size: calc(14px * var(--ui-font-scale, 1));
+}
+
+/* The Bag on a phone held upright (owner 2026-12-22: "only one list item per
+   page which is odd"). The band alone held one row, so the Bag takes the
+   screen on both sides of the deck's L / START / R row and leaves that row
+   itself clear and live: whatever the sheet does not paint lets a touch
+   through. Two shapes, by where the room is:
+   this one, and the hub's own over a map that fills the screen (.over-map,
+   hub-menu.component.ts).
+
+   Its title is one 52px strip, so the rows get the rest. */
+.ground-menu.sheet.bag-sheet {
+    /* The deck's padding over the L / START / R row (touch-controls); with
+       the deck hidden there is no row, and no gap. */
+    --bag-sheet-gap: max(0px, calc(var(--pmd-touch-shoulder-h, 64px) - 10px));
+    /* A box of its own, both edges held. The sheet is otherwise as tall as
+       its page, and this page's list is as long as its box lets it be. */
+    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    overflow: visible;
+}
+
+/* Over a map that fills the screen the bag is two panels, each with the shared
+   surface behind it (hub-menu.component.ts), so the one box round them draws
+   nothing itself. */
+.ground-menu.sheet.bag-sheet.over-map {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.ground-menu.sheet.bag-sheet .menu-title {
+    display: flex;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.ground-menu.sheet.bag-sheet .sheet-dismiss {
+    top: 4px;
+}
+
+/* Anywhere the game is a strip (a dungeon floor, a home): the whole panel is
+   in the band. On a short phone (640 to 700 px) the description stands over
+   the strip instead, so the list keeps its rows. */
+@media (max-height: 700px) {
+    .ground-menu.sheet.bag-sheet:not(.over-map) .menu-info.item-box {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + var(--bag-sheet-gap));
+        left: 0;
+        background: var(--pmd-panel-bg);
+        background: var(--pmd-panel-surface);
+        border: 1px solid var(--pmd-panel-frame);
+        border-radius: 12px;
+    }
 }
 
 /* Base title row; the hub menu adds its flex layout locally. A header
@@ -239,6 +372,24 @@
        menu height (see template comment) */
     height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
     overflow: hidden;
+}
+
+/* The item box (doc 85 §4, app-item-box) in the info line's place on the
+   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (5)
+   lines tall, one more than the info line, so a TM's move and learners and
+   the town cue each have their line. Fixed, like the info line: the cursor
+   swaps what is in it, never its size. */
+.menu-info.item-box {
+    height: calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* The move box (doc 85 §3, app-move-box) in the info line's place on every
+   move page: the info line's inset, rule and colors, and the lines of its
+   size (MOVE_BOX_LINES, which the box sets as --move-box-lines: 5 for the
+   compact box, the item box's height, one more than the info line). Fixed,
+   like the info line: the cursor swaps the move, never the box's size. */
+.menu-info.move-box {
+    height: calc(var(--move-box-lines, 5) * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
 }
 
 /* The blinking arrow on the Tab menus' lib-game-menu rows (owner,

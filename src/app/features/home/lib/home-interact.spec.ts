@@ -10,11 +10,9 @@ import {
     interactVerbOf,
     resolveHomeInteract,
     seatCell,
-    stationsOnPlot,
     visitorRefusal,
 } from './home-interact';
 import { CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
-import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';
 import { MAX_ID_CHARS, parseTableHello } from '../../multiplayer/lib/parse';
@@ -399,8 +397,7 @@ describe('home game tables — the `table:` hook', () => {
 
 /**
  * Crafting stations (doc 53 §4): a `station` row is a `craft` verb the way a
- * `table` row is a `play` one, and the dialog it opens tabs every station on
- * the whole plot — house and yard — with the pressed one selected.
+ * `table` row is a `play` one, and the dialog opens on the pressed one's trade.
  */
 describe('crafting stations — the `station:` hook', () => {
     it('derives `craft` from every station row, and from nothing else', () => {
@@ -433,24 +430,11 @@ describe('crafting stations — the `station:` hook', () => {
         expect(found!.target.verb.verb).toBe('craft');
     });
 
-    it('tabs every station kind on the plot, house and yard, in table order', () => {
-        const house = room([at('loom', 0, 0), at('crafting_table', 3, 2), at('tool_rack', 6, 0)]);
-        const yard = room([at('anvil', 1, 1), at('crafting_table', 5, 1)], EXTERIOR_ID);
-        expect(stationsOnPlot([house, yard])).toEqual(['table', 'anvil', 'loom']);
-        expect(homeCraftingOpening(getFurnitureDef('anvil')!, [house, yard])).toEqual({
-            station: 'anvil',
-            stations: ['table', 'anvil', 'loom'],
-        });
-        expect(CRAFT_STATIONS.indexOf('anvil')).toBeLessThan(CRAFT_STATIONS.indexOf('loom'));
-    });
-
-    it('always tabs the pressed station, and opens nothing for a non-station', () => {
-        expect(homeCraftingOpening(getFurnitureDef('potters_wheel')!, [room([])])).toEqual({
-            station: 'potter',
-            stations: ['potter'],
-        });
-        expect(homeCraftingOpening(getFurnitureDef('tool_rack')!, [room([])])).toBeUndefined();
-        expect(homeCraftingOpening(getFurnitureDef('chess_table')!, [room([])])).toBeUndefined();
+    it('opens the crafting dialog on the pressed station\'s trade, and nothing for a non-station', () => {
+        expect(homeCraftingOpening(getFurnitureDef('crafting_table')!)).toEqual({ station: 'table' });
+        expect(homeCraftingOpening(getFurnitureDef('potters_wheel')!)).toEqual({ station: 'potter' });
+        expect(homeCraftingOpening(getFurnitureDef('tool_rack')!)).toBeUndefined();
+        expect(homeCraftingOpening(getFurnitureDef('chess_table')!)).toBeUndefined();
     });
 });
 

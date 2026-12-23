@@ -5,9 +5,11 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { MARKET_CONFIG, type Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
 import type { BatchTurnIn, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { enInstant } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { turnInSummary, type TurnInSummaryData } from './turn-in-summary';
 import { TurnInSummaryDialogComponent } from './turn-in-summary-dialog.component';
 
@@ -41,16 +43,24 @@ function docOf(mission: Mission): PmdMissionDoc {
     };
 }
 
-function paid(mission: Mission, extra: Partial<TurnInPaid> = {}, itemNames: string[] = []): TurnInPaid {
+/** The payout's answer for `itemIds`, named in English. */
+function paymentOf(itemIds: string[]): TurnInPaid['payment'] {
+    return { itemIds, itemNames: itemIds.map(id => itemNameText(id, enInstant)), crossed: [], egg: null };
+}
+
+function paid(mission: Mission, extra: Partial<TurnInPaid> = {}, itemIds: string[] = []): TurnInPaid {
     return {
         kind: 'paid',
-        payment: { itemNames, crossed: [], egg: null },
+        payment: paymentOf(itemIds),
         mission,
         vaultCredited: false,
         bonusItem: null,
         treasure: null,
+        dust: null,
         quest: null,
+        recruit: null,
         pointsOnly: false,
+        rewardLeft: false,
         rpWithheld: false,
         ...extra,
     };
@@ -62,8 +72,8 @@ describe('turnInSummary (doc 82 §8)', () => {
             {
                 doc: docOf(FIND),
                 outcome: {
-                    ...paid(FIND, { vaultCredited: true }, ['Max Elixir', 'Gold Ribbon']),
-                    payment: { itemNames: ['Max Elixir', 'Gold Ribbon'], crossed: [RANK_TIERS[1]], egg: 'bag' },
+                    ...paid(FIND, { vaultCredited: true }),
+                    payment: { ...paymentOf(['max_elixir', 'joy_seed']), crossed: [RANK_TIERS[1]], egg: 'bag' },
                 },
             },
             { doc: docOf(OUTLAW), outcome: paid(OUTLAW) },
@@ -72,15 +82,39 @@ describe('turnInSummary (doc 82 §8)', () => {
         expect(summary.rows[0]).toEqual({
             title: 'story.board.mission-title.find-item {"client":"Pichu","item":"Oran Berry"}',
             lines: [
-                'story.turn-in-summary.paid {"money":120,"rp":20}',
-                'story.turn-in-summary.items {"items":"Max Elixir, Gold Ribbon"}',
-                'story.board.egg.received',
-                `story.board.vault-credit {"poke":${Math.floor(120 * MARKET_CONFIG.postCreditRate)}}`,
+                { text: 'story.turn-in-summary.paid {"money":120,"rp":20}' },
+                { text: 'story.turn-in-summary.items {"items":"Max Elixir, Joy Seed"}', itemIds: ['max_elixir', 'joy_seed'] },
+                { text: 'story.board.egg.received' },
+                { text: `story.board.vault-credit {"poke":${Math.floor(120 * MARKET_CONFIG.postCreditRate)}}` },
             ],
             paid: true,
         });
-        expect(summary.rows[1].lines).toEqual(['story.turn-in-summary.paid {"money":80,"rp":10}']);
+        expect(summary.rows[1].lines).toEqual([{ text: 'story.turn-in-summary.paid {"money":80,"rp":10}' }]);
         expect(summary.total).toEqual({ money: 200, rp: 30 });
+    });
+
+    it("says what the server says the vault was paid, or why it was not (doc 100 §6)", () => {
+        const hard: Mission = { ...FIND, difficulty: MARKET_CONFIG.postCreditItemDifficulty as Mission['difficulty'] };
+        const line = (mission: Mission, extra: Partial<TurnInPaid>) =>
+            turnInSummary([{ doc: docOf(mission), outcome: paid(mission, extra) }], instant)!.rows[0].lines.slice(1);
+
+        expect(line(FIND, { vaultCredited: true, postCredit: { paid: 77, reason: null } })).toEqual([
+            { text: 'story.board.vault-credit {"poke":77}' },
+        ]);
+        expect(line(hard, { vaultCredited: true, postCredit: { paid: 77, reason: null } })).toEqual([
+            { text: 'story.board.vault-credit-item {"poke":77}' },
+        ]);
+        expect(line(FIND, { postCredit: { paid: 0, reason: 'daily-cap' } })).toEqual([
+            { text: 'story.board.no-credit.daily-cap' },
+        ]);
+        expect(line(FIND, { postCredit: { paid: 0, reason: 'some-later-reason' } })).toEqual([]);
+    });
+
+    it('says nothing of a rescued Pokémon who will ask to join: it asks after the summary (board-recruit.ts)', () => {
+        const rescue: Mission = { ...FIND, id: 'daily-2026-12-17-4', type: 'rescue', target: 'Togepi', reward: { money: 90, rp: 10 } };
+        const recruit = { missionId: rescue.id, species: 'Togepi', level: 7 };
+        const summary = turnInSummary([{ doc: docOf(rescue), outcome: paid(rescue, { recruit }) }], instant)!;
+        expect(summary.rows[0].lines).toEqual([{ text: 'story.turn-in-summary.paid {"money":90,"rp":10}' }]);
     });
 
     it('a story quest is named by its own title', () => {
@@ -99,7 +133,7 @@ describe('turnInSummary (doc 82 §8)', () => {
             ],
             instant,
         )!;
-        expect(summary.rows.map(row => [row.lines, row.paid])).toEqual([
+        expect(summary.rows.map(row => [row.lines.map(line => line.text), row.paid])).toEqual([
             [['story.turn-in-summary.expired'], false],
             [['story.turn-in-summary.egg-unreadable'], false],
             [['story.turn-in-summary.failed'], false],
@@ -112,15 +146,20 @@ describe('turnInSummary (doc 82 §8)', () => {
         expect(turnInSummary([{ doc: docOf(FIND), outcome: { kind: 'already-turned-in' } }], instant)).toBeNull();
     });
 
+    it('names the job in Spanish for a Spanish player', () => {
+        const summary = turnInSummary([{ doc: docOf(FIND), outcome: paid(FIND) }], esInstant)!;
+        expect(summary.rows[0].title).toBe('Pichu: «¡Encuentra mi Baya Aranja!»');
+    });
+
     it('every line it says is in the English pack', () => {
         const summary = turnInSummary(
             [
-                { doc: docOf(FIND), outcome: paid(FIND, {}, ['Max Elixir']) },
+                { doc: docOf(FIND), outcome: paid(FIND, {}, ['max_elixir']) },
                 { doc: docOf(OUTLAW), outcome: { kind: 'expired' } },
             ],
             enInstant,
         )!;
-        for (const text of [...summary.rows.flatMap(row => [row.title, ...row.lines])]) {
+        for (const text of [...summary.rows.flatMap(row => [row.title, ...row.lines.map(line => line.text)])]) {
             expect(text).not.toMatch(/story\./);
         }
     });
@@ -141,13 +180,13 @@ describe('TurnInSummaryDialogComponent', () => {
         });
         const fixture = TestBed.createComponent(TurnInSummaryDialogComponent);
         fixture.detectChanges();
-        return { root: fixture.nativeElement as HTMLElement, close };
+        return { root: fixture.nativeElement as HTMLElement, close, fixture };
     }
 
     const DATA: TurnInSummaryData = {
         rows: [
-            { title: 'Help Pichu', lines: ['120 Poké and 20 rank points', '🎁 Max Elixir'], paid: true },
-            { title: 'Defeat Zubat', lines: ['Expired'], paid: false },
+            { title: 'Help Pichu', lines: [{ text: '120 Poké and 20 rank points' }, { text: '🎁 Max Elixir', itemIds: ['max_elixir'] }], paid: true },
+            { title: 'Defeat Zubat', lines: [{ text: 'Expired' }], paid: false },
         ],
         total: { money: 120, rp: 20 },
     };
@@ -167,6 +206,18 @@ describe('TurnInSummaryDialogComponent', () => {
         expect(root.querySelector('.total')?.textContent?.trim()).toBe('story.turn-in-summary.total {"money":120,"rp":20}');
     });
 
+    it('draws each paid item beside its line, decoratively, and drops a picture that will not load', () => {
+        const { root, fixture } = render(DATA);
+        const lines = root.querySelectorAll('.job-line');
+        expect(lines[0].querySelector('app-item-icon')).toBeNull();
+        const icon = lines[1].querySelector('app-item-icon img')!;
+        expect(icon.getAttribute('alt')).toBe('');
+        icon.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(lines[1].querySelector('app-item-icon')).toBeNull();
+        expect(lines[1].textContent).toContain('Max Elixir');
+    });
+
     it('opens with focus parked on the heading (no ring), and Continue closes it', () => {
         const { root, close } = render(DATA);
         const heading = root.querySelector('h2')!;
@@ -180,7 +231,7 @@ describe('TurnInSummaryDialogComponent', () => {
     });
 
     it('says no total when nothing was paid', () => {
-        const { root } = render({ rows: [{ title: 'Defeat Zubat', lines: ['Expired'], paid: false }], total: { money: 0, rp: 0 } });
+        const { root } = render({ rows: [{ title: 'Defeat Zubat', lines: [{ text: 'Expired' }], paid: false }], total: { money: 0, rp: 0 } });
         expect(root.querySelector('.total')).toBeNull();
     });
 });

@@ -26,6 +26,13 @@ import { validatedSaveStorage } from './save-validation';
  *   `RxDatabase`s on the same name are two tabs on one disk. `tab` gives the
  *   storage a distinct `name`, which is what lets one process hold both
  *   (RxDB refuses a second database on the same storage name + db name).
+ * - **Removing a storage another instance already removed is not an
+ *   error.** Dexie's `remove()` clears the table, which is harmless twice;
+ *   the memory storage throws "removed already". RxDB's
+ *   `removeCollectionStorages` meets that whenever a collection has two
+ *   stored versions: its local-documents hook removes the same
+ *   `plugin-local-documents-<name>` storage once per version, concurrently
+ *   (the fold of an interrupted migration, `database.fold-recovery.spec.ts`).
  *
  * The same validation wrapper the app uses (`validatedSaveStorage`) goes on
  * top, so a fixture that the schema would reject is rejected here too.
@@ -80,6 +87,13 @@ export function dexieLikeMemoryStorage(tab = 'a'): RxStorage<unknown, unknown> {
                                 // Dexie's changeStream throws synchronously; the rest reject.
                                 if (prop === 'changeStream') throw closedError();
                                 return Promise.reject(closedError());
+                            }
+                            if (prop === 'remove') {
+                                return (value as () => Promise<void>).call(target).catch((error: unknown) => {
+                                    if (!(error instanceof Error && error.message.startsWith('removed already'))) throw error;
+                                    closed = true;
+                                    return (target as { close(): Promise<void> }).close();
+                                });
                             }
                             return (value as (...a: unknown[]) => unknown).apply(target, args);
                         };

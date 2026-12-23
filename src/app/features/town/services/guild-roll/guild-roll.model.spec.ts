@@ -11,6 +11,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request';
 import {
     DEFAULT_GUILD_EMBLEM,
+    LAMPKEEPERS_EMBLEM,
     EMBLEM_COLOR_KEYS,
     EMBLEM_SHAPE_KEYS,
     EMBLEM_SYMBOL_KEYS,
@@ -41,6 +42,13 @@ describe('guild outcomes', () => {
             expect(guildOutcomeOf(refused(409, { message: code }))).toBe(code);
             expect(guildOutcomeOf(refused(409, { code }))).toBe(code);
         }
+    });
+
+    it.each([
+        ['online_banned', 'account-banned'],
+        ['frozen', 'account-frozen'],
+    ] as const)("reads a held account's 403 %s off its code, past the sentence in its message", (code, outcome) => {
+        expect(guildOutcomeOf(refused(403, { code, message: 'a sentence for the log' }))).toBe(outcome);
     });
 
     it('reads the transport refusals the way the other api-time callers do', () => {
@@ -146,5 +154,12 @@ describe('the emblem parts', () => {
         for (const symbol of GUILD_EMBLEM_SYMBOLS) expect(EMBLEM_SYMBOL_KEYS[symbol]).toBe(`story.guild_roll.emblem.symbol.${symbol}`);
         for (const color of GUILD_EMBLEM_COLORS) expect(EMBLEM_COLOR_KEYS[color]).toBe(`story.guild_roll.emblem.color.${color}`);
         expect(GuildEmblemSchema.safeParse(DEFAULT_GUILD_EMBLEM).success).toBe(true);
+    });
+
+    it("draws the Lampkeepers' mark as a gold lantern in a navy ring, apart from the form's default", () => {
+        expect(GuildEmblemSchema.safeParse(LAMPKEEPERS_EMBLEM).success).toBe(true);
+        expect(LAMPKEEPERS_EMBLEM).toEqual({ shape: 'circle', symbol: 'beacon', primary: 'navy', secondary: 'gold' });
+        // Nobody gets the mark without choosing it: the default is a shield.
+        expect(DEFAULT_GUILD_EMBLEM.shape).not.toBe(LAMPKEEPERS_EMBLEM.shape);
     });
 });

@@ -2,16 +2,18 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { switchablePack } from '../../../../../testing/switchable-pack';
 import { logText } from '../../../../../testing/log-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -60,9 +62,10 @@ describe('the item wheel on its own (fakes around it)', () => {
         touch?: boolean;
         family?: PadFamily;
         device?: 'keyboard' | 'gamepad' | 'touch';
+        extra?: Provider[];
     }
 
-    function setup({ slots = [], bag = [], touch = false, family = 'xbox', device = 'gamepad' }: Options = {}) {
+    function setup({ slots = [], bag = [], touch = false, family = 'xbox', device = 'gamepad', extra = [] }: Options = {}) {
         const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
         const flag = signal(false);
         const groundMenuOpen = signal(false);
@@ -76,6 +79,8 @@ describe('the item wheel on its own (fakes around it)', () => {
             choose: (keyboard: string, gamepad: string, touchText = '') =>
                 touch ? touchText : device === 'gamepad' ? gamepad : keyboard,
         };
+        /** Whether a pager (the quick strip, the requests card) holds focus: who a pull would page. */
+        const pagerFocused = signal(false);
         const store = {
             dungeonActive: () => true,
             isPlayerTurn: () => true,
@@ -101,6 +106,7 @@ describe('the item wheel on its own (fakes around it)', () => {
                 { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
                 { provide: SceneService, useValue: { getCurrentScene: () => null } },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: PageOwnerService, useValue: { active: () => (pagerFocused() ? { element: document.body } : null) } },
                 { provide: InputDeviceService, useValue: inputDevice },
                 {
                     provide: TranslationService,
@@ -116,6 +122,7 @@ describe('the item wheel on its own (fakes around it)', () => {
                         analog: () => new Subject(),
                     },
                 },
+                ...extra,
             ],
         });
         const items = TestBed.createComponent(DungeonItemWheelComponent);
@@ -142,8 +149,22 @@ describe('the item wheel on its own (fakes around it)', () => {
         const itemOpen = () => itemHost.querySelector('.wheel') !== null;
         const moveOpen = () => moveHost.querySelector('.wheel') !== null;
         const spoke = (slot: number) => itemHost.querySelector<HTMLButtonElement>(`.spoke[data-quick-slot="${slot}"]`)!;
-        return { send, actionFor, registered, pressed, flag, groundMenuOpen, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
+        return { send, actionFor, registered, pressed, flag, groundMenuOpen, pagerFocused, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
     }
+
+    it('names a spoke in the language on screen, through a switch with the wheel open (#7288)', () => {
+        const pack = switchablePack('es');
+        const view = setup({ slots: [BERRY], bag: [{ itemKey: BERRY, count: 3 }], extra: pack.providers });
+        view.send('itemWheelHold', 'down');
+        const shown = () => view.spoke(1).querySelector('.name')!.textContent!.trim();
+        expect(shown()).toBe('Baya Aranja');
+        expect(view.spoke(1).getAttribute('aria-label')).toMatch(/^Baya Aranja, 3/);
+
+        pack.language.set('en');
+        view.render();
+        expect(shown()).toBe('Oran Berry');
+        expect(view.spoke(1).getAttribute('aria-label')).toMatch(/^Oran Berry, 3/);
+    });
 
     describe('RT opens it, LT the move wheel, never both', () => {
         it('binds its hold to RT alone, and the move wheel to LT alone', () => {
@@ -177,6 +198,31 @@ describe('the item wheel on its own (fakes around it)', () => {
             expect(view.flag(), 'the move wheel still holds it').toBe(true);
             view.send('moveWheelHold', 'up');
             expect(view.flag()).toBe(false);
+        });
+
+        /**
+         * Doc 86 §2.4, §6 row 5: one pull, one meaning. With focus in a
+         * pager outside HUD focus mode (a screen reader moved it there, or a
+         * cell got focus back after its menu), LT and RT page it and open no
+         * wheel; with focus back on the game they open the wheels again.
+         */
+        it('neither trigger opens a wheel while a pager holds focus, in focus mode or out of it', () => {
+            const view = setup();
+            view.pagerFocused.set(true);
+            view.send('moveWheelHold', 'down');
+            view.send('itemWheelHold', 'down');
+            expect(view.moveOpen()).toBe(false);
+            expect(view.itemOpen()).toBe(false);
+            expect(view.flag(), 'no wheel holds the input').toBe(false);
+            view.send('moveWheelHold', 'up');
+            view.send('itemWheelHold', 'up');
+
+            view.pagerFocused.set(false);
+            view.send('itemWheelHold', 'down');
+            expect(view.itemOpen()).toBe(true);
+            view.send('itemWheelHold', 'up');
+            view.send('moveWheelHold', 'down');
+            expect(view.moveOpen()).toBe(true);
         });
 
         it('releasing RT without a pick closes it and does nothing', async () => {
@@ -411,7 +457,7 @@ describe('a pick reaches the ground menu as the bar’s press does', () => {
         const pad = new Subject<{ type: string; action: string }>();
         const submitAction = vi.fn();
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective, DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [

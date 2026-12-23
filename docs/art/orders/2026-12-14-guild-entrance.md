@@ -57,10 +57,9 @@ later._
 ## The guild hall's end
 
 The hall's painting is Explorers of Sky's (`feature/zone/eos/g01p03a-png-878/frame0.png`),
-not this game's. The stairs' foot in its ladder alcove is an overlay object
-the hall's scene draws, built from the EoS guild stair in its own colors
-with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
-§3.5.4).
+not this game's, and it stays as it is, ladder included: no piece is ordered
+here. An overlay of the stairs' foot in its ladder alcove was cut in G-3 and
+turned down by the owner on 2026-12-22, before any upload (doc 87 §3.5.4).
 
 ## Wiring, once the art is published
 

@@ -91,6 +91,7 @@ function plot() {
     const sayGates: ReturnType<typeof deferred<void>>[] = [];
     let active = true;
     const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+        view2d: { camp: () => false, room: () => false },
         mapPreview: { active: () => false },
         roomScene: false,
         stagingGeneration: 0,
@@ -133,7 +134,7 @@ function plot() {
         createCampScenery: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         // The camp's 3D view (ticket #3303): the pilot is dark, so the stage attaches nothing.
-        camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
+        camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), to3d: vi.fn() },
     }) as unknown as Record<string, unknown> & {
         stagingGeneration: number;
         stagingSettled: boolean;

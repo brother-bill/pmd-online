@@ -15,6 +15,7 @@ import {
     type GuildRole,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { accountHoldIn, type AccountHold } from '../../../../shared/lib/http/account-hold';
 import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request';
 
 /**
@@ -35,6 +36,8 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
  *
  *  - `ok`: done.
  *  - a `GuildErrorCode`: api-time's own refusal (`guild-full`, `rejoin-wait` …).
+ *  - `account-banned`, `account-frozen`: the account may not write to the
+ *    roll now (`accountHoldIn`). Reading stays open.
  *  - `signed-out`: no account session, or one api-time refused (401).
  *  - `offline`: no answer at all.
  *  - `rate-limited`: a 429 that is not the guild routes' own code.
@@ -42,7 +45,14 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
  *  - `unavailable`: a 5xx, a timeout, a refusal this build does not know, or
  *    an api-time older than the routes.
  */
-export type GuildOutcome = 'ok' | GuildErrorCode | 'signed-out' | 'offline' | 'invalid-response' | 'unavailable';
+export type GuildOutcome =
+    | 'ok'
+    | GuildErrorCode
+    | `account-${AccountHold}`
+    | 'signed-out'
+    | 'offline'
+    | 'invalid-response'
+    | 'unavailable';
 
 const GUILD_CODES = new Set<string>(Object.values(GUILD_ERROR_CODES));
 
@@ -51,6 +61,8 @@ export function guildOutcomeOf(answer: PmdRequestRefused): GuildOutcome {
     if (answer.status === null) return answer.refusal === 'timeout' ? 'unavailable' : 'offline';
     if (answer.refusal === 'signed-out') return 'signed-out';
     if (answer.refusal === 'malformed') return 'invalid-response';
+    const hold = accountHoldIn(answer.body);
+    if (hold) return `account-${hold}`;
     const code = errorCode(answer.body);
     if (typeof code === 'string' && GUILD_CODES.has(code)) return code as GuildErrorCode;
     if (answer.status === 429) return GUILD_ERROR_CODES.rateLimited;
@@ -83,6 +95,8 @@ export const GUILD_OUTCOME_KEYS: Readonly<Record<GuildOutcome, string>> = {
     'leader-must-hand-over': 'story.guild_roll.outcome.leader-must-hand-over',
     'role-unchanged': 'story.guild_roll.outcome.role-unchanged',
     'rate-limited': 'story.guild_roll.outcome.rate-limited',
+    'account-banned': 'story.guild_roll.outcome.account-banned',
+    'account-frozen': 'story.guild_roll.outcome.account-frozen',
     'signed-out': 'story.guild_roll.outcome.signed-out',
     offline: 'story.guild_roll.outcome.offline',
     'invalid-response': 'story.guild_roll.outcome.invalid-response',
@@ -206,6 +220,29 @@ export const GUILD_FIELD_REFUSAL_KEYS: Readonly<Record<GuildFieldRefusal, string
     'tag-not-allowed': 'story.guild_roll.found.refusal.tag-not-allowed',
 };
 
+/**
+ * api-time's refusal of a found, as the form shows it: under the field it is
+ * about (a taken or refused name, a refused tag), or beside Found when it is
+ * about the player (`account-too-young`, `rejoin-wait`, …) or the link.
+ */
+export interface FoundRefusal {
+    readonly field: 'name' | 'tag' | null;
+    readonly text: string;
+}
+
+/** Which field a refused found is about; null when it is about neither. */
+export function foundRefusalField(outcome: GuildOutcome): FoundRefusal['field'] {
+    switch (outcome) {
+        case GUILD_ERROR_CODES.nameNotAllowed:
+        case GUILD_ERROR_CODES.nameTaken:
+            return 'name';
+        case GUILD_ERROR_CODES.tagNotAllowed:
+            return 'tag';
+        default:
+            return null;
+    }
+}
+
 // ─── Roles ───
 
 export const GUILD_ROLE_KEYS: Readonly<Record<GuildRole, string>> = {
@@ -241,8 +278,23 @@ export function canDemote(mine: GuildRole | null, theirs: GuildRole, self: boole
 
 // ─── The emblem's parts ───
 
-/** The form's first emblem: the hall's own lamp, gold on navy. */
+/**
+ * The form's first emblem: the hall's own lamp, gold on navy, on a SHIELD,
+ * so nobody gets the Lampkeepers' mark (below) without choosing it.
+ */
 export const DEFAULT_GUILD_EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
+
+/**
+ * The Lampkeepers' Guild's own mark, the kit's first emblem: a lit lantern
+ * in a ring (`docs/art/orders/2026-12-14-guild-emblem-parts.md`). Data, not
+ * art: it is drawn from the same two parts as any guild's. A player guild
+ * may pick the same four parts (no emblem is reserved); the story guild is
+ * always named in full beside it.
+ */
+export const LAMPKEEPERS_EMBLEM: GuildEmblem = { shape: 'circle', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
+
+/** The Lampkeepers' mark's accessible name: the guild, not its parts. */
+export const LAMPKEEPERS_EMBLEM_LABEL_KEY = 'story.guild_roll.lampkeepers-emblem';
 
 export const EMBLEM_SHAPE_KEYS: Readonly<Record<GuildEmblemShape, string>> = {
     shield: 'story.guild_roll.emblem.shape.shield',

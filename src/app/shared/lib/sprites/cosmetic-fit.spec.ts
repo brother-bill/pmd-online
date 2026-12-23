@@ -56,8 +56,7 @@ describe('cosmetic seats: the per-facing anchor choice', () => {
             const base = DEFAULT_SLOT_SEATS.hat[facing];
             // The top hat IS the slot's default (it adds nothing of its own): it lands on the seat.
             expect(own).toEqual(base);
-            // A diagonal keeps the default seat (owner review 2026-12-03, `fitted-facings.spec.ts`).
-            const seat = facing.includes('-') ? base : FIT.hat![index]!;
+            const seat = FIT.hat![index]!;
             expect(pose).toMatchObject({ x: 20 + seat.x, y: 20 + seat.y });
         });
         // The beret sits a row lower than a hat's seat, on every body, measured or not.
@@ -132,11 +131,9 @@ describe('cosmetic seats: mirroring', () => {
 });
 
 describe('cosmetic seats: draw order by facing', () => {
-    it('draws every hat over the head in every facing but the two diagonals turned away', () => {
-        // Those two keep their pre-audit layer (owner review 2026-12-03, pinned in `fitted-facings.spec.ts`).
+    it('draws every hat over the head in every facing', () => {
         for (const def of ACCESSORIES.filter(d => d.slot === 'hat')) {
             PMD_DIRECTIONS.forEach((facing, index) => {
-                if (facing === 'up-right' || facing === 'up-left') return;
                 const pose = resolveAccessoryPose(def, frameFacing(index), OFFSETS, FIT);
                 if (pose) expect({ id: def.id, facing, layer: pose.layer }).toEqual({ id: def.id, facing, layer: 'front' });
             });
@@ -195,6 +192,8 @@ describe('the cosmetic fit table', () => {
         expect(cosmeticFitKeys('Walk_Anim_0025_0000/0001')).toEqual(['0025:0000/0001', '0025:0000', '0025']);
         expect(cosmeticFitKeys('Walk_Anim_0025_0000/0001/0002')).toEqual(['0025:0000/0001/0002', '0025:0000/0000/0002', '0025']);
         expect(cosmeticFitKeys('Idle_Anim_0025_0006')).toEqual(['0025:0006', '0025']);
+        // A spotted Spinda's painted copy is its stock atlas's body.
+        expect(cosmeticFitKeys('Walk_Anim_0327_0000/0001:spots:12345')).toEqual(cosmeticFitKeys('Walk_Anim_0327_0000/0001'));
         expect(cosmeticFitKeys('pmd-accessories-v1')).toEqual([]);
         const table = { '0025': encodeBodyFit({ hat: [{ x: 1, y: -6 }] }), '0025:0006': encodeBodyFit({ hat: [{ x: 2, y: -6 }] }) };
         expect(bodyFitFrom(table, 'Idle_Anim_0025_0006/0001')?.hat?.[0]).toEqual({ x: 2, y: -6 });

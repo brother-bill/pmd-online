@@ -1,5 +1,11 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { kitLineParams, momentum, pct, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { makePiece } from '../lib/colosseum-kit';
+import type { ColosseumMatchup } from '../lib/colosseum-types';
+import type { DailyResult } from '../lib/colosseum-daily';
+import { enInstant } from '../../../../testing/en-pack';
+import { dailyLetters, dailyShareLine, dailyWords, kitLineParams, momentum, pct, reinforceNote, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
 
@@ -14,6 +20,25 @@ describe('kit copy params come from BALANCE, never the strings', () => {
     it('prints at most two decimals', () => {
         expect(pct(0.1 + 0.2)).toBe('0.3');
         expect(pct(2)).toBe('2');
+    });
+});
+
+describe('the Daily Card\'s line to copy (doc 64 §16.3)', () => {
+    const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
+    const result = (over: Partial<DailyResult>): DailyResult => ({ dayKey: '2026-12-22', code: 'C661', outcomes: [], end: 'cashOut', paid: 0, ...over });
+
+    it('names the day, the card code, every bout, the end and the Poké', () => {
+        expect(dailyShareLine(t, result({ outcomes: ['W', 'W', 'L', 'W', 'W', 'W'], end: 'champion', paid: 4700 })))
+            .toBe('Daily Card 2026-12-22 · C661 · W W L W W W · Champion · 4,700 Poké');
+        expect(dailyShareLine(t, result({ outcomes: ['W', 'D', 'W'], end: 'cashOut', paid: 150 })))
+            .toBe('Daily Card 2026-12-22 · C661 · W D W · Cashed out · 150 Poké');
+        expect(dailyShareLine(t, result({ outcomes: ['L', 'W', 'L'], end: 'hearts', paid: 25 })))
+            .toBe('Daily Card 2026-12-22 · C661 · L W L · Out of hearts · 25 Poké');
+    });
+
+    it('says so when the run was cashed out before a bout', () => {
+        expect(dailyShareLine(t, result({}))).toBe('Daily Card 2026-12-22 · C661 · No bouts fought · Cashed out · 0 Poké');
+        expect(dailyWords(t, result({}))).toBe(dailyLetters(t, result({})));
     });
 });
 
@@ -56,5 +81,48 @@ describe('the scouting report (owner 2026-10-27: the types, to read the matchups
             ['Squirtle', 2, '7–9', ['Water']],
             ['Zubat', 1, '12', ['Poison', 'Flying']],
         ]);
+    });
+});
+
+describe('the reinforcements line (#7349)', () => {
+    const army = (species: readonly string[]): ColosseumMatchup => ({
+        id: 'army:spec',
+        bout: 4,
+        archetype: 'spec',
+        red: species.map(s => ({ species: s, level: 30, moves: ['Tackle'] })),
+        blue: [{ species: 'Geodude', level: 30, moves: ['Tackle'] }],
+        pit: { w: 16, h: 10 },
+        sideCap: BALANCE.colosseum.teamCap,
+    });
+    const rescueTeam = makePiece('rt', 'rescueTeam', 'legendary')!;
+    const en = JSON.parse(readFileSync(join(process.cwd(), 'public/i18n/en.json'), 'utf8')) as {
+        story: { colosseum: { kit: Record<string, string>; piece: Record<string, { text: string }> } };
+    };
+
+    it('names who joins when all of them fit', () => {
+        expect(reinforceNote([rescueTeam], army(['Lumineon', 'Gengar']), 'red')).toEqual({
+            key: 'story.colosseum.kit.reinforceAll',
+            params: { promised: 3, joining: 3, cap: 6, species: 'Gengar' },
+            short: false,
+        });
+    });
+
+    it('says the side cap stopped some, or all, of them', () => {
+        const semi = reinforceNote([rescueTeam], army(['Lumineon', 'Combusken', 'Girafarig', 'Froslass', 'Gengar']), 'red');
+        expect(semi).toEqual({ key: 'story.colosseum.kit.reinforceSome', params: { promised: 3, joining: 1, cap: 6, species: 'Gengar' }, short: true });
+        const final = reinforceNote([rescueTeam], army(['Lumineon', 'Combusken', 'Girafarig', 'Froslass', 'Gengar', 'Slaking']), 'red');
+        expect(final).toEqual({ key: 'story.colosseum.kit.reinforceNone', params: { promised: 3, joining: 0, cap: 6, species: '' }, short: true });
+    });
+
+    it('is absent without a reinforcement in the kit', () => {
+        expect(reinforceNote([], army(['Lumineon']), 'red')).toBeNull();
+    });
+
+    it('the item text names the cap it is held to, and every key reads its params', () => {
+        expect(rescueTeam.params?.['cap']).toBe(BALANCE.colosseum.teamCap);
+        expect(en.story.colosseum.piece['rescueTeam']!.text).toContain('{{cap}}');
+        expect(en.story.colosseum.piece['callForBackup']!.text).toContain('{{cap}}');
+        expect(en.story.colosseum.kit['reinforceSome']).toContain('{{cap}}');
+        expect(en.story.colosseum.kit['reinforceNone']).toContain('{{cap}}');
     });
 });

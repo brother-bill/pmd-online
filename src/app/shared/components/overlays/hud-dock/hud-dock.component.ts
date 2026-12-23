@@ -156,7 +156,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
  * global CSS rather than this component's styles because the tokens are
  * plain custom properties on the host element, and the rule's one copy is
  * where ui-colours.config.spec.ts measures it. An item with a solid fill of
- * its own (the 2D/3D switch) sets its tokens on itself, nearer than these.
+ * its own (the "3D view" button) sets its tokens on itself, nearer than these.
  */
 @Component({
     selector: 'app-hud-dock',
@@ -358,6 +358,31 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     max-width: 42vw;
                     flex-wrap: wrap;
                     align-items: start;
+                }
+
+                /* A phone's log on its side (chat-widget's compact-log). Put
+                   away it is a 44px icon, which fits beside HP and Belly on
+                   every phone. Open, it is a third of the screen wide, short
+                   of the leader in the middle, and drops under the pill's
+                   row where the gap beside it is narrower than that. */
+                .hud-dock-start:has(.log-rest) {
+                    top: 0;
+                    width: 44px;
+                }
+
+                .hud-dock-start:has(.compact-log) {
+                    --lane-open: 34vw;
+                    --lane-top: clamp(
+                        0px,
+                        (var(--lane-open) - var(--lane-gap)) * 1000,
+                        max(0px, calc(var(--hud-pill-block-end, 0px) + 6px - var(--hud-dock-host-top)))
+                    );
+                    /* What the log may take before L, from its own top: said
+                       in CSS because the deck measures the lane where it last
+                       rested, and an open log rests lower than its icon. */
+                    --lane-room: calc(var(--pmd-touch-shoulder-room, 48dvh) - var(--hud-dock-host-top) - var(--lane-top));
+                    top: var(--lane-top);
+                    width: max(var(--lane-open), var(--lane-gap));
                 }
 
                 /* Under the row, which hangs from the top here, and left of

@@ -6,11 +6,16 @@ import type {
     SeededAttemptMode,
     SeededAttemptTicket,
     SeededBoardResponse,
+    SeededBroughtSave,
+    SeededPublicBoardMode,
+    SeededPublicBoardResponse,
     SeededRelease,
+    SeededTeamVerdict,
     SeededTodayResponse,
 } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
@@ -22,6 +27,9 @@ import type * as SeededFetch from './seeded-attempt-fetch';
 import { SeededReleaseStore } from './seeded-release.store';
 
 type Fetch = typeof SeededFetch;
+
+/** How a board report went (`seeded-attempt-fetch.ts` says each one). */
+export type SeededReportOutcome = SeededFetch.SeededReportOutcome;
 
 /**
  * Where an attempt about to start takes its seed from (doc 87 §5.2):
@@ -55,13 +63,34 @@ export type SeededBoardAnswer =
     | { readonly kind: 'unavailable' };
 
 /**
+ * The player's own recorded daily and the public board (doc 87 §5.3.1, SR-8):
+ * the verdict the server gave the team it brought, which only its own player
+ * is told, and whether this read of the board lists it.
+ */
+export interface SeededOwnTeam {
+    readonly verdict: SeededTeamVerdict;
+    readonly listed: boolean;
+}
+
+/**
+ * A public board read (doc 87 §5.3, SR-7): the board, or no answer. `ownTeam`
+ * is null when there is nothing to tell: the weekly, a guest, a daily not
+ * played or not recorded, or one recorded with no verdict.
+ */
+export type SeededPublicBoardAnswer =
+    | { readonly kind: 'board'; readonly board: SeededPublicBoardResponse; readonly ownTeam: SeededOwnTeam | null }
+    | { readonly kind: 'unavailable' };
+
+/**
  * Seeded runs, phase 2 (doc 87 §5.2, ticket SR-5): the client side of
  * api-time's recorded attempts (SR-4) and the friends board.
  *
  * - **The open** (`source`): a signed-in player's attempt is opened on the
  *   server before its first floor, and plays the server-held seed the
  *   ticket carries. A guest plays the released seed unrecorded. With no
- *   answer the attempt plays as phase 1 (`SeededSource`).
+ *   answer the attempt plays as phase 1 (`SeededSource`). A daily pushes the
+ *   save first and names it (doc 87 §5.3.1, SR-8), so the server can judge
+ *   its team for the public daily board (`broughtSave`).
  * - **Checkpoints** (`checkpoint`): each new floor of a recorded attempt is
  *   reported as it comes up, and nobody waits on it. The server stamps its
  *   own receipt time; that is what the board's speed is (§5.2: "speed is
@@ -76,6 +105,12 @@ export type SeededBoardAnswer =
  * - **The board** (`board`): the caller's and their friends' ended attempts
  *   at one day or week (§7 Q7: friends only), ranked by api-time by depth,
  *   then by the server's time.
+ * - **The public board** (`publicBoard`, doc 87 §5.3, SR-7): every
+ *   account's best ended Weekly Trial, or its Daily Descent when the server
+ *   holds its team (SR-8), its top rows held for review. A guest reads it
+ *   too, and the player's own verdict comes from the save
+ *   (`SeededOwnTeam`). **Report** (`reportEntry`) files one of its rows
+ *   for an admin; signed in only.
  *
  * The requests are their own chunk (`seeded-attempt-fetch.ts`), loaded on
  * the first one, and nothing here imports a value from pmd-contracts: the
@@ -89,6 +124,7 @@ export class SeededAttemptsService {
     private readonly health = inject(ConnectionHealthService);
     private readonly online = inject(ONLINE_FEATURES);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly sync = inject(SyncService);
     private readonly crashReports = inject(CrashReportService);
 
     /** The released seeds as last read (`GET /pmd/seeded/today`), or null before an answer. */
@@ -127,8 +163,10 @@ export class SeededAttemptsService {
         }
         const fetch = await this.fetch();
         if (!fetch) return { kind: 'public' };
+        // The weekly's team is the server's table, so it names no save.
+        const save = mode === 'daily' ? await this.broughtSave() : null;
         const startedAt = Date.now();
-        const reply = await fetch.openSeededAttempt(this.http, this.auth, mode, mintId('seeded-'), BALANCE.seededOpenTimeoutMs);
+        const reply = await fetch.openSeededAttempt(this.http, this.auth, mode, mintId('seeded-'), BALANCE.seededOpenTimeoutMs, save);
         if (reply.kind === 'opened') return { kind: 'recorded', ticket: reply.ticket };
         if (reply.kind === 'refused') return { kind: 'refused', code: reply.code };
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
@@ -175,7 +213,8 @@ export class SeededAttemptsService {
         if (reply.kind !== 'unanswered') dropSeededLog(attemptKey);
         if (reply.kind === 'recorded') {
             const timeMs = Math.max(0, Date.parse(reply.result.floorAt) - Date.parse(reply.result.startedAt));
-            return { attemptKey, state: 'recorded', timeMs: Number.isFinite(timeMs) ? timeMs : 0 };
+            const team = reply.result.team;
+            return { attemptKey, state: 'recorded', timeMs: Number.isFinite(timeMs) ? timeMs : 0, ...(team ? { team } : {}) };
         }
         if (reply.kind === 'refused') return { attemptKey, state: 'refused', code: reply.code };
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
@@ -212,6 +251,88 @@ export class SeededAttemptsService {
         if (reply.kind === 'board' || reply.kind === 'signed-out') return reply;
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
         return { kind: 'unavailable' };
+    }
+
+    /**
+     * The public board for `mode` on `key` (a game day, or a game week for
+     * the weekly). Guests read it too. Never rejects.
+     *
+     * The route is public, so an access token that has run out is answered as
+     * a guest's, with no row marked as the player's. A daily whose team was
+     * held and is not listed is therefore read once more under a renewed
+     * session before it is called gone; with no renewal, nothing is said.
+     */
+    async publicBoard(mode: SeededPublicBoardMode, key: string): Promise<SeededPublicBoardAnswer> {
+        if (!this.online) return { kind: 'unavailable' };
+        const fetch = await this.fetch();
+        if (!fetch) return { kind: 'unavailable' };
+        const startedAt = Date.now();
+        let reply = await fetch.fetchSeededPublicBoard(this.http, this.auth, mode, key, BALANCE.seededReportTimeoutMs);
+        if (reply.kind === 'board') {
+            const verdict = mode === 'daily' ? await this.ownTeamVerdict(key) : null;
+            if (verdict === null) return { ...reply, ownTeam: null };
+            if (verdict !== 'held' || listsOwn(reply.board)) return { ...reply, ownTeam: { verdict, listed: listsOwn(reply.board) } };
+            if (!(await this.auth.renewSession())) return { ...reply, ownTeam: null };
+            const first = reply.board;
+            reply = await fetch.fetchSeededPublicBoard(this.http, this.auth, mode, key, BALANCE.seededReportTimeoutMs);
+            if (reply.kind !== 'board') return { kind: 'board', board: first, ownTeam: null };
+            return { ...reply, ownTeam: { verdict, listed: listsOwn(reply.board) } };
+        }
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return { kind: 'unavailable' };
+    }
+
+    /** Whether Report can be offered on a public board row: a signed-in player, in a build with a server. */
+    reportOffered(): boolean {
+        return this.online && this.auth.isSignedIn();
+    }
+
+    /**
+     * Report public board row `entryId` for an admin to look at, with
+     * `note` when the player wrote one. A guest is told without a request.
+     * Never rejects.
+     */
+    async reportEntry(entryId: number, note: string): Promise<SeededReportOutcome> {
+        if (!this.online) return 'offline';
+        if (!this.auth.isSignedIn()) return 'signed-out';
+        const fetch = await this.fetch();
+        if (!fetch) return 'offline';
+        const startedAt = Date.now();
+        const reply = await fetch.reportSeededBoardEntry(this.http, this.auth, entryId, note, BALANCE.seededReportTimeoutMs);
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return reply.outcome;
+    }
+
+    /** The verdict the save keeps for the player's own recorded daily of `key`, or null. */
+    private async ownTeamVerdict(key: string): Promise<SeededTeamVerdict | null> {
+        if (!this.auth.isSignedIn()) return null;
+        try {
+            const result = (await this.townRecords.seeded()).daily?.result;
+            if (result?.key !== key || result.recording?.state !== 'recorded') return null;
+            return result.recording.team ?? null;
+        } catch (error) {
+            this.crashReports.reportRejection('seeded/own-team')(error);
+            return null;
+        }
+    }
+
+    /**
+     * The save a daily's team comes from, named for the open as a world
+     * ticket names it, once a push has stored it. Bounded, because the player
+     * is waiting to set out: with no push landed in time the open names none,
+     * and the attempt still records, only never for the public board.
+     */
+    private async broughtSave(): Promise<SeededBroughtSave | null> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<null>(resolve => (timer = setTimeout(() => resolve(null), BALANCE.seededSaveTimeoutMs)));
+        try {
+            return await Promise.race([this.sync.worldTicketSave(), late]);
+        } catch (error) {
+            this.crashReports.reportRejection('seeded/brought-save')(error);
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     private async sendPending(): Promise<void> {
@@ -251,4 +372,9 @@ export class SeededAttemptsService {
             return null;
         }
     }
+}
+
+/** Whether a public board lists the caller: among its rows, or as their own below them. */
+function listsOwn(board: SeededPublicBoardResponse): boolean {
+    return board.own !== null || board.rows.some(row => row.you);
 }

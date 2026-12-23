@@ -105,6 +105,10 @@ export interface PmdDialogOptions {
  * register that is ~300 phantom stops between the list and the footer.
  * Keyboard Tab already honours this; the walk has to agree with it.
  *
+ * A link is `a[href]`, never a bare `[href]`: a guild emblem's pixel art is
+ * an SVG `<image href>`, which takes no focus, so the walk that picked one
+ * stopped there and the arrows were stuck beside the picture.
+ *
  * The frame's header X (`data-pmd-frame-close`) is excluded too, and that
  * one IS a Tab stop: B and Escape already close, so the walk never parks
  * the pad on the X, while Tab, Shift+Tab and a pointer still reach it
@@ -120,7 +124,7 @@ export interface PmdDialogOptions {
 const FOCUSABLE_SELECTOR = [
     ...[
         'button:not([disabled])',
-        '[href]',
+        'a[href]',
         'input:not([disabled])',
         'select:not([disabled])',
         'textarea:not([disabled])',

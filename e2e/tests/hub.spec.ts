@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 
 /**
  * Hub stations e2e (doc 11 §4): shop buy/sell, storage deposit/withdraw,
@@ -156,8 +157,10 @@ test.describe('hub stations (doc 08)', () => {
                         grid.getAttribute('data-pmd-tile-cols'),
                         tile.boundingBox(),
                     ]);
+                    const before = layout.tileWidth;
                     layout = { columns: Number(measured?.split('x')[0]), tileWidth: box?.width ?? 0 };
-                    return fitted !== null && Number(fitted) === layout.columns;
+                    // The same width twice: a dialog still opening is a little smaller.
+                    return fitted !== null && Number(fitted) === layout.columns && layout.tileWidth === before;
                 })
                 .toBe(true);
             return layout;
@@ -365,6 +368,14 @@ test.describe('hub stations (doc 08)', () => {
         });
         expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
 
+        // Its client's reward scene plays first (owner 2026-12-19), and the
+        // story box carries the batch's Skip: pressed, no more scenes play
+        // and the summary follows. The scene's beats are unit-pinned
+        // (`reward-scene.spec.ts`, `story-scene-skip.spec.ts`).
+        const skip = page.getByRole('button', { name: 'Skip the thank-yous' });
+        await expect(skip).toBeVisible();
+        await skip.click();
+
         const summary = page.getByRole('dialog', { name: 'Jobs turned in' });
         await expect(summary).toBeVisible();
         const rows = summary.getByRole('listitem');
@@ -429,9 +440,17 @@ test.describe('hub stations (doc 08)', () => {
         // Only the finished job offers a claim
         await expect(board.getByRole('button', { name: /^claim reward for /i })).toHaveCount(1);
         await board.getByRole('button', { name: /^claim reward for pichu/i }).click();
-        await expect(board.getByText(/^Claimed 100P \+ 1 RP/)).toBeVisible();
+
+        // A daily claim plays its client's reward scene, as the arrival
+        // does (owner 2026-12-19): the board closes, Pichu thanks the team
+        // and hands over the money, then the rank points.
+        await expect(board).toHaveCount(0);
+        for (let line = 0; line < 3; line++) await advanceReadyLine(page);
 
         // The other job is still on the tab, still Abandon — not Claim
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
+        await expect(board).toBeVisible();
+        await board.getByRole('tab', { name: 'Accepted' }).click();
         await expect(board.getByRole('button', { name: /^claim reward for /i })).toHaveCount(0);
         await expect(board.getByRole('button', { name: /^abandon elekid/i })).toBeVisible();
 

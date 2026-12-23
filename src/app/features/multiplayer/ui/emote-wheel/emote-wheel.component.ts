@@ -38,6 +38,10 @@ const PAD = {
 interface Spoke {
     index: number;
     def: EmoteDef | null;
+    /** The words drawn on the spoke. */
+    name: string;
+    /** A face that is not the Pokémon's who emotes now: shown, and it does not play. */
+    locked: boolean;
     /** Accessible name — always present, even for an empty slot (§11.2). */
     label: string;
     /** Decorative glyph; the name above is what a reader gets. */
@@ -118,6 +122,8 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                             [id]="'emote-slot-' + spoke.index"
                             role="option"
                             [class.empty]="!spoke.def"
+                            [class.not-theirs]="spoke.locked"
+                            [attr.aria-disabled]="spoke.locked || null"
                             [class.active]="cursor() === spoke.index"
                             [attr.aria-selected]="cursor() === spoke.index"
                             [attr.aria-label]="spoke.label"
@@ -128,7 +134,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                                  option, and the glyph would otherwise be
                                  read out as a second, worse copy of it. -->
                             <span class="glyph" aria-hidden="true">{{ spoke.glyph }}</span>
-                            <span class="name" aria-hidden="true">{{ spoke.label }}</span>
+                            <span class="name" aria-hidden="true">{{ spoke.name }}</span>
                         </div>
                     }
                     <div class="hint">
@@ -288,6 +294,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 border-color: var(--pmd-gold-bright, #ffd54f);
                 box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold, #c8a02a);
             }
+            .spoke.not-theirs,
             .spoke.empty {
                 border-style: dashed;
                 border-color: rgba(255, 255, 255, 0.35);
@@ -470,13 +477,18 @@ export class EmoteWheelComponent {
         const count = this.emotes.slotCount;
         return defs.map((def, index) => {
             const angle = (index / count) * Math.PI * 2 - Math.PI / 2;
+            const name = def ? this.t(def.nameKey) : this.t('story.emote.wheel.empty', { n: String(index + 1) });
+            // A face bought for another Pokémon keeps its place and says so.
+            const locked = !!def && !this.emotes.canPlay(def.id);
             return {
                 index,
                 def,
-                label: def
-                    ? this.t(def.nameKey)
-                    : this.t('story.emote.wheel.empty', { n: String(index + 1) }),
-                glyph: def?.glyph ?? '·',
+                name,
+                locked,
+                label: locked
+                    ? this.t('story.emote.wheel.notTheirs', { emote: name, species: this.emotes.speakerName() })
+                    : name,
+                glyph: locked ? '🔒' : (def?.glyph ?? '·'),
                 left: 50 + Math.cos(angle) * 36,
                 top: 50 + Math.sin(angle) * 36,
             };
@@ -680,6 +692,8 @@ export class EmoteWheelComponent {
         this.played = false;
         this.open.set(true);
         this.emotes.wheelOpen.set(true);
+        // The leader or the town look may have changed since the scene began.
+        void this.emotes.syncSpeaker();
         this.playSound('menuSelect');
     }
 

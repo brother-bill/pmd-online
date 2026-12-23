@@ -16,7 +16,10 @@ import {
     partyStrikeWorld,
     type PartyStrikeWorld,
 } from '../../../../testing/party-strike.harness';
-import { resolveHostedStrike, type HostedStrikeWorld, type StrikeIntent } from './host-strike';
+import { resolveHostedStrike, type HostedPayDay, type HostedStrikeWorld, type StrikeIntent } from './host-strike';
+import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
 
 /**
  * The floor host's half of a teammate's strike (doc 55 §4.3, ticket 6), on
@@ -171,5 +174,118 @@ describe('resolveHostedStrike (doc 55 ticket 6)', () => {
         expect(hits.length).toBeGreaterThan(0);
         expect(hits[0].damage).toBeGreaterThan(0);
         expect({ stats: leader.stats, statuses: leader.statuses }).toEqual(before);
+    });
+});
+
+/**
+ * Pay Day in a party (#7339's party half): a teammate's Pay Day KO, resolved
+ * here, lays one floor pile where the foe fell and hands it to `FloorHost`
+ * as `drops`, by the host's own KO's rules.
+ */
+describe('resolveHostedStrike: a teammate’s Pay Day KO', () => {
+    const PAY_DAY_SHEET: CombatSheet = {
+        ...SHEET,
+        moves: ['Pay Day', 'Quick Attack', 'Double Kick', 'Take Down'],
+        moveLinks: [false, false, false],
+    };
+
+    function payDayFloor(world: PartyStrikeWorld, roll = 37): {
+        payDay: HostedPayDay;
+        laid: { itemKey: string; at: GridPosition; count: number }[];
+    } {
+        const laid: { itemKey: string; at: GridPosition; count: number }[] = [];
+        return {
+            laid,
+            payDay: {
+                body: enemyId => world.enemies.find(enemy => enemy.id === enemyId),
+                rollPile: () => roll,
+                lay: (itemKey, at, count) => {
+                    laid.push({ itemKey, at: { ...at }, count });
+                    return { ...at };
+                },
+            },
+        };
+    }
+
+    /**
+     * The first seq whose strike knocks the Rattata out (one HP left, so
+     * only a miss spares it), with what the host's floor was asked to lay.
+     */
+    function knockOut(
+        moveName: string | undefined,
+        prepare: (world: PartyStrikeWorld) => void = () => undefined,
+        roll?: number,
+    ): { outcome: HostStrikeOutcome; laid: ReturnType<typeof payDayFloor>['laid']; world: PartyStrikeWorld } {
+        for (let seq = 1; seq <= 40; seq++) {
+            const world = partyStrikeWorld(PAY_DAY_SHEET);
+            world.enemies[0].stats.hp = 1;
+            prepare(world);
+            const floor = payDayFloor(world, roll);
+            const outcome = resolveHostedStrike(
+                hosted(world, { payDay: floor.payDay }).host,
+                PEER_ID,
+                seq,
+                strike({ sheet: PAY_DAY_SHEET, ...(moveName ? { moveName } : {}) }),
+            );
+            if (typeof outcome === 'string') throw new Error(outcome);
+            if (outcome.defeats.includes('enemy-0')) return { outcome, laid: floor.laid, world };
+        }
+        throw new Error('no knockout in 40 seqs');
+    }
+
+    it('drops one floor pile where the foe fell, with its line on the strike’s log', () => {
+        const { outcome, laid, world } = knockOut('Pay Day');
+        const fell = world.enemies[0].position;
+        expect(laid).toEqual([{ itemKey: POKE_MONEY_ITEM_ID, at: fell, count: 37 }]);
+        expect(outcome.drops).toEqual([{ at: fell, itemKey: POKE_MONEY_ITEM_ID, count: 37 }]);
+        expect(outcome.log).toContainEqual(expect.objectContaining({
+            key: 'dungeon.log.item.pay-day-dropped',
+            params: expect.objectContaining({ amount: 37 }),
+        }));
+        // Nothing reached the host's own log: the line rides the strike.
+        expect(world.hostLog).toEqual([]);
+    });
+
+    it('holds the pile to itemStackCap, the most a party drop may carry', () => {
+        const { outcome } = knockOut('Pay Day', undefined, 500);
+        expect(outcome.drops?.[0]?.count).toBe(BALANCE.itemStackCap);
+    });
+
+    it('drops nothing for the regular attack, nor for another move', () => {
+        for (const moveName of [undefined, 'Quick Attack']) {
+            const { outcome, laid } = knockOut(moveName);
+            expect(outcome.drops).toBeUndefined();
+            expect(laid).toEqual([]);
+            expect(outcome.log.some(line => line.key === 'dungeon.log.item.pay-day-dropped')).toBe(false);
+        }
+    });
+
+    it('drops nothing for a boss, which pays at the clear', () => {
+        const { outcome, laid } = knockOut('Pay Day', world => {
+            world.enemies[0].isBoss = true;
+        });
+        expect(outcome.drops).toBeUndefined();
+        expect(laid).toEqual([]);
+    });
+
+    it('drops nothing when no tile around the foe is free', () => {
+        const world = partyStrikeWorld(PAY_DAY_SHEET);
+        const floor = payDayFloor(world);
+        const full: HostedPayDay = { ...floor.payDay, lay: () => null };
+        for (let seq = 1; seq <= 40; seq++) {
+            world.enemies[0].stats.hp = 1;
+            const outcome = resolveHostedStrike(
+                hosted(world, { payDay: full }).host,
+                PEER_ID,
+                seq,
+                strike({ sheet: PAY_DAY_SHEET, moveName: 'Pay Day' }),
+            );
+            if (typeof outcome === 'string') throw new Error(outcome);
+            if (!outcome.defeats.includes('enemy-0')) continue;
+            expect(outcome.drops).toBeUndefined();
+            expect(outcome.log.some(line => line.key === 'dungeon.log.item.pay-day-dropped')).toBe(false);
+            return;
+        }
+        throw new Error('no knockout in 40 seqs');
     });
 });

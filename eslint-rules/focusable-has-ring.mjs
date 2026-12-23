@@ -45,6 +45,14 @@ export const INTERACTIVE_ROLES = [
     'treeitem',
 ];
 
+/**
+ * ngx-ui components whose `tabindex` is an INPUT for the native buttons they
+ * draw, never an attribute of their own (`LibButtonToggleGroupComponent` pins
+ * its host's to null), so the element itself takes no focus and the ring
+ * sees each button.
+ */
+const TABINDEX_IS_FOR_ITS_BUTTONS = new Set(['lib-button-toggle-group']);
+
 const NATIVE_FOCUSABLE = new Set(['a', 'area', 'button', 'input', 'select', 'textarea', 'summary', 'iframe']);
 
 function attribute(node, name) {
@@ -77,6 +85,7 @@ export default {
                 // game); a component that makes one focusable draws its own indicator,
                 // which pmd/no-component-interaction-styles allows for canvas subjects only.
                 if (name === 'canvas') return;
+                if (TABINDEX_IS_FOR_ITS_BUTTONS.has(name)) return;
                 const tabindex = attribute(node, 'tabindex');
                 if (!tabindex) return;
                 // A literal tab stop is matched by the ring's [tabindex]:not([tabindex='-1']).

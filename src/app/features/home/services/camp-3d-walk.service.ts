@@ -10,6 +10,7 @@ import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { View3dHandoverService } from './view-3d-handover.service';
+import { View2dOnlyService } from './view-2d-only.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
 import type { CampCameraFraming } from '../lib/decorate-return';
@@ -55,8 +56,12 @@ export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('
  * (`Home3dWalkService`): any failure — the chunk, the renderer, the context,
  * the heightmap, the build, a frame, a mount past
  * `HOME_3D_WALK.mountDeadlineMs` — is `fail()`: the 2D camp, one notice, and
- * no 3D again this session until the player's own toggle or a reload.
- * Nothing is stored.
+ * no 3D again this session until the player tries again (`to3d`) or a reload.
+ *
+ * **2D-only** (owner 2026-12-21, `View2dOnlyService.camp`): while the
+ * device cannot draw 3D or the camp's 3D failed, the 2D camp is the one
+ * default camp, nothing on it is customizable, and each visit's attach puts
+ * the notice up once (`interrupted`), with "Report a bug".
  */
 @Injectable({ providedIn: 'root' })
 export class Camp3dWalkService extends FullViewHost {
@@ -72,11 +77,19 @@ export class Camp3dWalkService extends FullViewHost {
     private parting: { readonly shade: WalkShadeFrame } | null = null;
     /** The device's answer, asked once per attach (the check makes a trial WebGL context). */
     private readonly capable = signal(false);
-    private readonly _held = signal(false);
-    /** The camp's 3D failed this session: it stays 2D until the player toggles or the page reloads. */
+    private readonly modes = inject(View2dOnlyService);
+    /** Kept on `View2dOnlyService`, so the editor store reads 2D-only mode without importing this service. */
+    private readonly _held = this.modes.campHeld;
+    /** The camp's 3D failed this session: it stays 2D until the player tries it again (`to3d`) or the page reloads. */
     readonly held = this._held.asReadonly();
-    /** The one fallback notice is up (`fail`), until dismissed or the plot is left. */
+    /**
+     * The 2D-only notice is up (`View2dOnlyNoticeComponent`): put up by a
+     * failure (`fail`), or once per visit by an attach in 2D-only mode,
+     * until dismissed or the plot is left.
+     */
     readonly interrupted = signal(false);
+    /** This visit's attach has had its chance to put the notice up; `leavePlot` clears it. */
+    private noticed = false;
     private readonly _hudFocus = signal(false);
     /**
      * The walk's on-screen buttons hold the keyboard and the pad
@@ -101,9 +114,9 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * Could the camp be shown in 3D right now — a pilot camp attached, a
-     * device that can draw it, the switch on and the editor closed? What
-     * the toggle checks, and while the 2D camp is up, what puts the dock's
-     * "3D view (preview)" button on screen (`Camp3dWalkOfferComponent`).
+     * device that can draw it, the switch on and the editor closed? While
+     * the 2D camp is up, what puts the dock's "3D view" button on screen
+     * (`Camp3dWalkHostComponent`).
      */
     readonly offered = computed(() => {
         const source = this.source();
@@ -211,6 +224,10 @@ export class Camp3dWalkService extends FullViewHost {
         this.capable.set(this.device() === null);
         this.parting = null;
         this.source.set(source);
+        // 2D-only mode says so once a visit: a restage onto the default camp
+        // after a failure (`leavePlot`, then this) says it again.
+        if (!this.noticed && untracked(this.modes.camp)) this.interrupted.set(true);
+        this.noticed = true;
         return () => {
             if (this.source() === source) this.source.set(null);
         };
@@ -233,6 +250,7 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(null);
         this.resumeAt = null;
         this.interrupted.set(false);
+        this.noticed = false;
         // Once the leaving view is gone nobody draws under that cover: the
         // next view (the docked editor's yard, whose source draws no frame)
         // must not mount under it.
@@ -252,33 +270,18 @@ export class Camp3dWalkService extends FullViewHost {
         return !!now && now !== mine;
     }
 
-    /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a failure that is 3D, tried again. */
-    toggle(): void {
-        if (!untracked(this.offered)) return;
-        const showing3d = this.preference.renderer() === '3d' && !untracked(this._held);
-        this.recover();
-        this.preference.setRenderer(showing3d ? '2d' : '3d');
-    }
-
-    /** The dock's "3D view (preview)": an explicit choice, so it is stored, and it lifts a failure's hold. */
+    /** J / L3 outdoors, the dock's "3D view" and the notice's button: try 3D again after it failed. */
     to3d(): void {
-        if (!untracked(this.offered)) return;
+        if (!untracked(this.offered) || untracked(this.isOpen)) return;
         this.recover();
         this.preference.setRenderer('3d');
     }
 
-    /** The walk chip's "2D view": an explicit choice, so it is stored. */
-    to2d(): void {
-        this.preference.setRenderer('2d');
-        this.recover();
-        void this.close();
-    }
-
     /**
      * The camp's 3D failed (`View3dFailure`): the view closes and Phaser
-     * draws the 2D camp, one notice says so, and the camp stays 2D for the
-     * session until the player toggles (`held`). Nothing is stored (doc 56
-     * §4): a backgrounded phone tab is not a choice. A second report of the
+     * draws the 2D camp, which is 2D-only now (the default camp, nothing
+     * customizable: `View2dOnlyService.camp`), one notice says so, and the camp stays 2D for the
+     * session until the player tries again (`to3d`). A second report of the
      * same failure changes nothing.
      */
     fail(reason: View3dFailure): void {
@@ -286,6 +289,10 @@ export class Camp3dWalkService extends FullViewHost {
             console.warn(`[Camp3D] 3D view failed (${reason}); the camp stays 2D this session`);
             this._held.set(true);
             this.interrupted.set(true);
+            this.noticed = true;
+            // Nothing is customizable in 2D-only mode: an editor open over
+            // the view that failed (the docked editor's) closes with it.
+            if (untracked(this.editor.open)) this.editor.close();
         }
         void this.close();
     }

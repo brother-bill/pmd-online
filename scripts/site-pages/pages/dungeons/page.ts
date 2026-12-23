@@ -8,8 +8,11 @@
  * page under `/wiki/pokemon/` with how common it is there (the wiki
  * finder's index, `liveSpawnIndex`: the dungeon gate's tier and share), and
  * how its floors are generated (the band of `floorGenerationProfile` its
- * dungeon level falls in, `features/wiki/lib/floor-generation.ts`), and the
- * dungeons before and after it.
+ * dungeon level falls in, `features/wiki/lib/floor-generation.ts`), what
+ * its floors lay (its loot pool, signature items and lookalikes with the
+ * chance of each per floor item, `features/wiki/lib/floor-loot.ts`, linked
+ * to the wiki's "Loot on dungeon floors" page), and the dungeons before and
+ * after it.
  */
 import { DUNGEON_SPAWN_TABLES } from '../../../../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { liveSpawnIndex } from '../../../../src/app/features/wiki/spawn-finder/spawn-finder-data.ts';
@@ -21,8 +24,24 @@ import {
     dungeonNameText,
     floorGenerationBandFor,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
+import {
+    dungeonFloorLoot,
+    floorTileOdds,
+    type DungeonFloorLoot,
+    type FloorTileSource,
+} from '../../../../src/app/features/wiki/lib/floor-loot.ts';
+import {
+    FLOOR_LOOT_SECTION_ID,
+    LOOT_BAND_NAMES,
+    LOOT_THEME_NAMES,
+    floorRangeName,
+    lootChance,
+    lootItemName,
+} from '../../../../src/app/features/wiki/wiki-floor-loot.content.ts';
 import { dungeonLevel } from '../../../../src/app/shared/config/dungeon-registry.ts';
-import { englishWords, renderLines, sectionPath } from '../wiki-sections/page.ts';
+import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isLookalike } from '../../../../src/app/shared/config/item-registry.ts';
+import { PAGE_CATEGORIES, categoryPath, type PageCategory } from '../items/page.ts';
+import { englishWords, renderArt, renderLines, sectionPath } from '../wiki-sections/page.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
@@ -149,6 +168,101 @@ ${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.labe
 `;
 }
 
+/** One row of a dungeon's loot table: an item and its chance on each run of floors. */
+export interface FloorLootRow {
+    itemId: string;
+    /** What it is, in words: a Poké pile, treasure, a lookalike, a signature item or a pool item. */
+    kind: string;
+    /** Per run of floors (`DungeonFloorLoot.ranges`), in order; 0 where that run lays none. */
+    odds: number[];
+}
+
+const SOURCE_KIND: Readonly<Record<FloorTileSource, string>> = {
+    money: 'Poké',
+    treasure: 'Treasure',
+    lookalike: 'Lookalike',
+    pool: 'Pool',
+};
+
+/** The words for a signature item's kind. */
+export const SIGNATURE_KIND = 'Signature item';
+
+/**
+ * Every thing a floor of the dungeon can lay, most common first (by its
+ * best run of floors, then name), with its chance per floor item on each
+ * run (`floorTileOdds`, the floor builder's own draw).
+ */
+export function floorLootRows(loot: DungeonFloorLoot): FloorLootRow[] {
+    const rows = new Map<string, FloorLootRow>();
+    loot.ranges.forEach((range, i) => {
+        for (const tile of floorTileOdds(range.key)) {
+            const row = rows.get(tile.itemId) ?? { itemId: tile.itemId, kind: SOURCE_KIND[tile.source], odds: loot.ranges.map(() => 0) };
+            row.odds[i] = tile.odds;
+            if (tile.source === 'pool' && range.signatures.includes(tile.itemId)) row.kind = SIGNATURE_KIND;
+            rows.set(tile.itemId, row);
+        }
+    });
+    const best = (row: FloorLootRow): number => Math.max(...row.odds);
+    return [...rows.values()].sort(
+        (a, b) => best(b) - best(a) || lootItemName(a.itemId).localeCompare(lootItemName(b.itemId), 'en'),
+    );
+}
+
+/** An item's row on its category's page (`/wiki/items/<category>/#<id>`), or null for none (Poké, a lookalike). */
+export function itemPagePath(itemId: string): string | null {
+    const def = ITEM_REGISTRY[itemId];
+    if (!def || itemId === POKE_MONEY_ITEM_ID || isLookalike(def) || !PAGE_CATEGORIES.includes(def.category as PageCategory)) return null;
+    return `${categoryPath(def.category as PageCategory)}#${itemId}`;
+}
+
+/** The wiki's "Loot on dungeon floors" page. */
+export const FLOOR_LOOT_PATH = sectionPath(FLOOR_LOOT_SECTION_ID);
+
+/**
+ * What the dungeon's floors lay: its theme × band pool, the floors its
+ * signature items and lookalikes change it on, and the chance of each thing
+ * per floor item, one column per run of floors.
+ */
+export function floorLootSection(dungeon: DungeonFacts, site: SiteContext): Html {
+    const loot = dungeonFloorLoot(dungeon.def);
+    const rows = floorLootRows(loot);
+    const firstTag = dungeon.def.themeTags[0];
+    const signatures = [...new Set(loot.ranges.flatMap(range => range.signatures))];
+    const lookalikes = [...new Set(loot.ranges.flatMap(range => range.lookalikes.map(row => row.itemId)))];
+    const split = loot.ranges.length > 1;
+    const pool = `${LOOT_THEME_NAMES[loot.theme]} pool of the ${LOOT_BAND_NAMES[loot.band]} band`;
+    const why = firstTag
+        ? `its first landscape is ${firstTag} and its dungeon level is ${loot.dungeonLevel}`
+        : `it has no landscape and its dungeon level is ${loot.dungeonLevel}`;
+    return html`<section aria-labelledby="floor-items">
+<h2 id="floor-items">Items on the floors</h2>
+<p>${dungeon.name} draws its floor items from the ${pool}: ${why}.${
+        signatures.length > 0 && ` It is named after an Explorers of Sky dungeon, so its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`
+    }${lookalikes.length > 0 && ` Lookalike items lie on its floors too: ${listWords(lookalikes.map(lootItemName))}.`}${
+        split && ' The chances change partway down, so each run of floors has its own column.'
+    }</p>
+<table>
+<caption>What one item on a floor of ${dungeon.name} turns out to be, per floor item</caption>
+<thead>
+<tr><th scope="col">Item</th><th scope="col">Kind</th>${
+        split
+            ? loot.ranges.map(range => html`<th scope="col">${floorRangeName(range.from, range.to)}</th>`)
+            : html`<th scope="col">Chance per floor item</th>`
+    }</tr>
+</thead>
+<tbody>
+${rows.map(row => {
+        const path = itemPagePath(row.itemId);
+        const name = lootItemName(row.itemId);
+        return html`<tr><th scope="row">${renderArt({ kind: 'item', itemId: row.itemId })} ${path ? site.link(path, name) : name}</th><td>${row.kind}</td>${row.odds.map(odds => html`<td>${lootChance(odds)}</td>`)}</tr>
+`;
+    })}</tbody>
+</table>
+<p>A pile of Poké and the treasure are as likely in every dungeon, and so is what lies buried in the walls. ${site.link(FLOOR_LOOT_PATH, 'Loot on dungeon floors')} explains how a dungeon's pool is chosen, and lists every pool and what a buried item can be.</p>
+</section>
+`;
+}
+
 function orderNav(dungeon: DungeonFacts, site: SiteContext): Html {
     const { previous, next } = dungeon;
     return html`<nav aria-label="Dungeon order">
@@ -174,7 +288,7 @@ function dungeonBody(dungeon: DungeonFacts, total: number) {
 <tr><th scope="row">Boss</th><td>${site.link(speciesPath(dungeon.boss.species), bossLabel(dungeon.boss))}</td></tr>
 </tbody>
 </table>
-${bossSection(dungeon, site)}${spawnSection(dungeon, site)}${floorGenerationSection(dungeon, site)}${orderNav(dungeon, site)}`;
+${bossSection(dungeon, site)}${spawnSection(dungeon, site)}${floorGenerationSection(dungeon, site)}${floorLootSection(dungeon, site)}${orderNav(dungeon, site)}`;
 }
 
 function hubBody(dungeons: readonly DungeonFacts[]) {

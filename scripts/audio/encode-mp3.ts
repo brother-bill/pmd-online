@@ -41,7 +41,8 @@ import { fileURLToPath } from 'node:url';
 import { assetBase } from '../assets/asset-base.ts';
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const OUT_DIR = join(APP_ROOT, 'cdn-upload');
+/** `cdn-upload/`, the folder the owner uploads from. */
+export const OUT_DIR = join(APP_ROOT, 'cdn-upload');
 
 /** The encoder delay and end padding a Xing/LAME header records, in samples. */
 export interface LameGapless {
@@ -92,9 +93,41 @@ export function bestLag(a: Float32Array, b: Float32Array, maxLag = 2048, window 
 }
 
 /** A file decoded by ffmpeg to mono float samples at its own rate (gapless info honored). */
-function decode(file: string): Float32Array {
+export function decode(file: string): Float32Array {
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
     return new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+}
+
+/** What an encode wrote, and what its check found wrong (empty: none). */
+export interface EncodeResult {
+    readonly problems: readonly string[];
+    /** Bytes, samples, the header's delay and padding, and the lag, on one line. */
+    readonly facts: string;
+}
+
+/**
+ * Encode `input` to the MP3 at `output` (its folder made as needed) and run
+ * the check above on it: a Xing/LAME header, the source's sample count, a
+ * lag of 0. `generate-story-sound.ts` runs its masters through this too.
+ */
+export function encodeMp3(input: string, output: string, quality = '2'): EncodeResult {
+    mkdirSync(dirname(output), { recursive: true });
+    execFileSync(
+        'ffmpeg',
+        ['-v', 'error', '-y', '-i', input, '-map_metadata', '-1', '-vn', '-c:a', 'libmp3lame', '-q:a', quality, '-write_xing', '1', output],
+        { stdio: 'inherit' },
+    );
+    const gapless = lameGapless(readFileSync(output));
+    const before = decode(input);
+    const after = decode(output);
+    const lag = bestLag(before, after);
+    const problems = [
+        ...(gapless ? [] : ['no Xing/LAME header: decoders cannot trim the encoder delay']),
+        ...(after.length === before.length ? [] : [`${after.length} samples decoded, the source has ${before.length}`]),
+        ...(lag === 0 ? [] : [`starts ${lag} samples off its source`]),
+    ];
+    const facts = `${statSync(output).size} bytes, ${after.length} samples, delay ${gapless?.delay ?? '?'} + padding ${gapless?.padding ?? '?'} in the header, lag ${lag}`;
+    return { problems, facts };
 }
 
 interface Job {
@@ -157,23 +190,7 @@ async function main(): Promise<void> {
                 input = join(work, 'source.ogg');
                 writeFileSync(input, Buffer.from(await response.arrayBuffer()));
             }
-            const output = join(OUT_DIR, key);
-            mkdirSync(dirname(output), { recursive: true });
-            execFileSync(
-                'ffmpeg',
-                ['-v', 'error', '-y', '-i', input, '-map_metadata', '-1', '-vn', '-c:a', 'libmp3lame', '-q:a', quality, '-write_xing', '1', output],
-                { stdio: 'inherit' },
-            );
-            const gapless = lameGapless(readFileSync(output));
-            const before = decode(input);
-            const after = decode(output);
-            const lag = bestLag(before, after);
-            const problems = [
-                ...(gapless ? [] : ['no Xing/LAME header: decoders cannot trim the encoder delay']),
-                ...(after.length === before.length ? [] : [`${after.length} samples decoded, the source has ${before.length}`]),
-                ...(lag === 0 ? [] : [`starts ${lag} samples off its source`]),
-            ];
-            const facts = `${statSync(output).size} bytes, ${after.length} samples, delay ${gapless?.delay ?? '?'} + padding ${gapless?.padding ?? '?'} in the header, lag ${lag}`;
+            const { problems, facts } = encodeMp3(input, join(OUT_DIR, key), quality);
             if (problems.length) {
                 console.error(`✗ ${key}: ${problems.join('; ')} (${facts})`);
                 process.exitCode = 1;

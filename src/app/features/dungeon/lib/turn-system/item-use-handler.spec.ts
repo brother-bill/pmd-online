@@ -8,7 +8,8 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
+import { isSupportiveEffect } from './item-throw-path';
+import { ItemUseHandler } from './item-use-handler';
 import { STATUS_ACTIONS, StatusEngine, hasStatus, walkBlocker } from './status-engine';
 import { ITEM_REGISTRY, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';

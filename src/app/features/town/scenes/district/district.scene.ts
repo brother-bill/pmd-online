@@ -21,6 +21,7 @@ import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes
 import { placeTrackAt, placeTrackChange, placeTrackFollowsHour } from '../../../../core/scenes/district-kit/place-music';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
@@ -64,6 +65,8 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
 import { emoteBellSfx } from './emote-bell';
 import { ChatService } from '../../../multiplayer/services/chat.service';
+import { EmoteService } from '../../../multiplayer/services/emote.service';
+import { IdleEmotes, padHasInput } from '../../../multiplayer/lib/emote/idle-emotes';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -183,7 +186,7 @@ import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions 
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
@@ -252,6 +255,8 @@ export interface DistrictPromptTarget extends MapPoint {
      * swimmer is walked up to on the shore, out of reach.
      */
     onPlayer?: boolean;
+    /** How far over its point the label hangs (`DistrictInteractable.labelLiftPx`). */
+    labelLiftPx?: number;
     /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
     reachPx?: number;
 }
@@ -353,6 +358,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storyState = inject(StoryStateService);
     protected readonly storyDirector = inject(StoryDirectorService);
     private readonly chatCapture = inject(ChatService);
+    /** The wheel's send, for the emotes a body does by itself (`mountIdleEmotes`). */
+    private readonly emotes = inject(EmoteService);
     /** The player card (parent #4541): a peer's ghost opens it, on maps that say so (`peerCardsEnabled`). */
     protected readonly playerCard = inject(PlayerCardService);
     /**
@@ -424,7 +431,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * plot's "stand up", its interior verbs, a yard stool — and those stay
      * glued to the player, which is the thing they are about.
      */
-    protected promptAnchor: MapPoint | null = null;
+    protected promptAnchor: (MapPoint & { readonly labelLiftPx?: number }) | null = null;
     private promptStack?: OverheadStack;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
@@ -1105,6 +1112,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // The frame's delta keeps the ghosts' glide frame-rate independent.
             const syncPresence = (_time: number, delta: number) => this.syncPresence(delta);
             this.onFrame('update', syncPresence);
+            // …and the emotes the walker does by itself: a run in circles
+            // spins, two quiet minutes nap (owner 2026-12-19).
+            this.mountIdleEmotes();
             // …and the card of whoever was clicked: closed when they leave, re-anchored as they move.
             this.onFrame('postupdate', () => this.syncPeerCard());
             // …and the leader's own row, every frame: the one thing on the map
@@ -1228,9 +1238,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.session.updateLocalStatus({ accessories: '' });
             return;
         }
-        this.releaseAppearance = await this.appearance.bind(this, leader.id, ids => {
-            player?.driver?.setAccessories(ids);
-            this.session.updateLocalStatus({ accessories: ids.join(',') });
+        // The look's saved nudges (parent #7316) ride on the body and on the
+        // wire: `formatAccessoryLook` puts a token after the ids for each worn
+        // slot nudged.
+        this.releaseAppearance = await this.appearance.bind(this, leader.id, (ids, fit) => {
+            player?.driver?.setAccessories(ids, fit);
+            this.session.updateLocalStatus({ accessories: formatAccessoryLook(ids, fit) });
         });
     }
 
@@ -2468,7 +2481,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // is still worked out, so it comes back the frame either goes (and
         // a screen reader hears the way out then, not over the scene).
         if (nearest && !this.playerCard.isOpen() && !this.cutsceneActive) {
-            this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
+            this.promptAnchor = nearest.onPlayer
+                ? null
+                : { x: nearest.x, y: nearest.y, ...(nearest.labelLiftPx !== undefined ? { labelLiftPx: nearest.labelLiftPx } : {}) };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
@@ -3149,6 +3164,55 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
     }
 
+    // ─── idle emotes (owner 2026-12-19, `idle-emotes.ts`) ───
+
+    /**
+     * The spin and the nap for this visit: the detectors are pure
+     * (`IdleEmotes`); this hands them the walker, the gate and the wheel's
+     * send, and feeds them input. Every key, pointer and wheel event on the
+     * page counts (captured, so a control that stops one still wakes the
+     * nap), and so does a pad, which sends the page no event, read each
+     * frame. The nap is also checked on a timer of its own: a hidden tab
+     * draws no frames and may still fall asleep, once.
+     */
+    private mountIdleEmotes(): void {
+        const idle = new IdleEmotes({
+            walker: () => (this.player?.sprite ? this.player : null),
+            allowed: () => this.idleEmotesAllowed(),
+            play: emoteId => this.emotes.playNatural(emoteId),
+        }, Date.now());
+        this.onFrame('update', () => {
+            const now = Date.now();
+            if (padHasInput(activeGamepad())) idle.input(now);
+            idle.frame(now);
+        });
+        if (typeof window === 'undefined') return;
+        const onInput = () => idle.input(Date.now());
+        const events = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const;
+        const options = { capture: true, passive: true };
+        for (const type of events) window.addEventListener(type, onInput, options);
+        const timer = window.setInterval(() => idle.tick(Date.now()), BALANCE.idleEmotes.afkCheckMs);
+        const release = () => {
+            for (const type of events) window.removeEventListener(type, onInput, options);
+            window.clearInterval(timer);
+            this.events.off('shutdown', release);
+            this.events.off('destroy', release);
+        };
+        this.events.once('shutdown', release);
+        this.events.once('destroy', release);
+    }
+
+    /**
+     * May the walker spin or nap by itself now: a town map standing and
+     * taking input, with no menu, dialog, chat typing, player card, cutscene
+     * or hand-off holding it (`isUiCaptured` and the two this scene owns).
+     * A subclass ANDs on its own (the café's service).
+     */
+    protected idleEmotesAllowed(): boolean {
+        return this.scene.isActive() && !this.handingOff && !this.departing && !this.dialogBusy &&
+            !this.cutsceneActive && this.player?.inputLocked !== true && !this.isUiCaptured();
+    }
+
     // ─── presence and ghosts (doc 10 §2) ───
 
     protected syncPresence(deltaMs?: number): void {
@@ -3162,16 +3226,29 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const now = Date.now();
         if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
         this.lastPresenceSync = now;
-        const sprite = this.player?.sprite;
-        if (!sprite) return;
+        const pose = this.presencePose();
+        if (!pose) return;
         this.session.updateLocalStatus({
             location: this.descriptor.presence,
             placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
             // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
-            ...townPose(sprite.x, sprite.y, this.player.heading),
-            mv: this.player.isMoving ? 1 : 0,
+            ...townPose(pose.x, pose.y, pose.heading),
+            mv: pose.moving ? 1 : 0,
         });
+    }
+
+    /**
+     * Where this player stands, which way they face and whether they are
+     * walking, as everyone else's ghost of them is drawn: the walker's own,
+     * or null before it is built. A map whose player is sometimes another
+     * body overrides it (the café's chef during a service, whose walker is
+     * hidden and only dragged along).
+     */
+    protected presencePose(): { x: number; y: number; heading: number; moving: boolean } | null {
+        const sprite = this.player?.sprite;
+        if (!sprite) return null;
+        return { x: sprite.x, y: sprite.y, heading: this.player.heading, moving: this.player.isMoving };
     }
 
     /** Map-specific presence fields (the plot's `homeOwner`). */
@@ -3435,7 +3512,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const opening = this.playerCard.open(
             target,
             openedBy,
-            accessories => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+            (accessories, fit) => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories, fit }),
             options,
         );
         this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
@@ -3513,14 +3590,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const peer = this.peersHere().find(candidate => candidate.peerId === peerId);
         if (!peer) return false;
         this.clickWalk.cancel();
-        const opening = this.playerCard.open(playerCardTargetOf(this.session, peer), openedBy);
+        const target = playerCardTargetOf(this.session, peer);
+        const opening = this.playerCard.open(target, openedBy);
         this.peerCard = { opening, peerId };
         this.publishPeerCardAnchor();
         const card = this.playerCard;
+        // The look as the card reads it (`playerCardTargetOf`), nudges and all.
         snapshotFigure(this, this.pokemonLoader, {
             species: peer.species,
             variant: peerSpriteVariant(peer, 'town'),
-            accessories: parseAccessoryIds(peer.accessories),
+            accessories: target.presence.accessories,
+            fit: target.presence.fit,
         }).then(
             figure => card.setFigure(opening, figure),
             () => card.setFigure(opening, null),
@@ -4402,9 +4482,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /** One story key to prose (a missing key renders AS the key, doc 14 §3). */
-    protected storyText(key: string, params?: Record<string, string>): string {
+    protected storyText(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** An item's name in the player's language. */
+    protected itemText(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.storyText(key, params));
     }
 
     /**

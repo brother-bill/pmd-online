@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -20,6 +21,8 @@ import {
     panelLevelUpIndex,
     stepInHudGroup,
 } from './hud-focus';
+import { ownNoteLine, partyNoteLine } from '../../../multiplayer/lib/party-wait-lines';
+import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { entityRef, logLine } from '../../../../shared/lib/log-line/log-line';
 
 /** HUD focus mode's groups and the read-aloud filter (doc 69 §6.1-6.2, H7/H8). */
@@ -125,6 +128,13 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(logLineSpoken(any, 'hit', 'important')).toBe(false);
     });
 
+    it('reads who a Pit party waits for, unless reading is off (doc 97 §5.2)', () => {
+        for (const line of [partyNoteLine(0, 'Ana'), partyNoteLine(90, 'Ana'), partyNoteLine(-1, 'Ana'), ownNoteLine(30)]) {
+            expect(logLineSpoken(line, toneOf(line), 'important'), line.key).toBe(true);
+            expect(logLineSpoken(line, toneOf(line), 'off'), line.key).toBe(false);
+        }
+    });
+
     it('leaves a level-up line to the panel only when the panel announced it', () => {
         const line = logLine('dungeon.log.exp.level-up', { name: entityRef('self', 'Bulbasaur'), level: 6, hp: 3 });
         expect(panelLevelUpIndex(line, [])).toBe(-1);
@@ -167,7 +177,7 @@ describe('a dry move card and HUD focus (#6373 part 2)', () => {
 
     function setup({ opens = true } = {}) {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [DungeonMoveCardsComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective, DungeonMoveCardsComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const submitAction = vi.fn();
         TestBed.configureTestingModule({

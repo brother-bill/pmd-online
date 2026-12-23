@@ -7,7 +7,9 @@ import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { rankForRp } from '../../dungeon/lib/progression';
 import {
     boundHomeSnapshot,
+    homeResidentSnap,
     normalizeVisibility,
+    publishableHomeSnapshot,
     sanitizeHomeSnapshot,
 } from '../../../shared/lib/home-snapshot/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
@@ -20,6 +22,7 @@ import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema, pmdHome } from '@singularity/pmd-contracts';
 import type { PmdHomeUpload } from '@singularity/pmd-contracts';
@@ -126,6 +129,7 @@ export class HomeService {
     private readonly auth = inject(PmdAuthService);
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
+    private readonly appearance = inject(AppearanceService);
     private readonly story = inject(StoryStateService);
     /** The home routes, through their route definitions (`pmdRoute`). */
     private readonly http = inject(HttpClient);
@@ -164,6 +168,10 @@ export class HomeService {
         // The hero's line themes the tent at tier 0 and the house from the
         // deed on (`homeStructureFor`), so it is read at every tier.
         const heroTheme = await heroStarterTheme(this.story);
+        // Each resident's saved look and its nudges (parent #7316), so a
+        // live visitor sees them dressed as they stand here. The upload
+        // strips them (`publishableHomeSnapshot`).
+        const looks = await Promise.all(residents.map(entry => this.appearance.getLook(entry.id)));
 
         const saved = new Map<string, Record<string, unknown>>();
         for (const raw of growHomeRooms(tier, home.rooms)) {
@@ -188,17 +196,15 @@ export class HomeService {
             //
             // The structure is the one STANDING, resolved for the tier, not the
             // raw pick — so a tent-family id (ticket #1583, part 4) is what a
-            // visitor's `houseForTier` reads back as a themed tent at tier 0,
-            // and a hero house's id (#2474) as that design from tier 1. It is
+            // visitor's `houseForTier` reads back at tier 0, and a hero
+            // house's id (#2474) from tier 1. It picks the 3D model; 2D draws
+            // the plain tent and house for everyone (`drawableHouse`). It is
             // the HOST's hero that picks it; the visitor's client only ever
             // reads this id back, and an older one clamps it to the house.
             terrain: sanitizeBaseTerrain(home.terrain),
             house: homeStructureFor(sanitizeHouseId(home.house), tier, heroTheme).id,
             rooms,
-            residents: residents.map(entry => ({
-                species: entry.species,
-                shiny: !!entry.shiny,
-            })),
+            residents: residents.map((entry, index) => homeResidentSnap(entry, looks[index].ids, looks[index].fit)),
             teamName: profile.teamName,
             leaderSpecies: leader?.species ?? 'Unknown',
             badge: rank.badge.glyph,
@@ -270,7 +276,9 @@ export class HomeService {
         // which is the visitor layout `sanitizeHomeSnapshot` just checked,
         // types its room ids as plain strings, so it is not assignable to it.
         // api-time validates the body against the real union.
-        const upload = snapshot as unknown as z.input<typeof PmdHomeUpload>;
+        // Residents go up without their looks: api-time's visitor resident is
+        // exactly `{ species, shiny }` (`publishableHomeSnapshot`).
+        const upload = publishableHomeSnapshot(snapshot) as unknown as z.input<typeof PmdHomeUpload>;
         // Offline is not a failure state for a house that lives locally: any
         // refusal is a quiet false (pmdRoute never throws).
         const answer = await pmdRoute(pmdHome.pmdPutMyHome, { body: upload }, {

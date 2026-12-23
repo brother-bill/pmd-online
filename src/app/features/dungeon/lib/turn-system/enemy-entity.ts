@@ -1,3 +1,4 @@
+import type { MegaLookBody } from '../mega-look';
 import type { JointBody } from '../../../../shared/lib/sprites/body-joints';
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
@@ -21,6 +22,7 @@ import { SpeciesNameplate, nameplateIfPlaceholder } from '../badges/species-name
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
+import { prepareFaintSpin, startFaintSpin } from '../../../../shared/lib/pokemon-sprite/faint-spin';
 import {
     playMonsterHouseDropIn,
     type MonsterHouseDropOptions,
@@ -28,12 +30,27 @@ import {
 
 const ATTACK_TIMEOUT_MS = 400;
 const ATTACK_TIMEOUT_FAST_MS = 150;
+/** The fade and shrink of a faint, and all of a faint the turn waits for. */
 const FAINT_DURATION_MS = 250;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
-    /** Recruited allies are EnemyEntity instances flipped to the player's side. */
-    isAlly = false;
+    /**
+     * Recruited allies are EnemyEntity instances flipped to the player's side.
+     * The flip also paints the body's shadow in the team's color
+     * (`entity-shadow.config.ts`), and `swapVisual` carries it to a new body.
+     */
+    get isAlly(): boolean {
+        return this.ally;
+    }
+    set isAlly(ally: boolean) {
+        this.ally = ally;
+        // Undefined only on a body built without its constructor (a spec's
+        // `Object.create`), which has no shadow to paint.
+        const driver = this.animationDriver as IDungeonAnimationDriver | undefined;
+        driver?.setShadowTone?.(ally ? 'team' : 'plain');
+    }
+    private ally = false;
     direction: Direction8 = 'down';
     stats: EntityStats;
     moves: string[];
@@ -50,6 +67,14 @@ export class EnemyEntity implements DungeonEntity {
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;
+    /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`). */
+    spotSeed?: number;
+    /**
+     * The floor's coat draw that made this wild shiny (`ShinyRoll.drawn`),
+     * on a salted floor only. A park records it once the shiny is knocked
+     * out (`PmdRunState.coatsTaken`), so a resume brings it back plain.
+     */
+    coatDraw?: number;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;
     /** A roster partner's team move ranks (`DungeonEntity.moveRanks`, doc 87); wilds never set it. */
@@ -59,8 +84,11 @@ export class EnemyEntity implements DungeonEntity {
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
     shopPost?: GridPosition;
     /**
-     * Mega forme suffix. Never set on a party ally: only the leader Mega
-     * Evolves (owner, 2026-12-04), and the leader is a `PlayerEntityAdapter`.
+     * Mega forme suffix, set only on a party ally. Only the leader Mega
+     * Evolves, but the Mega stays on its member for the expedition (owner,
+     * 2026-12-20): a member that Mega Evolved while it led is still Mega as
+     * an ally (`carriedMega`), until its stone comes off
+     * (`endMegaIfStoneGone`). A foe is never Mega.
      */
     megaForme?: string;
     /** The forme a move switched a party ally into (`DungeonEntity.formeSpecies`); never set on a foe. */
@@ -85,6 +113,16 @@ export class EnemyEntity implements DungeonEntity {
     private markedConfused = false;
     /** Mid Monster-House fall — see `playSpawnDropIn` / `finishDropIn`. */
     private droppingIn = false;
+    /**
+     * Spinning, then fading, after its faint (`playFaint`). The turn goes on
+     * meanwhile and takes the entity off the board, so `destroy` leaves the
+     * two sprites to the fall, which frees them when it ends.
+     */
+    private falling = false;
+    /** `destroy` came while the body was still `falling`. */
+    private leftWhileFalling = false;
+    /** The body has left the board for good (`destroy`). */
+    private destroyed = false;
 
     constructor(
         public readonly id: string,
@@ -543,6 +581,20 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     /**
+     * The Mega this body wears with no art of its own (its sprite draws the
+     * base species), else undefined: what the Mega glow keys on
+     * (`mega-look.ts`). Only a party ally is ever Mega.
+     */
+    megaWithoutArt(): string | undefined {
+        return this.megaForme ? this.animationDriver.megaWithoutArt?.() : undefined;
+    }
+
+    /** The live sprite the Mega glow sits on, or null once it is gone. */
+    megaLookBody(): MegaLookBody | null {
+        return this.sprite?.scene ? this.sprite : null;
+    }
+
+    /**
      * Cutscene: the body's sprite and its joint dots, for an effect bound to
      * its hands or neck (Pecharunt's chains, `keeper-chains.ts`); null once
      * it is gone.
@@ -663,7 +715,11 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async playDamageFlash(): Promise<void> {
+        // An area move's later flash can come due for a body that has left
+        // (a guarded client whose attacker the same move felled).
+        if (this.destroyed) return;
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+        if (!this.keepsOwnDefeat()) prepareFaintSpin(this.animationDriver);
 
         // Play Hurt animation if available
         if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
@@ -671,6 +727,7 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         await playHitBlink(this.scene, [this.sprite, this.shadow]);
+        if (this.destroyed) return;
 
         // Return to idle after hurt
         if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
@@ -734,6 +791,13 @@ export class EnemyEntity implements DungeonEntity {
         this.shadow.setAlpha(1);
     }
 
+    /**
+     * The faint: one turn on the spot (`faint-spin.ts`), then the fade.
+     *
+     * Resolves after the fade's own length, as it did before there was a
+     * spin, because the turn (on a party floor, everyone's turn) waits on
+     * it. The body plays its spin and fade out behind the next action.
+     */
     async playFaint(): Promise<void> {
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) {
             this.sprite.setAlpha(0);
@@ -741,6 +805,30 @@ export class EnemyEntity implements DungeonEntity {
             return;
         }
 
+        const wait = (ms: number) => new Promise<void>(resolve => this.scene.time.delayedCall(ms, resolve));
+        const spin = this.keepsOwnDefeat()
+            ? null
+            : startFaintSpin(this.animationDriver, { facing: this.direction, wait, alive: () => !!this.sprite?.scene });
+        if (!spin) return this.fadeOut();
+
+        this.falling = true;
+        void this.finishFall(spin);
+        await wait(FAINT_DURATION_MS);
+    }
+
+    /** A boss falls in its own defeat scene (owner 2026-12-21), never with a spin. */
+    private keepsOwnDefeat(): boolean {
+        return this.isBoss || this.isRaidBoss;
+    }
+
+    private async finishFall(spin: Promise<void>): Promise<void> {
+        await spin;
+        if (this.sprite?.scene) await this.fadeOut();
+        this.falling = false;
+        if (this.leftWhileFalling) this.destroySprites();
+    }
+
+    private async fadeOut(): Promise<void> {
         await new Promise<void>(resolve => {
             this.scene.tweens.add({
                 targets: [this.sprite, this.shadow],
@@ -832,7 +920,9 @@ export class EnemyEntity implements DungeonEntity {
         const oldShadow = this.shadow;
         if (!old?.scene) return;
         this.clearPendingIdle();
-        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? [], this.animationDriver.getAccessoryFit?.());
+        driver.setShadowTone?.(this.ally ? 'team' : 'plain');
         const { sprite, shadow } = driver.initSprites(old.x, old.y);
         this.animationDriver = driver;
         this.sprite = sprite;
@@ -857,6 +947,7 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     destroy(): void {
+        this.destroyed = true;
         this.cancelWalk?.();
         this.endCoast(false);
         this.clearPendingIdle();
@@ -864,6 +955,11 @@ export class EnemyEntity implements DungeonEntity {
         this.badges = undefined;
         this.nameplate?.destroy();
         this.nameplate = null;
+        if (this.falling) this.leftWhileFalling = true;
+        else this.destroySprites();
+    }
+
+    private destroySprites(): void {
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

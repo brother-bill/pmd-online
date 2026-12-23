@@ -13,6 +13,7 @@ import {
     EOS_RANDOM_STATUS_PERCENT,
     EOS_STATUS_PERCENT,
     RANDOM_STATUS_EFFECTS,
+    STATS_ROSE_STATUS_EFFECTS,
 } from './move-rules/status-chance';
 import { DEX_ONHIT_BOOSTS, DEX_VOLATILE_STAGES, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
 import type { MoveBoosts } from './move-rules/mechanics-types';
@@ -86,19 +87,29 @@ function maxHpRecoil(dex: Move | undefined): readonly number[] | null {
 function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
     const adapted = getPMDMove(name);
-    const multihit = dex?.multihit;
     const id = dex?.id ?? '';
+    // Fury Cutter is one strike in the dex and twice in Explorers (EOS_HITS).
+    const multihit = id === 'furycutter' ? 2 : dex?.multihit;
     const eosEffect = EOS_STAT_STAGES[id]?.effect;
     const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
     // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
-    // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
-    // and Triple Axel rises too.
+    // dex's but Fury Cutter's, with Triple Kick rising; a non-EoS count is
+    // held to the cap, and Triple Axel rises too.
     const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
     const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
+    // The rampage ticket's EoS facts and rule (doc 83 §3.1): Outrage and
+    // Petal Dance strike 2 to 5 times in Explorers and Thrash three times,
+    // and Raging Fury takes Outrage's count, where the dex gives each one
+    // strike and a turn lock.
+    const rampage = ['outrage', 'thrash', 'petaldance', 'ragingfury'].includes(id);
     return {
         accuracy: adapted.accuracy,
         range: adapted.range,
-        hits: !multihit
+        hits: id === 'thrash'
+            ? { min: 3, max: 3 }
+            : rampage
+            ? { min: 2, max: 5 }
+            : !multihit
             ? null
             : typeof multihit === 'number'
               ? { min: Math.min(multihit, cap), max: Math.min(multihit, cap), ...rising }
@@ -125,14 +136,24 @@ function todaysValues(name: string) {
         // syrup) is read as those stages (the unchecked-moves pass, #6320).
         effects: (dex?.secondaries ?? []).map(dexSecondary => {
             const volatileStages = dexSecondary.volatileStatus ? DEX_VOLATILE_STAGES[String(dexSecondary.volatileStatus)] : undefined;
-            const secondary = volatileStages ? { chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary : dexSecondary;
+            // A bare secondary that lays a status only on a target whose
+            // stats rose this turn (Alluring Voice, Burning Jealousy, #7114)
+            // is read as that status's secondary.
+            const bareDex = !dexSecondary.volatileStatus && !dexSecondary.status && !dexSecondary.boosts && !dexSecondary.self?.boosts;
+            const raisedOnly = bareDex ? STATS_ROSE_STATUS_EFFECTS[id] : undefined;
+            const secondary = volatileStages
+                ? ({ chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary)
+                : raisedOnly
+                  ? ({ chance: dexSecondary.chance, ...raisedOnly } as typeof dexSecondary)
+                  : dexSecondary;
             const lays = secondary.volatileStatus ?? secondary.status;
-            const laid = lays ? mapDexStatus(String(lays)) : null;
+            // Throat Chop's bare secondary lays one fixed state (doc 83 §3.11).
+            const laid = id === 'throatchop' ? 'throatChop' : lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;
             // A bare secondary (a chance and nothing to lay) picks a status
             // from the status rule file's list (Tri Attack, Dire Claw).
             const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
-            const laysOneOf = bare ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
+            const laysOneOf = bare && !laid ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
             // The cringe ticket's rule (#2230) and the status ticket's: an own
             // EoS chance for the status, otherwise the dex's, a cringe held to
             // its cap and, on a move EoS never had, a turn-costing status to
@@ -170,6 +191,7 @@ function todaysValues(name: string) {
             return {
                 lays: laid,
                 laysOneOf,
+                whenStatsRose: raisedOnly !== undefined,
                 status: secondary.status ?? null,
                 volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
                 boosts: stagesOf(secondary.boosts, false, 'boosts'),
@@ -201,6 +223,7 @@ function profileValues(mechanics: MoveMechanics) {
         effects: mechanics.effects.map(effect => ({
             lays: effect.lays,
             laysOneOf: effect.laysOneOf,
+            whenStatsRose: effect.whenStatsRose,
             status: effect.status,
             volatileStatus: effect.volatileStatus,
             boosts: effect.boosts,

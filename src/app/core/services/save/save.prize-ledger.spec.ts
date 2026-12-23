@@ -14,6 +14,8 @@ import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { PendingPrize } from '../../../shared/lib/registry/registry-types';
 import { PIT_ID } from '../../../shared/config/pit-config';
 
 /**
@@ -50,6 +52,7 @@ function setup() {
         registry: TestBed.inject(RegistryService),
         store: TestBed.inject(UnlockLedgerStore),
         rows: fake.collections.pmdUnlockLedger.rows,
+        roster: fake.collections.pmdRoster,
         townRecords: fake.collections.pmdTownRecords,
     };
 }
@@ -166,8 +169,8 @@ describe('RegistryService.claimPrize — a held prize keeps the source it was wo
     it('reads a prize held before the field existed by the only path that could hold it', async () => {
         const { registry, rows, townRecords } = setup();
         const run = { dungeonId: PIT_ID, floor: PIT_BOSS_INTERVAL, seed: '5' };
-        // Only the Pit arena ever held a `boss` prize; the revisit recruit is
-        // refused at the cap instead.
+        // Those builds held only the Pit arena's `boss` prize; a revisit
+        // recruit held on 2026-12-22 says `prizeSource: null`.
         await townRecords.insert({
             id: 'main',
             pendingPrizes: [
@@ -188,5 +191,61 @@ describe('RegistryService.claimPrize — a held prize keeps the source it was wo
         await registry.claimPrize('held-legacy');
 
         expect(recruits(rows)[0]).toMatchObject({ snapshot: { prizeSource: 'pit-trial', run } });
+    });
+});
+
+describe('RegistryService.claimPrize — a held recruit that is no prize (doc 93 §5.3)', () => {
+    /** A row as the save holds it: none is held any more, but one already held stays. */
+    const row = (over: Partial<PendingPrize>): PendingPrize => ({
+        id: 'held-shiny',
+        species: 'Pikachu',
+        level: 40,
+        moves: ['Peck'],
+        shiny: true,
+        isBossRecruit: false,
+        origin: 'wild',
+        prizeSource: null,
+        wonAt: '2026-12-22T00:00:00.000Z',
+        ...over,
+    });
+
+    it.each([
+        { origin: 'boss', species: 'Articuno', isBossRecruit: true },
+        { origin: 'wild', species: 'Pikachu', isBossRecruit: false },
+        { origin: 'pond', species: 'Magikarp', isBossRecruit: false },
+    ] as const)('stores a shiny $origin recruit under its own origin and writes no ledger row', async recruit => {
+        const { registry, rows, roster, townRecords } = setup();
+        await townRecords.insert({ id: 'main', pendingPrizes: [row(recruit)] });
+
+        const claimed = await registry.claimPrize('held-shiny');
+
+        expect(claimed).toMatchObject({ ...recruit, level: 40, moves: ['Peck'], shiny: true, partySlot: -1 });
+        expect(roster.rows).toHaveLength(1);
+        expect(roster.rows[0]).toMatchObject({ species: recruit.species, origin: recruit.origin, shiny: true });
+        expect(recruits(rows)).toEqual([]);
+        expect(await registry.pendingPrizes()).toEqual([]);
+    });
+
+    it('hands a Spinda over with the spots it was seen with', async () => {
+        const { registry, roster, townRecords } = setup();
+        await townRecords.insert({ id: 'main', pendingPrizes: [row({ species: 'Spinda', spotSeed: 0x2c05_809a })] });
+
+        expect((await registry.claimPrize('held-shiny'))?.spotSeed).toBe(0x2c05_809a);
+        expect(roster.rows[0]['spotSeed']).toBe(0x2c05_809a);
+    });
+
+    it('stays held while the roster is at the cap', async () => {
+        const { registry, rows, roster, townRecords } = setup();
+        for (let i = 0; i < BALANCE.rosterCap; i++) {
+            await roster.insert({ id: `kept-${i}`, species: 'Pidgey', partySlot: -1 });
+        }
+        const held = row({ species: 'Articuno', isBossRecruit: true, origin: 'boss' });
+        await townRecords.insert({ id: 'main', pendingPrizes: [held] });
+
+        expect(await registry.claimPrize('held-shiny')).toBeNull();
+
+        expect(await registry.pendingPrizes()).toEqual([held]);
+        expect(roster.rows).toHaveLength(BALANCE.rosterCap);
+        expect(recruits(rows)).toEqual([]);
     });
 });

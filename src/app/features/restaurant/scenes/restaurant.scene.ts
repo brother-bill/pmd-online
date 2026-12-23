@@ -4,6 +4,7 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
+import { dir8ToHeading } from '../../../shared/lib/grid/heading';
 import type { DistrictStationDef } from '../../../core/scenes/district-kit/district-stations';
 import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import { districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
@@ -44,7 +45,7 @@ import {
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
 import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
+import { bankTotal, cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
 import type { RestaurantPayout } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
@@ -66,13 +67,13 @@ import type {
 } from '../ui/results/restaurant-results.model';
 import { RestaurantRecordsService } from '../services/restaurant-records.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { parseAccessoryLook, type AccessoryLook } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restaurant-lobby-dialog.component';
-import { AUDIO_SETTINGS_DIALOG } from '../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../core/dialogs/settings.dialog';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
 import { JuiceBarDialogComponent } from '../ui/dialog/juice-bar/juice-bar-dialog.component';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
@@ -962,6 +963,11 @@ export class RestaurantScene extends DistrictScene {
         return this.kitchen !== undefined || this.joiningRun !== undefined;
     }
 
+    /** The lobby spins and naps like any town map; a service never does (owner 2026-12-19). */
+    protected override idleEmotesAllowed(): boolean {
+        return !this.inService && super.idleEmotesAllowed();
+    }
+
     // ─── the room ───
 
     /**
@@ -1178,13 +1184,26 @@ export class RestaurantScene extends DistrictScene {
      */
     private async openTitle(): Promise<void> {
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        // A bank from a run walked away from pays here once it is old enough
+        // (§16.4), not only when another day is cooked: said, never silent.
+        const walkedAway = await this.records.payWalkedAwayBanks().catch((error: unknown) => {
+            this.crashReports.reportRejection('restaurant/pay-walked-away-banks')(error);
+            return 0;
+        });
         const record = await this.records.load().catch(() => this.records.record());
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        if (walkedAway > 0) {
+            this.dialogBusy = true;
+            await this.sayStory([this.storyText('story.restaurant.title.walkedAwayPaid', { money: String(walkedAway) })]);
+            this.dialogBusy = false;
+            if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        }
         // Between runs the sign is this save's own again (R18).
         this.records.showRunSign(undefined);
         this.dialogBusy = true;
+        const newest = record.runs?.[0];
         const ref = this.dialogService.open<RestaurantTitleComponent, RestaurantTitleData>(RestaurantTitleComponent, {
-            data: titleDataOf(record.runs, record.tutorialDone === true),
+            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? bankTotal(record, newest.runId) : 0),
         });
         this.titleRef = ref;
         const choice = (await firstValueFrom(ref.closed)) as RestaurantTitleChoice | undefined;
@@ -1298,7 +1317,7 @@ export class RestaurantScene extends DistrictScene {
 
     private async openSettings(): Promise<void> {
         this.dialogBusy = true;
-        const ref = this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+        const ref = this.dialogService.openDialog(SETTINGS_DIALOG);
         await firstValueFrom(ref.closed);
         this.dialogBusy = false;
     }
@@ -1527,6 +1546,22 @@ export class RestaurantScene extends DistrictScene {
         return this.kitchen ? [] : super.peersHere();
     }
 
+    /**
+     * During a service the walker is hidden and only dragged along with the
+     * chef (`tickService`): its velocity is zero and its heading is the one it
+     * had when the doors opened. Presence reports the chef's body instead, so
+     * whoever stands in the café without cooking in this service (a Zosma
+     * visitor in the lobby, a teammate while Spinda's shift runs solo) sees
+     * the cook walk and turn, not glide in an idle pose facing one way (owner
+     * 2026-12-19). A watcher has no chef, and reports its standing walker.
+     */
+    protected override presencePose(): { x: number; y: number; heading: number; moving: boolean } | null {
+        const kitchen = this.kitchen;
+        const chef = kitchen ? this.view?.poseOf(kitchen.self) : null;
+        if (!chef) return super.presencePose();
+        return { x: chef.x, y: chef.y, heading: dir8ToHeading(chef.facing), moving: chef.walking };
+    }
+
     protected override canDepart(_name: string): boolean {
         return !this.kitchen;
     }
@@ -1589,7 +1624,7 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * Sprint held, as the walker reads it (`HubWorldPlayer`): Shift, B or a
+     * Sprint held, as the walker reads it (`HubWorldPlayer`): Shift or a
      * pad's Ⓑ by default, the player's own remap otherwise. Not the touch
      * deck's B, which is the kitchen's Work button (`kitchen-bindings.ts`).
      */
@@ -1815,11 +1850,17 @@ export class RestaurantScene extends DistrictScene {
         this.layers = this.buildLayers(kitchen, context, this.radio ?? createRadioLayer(context, this.musicService, this.radioSongs()));
     }
 
-    /** What a chef wears in the wardrobe (doc 45 §16.7): the walker's own for this client, presence for a peer. */
-    private chefWears(kitchen: KitchenLink, index: number): readonly string[] {
-        if (index === kitchen.self) return this.player?.driver?.getAccessories() ?? [];
+    /**
+     * What a chef wears in the wardrobe, nudges and all (doc 45 §16.7): the
+     * walker's own for this client, presence for a peer.
+     */
+    private chefWears(kitchen: KitchenLink, index: number): AccessoryLook {
+        if (index === kitchen.self) {
+            const driver = this.player?.driver;
+            return { ids: driver?.getAccessories() ?? [], fit: driver?.getAccessoryFit() ?? {} };
+        }
         const peer = kitchen.state.chefs[index]?.peer;
-        return parseAccessoryIds(this.session.peers().find(p => p.peerId === peer)?.accessories);
+        return parseAccessoryLook(this.session.peers().find(p => p.peerId === peer)?.accessories);
     }
 
     /** One of the local chef's intents, as if pressed (`__pmdTestApi.restaurantIntent`). */
@@ -2213,7 +2254,7 @@ export class RestaurantScene extends DistrictScene {
                 if (!this.scene.isActive() || this.kitchen !== kitchen) return;
                 if (choice === 'resume') return;
                 if (choice === 'settings') {
-                    const settings = this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+                    const settings = this.dialogService.openDialog(SETTINGS_DIALOG);
                     await firstValueFrom(settings.closed);
                     continue;
                 }
@@ -2510,6 +2551,8 @@ export class RestaurantScene extends DistrictScene {
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
+            /** Each chef's body as the kitchen view draws it: walking, facing, the playing animation key. */
+            chefBodies: this.view?.snapshot() ?? [],
             orders: state?.orders ?? [],
             score: state?.score ?? {
                 takings: 0,

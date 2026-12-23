@@ -32,7 +32,15 @@ import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
 import { BOARD, SAVE_SYNC } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
-import { acceptedRunKeys, clearLastSynced, readLastSynced, stampForUser, writeLastSynced } from './last-synced';
+import {
+    acceptedRunKeys,
+    clearLastSynced,
+    noteUnconfirmed,
+    readLastSynced,
+    stampForUser,
+    takeUnconfirmed,
+    writeLastSynced,
+} from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import {
     clearGuestOffered,
@@ -61,6 +69,7 @@ import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverPro
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { isAccountMismatch, isOtherAccount } from './save-account';
@@ -117,9 +126,11 @@ import {
     type ServerSave,
 } from './save-revision';
 import {
+    ROSTER_OVER_CAP_NOTICE,
     SAVE_TOO_LARGE_NOTICE,
     SaveTooLargeError,
     isTooLargeStatus,
+    rosterBoundRefused,
     saveSizeFields,
     type SaveTooLargeSource,
 } from './save-too-large';
@@ -131,6 +142,12 @@ const AWAY_NOTICES = {
         one: 'transfer.sync.minecraftDroppedOne',
         many: 'transfer.sync.minecraftDroppedMany',
     },
+} as const;
+
+/** The banner lines for Pokémon a PUT left out because another account holds them. */
+const REGISTERED_ELSEWHERE_NOTICES = {
+    one: 'transfer.sync.registeredElsewhereOne',
+    many: 'transfer.sync.registeredElsewhereMany',
 } as const;
 
 /**
@@ -402,6 +419,16 @@ export type SyncOutcome =
  * pull that gets none (offline, a 5xx) reconciles nothing, and the next
  * checkpoint asks again instead of pushing.
  *
+ * ## …and never over a save this device has not seen
+ *
+ * A push replaces only the snapshot this device last agreed with
+ * (`decideSyncAction`): any other one is another device's, and is put to the
+ * player, however new the local save looks (user 2321, 2026-12-21). An
+ * answer goes stale, too: a page left open while the player used another
+ * device would push over what that device stored. So a checkpoint later than
+ * `SAVE_SYNC.agreementMs` after the server last answered owes a reconcile
+ * again and pulls first (`checkpoint`).
+ *
  * ## …and never into an account the save does not belong to
  *
  * The local save carries its owner (`save-owner.ts`), and the device keeps
@@ -440,9 +467,9 @@ export type SyncOutcome =
  * each per checkpoint. The player is told once, through the notice banner,
  * with a Sign in button. The local save is never touched: it is the source
  * of truth, and the session the player signs in to reconciles it as every
- * new session does, so the newer-wins rule (`decideSyncAction`) and the
- * restore-or-keep question apply as usual and a newer save on the server is
- * never pushed over. The notice comes down when that session reaches the
+ * new session does, so `decideSyncAction` and the restore-or-keep question
+ * apply as usual and another device's save on the server is never pushed
+ * over. The notice comes down when that session reaches the
  * server.
  */
 /** The run a Rest and leave parked, as the scene names it to `pushSuspendedRun` (#6247). */
@@ -592,6 +619,12 @@ export class SyncService {
      */
     private tooLargeAnnounced = false;
 
+    /**
+     * The `registeredToAnotherAccount` counts this session has told the
+     * player, as `<account>:<count>`: every push repeats the count.
+     */
+    private readonly registeredElsewhereTold = new Set<string>();
+
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
 
@@ -608,6 +641,12 @@ export class SyncService {
     private session = 0;
     /** The session a reconcile last got the server's answer for; null before any. */
     private reconciledSession: number | null = null;
+    /**
+     * When the server last said what it holds and this page agreed with it (a
+     * reconcile answered, a PUT that landed), in `Date.now()` time, which
+     * runs on while the device sleeps.
+     */
+    private agreedAt = 0;
     /**
      * A push was refused 409 `save.freshOverProgress` and there was no cloud
      * save to offer (`raiseFreshOverProgress`): the session owes a reconcile
@@ -802,6 +841,12 @@ export class SyncService {
         return this.reconciledSession !== this.session;
     }
 
+    /** Is the server's last answer too old to push on (`SAVE_SYNC.agreementMs`)? */
+    private agreementStale(): boolean {
+        const age = Date.now() - this.agreedAt;
+        return age < 0 || age > SAVE_SYNC.agreementMs;
+    }
+
     /**
      * Reconciles the current account session, holding the push gate until
      * it has. One pass at a time: a call while one runs joins it, and makes
@@ -909,9 +954,11 @@ export class SyncService {
         const verifiedBase = readVerifiedBase(this.slot);
 
         // `townRecords` is the contract's opaque field (`z.unknown()`, capped
-        // at `SAVE_LIMITS.townRecordsBytes`), so the whole town-records doc
-        // rides along unchecked and each record is read back through its own
-        // tolerant reader.
+        // at `SAVE_LIMITS.townRecordsBytes`), so the town-records doc rides
+        // along unchecked and each record is read back through its own
+        // tolerant reader. All of it but the device-only fields: the cached
+        // attestation alone outgrew that cap at ~830 sealed Pokémon
+        // (`townRecordsForSave`, doc 93 §3.1).
         const blob: PmdSaveBlob = {
             profile,
             roster,
@@ -920,7 +967,7 @@ export class SyncService {
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
-            ...(townRecords === undefined ? {} : { townRecords }),
+            ...(townRecords === undefined ? {} : { townRecords: townRecordsForSave(townRecords) }),
             ...(runs === null ? {} : { suspendedRuns: runs }),
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
@@ -1389,11 +1436,15 @@ export class SyncService {
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
         if (this.offerOpen()) return 'held';
+        // Another device may have stored a save since the server last
+        // answered this page: the session owes a reconcile again.
+        if (this.agreementStale()) this.reconciledSession = null;
         if (this.auth.isSignedIn() && this.reconcileOwed()) {
             // This session has not been reconciled (the last pull got no
-            // answer, or the session is new): reconcile it now, instead of
-            // pushing blind. That pass pushes itself when pushing is its
-            // answer, so a second PUT here would only spend a history slot.
+            // answer, the session is new, or the answer is old): reconcile
+            // it now, instead of pushing blind. That pass pushes itself when
+            // pushing is its answer, so a second PUT here would only spend a
+            // history slot.
             this.lastPut = null;
             await this.reconcileSession();
             if (this.offerOpen()) return 'held';
@@ -1470,7 +1521,9 @@ export class SyncService {
             } catch (error) {
                 // The server's own schema, refusing only on size: sending it
                 // would be the same refusal, so say so instead.
-                if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null, saveSizeFields(error));
+                if (isSaveSizeRefusal(error)) {
+                    return this.refusedTooLarge('schema', null, saveSizeFields(error), await this.rosterOverNotice(error));
+                }
                 throw error;
             }
             // The account this push is for, named in it (ticket #4061):
@@ -1492,6 +1545,10 @@ export class SyncService {
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
             if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
+            // Named before it leaves: its answer may never come back. No
+            // content hash, so the pull that finds it stored still sends
+            // whatever that answer would have said differs.
+            noteUnconfirmed({ ...this.stampOf(blob.savedAt, blob, account), contentHash: null });
             sent = true;
             const res = await pmdRoute(
                 pmdSave.pmdPutSave,
@@ -1533,6 +1590,7 @@ export class SyncService {
             const stored = res.ok || isSuccessStatus(res.status);
             if (stored) {
                 this.lastPushAt = Date.now();
+                this.agreedAt = this.lastPushAt;
                 this.landedBuild = Math.max(this.landedBuild, build);
                 this.suspendedRunLanded(account, owed);
                 this.coverCheckpoint(builtAt);
@@ -1573,6 +1631,9 @@ export class SyncService {
                 // Stored clamped: the server's copy is the save from now on.
                 // The clamps' paths index the save as pushed, before any drop.
                 await this.adoptAdjusted(blob, body, account);
+                // Last: a line one of the steps above raised is said once,
+                // and this one comes back with the next push.
+                this.tellRegisteredElsewhere(body, account);
             }
             if (stored) return 'pushed';
             // No answer, or the server's own trouble: worth sending again.
@@ -1595,7 +1656,8 @@ export class SyncService {
      * Null when no push lands (signed out, an offer on screen, a preview, the
      * server unreachable or refusing), or the server stored something else
      * (`adjusted`): the ticket is then one failed attempt, and the next one
-     * pushes again.
+     * pushes again. A Daily Descent's open names its save the same way
+     * (`SeededAttemptsService`, doc 87 §5.3.1).
      */
     async worldTicketSave(): Promise<WorldTicketRequest | null> {
         for (let push = 0; push < 2; push++) {
@@ -1661,13 +1723,30 @@ export class SyncService {
         source: SaveTooLargeSource,
         bytes: number | null,
         fields: readonly string[] = [],
+        notice: TransferNotice = { key: SAVE_TOO_LARGE_NOTICE },
     ): 'too-large' {
         if (!this.tooLargeAnnounced) {
             this.tooLargeAnnounced = true;
-            this.notices.show(SAVE_TOO_LARGE_NOTICE);
+            this.notices.show(notice.key, notice.params);
             this.crashReports.reportRejection('sync/save-too-large')(new SaveTooLargeError(source, bytes, fields));
+        } else if (notice.key === ROSTER_OVER_CAP_NOTICE && this.notices.notice()?.key === ROSTER_OVER_CAP_NOTICE) {
+            // Still up while Pokémon are being set free: its count stays true.
+            this.notices.show(notice.key, notice.params);
         }
         return 'too-large';
+    }
+
+    /**
+     * The line for a save refused because the roster is over its cap
+     * (doc 93 §5.3): how far over, so the player knows how many to set free.
+     * Undefined for any other size refusal, which keeps the general line.
+     */
+    private async rosterOverNotice(error: unknown): Promise<TransferNotice | undefined> {
+        const cap = rosterBoundRefused(error);
+        if (cap === null) return undefined;
+        const over = (await this.save.getRoster()).length - cap;
+        if (over <= 0) return undefined;
+        return { key: ROSTER_OVER_CAP_NOTICE, params: { cap: cap.toLocaleString(), over: over.toLocaleString() } };
     }
 
     /**
@@ -1710,6 +1789,40 @@ export class SyncService {
         } catch (error) {
             this.crashReports.reportRejection(where)(error);
         }
+    }
+
+    /**
+     * Tell the player that Pokémon on this roster are registered to another
+     * account (owner, 2026-12-19): the PUT answers how many
+     * (`registeredToAnotherAccount`), and the stored save is without them.
+     * Only told, with the way to reach support, who can move them: the
+     * roster here is never touched.
+     *
+     * Every push repeats the count, so each count is told once a session per
+     * account. It never takes another line's place (those are said once): it
+     * waits, untold, for a push that finds the banner free. A push that
+     * reports none takes its own line down.
+     */
+    private tellRegisteredElsewhere(body: unknown, account: number): void {
+        if (account !== this.userId()) return;
+        const parsed = SaveResponseSchema.pick({ registeredToAnotherAccount: true }).safeParse(body);
+        // An answer this build cannot read says nothing either way.
+        if (!parsed.success) return;
+        const count = parsed.data.registeredToAnotherAccount;
+        const { one, many } = REGISTERED_ELSEWHERE_NOTICES;
+        if (count === undefined) {
+            this.notices.dismiss(one);
+            this.notices.dismiss(many);
+            return;
+        }
+        const up = this.notices.notice();
+        const ownLineUp = up?.key === one || up?.key === many;
+        if (up && !ownLineUp) return;
+        const told = `${account}:${count}`;
+        // Its own line, still up, keeps its count true.
+        if (!ownLineUp && this.registeredElsewhereTold.has(told)) return;
+        this.registeredElsewhereTold.add(told);
+        this.notices.show(count === 1 ? one : many, { count }, 'contact-support');
     }
 
     /**
@@ -2473,6 +2586,7 @@ export class SyncService {
             this.pullOwedAfterRefusal = false;
             if (answered && session === this.session && !refused) {
                 this.reconciledSession = session;
+                this.agreedAt = Date.now();
                 this.cloudSaveReached();
                 // The first answered reconcile makes the save this account's
                 // (a guest's is adopted here). Not while a question is open:
@@ -2519,7 +2633,8 @@ export class SyncService {
     /**
      * Decide, and act, against the server's answer. Null when nothing could
      * be decided for this session: the save has an owner and the account
-     * signed in is not known yet, or the session moved during the reads.
+     * signed in is not known yet, the session moved during the reads, or the
+     * local save cannot be assembled to be weighed or asked about.
      */
     private async resolveAgainst(pulled: ServerSave, session: number): Promise<SyncOutcome | null> {
         const serverBlob = pulled.blob;
@@ -2566,6 +2681,8 @@ export class SyncService {
         // of the account's save brings it in after (`restoreFromServer`).
         await this.adoptServerRun(userId);
         if (session !== this.session) return null;
+        // The server may hold a push of this device's whose answer was lost.
+        if (serverBlob && userId !== null && !localIsFresh) takeUnconfirmed(serverBlob.savedAt, userId);
         const stamp = this.acceptedStamp();
 
         // Replaced behind this device's back (an admin restore, a fix, a
@@ -2581,36 +2698,35 @@ export class SyncService {
         // on screen — so it is the base of the next PUT.
         this.adoptRevision(pulled.revision, userId);
 
-        let action: SyncAction = decideSyncAction({
+        // The local save, for every branch that weighs it against the cloud's.
+        // A Pokémon above level 100 used to be a save that could not be
+        // assembled; the open mends it before this runs (`level-cap-repair.ts`).
+        const builtAt = Date.now();
+        let unbuilt: unknown = null;
+        const local =
+            serverBlob && !localIsFresh
+                ? await this.buildSaveBlob().catch((error: unknown) => {
+                      unbuilt = error;
+                      return null;
+                  })
+                : null;
+        if (session !== this.session) return null;
+        // A new game never replaces a save with real progress, whichever
+        // the clocks call newer and whoever owns it (the Discord report
+        // of 2026-12-04: site data cleared, a guest game, a sign-in, and
+        // that game PUT over 33 Pokémon). The cloud save comes back, and
+        // the new game is put aside on this device.
+        if (serverBlob && local && freshOverMature(local, serverBlob)) return this.restoreOverFresh(serverBlob, local, userId);
+
+        const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
             // Stamped by this device's clock, and weighed against a `savedAt`
             // another device stamped: on the server's clock where known.
             localUpdatedAt: profile.updatedAt ? this.onServerClock(profile.updatedAt) : profile.updatedAt,
             localIsFresh,
             lastSyncedSavedAt: stamp?.savedAt ?? null,
+            bothHaveProgress: !!serverBlob && !!local && hasRealProgress(serverBlob) && hasRealProgress(local),
         });
-
-        // The local save, for every branch that weighs it against the cloud's.
-        // One that cannot be assembled (over a size bound) is weighed by
-        // nothing here: a push of it says why (`refusedTooLarge`). Nor is it
-        // replaced: with no local blob, an `in-sync` or `offer-restore`
-        // ends below as `offline`, never as a restore of the server's older
-        // copy. A Pokémon above level 100 used to be such a save; the open
-        // mends it before this runs (`level-cap-repair.ts`).
-        const local = serverBlob && action !== 'restore-silent' ? await this.buildSaveBlob().catch(() => null) : null;
-        if (session !== this.session) return null;
-        if (serverBlob && local) {
-            // A new game never replaces a save with real progress, whichever
-            // the clocks call newer and whoever owns it (the Discord report
-            // of 2026-12-04: site data cleared, a guest game, a sign-in, and
-            // that game PUT over 33 Pokémon). The cloud save comes back, and
-            // the new game is put aside on this device.
-            if (freshOverMature(local, serverBlob)) return this.restoreOverFresh(serverBlob, local, userId);
-            // A save nobody owns, that has progress of its own, against a
-            // cloud save that has some too: two games, and a clock cannot
-            // say which one the player means. Asked, never pushed.
-            if (action === 'push' && owner === null && hasRealProgress(serverBlob)) action = 'offer-restore';
-        }
 
         if (action === 'in-sync' && serverBlob && local) {
             // The server holds the snapshot this device accepted. Nothing to
@@ -2618,6 +2734,9 @@ export class SyncService {
             // save is weighed against what it looked like when we accepted.
             if (this.unchangedSinceSync(local, stamp, serverBlob)) {
                 this.syncedProgress = progressHash(local);
+                // A checkpoint armed before this build has nothing to send.
+                this.coverCheckpoint(builtAt);
+                if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
                 return { action: 'in-sync', done: true };
             }
             // Played since: push, and do not spend a history slot otherwise
@@ -2653,7 +2772,13 @@ export class SyncService {
             this.raiseConflict(serverBlob, local, suspendedRuns);
             return { action: 'offer-restore', done: false, serverBlob };
         }
-        return { action: 'offline', done: true };
+        // The local save cannot be assembled (over a size bound), so it is
+        // neither asked about nor replaced by the server's copy: the player
+        // hears why, and no push leaves until a reconcile can weigh it.
+        if (isSaveSizeRefusal(unbuilt)) {
+            this.refusedTooLarge('schema', null, saveSizeFields(unbuilt), await this.rosterOverNotice(unbuilt));
+        }
+        return null;
     }
 
     /**
@@ -3197,6 +3322,8 @@ export class SyncService {
     async keepServerSave(): Promise<void> {
         const pending = this._conflict();
         if (!pending) return;
+        const importsBefore = this.imports;
+        const noticeBefore = this.notices.notice();
         try {
             // The device save is put aside again as it is NOW (the player may
             // have played on while the question was up). If the browser
@@ -3214,6 +3341,9 @@ export class SyncService {
             // Cleared only after the import lands: a push racing in between
             // would be pushing a half-replaced save.
             this._conflict.set(null);
+            // Asked in the middle of the game: its scenes still play the
+            // save this replaced.
+            this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
         } finally {
             // Answered — another tab may now reconcile against the save this
             // one just accepted.
@@ -3464,16 +3594,26 @@ export class SyncService {
         userId: number | null = this.userId(),
         stored: PmdSaveBlob = content,
     ): void {
-        const progress = progressHash(content);
-        this.syncedProgress = progress;
+        const stamp = this.stampOf(savedAt, content, userId, stored);
+        this.syncedProgress = stamp.progressHash ?? null;
+        writeLastSynced(stamp);
+    }
+
+    /** The stamp `rememberSynced` records, unrecorded. */
+    private stampOf(
+        savedAt: string,
+        content: PmdSaveBlob,
+        userId: number | null,
+        stored: PmdSaveBlob = content,
+    ): LastSyncedStamp {
         const runs = blobSuspendedRunKeys(stored);
-        writeLastSynced({
+        return {
             savedAt,
             contentHash: saveContentHash(content),
-            progressHash: progress,
+            progressHash: progressHash(content),
             ...(runs.length > 0 ? { suspendedRuns: runs } : {}),
             userId,
-        });
+        };
     }
 
     /**

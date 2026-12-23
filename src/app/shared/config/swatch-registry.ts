@@ -92,12 +92,26 @@ export interface SwatchDef {
     themeName: string;
     /**
      * The pack key of the name: the dungeon's `dungeon.name.<id>` for a
-     * static theme, the row's own `story.home.swatch.<slug>` for an
-     * animated one.
+     * static theme, the row's own `story.home.swatch.<slug>` for a
+     * sheet-shaped one.
      */
     themeKey: string;
     /** Room-scoped effects this surface carries (doc 31 §2.2). */
     effects?: RoomEffects;
+    /**
+     * Never offered again (owner 2026-12-21, #7148 item 5): off the Wares
+     * shelf and out of the editor's list, through `swatchOffered`. The row
+     * stays so a room already wearing it keeps drawing it and keeps its
+     * effects, and an owned copy still sells back. See
+     * `RETIRED_SHEET_SWATCH_ROWS`.
+     */
+    retired?: true;
+    /**
+     * A named dungeon floor: its `sheet` key is only the name saves carry,
+     * no strip is coming, and it draws its dungeon's still floor tile, which
+     * IS its art. Offered like any swatch. See `STILL_FLOOR_SWATCH_ROWS`.
+     */
+    stillTile?: true;
 }
 
 /** Variant '0' is every atlas's authored default (DungeonDataManager). */
@@ -116,6 +130,14 @@ export function swatchTexture(section: SwatchSection): string {
 /** True for the animated shape — the one test, see `SwatchRef`. */
 export function isSheetSwatch(ref: SwatchRef | undefined): ref is SheetSwatchRef {
     return !!ref && typeof (ref as SheetSwatchRef).sheet === 'string' && !!(ref as SheetSwatchRef).sheet;
+}
+
+/**
+ * A sheet row still waiting on its strip: what doc 31 §7's art ledger lists.
+ * Neither a retired wall nor a named still floor is (#7148 item 5).
+ */
+export function awaitsStrip(def: SwatchDef): boolean {
+    return def.art.kind === 'sheet' && !def.retired && !def.stillTile;
 }
 
 /** The atlas pair a ref draws from, which for a sheet ref is its fallback. */
@@ -157,34 +179,18 @@ interface SheetSwatchRow {
 }
 
 /**
- * The sheet-backed swatches, in two batches.
+ * The sheet-backed swatches offered today: three strips the dump already
+ * ships under `objects/` and the game already loads (they are in
+ * `ANIMATED_OBJECTS` for their prop use). Tiled one frame per cell they read
+ * as a moving fill.
  *
- * **Batch 1 — live today.** Three strips the dump already ships under
- * `objects/` and the game already loads (they are in `ANIMATED_OBJECTS` for
- * their prop use). Tiled one frame per cell they read as a moving fill, and
- * they are what makes an animated room something a player can have TODAY
- * rather than after a pipeline run.
- *
- * **Batch 2 — pipeline (ticket D5).** The doc's first sources: "the animated
- * dungeon tilesets (BeachCave water, Luminous Spring glow) via a small
- * generator that exports their fill-tile strips as `objects/Wall_*.None` /
- * `objects/Floor_*.None` sheets". Those keys do not exist on the CDN yet —
- * D5 is the operator's ticket — so these rows are written against the NAMING
- * RULE the doc states, and every one of them names its atlas twin. Until the
- * exporter runs they draw as the static theme they came from; the day it
- * runs they start moving. Nothing is gated on the upload and nothing 404s
- * twice: `SheetLoaderService` only ever requests a key its live manifest
- * lists.
- *
- * The sets are the ones PMD animates and that this registry can actually
- * gate on (BeachCave and Luminous Spring are not in `DUNGEON_REGISTRY`):
- * lava in Magma Cavern, water in Miracle Sea and Waterfall Pond, crystal
- * glow in Crystal Cave, steam in Steam Cave. If the exporter's output
- * disagrees — a different set animates, or the key is spelled otherwise —
- * fix the `sheet` strings here; nothing else in the app knows them.
+ * There used to be a second batch here, written against D5's naming rule for
+ * fill strips the exporter never produced; those rows are
+ * `RETIRED_SHEET_SWATCH_ROWS` (the walls) and `STILL_FLOOR_SWATCH_ROWS` (the
+ * floors) now. A strip that lands one day gets a new row here, and nothing
+ * else in the app knows the key.
  */
 const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
-    // ── batch 1: art that is on the CDN today ──
     {
         slug: 'tidepool',
         section: 'floor',
@@ -215,7 +221,64 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         themeKey: 'story.home.swatch.signal',
         effects: { ambience: 'sparkles', mood: 'lively' },
     },
-    // ── batch 2: the D5 fill-strip exports ──
+];
+
+/**
+ * The two animated walls whose strip never reached the CDN, retired by the
+ * owner (2026-12-19 decision page, narrowed to the walls on 2026-12-21:
+ * "We don't need these walls anymore since we have new textures coming from
+ * an asset pack"; #7148 item 5; the before shots are in
+ * `docs/art/home-surfaces/dropped/`). Each was written against D5's naming
+ * rule for a fill strip the exporter never produced, so it only ever drew
+ * its dungeon's still wall tile.
+ *
+ * Retired, not deleted: a room saves the ref, not the id (doc 22 §4), so a
+ * room already wearing one draws that still tile exactly as before, and its
+ * effects still resolve through `swatchForRef`, which needs the row. An owned
+ * copy stays an item and sells back at the Wares counter. What changes is
+ * that `swatchOffered` refuses it: off the shelf, out of the editor's list.
+ * They are a separate list so doc 31 §7's ledger
+ * (`scripts/audit-placeholder-art.ts`) no longer asks for their art.
+ */
+const RETIRED_SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
+    {
+        slug: 'crystalglow',
+        section: 'wall',
+        sheet: 'Wall_CrystalCave1.None',
+        fps: 6,
+        dungeonId: 'crystal-cave',
+        themeName: 'Crystal Cave Glow',
+        themeKey: 'story.home.swatch.crystalglow',
+        effects: { ambience: 'sparkles', light: 'moonlit' },
+    },
+    {
+        slug: 'steam',
+        section: 'wall',
+        sheet: 'Wall_SteamCave.None',
+        fps: 8,
+        dungeonId: 'steam-cave',
+        themeName: 'Steam Cave Vents',
+        themeKey: 'story.home.swatch.steam',
+        effects: { light: 'gloom', mood: 'solemn' },
+    },
+];
+
+/**
+ * Three named dungeon floors (owner 2026-12-21, #7148 item 5: "The floors can
+ * stay as 2d options using those dungeon tiles"). Each draws its dungeon's
+ * still floor tile, under its own name and with its own effects, and is
+ * offered like any swatch. Miracle Sea's and Waterfall Pond's plain floors
+ * are graded unsuited, so these rows are the only way to lay those tiles.
+ *
+ * They were written as animated strips against D5's naming rule, and no
+ * strip was ever exported or is coming. The `sheet` key stays only because
+ * it is the identity every room already wearing one saved (`refKey`): written
+ * as a plain atlas ref, a row would collide with the plain floor swatch of
+ * the same tileset and lend that swatch its effects. So the key names
+ * nothing on the CDN, the renderer finds no strip for it and draws the still
+ * tile, and doc 31 §7's ledger does not list them.
+ */
+const STILL_FLOOR_SWATCH_ROWS: readonly SheetSwatchRow[] = [
     {
         slug: 'lavaflow',
         section: 'floor',
@@ -245,26 +308,6 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         themeName: 'Waterfall Pond Shallows',
         themeKey: 'story.home.swatch.shallows',
     },
-    {
-        slug: 'crystalglow',
-        section: 'wall',
-        sheet: 'Wall_CrystalCave1.None',
-        fps: 6,
-        dungeonId: 'crystal-cave',
-        themeName: 'Crystal Cave Glow',
-        themeKey: 'story.home.swatch.crystalglow',
-        effects: { ambience: 'sparkles', light: 'moonlit' },
-    },
-    {
-        slug: 'steam',
-        section: 'wall',
-        sheet: 'Wall_SteamCave.None',
-        fps: 8,
-        dungeonId: 'steam-cave',
-        themeName: 'Steam Cave Vents',
-        themeKey: 'story.home.swatch.steam',
-        effects: { light: 'gloom', mood: 'solemn' },
-    },
 ];
 
 function buildAtlasSwatches(): SwatchDef[] {
@@ -289,8 +332,10 @@ function buildAtlasSwatches(): SwatchDef[] {
     return out;
 }
 
-function buildSheetSwatches(): SwatchDef[] {
-    return SHEET_SWATCH_ROWS.map(row => {
+type SheetRowStatus = 'offered' | 'retired' | 'stillTile';
+
+function buildSheetSwatches(rows: readonly SheetSwatchRow[], status: SheetRowStatus): SwatchDef[] {
+    return rows.map(row => {
         // The still fallback is DERIVED from the unlock, never typed twice: a
         // row cannot name one dungeon and fall back to another's walls.
         const dungeon = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
@@ -307,12 +352,19 @@ function buildSheetSwatches(): SwatchDef[] {
             themeName: row.themeName,
             themeKey: row.themeKey,
             ...(row.effects ? { effects: row.effects } : {}),
+            ...(status === 'retired' ? { retired: true as const } : {}),
+            ...(status === 'stillTile' ? { stillTile: true as const } : {}),
         };
     });
 }
 
 export const SWATCH_REGISTRY: Record<string, SwatchDef> = Object.fromEntries(
-    [...buildAtlasSwatches(), ...buildSheetSwatches()].map(s => [s.id, s]),
+    [
+        ...buildAtlasSwatches(),
+        ...buildSheetSwatches(SHEET_SWATCH_ROWS, 'offered'),
+        ...buildSheetSwatches(RETIRED_SHEET_SWATCH_ROWS, 'retired'),
+        ...buildSheetSwatches(STILL_FLOOR_SWATCH_ROWS, 'stillTile'),
+    ].map(s => [s.id, s]),
 );
 
 export const SWATCH_LIST: readonly SwatchDef[] = Object.values(SWATCH_REGISTRY);

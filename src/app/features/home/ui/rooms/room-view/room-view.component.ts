@@ -1,0 +1,340 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    InjectionToken,
+    computed,
+    inject,
+    input,
+    output,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle-loader.service';
+import { AssetService } from '../../../../../core/services/asset.service';
+import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import type { StageTime } from '../../../../../shared/lib/three/stage-time';
+import { activeGamepad } from '../../../../../shared/lib/input/gamepad-poll';
+import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
+import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
+import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import type { PieceAnchor, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
+import { LightButtonsComponent } from '../light-buttons/light-buttons.component';
+import { ViewButtonsComponent } from '../view-buttons/view-buttons.component';
+
+/** Fetches the three.js stage as its own chunk. A token so a spec stands a fake stage in its place. */
+export const PACK_ROOM_STAGE_LOADER = new InjectionToken<() => Promise<PackRoomStageFactory>>('PACK_ROOM_STAGE_LOADER', {
+    providedIn: 'root',
+    factory: () => async () => (await import('../../../view-3d/rooms/pack-room-stage')).createPackRoomStage,
+});
+
+/** Reads the pack's list of pieces. A token so a spec needs no server. */
+export const PACK_ROOM_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('PACK_ROOM_CATALOG_LOADER', {
+    providedIn: 'root',
+    factory: () => async () => {
+        const lists = await Promise.all(PACK_ROOM_CATALOGS.map(async name => {
+            const response = await fetch(`${PACK_ROOM_CATALOG_URL}${name}`);
+            return response.ok ? readCatalog(await response.json()) : [];
+        }));
+        return lists.flat();
+    },
+});
+
+/** Reads what a home's walls and floors may be. A token so a spec needs no server. */
+export const HOME_LOOKS_LOADER = new InjectionToken<() => Promise<HomeLooks>>('HOME_LOOKS_LOADER', {
+    providedIn: 'root',
+    factory: () => async () => {
+        const response = await fetch(`${HOME_KIT_URL}shell.json`);
+        return response.ok ? readLooks(await response.json()) : NO_LOOKS;
+    },
+});
+
+type Status =
+    | { readonly kind: 'loading' | 'shown' | 'unreachable' | 'lost' }
+    | { readonly kind: 'failed'; readonly file: number }
+    | { readonly kind: 'noStage'; readonly reason: string };
+
+/** Nearer than this to the view's edge, what floats over a piece is pushed back in, CSS px. */
+const EDGE = 4;
+
+/** A room's name for people. */
+export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
+    const name = t(set.labelKey);
+    const label = set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
+    return set.parts[0].stock ? t('packRooms.wares.floor', { name: label }) : label;
+}
+
+/** The picture taken of a room, or '' for one that is built to a plan. */
+export function roomPicture({ id, parts, picture }: PackRoomSet): string {
+    return parts[0].home && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
+}
+
+/** Something of the room was pressed, and where over the view, CSS px. */
+export interface RoomPress {
+    readonly spot: RoomSpot | null;
+    readonly x: number;
+    readonly y: number;
+    readonly menu: boolean;
+}
+
+/**
+ * A furnished room of the pack in the game's own 3D view, for the dialogs
+ * that show one: the picture with its turn and zoom buttons, the button
+ * whose focus gives the view its keys, and what the view says. Anything
+ * marked `roomViewFloat` stays over the chosen piece.
+ */
+@Component({
+    selector: 'app-room-view',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, LightButtonsComponent, ViewButtonsComponent],
+    template: `
+        <div class="stage" #stageHost>
+            <canvas
+                #canvas
+                class="canvas"
+                role="img"
+                data-testid="pack-room-canvas"
+                (pointerup)="focusKeys()"
+                [attr.aria-label]="t('packRooms.stageShows', { name: name() })"></canvas>
+            @if (poster(); as picture) {
+                <img class="poster" [src]="picture" alt="" data-testid="room-poster" />
+            }
+            <div class="bar-room" #barRoom></div>
+            <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
+            <div class="corner">
+                <p class="status" [class.sr-only]="shown()" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
+                <p class="hint" [hidden]="!hintText()" role="status" data-testid="pack-room-use">{{ hintText() }}</p>
+                <button
+                    #keys
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="keys"
+                    data-pmd-arrow-owner
+                    data-testid="pack-room-walk"
+                    aria-describedby="pack-room-keys"
+                    (click)="stage?.use()">
+                    {{ nearText() || keysLabel() }}
+                </button>
+            </div>
+            <app-light-buttons class="light" [time]="time()" (picked)="setTime($event)" />
+            <app-view-buttons prefix="pack-room" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
+        </div>
+        <p class="sr-only" id="pack-room-keys">{{ keysText() }}</p>
+    `,
+    styles: [
+        `
+            :host { flex: 1 1 auto; display: flex; min-width: 0; min-height: 0; }
+            .stage { flex: 1 1 auto; position: relative; overflow: hidden; min-width: 0; background: #0a0c14; }
+            .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+            .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0a0c14; pointer-events: none; }
+            /* As tall as the dialog's bar along the top, which nothing floats under. */
+            .bar-room { position: absolute; visibility: hidden; width: 1px; height: calc(var(--ui-space-3) + max(var(--ui-target-min), 25px) + 10px); }
+            .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
+            .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
+            .light { position: absolute; right: var(--ui-space-3); bottom: calc(var(--ui-space-3) + var(--ui-icon-md) + 20px); }
+            .keys { pointer-events: auto; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; background-color: rgb(8 14 34 / 0.88); }
+            .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
+            .status { color: var(--pmd-info); }
+        `,
+    ],
+})
+export class RoomViewComponent {
+    /** The room's name, for the status line and the picture. */
+    readonly name = input.required<string>();
+    /** What the button that takes the keys does, and which keys there are. */
+    readonly keysLabel = input.required<string>();
+    readonly keysText = input.required<string>();
+    readonly kept = input.required<PackRoomStageDeps['kept']>();
+    readonly decor = output<DecorState>();
+    readonly pressed = output<RoomPress>();
+    /** Which room of a home the Pokémon is in now. */
+    readonly entered = output<number | null>();
+
+    protected readonly status = signal<Status>({ kind: 'loading' });
+    /** The room's picture, while the room itself is on its way. */
+    private readonly coming = signal('');
+    protected readonly poster = computed(() => (this.status().kind === 'loading' ? this.coming() : ''));
+    protected readonly hint = signal<PackRoomAction | null>(null);
+    protected readonly time = signal<StageTime>('day');
+    /** What the Use key would do here, which its button then says. */
+    private readonly near = signal<PackRoomAction | null>(null);
+    protected readonly nearText = computed(() => {
+        const near = this.near();
+        return near ? this.t(`packRooms.menu.act.${near}`) : '';
+    });
+    protected readonly anchored = signal(false);
+    protected readonly hintText = computed(() => {
+        const hint = this.hint();
+        return hint ? this.t(`packRooms.use.${hint}`) : '';
+    });
+    protected readonly shown = computed(() => this.status().kind === 'shown');
+    protected readonly statusText = computed(() => {
+        const status = this.status();
+        const name = this.name();
+        switch (status.kind) {
+            case 'loading': return this.t('packRooms.status.loading', { name });
+            case 'shown': return this.t('packRooms.status.shown', { name });
+            case 'unreachable': return this.t('packRooms.status.unreachable', { url: PACK_ROOM_LOCAL_GAME });
+            case 'failed': return this.t('packRooms.status.failed', { file: status.file });
+            case 'noStage': return this.t('devTools.modelViewer.status.noStage', { reason: status.reason });
+            case 'lost': return this.t('devTools.modelViewer.status.lost');
+        }
+    });
+
+    private readonly assets = inject(AssetService);
+    private readonly graphics = inject(GraphicsSettingsService);
+    private readonly particles = inject(ParticleLoaderService);
+    private readonly ui = inject(UiSettingsService);
+    private readonly dialogs = inject(DialogService);
+    private readonly loadStage = inject(PACK_ROOM_STAGE_LOADER);
+    private readonly translations = inject(TranslationService);
+    private readonly stageHost = viewChild.required<ElementRef<HTMLElement>>('stageHost');
+    private readonly keys = viewChild.required<string, ElementRef<HTMLElement>>('keys', { read: ElementRef });
+    private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    private readonly barRoom = viewChild.required<ElementRef<HTMLElement>>('barRoom');
+    private readonly float = viewChild.required<ElementRef<HTMLElement>>('float');
+    /** The room itself, once there is one. */
+    stage: PackRoomStage | null = null;
+    private boot: Promise<PackRoomStage | null> | null = null;
+    private resizes: ResizeObserver | null = null;
+    private destroyed = false;
+
+    constructor() {
+        // Whatever 3D the game has behind this rests while it is up.
+        const uncover = this.graphics.cover();
+        inject(DestroyRef).onDestroy(() => {
+            uncover();
+            this.destroyed = true;
+            this.resizes?.disconnect();
+            this.stage?.dispose();
+            this.stage = null;
+        });
+        // While the view has the focus the triggers zoom it; elsewhere they page the lists, as in every dialog.
+        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+        const unpage = inject(PageOwnerService).register({
+            element: host,
+            selected: () => false,
+            pageBy: direction => this.stage?.zoom(direction === 1 ? -1 : 1),
+        });
+        inject(DestroyRef).onDestroy(unpage);
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.translations.instant(key, params) as string;
+    }
+
+    protected setTime(time: StageTime): void {
+        this.time.set(time);
+        this.stage?.setTime(time);
+    }
+
+    focusKeys(): void {
+        this.keys().nativeElement.focus();
+    }
+
+    /** Show a room; answers whether it is now the one on show. `begun` hears the stage before its first room. */
+    async show(set: PackRoomSet, begun?: (stage: PackRoomStage) => void): Promise<boolean> {
+        this.coming.set(roomPicture(set));
+        this.status.set({ kind: 'loading' });
+        try {
+            const first = !this.boot;
+            const stage = await (this.boot ??= this.build());
+            if (!stage || this.destroyed) return false;
+            if (first) {
+                stage.setTime(this.time());
+                begun?.(stage);
+            }
+            const result = await stage.show(set);
+            if (this.destroyed || result.kind === 'stale') return false;
+            this.status.set(result);
+            return result.kind === 'shown';
+        } catch (error) {
+            this.fail(error);
+            return false;
+        }
+    }
+
+    private async build(): Promise<PackRoomStage | null> {
+        const canvas = this.canvas().nativeElement;
+        const host = this.stageHost().nativeElement;
+        const create = await this.loadStage();
+        if (this.destroyed) return null;
+        const stage = create({
+            canvas,
+            keys: this.keys().nativeElement,
+            resolveUrl: relative => this.assets.getAssetUrl(relative),
+            graphics: gpu => {
+                this.graphics.device(gpu);
+                return this.graphics.settings();
+            },
+            limits: this.graphics.limits(),
+            reducedMotion: this.ui.reduceMotion(),
+            particleSheet: key => this.particles.sheet(key),
+            onFrameError: error => this.fail(error),
+            onContextLost: () => this.status.set({ kind: 'lost' }),
+            onHint: action => this.hint.set(action),
+            onNear: action => this.near.set(action),
+            onDecor: state => this.decor.emit(state),
+            onAnchor: anchor => this.floatOver(anchor),
+            onSpot: (spot, at, menu) => {
+                const rect = host.getBoundingClientRect();
+                const scale = host.offsetWidth / Math.max(1, rect.width);
+                this.pressed.emit({ spot, menu, x: (at.x - rect.left) * scale, y: (at.y - rect.top) * scale });
+            },
+            onRoom: room => this.entered.emit(room),
+            kept: this.kept(),
+            pad: () => (this.dialogs.inputPane()?.contains(host) ? activeGamepad() : null),
+        });
+        this.stage = stage;
+        const fit = (): void => {
+            const rect = host.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            stage.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
+        };
+        fit();
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resizes = new ResizeObserver(fit);
+            this.resizes.observe(host);
+        }
+        return stage;
+    }
+
+    /** Over the piece, under it where there is no room above, and never past the picture's edges. */
+    private floatOver(anchor: PieceAnchor | null): void {
+        const was = this.anchored();
+        this.anchored.set(anchor !== null);
+        if (!anchor) return;
+        const place = (): void => {
+            const host = this.stageHost().nativeElement;
+            const float = this.float().nativeElement;
+            const [w, h] = [host.offsetWidth, host.offsetHeight];
+            const [wide, tall] = [float.offsetWidth, float.offsetHeight];
+            const within = (value: number, most: number): number => Math.max(EDGE, Math.min(most - EDGE, value));
+            const above = anchor.top * h - tall - 8;
+            const clear = this.barRoom().nativeElement.offsetHeight;
+            const under = anchor.bottom * h + 8;
+            // The light and view buttons keep the bottom, two rows of them: under the piece only when that ends over
+            // them. With no room either way it lies over the piece's own top, below the bar.
+            const y = above >= clear || under + tall > h - 2 * clear ? Math.max(clear, above) : under;
+            float.style.transform = `translate(${Math.round(within(anchor.x * w - wide / 2, w - wide))}px, ${Math.round(within(y, h - tall))}px)`;
+        };
+        place();
+        // Hidden until now, it had no size to be placed by.
+        if (!was) requestAnimationFrame(() => !this.destroyed && place());
+    }
+
+    private fail(error: unknown): void {
+        if (this.destroyed) return;
+        console.error('[Furnished rooms]', error);
+        this.status.set({ kind: 'noStage', reason: error instanceof Error ? error.message : String(error) });
+    }
+}

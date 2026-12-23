@@ -2,6 +2,7 @@ import { getItemDef, type ItemDef } from '../../../../shared/config/item-registr
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { ItemSpendStep } from '../../../../core/services/save/save.service';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import { tmTargetFact, type TmLearnability } from '../../../../shared/lib/items/item-target';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../shared/lib/team/roster-picker-order';
@@ -13,27 +14,29 @@ import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progre
  * from the community list, 2026-12-04: "Eat Gummies and use TMs in Town"),
  * and giving one to a Pokémon to hold (owner, 2026-12-06).
  *
- * Three kinds of item, and only three: a Gummi (`iq-gain`), a TM
- * (`teach-move`) and a held item (category `held`). Each changes ONE
- * roster member for good, which is why they mean the same thing in town
- * as on a floor. Everything else in the bag is
- * about a run (HP, PP, belly, status, stages, a floor's room) and has
- * nothing to act on here. A Gummi's belly is the run's too, so in town it
- * only raises IQ.
+ * Four kinds of item, and only four: a Gummi (`iq-gain`), a TM
+ * (`teach-move`), a vitamin (a `permanent-stat` drink: Protein, Iron,
+ * Calcium, Zinc; owner, 2026-12-22) and a held item (category `held`). Each
+ * changes ONE roster member for good, which is why they mean the same thing
+ * in town as on a floor. Almost everything else in the bag is about a run
+ * (HP, PP, belly, status, stages, a floor's room) and has nothing to act on
+ * here. A Gummi's or a vitamin's belly is the run's too, so in town they
+ * only raise IQ or the stat. The Life, Joy and Golden Seeds also last, and
+ * outside a dungeon Spinda's Café juice bar is where they are fed.
  *
  * The rules are the dungeon's own: the IQ gain is `SaveService.gummiGainFor`
  * (the math a Gummi eaten mid-run persists through), a TM is
  * `teachMoveFromTm` (what `ItemUseHandler.teachMove` asks), and a row's TM
  * fact is the bag picker's `tmTargetFact`. A give is Chansey's own
- * (`HeldItemService`), and a Gummi feed of any size is `GummiFeedService`,
- * which Spinda's Café juice bar uses too. Pure and Angular-free; the
- * service writes, the dialog draws.
+ * (`HeldItemService`), a Gummi feed of any size is `GummiFeedService` and a
+ * vitamin's is `StatItemFeedService`, which Spinda's Café juice bar uses
+ * too. Pure and Angular-free; the service writes, the dialog draws.
  */
 
 /** Where the copy comes from: the bag, storage, or storage's locked bin. */
 export type TownItemSource = ItemSpendStep['from'];
 
-export type TownUseKind = 'gummi' | 'tm' | 'give';
+export type TownUseKind = 'gummi' | 'tm' | 'vitamin' | 'give';
 
 /** What using this item in town means, or null when it has no use here. */
 export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
@@ -42,6 +45,9 @@ export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
             return 'gummi';
         case 'teach-move':
             return 'tm';
+        // The Life Seed raises a stat for good too, but it is a seed, not a vitamin.
+        case 'permanent-stat':
+            return def.category === 'drink' ? 'vitamin' : null;
         // A lookalike (doc 06 §3.12) acts on a run: a floor's HP, PP, belly,
         // Poké or map. Nothing in town for it to act on, even the Gravelyrock,
         // whose IQ comes with the dungeon's belly.
@@ -55,6 +61,11 @@ export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
 /** Can this item be used on (or given to) a Pokémon from the bag or storage in town? */
 export function isTownUsable(itemId: string): boolean {
     return townUseKind(getItemDef(itemId)) !== null;
+}
+
+/** The registry's English name, for a caller with no language to hand. */
+function englishItemName(itemId: string): string {
+    return getItemDef(itemId)?.name ?? itemId;
 }
 
 /** Is this a held item, which town gives to a Pokémon to hold rather than uses? */
@@ -80,7 +91,7 @@ export interface TownUseRow {
     level: number;
     isLeader: boolean;
     inParty: boolean;
-    /** The one fact that decides the pick: the IQ gain, the TM's answer, or what it holds. */
+    /** The one fact that decides the pick: the IQ gain, the TM's answer, the stat's boost so far, or what it holds. */
     fact: LogLine;
     /**
      * The item cannot apply here: a TM already known or not learnable, or a
@@ -105,6 +116,10 @@ export interface TownUseRow {
  * the cap too, and the rule is the same here. `qty` is how many a press
  * feeds; above one, a Gummi row says where that many takes the IQ (and a
  * feed stops at the cap, `planGummiFeed`).
+ *
+ * A vitamin is never refused either: a stat boost has no cap in a dungeon.
+ *
+ * `itemName` names the items `evolutionNotes` lists.
  */
 export function townUseRows(
     def: ItemDef,
@@ -112,6 +127,7 @@ export function townUseRows(
     gainFor: (entry: PmdRosterEntry) => number,
     learnable: TmLearnability = {},
     qty = 1,
+    itemName: (itemId: string) => string = englishItemName,
 ): TownUseRow[] {
     const effect = def.effect;
     return townUseOrder(roster).map(entry => {
@@ -129,7 +145,13 @@ export function townUseRows(
             return { ...base, fact, refused: disabled };
         }
         if (townUseKind(def) === 'give') {
-            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry) };
+            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry, itemName) };
+        }
+        if (effect.kind === 'permanent-stat') {
+            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            // The juice bar's own fact for the same item.
+            const fact = logLine('story.restaurant.juice_bar.fact.stat', { stat: statLabel(effect.stat), boost });
+            return { ...base, fact, refused: false };
         }
         const iq = entry.iq ?? 0;
         const gain = gainFor(entry);
@@ -154,8 +176,16 @@ export function townUseRows(
  * (an Eevee given the Ribbon: Sylveon now, Espeon and Umbreon at IQ 100),
  * or, when it opens none, the items this Pokémon does evolve with. Nothing
  * for a Pokémon whose evolutions take no item at all, or for any other item.
+ *
+ * Those items go into the line as one joined string, which nothing can
+ * translate afterwards, so the caller passes `itemName` in the player's
+ * language (the dialog does).
  */
-export function evolutionNotes(def: ItemDef, entry: PmdRosterEntry): LogLine[] {
+export function evolutionNotes(
+    def: ItemDef,
+    entry: PmdRosterEntry,
+    itemName: (itemId: string) => string = englishItemName,
+): LogLine[] {
     if (!def.evolutionItem && def.id !== LUMINOUS_RIBBON_ID) return [];
     const iq = entry.iq ?? 0;
     const fit = evolutionFitFor(entry.species, def.id, entry.level, iq, entry.moves, entry.gender);
@@ -171,7 +201,7 @@ export function evolutionNotes(def: ItemDef, entry: PmdRosterEntry): LogLine[] {
         );
     }
     if (notes.length === 0 && fit.otherItems.length > 0) {
-        const items = fit.otherItems.map(id => getItemDef(id)?.name ?? id).join(', ');
+        const items = fit.otherItems.map(itemName).join(', ');
         notes.push(logLine('story.town_use.fact.not_its_item', { items }));
     }
     return notes;

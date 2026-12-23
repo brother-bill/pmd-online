@@ -25,6 +25,7 @@ import { layoutToRect, movedRect, resizedRect, type PanelFrame } from './chat-pa
 // Loaded while the file is collected, as chat-widget.component.spec does:
 // the widget imports this dialog lazily.
 import '../dialog/party-dialog/party-dialog.component';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -293,7 +294,7 @@ describe('ChatWidgetComponent — the handles (#6128 items 1 and 2)', () => {
             expect(handle.classList).toContain('lib-game-btn');
             expect(handle.classList).toContain('lib-game-drag-handle');
             expect(handle.getAttribute('aria-label')).toBe(key);
-            expect(handle.getAttribute('title')).toBe(`${key}Hint`);
+            expect(tooltipText(handle)).toBe(`${key}Hint`);
             expect(handle.getAttribute('aria-pressed')).toBe('false');
             expect(handle.querySelector('app-hud-icon')).not.toBeNull();
         }

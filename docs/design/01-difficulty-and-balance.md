@@ -29,13 +29,14 @@ export const BALANCE = {
   // 2026-09-27 owner playtest: 0.8 → 0.9.
   // 2026-12-13, the measured retune after Explorers of Sky's move draw
   // (docs/audit/wild-move-variance.md §8): by the attacker's level, the
-  // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9,
-  // and so does Lv 51 and up, pending a playtest (owner 2026-12-13, option B).
+  // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9.
+  // Lv 51 and up stayed 0.9 at first (owner 2026-12-13, option B); the sims
+  // asked for 2, and the owner met them halfway at 1.4 (2026-12-20).
   enemyDamageScalarByLevel: [
     { maxLevel: 15, scalar: 0.9 },
     { maxLevel: 35, scalar: 1.2 },
     { maxLevel: 50, scalar: 1.5 },
-    { maxLevel: Infinity, scalar: 0.9 },
+    { maxLevel: Infinity, scalar: 1.4 },
   ],
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.
@@ -307,8 +308,8 @@ chose its option D, both halves:
 - **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
   through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
   (0.88, 0.76, 0.64, 0.52 between). Read through `dungeonExpLadderScale`,
-  which the run hands the engine every floor. The tutorial, the Pit, raids
-  and story descents keep ×0.4. Tiny Woods now pays a Lv 5 10-69 EXP a kill
+  which the run hands the engine every floor. The tutorial, raids
+  and story descents keep ×0.4 (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
   (it was 4-28), three kills a level: its species carry derived base EXP
   about three times Beach Cave's, now unscaled.
 - **Moltres and Mewtwo eased as Articuno is**: two levels off (Lv 11 → 9,
@@ -343,6 +344,47 @@ same start both times (the change alone):
 | Mt. Thunder, from Lv 8 | +0.4 | +1.0 |
 | Mt. Blaze, from Lv 9 | +0.6 | +1.4 |
 | Western Cave, from Lv 10 | +0.4 | +1.1 |
+
+### The Pit's EXP (owner 2026-12-19)
+
+A player reached floor 50 of the Pit of 104 Trials at level 13 against a
+level-47 boss (Discord 2026-12-11), and asked for at least double the EXP.
+The Pit's foes climb 0.8 levels a floor (`pitEnemyLevel`), ten times the
+main quest's ladder, from a level-5 entry, and it paid the main quest's
+×0.4. A kill's EoS award grows linearly with the foe's level while the curve
+grows cubically, so no flat share keeps up: in the sim (four kills a floor,
+each the floor's spawn-table average, no seeds) ×0.4 reached level 14 on
+floor 49 among level-41 foes, and ×0.8 only 17. The owner kept the ramp and
+raised the Pit's EXP (`BALANCE.pitExp`):
+
+- **EoS's whole award, ×1.0**, as the opening pays.
+- **A catch-up** for a member below the foe's level, by its real level: the
+  award doubles for every two levels it trails, up to ×64
+  (`experienceCatchUp`, set on the engine through
+  `DungeonRunService.expCatchUp`). At or above the foe's level it pays ×1.0
+  alone, so the early floors, where an entrant leads the ramp, stay as they
+  were.
+
+| four kills a floor | floor 10 | floor 30 | floor 49 | floor 99 | floor 124 |
+|---|---|---|---|---|---|
+| foes | 10 | 26 | 41 | 81 | 100 |
+| before (×0.4) | 9 | 12 | 14 | 22 | 26 |
+| ×0.8, no catch-up | 10 | 14 | 17 | 28 | 33 |
+| after | 11 | 22 | 35 | 75 | 96 |
+| after, with rest floors (2026-12-22) | 11 | 22 | 35 to 36 | 75 | 96 |
+
+Two kills a floor or six move the after row by a level or two either way.
+The last row is the Pit since its rest floors (doc 97): one floor in every 20
+to 25 has no foes, and the next fighting floor holds twice as many
+(`BALANCE.pitRest.foesAfterRest`). It is the spread over 400 run seeds, in
+the same sim. The team is never more than two levels from the row above it,
+and never more than eight below the foes from floor 30 down, so
+`BALANCE.pitExp` did not change.
+`pit-exp.spec.ts` holds the entrant within eight levels of the floor's foes
+from floor 30 down, never more than four above them, and a team that fights
+more never lower. Seeded runs (doc 87) climb the same ramp and still pay
+×0.4: their boards rank one day's runs against each other, so a change there
+is its own decision (#TBD).
 
 What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.
 Thunder 10% of the time and Mt. Blaze 19%. Zapdos is the least eased of the
@@ -499,7 +541,7 @@ screens and floor conditions.
 | 13 | Stat items, vitamins | Added to the body's stats, which the formula reads (row 2), since 2026-12-07. Before, `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | Match in placement; the formula they sit in is row 1's DEPARTURE. |
 | 14 | Abilities | The calc's own, in main-series form (Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Huge/Pure Power ×1.5 on a physical hit when the resolver's 33% roll lands (since 2026-12-07; it was the calc's ×2 on every hit), Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper, Huge/Pure Power: match. The rest: DEPARTURE, each said in its line. |
 | 15 | A suppressed ability | A caller that names the body's abilities and has none for the calc hands it the dex's "No Ability" (`calcAbilityFor`), since 2026-12-07. Before, `@smogon/calc` filled in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | Match (was BUG: a suppressed Wooloo kept Fluffy, and a Mega Mawile would have kept the calc's Huge Power once this file applied it). |
-| 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | ×204/256 (about ×0.8) on every hit a burned attacker lands, physical or special, Guts or not. It is in the type step, not in `CalcDamage` or its `damage_mult` (decompiled 2026-12-13, below) | MISMATCH in size (×0.75 against ×0.8), in reach (special hits are not weakened here) and for Guts (exempt here, weakened in EoS). |
+| 16 | Burn | ×204/256 (`BALANCE.burnDamageScalar`, about ×0.8) on every damaging hit a burned attacker lands, physical or special, after the roll, rounded down, at least 1; not on a flat hit, and not for a Guts holder (`burnWeakens`, `landed-damage.ts`), since 2026-12-20 (owner, #7048 (a)). Before, ×0.75 on physical hits only | Said: the Battle calculations page, the calculator's burn step and the Status panel's burn row | ×204/256 (about ×0.8) on every hit a burned attacker lands, physical or special, Guts or not. It is in the type step, not in `CalcDamage` or its `damage_mult` (decompiled 2026-12-13, below) | Match, except Guts: a recorded DEPARTURE (owner 2026-12-20, #7048 (a)), a burned Guts holder is not weakened here. Was MISMATCH in size (×0.75), reach (special hits) and Guts. |
 | 17 | Weather, screens | Sun, rain and sand through the calc; fog and cloudy here; screens ×0.5 | Said | In the type step; cloudy and fog; screens ×0.5 | Match as far as doc 17 audited; not re-audited here. |
 
 ### Rows 7c, 7d and 16 against the decompile (2026-12-13)
@@ -538,7 +580,11 @@ this check.
   doubles the attack stat inside `CalcDamage` (physical moves, any bad
   status). So a burned Guts holder's physical hit in EoS is ×2 on A and
   ×0.8 on the damage. `CalcDamage`'s own `damage_mult` carries Me First,
-  Reckless and Iron Fist, and no burn.
+  Reckless and Iron Fist, and no burn. Since 2026-12-20 (owner, #7048 (a))
+  the burn here is EoS's ×204/256 on every hit, Guts holders still exempt,
+  and burn's own damage is EoS's too: 6 HP at the end of the next turn,
+  then every 50 turns (`BALANCE.statusDot.burn`, whose comment cites
+  `BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN` and `ActivateEndOfTurnEffects`).
 
 ### Stat stages against EoS's formula (row 12, 2026-12-07)
 
@@ -647,12 +693,12 @@ not a match or a recorded departure, each with where it stands.
 - #6480 checked 2026-12-13: **rows 7c, 7d and 16 against the decompile**
   ("Rows 7c, 7d and 16 against the decompile"). Normal and Fighting on Ghost
   are halved in EoS, as #5647 shipped, and Ghost on Normal and Electric on
-  Ground are halved too since 2026-12-14 (owner 2026-12-10, epic #84). Two
-  departures remain, and a change to either is the owner's call:
+  Ground are halved too since 2026-12-14 (owner 2026-12-10, epic #84).
   - **Erratic Player helps only its attacker here.** EoS also applies it to
     every hit its holder takes, so a defender with it takes ×1.7 from a
-    super-effective move.
-  - **Burn is ×0.75 on physical hits, and Guts is exempt.** In EoS it is
-    ×0.8 on every hit, special ones included, and Guts holders are weakened
-    too. The ability's line says the opposite of EoS ("a burn does not
-    weaken their physical hits", `combat-resolver.ts`).
+    super-effective move. A change is the owner's call.
+  - **Burn matches EoS except for Guts** (row 16, owner 2026-12-20 on
+    #7048 (a)). Every hit a burned attacker lands, physical or special, is
+    ×204/256, and burn deals 6 HP at the end of the next turn, then every
+    50 turns. A burned Guts holder is not weakened, where EoS weakens it: a
+    recorded departure, the owner's.

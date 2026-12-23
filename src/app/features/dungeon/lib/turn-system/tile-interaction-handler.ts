@@ -1,7 +1,8 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import type { DungeonStateManager, TileState } from '../dungeon-state';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../../../../shared/lib/util/rng';
@@ -10,6 +11,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne, traversalOf } from './terrain-traversal';
+import { liveTypes } from './live-types';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import { enemySpringsTrap } from '../../../../shared/config/trap-rules';
 import { isEnemy, isWalkingPartyAlly } from './entity-queries';
@@ -36,8 +38,8 @@ export interface TileInteractionResult {
     itemCount?: number;
     /** Find-item objective attached to the picked floor instance. */
     missionId?: string;
-    /** Which counter (`BazaarServiceKind`), on a `bazaar-stall` result. */
-    stallKind?: string;
+    /** Which counter, on a `bazaar-stall` result. */
+    stallKind?: KeeperKind;
     /** Where the thing that produced this result is. */
     at?: GridPosition;
     /**
@@ -87,6 +89,12 @@ export interface DeliveryOffer {
  * with stairs never springs a trap. Pure logic, no Phaser.
  */
 export class TileInteractionHandler {
+    /**
+     * The pay-up sheet has been asked since the leader last stood on a
+     * Kecleon carpet (`checkLeaderTile`): it opens once per departure.
+     */
+    private checkoutAsked = false;
+
     constructor(
         private readonly dungeonState: DungeonStateManager,
         private readonly store: DungeonTurnStore,
@@ -178,10 +186,22 @@ export class TileInteractionHandler {
         // (`?.` on the store's own methods, like the `stats?` tolerance
         // above: spec harnesses hand this handler partial store stubs, and a
         // shop-less floor must not be the thing that makes them throw.)
+        //
+        // ONCE per departure: the sheet a step off the carpet opened is not
+        // opened again until the leader has been back on it. A ware that
+        // cannot go back (thrown, eaten, glued down by a Sticky Trap) stays
+        // on the ledger after the sheet's Put back, and asking again on
+        // every later step skipped every tile the leader walked onto: no
+        // pickup, no stairs, no trap, anywhere on the floor (player report,
+        // 2026.12.18: a thrown ware fell off the carpet, and after that
+        // nothing could be picked up at all). What is still owed then is
+        // settled as the ledger always was: theft on leaving the floor.
         const onCarpet = this.dungeonState.isShopTileAt(pos.x, pos.y);
         this.store.setOnShopCarpet?.(onCarpet);
+        if (onCarpet) this.checkoutAsked = false;
         const unpaid = this.store.unpaidItems?.() ?? [];
-        if (!onCarpet && unpaid.length > 0 && !this.store.shopHostile?.()) {
+        if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
+            this.checkoutAsked = true;
             return { type: 'shop-checkout' };
         }
 
@@ -222,6 +242,13 @@ export class TileInteractionHandler {
         const itemKey = tileState.hasItem.itemKey;
         const count = tileState.hasItem.count ?? 1;
         const missionId = tileState.hasItem.missionId;
+        const own = tileState.hasItem.own ? { own: true as const } : {};
+        // Before the full-bag prompt too: a swap would take it just the same.
+        const refusal = context.floorItemRefusal?.(pos);
+        if (refusal) {
+            context.addMessage(refusal);
+            return null;
+        }
         // A ware on the carpet is held for purchase, not owned. Once the
         // brothers are hostile nobody is left behind the counter to charge
         // you, so it goes straight into the bag, but it is still stolen: its
@@ -231,7 +258,7 @@ export class TileInteractionHandler {
         // keeps them off.)
         const shopPrice = tileState.hasItem.shopPrice;
         if (shopPrice !== undefined && !this.store.shopHostile?.()) {
-            return this.holdShopItem(pos, itemKey, count, shopPrice, context);
+            return this.holdShopItem(pos, itemKey, count, shopPrice, context, own);
         }
         // Poké piles bypass the bag entirely: the whole pile lands in
         // run-locked money (banked on a successful exit, doc 03)
@@ -252,7 +279,7 @@ export class TileInteractionHandler {
         if (shopPrice !== undefined) this.store.bookStolenWare?.(shopPrice);
         context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
-            x: pos.x, y: pos.y, itemKey, count, missionId,
+            x: pos.x, y: pos.y, itemKey, count, missionId, ...own,
         });
         return { type: 'item', itemKey };
     }
@@ -423,8 +450,9 @@ export class TileInteractionHandler {
         count: number,
         price: number,
         context: TurnEngineContext,
+        own: { own?: true },
     ): TileInteractionResult {
-        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const itemName = itemConfigOf(itemKey)?.name ?? itemKey;
         if (!this.store.addToInventory(itemKey, count)) {
             context.addMessage('dungeon.log.shop.bag-full');
             return { type: 'none' };
@@ -434,7 +462,7 @@ export class TileInteractionHandler {
         context.addMessage('dungeon.log.shop.held-for-purchase', { item: itemName, amount: price });
         // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
         // rejected claim rolls the hold back with the item (scene handler).
-        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count, ...own });
         return { type: 'item', itemKey };
     }
 
@@ -502,7 +530,7 @@ export class TileInteractionHandler {
         // are news the first time and log spam every time after.
         const known = trap.revealed;
 
-        if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
+        if (def?.ground && isAirborne(liveTypes(entity), [entity.stats?.ability])) {
             if (!known) {
                 this.revealUntriggered(pos);
                 context.addMessage('dungeon.log.trap.floated-over', {
@@ -549,10 +577,29 @@ export class TileInteractionHandler {
     }
 
     /**
-     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater) and
-     * ask the scene to DRAW it. Until 2026-09-14 the reveal was state-only:
-     * the tile was remembered as seen and stayed invisible and inert, which
-     * made the skill read as "nothing happened" (doc 30 §1.2).
+     * The leader's regular attack went over `pos`, the tile in front (owner
+     * 2026-12-22): a hidden trap there is found. It is not sprung, not
+     * smashed and none of its uses is spent. A trap already seen is no news,
+     * and a Wonder Tile was never hidden, so neither says anything. Draws no
+     * random number. True when a trap was found.
+     */
+    findTrapByAttack(entity: DungeonEntity, pos: GridPosition, context: TurnEngineContext): boolean {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        if (!trap || trap.revealed || trapDef(trap.trapType)?.kind === 'tile') return false;
+        this.revealUntriggered(pos);
+        context.addMessage('dungeon.log.trap.found', {
+            name: who(entity),
+            trap: indefiniteTrap(trap.trapType),
+        });
+        return true;
+    }
+
+    /**
+     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater, the
+     * leader's regular attack) and ask the scene to DRAW it. Until
+     * 2026-09-14 the reveal was state-only: the tile was remembered as seen
+     * and stayed invisible and inert, which made the skill read as "nothing
+     * happened" (doc 30 §1.2).
      */
     private revealUntriggered(pos: GridPosition): void {
         const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
@@ -576,8 +623,8 @@ export class TileInteractionHandler {
      * Chebyshev 1, and the keeper row is TWO tiles off the aisle
      * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
      */
-    private nextBazaarStall(pos: GridPosition): { kind: string; at: GridPosition } | null {
-        let found: { kind: string; at: GridPosition } | null = null;
+    private nextBazaarStall(pos: GridPosition): { kind: KeeperKind; at: GridPosition } | null {
+        let found: { kind: KeeperKind; at: GridPosition } | null = null;
         const adjacentNow = new Set<string>();
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -696,7 +743,7 @@ export class TileInteractionHandler {
         pos: GridPosition,
         at: GridPosition,
         context: TurnEngineContext,
-    ): { delivery?: DeliveryOffer; stallKind?: string } | null {
+    ): { delivery?: DeliveryOffer; stallKind?: KeeperKind } | null {
         if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) !== 1) return null;
         const tile = this.dungeonState.getTileStateAt(at.x, at.y);
         const client = tile?.hasMissionClient;
@@ -781,5 +828,5 @@ export class TileInteractionHandler {
 
 /** An item's registry name — a log PARAM, never the raw key (doc 30 §1.7). */
 function itemDisplayName(itemKey: string): string {
-    return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+    return itemConfigOf(itemKey)?.name ?? itemKey;
 }

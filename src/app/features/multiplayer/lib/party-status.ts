@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../shared/types/status';
-import { currentFormeSpecies } from '../../../shared/lib/pokemon-data';
+import { currentFormeSpecies, megaFormeByName } from '../../../shared/lib/pokemon-data';
 
 /**
  * The co-op party status screen's model: who is in the party, how healthy
@@ -113,6 +113,22 @@ export function presenceBattleForme(presence: {
     readonly location?: PresenceLocation;
 }): string | undefined {
     return (presence.location ?? 'dungeon') === 'dungeon' && presence.fm ? presence.fm : undefined;
+}
+
+/**
+ * The name of the Mega a member's leader is by their presence ("Mega
+ * Charizard X"): `mega` while they are in a dungeon, else undefined, by
+ * `presenceBattleForme`'s rule (presence keeps the last `mega` after a run).
+ * A suffix this build does not know for their species reads as no Mega,
+ * as the ghost's art and the mirror read it.
+ */
+export function presenceMegaName(presence: {
+    readonly species: string;
+    readonly mega?: string;
+    readonly location?: PresenceLocation;
+}): string | undefined {
+    if ((presence.location ?? 'dungeon') !== 'dungeon' || !presence.mega) return undefined;
+    return megaFormeByName(presence.species, presence.mega)?.displayName;
 }
 
 /** A peer the transport reported gone, kept briefly so the row can say so. */

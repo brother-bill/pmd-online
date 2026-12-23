@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import type { FoliageKeepOut } from './camp-3d-foliage';
+import type { FoliageKeepOut } from './camp-3d-foliage-ground';
 
 /**
  * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):

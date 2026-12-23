@@ -1,15 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import { floorMoveReach } from '../../lib/turn-system/floor-conditions';
 import {
     moveDetails,
     moveRangeShortKey,
+    moveRankAria,
+    moveRankProgressFor,
     MOVE_RANGE_SHORT_KEYS,
     type MoveDetails,
+    type MoveRankProgress,
     type PMDMoveRange,
 } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -35,6 +40,22 @@ import {
 
 /** The card's short range word, by range (the long one is the details panel's). */
 export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
+
+/**
+ * A card's move facts with the range this floor gives the leader's use
+ * (`floorMoveReach`, doc 83 §3.13): Expanding Force reads Room on Psychic
+ * Terrain and Grassy Glide reads 2 tiles on Grassy Terrain, under a grounded
+ * leader, so the card says what the press will do.
+ */
+export function liveDetails(
+    moveName: string,
+    leader: Parameters<typeof floorMoveReach>[1] | undefined,
+    conditions: Parameters<typeof floorMoveReach>[2],
+): MoveDetails {
+    const details = moveDetails(moveName);
+    const reach = leader && conditions.length > 0 ? floorMoveReach(moveName, leader, conditions) : undefined;
+    return reach ? { ...details, range: reach.range, target: reach.target } : details;
+}
 
 /** How many pips a card's PP row draws: a share of the bar, not one per PP. */
 export const MOVE_CARD_PIPS = 10;
@@ -62,6 +83,8 @@ interface MoveCard {
     readonly pips: readonly boolean[];
     /** The card's colours from its move's type (null for an empty slot). */
     readonly tint: TypeTint | null;
+    /** The move's rank chip and bar (doc 87 §7), or null where none shows. */
+    readonly rank: MoveRankProgress | null;
 }
 
 /**
@@ -69,6 +92,10 @@ interface MoveCard {
  * ticket H3): slot key and name, type chip and range, category and power,
  * PP and its pips, and the states a card can be in, each said in words as
  * well as drawn (sealed, shut by a status, no PP, allies in range, linked).
+ * After its type and range, the move's rank: the move lists' chip and exp bar
+ * (`MoveRankMeterComponent`, compact; player request 2026-12-18, owner
+ * 2026-12-19), drawn only where the slot carries the team's rank points and
+ * the move ranks, and said in the card's name after its PP.
  *
  * Click, tap or the slot's key (1-4 by default, `dhud.move-*`, handled by
  * the overlay) casts it through `castMoveSlot`, the one guard the move
@@ -82,7 +109,7 @@ interface MoveCard {
  *
  * Each card is a `libGameBtn` in a `libRovingToolbar` named "Moves"; its
  * accessible name is the whole card in order ("1, Tackle, Normal, Front,
- * Physical · 35, 35 of 35 PP"). A refused card stays focusable and says why
+ * Physical · 35, 35 of 35 PP, Rank 2 of 5, 32 of 50 points"). A refused card stays focusable and says why
  * in its name, `aria-disabled`, so a screen reader can still read it. A dry
  * card is not disabled, because pressing it does something: its state word
  * stays "No PP", and its name adds "press to restore". A
@@ -93,7 +120,15 @@ interface MoveCard {
     selector: 'app-dungeon-move-cards',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, TypeIconComponent, HudIconComponent],
+    imports: [
+        LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
+        TypeIconComponent,
+        HudIconComponent,
+        MoveRankMeterComponent,
+    ],
+    host: { '[class.slim]': 'slim()' },
     template: `
         <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -118,12 +153,30 @@ interface MoveCard {
                 [attr.aria-label]="cardLabel(card)"
                 (mousedown)="$event.preventDefault()"
                 (click)="cast(card.index)">
+                @if (slim()) {
+                <!-- A phone on its side: the move, its type and its PP, or
+                     the word for why it cannot be used now. The name still
+                     says the whole card. -->
+                <span class="name" aria-hidden="true" lang="en">{{ card.slot.name }}</span>
+                <span class="slim-facts" aria-hidden="true">
+                    <app-type-icon class="type-badge" [type]="details.type" />
+                    @if (card.refusal === 'sealed') {
+                    <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
+                    } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
+                    <span class="state">{{ t(lockWordKeys[card.slot.lockedBy]) }}</span>
+                    } @else {
+                    <span class="pp">{{ card.slot.currentPp }}/{{ card.slot.maxPp }}</span>
+                    }
+                </span>
+                } @else {
                 <!-- Three rows that never wrap (owner 2026-11-04: "The
                      attack move cards, Physical/power and PP numbers should
                      all fit on the same row"): key, name and the type's
                      badge; the type and range words with any state; then
                      category, power and PP together. The pips run along the
-                     foot. A wider card buys the bar its lost height. -->
+                     foot. A wider card buys the bar its lost height. The
+                     move's rank closes the second row, its words in the
+                     card's name: the first row's name has no room to give. -->
                 <span class="row head">
                     <span class="key" aria-hidden="true">{{ slotKey(card.index) }}</span>
                     <span class="name" lang="en">{{ card.slot.name }}</span>
@@ -131,6 +184,9 @@ interface MoveCard {
                 </span>
                 <span class="row sub" aria-hidden="true">
                     <span class="words"><span class="type-word">{{ details.type }}</span> · {{ t(rangeKey(details.range)) }}</span>
+                    @if (card.rank; as rank) {
+                    <app-move-rank-meter class="rank" compact [progress]="rank" />
+                    }
                     @if (card.refusal === 'sealed') {
                     <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
                     } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
@@ -153,6 +209,7 @@ interface MoveCard {
                     <span class="pip" [class.on]="on"></span>
                     }
                 </span>
+                }
             </button>
             } @else {
             <div class="card empty" [attr.data-slot]="card.index + 1">
@@ -261,6 +318,7 @@ interface MoveCard {
             }
 
             .key,
+            .rank,
             .type-badge,
             .power,
             .pp,
@@ -303,6 +361,12 @@ interface MoveCard {
 
             .words {
                 flex: 0 1 auto;
+            }
+
+            /* The rank keeps the row's right end, before any state word,
+               and the type and range words give way to it. */
+            .rank {
+                margin-left: auto;
             }
 
             .type-word {
@@ -415,9 +479,6 @@ interface MoveCard {
             :host-context(.phone) .card {
                 flex: 0 1 200px;
                 min-width: 130px;
-                /* A finger's target (doc 69 §7): 44 CSS px tall at any UI
-                   size, as the quick slots under them */
-                min-height: chrome.$touch-floor;
             }
 
             /* A phone card is too narrow for "Physical 150 PP 35/35" (owner
@@ -448,11 +509,6 @@ interface MoveCard {
                 box-shadow: none;
             }
 
-            /* More is as narrow as its word; a finger still needs 44 CSS px */
-            :host-context(.phone) .card.more {
-                min-width: chrome.$touch-floor;
-            }
-
             .card.more .name {
                 flex: none;
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -460,6 +516,73 @@ interface MoveCard {
 
             .more-glyph {
                 --hud-icon-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            /* The slim row (a touch phone on its side, doc 69 §7): one
+               finger's height, the move's name over its type and PP. The
+               text is the HUD's floor, said in design space over the
+               scale, so it never drops under it. A long name takes two
+               lines rather than being cut ("Dynamic / Punch"): two lines
+               at the font's own box, the gap and the facts are 38 of the
+               44 CSS px (owner 2026-12-23: four moves with long names). */
+            :host(.slim) {
+                $gap: calc(3 * var(--ui-real-px, 1px));
+                height: auto;
+
+                .cards {
+                    gap: $gap;
+                    padding: 0;
+                }
+
+                .card.card {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: stretch;
+                    justify-content: center;
+                    flex: 0 1 auto;
+                    width: calc(84 * var(--ui-real-px, 1px));
+                    min-width: chrome.$touch-floor;
+                    height: chrome.$touch-floor;
+                    padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
+                    row-gap: calc(3 * var(--ui-real-px, 1px));
+                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                    line-height: chrome.$line-height;
+                }
+
+                .name {
+                    flex: none;
+                    font-size: 1em;
+                    text-align: left;
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    white-space: normal;
+                    /* One long word ("Flamethrower") breaks before it is cut */
+                    overflow-wrap: anywhere;
+                    line-height: 0.68;
+                }
+
+                .slim-facts {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: calc(2 * var(--ui-real-px, 1px));
+                    min-width: 0;
+                }
+
+                .slim-facts .type-badge {
+                    --type-icon-size: calc(14 * var(--ui-real-px, 1px));
+                }
+
+                .slim-facts .pp,
+                .slim-facts .state {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    font-size: 1em;
+                    font-variant-numeric: tabular-nums;
+                }
             }
 
             /* Phone, portrait: Bag and Menu only; moves by the wheel */
@@ -494,11 +617,17 @@ export class DungeonMoveCardsComponent {
      */
     readonly restore = output<MoveRestorePress>();
 
-    /** A phone's bar: two cards and a More card (doc 69 §7). */
-    protected readonly compact = computed(() => this.layout.phone());
+    /** The slim row of a touch phone on its side (doc 69 §7): every known move, drawn small. */
+    readonly slim = input(false);
 
-    /** The cards drawn: all four, or a phone's first two. */
-    protected readonly shownCards = computed(() => (this.compact() ? this.cards().slice(0, 2) : this.cards()));
+    /** A phone's bar: two cards and a More card (doc 69 §7). */
+    protected readonly compact = computed(() => this.layout.phone() && !this.slim());
+
+    /** The cards drawn: all four, a phone's first two, or on the slim row the moves there are. */
+    protected readonly shownCards = computed(() => {
+        if (this.slim()) return this.cards().filter(card => card.slot !== null);
+        return this.compact() ? this.cards().slice(0, 2) : this.cards();
+    });
 
     /** More: the move wheel, latched open (the phone's way to slots 3 and 4). */
     openWheel(): void {
@@ -515,11 +644,13 @@ export class DungeonMoveCardsComponent {
     }
 
     protected readonly cards = computed((): MoveCard[] => {
-        const slots = this.store.playerEntity()?.moveSlots ?? [];
+        const player = this.store.playerEntity();
+        const slots = player?.moveSlots ?? [];
+        const conditions = this.store.floorConditions().map(condition => condition.type);
         return [0, 1, 2, 3].map(index => {
             const slot = slots[index] ?? null;
             const filled = slot ? ppPips(slot.currentPp, slot.maxPp) : 0;
-            const details = slot ? moveDetails(slot.name) : null;
+            const details = slot ? liveDetails(slot.name, player, conditions) : null;
             return {
                 index,
                 slot,
@@ -528,6 +659,7 @@ export class DungeonMoveCardsComponent {
                 alliesInBlast: slot?.alliesInBlast ?? 0,
                 pips: Array.from({ length: MOVE_CARD_PIPS }, (_, i) => i < filled),
                 tint: details ? typeTint(details.type, DHUD_PANEL_BG) : null,
+                rank: slot ? moveRankProgressFor(slot.name, slot.rankPoints) : null,
             };
         });
     });
@@ -566,6 +698,10 @@ export class DungeonMoveCardsComponent {
             this.powerText(details),
             this.t('dungeon.hud.moves.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
         ];
+        if (card.rank) {
+            const { key, params } = moveRankAria(card.rank);
+            parts.push(this.t(key, params));
+        }
         if (card.refusal === 'sealed') parts.push(this.t('dungeon.hud.moves.sealed'));
         else if (card.refusal === 'locked' && slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         else if (card.refusal === 'no-pp') parts.push(this.t('dungeon.hud.moves.no_pp'), this.t('dungeon.hud.moves.restore_aria'));

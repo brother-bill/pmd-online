@@ -6,6 +6,7 @@ import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
 import { SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
+import type { SeededOmenLines } from '../../../lib/seeded-omen';
 import {
     bossMatchup,
     firstClearCapPreview,
@@ -299,7 +300,18 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
         ],
         rules: [
             t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
+            t('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
+            t('dungeon_select.info.pit_rule.picked'),
             t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+            // The range, never the floor (doc 97 §1)
+            ...(BALANCE.pitRest.enabled
+                ? [t('dungeon_select.info.pit_rule.rest', {
+                      min: BALANCE.pitRest.minGapFloors,
+                      max: BALANCE.pitRest.maxGapFloors,
+                      cost: BALANCE.pitRest.relearnCost,
+                      moves: BALANCE.pitRest.movesPerRun,
+                  })]
+                : []),
             t('dungeon_select.info.pit_rule.items'),
         ],
         storyQuests: [],
@@ -331,7 +343,7 @@ export function raidEntryInfo(ctx: GateInfoContext): EntryInfo {
             ...matchupFacts(fact, boss),
         ],
         rules: [
-            t(claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim', { boss }),
+            t(claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim_each', { boss }),
             t('dungeon_select.info.raid_rule.hp'),
             t('dungeon_select.info.raid_rule.enrage', {
                 percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),
@@ -347,6 +359,11 @@ export interface SeededInfoContext {
     readonly presetName: string;
     /** The preset's members, leader first, as "Bulbasaur Lv 10". */
     readonly presetTeam: readonly { readonly species: string; readonly level: number }[];
+    /**
+     * The week's omen (doc 95 §1.4, RM-2): its name line, its upside and its
+     * downside, each in words. Null or absent for a week with none.
+     */
+    readonly omen?: SeededOmenLines | null;
 }
 
 /**
@@ -380,6 +397,7 @@ export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode
                   preset: ctx.seeded?.presetName ?? '',
                   team: team.map(member => member.species).join(', '),
               }),
+              ...(ctx.seeded?.omen ? [ctx.seeded.omen.week, ctx.seeded.omen.upside, ctx.seeded.omen.downside] : []),
               t('dungeon_select.info.seeded_rule.kit_preset'),
               t('dungeon_select.info.seeded_rule.pinned'),
               t('dungeon_select.info.seeded_rule.unlimited'),

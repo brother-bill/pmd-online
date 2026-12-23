@@ -5,7 +5,8 @@ import { isDevMode } from '@angular/core';
 import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../config/accessories.config';
-import { PokemonAccessoryRig } from './pokemon-accessory-rig';
+import { PokemonAccessoryRig, sameAccessoryFit, wornAccessoryFit } from './pokemon-accessory-rig';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
@@ -27,7 +28,10 @@ import { drawnDirection } from './drawn-direction';
 import type { DrawnDirection } from './drawn-direction';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
+import { drawsMegaArt } from '../sprites/sprite-variant';
 import type { PortraitCoat } from '../portraits/portrait-face';
+import { TINT_MODE } from '../rendering/canvas-tint';
+import { ENTITY_SHADOW_TINT, type ShadowTone } from '../../config/entity-shadow.config';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -54,9 +58,14 @@ export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number, mod
 export type EmoteHold = number | 'until-moved';
 
 export interface IDungeonAnimationDriver {
-    /** Local visual preview only; returns the supported ids equipped in distinct slots. */
-    setAccessories?(ids: readonly string[]): string[];
+    /**
+     * Local visual preview only; returns the supported ids equipped in
+     * distinct slots. `fit` is the look's player nudges (absent: none).
+     */
+    setAccessories?(ids: readonly string[], fit?: AccessoryFit): string[];
     getAccessories?(): string[];
+    /** The nudges of the worn slots, as `setAccessories` was last given them. */
+    getAccessoryFit?(): AccessoryFit;
     initSprites(
         startWorldX: number,
         startWorldY: number,
@@ -132,10 +141,22 @@ export interface IDungeonAnimationDriver {
      * test double does not need it; absent, a body reads as its center.
      */
     frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
+    /**
+     * Draw the shadow in a side's color (`entity-shadow.config.ts`): `team`
+     * for the leader's side, `plain` (black, the default) for everyone else.
+     * Kept across `initSprites`. Optional because a test double does not
+     * need it.
+     */
+    setShadowTone?(tone: ShadowTone): void;
     /** The 4-digit sprite id, for the portrait reaction's fetch. */
     readonly spriteId?: string;
     /** The coat the body is drawn in, as a portrait coat: the portrait reaction's face. */
     readonly portraitCoat?: PortraitCoat;
+    /**
+     * The Mega this body was asked to wear and its sprite sheet has no art
+     * for (`PMDAnimationDriver.megaWithoutArt`), else undefined.
+     */
+    megaWithoutArt?(): string | undefined;
     /**
      * Resolve the best animation name for a move based on animationType and move name.
      * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
@@ -165,6 +186,8 @@ type FallbackState =
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private accessoryDefinitions: AccessoryDefinition[] = [];
     private accessoryRig?: PokemonAccessoryRig;
+    /** The worn slots' player nudges (`setAccessories`'s `fit`), normalized. */
+    private accessoryFit: AccessoryFit = {};
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
@@ -214,6 +237,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly intendedManager: PokemonSpriteManager | undefined;
     private readonly intendedFaults = new Set<SpriteFaultReason>();
     private releaseLighting?: () => void;
+    /** The shadow's side color (`setShadowTone`). */
+    private shadowTone: ShadowTone = 'plain';
+    /** The shadow's outdoor-lighting registration, for a tone set after `initSprites`. */
+    private shadowLighting?: LightingRegistration;
     /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
     private releaseDepthSort?: () => void;
     /** A caller placed the body at a depth of its own (`pinDepth`): the sort keeps off. */
@@ -272,6 +299,24 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return portraitCoatOf(this.manager?.getRequestedVariant());
     }
 
+    /**
+     * The Mega suffix this body was asked to wear ('Mega', 'Mega-X') when
+     * the sheet it was built from has no art of that Mega's own, so it draws
+     * its base species (Mega Charizard Y, Mega Scizor: `drawsMegaArt`), else
+     * undefined. Read off the manager this driver was BUILT with and its
+     * manifest: a manifest that never arrived (a network fault, a fallback
+     * in progress) says nothing, never "no art". The Mega glow keys on it
+     * (`mega-look.ts`).
+     */
+    megaWithoutArt(): string | undefined {
+        const manager = this.intendedManager;
+        const want = manager?.getRequestedVariant();
+        if (!want?.mega) return undefined;
+        const manifest = manager?.getManifest();
+        if (!manifest) return undefined;
+        return drawsMegaArt(manifest, { mega: want.mega, shiny: want.shiny === true }) ? undefined : want.mega;
+    }
+
     initSprites(x: number, y: number) {
         this.accessoryRig?.destroy();
         this.releaseLighting?.();
@@ -289,13 +334,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const body = this.sprite;
         const bodyLighting = registerOutdoorPokemon(this.scene, body);
         const shadowLighting = registerOutdoorPokemon(this.scene, this.shadow);
-        shadowLighting.setBaseTint(0x000000);
+        this.shadowLighting = shadowLighting;
+        // The shadow itself is painted by its first play (`playShadow`); it
+        // stays hidden until then.
+        const shadowPaint = this.shadowPaint();
+        shadowLighting.setBaseTint(shadowPaint.color, shadowPaint.mode);
         outdoorTints.set(body, bodyLighting);
         let released = false;
         const release = () => {
             if (released) return;
             released = true;
             bodyLighting.destroy(); shadowLighting.destroy();
+            if (this.shadowLighting === shadowLighting) this.shadowLighting = undefined;
             outdoorTints.delete(body);
             body.off?.('destroy', release);
         };
@@ -435,13 +485,34 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return this.accessoryDefinitions.map(def => def.id);
     }
 
-    setAccessories(ids: readonly string[]): string[] {
+    /**
+     * The worn slots' player nudges, as `setAccessories` keeps them: a copy,
+     * so a sprite rebuild can hand it to the next driver with the ids.
+     */
+    getAccessoryFit(): AccessoryFit {
+        return { ...this.accessoryFit };
+    }
+
+    /**
+     * Wear `ids` (one piece per slot, `selectAccessories`) with `fit`'s
+     * nudges on them. A caller that passes ids only draws the look with no
+     * nudge. A nudge for a slot nothing is worn in is dropped, as
+     * `formatAccessoryLook` drops it. The same pieces with other nudges keep
+     * the rig and re-seat its pieces on the frame already showing.
+     */
+    setAccessories(ids: readonly string[], fit?: AccessoryFit): string[] {
         const definitions = selectAccessories(ids);
+        const wornFit = wornAccessoryFit(definitions, fit);
         if (definitions.length === this.accessoryDefinitions.length &&
             definitions.every((def, index) => def === this.accessoryDefinitions[index])) {
+            if (!sameAccessoryFit(wornFit, this.accessoryFit)) {
+                this.accessoryFit = wornFit;
+                this.accessoryRig?.setFit(wornFit);
+            }
             return this.getAccessories();
         }
         this.accessoryDefinitions = definitions;
+        this.accessoryFit = wornFit;
         this.accessoryRig?.destroy();
         this.accessoryRig = undefined;
         this.mountAccessories();
@@ -458,6 +529,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.accessoryRig = new PokemonAccessoryRig(
             this.scene, this.sprite, this.accessoryDefinitions,
             (animation, texture) => this.manager?.getFrameOffsetData(animation, texture),
+            undefined,
+            this.accessoryFit,
         );
     }
 
@@ -1023,12 +1096,46 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 return;
             }
         }
-        // Shadow atlases contain RGB masks, not coloured artwork. Black
-        // multiply tint keeps their alpha/geometry without tinting the body.
-        this.shadow.setTint(0x000000);
+        // Shadow atlases contain RGB masks, not colored artwork: the tone's
+        // tint keeps their alpha/geometry without tinting the body.
+        this.paintShadowTone();
         if (this.shadowHidden) {
             this.shadowHidden = false;
             this.setShadowVisible(true);
+        }
+    }
+
+    /**
+     * The shadow's side color (`entity-shadow.config.ts`): `team` paints it
+     * yellow for the leader's side, `plain` keeps it black. Applies at once
+     * to a shadow already drawn, and to every shadow `initSprites` builds
+     * after.
+     */
+    setShadowTone(tone: ShadowTone): void {
+        if (tone === this.shadowTone) return;
+        this.shadowTone = tone;
+        const { color, mode } = this.shadowPaint();
+        this.shadowLighting?.setBaseTint(color, mode);
+        if (this.shadow?.scene) this.paintShadowTone();
+    }
+
+    /**
+     * Black stays the multiply it always was; a team color is a FILL, since
+     * the sheet's blue, red and green size rings would multiply to black,
+     * red and green (`entity-shadow.config.ts`).
+     */
+    private shadowPaint(): { color: number; mode: number } {
+        const color = ENTITY_SHADOW_TINT[this.shadowTone];
+        return { color, mode: this.shadowTone === 'plain' ? TINT_MODE.MULTIPLY : TINT_MODE.FILL };
+    }
+
+    private paintShadowTone(): void {
+        const { color, mode } = this.shadowPaint();
+        this.shadow.setTint(color);
+        // Only a shadow that ever left multiply is told its mode: a plain one
+        // is drawn exactly as before this existed.
+        if (mode !== TINT_MODE.MULTIPLY || (this.shadow.tintMode ?? TINT_MODE.MULTIPLY) !== TINT_MODE.MULTIPLY) {
+            this.shadow.setTintMode(mode);
         }
     }
 

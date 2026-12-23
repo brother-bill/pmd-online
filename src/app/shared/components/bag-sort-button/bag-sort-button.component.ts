@@ -55,7 +55,11 @@ function ariaKeyName(token: string): string {
                the town panel, screen space in the band sheet), so the word
                follows --ui-font-scale wherever it is drawn. The floor is
                SC 2.5.8's 24 CSS px in design space; the band sheet raises it
-               to its 44px through --bag-sort-min-h. */
+               to its 44px on both axes through --bag-sort-min-h and
+               --bag-sort-min-w (on touch the word alone is 35px wide, with
+               no key cap beside it). The word and the key cap floor at
+               --ui-text-floor: 0 in design space, the band sheet's 14px
+               there (pmd-menu-panel.scss), where the cap drew at 11.9px. */
             :host {
                 display: inline-flex;
                 flex: none;
@@ -64,15 +68,17 @@ function ariaKeyName(token: string): string {
             .bag-sort {
                 display: inline-flex;
                 align-items: center;
+                justify-content: center;
                 gap: 6px;
                 min-height: var(--bag-sort-min-h, calc(24.5px / var(--ui-scale, 1)));
+                min-width: var(--bag-sort-min-w, auto);
                 padding: 0 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
             .key {
-                --lib-game-glyph-font-size: calc(0.85 * 12px * var(--ui-font-scale, 1));
+                --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
             }
         `,
     ],

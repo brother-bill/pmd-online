@@ -202,7 +202,7 @@ the **tutorial plot grant puts it on the PARTNER's own friend area**:
 partner's own Rescue Team row, then its own primary type's fallback zone,
 with no ancestor walk, and `HomeDeedsService.grantPlot()` writes it in the
 same patch as tier 0, onto a save with no ground yet. A Charmander hero with
-a Pikachu partner pitches the Charmander tent in Energetic Forest. A ground
+a Pikachu partner pitches their tent in Energetic Forest. A ground
 already chosen is never rewritten. Ice, Poison, Flying, Psychic/Fairy, Rock and
 Steel fallbacks now have native homes at Frigid Cavern, Poison Swamp, Flyaway
 Forest, Sky Blue Plains, Boulder Cave and Magnetic Quarry respectively.
@@ -1169,3 +1169,25 @@ in can live-visit; airplane-mode directory shows the model homes; the server
 half reports "migration required" in its handoff rather than writing one;
 standard gates green in both repos; Playwright skipped; `git status
 --porcelain` reported.
+
+## Open items
+
+- #2018 done: friend plots, deeds, permission, eviction and the decorate
+  flow (§6.4).
+- none (proposed as a fleet ticket by job 10667) The guestbook (§6.2): a
+  friends-only `pmd_home_visit` row (visitor, owner, one closed-vocabulary
+  Quick Chat phrase), deferred until "the friends list exists and can gate
+  it to friends by default". The friends list exists now
+  (`HOME_FRIENDS_AVAILABLE = true` in `home.service.ts`).
+- none (an owner call per map; the list only shrinks in code) Seven of the
+  twenty core home maps miss parts of the Magnetic Quarry acceptance list:
+  the porch below the door, and on three of them the prompts or the yard
+  (§3.1, `CORE_GAPS` in `home-map-acceptance.spec.ts`). Each fix moves a
+  door, which is a visible change.
+- none (bookkeeping, no build work found) The Definition of done's
+  unticked rows: the CDN west-road map was replaced by the camp and
+  friend-area maps (#119, #945), the interior is built in code (`roomMap`,
+  §3.3), the offline line and Persian's tier 0–4 keys are in en.json, the
+  furniture rows have art (the placeholder builder is gone), and the
+  editor's touch path landed with #4474. Nobody re-ticked them, and the §10
+  WCAG pass was never recorded as verified.

@@ -228,3 +228,20 @@ in step) unless it says otherwise.
 - **R11. The two new townsfolk.** The Anthony-hater and the cultivator
   Psyduck are built to their §5 rows by their own tickets. Those tickets
   should correct the rows here if they decided differently.
+
+## Open items
+
+R1 to R3 are done (§7), and with them every §6 collision.
+
+- none (not wanted as it stands: owner, 2026-12-22) R4 to R10 rewrite lines
+  that already exist, and the owner had approved none of them. They were
+  built once (pmd-online #3178) and undone before any player saw them. No
+  existing line is reworded for this bible unless the owner has seen the old
+  and the new line side by side and said yes to it.
+- #2010 done: the cultivator Psyduck's sprite dialogue and students (§5).
+- none (proposed as a fleet ticket by job 10667) The cultivator Psyduck's
+  detective hat and wine-glass art, which §5 leaves as a separate operator
+  deliverable.
+- none (owned by the i18n translation-state pass) The es and ja strings of
+  the keys re-voiced on 2026-11-18 are stale until a translation pass (status
+  note); `pnpm run i18n:state -- --report` counts them.

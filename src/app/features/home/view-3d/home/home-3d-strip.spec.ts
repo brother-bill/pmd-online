@@ -13,6 +13,7 @@ import { home3dFurnitureArt } from './home-3d-art';
 import { home3dPiece, type Home3dPiece } from './home-3d-layout';
 import { home3dPieceMesh } from './home-3d-room';
 import { Home3dDecalSampling } from './home-3d-decal';
+import type { WalkEffectFrame } from '../../services/walk-frame';
 import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, type Home3dStripPlay } from './home-3d-strip';
 
 /**
@@ -26,7 +27,8 @@ import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, type Home3dStripPl
 /** An animated row that stands as its picture in both views, from the live registry. */
 function animatedRowWithoutModel(): FurnitureDef {
     const row = Object.values(FURNITURE_REGISTRY).find(def => {
-        if (!furnitureAnimation(def) || def.placeholder || roomModelId(def.id)) return false;
+        // A strip played by use (the diary) holds frame 0 on the clock: not this row.
+        if (!furnitureAnimation(def) || furnitureAnimation(def)?.onUse || def.placeholder || roomModelId(def.id)) return false;
         const placed: PlacedItem = { instanceId: 'probe', furnitureId: def.id, x: 1, y: 1, rot: 0, layer: def.layer };
         if (camp3dPieceModelId(placed, null)) return false;
         const kind = home3dPiece({ id: 'main', w: 8, h: 8, placed: [placed] }, placed)?.kind;
@@ -142,6 +144,53 @@ describe('Home3dStrips', () => {
         const strips = new Home3dStrips();
         strips.add(piece(1).entry);
         expect(strips.size).toBe(0);
+    });
+
+    const run = (id: number, kind: WalkEffectFrame['kind'], instanceId: string, startedMs: number): WalkEffectFrame =>
+        ({ id, kind, instanceId, x: 0, y: 0, startedMs });
+
+    it('runs a used strip (the diary) only on its run: forward open, held, then backward shut', async () => {
+        const strips = new Home3dStrips();
+        const one = piece(4);
+        strips.add({ ...one.entry, play: { fps: 10, loop: false, phase: 0, onUse: true }, key: 'diary-1' });
+        await Promise.resolve();
+        // No run: the clock alone never opens it, nor another kind of effect on it.
+        strips.step(0, false);
+        strips.step(5_000, false, [run(1, 'ring', 'diary-1', 0)]);
+        expect(one.material.map).toBe(one.first);
+        const opening = [run(2, 'opening', 'diary-1', 5_000)];
+        strips.step(5_150, false, opening);
+        expect(one.material.map).toBe(one.cut.get(1));
+        strips.step(9_000, false, opening);
+        expect(one.material.map).toBe(one.cut.get(3));
+        const closing = [run(3, 'closing', 'diary-1', 9_000)];
+        strips.step(9_150, false, closing);
+        expect(one.material.map).toBe(one.cut.get(2));
+        strips.step(9_400, false, closing);
+        expect(one.material.map).toBe(one.first);
+        // Another piece's run moves nothing here.
+        strips.step(9_500, false, [run(4, 'opening', 'other', 0)]);
+        expect(one.material.map).toBe(one.first);
+    });
+
+    it('snaps a used strip to where its run ends under Reduce Motion', async () => {
+        const strips = new Home3dStrips();
+        const one = piece(4);
+        strips.add({ ...one.entry, play: { fps: 10, loop: false, phase: 0, onUse: true }, key: 'diary-1' });
+        await Promise.resolve();
+        strips.step(0, true, [run(1, 'opening', 'diary-1', 0)]);
+        expect(one.material.map).toBe(one.cut.get(3));
+        strips.step(1, true, [run(2, 'closing', 'diary-1', 1)]);
+        expect(one.material.map).toBe(one.first);
+    });
+
+    it('holds a used row\'s piece on frame 0 in the plain frame rule, and marks it on the piece', () => {
+        expect(home3dStripFrame(10_000, 4, { fps: 8, loop: false, phase: 0, onUse: true }, false)).toBe(0);
+        const diary = FURNITURE_REGISTRY['diary_purple']!;
+        const placed: PlacedItem = { instanceId: 'diary-1', furnitureId: diary.id, x: 2, y: 3, rot: 0, layer: 'surface' };
+        const host: PlacedItem = { instanceId: 'desk-1', furnitureId: 'desk_study', x: 2, y: 3, rot: 0, layer: 'object' };
+        const piece3d = home3dPiece({ id: 'main', w: 8, h: 8, placed: [host, placed] }, placed);
+        expect(piece3d?.strip).toEqual({ fps: 8, loop: false, phase: cellPhase(2, 3), onUse: true });
     });
 });
 

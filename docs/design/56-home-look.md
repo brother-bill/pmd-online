@@ -204,6 +204,18 @@ uploaded, with no deploy needed then.
 
 ## 3. Themed exterior
 
+**Superseded in 2D, 2026-12-21 (owner): one regular tent for everyone.** In
+2D every camp, your own, a visited one and the 2D-only default camp, draws the
+plain tent (`Tent.Flip`) at tier 0 and the plain house (`House_Normal_V2`) from
+the deed on, whatever the hero (`drawableHouse`, `house-registry.ts`). A picked
+dome or hut still stands. **Adding a starter needs no tent or house art.** The
+ids below (`tent_<starter>`, and doc 67 §7's `h1sNN`) are still resolved and
+still ride the snapshot, because the 3D camp keeps the sixteen lines' own
+models; a hero on any other line stands the plain models. The sixteen
+`Tent_<Species>.None` sheets stay on the CDN: the craftable yard tents
+(`tent_<starter>` furniture) draw them. What follows is the record of the 2D
+rule before that.
+
 At **tier 0** the plot's tent is chosen by the hero's **evolution line**: it
 draws `objects/Tent_<Species>.None`. If that sheet is not in the live
 manifest, it falls back to the plain tent (`Tent.Flip`, `house-registry.ts`).
@@ -426,3 +438,24 @@ stage seen from the front, and nothing turns continuously.
 - **The owner's to confirm (defaults built):** the stage pitch (1.0 rad),
   and whether walk mode keeps zoom (yes, clamped). The looks and Plan were
   answered on 2026-10-27: no.
+
+## Open items
+
+- #1583 done: the projection audit and its fixes, 31 front-on redraws, the
+  home styles, the starter-themed tent and the 3D view with editing (status
+  note at the top). The art and decisions below are what it left.
+- none (proposed as a fleet ticket by job 10667) Redraw `kotatsu` front-on
+  (§1.3, "Still open after the redraw": two attempts came out too shallow
+  or too narrow).
+- none (proposed as a fleet ticket by job 10667) A code rule for rotation
+  for the thirteen (e)-only rows (`tent`, `carpet_gust`, `tree_town`,
+  `sign_crossroads`, `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`,
+  `bench`, `flowerbed`, `trophy_shelf`, `aquarium`), which draw one art box at
+  every rotation (§1.3).
+- none (needs the owner's decision first: a footprint never grows without
+  one, §1.2) The three statues under (a): a wider footprint or a narrower
+  drawing (§1.3).
+- none (owned by doc 31 §7's art ledger) The dome and tree-hut style sheets;
+  their rooms draw a still dungeon tile until the art is uploaded (§2).
+- none (the owner's to confirm; defaults are built) The stage camera's pitch
+  (1.0 rad) and whether walk mode keeps zoom (§4, end).

@@ -1,5 +1,5 @@
-import type { SeededBoardRow, SeededRunMode } from '@singularity/pmd-contracts';
-import { SEEDED_END_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
+import type { SeededBoardRow, SeededPublicBoardRow, SeededReviewState, SeededRunMode, SeededTeamVerdict } from '@singularity/pmd-contracts';
+import { SEEDED_END_KEYS, SEEDED_TEAM_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
 
 /**
  * The seeded runs' friends board as the player reads it (doc 87 §5.2, Q7,
@@ -51,4 +51,74 @@ export function seededBoardLines(t: SeededTranslate, rows: readonly SeededBoardR
 /** The board's heading line: which run, on which day or week. */
 export function seededBoardRunLine(t: SeededTranslate, mode: SeededRunMode, key: string): string {
     return t(mode === 'daily' ? 'dungeon.seeded.board.run_daily' : 'dungeon.seeded.board.run_weekly', { key });
+}
+
+// ── the public board (doc 87 §5.3, SR-7) ────────────────────────────────────
+
+/** A public board row, in words. `id` is the row's `entryId`, Report's handle. */
+export interface SeededPublicBoardLine extends SeededBoardLine {
+    /** Who the row is, for Report's own lines ("Report Misty's result"): the name alone, without "(you)". */
+    readonly alias: string;
+    readonly review: SeededReviewState | null;
+    /** "Pending review", "Reviewed", or nothing: the hold in words, never color alone. */
+    readonly reviewText: string;
+}
+
+/** What each review state says (`SEEDED_REVIEW_STATES`). */
+export const SEEDED_REVIEW_KEYS: Readonly<Record<SeededReviewState, string>> = {
+    pending: 'dungeon.seeded.board.public.review.pending',
+    cleared: 'dungeon.seeded.board.public.review.cleared',
+};
+
+/** The public board's rows in board order: deeper first, then faster, then the server's rank. */
+export function seededPublicBoardOrder(rows: readonly SeededPublicBoardRow[]): SeededPublicBoardRow[] {
+    return [...rows].sort((a, b) => b.floor - a.floor || a.timeMs - b.timeMs || a.rank - b.rank || a.entryId - b.entryId);
+}
+
+/** One public row in words. */
+export function seededPublicBoardLine(t: SeededTranslate, row: SeededPublicBoardRow): SeededPublicBoardLine {
+    return {
+        id: row.entryId,
+        rank: row.rank,
+        name: row.you ? t('dungeon.seeded.board.you', { name: row.alias }) : row.alias,
+        alias: row.alias,
+        you: row.you,
+        floor: t('dungeon.seeded.result.value.floor', { floor: row.floor }),
+        time: formatSeededTime(row.timeMs),
+        end: t(SEEDED_END_KEYS[row.outcome].word),
+        review: row.review,
+        reviewText: row.review ? t(SEEDED_REVIEW_KEYS[row.review]) : '',
+    };
+}
+
+/** The public board's rows, in board order and in words. */
+export function seededPublicBoardLines(t: SeededTranslate, rows: readonly SeededPublicBoardRow[]): SeededPublicBoardLine[] {
+    return seededPublicBoardOrder(rows).map(row => seededPublicBoardLine(t, row));
+}
+
+/** The public board's words that differ by run: what it lists, an empty one, and the own row's heading. */
+export const SEEDED_PUBLIC_BOARD_KEYS: Readonly<Record<SeededRunMode, { readonly about: string; readonly empty: string; readonly own: string }>> = {
+    daily: {
+        about: 'dungeon.seeded.board.public.about_daily',
+        empty: 'dungeon.seeded.board.public.empty_daily',
+        own: 'dungeon.seeded.board.public.own_daily',
+    },
+    weekly: {
+        about: 'dungeon.seeded.board.public.about',
+        empty: 'dungeon.seeded.board.public.empty',
+        own: 'dungeon.seeded.board.public.own',
+    },
+};
+
+/**
+ * The public daily board's line on the player's own result (doc 87 §5.3.1,
+ * SR-8), from the verdict their attempt was recorded with and whether this
+ * read of the board lists them. The server judges a held team again at every
+ * read, so a held result can leave the board later: that is said without a
+ * reason, because the board does not give one (the team is no longer held,
+ * or a moderator removed the result).
+ */
+export function seededBoardTeamLine(t: SeededTranslate, verdict: SeededTeamVerdict, listed: boolean): string {
+    if (verdict !== 'held') return t(SEEDED_TEAM_KEYS[verdict]);
+    return t(listed ? 'dungeon.seeded.team.listed' : 'dungeon.seeded.team.unlisted');
 }

@@ -7,13 +7,16 @@ import { BALANCE } from '../balance.config';
 import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
 import { SWATCH_FIT, compareSwatchFit, swatchOffered, type SwatchFitTable } from '../swatch-fit.config';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../furniture-registry';
-import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from '../craft-recipes.config';
+import type { EmoteDef } from '../emotes/emote-registry';
+import { CRAFTING_TABLE_ID, getFurnitureDef } from '../furniture-registry';
+import { CRAFT_RECIPES, getCraftRecipe } from '../craft-recipes.config';
 import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory } from '../accessories.config';
 import type { AccessoryDefinition } from '../../lib/sprites/accessory-pose';
 import { isFlowerRow } from '../flower-genetics';
+import { FLOWER_SPECIES_ROWS } from '../flower-species.config';
+import type { FlowerSpeciesRow } from '../flower-species.config';
 import type { ShopKind } from '../../types/records/shop-sales';
 
 /**
@@ -241,6 +244,7 @@ const ITEM_KIND_KEYS: Readonly<Record<ItemCategoryId, string>> = {
     material: 'story.shop.kind.material',
     tool: 'story.shop.kind.tool',
     egg: 'story.shop.kind.egg',
+    exclusive: 'story.shop.kind.exclusive',
 };
 
 const MIN_STOCK = 6;
@@ -556,13 +560,19 @@ export function swatchShelf(
  * reads as broken. Prices come from the registry's tier, so an animation
  * costs more than a glyph without this table knowing why.
  *
+ * Faces come first (owner, 2026-12-21), then the rest in registry order.
+ * `owned` is one Pokémon's (`EmoteService.ownedBy`): a face is sold per
+ * Pokémon.
+ *
  * `sellPrice` is 0 and every row is `unique`: emotes have no sell side
  * (they never enter the bag), which the counter states rather than
  * offering a Sell button that refuses.
  */
 export function emoteShelf(owned: ReadonlySet<string>): ShopStockEntry[] {
+    const faceFirst = (def: EmoteDef) => (def.kind === 'portrait' ? 0 : 1);
     return shopEmotes()
         .filter(def => !owned.has(def.id))
+        .sort((a, b) => faceFirst(a) - faceFirst(b))
         .map(def => ({
             itemKey: def.id,
             name: def.id,
@@ -634,6 +644,38 @@ export function gardenShelf(options: {
     return entries.sort((a, b) => a.itemKey.localeCompare(b.itemKey));
 }
 
+const ROTATING_BREEDS: readonly FlowerSpeciesRow[] = Object.values<FlowerSpeciesRow>(FLOWER_SPECIES_ROWS)
+    .filter(row => row.firstSeed.kind === 'rotation' && !row.retired);
+
+/**
+ * The breeds nothing else hands out, taking turns on the garden shelf (the
+ * owner, 2026-12-22): `BALANCE.gardenV2.seedBreedsPerDay` of them a day, both
+ * stock beds of each, because a breed's colors come from crossing the two.
+ *
+ * A fixed round, not a roll: everyone sees the same breeds on a day, and
+ * nobody waits longer than one round for the flower they want.
+ *
+ * @param dayKey - the game day, `YYYY-MM-DD`. Anything else is an empty shelf.
+ */
+export function flowerSeedShelf(dayKey: string): ShopStockEntry[] {
+    const day = Date.parse(`${dayKey}T00:00:00Z`) / 86_400_000;
+    if (!Number.isInteger(day) || !ROTATING_BREEDS.length) return [];
+    const count = Math.min(BALANCE.gardenV2.seedBreedsPerDay, ROTATING_BREEDS.length);
+    return Array.from({ length: count }, (_, i) => ROTATING_BREEDS[(day * count + i) % ROTATING_BREEDS.length])
+        .flatMap(row => Object.keys(row.beds).filter(id => id !== row.wildRow))
+        .flatMap(id => {
+            const pricing = SHOP_PRICING[id];
+            if (!pricing) return [];
+            return [{
+                itemKey: id,
+                name: ITEM_CONFIGS[id]?.name ?? id,
+                qty: 1,
+                buyPrice: pricing.buyPrice,
+                sellPrice: pricing.sellPrice,
+            }];
+        });
+}
+
 /**
  * A Wardrobe shelf row's id: the accessory id behind a prefix, because the
  * accessory catalogue and the item registry are separate namespaces and a
@@ -688,19 +730,15 @@ export function scrollWareRecipe(itemKey: string): CraftRecipeDef | undefined {
  * Furniture and wardrobe pieces only. A tool or a refined material is crafting
  * STOCK, and the workshop's own rows decide which of those it sells.
  *
- * A station is the exception: a learned recipe must never be unusable for
- * want of a station nobody sells, so every station stays on the workshop
- * shelf (`WORKSHOP_STATIONS`) even though the table can make it. Selling is
- * untouched: an owned piece sells back at its band's price, as it always did.
+ * Selling is untouched: an owned piece sells back at its band's price, as it
+ * always did.
  */
 export function isCraftGated(kind: 'furniture' | 'accessory', id: string): boolean {
     return (kind === 'furniture' ? CRAFT_GATED_FURNITURE : CRAFT_GATED_ACCESSORIES).has(id);
 }
 
 const CRAFT_GATED_FURNITURE: ReadonlySet<string> = new Set(
-    CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture' && !getFurnitureDef(recipe.output.id)?.station).map(
-        recipe => recipe.output.id,
-    ),
+    CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture').map(recipe => recipe.output.id),
 );
 
 const CRAFT_GATED_ACCESSORIES: ReadonlySet<string> = new Set(
@@ -708,17 +746,11 @@ const CRAFT_GATED_ACCESSORIES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Every crafting station, in tab order (the Crafting Table first): the
- * furniture rows that declare a `station`. All of them are sold on the
- * workshop shelf, the five the table can make included, because a recipe
- * learned for the Loom is no use to a player who cannot get a Loom
- * (doc 53 §13 Q2, 2026-10-05). The Tool Rack crafts nothing, so it is not one.
+ * The stations the workshop shelf sells: the Crafting Table, and nothing
+ * else since it took over the other five (the owner, 2026-12-22). Upgrading
+ * it opens their trades (`CRAFT_TABLE_UPGRADES`).
  */
-export const WORKSHOP_STATIONS: readonly string[] = CRAFT_STATIONS.flatMap(station =>
-    Object.values(FURNITURE_REGISTRY)
-        .filter(def => def.station === station)
-        .map(def => def.id),
-);
+export const WORKSHOP_STATIONS: readonly string[] = [CRAFTING_TABLE_ID];
 
 /**
  * The basic tools the workshop sells (doc 53 §2.3): what the starter recipes
@@ -741,9 +773,8 @@ const WORKSHOP_STOCK: ReadonlySet<string> = new Set([...WORKSHOP_TOOLS, ...WORKS
  * The workshop shelf at the Wares counter (doc 53 §2.3), on the
  * `gardenShelf` pattern: fixed rows, never part of the day's stock.
  *
- * - Each station until you own one (bag, storage or placed) — the Crafting
- *   Table first, then the five it can also make — and each basic tool until
- *   you own it (bag or storage). The Watering Can's one-time rule: a row you
+ * - The Crafting Table until you own one (bag, storage or placed), and each
+ *   basic tool until you own it (bag or storage). The Watering Can's one-time rule: a row you
  *   own leaves the shelf.
  * - The bulk materials, always, `BALANCE.crafting.workshopBundle` at a time.
  *

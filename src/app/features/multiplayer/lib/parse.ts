@@ -1,4 +1,4 @@
-import type { ZonePresenceFields } from './protocol';
+import type { ExclusiveSetPayload, ZonePresenceFields } from './protocol';
 import { MAX_VOTE_OPTIONS } from './party-vote';
 import type { MeshMember } from './party-mesh';
 import type { PartyVoteMessage } from './party-vote';
@@ -35,9 +35,11 @@ import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { treasureBoxFoe } from '../../../shared/config/treasure-box.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import { pokemonType } from '../../../shared/config/type-labels.config';
 import { trapDef } from '../../../shared/config/trap-table';
 import { knownAbilityName, WEATHER_ABILITY_VERDICTS } from '../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
@@ -59,10 +61,13 @@ import type {
     FloorSimState,
 } from './floor-state';
 import { tileKey } from './floor-state';
+import { parseBoxFoe } from './floor-item-wire';
+import { floorMakes } from './party-goods';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
 import { ALTCOLOR_LOOK_MAX } from '../../../shared/lib/pokemon-data/altcolor-look';
+import { SPOT_SEED_MAX } from '../../../shared/lib/sprites/spot-seed';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
 import { IQ_SKILL_ROWS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
@@ -98,6 +103,8 @@ import type {
     PeerItemAction,
     PlotDirtyPayload,
     GardenWaterPayload,
+    PartyExit,
+    PartyLeave,
     ReplicatedHit,
     ResolvedStrike,
     RunStartPayload,
@@ -105,6 +112,8 @@ import type {
 } from './protocol';
 import {
     DECOY_CARRIER_KINDS,
+    MAX_NOTE_SECONDS,
+    NOTE_AWAY,
     FLOOR_WEATHERS,
     MAX_SEAL_ATTESTATION_B64,
     MAX_WIRE_SEATS,
@@ -129,6 +138,7 @@ import {
     MAX_EXCLUSIVE_BAG_ENTRIES,
     type ExclusiveBagEntry,
 } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer, FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
@@ -269,10 +279,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
  * An item key THIS build knows. Same rule `sanitizePlaced` uses for
  * furniture: a peer cannot make us look up art we do not have, and — the
  * point here — cannot mint a key that is not an item into a bag.
+ *
+ * A Treasure Box's own id with its foe in it is this device's alone, never
+ * a message's (`floor-item-wire.ts`), so it is refused.
  */
 function itemKey(value: unknown): string | null {
     const key = id(value);
-    return key !== null && getItemDef(key) !== undefined ? key : null;
+    return key !== null && treasureBoxFoe(key) === null && getItemDef(key) !== undefined ? key : null;
 }
 
 /**
@@ -647,6 +660,9 @@ const sheetMoveRanks = (value: unknown): number[] | undefined =>
     Array.isArray(value) ? value.slice(0, MAX_MOVES).map(sheetMoveRank) : undefined;
 const stockpileCount = (value: unknown): number | null =>
     clampedInt(value, 0, PMD_VARIABLE_DAMAGE.maxStockpile);
+/** Rage Fist's hits: more than the power reads changes nothing, so they clamp there. */
+const hitsTakenCount = (value: unknown): number | null =>
+    clampedInt(value, 0, PMD_VARIABLE_DAMAGE.hitsTakenMaxHits);
 
 /**
  * The attacker's body (`CombatSheet`). Labels must be labels and lists must
@@ -709,6 +725,8 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     const iq = optional(raw['iq'], sheetStat);
     const stockpile = optional(raw['stockpile'], stockpileCount);
     const lastMoveFailed = optional(raw['lastMoveFailed'], flag);
+    const hitsTaken = optional(raw['hitsTaken'], hitsTakenCount);
+    const statsRose = optional(raw['statsRose'], flag);
     const pp = optional(raw['pp'], v =>
         list(v, MAX_MOVES, entry => {
             if (!isRecord(entry)) return null;
@@ -719,7 +737,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     );
     const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
-    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(pp)) return null;
+    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(statsRose) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -741,6 +759,10 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         if (ability) sheet.abilityOverride = ability;
         else delete sheet.abilityOverride;
     }
+    // The type a bag item gave the body (doc 88 §8 EX-6g): one of the 18, or
+    // none (its own types). Anything else costs the field, never the strike.
+    const typeShift = pokemonType(raw['typeShift']);
+    if (typeShift) sheet.typeShift = typeShift;
     if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
     if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
     if (statStages !== undefined) sheet.statStages = statStages;
@@ -753,6 +775,8 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (iq !== undefined) sheet.iq = iq;
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
+    if (hitsTaken) sheet.hitsTaken = hitsTaken;
+    if (statsRose === true) sheet.statsRose = true;
     if (pp !== undefined) sheet.pp = pp;
     if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
     return sheet;
@@ -770,12 +794,14 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const cured = optional(value['cured'], statuses);
     const belly = optional(value['belly'], sheetStat);
     const grudge = optional(value['grudge'], flag);
+    const sealed = optional(value['sealed'], v => list(v, MAX_MOVES, entry => id(entry)));
     const warp = optional(value['warp'], flag);
     const forme = optional(value['forme'], v => id(v));
     const ability = optional(value['ability'], v => id(v));
+    const statsRose = optional(value['statsRose'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
-    if (bad(ability)) return null;
+    if (bad(ability) || bad(statsRose) || bad(sealed)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -786,7 +812,9 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     if (cured !== undefined) out.cured = cured;
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;
+    if (sealed !== undefined) out.sealed = sealed;
     if (warp === true) out.warp = true;
+    if (statsRose === true) out.statsRose = true;
     // Only a forme the battle-formes table names, in its spelling; another
     // label is dropped, as `parseCombatSheet` drops it.
     const knownForme = battleFormeSpecies(forme);
@@ -799,6 +827,27 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
 }
 
 const cueLevel = (value: unknown): number | null => int(value, 1, MAX_LEVEL);
+
+/** 0 = the floor's own exit, plus every detour this build can build. */
+const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
+const detourCode = (value: unknown): number | null =>
+    typeof value === 'number' && DETOUR_CODES.includes(value) ? value : null;
+
+const moveWaitNote = (value: unknown): number | null => int(value, NOTE_AWAY, MAX_NOTE_SECONDS);
+
+/** The party's word on leaving (doc 97 §5.3): a room we can build, and whether it goes. */
+function partyLeave(value: unknown): PartyLeave | null {
+    const exit = partyExit(value);
+    const go = isRecord(value) ? flag(value['go']) : null;
+    return exit === null || go === null ? null : { ...exit, go };
+}
+
+function partyExit(value: unknown): PartyExit | null {
+    if (!isRecord(value)) return null;
+    const secret = detourCode(value['secret']);
+    const from = detourCode(value['from']);
+    return secret === null || from === null ? null : { secret, from };
+}
 
 export function parseFloorIntent(raw: unknown): FloorIntent | null {
     if (!isRecord(raw)) return null;
@@ -872,6 +921,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 itemKey: key,
                 count: count ?? undefined,
                 catcher: catcher ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
+                ...(raw['spawned'] === true ? { spawned: true as const } : {}),
             };
         }
         case 'throwItem': {
@@ -947,12 +998,19 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const transitionId = optional(raw['transitionId'], v =>
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
-            if (waiting === null || bad(floor) || bad(transitionId)) return null;
+            const deciding = optional(raw['deciding'], flag);
+            const leave = optional(raw['leave'], partyExit);
+            const note = optional(raw['note'], moveWaitNote);
+            if (bad(note)) return null;
+            if (waiting === null || bad(floor) || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'stairsWait',
                 waiting,
                 floor: floor ?? undefined,
                 transitionId: transitionId ?? undefined,
+                ...(deciding !== undefined ? { deciding } : {}),
+                ...(note !== undefined ? { note } : {}),
+                ...(leave !== undefined ? { leave } : {}),
             };
         }
         case 'shopkeeperSwap': {
@@ -1170,6 +1228,12 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // only one the battle-formes table names, in its spelling. Anything
         // else drops the field, never the hit.
         const formeAfter = battleFormeSpecies(entry['formeAfter']);
+        // The target's bag item sends it away (doc 88 §8 EX-6c): only `true`
+        // means anything, and only for a player. Anything else drops it.
+        const warp = entry['warp'] === true && typeof targetPeerId === 'string';
+        // The type its bag item turned it into (doc 88 §8 EX-6g), by the same
+        // rule: one of the 18, and only for a player.
+        const typeShift = typeof targetPeerId === 'string' ? pokemonType(entry['typeShift']) : undefined;
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1178,7 +1242,9 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift'> = {};
+        if (warp) outcome.warp = true;
+        if (typeShift) outcome.typeShift = typeShift;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
@@ -1390,6 +1456,8 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 count: count ?? undefined,
                 instanceId,
                 catcherPeerId: catcherPeerId ?? undefined,
+                ...parseBoxFoe(raw['boxFoe']),
+                ...(raw['spawned'] === true ? { spawned: true as const } : {}),
             };
         }
         case 'peerThrew': {
@@ -1468,12 +1536,19 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const transitionId = optional(raw['transitionId'], v =>
                 int(v, 1, Number.MAX_SAFE_INTEGER),
             );
-            if (!peerId || waiting === null || bad(transitionId)) return null;
+            const deciding = optional(raw['deciding'], flag);
+            const leave = optional(raw['leave'], partyLeave);
+            const note = optional(raw['note'], moveWaitNote);
+            if (bad(note)) return null;
+            if (!peerId || waiting === null || bad(transitionId) || bad(deciding) || bad(leave)) return null;
             return {
                 kind: 'peerAtStairs',
                 peerId,
                 waiting,
                 transitionId: transitionId ?? undefined,
+                ...(deciding !== undefined ? { deciding } : {}),
+                ...(note !== undefined ? { note } : {}),
+                ...(leave !== undefined ? { leave } : {}),
             };
         }
         case 'peerForfeited': {
@@ -1619,8 +1694,15 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!peerId || !at || !key) return null;
-            return { kind: 'itemClaimRejected', peerId, at, itemKey: key };
+            const outOfReach = optional(raw['outOfReach'], flag);
+            if (!peerId || !at || !key || bad(outOfReach)) return null;
+            return {
+                kind: 'itemClaimRejected',
+                peerId,
+                at,
+                itemKey: key,
+                ...(outOfReach ? { outOfReach: true as const } : {}),
+            };
         }
         case 'shopTurnedHostile': {
             const byPeerId = id(raw['byPeerId']);
@@ -1974,7 +2056,9 @@ function floorItem(value: unknown): FloorItemInstance | null {
         return null;
     }
     const shopPrice = optional(value['shopPrice'], amount);
-    if (bad(shopPrice)) return null;
+    const from = optional(value['from'], v => id(v));
+    const caughtBy = optional(value['caughtBy'], v => id(v));
+    if (bad(shopPrice) || bad(from) || bad(caughtBy)) return null;
     return {
         id: instanceId,
         itemKey: key,
@@ -1984,6 +2068,12 @@ function floorItem(value: unknown): FloorItemInstance | null {
         ownerPeerIds: ownerPeerIds ? [...new Set(ownerPeerIds)].sort() : undefined,
         recipientPeerId: recipientPeerId ?? undefined,
         shopPrice: shopPrice ?? undefined,
+        ...parseBoxFoe(value['boxFoe']),
+        ...(from ? { from } : {}),
+        ...(caughtBy ? { caughtBy } : {}),
+        // Believed only of an item a floor makes; anything else marked so
+        // reads as a player's goods, which the trade table then judges.
+        ...(value['spawned'] === true && floorMakes(key) ? { spawned: true as const } : {}),
     };
 }
 
@@ -2176,6 +2266,11 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
             int(entry, 1, Number.MAX_SAFE_INTEGER),
         ),
     );
+    // Who has a move decision open, and whether the party is waiting to leave
+    // (doc 97 §5.3): a joiner waits for the same players. Absent is nobody.
+    const deciding = optional(raw['deciding'], v => list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)));
+    const leaving = optional(raw['partyLeave'], partyLeave);
+    if (bad(deciding) || bad(leaving)) return null;
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
     const escorts = optional(raw['escorts'], v =>
@@ -2227,7 +2322,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
     if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene) || bad(brokenWalls)) return null;
-    if (bad(weather)) return null;
+    const spawnedDrops = optional(raw['spawnedDrops'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
+    if (bad(weather) || bad(spawnedDrops)) return null;
     if (
         bad(enemyParticipants) ||
         bad(enemyRegularOnly) ||
@@ -2264,6 +2360,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (downed !== undefined) state.downed = downed;
     if (atStairs !== undefined) state.atStairs = atStairs;
     if (stairsTransitions !== undefined) state.stairsTransitions = stairsTransitions;
+    if (deciding !== undefined && deciding.length > 0) state.deciding = [...new Set(deciding)];
+    if (leaving !== undefined) state.partyLeave = leaving;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
     if (escorts !== undefined) state.escorts = escorts;
@@ -2280,6 +2378,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (scene !== undefined) state.scene = scene;
     if (brokenWalls !== undefined) state.brokenWalls = brokenWalls;
     if (weather !== undefined) state.weather = weather;
+    if (spawnedDrops !== undefined) state.spawnedDrops = spawnedDrops;
     return state;
 }
 
@@ -2327,8 +2426,38 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
     // Doc 55 §4.7: a real boolean, or absent (an older build, which the
     // starter counts as not cleared). Anything else refuses, per rule 1.
     const cleared = optional(raw['cleared'], flag);
-    if (!missions || bad(cleared)) return null;
-    return cleared === undefined ? { ...request, missions } : { ...request, missions, cleared };
+    const floorOffer = optional(raw['floorOffer'], floorBoostOffer);
+    if (!missions || bad(cleared) || bad(floorOffer)) return null;
+    return {
+        ...request,
+        missions,
+        ...(cleared === undefined ? {} : { cleared }),
+        ...(floorOffer === undefined ? {} : { floorOffer }),
+    };
+}
+
+/**
+ * A member's word on the run's floor boosts (doc 88 §8, EX-6d): a leader's
+ * species and item names, labels only. The starter asks the source table
+ * what each name does, so a name it does not know raises nothing.
+ */
+function floorBoostOffer(raw: unknown): FloorBoostOffer | null {
+    if (!isRecord(raw)) return null;
+    const leader = id(raw['leader']);
+    const items = list(raw['items'], MAX_EXCLUSIVE_BAG_ENTRIES, item => id(item));
+    return leader === null || items === null ? null : { leader, items };
+}
+
+/** The run's floor boosts: each a real `true` or absent. A `false` reads as absent. */
+function floorBoosts(raw: unknown): FloorBoosts | null {
+    if (!isRecord(raw)) return null;
+    const hiddenStairs = optional(raw['hiddenStairs'], flag);
+    const kecleonShop = optional(raw['kecleonShop'], flag);
+    if (bad(hiddenStairs) || bad(kecleonShop)) return null;
+    return {
+        ...(hiddenStairs === true ? { hiddenStairs } : {}),
+        ...(kecleonShop === true ? { kecleonShop } : {}),
+    };
 }
 
 /**
@@ -2342,7 +2471,10 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * it (a host on an older build) parses exactly as it always did.
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
- * other contents than the party's would play a different floor.
+ * other contents than the party's would play a different floor. So is
+ * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
+ * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
+ * staircase.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2357,6 +2489,8 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
+    const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
+    const boosts = optional(raw['floorBoosts'], floorBoosts);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2368,13 +2502,15 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
+    if (coatSalt !== undefined) payload.coatSalt = coatSalt;
+    if (boosts !== undefined) payload.floorBoosts = boosts;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
@@ -2707,6 +2843,20 @@ export function parseExclusiveBagSet(raw: unknown): ExclusiveBagEntry[] | null {
     });
 }
 
+/**
+ * A peer's `exSet` message (EX-1e, `ExclusiveSetPayload`): its set, through
+ * `parseExclusiveBagSet` and refused WHOLE when the set is (one bad entry
+ * spends the message, never a part of it), and its leader's roster id, a
+ * label. Anything else in the record is dropped.
+ */
+export function parseExclusiveSetMessage(raw: unknown): ExclusiveSetPayload | null {
+    if (!isRecord(raw)) return null;
+    const set = parseExclusiveBagSet(raw['set']);
+    const leader = optional(raw['leader'], v => id(v));
+    if (set === null || bad(leader)) return null;
+    return leader === undefined ? { set } : { set, leader };
+}
+
 // ─── friend plots (doc 22 §6.4) ───
 
 /**
@@ -2764,9 +2914,6 @@ export function parsePartyInviteReply(raw: unknown): PartyInviteReplyPayload | n
  */
 const MAX_FLOOR = 0xffff;
 
-/** 0 = the floor's own exit, plus every detour this build can build. */
-const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
-
 /**
  * A stair vote or readiness (`stairsVote` / `stairsRdy`). `secret` is a
  * KNOWN detour code or nothing: `detourFromWireCode` would read an unknown
@@ -2777,9 +2924,7 @@ const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
 export function parseStairsVote(raw: unknown): StairsVotePayload | null {
     if (!isRecord(raw)) return null;
     const floor = int(raw['floor'], 1, MAX_FLOOR);
-    const secret = optional(raw['secret'], v =>
-        typeof v === 'number' && DETOUR_CODES.includes(v) ? v : null,
-    );
+    const secret = optional(raw['secret'], detourCode);
     if (floor === null || bad(secret)) return null;
     return { floor, secret: secret ?? 0 };
 }
@@ -2906,10 +3051,28 @@ const PRESENCE_OPTIONAL: {
         const raw = text(v);
         return raw === null ? null : (knownAbilityName(raw) ?? '');
     },
+    // The type a bag item turned the leader into (`PeerPresence.ty`, doc 88
+    // §8 EX-6g): one of the 18, or '' (its own). An unknown one reads as its
+    // own rather than costing the heartbeat, as `ab` does.
+    ty: v => {
+        const raw = text(v);
+        return raw === null ? null : (pokemonType(raw) ?? '');
+    },
+    // The leader's held item id (`PeerPresence.hi`, doc 06 §3.12): one the
+    // item registry knows, or '' (holds nothing). An unknown id reads as
+    // nothing held rather than costing the heartbeat, as `ab` does.
+    hi: v => {
+        const raw = text(v);
+        return raw === null ? null : getItemDef(raw) ? raw : '';
+    },
     shiny: bit,
     // The body's look (`PeerPresence.lk`): alt n, 0 = usual colors. Whether
     // the species has that alt is the drawing's call (`peerSpriteVariant`).
     lk: v => int(v, 0, ALTCOLOR_LOOK_MAX),
+    // The leader's Spinda spot seed (`PeerPresence.sp`, doc 94 §7): a 32-bit
+    // word, 0 = none. Whether the body is a Spinda is the drawing's call
+    // (`peerSpriteVariant`).
+    sp: v => int(v, 0, SPOT_SEED_MAX),
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.
     tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
@@ -2929,6 +3092,10 @@ const PRESENCE_OPTIONAL: {
     ssv: v => int(v, 1, 1),
     // A Hiding floor's `hiding` scene phase (`PeerPresence.hsv`): one version so far.
     hsv: v => int(v, 1, 1),
+    // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
+    md: v => int(v, 0, 2),
+    mn: v => int(v, 0, 0xffff),
+    ml: moveWaitNote,
     fs: v => int(v, 0, 2),
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).
@@ -3140,6 +3307,12 @@ function tradeRows(value: unknown): TradeRow[] | null {
     return new Set(rows.map(([itemId]) => itemId)).size === rows.length ? rows : null;
 }
 
+/** The sender's own room for goods today: for showing only, so a bad one is left out, never a refusal. */
+function tradeRoom(raw: Record<string, unknown>): { room?: number } {
+    const room = int(raw['room'], 0, BALANCE.partyGoods.itemsPerDay);
+    return room === null ? {} : { room };
+}
+
 /**
  * Total wire gate for the `trade` action. Rebuilds the message from known
  * fields only. Who sent it, and whether a `take`/`void` key matches, are the
@@ -3152,15 +3325,15 @@ export function parseTradeMessage(raw: unknown): TradeMessage | null {
     const k = raw['k'];
     switch (k) {
         case 'ask':
-            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION } : null;
+            return raw['v'] === TRADE_VERSION ? { k, id, v: TRADE_VERSION, ...tradeRoom(raw) } : null;
         case 'ans': {
             const r = oneOf(raw['r'], TRADE_ANSWERS);
-            return r === null ? null : { k, id, r };
+            return r === null ? null : { k, id, r, ...tradeRoom(raw) };
         }
         case 'offer': {
             const rev = int(raw['rev'], 0, TRADE_LIMITS.rev);
             const rows = tradeRows(raw['rows']);
-            return rev === null || rows === null ? null : { k, id, rev, rows };
+            return rev === null || rows === null ? null : { k, id, rev, rows, ...tradeRoom(raw) };
         }
         case 'ready':
         case 'take': {

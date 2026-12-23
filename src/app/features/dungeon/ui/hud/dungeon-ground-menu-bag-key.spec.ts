@@ -99,6 +99,19 @@ describe('ground menu — the bag key (dhud.bag, #6105)', () => {
         expect(view.state()).toBe('closed');
     });
 
+    it('B opens the bag too and closes it again, and held B is one press (Discord QoL request 2026-12-18)', () => {
+        const view = render();
+        expect(view.bindings.keysFor(INPUT_ACTIONS.DUNGEON_BAG)).toEqual(['i', 'b']);
+        const press = view.key('b');
+        expect(view.state()).toBe('items');
+        expect(press.defaultPrevented).toBe(true);
+        // A held B (the old run key) repeats: the repeats are not presses
+        view.key('b', { repeat: true });
+        expect(view.state()).toBe('items');
+        view.key('b');
+        expect(view.state()).toBe('closed');
+    });
+
     it('I again closes the menu, from the bag or any other page', () => {
         const view = render();
         view.key('i');

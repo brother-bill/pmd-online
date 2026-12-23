@@ -1,6 +1,8 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, turnInCreditLine } from '../../../lib/missions/turn-in-lines';
+import { boardDust } from '../../../lib/missions/board-dust';
+import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -22,7 +24,9 @@ import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
@@ -49,25 +53,28 @@ import {
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
-import { BOARD } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import {
-    RESCUE_REWARD_RP,
     RescueService,
     rescueJobToMission,
     rescueJobIdFrom,
     rescueMissionAsPaid,
     rescueOfferPaid,
     rescuePointsWithheld,
+    rescueRewardLeft,
+    rescueRewardRp,
+    rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
+import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
-import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
+import { MissionTurnInService, rescueLimitLine } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
@@ -80,10 +87,11 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { PartyGoodsService } from '../../../../../core/services/party-goods/party-goods.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SPECIALS_OPEN_AFTER } from '../../../../dungeon/ui/dialog/dungeon-select-dialog/gate-rows';
-import { seededStatusLine } from '../../../../dungeon/lib/seeded-entry';
+import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../../dungeon/lib/seeded-entry';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -95,6 +103,7 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../../../shared/lib/mission-ledger/mission-status';
+import { countActiveRescues } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -157,8 +166,8 @@ interface BoardRow {
     id: string;
     title: string;
     detail: string;
-    /** The reward item chip, gold, appended after the detail line. */
-    bonus: string;
+    /** The reward item chips, gold, after the detail line: each names one item and shows its picture. */
+    bonus: readonly { itemId: string; text: string }[];
     /**
      * A line about the reward in place of the chip, in the info color: a
      * shared SOS whose reward a first rescue already took says "Reward
@@ -166,8 +175,9 @@ interface BoardRow {
      */
     rewardNote?: string;
     /**
-     * A daily notice whose "???" is an Egg (doc 91 §3.1): the "???" shown,
-     * and the name a screen reader reads in its place ("Mystery reward").
+     * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
+     * Pokémon who asks to join (`board-recruit.ts`): the "???" shown, and
+     * the name a screen reader reads in its place ("Mystery reward").
      */
     mystery?: { text: string; name: string };
     /** The row's ONE control. Never empty — see `disabled`. */
@@ -283,7 +293,9 @@ interface BoardRow {
     selector: 'app-bulletin-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective,
+    imports: [
+        ItemIconComponent,
+        LibGameButtonDirective,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -370,8 +382,8 @@ interface BoardRow {
                                      (board-rewards.ts) — it is half of what makes
                                      one row worth taking over another, so it is
                                      ON the row. -->
-                                @if (row.bonus) {
-                                <span class="bonus">{{ row.bonus }}</span>
+                                @if (row.bonus.length > 0) {
+                                <span class="bonus">@for (chip of row.bonus; track $index) {@if (!$first) {&ngsp;}{{ chip.text }}@if (showsIcon(chip.itemId)) {<app-item-icon class="item-art" [itemId]="chip.itemId" (failed)="iconFailed(chip.itemId)" />}}</span>
                                 }
                                 <!-- A daily notice's Egg (doc 91 §3.1) is
                                      shown as EoS shows it, "???", and named
@@ -841,6 +853,16 @@ interface BoardRow {
                 color: var(--pmd-gold-bright);
             }
 
+            /* Exactly the line's own height, so a row with a picture is as
+               tall as one without and the measured window stays true. */
+            .item-art {
+                display: inline-flex;
+                width: 1em;
+                height: 1em;
+                margin-inline-start: 0.3em;
+                vertical-align: top;
+            }
+
             .reward-note {
                 color: var(--pmd-info);
             }
@@ -988,6 +1010,7 @@ export class BulletinBoardDialogComponent {
     private readonly rescueService = inject(RescueService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly payout = inject(MissionPayoutService);
+    private readonly recruitOffers = inject(BoardRecruitOfferService);
     private readonly turnIns = inject(MissionTurnInService);
     /** The tables a notice's Egg is named from (doc 91 §3.2), loaded only when one is on the board. */
     private readonly spawnTables = inject(DungeonSpawnTablesService);
@@ -996,7 +1019,6 @@ export class BulletinBoardDialogComponent {
     protected readonly holdingEgg = signal(false);
     private readonly auth = inject(PmdAuthService);
 
-    protected readonly rescueRp = RESCUE_REWARD_RP;
     protected readonly signedIn = this.auth.isSignedIn;
     /** False in the community build: no live rescue board, only the codes. */
     private readonly online = inject(ONLINE_FEATURES);
@@ -1048,7 +1070,7 @@ export class BulletinBoardDialogComponent {
             id: `release-sos-${job.id}`,
             title,
             detail,
-            bonus: '',
+            bonus: [],
             action: this.t('story.rescue.release'),
             // A locked button is aria-disabled and still focusable, so its
             // name carries when it opens rather than leaving that to the row.
@@ -1153,8 +1175,8 @@ export class BulletinBoardDialogComponent {
     /**
      * One SOS on the Rescues tab (shared SOS, parent #6297). Other rescuers
      * already on the way add their count to the detail; while the reward is
-     * still there the note says only the first to finish gets the item, and
-     * once a first rescue took it the note stays "Reward claimed" with the
+     * still there the note says setting out before the first rescue lands
+     * gets the item too, and once a paid rescue took it the note stays "Reward claimed" with the
      * count still in the detail. The Claim button's name replaces the row
      * text for a screen reader, so it carries the same count and note, each
      * case one whole sentence of its own. Accepting never depends on it.
@@ -1167,7 +1189,7 @@ export class BulletinBoardDialogComponent {
             ? (pointsOnly ? 'story.board.aria.claim-rescue-points-only' : 'story.board.aria.claim-rescue')
             : pointsOnly
                 ? (one ? 'story.board.aria.claim-rescue-points-only-on-the-way-one' : 'story.board.aria.claim-rescue-points-only-on-the-way-many')
-                : (one ? 'story.board.aria.claim-rescue-on-the-way-one' : 'story.board.aria.claim-rescue-on-the-way-many');
+                : (one ? 'story.board.aria.claim-rescue-in-time-one' : 'story.board.aria.claim-rescue-in-time-many');
         const onTheWay = count === 0 ? ''
             : ` · ${this.t(one ? 'story.board.rescue-job.on-the-way-one' : 'story.board.rescue-job.on-the-way-many', { count })}`;
         return {
@@ -1176,11 +1198,11 @@ export class BulletinBoardDialogComponent {
             detail: this.t('story.board.rescue-job.detail', {
                 dungeon: this.dungeonName(job.dungeonId),
                 floor: job.floor,
-                rp: this.rescueRp,
+                rp: rescueRewardRp(rescueTargetFloor(job.dungeonId, job.dungeonIndex, job.floor)),
             }) + onTheWay + this.expiryDetail(job),
-            bonus: pointsOnly ? '' : this.bonusLabel(rescueOfferPaid(job)),
+            bonus: pointsOnly ? [] : this.bonusLabel(rescueOfferPaid(job)),
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
-                : count > 0 ? this.t('story.board.rescue-job.first-finisher-wins') : '',
+                : count > 0 ? this.t('story.board.rescue-job.set-out-in-time') : '',
             action: this.t('story.board.action.claim'),
             actionAria: this.t(ariaKey, { team: job.teamName, count }),
             claim: true,
@@ -1226,15 +1248,27 @@ export class BulletinBoardDialogComponent {
 
     /** Display name for the SOS thank-you item on rescue rows. */
     protected itemLabel(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose picture would not load: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     // ─── The one row shape, per tab (doc 29 §7b) ───
 
-    /** `+ 🎁 Oran Berry + 🎁 Reviver Seed`, or '' when a posting pays none. */
-    private bonusLabel(...itemIds: (string | null | undefined)[]): string {
-        const names = itemIds.filter((id): id is string => !!id).map(id => this.itemLabel(id));
-        return names.map(name => this.t('story.board.bonus', { item: name })).join(' ');
+    /** `+ 🎁 Oran Berry` and `+ 🎁 Reviver Seed`, or none when a posting pays none. */
+    private bonusLabel(...itemIds: (string | null | undefined)[]): BoardRow['bonus'] {
+        return itemIds
+            .filter((id): id is string => !!id)
+            .map(itemId => ({ itemId, text: this.t('story.board.bonus', { item: this.itemLabel(itemId) }) }));
     }
 
     /**
@@ -1255,11 +1289,25 @@ export class BulletinBoardDialogComponent {
      * in; a claimed one says nothing more).
      */
     private eggLabel(mission: Mission, warn: boolean): Pick<BoardRow, 'mystery' | 'rewardNote'> {
-        if (!this.eggOf(mission)) return {};
+        if (!this.eggOf(mission)) return this.recruitLabel(mission);
         return {
-            mystery: { text: this.t('story.board.egg.mystery'), name: this.t('story.board.egg.mystery-name') },
+            mystery: this.mystery(),
             ...(warn && this.holdingEgg() ? { rewardNote: this.t('story.board.egg.one-only') } : {}),
         };
+    }
+
+    /**
+     * A daily rescue notice whose "???" is the rescued Pokémon
+     * (`board-recruit.ts`): the same "???" an Egg shows, so the row does not
+     * give away which it is. Never on an Egg notice (`boardRecruit`).
+     */
+    private recruitLabel(mission: Mission): Pick<BoardRow, 'mystery'> {
+        return boardRecruit(mission) ? { mystery: this.mystery() } : {};
+    }
+
+    /** A notice's "???" and the name a screen reader reads in its place. */
+    private mystery(): NonNullable<BoardRow['mystery']> {
+        return { text: this.t('story.board.egg.mystery'), name: this.t('story.board.egg.mystery-name') };
     }
 
     /**
@@ -1340,7 +1388,7 @@ export class BulletinBoardDialogComponent {
                             money: mission.reward.money,
                             rp: mission.reward.rp,
                         }),
-                        bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission)),
+                        bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission), boardDust(mission)),
                         ...this.eggLabel(mission, !claimed),
                         ...(record ? { rewardNote: this.claimLine(record) } : {}),
                         action: this.t(claimed
@@ -1399,7 +1447,7 @@ export class BulletinBoardDialogComponent {
                                     rp: mission.reward.rp,
                                 }) +
                                 this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
-                            bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
+                            bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission), boardDust(mission)),
                             ...this.eggLabel(mission, !pending),
                             action: pending
                                 ? this.t('story.board.turn-in.pending-action')
@@ -1427,7 +1475,7 @@ export class BulletinBoardDialogComponent {
                             belly: state.belly,
                             money: state.money ?? 0,
                         }),
-                        bonus: '',
+                        bonus: [],
                         action: this.t('story.board.action.review'),
                         actionAria: this.t('story.board.aria.review-expedition', { name }),
                         claim: false,
@@ -1459,7 +1507,7 @@ export class BulletinBoardDialogComponent {
                                 ? this.signedIn() || !this.online ? 'story.board.codes.detail-mine' : 'story.board.codes.detail-mine-signed-out'
                                 : this.signedIn() || !this.online ? 'story.board.codes.detail-friend' : 'story.board.codes.detail-friend-signed-out',
                         ),
-                        bonus: '',
+                        bonus: [],
                         action: this.t('story.board.action.open'),
                         actionAria: this.t('story.board.aria.open-codes'),
                         claim: false,
@@ -1624,6 +1672,7 @@ export class BulletinBoardDialogComponent {
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly progress = inject(ProgressService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly partyGoods = inject(PartyGoodsService);
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
     private readonly rewardScene = inject(RewardSceneService);
@@ -1654,10 +1703,13 @@ export class BulletinBoardDialogComponent {
 
     /** The seeded runs' record, read once this open (doc 87 §4.4); empty until it lands. */
     private readonly seededRecord = signal<PmdSeededRecord>({});
+    /** The floor generator this build plays the seeded runs on (#7345). */
+    private readonly seededGenerator = inject(SEEDED_BUILD_GENERATOR);
     /**
      * The Daily Descent's notice: today's seed is posted, and where today's
-     * attempt stands. Null until the Pit and the raid open (Tiny Woods
-     * cleared, `SPECIALS_OPEN_AFTER`), as the gate's row is.
+     * attempt stands, or why this build cannot play today's run (#7345).
+     * Null until the Pit and the raid open (Tiny Woods cleared,
+     * `SPECIALS_OPEN_AFTER`), as the gate's row is.
      */
     protected readonly seededNotice = computed<string | null>(() => {
         // The Daily Descent is the square's notice only (doc 68 §5).
@@ -1669,6 +1721,7 @@ export class BulletinBoardDialogComponent {
                 record: this.seededRecord(),
                 dayKey: this.serverClock.gameDay(),
                 weekKey: this.serverClock.gameWeek(),
+                generatorVersion: this.seededGenerator,
             },
             'daily',
         );
@@ -2097,6 +2150,11 @@ export class BulletinBoardDialogComponent {
         return this.t('story.board.notice.full', { count: BOARD.maxAcceptedMissions });
     }
 
+    /** …and one for the player-rescue cap inside it (`BOARD.maxAcceptedRescues`). */
+    private rescuesFullNotice(): string {
+        return this.t('story.board.notice.rescues-full', { count: BOARD.maxAcceptedRescues });
+    }
+
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
@@ -2107,6 +2165,10 @@ export class BulletinBoardDialogComponent {
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
         if (active.length >= BOARD.maxAcceptedMissions) {
             this.notice.set(this.fullNotice());
+            return;
+        }
+        if (countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
+            this.notice.set(this.rescuesFullNotice());
             return;
         }
         const outcome = await this.rescueService.claimOutcome(job.id);
@@ -2121,8 +2183,14 @@ export class BulletinBoardDialogComponent {
         // one: a shared SOS already paid out is accepted as points only.
         const claimed = { ...outcome.job, rewardClaimed: outcome.job.rewardClaimed ?? job.rewardClaimed };
         const result = await this.save.acceptMission(rescueJobToMission(claimed));
-        if (result === 'full' || result === 'expedition') {
-            this.notice.set(result === 'expedition' ? this.expeditionNotice() : this.fullNotice());
+        if (result === 'full' || result === 'rescues-full' || result === 'expedition') {
+            this.notice.set(
+                result === 'expedition'
+                    ? this.expeditionNotice()
+                    : result === 'rescues-full'
+                      ? this.rescuesFullNotice()
+                      : this.fullNotice(),
+            );
             return;
         }
         this.notice.set(this.t('story.board.notice.rescue-claimed', { dungeon: this.dungeonName(job.dungeonId) }));
@@ -2149,7 +2217,9 @@ export class BulletinBoardDialogComponent {
                   ? this.expeditionNotice()
                   : result === 'full'
                     ? this.fullNotice()
-                    : this.t('story.board.notice.already-accepted'),
+                    : result === 'rescues-full'
+                      ? this.rescuesFullNotice()
+                      : this.t('story.board.notice.already-accepted'),
         );
         await this.refresh();
     }
@@ -2249,8 +2319,9 @@ export class BulletinBoardDialogComponent {
             // The poster's thank-you offer is paid from the COMPLETION's copy
             // of the job, the server's word at the moment of the rescue, not
             // from what the board said when this was claimed. A shared SOS
-            // another rescuer reached first: their completion won the reward,
-            // this one the rescue points alone. Past the pair caps (#6390):
+            // another rescuer reached first, or a rescuer past their own
+            // daily limit (`rewardLeft`): this completion won the rescue
+            // points alone. Past the pair caps (#6390):
             // the rescue counts, the rank points do not.
             const pointsOnly = result.reward === 'points-only';
             const rpWithheld = rescuePointsWithheld(result.job);
@@ -2258,8 +2329,21 @@ export class BulletinBoardDialogComponent {
                 mission: rescueMissionAsPaid(mission, rpWithheld),
                 bonusItem: pointsOnly ? null : rescueOfferPaid(result.job),
                 pointsOnly,
+                rewardLeft: rescueRewardLeft(result.job),
                 rpWithheld,
+                postCredit: result.job.postCredit,
             };
+            // Today's limit on goods from other players has no room for the
+            // offered item (doc 100 §4.8): the job stays finished, and turns
+            // in on a later day.
+            if (rescue.bonusItem && (await this.partyGoods.refresh()) < 1) {
+                if (this.closed()) return;
+                this.notice.set(this.t('story.board.notice.goods-limit', {
+                    item: this.itemLabel(rescue.bonusItem),
+                    max: BALANCE.partyGoods.itemsPerDay,
+                }));
+                return;
+            }
         }
         const outcome = await this.turnIns.turnIn(doc, { via: 'board', asking, rescue });
         switch (outcome.kind) {
@@ -2287,20 +2371,23 @@ export class BulletinBoardDialogComponent {
      * rank-ups. Everything is paid already; nothing here pays.
      */
     private async showPaid(mission: Mission, paid: TurnInPaid): Promise<void> {
-        const { payment, pointsOnly, rpWithheld, quest } = paid;
+        const { payment, pointsOnly, rewardLeft, rpWithheld, quest } = paid;
         const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
+        const limitLine = rescueLimitLine(paid, reward.rp, (key, params) => this.t(key, params));
         this.notice.set(
             (rpWithheld
                 ? `${itemNames.length
                     ? this.t('story.board.notice.claimed-items-only', { items: itemNames.join(' + ') })
                     : this.t('story.board.notice.rescue-confirmed')} ${this.t('story.board.notice.rp-withheld')}`
+                : limitLine
+                ? limitLine
                 : pointsOnly
                 ? this.t('story.board.notice.claimed-points-only', { rp: reward.rp })
                 : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
-                (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
+                this.creditLine(paid) +
                 this.eggReceiptLine(payment.egg),
         );
 
@@ -2313,32 +2400,49 @@ export class BulletinBoardDialogComponent {
         await this.grants.drain({ interactive: true });
         await this.refresh();
 
-        // The reward scene (owner brief 2026-10-13): the client steps up,
-        // thanks the team and hands over what was paid above — a story
-        // quest's outro is read inside it. Everything is already paid, so
-        // the scene grants nothing. The board closes first, because the
-        // scene is staged on the map behind it.
+        // The reward scene (owner briefs 2026-10-13 and 2026-12-19): the
+        // client steps up, thanks the team and hands over what was paid
+        // above — a story quest's outro is read inside it, and a daily job
+        // plays one too, as the square's arrival does. Everything is
+        // already paid, so the scene grants nothing. The board closes first,
+        // because the scene is staged on the map behind it.
         // `{{nib}}` and the cast's names, which A3-4b's outros say.
         const outro = quest ? this.storyQuestService.lines(quest.outro, await this.storyQuestService.lineParams()) : undefined;
         const scene = claimRewardScene(
             { ...paid.mission, reward: { ...paid.mission.reward, bonusItem: paid.bonusItem ?? undefined } },
             outro,
             itemId => this.itemLabel(itemId),
-            { pointsOnly, rpWithheld },
+            { pointsOnly, rewardLeft, rpWithheld, treasure: paid.treasure, dust: paid.dust },
         );
-        if (scene) {
-            this.dialogRef.close();
+        this.dialogRef.close();
+        await this.rewardScene
+            .play(scene)
+            .catch(this.crashReports.reportRejection('board/reward-scene'));
+        // The board is closed by now and took its notice with it, so the
+        // reason there was no item gets a box, as on arrival.
+        if (limitLine) {
             await this.rewardScene
-                .play(scene)
-                .catch(this.crashReports.reportRejection('board/reward-scene'));
+                .play({ thankers: [], narration: [limitLine], rewards: [] })
+                .catch(this.crashReports.reportRejection('board/rescue-limit'));
         }
 
-        void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
+        void this.afterScreens(crossed, paid.recruit);
     }
 
-    /** The vault half of a first completion (`turn-in-lines.ts`). */
-    private vaultCreditLine(mission: Mission): string {
-        return vaultCreditLine(mission, (key, params) => this.t(key, params));
+    /**
+     * The rank-ups, then a rescued Pokémon's ask (`BoardRecruitOfferService`,
+     * owner 2026-12-21: "It should ask to join the team after the turn-in"):
+     * every turn-in screen is done before the client asks.
+     */
+    private async afterScreens(crossed: TurnInPaid['payment']['crossed'], recruit: TurnInPaid['recruit']): Promise<void> {
+        await this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
+        if (recruit) await this.recruitOffers.ask(recruit).catch(this.crashReports.reportRejection('board/recruit'));
+    }
+
+    /** What the turn-in paid into the vault, or why nothing, led by a space, or '' (`turn-in-lines.ts`). */
+    private creditLine(paid: TurnInPaid): string {
+        const line = turnInCreditLine(paid, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
     }
 
     /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */

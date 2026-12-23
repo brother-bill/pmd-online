@@ -19,8 +19,12 @@ import {
     ensureAnimatedProp,
     ensureSheetStrip,
     playAnimatedProp,
+    playUsedStrip,
     sheetStripHandle,
     stillFrameName,
+    usedStripFrame,
+    usedStripFrameAt,
+    usedStripMs,
 } from './animated-prop';
 import { HOME_STYLES } from '../../../../shared/config/home/home-style.config';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
@@ -194,5 +198,90 @@ describe('animated props (doc 30 §3.2, A6)', () => {
             false,
         );
         expect(animatedPropHandle(fake.scene, loader, 'Sea_Cradle.None')).toBeNull();
+    });
+});
+
+/**
+ * A strip played by use (`AnimatedObject.onUse`, the diary of doc 30 A6):
+ * shut at rest, forward when its verb is taken, backward when the use ends.
+ * The 3D room plays the same `usedStripFrame`, so this is the one timing.
+ */
+describe('strips played by use (the diary, doc 30 A6)', () => {
+    const DIARY = 'Diary_Purple_Opening.Flip';
+    let fake: FakePhaserScene;
+    let loader: SheetLoaderService;
+
+    beforeEach(() => {
+        ({ fake, loader } = setup());
+    });
+
+    it('rates only the diaries\' opening strips as played by use, each a one-shot', () => {
+        const used = Object.entries(ANIMATED_OBJECTS).filter(([, spec]) => spec.onUse).map(([key]) => key);
+        expect(used).toEqual(['Diary_Green_Opening.Flip', DIARY]);
+        for (const key of used) expect(ANIMATED_OBJECTS[key].loop, key).toBe(false);
+    });
+
+    it('steps forward a frame every 1/fps and holds the last, then back down to frame 0', () => {
+        expect([0, 124, 125, 250, 375, 10_000].map(ms => usedStripFrame('opening', ms, 4, 8, false))).toEqual([0, 0, 1, 2, 3, 3]);
+        expect([0, 125, 250, 375, 10_000].map(ms => usedStripFrame('closing', ms, 4, 8, false))).toEqual([3, 2, 1, 0, 0]);
+        expect(usedStripMs(4, 8)).toBe(500);
+        expect(usedStripMs(4, 0)).toBe(0);
+    });
+
+    it('shows where a run ends at once under Reduce Motion, with no rate, or on a bad clock', () => {
+        expect(usedStripFrame('opening', 0, 4, 8, true)).toBe(3);
+        expect(usedStripFrame('closing', 0, 4, 8, true)).toBe(0);
+        expect(usedStripFrame('opening', 0, 4, 0, false)).toBe(3);
+        expect(usedStripFrame('opening', Number.NaN, 4, 8, false)).toBe(3);
+        expect(usedStripFrame('opening', 500, 1, 8, false)).toBe(0);
+    });
+
+    it('reads a piece\'s run from a frame\'s effects: its own opening or closing, nothing else', () => {
+        const diary = { key: 'diary-1', frames: 4, play: { fps: 8, onUse: true as const } };
+        const runs = [
+            { kind: 'water', instanceId: 'diary-1', startedMs: 0 },
+            { kind: 'opening', instanceId: 'diary-2', startedMs: 0 },
+        ];
+        expect(usedStripFrameAt(runs, diary, 1_000, false)).toBeUndefined();
+        expect(usedStripFrameAt(undefined, diary, 1_000, false)).toBeUndefined();
+        expect(usedStripFrameAt([...runs, { kind: 'opening', instanceId: 'diary-1', startedMs: 1_000 }], diary, 1_250, false)).toBe(2);
+        expect(usedStripFrameAt([{ kind: 'closing', instanceId: 'diary-1', startedMs: 1_000 }], diary, 1_250, false)).toBe(1);
+        // A strip not played by use, or one with no piece, never takes a run.
+        const opening = [{ kind: 'opening', instanceId: 'diary-1', startedMs: 0 }];
+        expect(usedStripFrameAt(opening, { ...diary, play: { fps: 8 } }, 1_000, false)).toBeUndefined();
+        expect(usedStripFrameAt(opening, { frames: 4, play: diary.play }, 1_000, false)).toBeUndefined();
+    });
+
+    it('holds the shut book when mounted: playAnimatedProp never starts it', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        expect(handle.frames).toBe(4);
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        playAnimatedProp(mounted.sprite, handle, { phase: 2 });
+        expect(mounted.fake.played).toEqual([]);
+        expect(mounted.fake.frame).toBe(stillFrameName(DIARY));
+    });
+
+    it('opens on its own animation and shuts on the same one reversed', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        const playReverse = vi.fn();
+        Object.assign(mounted.sprite, { playReverse });
+        playUsedStrip(mounted.sprite, handle, 'opening', false);
+        expect(mounted.fake.played).toEqual([handle.anim]);
+        playUsedStrip(mounted.sprite, handle, 'closing', false);
+        expect(playReverse).toHaveBeenCalledWith(handle.anim);
+    });
+
+    it('sets the open and shut frames outright under Reduce Motion', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        playUsedStrip(mounted.sprite, handle, 'opening', true);
+        expect(mounted.fake.played).toEqual([]);
+        expect(mounted.fake.frame).toBe(`${DIARY}_000_003.png`);
+        playUsedStrip(mounted.sprite, handle, 'closing', true);
+        expect(mounted.fake.frame).toBe(stillFrameName(DIARY));
     });
 });

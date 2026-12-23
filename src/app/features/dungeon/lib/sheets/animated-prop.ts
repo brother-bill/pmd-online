@@ -158,6 +158,95 @@ export function cellPhase(x: number, y: number): number {
 }
 
 /**
+ * Which way a strip played by use is running (`AnimatedObject.onUse`): its
+ * verb taken (`'opening'`: forward, then the last frame held) or its use
+ * over (`'closing'`: backward, ending back on frame 0). The names are the
+ * 3D frame's effect kinds for the same runs (`WalkEffectKind`).
+ */
+export type UsedStripMotion = 'opening' | 'closing';
+
+/**
+ * The frame a strip played by use shows `elapsedMs` into a motion: the one
+ * rule both views follow, so the 3D diary and the 2D one open on the same
+ * beat. Frame 0 shows for its first `1000 / fps` ms, as a Phaser animation
+ * starts on it. Reduce Motion skips the motion and shows where it ends: an
+ * open diary is open, which is the state the player asked for, not
+ * decoration (the camera's eases snap the same way).
+ */
+export function usedStripFrame(
+    motion: UsedStripMotion,
+    elapsedMs: number,
+    frames: number,
+    fps: number,
+    reducedMotion: boolean,
+): number {
+    const last = Math.max(0, Math.floor(frames) - 1);
+    const steps = reducedMotion || !(fps > 0) || !Number.isFinite(elapsedMs)
+        ? last
+        : Math.min(last, Math.max(0, Math.floor((elapsedMs * fps) / 1000)));
+    return motion === 'opening' ? steps : last - steps;
+}
+
+/** A strip drawn on a placed piece, as a 3D view steps it (`Home3dStrips`). */
+export interface PieceStrip {
+    /** The piece's instance id. */
+    readonly key?: string;
+    readonly frames: number;
+    readonly play: { readonly fps: number; readonly onUse?: true };
+}
+
+/**
+ * The frame a piece's used strip shows at `nowMs` from a list of runs (a
+ * 3D frame's effects, `opening` and `closing`, each stamped `startedMs`),
+ * or undefined for a strip not played by use and for a used one no run
+ * names (by its `key`), which holds frame 0. It lives here, beside
+ * `usedStripFrame`, so the 3D views' lazy chunk carries one call rather
+ * than the lookup (`home-3d-chunk.spec.ts` holds that chunk to its size).
+ */
+export function usedStripFrameAt(
+    runs: readonly { readonly kind: string; readonly instanceId?: string; readonly startedMs: number }[] | undefined,
+    strip: PieceStrip,
+    nowMs: number,
+    reducedMotion: boolean,
+): number | undefined {
+    if (!strip.play.onUse || strip.key === undefined) return undefined;
+    const run = runs?.find(effect => effect.instanceId === strip.key && (effect.kind === 'opening' || effect.kind === 'closing'));
+    return run && usedStripFrame(run.kind as UsedStripMotion, nowMs - run.startedMs, strip.frames, strip.play.fps, reducedMotion);
+}
+
+/** How long one run of a used strip lasts, ms: every frame for `1000 / fps` (0 without a rate). */
+export function usedStripMs(frames: number, fps: number): number {
+    return fps > 0 ? Math.round((Math.max(1, Math.floor(frames)) * 1000) / fps) : 0;
+}
+
+/**
+ * Run a used strip's sprite one way (`usedStripFrame`'s motion): forward
+ * on its own registered animation, which ends held on the last frame, or
+ * backward on the same animation, ending on frame 0. Reduce Motion, or a
+ * strip with no animation, sets the end frame at once.
+ */
+export function playUsedStrip(
+    sprite: Phaser.GameObjects.Sprite,
+    handle: AnimatedPropHandle,
+    motion: UsedStripMotion,
+    reducedMotion: boolean,
+): void {
+    if (reducedMotion || !handle.anim) {
+        sprite.anims?.stop();
+        const last = Math.max(0, handle.frames - 1);
+        sprite.setFrame(motion === 'opening' ? usedStripEndFrame(handle, last) : handle.stillFrame);
+        return;
+    }
+    if (motion === 'opening') sprite.play(handle.anim);
+    else sprite.playReverse(handle.anim);
+}
+
+/** Column `index` of row 0 of a strip: the sheet generator's frame name (`stillFrameName`'s scheme). */
+function usedStripEndFrame(handle: AnimatedPropHandle, index: number): string {
+    return handle.stillFrame.replace(/_000\.png$/, `_${index.toString().padStart(3, '0')}.png`);
+}
+
+/**
  * Start a prop's sprite playing.
  *
  * `phase` is an arbitrary integer the caller derives from something stable
@@ -180,7 +269,8 @@ export function playAnimatedProp(
     handle: AnimatedPropHandle,
     options: { phase?: number; reducedMotion?: boolean } = {},
 ): void {
-    if (options.reducedMotion || !handle.anim) {
+    // A strip played by use (the diary) waits on its verb: `playUsedStrip`.
+    if (options.reducedMotion || !handle.anim || handle.spec.onUse) {
         sprite.setFrame(handle.stillFrame);
         return;
     }

@@ -365,6 +365,18 @@ describe('BrobotTransferService (doc 46)', () => {
             expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
             expect(await save.getRosterCount()).toBe(1);
         });
+
+        it.each([
+            ['online_banned', 'account-banned', 'transfer.refusal.accountBanned'],
+            ['frozen', 'account-frozen', 'transfer.refusal.accountFrozen'],
+        ] as const)('keeps the entry and says why when the account is refused (403 %s)', async (code, reason, key) => {
+            await db.collections.pmdRoster.insert({ ...rosterEntry() });
+            answers.push(json(403, { code, message: 'a sentence for the log' }));
+            const outcome = await service.sendBack(travelling({ state: 'here', registerId: REGISTER_ID }));
+            expect(outcome).toEqual({ ok: false, reason });
+            expect(refusalKey(reason)).toBe(key);
+            expect(await save.getRosterCount()).toBe(1);
+        });
     });
 
     describe('the Twitch link', () => {
@@ -419,6 +431,8 @@ describe('BrobotTransferService (doc 46)', () => {
                 refusalFromBody({ code: TRANSFER_ERRORS.blocked, reason: 'in-minecraft' }),
             ).toBe('in-minecraft');
             expect(refusalKey('in-minecraft')).toBe('transfer.refusal.inMinecraft');
+            expect(refusalFromBody({ code: TRANSFER_ERRORS.dailySendLimit })).toBe('daily-limit');
+            expect(refusalKey('daily-limit')).toBe('transfer.refusal.dailyLimit');
             expect(refusalFromBody({ code: TRANSFER_ERRORS.blocked })).toBe('refused');
             expect(refusalFromBody('<html>')).toBe('failed');
             expect(refusalKey('roster-full')).toBe('transfer.refusal.rosterFull');

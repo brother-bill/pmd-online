@@ -140,8 +140,13 @@ describe('DisplayNameDialogComponent', () => {
         const describedBy = field().getAttribute('aria-describedby')!.split(' ');
         expect(describedBy).toContain(el.querySelector('.note')!.id);
         expect(describedBy).toContain(el.querySelector('.error')!.id);
-        expect(el.querySelector('.note')!.textContent).toContain(
-            fill(enText('story.settings.account.name.hint'), { max: 12, days: 7 }),
+        // The limit as api-time holds it (owner 2026-12-19: twice a day), from the contract's numbers.
+        const hint = fill(enText('story.settings.account.name.hint'), { max: 12, count: 2, hours: 24 });
+        expect(hint).toContain('2 new names in any 24 hours');
+        expect(el.querySelector('.note')!.textContent).toContain(hint);
+        // Going back is free, and said so before anyone has a name to go back from.
+        expect(el.querySelector('#pmd-display-name-free')!.textContent!.trim()).toBe(
+            enText('story.settings.account.name.pseudonymFree'),
         );
         expect(el.querySelector('button.save')!.getAttribute('type')).toBe('submit');
         // Already the pseudonym: no way back to offer.
@@ -179,7 +184,8 @@ describe('DisplayNameDialogComponent', () => {
         type('Ember');
         await press('button.save');
         const date = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short' }).format(Date.parse(nextChangeAt));
-        expect(error().textContent).toContain(fill(enText('story.settings.account.name.cooldown'), { date }));
+        expect(error().textContent).toContain(fill(enText('story.settings.account.name.cooldown'), { count: 2, hours: 24, date }));
+        expect(error().textContent).toContain(date);
         expect(field().getAttribute('aria-invalid')).toBe('true');
         expect(document.activeElement).toBe(field());
         expect(close).not.toHaveBeenCalled();
@@ -190,7 +196,10 @@ describe('DisplayNameDialogComponent', () => {
 
     it('says each server refusal in words', async () => {
         const cases: [PlayerNameOutcome, string][] = [
-            [{ ok: false, reason: 'cooldown', nextChangeAt: null }, fill(enText('story.settings.account.name.cooldownNoDate'), { days: 7 })],
+            [
+                { ok: false, reason: 'cooldown', nextChangeAt: null },
+                fill(enText('story.settings.account.name.cooldownNoDate'), { count: 2, hours: 24 }),
+            ],
             [{ ok: false, reason: 'invalid', problem: 'filtered' }, enText('story.settings.account.name.refusal.filtered')],
             [{ ok: false, reason: 'invalid', problem: null }, enText('story.settings.account.name.refusal.invalid')],
             [{ ok: false, reason: 'rate-limited' }, enText('story.settings.account.name.rateLimited')],
@@ -211,6 +220,9 @@ describe('DisplayNameDialogComponent', () => {
         expect(field().value).toBe('Blaze');
         const back = el.querySelector('button.use-pseudonym')!;
         expect(back.textContent!.trim()).toBe(enText('story.settings.account.name.usePseudonym'));
+        // Its note, that it spends no change, is tied to it.
+        const free = el.querySelector(`#${back.getAttribute('aria-describedby')!}`)!;
+        expect(free.textContent!.trim()).toBe(enText('story.settings.account.name.pseudonymFree'));
         await press('button.use-pseudonym');
         expect(sent).toEqual([null]);
         expect(close).toHaveBeenCalledWith({ alias: PSEUDONYM });

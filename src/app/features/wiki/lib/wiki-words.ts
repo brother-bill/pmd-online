@@ -22,6 +22,9 @@ export function percent(fraction: number): string {
 /** `1,234`. */
 export const commas = (n: number): string => n.toLocaleString('en');
 
+/** `1 move`, `2 moves`: for a noun that takes a plain s. */
+export const countOf = (n: number, noun: string): string => `${commas(n)} ${noun}${n === 1 ? '' : 's'}`;
+
 export const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A `[min, max]` turn count as the wiki says it: "7 to 12", or "6" when fixed. */

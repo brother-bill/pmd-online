@@ -174,12 +174,12 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     });
     expect(await page.evaluate(() => (window as any).__tutorialReturnScenes)).not.toContain('HubWorldScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
-    // the Charmander hero's tent, pitched on the forest camp, the one
-    // nearest the Pikachu partner's Energetic Forest (owner 2026-11-05).
+    // The ground follows the PARTNER (owner 2026-10-13): the forest camp, the
+    // one nearest the Pikachu partner's Energetic Forest (owner 2026-11-05).
+    // The tent is the regular one, whatever the hero (owner 2026-12-21).
     const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
     expect(base.terrain).toBe('forest');
-    expect(base.house).toBe('tent_charmander');
+    expect(base.house).toBe('tent');
     await expect(dialog).toBeVisible();
     expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryFlags())?.['tutorial-child-found'])).toBe(true);
     // The thanks itself is the next test's, from the save this handoff wrote.

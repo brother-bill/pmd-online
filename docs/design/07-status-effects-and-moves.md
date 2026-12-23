@@ -1,6 +1,6 @@
 # 07 — Status Effects & Move Secondary Effects
 
-<!-- doc-followups-baseline: 2 -->
+<!-- doc-followups-baseline: 1 -->
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
@@ -18,7 +18,7 @@ PMD semantics (turn-based durations, not battle-based):
 | Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
 | Poison | −2 HP at the end of the next turn, then every 20 turns (EoS); no natural regen | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
 | Bad Poison | −6 HP at the end of the next turn, then every 5 turns (EoS), flat, never escalates; no natural regen | until cured | Pecha Berry, Heal Seed, Lum Berry |
-| Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry, Heal Seed, Lum Berry |
+| Burn | −6 HP at the end of the next turn, then every 50 turns (EoS); every hit it lands, physical or special, ×204/256 (about ×0.8, EoS), except a Guts holder's | until cured | Rawst Berry, Heal Seed, Lum Berry |
 | Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry, Heal Seed, Lum Berry |
 | Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, Heal Seed, Lum Berry, fire hit |
 | Confusion | 50% move in random direction / attack random adjacent | 4–7 turns | walk it off, Heal Seed, Lum Berry |
@@ -196,7 +196,7 @@ the next target is hit.
   as one unit: its announce line ("used X on Y", the ranged form, or the
   regular attack's line), then `resolveSingleTarget` (damage, secondaries,
   contact abilities, drain and recoil), then the next target. A Flame Body
-  burn caught on target 1 therefore weakens a physical hit on target 2.
+  burn caught on target 1 therefore weakens the hit on target 2.
   What a use settles once (Magnitude's level, Spit Up's stocks, Present's
   gift, Psywave's share) is still settled once, before the first target.
   Magnitude's level line follows the first announce. The epilogue (Hyper
@@ -279,13 +279,14 @@ Three things end a status, and they are deliberately not interchangeable:
 | **An item** (berry, Heal Seed, orb) | the one status it names | `StatusEngine.cure` |
 | **A Wonder Tile** | the timed afflictions only — the table below | `StatusEngine.clearWonderTileCurable` |
 
-**Open question (item effects audit, 2026-12-03).** The middle row is not
-what ships for the two items whose list is `'all'`. A Heal Seed or a Lum
-Berry takes off every status present, the eater's own Protect, Reflect and
-Safeguard included (`ItemUseHandler.executeSync`, `cure-status`), while the
-team cures (`StatusEngine.cureAfflictions`), a nap's payout and the
-Colosseum's Heal Seed keep the holder's boons. Which reading is meant is
-with the owner; `item-effects-claims.spec.ts` pins today's behavior.
+**The two `'all'` items (owner, 2026-12-19).** A Heal Seed or a Lum Berry
+names every AFFLICTION, not every status: it keeps the eater's own boons
+(Protect, Reflect, Safeguard, Slip, Invisible and every other `beneficial`
+row), as the team cures (`StatusEngine.cureAfflictions`), a nap's payout and
+the Colosseum's Heal Seed always did; the items and the team cures read
+`isAffliction`. Until then the two items took off every status present
+(the item effects audit's question of 2026-12-03, doc 06 §3.12 "Cures
+leave boons").
 
 Until 2026-09-20 the Wonder Tile was **stat-only**: it reset stat stages and
 travel speed and left every status condition exactly where it was. You could
@@ -363,3 +364,12 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Berry/seed/scarf cure+immunity hooks (lands fully with doc 06, stubs now)
 - [x] Message log + sprite glyphs + HUD chips for every status event
 - [x] Unit tests: immunity matrix, tick math, duration ranges, proc rates (seeded RNG)
+
+## Open items
+
+- none (owner's call, raised by the 2026-12-03 item effects audit) §5's
+  open question: a Heal Seed or a Lum Berry strips the eater's own boons
+  (Protect, Reflect, Safeguard) while the team cures, a nap's payout and the
+  Colosseum's Heal Seed keep them. `item-effects-claims.spec.ts` pins
+  today's behavior until the owner picks a reading; doc 06's #6643 bullet on
+  Slip waits on the same answer.

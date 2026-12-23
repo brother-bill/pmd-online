@@ -10,7 +10,8 @@
 import type { ClubFloorDef, SpotlightDef } from '../config/rhythm.config';
 import { CLUB_PULSE, DEFAULT_CHART_ID } from '../config/rhythm.config';
 import { Scenes } from '../../../shared/enums/scenes';
-import { selectAccessories } from '../../../shared/config/accessories.config';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
+import { formatAccessoryLook } from '../../../shared/config/accessories.config';
 import {
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
@@ -79,14 +80,16 @@ export function starLobbyLine(
  * field was never written by anybody — the local avatar changed hat and every
  * other client went on drawing the old one, or none.
  *
- * The same normalisation the wire applies on arrival (`parseAccessoryIds`),
+ * The same normalisation the wire applies on arrival (`parseAccessoryLook`),
  * applied before it leaves: a room that broadcasts an id the catalogue does
  * not have, or two hats, is a room whose peers all render something else. An
  * empty list is the meaningful "nothing, deliberately" — see the no-leader
- * branch in `ClubScene.bindWardrobe`.
+ * branch in `ClubScene.bindWardrobe`. `fit` is the look's saved nudges
+ * (parent #7316): a token goes after the ids for each worn slot nudged, and a
+ * slot with nothing worn sends none (`formatAccessoryLook`).
  */
-export function wardrobePresence(ids: readonly string[]): { accessories: string } {
-    return { accessories: selectAccessories(ids).map(def => def.id).join(',') };
+export function wardrobePresence(ids: readonly string[], fit: AccessoryFit = {}): { accessories: string } {
+    return { accessories: formatAccessoryLook(ids, fit) };
 }
 
 /**
@@ -429,4 +432,27 @@ export function approachZoom(
     if (deltaMs <= 0) return current;
     const next = current + (target - current) * (1 - Math.exp(-rateHz * (deltaMs / 1000)));
     return Math.abs(target - next) <= epsilon ? target : next;
+}
+
+/**
+ * The Stadium's ready point: its cast, bounded (doc 66 §4).
+ *
+ * The room draws itself synchronously and its cast arrives a sheet at a
+ * time, so the curtain waits for the cast instead of lifting over an empty
+ * floor and letting the dancers pop in. A sheet that 404s settles the cast
+ * on its own (`spawn` returns null and the next one loads), and so does a
+ * cast that throws; a request that never answers is what `limitMs` is for.
+ * Resolves true when the cast settled in time, false when the bound ran out
+ * first. It never rejects: a failed cast is one dancer short, never a
+ * curtain held down.
+ */
+export function castSettledWithin(cast: Promise<unknown>, limitMs: number): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => resolve(false), limitMs);
+        const settled = () => {
+            clearTimeout(timer);
+            resolve(true);
+        };
+        void cast.then(settled, settled);
+    });
 }

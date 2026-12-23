@@ -165,6 +165,15 @@ On top of the table:
   the Post Vault, are server-registered (doc 28), and the Vault's parcels
   (doc 24) already trade them with server escrow. P2P never touches them.
 
+**The table is the rule for every hand-over between players** (doc 100 §4.8,
+2026-12-22), not only for this dialog. A dungeon floor follows it: an item it
+refuses that a player drops, places or throws stays on that player's own floor
+(`TileState.hasItem.own`), the floor host orders no such drop, and each game
+checks again before it lays one (`multiplayer/lib/party-goods.ts`). What a
+beaten foe leaves is the floor's own (`spawned`), not a player's, so boxes and
+Poké piles still reach the whole party. A rescue's thank-you and its SOS offer
+use it too (`isRescueGiftItem`).
+
 The receiver re-checks every incoming row with the same predicate, in
 `parseTradeMessage`, against **its own** build's table. A peer on a newer
 build offering a category this build calls `owner` or `never` gets the row
@@ -232,6 +241,10 @@ Bounds, enforced by the parser:
   strings of fixed length;
 - an unknown item, or one that is not tradeable here, refuses the whole
   message.
+
+`ask`, `offer` and an accepting `ans` also carry `room`: how many more items
+the sender may take from other players today (§5.1). It is optional and only
+for showing. A bad one is dropped, never the message.
 
 **Terms** are `{ id, requester: rows, partner: rows }`. The rows are sorted
 by item id. `h` is `hashString` (pmd-contracts) of the canonical JSON.
@@ -439,6 +452,33 @@ server-minted first (doc 28's register). It then trades through the Vault's
 parcels, which already have server escrow (doc 24:226, :284). That
 is a decision about making materials verified, not about this protocol.
 
+### 5.1 The daily limit on goods from other players
+
+A player takes in at most `BALANCE.partyGoods.itemsPerDay` (50) items a game
+day from others, by trade, throw, floor and rescue thank-you together (doc 100
+§4.8). Each player's own game holds it, so it does not depend on the other's
+build.
+
+- **What counts.** Copies, when they arrive. A floor item counts when it left a
+  teammate's bag; the floor's own loot, a beaten foe's drop, your own
+  drop picked up again, a teammate's revive item used on you and Poké do not.
+- **A trade past it** says so beside Ready on both tables, with the numbers
+  and which side has to offer fewer, and neither Ready goes out
+  (`TradeView.overLimit`). Rows an unfinished trade still owes you are taken
+  off the room first. They are counted on the day they arrive, so a late
+  hand-over can pass the limit: refusing it would lose one side's goods.
+- **A floor stack or a throw past it** stays on the floor, whole, with a line
+  saying why.
+- **A thank-you past it** waits on the server, and a rescue whose SOS offered
+  an item stays finished, until a day with room.
+
+The day's count and the list of who gave what are `townRecords.daily.received`
+(`shared/lib/records/received-goods.ts`): when, how, item, count and the name
+the other player showed, `BALANCE.partyGoods.listMax` lines, the oldest dropped
+first. `daily` is a free-form object, so this needed no database version bump.
+The list is a hint for a reviewer, never proof: it sits in the player's own
+save.
+
 ---
 
 ## §6 UI
@@ -554,7 +594,7 @@ All of these go in `balance.config.ts` (CLAUDE.md "Tuning numbers"):
 `readyTimeoutMs: 60_000`, `askMinGapMs: 5_000`, `orphanResendMs: 30_000`,
 `reclaimAfterDays: 7`, `tombstoneDays: 90`. The commit resend reuses
 `INTENT_RESEND_INTERVAL_MS`. That constant is wire-semantic and stays in
-`protocol.ts`.
+`protocol.ts`. The daily limit is `BALANCE.partyGoods` (§5.1).
 
 ---
 
@@ -867,3 +907,6 @@ The build ships the default for each one. Each answer is a one-row change.
 Checked against the code on 2026-12-13. TR-1…TR-6 are built (the provenance
 note), and the last open item, the invite counting a cutscene as busy
 (#6465), landed that day (§11.5). Nothing in the design is left undone.
+
+- none (nothing left undone: TR-1…TR-6 and #6465 are built, checked
+  against the code on 2026-12-13)

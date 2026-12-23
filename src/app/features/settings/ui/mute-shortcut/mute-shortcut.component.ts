@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -40,7 +40,7 @@ const MUTE_ACTION = INPUT_ACTIONS.AUDIO_MUTE;
     selector: 'app-mute-shortcut',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HudDockItemDirective, HudIconComponent, LibGameButtonDirective],
+    imports: [LibToolTipDirective, HudDockItemDirective, HudIconComponent, LibGameButtonDirective],
     host: { '(document:keydown)': 'keydown($event)' },
     template: `
         <p class="sr-only" role="status" aria-live="polite" data-testid="mute-status">{{ status() }}</p>
@@ -53,7 +53,7 @@ const MUTE_ACTION = INPUT_ACTIONS.AUDIO_MUTE;
                     class="mute-indicator"
                     data-testid="hud-dock-unmute"
                     [attr.aria-label]="unmuteLabel()"
-                    [title]="unmuteLabel()"
+                    [libTooltip]="unmuteLabel()" libTooltipPassEscape
                     (click)="unmute()">
                     <app-hud-icon name="muted" />
                     {{ t('story.settings.audio.mute.indicator') }}

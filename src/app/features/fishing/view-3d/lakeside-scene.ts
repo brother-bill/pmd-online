@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { FISHING_3D as F, type LakePalette, type LakeWater, type Rgb } from '../config/fishing-3d.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { HOME_3D } from '../../../shared/config/home-3d.config';
 import {
     DEFAULT_GRAPHICS_LIMITS,
     GraphicsFrameCap,
     graphicsPixelRatio,
     graphicsPreset,
+    webglGpuRenderer,
     type GraphicsLimits,
     type GraphicsPreset,
     type GraphicsSettings,
@@ -21,7 +21,8 @@ import type { LakePhase, TacklePose } from './lake-reel';
 import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
-import { ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
+import { ThreeStage } from '../../../shared/lib/three/three-stage';
+import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
 import { lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight } from './lake-layout';
 import { LakesideGrass } from './lakeside-grass';
@@ -32,6 +33,7 @@ import { LakesideSkyLanterns } from './lakeside-sky-lanterns';
 import type { OrbitPose } from '../../../shared/lib/three/pmd-orbit-camera';
 import { LakesideTackle } from './lakeside-tackle';
 import {
+    LAKE_SEASON_GRASS,
     paintLakeTextures,
     pixelLambert,
     worldBoxUv,
@@ -131,6 +133,8 @@ export interface LakesideSceneOptions {
      * lake's, fetching at the preset's model tier, disposed with it.
      */
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'tier' | 'textureSupport'>;
+    /** The season the bank's grass is painted in; absent, summer's. */
+    readonly season?: CampSeason;
     /** Seams for specs: a headless renderer, and the sheets' fetchers. The defaults are the browser's. */
     readonly createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer;
     readonly spriteSheets?: Omit<PmdSpriteSheetsOptions, 'resolveUrl'>;
@@ -213,6 +217,8 @@ const START_POSE: Readonly<OrbitPose> = {
 export interface LakesideLeader {
     readonly dexId: string;
     readonly shiny?: boolean;
+    /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
+    readonly spots?: number;
 }
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
@@ -473,7 +479,7 @@ export class LakesideScene {
         this.orbit = options.camera;
         this.night = this.nightTarget = THREE.MathUtils.clamp(options.night, 0, 1);
         this.twilight = options.twilight;
-        this.textures = paintLakeTextures(F.sceneryScatterSeed);
+        this.textures = paintLakeTextures(F.sceneryScatterSeed, options.season ? LAKE_SEASON_GRASS[options.season] : undefined);
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.frameCap.setFps(this.limits.fpsCap);
 
@@ -524,11 +530,6 @@ export class LakesideScene {
                 tint: this.palette.spriteTint,
                 worldPerTexel: F.worldPerTexel,
                 rim: this.rim,
-                // Each sprite sized by its own distance, as ever, but a change of
-                // its whole scale (a zoom, a flyer's swoop) held past the boundary
-                // and eased in, as in the camp and the room (owner 2026-11-29).
-                scaleHysteresisPx: HOME_3D.actorSteadySize.hysteresisPx,
-                scaleEase: this.reducedMotion ? undefined : HOME_3D.actorScaleEase,
             };
             const anchor = new THREE.Vector3(...F.leaderAnchor);
             this.pivot = anchor.clone().add(new THREE.Vector3(0, F.cameraAim.pivotRise, 0));
@@ -607,7 +608,9 @@ export class LakesideScene {
             this.dressing = new LakesideDressing(layout, this.models, this.buildPlaceholders());
             built.unshift(this.dressing);
             this.scene.add(this.dressing.group);
-            this.grass = new LakesideGrass(lakeGrass(lakeSightLines(), layout), this.textures.grass.mean, this.reducedMotion);
+            // Under the snow there is none to see.
+            const tufts = options.season === 'winter' ? [] : lakeGrass(lakeSightLines(), layout);
+            this.grass = new LakesideGrass(tufts, this.textures.grass.mean, this.reducedMotion);
             built.unshift(this.grass);
             this.scene.add(this.grass.group);
             this.contacts = new LakesideContacts();
@@ -653,7 +656,7 @@ export class LakesideScene {
         if (this.disposed) return false;
         let billboard: PmdBillboard;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny });
+            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, spots: leader.spots });
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
             lakeBillboardLook(billboard.mesh);
@@ -761,7 +764,6 @@ export class LakesideScene {
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
         this.grass.setReducedMotion(on);
-        this.spriteView = { ...this.spriteView, scaleEase: on ? undefined : HOME_3D.actorScaleEase };
     }
 
     /**

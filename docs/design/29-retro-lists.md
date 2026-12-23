@@ -35,6 +35,40 @@ back moved into the shop shelf's detail pane, so a parcel tile holds one
 control and the counter windows like the other four (§1's row, and the note
 in §7b)._
 
+_Amended 2026-12-23 (owner, 2026-12-22, on the Guild Roll): the rail is the
+one pager, in every dialog, and stands in the footer where there is room for
+it ("One pager, in the footer where there is room", below)._
+
+### One pager, in the footer where there is room (2026-12-23)
+
+The Guild Roll drew its own "Previous page" and "Next page", and on an upright
+phone they stacked. The owner: "just use centered arrow icons. If other
+menus/dialogs have this issue, we need to fix that there too", and "if there
+is a lot of empty space, that the page buttons move to the footer (without
+adding any need to scroll)". So:
+
+- **`app-pmd-cursor-rail` is THE pager.** Icons on every screen, on one
+  centered line that cannot wrap, their words kept as the accessible names. A
+  dialog never draws its own. `prevLabel` / `nextLabel` name the arrows where
+  the pages are called something else (the run log's Older and Newer, the
+  credits roll's Previous and Next), and projected content stands in for the
+  page count.
+- **44 CSS px in every dialog**, whatever points at them (`--pmd-rail-target`,
+  `src/styles.scss`). The menus drawn in design space keep doc 59 §3.6's 24px
+  minimum, and 44 on a coarse pointer.
+- **The frame stands it in the footer** (`foot-pager.ts`): the rail's own
+  element moves above the footer's row while the dialog has one rail with
+  pages to turn, a footer that is always drawn, and room under the footer's
+  cap for both. The row leaves the body as it enters the footer, so no list
+  gets shorter and nothing new scrolls. When one of those stops holding it goes
+  back under its list. It stays with its list in a footer that comes and goes
+  with a notice (`quietFooter`: the Trade Post, Kangaskhan Storage held
+  sideways), in a frame that is not a dialog's (the home editor's palette), and on a phone's filled screen when the footer is a scroll below
+  the list. `inPlace` keeps a rail where it is written.
+- **A list that pages itself** hands the rail a `PmdCursorRailHost` (the Trade
+  Post Market, the Guild Roll, the run log), and `appPmdPager` gives it LT/RT
+  and PgUp/PgDn.
+
 ### Shared dialog foundation (2026-09-17)
 
 `pageSize` now defaults to `"auto"`; the existing explicit numeric form is
@@ -55,7 +89,8 @@ list unregisters it, and each frame has its own coordinator.
 
 There is **one visible pager in the frame footer** for multiple lists. It
 names the active list and pages only that list; the existing local rails
-collapse automatically. A single list keeps its local rail. Consumers keep
+collapse automatically. A single list's own rail goes there too when the
+footer has room (above). Consumers keep
 using `appPmdCursorList` and `app-pmd-cursor-rail` without dialog-specific
 paging glue. The frame's `consolidated` rail input is internal to this
 composition, not an option each dialog needs to configure.
@@ -162,7 +197,7 @@ Three devices, used together, none of them a drag handle:
 
 | Kind | Affordance |
 |---|---|
-| Chooser | Chevrons **and** the counter, as one rail below the list: `▲  Page 1 / 18  ▼` |
+| Chooser | Chevrons **and** the counter, as one rail below the list or in the footer: `▲  Page 1 / 18  ▼` |
 | Transcript | A real scrollbar — the retro one, unchanged |
 | Prose | A real scrollbar |
 
@@ -375,6 +410,36 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    test is in that spec: a real CDP swipe past it turns exactly one page, a
    short one turns none, a tap still presses, and the column's vertical
    reach checks stay green.
+
+### 3.4b The mouse wheel (2026-12-19)
+
+Players asked to turn the bag's pages "by scrolling instead of clicking or
+pgup/pgdn" (Discord QoL request, 2026-12-18; owner 2026-12-19: build as
+recommended). A wheel over a cursor list or an icon grid now turns ONE page
+per gesture (`shared/lib/input/wheel-page.ts`, bound on the host of
+`PmdCursorListDirective` and `PmdIconGridDirective`, so every consumer has
+it: both bags, storage, the shops, the Register's box). The dungeon quick
+item strip had the same gesture first (doc 86 §4), and its copy is now this
+helper.
+
+**Behavior (decided):**
+
+- Down or right is the next page, up or left the previous one; the larger
+  delta decides. A wheel event less than `BALANCE.listWheelGapMs` (180 ms)
+  after the last one is the same gesture and turns nothing, so a trackpad's
+  inertia turns one page, not ten.
+- A list of ONE page leaves the wheel alone, so a column that scrolls still
+  scrolls under a short list. A list with more pages cancels the scroll for
+  the whole gesture, at an end too: no free scrolling inside a list (§8),
+  and a gesture that ran off the last page does not start scrolling the
+  pane under the cursor half way through.
+- Ctrl+wheel is the browser's zoom (and a trackpad's pinch): never a page.
+- An icon grid's wheel stays inside its own pages. A swipe or PgDn past the
+  end raises `pageEdge` (which a two-list dialog uses to move to the next
+  list); a wheel never does, so a long flick cannot carry the cursor out of
+  the list it is over.
+- Focus follows the turn only when it was already in the list, as for a
+  swipe (§3.2).
 
 ### 3.5 Behavior across the 0.75×–2× player scale range
 
@@ -1287,8 +1352,9 @@ them.
   each party slot), the box everyone resting (`partySlot === -1`). Both are
   rows of the same cell: `PokemonIconComponent`
   (`shared/components/pokemon-icon/`), a portrait with an `Lv` badge and a
-  glyph for each fact a mainline box shows on the icon — ✨ shiny, a gem (or
-  the bag's 🔒 when a Sticky Trap glued it on) for a held item, the guild
+  glyph for each fact a mainline box shows on the icon — ✨ shiny, the held
+  item's own picture (a gem when it will not load, and the bag's 🔒 over it
+  when a Sticky Trap glued it on), the guild
   seal's rosette, a `LEAD` / `P1` word chip — and, in select mode, a ✓ and a
   dashed frame for a marked cell or an ⚓ for a story anchor. Every one is a
   shape or a word (1.4.1), and the face is `aria-hidden`, because the cell's

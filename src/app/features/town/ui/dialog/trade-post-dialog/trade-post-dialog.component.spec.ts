@@ -11,6 +11,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import type { DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
     emptyMarketPage,
     emptyVault,
@@ -222,6 +223,23 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice')!;
             expect(notice.textContent!.trim()).toBe(
                 enText('story.market.withdraw.recovered').replace('{{goods}}', 'Reviver Seed ×2'),
+            );
+        });
+
+        it('says a Pokémon is still waiting for a roster place, on every visit until it lands (doc 93 §5.3)', async () => {
+            const recover = async (): Promise<WithdrawalDelivery[]> => [
+                {
+                    withdrawal: { ...claimedPoke, payload: { kind: 'item', itemId: 'reviver_seed', qty: 2 } },
+                    outcome: { applied: false, reason: 'roster-full' },
+                    ack: null,
+                },
+            ];
+            const fixture = await render(marketStub({ signedIn: true }), false, withdrawalsStub({ recover }));
+            const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice')!;
+            expect(notice.textContent!.trim()).toBe(
+                enText('story.market.withdraw.roster-full')
+                    .replace('{{good}}', 'Reviver Seed ×2')
+                    .replace('{{cap}}', BALANCE.rosterCap.toLocaleString()),
             );
         });
 

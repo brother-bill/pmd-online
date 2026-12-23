@@ -38,11 +38,15 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
     // holds them equal. Spelled out rather than built from the dex, which is
     // not loaded yet when this module is. Their dex category stays
-    // Physical/Special, but none of them deals damage itself.
+    // Physical/Special, but none of them deals damage itself. Shell Trap's
+    // trap answers with the move itself, so where no trap can be sprung it
+    // is that strike on its own turn instead (`answersWithStrike`,
+    // `TurnEngineContext.trapsSpring`).
     Counter: 'counter',
     Payback: 'counter',
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
+    'Shell Trap': 'shellTrap',
 };
 
 /**
@@ -177,6 +181,13 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     // has no volatile to map. EoS lays the count on each foe on the floor
     // (its canon range) that the song reaches, one accuracy roll each.
     'Perish Song': 'perishSong',
+    // The four type changes laid on a target (doc 98), which the dex keeps in
+    // an `onHit` we do not run. In no Explorers game; `live-types.ts` says
+    // what each state does to its holder's types.
+    Soak: 'soaked',
+    'Magic Powder': 'magicPowdered',
+    "Forest's Curse": 'forestCursed',
+    'Trick-or-Treat': 'trickOrTreated',
 };
 
 /**
@@ -239,6 +250,48 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
     'Gear Up': { atk: 1, spa: 1 },
     'Magnetic Flux': { def: 2, spd: 2 },
 };
+
+/**
+ * Moves used on the user that Lunar Veil does not share (doc 88 §8 EX-6h).
+ * Explorers of Sky widens a move whose range line is its plain "User"
+ * (`IsMoveRangeStringUser`, read off `waza_p.bin`), and these are not:
+ *
+ *  - **Curse** is turned away by name (`GetEntityMoveTargetAndRange`).
+ *  - **Synthesis** and **Swallow** have a "User" line of their own (21).
+ *  - **Charge** is filed with the two-turn moves.
+ *  - **Belly Drum** is widened, but its first Pokémon spends the Belly the
+ *    rest would need (`DoMoveBellyDrum` asks for the user's), so it only
+ *    ever works once.
+ *  - **Substitute** is aimed at the Pokémon in front there, not at its user
+ *    (`waza_p.bin`: target 2, range line 30), so it is never widened. Here it
+ *    stands a decoy up for its user, and Lunar Veil still leaves it alone
+ *    (owner's rule: match EoS). **Shed Tail**, newer, stands the same decoy
+ *    and follows it.
+ */
+export const UNSHARED_SELF_MOVES: ReadonlySet<string> = new Set([
+    CURSE_MOVE, 'Synthesis', 'Swallow', 'Charge', 'Belly Drum', DECOY_MOVE, 'Shed Tail',
+]);
+
+/**
+ * Whether a shared self move can land on `mate`. Grudge leaves a flag only
+ * the body's owner keeps (`EntityStats.grudge`) and no hit carries it to
+ * another player's game, so it reaches this game's own Pokémon only.
+ */
+export function sharedMoveReaches(moveName: string, mate: { readonly isRemotePeer?: boolean }): boolean {
+    return moveName !== GRUDGE_MOVE || mate.isRemotePeer !== true;
+}
+
+/**
+ * Whether Lunar Veil shares this move with the party on the floor: every
+ * move used on the user itself that the engine performs, but for those
+ * above. A self move newer than Explorers of Sky follows its family. A move
+ * that calls another (Metronome) is not one: the move it calls is asked.
+ */
+export function isSharedSelfMove(moveName: string): boolean {
+    if (UNSHARED_SELF_MOVES.has(moveName) || MOVE_CALLERS[moveName] || !isMoveImplemented(moveName)) return false;
+    const move = getPMDMove(moveName);
+    return move.range === 'self' || move.target === 'self';
+}
 
 /**
  * The self stat boosts a PARTNER may spend a turn on (#5608), and which
@@ -354,14 +407,16 @@ export type MoveHealRule =
     | { kind: 'stockpile' };
 
 /**
- * The heals. Heal Pulse is Gates to Infinity's 25% (its first PMD game);
- * Floral Healing, Jungle Healing, Lunar Blessing and Shore Up are in no PMD
- * game and keep the mainline share. Moonlight and Morning Sun reach the team
+ * The heals. Heal Pulse heals the mainline half its description promises
+ * (owner 2026-12-19: "Match mainline descriptions"; it was Gates to
+ * Infinity's 25%, and the move panel said 50%). Floral Healing, Jungle
+ * Healing, Lunar Blessing and Shore Up are in no PMD game and keep the
+ * mainline share too. `heal-lines.spec.ts` holds each heal's line to it. Moonlight and Morning Sun reach the team
  * on the whole floor (EoS), which `RangeResolver` answers for a floor-wide
  * `party` range.
  */
 export const MOVE_HEALS: Readonly<Record<string, MoveHealRule>> = {
-    'Heal Pulse': { kind: 'fraction', num: 1, den: 4 },
+    'Heal Pulse': { kind: 'fraction', num: 1, den: 2 },
     'Floral Healing': { kind: 'fraction', num: 1, den: 2 },
     'Jungle Healing': { kind: 'fraction', num: 1, den: 4 },
     'Lunar Blessing': { kind: 'fraction', num: 1, den: 4 },
@@ -607,7 +662,9 @@ export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
     'Baton Pass': 'EoS swaps places with each Pokémon in the room in turn; no chained swap is built.',
     'Parting Shot': 'Super also swaps the user with the teammate behind it; no swap-places action is built.',
     Splash: 'EoS hops to a random adjacent tile; a hop with collision damage is not built.',
-    // Abilities and types are fixed for a body's floor (no co-op wire field).
+    // Ability swaps by a move, and the type changes whose type is chosen in
+    // play. (Those with one fixed result, Soak and its three siblings, are
+    // statuses: doc 98.)
     'Skill Swap': 'Swaps abilities; a body’s ability is not on the co-op wire, so a swap would hold on one screen.',
     'Role Play': 'Copies the target’s ability; a body’s ability is not on the co-op wire.',
     Entrainment: 'Gives the target the user’s ability; a body’s ability is not on the co-op wire.',
@@ -616,10 +673,6 @@ export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
     Conversion: 'Changes the user’s type; live type changes are not built.',
     'Conversion 2': 'EoS retypes the user against each hit; live type changes are not built.',
     Camouflage: 'Changes the user’s type to the terrain’s; live type changes are not built.',
-    Soak: 'Makes the target pure Water; live type changes are not built.',
-    'Magic Powder': 'Makes the target pure Psychic; live type changes are not built.',
-    "Forest's Curse": 'Adds Grass to the target’s types; live type changes are not built.',
-    'Trick-or-Treat': 'Adds Ghost to the target’s types; live type changes are not built.',
     'Reflect Type': 'Copies the target’s types; live type changes are not built.',
     Electrify: 'Super retypes every move the target uses to Electric; per-body move retyping is not built.',
     Transform: 'EoS turns the user into another species; a body’s species, sprite and moves are fixed for the floor.',
@@ -727,6 +780,16 @@ export function metronomeMoves(): readonly string[] {
 export function isHealBlockedMove(moveName: string): boolean {
     const move = pmdGenerations.get(9).moves.get(moveName);
     return !!move && move.category === 'Status' && !!move.flags.heal;
+}
+
+/**
+ * Is this a sound-based move (the dex's `sound` flag: Sing, Growl, Hyper
+ * Voice, Boomburst)? Throat Chop refuses one (`canEntityUseMove`), damaging
+ * or not, and it is the same flag Soundproof reads to turn one away
+ * (`abilityBlocksMoveFlag`).
+ */
+export function isSoundMove(moveName: string): boolean {
+    return !!pmdGenerations.get(9).moves.get(moveName)?.flags.sound;
 }
 
 /**

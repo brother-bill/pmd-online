@@ -4,8 +4,12 @@ import { getMoveMechanics, getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesH
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
+import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { isEnemy, isNeutralToAi } from './entity-queries';
 import { reachFor } from './movement-corners';
+import { floorMoveReach } from './floor-conditions';
+import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
+import type { MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 
 const ROOM_FLOOD_CAP = 100;
 
@@ -27,6 +31,25 @@ const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
  * along the facing and never looks at the two tiles beside a diagonal step,
  * and the AI's `IsTargetInRange` does not either, so a line is never
  * stopped by a wall corner, whatever its row says.
+ *
+ * Walls (owner 2026-12-20, #7048 (d): Ghost "beams" stop at walls). The
+ * pre-walk's wall test reads the tile's terrain (`terrain & 3 == 0`), never
+ * its user's mobility, so a line stops at the first wall whoever fires it,
+ * a Ghost included, piercing or not. Before that decision a line went on
+ * through every tile its user could stand on, so a Ghost's Psywave crossed
+ * the rock and out onto the floor (owner report 2026-12-04).
+ *
+ * The FIRST tile, fired from inside a wall: the decompile is silent. The
+ * pre-walk runs the same terrain test on every step, but it is the
+ * flight's drawn path, and the write-up says it does not cover a user
+ * standing in a wall. So the first tile follows the front-tile rule
+ * (`CanAttackInDirection`: the attacker's own reach, `reachFor`). If that
+ * tile is a wall the attacker could stand in, a body there is hit and the
+ * line goes no further. If it is open ground, the line flies on until the
+ * first wall after it, which it does not enter. So two Ghosts side by side
+ * in the rock still Psywave each other, and nothing behind the rock is hit.
+ * The front tile and the dash keep their reach by mobility unchanged, and
+ * so do the area ranges (`getInWallAreaTiles`) and the floor.
  */
 const LINE_RANGES = new Set<PMDMoveRange>(['front-10', 'front-10-piercing', 'front-endlessly']);
 
@@ -73,6 +96,24 @@ export function passesWallCorner(
     if (move.cutsCorners) return true;
     if (LINE_RANGES.has(move.range)) return true;
     return move.range === 'front-2' && view === 'strike';
+}
+
+/**
+ * What `moveName` reaches as `attacker` uses it on this floor: the floor's
+ * reach (`floorMoveReach`: Expanding Force on Psychic Terrain, Grassy Glide
+ * on Grassy Terrain), else the move's own row. Every reader of a move's range
+ * on a live floor goes through this or `RangeResolver`'s target search,
+ * which asks it too, so the strike, the AI, the prediction and the HUD agree.
+ */
+export function liveMoveReach<M extends MoveReach>(
+    moveName: string,
+    move: M,
+    attacker: DungeonEntity,
+    context: Pick<TurnEngineContext, 'getFloorConditions'>,
+): MoveReach {
+    const conditions = context.getFloorConditions?.();
+    if (!conditions || conditions.length === 0) return move;
+    return floorMoveReach(moveName, attacker, conditions) ?? move;
 }
 
 /**
@@ -153,6 +194,12 @@ export class RangeResolver {
         isWalkable: (pos: GridPosition) => boolean,
         cutsCorners = false,
         getRoomIndex?: (pos: GridPosition) => number,
+        /**
+         * The terrain a LINE stops at: open ground by the floor's own read,
+         * whoever fires it (`getFrontTiles`). Defaults to `isWalkable`, so a
+         * caller that passes the terrain read there already gets the rule.
+         */
+        isOpen: (pos: GridPosition) => boolean = isWalkable,
     ): GridPosition[] {
         switch (range) {
             case 'front-1':
@@ -164,11 +211,11 @@ export class RangeResolver {
             case 'front-area':
                 return this.getFrontWideTiles(origin, direction, MOVE_RANGE_TILES['front-area'], isWalkable, cutsCorners);
             case 'front-10':
-                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10'], false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10'], false, isWalkable, cutsCorners, isOpen);
             case 'front-10-piercing':
-                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10-piercing'], true, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10-piercing'], true, isWalkable, cutsCorners, isOpen);
             case 'front-endlessly':
-                return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners);
+                return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners, isOpen);
             case 'around-1':
                 return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], isWalkable);
             case 'around-2':
@@ -203,6 +250,30 @@ export class RangeResolver {
     }
 
     /**
+     * The one tile `attacker`'s regular attack reaches in `direction`, or
+     * null when it reaches none: the same tile `findTargetsInRange` looks for
+     * a body on, so a wall or a wall corner that stops the attack stops this
+     * too. `from` is where it attacked, when it may have been moved since.
+     * Reads the board only.
+     */
+    static regularAttackTile(
+        attacker: DungeonEntity,
+        direction: Direction8,
+        context: TurnEngineContext,
+        from: GridPosition = attacker.position,
+    ): GridPosition | null {
+        const move = getPMDMove(REGULAR_ATTACK_MOVE);
+        const [tile] = this.getTargetTiles(
+            from,
+            direction,
+            move.range,
+            reachFor(attacker, context),
+            passesWallCorner(move),
+        );
+        return tile ?? null;
+    }
+
+    /**
      * What an AI deciding where to aim `moveName` counts it as reaching
      * (`ReachView` `ai`): the strike's reach, except that a 2-tile move that
      * does not cut corners keeps the corner rule, as Explorers of Sky's AI
@@ -225,9 +296,10 @@ export class RangeResolver {
         confused: boolean,
         view: ReachView,
     ): DungeonEntity[] {
-        let move: { range: PMDMoveRange; target: PMDMoveTarget; cutsCorners: boolean };
+        let move: MoveReach;
         try {
-            move = getPMDMove(moveName);
+            // The floor can change a move's reach (`liveMoveReach`).
+            move = liveMoveReach(moveName, getPMDMove(moveName), attacker, context);
         } catch {
             // Fallback: front-1 enemy targeting
             move = {
@@ -239,8 +311,10 @@ export class RangeResolver {
 
         // What this attacker reaches: open ground, and the walls only when
         // it could stand in them itself (`reachFor`, EoS's
-        // CanAttackInDirection). Every range reads it, so a line, a burst
-        // and a room flood all travel the same tiles the attacker could.
+        // CanAttackInDirection). Every range reads it, so a swing, a burst
+        // and a room flood all travel the same tiles the attacker could. A
+        // line reads it for its first tile only, and past that stops at the
+        // first wall (`LINE_RANGES`, the terrain read passed last).
         const reach = reachFor(attacker, context);
         const cutsCorners = passesWallCorner(move, view);
         const tiles = this.getTargetTiles(
@@ -250,6 +324,7 @@ export class RangeResolver {
             reach,
             cutsCorners,
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
+            pos => context.isWalkable(pos),
         );
 
         // The bodies an AREA catches inside walls it does not walk itself
@@ -278,11 +353,12 @@ export class RangeResolver {
         // so a room-wide move hit exactly ONE mon — whichever the flood-fill
         // happened to reach first.
         const piercing = move.range.includes('piercing');
-        // A target INSIDE a wall (Ghost phasing) is reached by a LINE or the
-        // front tile only when the attacker could stand in that wall too:
-        // two Ghosts side by side in the rock hit each other, a grounded
-        // attacker swinging at the wall's face does not. An area reaches it
-        // either way (`inWallTiles` above, the floor read below).
+        // A target INSIDE a wall (Ghost phasing) is reached by the front
+        // tile, the dash or a line's first tile only when the attacker could
+        // stand in that wall too: two Ghosts side by side in the rock hit
+        // each other, a grounded attacker swinging at the wall's face does
+        // not. A line goes no further than a wall (`LINE_RANGES`). An area
+        // reaches it either way (`inWallTiles` above, the floor read below).
         const targets: DungeonEntity[] = [];
         // The `floor` range: the floor is not a tile list, so its bodies
         // come from the board. Two kinds of move use it this way: the team
@@ -297,8 +373,19 @@ export class RangeResolver {
         // everyone, being no one's foe or teammate until the shop turns.
         // Confusion is not read: it misaims a swing, and a floor move has no
         // aim to miss.
+        //
+        // A team move takes in the other players too (`getFloorBodies`, which
+        // keeps the remote-peer mirrors): Morning Sun cast in co-op healed the
+        // caster's own team and skipped every other player (Discord
+        // 2026-12-18). What lands on a mirror goes out on the strike's hits
+        // (`targetPeerId`), as a room heal's already did. A foe-facing floor
+        // move keeps `getAllCombatants`, whose foes are never a mirror.
         if (move.range === 'floor' && FLOOR_BODY_TARGETS.has(move.target)) {
-            for (const entity of context.getAllCombatants?.() ?? []) {
+            const bodies =
+                move.target === 'enemy'
+                    ? context.getAllCombatants?.()
+                    : (context.getFloorBodies?.() ?? context.getAllCombatants?.());
+            for (const entity of bodies ?? []) {
                 if (
                     entity.id !== attacker.id &&
                     entity.stats.hp > 0 &&
@@ -314,19 +401,37 @@ export class RangeResolver {
         // move-rules/ally-heal.ts) stops at the first Pokémon on either
         // side: a foe is hit, a teammate is healed.
         const eitherSide = getMoveMechanics(moveName).allyHeal !== null;
+        // A non-piercing line stops at the first BODY, not the first valid
+        // target (Explorers of Sky's projectile walk, and the wiki: "a line
+        // stops at the first body in the way, your partner included"). So a
+        // partner standing in front of a foe takes nothing from the player's
+        // Ember and shields the foe behind: the move hits nothing. A body
+        // out of this move's reach (in the sky, underground: `hiddenFromMove`)
+        // is not in the way, so the line flies past it to the body behind
+        // (deferred-moves.spec.ts, "a projectile passes the hidden body").
+        const stopsAtFirstBody = !piercing && SINGLE_TARGET_RANGES.has(move.range);
+        // Slip Scarf and Virtual Bow (doc 88 §8 EX-6f, `allyPassThrough`): a
+        // teammate is not in the way of the holder's line either, and takes
+        // nothing from it, a confused one included. The lines only, as in
+        // Explorers of Sky: its projectile walk is the one place that asks.
+        // A line meant for a teammate still reaches it.
+        const passesTeam =
+            LINE_RANGES.has(move.range) &&
+            (move.target === 'enemy' || move.target === 'all') &&
+            !eitherSide &&
+            exclusiveItemOfKind(attacker.stats, 'allyPassThrough') !== undefined;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
+            if (!entity || entity.id === attacker.id || hiddenFromMove(entity, moveName)) continue;
+            if (passesTeam && isEnemy(entity) === isEnemy(attacker)) continue;
             if (
-                entity &&
-                entity.id !== attacker.id &&
                 (this.matchesTarget(attacker, entity, move.target, confused) ||
                     (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
-                reach(entity.position) &&
-                !hiddenFromMove(entity, moveName)
+                reach(entity.position)
             ) {
                 targets.push(entity);
-                if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
             }
+            if (stopsAtFirstBody) break;
         }
         for (const tile of inWallTiles) {
             const entity = context.getEntityAt(tile);
@@ -356,6 +461,23 @@ export class RangeResolver {
         return targets;
     }
 
+    /**
+     * Everybody on `attacker`'s side on the floor but itself, the other
+     * players' Pokémon included: whom a self move reaches when a bag item
+     * shares it (doc 88 §8 EX-6f), which is EoS's party on the floor.
+     */
+    static teammatesOnFloor(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): DungeonEntity[] {
+        return (context.getFloorBodies?.() ?? context.getAllCombatants?.() ?? []).filter(
+            body =>
+                body.id !== attacker.id &&
+                body.stats.hp > 0 &&
+                !body.isDecoy &&
+                !isNeutralToAi(body) &&
+                this.matchesTarget(attacker, body, 'party') &&
+                !hiddenFromMove(body, moveName),
+        );
+    }
+
     private static getFrontTiles(
         origin: GridPosition,
         direction: Direction8,
@@ -363,6 +485,12 @@ export class RangeResolver {
         piercing: boolean,
         isWalkable: (pos: GridPosition) => boolean,
         cutsCorners = false,
+        /**
+         * A LINE's terrain (`LINE_RANGES`, `getTargetTiles`' `isOpen`):
+         * given, the walk stops at the first tile that is not open ground.
+         * Left out for the front tile and the dash, which walk `isWalkable`.
+         */
+        lineOpen?: (pos: GridPosition) => boolean,
     ): GridPosition[] {
         const offset = DIRECTION_OFFSETS[direction];
         if (!offset) return [];
@@ -381,10 +509,17 @@ export class RangeResolver {
         const tiles: GridPosition[] = [];
         for (let i = 1; i <= maxDist; i++) {
             const pos = { x: origin.x + offset.x * i, y: origin.y + offset.y * i };
-            if (!isWalkable(pos)) {
-                // Both piercing and non-piercing stop at the first tile
-                // the user could not stand on: the first wall, unless the
-                // user phases through walls, when the line goes on in them.
+            // The front tile and the dash stop at the first tile the user
+            // could not stand on (`CanAttackInDirection`, `ov29_022FFB90`):
+            // the first wall, unless the user phases through walls.
+            if (!isWalkable(pos)) break;
+            if (lineOpen && !lineOpen(pos)) {
+                // A line stops at the first wall whoever fires it, piercing
+                // or not (owner 2026-12-20, #7048 (d)). Its FIRST tile keeps
+                // the front tile's reach, so a Ghost in the rock still hits
+                // the Ghost in the next wall tile; the line ends in that
+                // wall and goes no further (`LINE_RANGES`).
+                if (i === 1) tiles.push(pos);
                 break;
             }
             tiles.push(pos);
@@ -477,7 +612,8 @@ export class RangeResolver {
      *    the wall tiles touching the walked pocket and within
      *    `HALLWAY_ROOM_REACH`, so a body deeper in the rock, behind the
      *    corridor's face, stays out like the corridor beyond it (#2433).
-     *  - lines, the front tile and the user: none.
+     *  - lines, the front tile and the user: none. A line stops at the first
+     *    wall (`LINE_RANGES`), so it never reaches deeper into one.
      *
      * `areaTiles` is what `getTargetTiles` returned for the same move, so a
      * room's ring is drawn round the room the flood actually found. Tiles

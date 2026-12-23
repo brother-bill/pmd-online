@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { TurnEngine } from '../app/features/dungeon/lib/turn-system/turn-engine';
 import { EntityGrid } from '../app/features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { PlayerEntityAdapter } from '../app/features/dungeon/lib/turn-system/player-entity-adapter';
 import type { DungeonEntity, EntityAction, EntityStatus } from '../app/features/dungeon/lib/turn-system/entity-types';
 import type { FloorSyncService } from '../app/features/multiplayer/services/floor-sync.service';
 import { type FakeNet, type LinkedSession, dungeonPresence } from './floor-sync-net.harness';
@@ -75,14 +76,18 @@ export type Policy = (round: number) => EntityAction | null;
 /** Wait at every prompt until the floor reaches `round`, then stop answering. */
 export const waitUntilRound = (round: number): Policy => now => (now < round ? { type: 'wait' } : null);
 
-/** One client: a FloorSync on `net` and a real engine whose prompt answers with `policy`. */
+/**
+ * One client: a FloorSync on `net` and a real engine whose prompt answers with
+ * `policy`. With `opts.leader` the engine drives that real adapter instead and
+ * `policy` is not asked: the spec presses the keys.
+ */
 export function coopClient(
     net: FakeNet,
     id: string,
     partner: string,
     policy: Policy,
     floor: { spawns: typeof SPAWNS; fight: typeof FIGHT } = { spawns: SPAWNS, fight: FIGHT },
-    opts: { enemy?: boolean; others?: (typeof FIGHT)[] } = {},
+    opts: { enemy?: boolean; others?: (typeof FIGHT)[]; leader?: PlayerEntityAdapter } = {},
 ): CoopClient {
     const { session, sync } = net.client(id);
     session.presence = [dungeonPresence(partner, 1)];
@@ -109,7 +114,7 @@ export function coopClient(
         setPhase: vi.fn(),
         addMessage: vi.fn(),
     };
-    const player = {
+    const stand = {
         id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
         position: { x: 1, y: 1 }, direction: 'down' as const,
         stats: createEntityStats('Pikachu', 10), moves: ['Tackle'],
@@ -132,11 +137,12 @@ export function coopClient(
             prompt = undefined;
         },
     };
+    const player = opts.leader ?? stand;
     const grid = new EntityGrid();
     const engine = new TurnEngine(
         store as never, grid, { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     const enemy = opts.enemy ? enemyCopy(floor.fight) : undefined;
@@ -157,6 +163,7 @@ export function coopClient(
         if (action.type === 'wait') sync.submitIntent({ kind: 'wait', spd });
     };
     engine.puppetEnemyPhase = () => !sync.isHosting();
+    engine.replayFarBehind = () => sync.isFarBehind();
     engine.mpRoundMode = () => true;
     engine.mpSelfEngaged = () => sync.isSelfEngaged();
     sync.onReplayPending = () => { player.tickIdleWait(); };
@@ -206,12 +213,12 @@ export function coopClient(
 
     const run = engine.run();
     return {
-        id, session, sync, engine, player, committed, tickErrors, desyncs, resyncs, enemy, others, defeats,
+        id, session, sync, engine, player: player as CoopClient['player'], committed, tickErrors, desyncs, resyncs, enemy, others, defeats,
         store,
         log: store.addMessage,
         rejoinOffered: () => rejoinOffered,
         ticks: () => turns,
-        prompting: () => prompt !== undefined,
+        prompting: () => opts.leader?.promptOpen ?? prompt !== undefined,
         stop: async () => {
             active = false;
             sync.stopFloor();

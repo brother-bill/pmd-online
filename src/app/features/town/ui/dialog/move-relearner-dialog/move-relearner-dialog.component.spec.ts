@@ -12,7 +12,9 @@ import type { PmdRosterEntry } from '../../../../../core/services/database/datab
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { EN_PACK, enText } from '../../../../../../testing/en-pack';
+import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -126,6 +128,7 @@ interface Internals {
     stockLoad: Promise<void>;
     purchase: Promise<void>;
     notice(): string;
+    hint(): string;
     money(): number;
     options(): { label: string; value?: string; disabled?: boolean }[];
     onSelected(event: {
@@ -141,7 +144,7 @@ function flushMicrotasks(): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-async function open(save: ReturnType<typeof makeSave>) {
+async function open(save: ReturnType<typeof makeSave>, pack?: ReturnType<typeof switchablePack>) {
     TestBed.configureTestingModule({
         // The details panel (`app-move-details`) reads its words through the
         // translate pipe, so the real pack goes there too.
@@ -151,6 +154,7 @@ async function open(save: ReturnType<typeof makeSave>) {
             { provide: TranslationService, useValue: transStub },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            ...(pack?.providers ?? []),
         ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -494,6 +498,136 @@ describe('what a move does, before it is paid for (Discord pass dec7)', () => {
     });
 });
 
+describe('each move is its row (doc 85 §3, §10)', () => {
+    /** The menu's rows as a player and a screen reader meet them. */
+    function rows(ui: Awaited<ReturnType<typeof open>>) {
+        ui.fixture.detectChanges();
+        const root = ui.fixture.nativeElement as HTMLElement;
+        return [...root.querySelectorAll<HTMLButtonElement>('lib-game-menu .lib-game-menu-item')].map(item => ({
+            item,
+            row: item.querySelector('app-move-row'),
+            text: item.textContent!.replace(/\s+/g, ' ').trim(),
+            aria: item.getAttribute('aria-label'),
+        }));
+    }
+
+    const icons = (within: Element) => within.querySelectorAll('app-item-icon').length;
+    const fullPp = (move: string) => ({ now: getPMDMove(move).pp, max: getPMDMove(move).pp });
+
+    it('keeps the member and page lists as plain labels', async () => {
+        const ui = await open(makeSave());
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+        expect(rows(ui)[0].text).toContain('Charmander');
+        await ui.pick('roster-1');
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+        expect(rows(ui)[0].text).toBe(enInstant('story.relearner.page.relearn-row', { cost: BALANCE.relearnCost }));
+    });
+
+    it('draws a stock move as its row, its price after the name, and says all of it in words', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const ember = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Ember')!;
+        const price = enInstant('common_units.poke', { amount: BALANCE.relearnCost });
+        expect(ember.row!.getAttribute('data-type')).toBe('Fire');
+        expect(ember.row!.querySelector('.price')!.textContent!.trim()).toBe(price);
+        expect(ember.row!.querySelector('.pp')!.textContent!.trim()).toBe(`${fullPp('Ember').now}/${fullPp('Ember').max}`);
+        expect(ember.aria).toBe(
+            moveRowAriaLabel({ name: 'Ember', ...moveRowFacts('Ember'), pp: fullPp('Ember'), states: [price] }, enInstant),
+        );
+        // The option's label is still typeahead's words.
+        const option = ui.component.options().find(row => row.value === 'Ember')!;
+        expect(option.label).toBe(enInstant('story.relearner.move.row', { move: 'Ember', cost: BALANCE.relearnCost }));
+    });
+
+    it('says "already knows it" on a known move\'s row, and no price', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Scratch', 'Ember'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const ember = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Ember')!;
+        expect(ember.row!.querySelector('.state')!.textContent!.trim()).toBe('already knows it');
+        expect(ember.row!.querySelector('.price')).toBeNull();
+        expect(ember.aria).toContain('already knows it');
+        expect(ember.item.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('prices a TM row in its materials', async () => {
+        const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 7 }] }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+
+        const rest = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Rest')!;
+        // On its own line, so the move's name keeps the row.
+        expect(rest.row!.querySelector('.price')).toBeNull();
+        expect(rest.item.querySelector('.price')!.textContent!.trim()).toBe('5 × Plank, 5 × Nails');
+        expect(rest.row!.querySelector('app-move-category-icon')!.getAttribute('data-category')).toBe('Status');
+        expect(rest.aria).toContain('5 × Plank, 5 × Nails');
+        // One decorative picture a material, on the price and on Teach it.
+        expect(icons(rest.item.querySelector('.price')!)).toBe(2);
+    });
+
+    it('keeps the price line, empty, on a TM row it already knows, so rows stay one height', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Rest'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        const all = rows(ui);
+        expect(all.every(row => row.item.querySelectorAll('.price.materials').length === 1)).toBe(true);
+        const rest = all.find(row => row.row?.getAttribute('data-move') === 'Rest')!;
+        expect(rest.item.querySelector('.price')!.textContent!.trim()).toBe('');
+        expect(rest.row!.querySelector('.state')!.textContent!.trim()).toBe('already knows it');
+    });
+
+    it('draws no picture beside a Poké price', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        expect(icons(ui.fixture.nativeElement as HTMLElement)).toBe(0);
+        await ui.pick('Ember');
+        expect(icons(ui.fixture.nativeElement as HTMLElement)).toBe(0);
+    });
+
+    it("names the materials in the player's language, through a switch, with their pictures on Teach it", async () => {
+        const pack = switchablePack('es');
+        const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }] }), pack);
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        const price = () => rows(ui).find(row => row.row?.getAttribute('data-move') === 'Rest')!.item.querySelector('.price')!;
+        expect(price().textContent!.trim()).toBe('5 × Tablón, 5 × Clavos');
+        expect(ui.component.hint()).toContain('Lingote de Hierro');
+        expect(ui.component.hint()).not.toContain('Iron Ingot');
+        pack.language.set('en');
+        expect(rows(ui).length).toBeGreaterThan(0);
+        expect(price().textContent!.trim()).toBe('5 × Plank, 5 × Nails');
+        pack.language.set('es');
+
+        await ui.pick('Rest');
+        const [teach, other] = rows(ui);
+        expect(teach.text).toBe('Enseñarlo: 5 × Tablón, 5 × Clavos');
+        expect(icons(teach.item)).toBe(2);
+        expect(icons(other.item)).toBe(0);
+    });
+
+    it('keeps the confirm page plain, and draws the keep-4 page\'s moves as rows with no price', async () => {
+        const moves = ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'];
+        const ui = await open(makeSave({ roster: [member({ moves })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+
+        await ui.pick('teach');
+        expect(ui.component.step()).toBe('forget');
+        const forget = rows(ui);
+        expect(forget.map(row => row.row?.getAttribute('data-move'))).toEqual(moves);
+        expect(forget.every(row => row.row!.querySelector('.price') === null)).toBe(true);
+        expect(forget[0].aria).toBe(
+            moveRowAriaLabel({ name: 'Scratch', ...moveRowFacts('Scratch'), pp: fullPp('Scratch') }, enInstant),
+        );
+    });
+});
+
 describe('the list owns the arrows', () => {
     it('is the dialog\'s arrow owner, with the menu\'s own pad actions off (one press, one move)', async () => {
         const ui = await open(makeSave());
@@ -598,5 +732,108 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         await ui.pick('tm');
         expect(ui.component.options().find(option => option.value === 'Rest')!.disabled).toBe(true);
         expect(save.patches).toHaveLength(0);
+    });
+
+    it('with nothing to pay in, says what is missing and where each piece is made (2026-12-19)', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+
+        // Read off CRAFT_RECIPES (`tmShortfall`): Nails lead to the Iron
+        // Ingot they are made from, and a scroll recipe says so.
+        const expected =
+            `${enText('story.relearner.hint.tm')} You still need: ` +
+            'Plank (Woodwork with Saw, from 2 × Wood), ' +
+            'Nails (Woodwork with Hammer, from 1 × Iron Ingot), ' +
+            'Iron Ingot (Metal with Tongs, from 3 × Iron Ore; recipe from a scroll), ' +
+            'Cloth (Weaving, from 4 × Plant Fiber; recipe from a scroll), ' +
+            "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+            'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.';
+        expect(ui.component.hint()).toBe(expected);
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.hint')!.textContent!.trim()).toBe(expected);
+    });
+
+    it('names only what is short, and nothing once every move can be paid', async () => {
+        const tier1 = await open(
+            makeSave({
+                bag: [
+                    { itemId: 'plank', qty: 5 },
+                    { itemId: 'nails', qty: 5 },
+                    { itemId: 'iron_ingot', qty: 5 },
+                    { itemId: 'cloth', qty: 3 },
+                ],
+            }),
+        );
+        await tier1.pick('roster-1');
+        await tier1.pick('tm');
+        // Charmander's stock reaches tier 3, which wants Glass too.
+        expect(tier1.component.hint()).toBe(
+            `${enText('story.relearner.hint.tm')} You still need: ` +
+                "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+                'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.',
+        );
+        TestBed.resetTestingModule();
+
+        const ui = await open(makeSave({ bag: rich() }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        expect(ui.component.hint()).toBe(enText('story.relearner.hint.tm'));
+    });
+});
+
+describe("the TM page names who else could learn the move (Discord 12-11, 2026-12-19)", () => {
+    /** The line under the move's details, once the learnsets have answered. */
+    async function othersLine(ui: Awaited<ReturnType<typeof open>>): Promise<string | null> {
+        for (let i = 0; i < 40; i++) {
+            ui.fixture.detectChanges();
+            const text = (ui.fixture.nativeElement as HTMLElement).querySelector('.details .others')?.textContent?.trim();
+            if (text === undefined) return null;
+            if (text !== enText('story.shop.tm-learners.checking')) return text;
+            await flushMicrotasks();
+        }
+        throw new Error('the learnsets never answered');
+    }
+
+    function onMove(ui: Awaited<ReturnType<typeof open>>, move: string): void {
+        const index = ui.component.options().findIndex(option => option.value === move);
+        expect(index).toBeGreaterThanOrEqual(0);
+        ui.component.activeIndex.set(index);
+    }
+
+    it('lists the rest of the roster, Friend Areas included, and leaves the member out', async () => {
+        const ui = await open(
+            makeSave({
+                roster: [
+                    member(),
+                    member({ id: 'roster-2', species: 'Vulpix', dexNo: 37, partySlot: -1 }),
+                    member({ id: 'roster-3', species: 'Magikarp', dexNo: 129, partySlot: -1 }),
+                    member({ id: 'roster-4', species: 'Growlithe', dexNo: 58, partySlot: -1, moves: ['Flame Charge'] }),
+                ],
+            }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        onMove(ui, 'Flame Charge');
+        const line = await othersLine(ui);
+        expect(line).toBe(
+            `${enText('story.relearner.tm-others').replace('{{names}}', 'Vulpix')} ${enText('story.shop.tm-learners.knows').replace('{{names}}', 'Growlithe')}`,
+        );
+        // Stays on the confirm page, under the move being bought.
+        await ui.pick('Flame Charge');
+        expect(await othersLine(ui)).toContain('Vulpix');
+    });
+
+    it('says nobody else can when nobody else can, and is absent from the other pages', async () => {
+        const ui = await open(
+            makeSave({ roster: [member(), member({ id: 'roster-3', species: 'Magikarp', dexNo: 129, partySlot: -1 })] }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        onMove(ui, 'Flame Charge');
+        expect(await othersLine(ui)).toBe(enText('story.shop.tm-learners.none-other'));
+
+        ui.component.goBack();
+        await ui.pick('relearn');
+        expect(await othersLine(ui)).toBeNull();
     });
 });

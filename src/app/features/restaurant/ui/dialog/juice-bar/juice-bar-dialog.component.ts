@@ -29,7 +29,7 @@ import { SpeciesArtCache } from '../../../../../shared/components/species-art-no
 import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { logLine, translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
@@ -456,13 +456,13 @@ export class JuiceBarDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return itemName(itemId);
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected readonly title = computed(() => {
         const pile = this.pile();
         return pile
-            ? this.t('story.restaurant.juice_bar.title.member', { item: itemName(pile.itemId) })
+            ? this.t('story.restaurant.juice_bar.title.member', { item: this.itemName(pile.itemId) })
             : this.t('story.restaurant.juice_bar.title.items');
     });
 
@@ -505,7 +505,7 @@ export class JuiceBarDialogComponent {
     protected readonly itemDetail = computed<ItemShelfDetail | null>(() => {
         const pile = this.itemPile();
         if (!pile) return null;
-        const item = itemName(pile.itemId);
+        const item = this.itemName(pile.itemId);
         const effect = pileEffect(pile.itemId);
         return {
             label: this.t('story.restaurant.juice_bar.pane.itemLabel', { item }),
@@ -530,7 +530,7 @@ export class JuiceBarDialogComponent {
 
     /** What a focused item tile says: the name and count, where it is kept, what it does. */
     protected pileAria(pile: JuiceBarPile): string {
-        const label = this.t('story.restaurant.juice_bar.pile', { item: itemName(pile.itemId), count: pile.count });
+        const label = this.t('story.restaurant.juice_bar.pile', { item: this.itemName(pile.itemId), count: pile.count });
         const effect = pileEffect(pile.itemId);
         const description = this.t('story.restaurant.juice_bar.pileDetail', {
             source: this.t(SOURCE_KEYS[pile.source]),
@@ -570,7 +570,7 @@ export class JuiceBarDialogComponent {
         const row = this.memberRow();
         const pile = this.pile();
         if (!row || !pile) return null;
-        const item = itemName(pile.itemId);
+        const item = this.itemName(pile.itemId);
         const fact = this.line(row.fact);
         const gummi = isGummi(pile.itemId);
         const withLevel = gummi || juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
@@ -697,7 +697,7 @@ export class JuiceBarDialogComponent {
     protected give(row: JuiceBarRow): void {
         const pile = this.pile();
         if (!pile) return;
-        const item = itemName(pile.itemId);
+        const item = this.itemName(pile.itemId);
         if (row.refused) {
             const key = isGummi(pile.itemId) ? 'story.restaurant.juice_bar.refused.noIq' : 'story.restaurant.juice_bar.refused.levelMax';
             this.notice.set(this.t(key, { name: row.name, item, max: MAX_LEVEL }));
@@ -719,7 +719,7 @@ export class JuiceBarDialogComponent {
             // Named before the feed: a refusal for a member gone meanwhile still says who.
             const who = rowName(this.rows(), memberId);
             const qty = this.feedQty();
-            const item = itemName(pile.itemId);
+            const item = this.itemName(pile.itemId);
             let outcome: StatItemFeedOutcome | GummiFeedOutcome;
             let lines: LogLine[];
             if (isGummi(pile.itemId)) {
@@ -749,10 +749,6 @@ export class JuiceBarDialogComponent {
             this.busy = false;
         }
     }
-}
-
-function itemName(itemId: string): string {
-    return getItemDef(itemId)?.name ?? itemId;
 }
 
 function rowName(rows: readonly JuiceBarRow[], id: string): string {

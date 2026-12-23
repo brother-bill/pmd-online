@@ -13,7 +13,7 @@ import type { FloorPropertiesOverride } from '../types/floor-properties-override
 // the walker's pace below rather than tuned beside it (playtest 2026-09-27:
 // a separately tuned 90/63 made the chef walk slower on shift than off it).
 
-/** The district walker's walk and sprint (`INPUT_ACTIONS.SPRINT`: hold Shift / B / pad Ⓑ) pace, world px a second. */
+/** The district walker's walk and sprint (`INPUT_ACTIONS.SPRINT`: hold Shift / pad Ⓑ) pace, world px a second. */
 const WALKER_WALK_PX_PER_SECOND = 160;
 const WALKER_RUN_PX_PER_SECOND = 240;
 /** Café machine ticks a second (50 ms a tick). */
@@ -485,6 +485,32 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * A Pit party leaving a floor on its host's word, and waiting for a move
+     * decision (doc 97 §5.1 to §5.3). There is no limit on a player who is
+     * there, only on one who is away (owner 2026-12-22).
+     * - `idleCloseMs`: with the party waiting and NO input at all from the
+     *   player it waits for, their choice closes by itself after this long.
+     *   Any input starts it again.
+     * - `noteEveryMs`: how often everybody is told who the party waits for,
+     *   and how long is left while that count runs.
+     * - `wordTimeoutMs`: with nobody deciding, how long a client waits for
+     *   that word before it leaves by its own clock, as every client did
+     *   before. Only a host that has stopped answering costs this. Above
+     *   `newHostGraceMs`, or a host change would run it out.
+     * - `newHostGraceMs`: how long a NEW host holds the party, so a flag the
+     *   old host took with it can be said again. Above a floor sweep (3s).
+     * - `decisionSettleMs`: a decision counts as closed this long after its
+     *   last question, so two moves learned on one level-up are one decision,
+     *   and the answer is on the Pokémon before the floor goes.
+     */
+    partyLeave: {
+        idleCloseMs: 120_000,
+        noteEveryMs: 30_000,
+        wordTimeoutMs: 8_000,
+        newHostGraceMs: 4_000,
+        decisionSettleMs: 250,
+    },
+    /**
      * How long a DOWNED co-op player waits with no teammate standing in the
      * dungeon before their run ends as a defeat (doc 10 §5, Discord report
      * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
@@ -702,6 +728,8 @@ export const BALANCE = {
      *   it is the tightest row there is; `spHave` is one answer a guest an
      *   offer; `spPhase` is the host's stream, a message at each scene and
      *   choice and a resend every `partyPhaseResendMs`, modest.
+     * - `roomSync` (a furnished room together): a walking pose each
+     *   `roomSync.poseGapMs`, and what a hand can open or turn meanwhile.
      * - `default`: every other channel (votes, spar, trade, tables' hello,
      *   answers like `snap` and `homeSnap`), all of them a few a second at
      *   most.
@@ -731,8 +759,16 @@ export const BALANCE = {
         spPack: { rate: 0.05, burst: 2 },
         spHave: { rate: 0.5, burst: 4 },
         spPhase: { rate: 4, burst: 20 },
+        roomSync: { rate: 15, burst: 60 },
     } satisfies ReceiveBudgetTable,
     partyReceiveStrikeLimit: 20,
+    /**
+     * Being in one furnished room together (`RoomSyncService`): a pose goes
+     * out at most this often, only while it changes and only to whoever is
+     * in the same room; and one peer is told the whole room no more often
+     * than `answerGapMs`, however often it asks.
+     */
+    roomSync: { poseGapMs: 125, answerGapMs: 1000 },
     partyReceiveStrikeWindowMs: 60_000,
 
     /**
@@ -757,6 +793,17 @@ export const BALANCE = {
      * §5, ticket 9): the rail chip and the Party Status row say "poor".
      */
     partyPingPoorMs: 300,
+    /**
+     * The counted paired outcome (doc 49 §7.6.4 (b), `paired-outcomes.ts`):
+     * a join attempt's first link is counted in the daily summary once
+     * `pairedOutcomeRttSamples` of its game pings have answered (their median
+     * is its round-trip bucket), or `pairedOutcomeWaitMs` after it paired,
+     * or when the link, the party or the page ends first, with the pings it
+     * has (`none` with none). Three pings are fifteen seconds at
+     * `partyPingProbeMs`. Not balance.
+     */
+    pairedOutcomeRttSamples: 3,
+    pairedOutcomeWaitMs: 30_000,
     /**
      * How many entries the multiplayer event log keeps (doc 51 §5,
      * `MpEventLogService`). The oldest goes first; a report carries what
@@ -850,11 +897,25 @@ export const BALANCE = {
      * UDP route (`peer-link-upkeep.ts`). The working link carries the party
      * throughout; a restart the far side does not answer inside
      * `partyIceRestartTimeoutMs` is rolled back, and one that ends on the
-     * same route changes nothing. The timeout covers both sides gathering
+     * same route changes nothing. Never with Firefox at either end, whose
+     * links a restart kills. The timeout covers both sides gathering
      * to the backstop, since a restart waits for gathering to end.
      */
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
+    /**
+     * A party link whose ICE reads `disconnected` gets an ICE restart at once,
+     * over the link, before Trystero's 5 s close (doc 49 §7.2 item 5; the
+     * 2026-12-19 read found 27 % of `ice-*` drops never came back). Neither
+     * page trickles, so the offer waits on this side's gathering (the 2 s cap,
+     * more for an incomplete set) and the answer on the far side's: the answer
+     * gets `partyIceDropRestartTimeoutMs` from the offer, and Trystero's close
+     * is held off for at most `partyIceDropRestartHoldMs` from the drop, then
+     * runs its own 5 s. So a link that is truly gone closes up to 13 s after
+     * the drop rather than 5 s, inside the rejoin window either way.
+     */
+    partyIceDropRestartTimeoutMs: 6_000,
+    partyIceDropRestartHoldMs: 8_000,
     /**
      * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
      * every member tells its links which members it is linked to every
@@ -1003,7 +1064,11 @@ export const BALANCE = {
      * nobody waits on, and an end the result screen waits on once; one that
      * gets no answer is sent again later.
      * A timeout is reported to `ConnectionHealthService.record`.
+     * `Save`: how long a Daily Descent's open waits for the save to be pushed
+     * first (doc 87 §5.3.1, SR-8). Past it the attempt opens without naming a
+     * save: it records, but never goes on the public daily board.
      */
+    seededSaveTimeoutMs: 6_000,
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
@@ -1154,6 +1219,13 @@ export const BALANCE = {
      * rounded every non-host's post-move wait up to the next quarter second.
      */
     turnGateWakeBoundMs: 1_000,
+    /**
+     * A co-op guest with this many of the host's world rounds still queued
+     * replays them without waiting for animations (doc 51 §3.2). Ordinary
+     * play queues one, two at most: the host cannot finish a round before
+     * its own animations have played.
+     */
+    coopReplayFarBehindRounds: 3,
     /**
      * Unstuck's cooldown (co-op ticket 2026-10-06): the tab menu's "my
      * controls stopped answering" button. Long enough that it cannot be
@@ -1322,9 +1394,80 @@ export const BALANCE = {
      * This is the main quest's share. The first dungeons pay more
      * (`openingExpPace`), and the share a run pays is
      * `dungeonExpLadderScale` of its dungeon, never this field read bare.
-     * The tutorial, the Pit, raids and story descents pay this.
+     * The tutorial, raids, seeded runs and story descents pay this; the
+     * Pit pays its own (`pitExp`).
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The Pit of 104 Trials' EXP (Discord 2026-12-11, megaw4tt: level 13
+     * against a level-47 boss on floor 50, "the xp gain rate in the dungeon
+     * should be at least doubled"; owner 2026-12-19: raise the Pit's EXP,
+     * leave `pitEnemyLevel`'s ramp). Its foes climb 0.8 levels a floor,
+     * against 0.08 for the main quest's ladder, and an entrant starts at
+     * level 5, so at the main quest's 0.4 a team that fought four foes a
+     * floor stood at level 14 on floor 49, among level-41 foes. Doubling
+     * alone only reached level 17 there: a kill's EoS award grows with the
+     * foe's level linearly, the curve cubically, so no flat share keeps up.
+     * Two parts, applied only in the Pit (`DungeonRunService.expLadderScale`
+     * and `expCatchUp`):
+     *
+     * - `scale`: EoS's whole award, as the opening pays
+     *   (`openingExpPace`), 2.5 times the main quest's.
+     * - `catchUp`: a receiver below the foe's level is paid more, doubling
+     *   for every `levelsPerDoubling` levels it trails, up to
+     *   `maxMultiplier` (`experienceCatchUp`, xp-engine.ts). At the foe's
+     *   level or above it is paid `scale` alone, so the early floors, where
+     *   an entrant outpaces the ramp, are not sped up past it.
+     *
+     * At four kills a floor that holds the entrant about six levels under
+     * the floor's foes from floor 30 on (level 35 among level-41 foes on
+     * floor 49, 96 among 100 on floor 124), and two kills a floor or six
+     * moves it by a level or two either side (`pit-exp.spec.ts`). Nothing
+     * the Pit pays persists (its party are copies), so the save's EXP
+     * bounds do not read it.
+     */
+    pitExp: {
+        scale: 1,
+        catchUp: { levelsPerDoubling: 2, maxMultiplier: 64 },
+    },
+    /**
+     * The Pit's rest floors (doc 97 §1 and §2; `isPitRestFloor`): a numbered
+     * floor with one small safe room, no enemies, items, weather or wind.
+     *
+     * - `enabled`: off, every Pit floor is built as if there were none.
+     * - `minGapFloors` / `maxGapFloors`: the first rest floor is this many
+     *   floors down and each later one this many below the one before it, the
+     *   run's seed picking which (owner 2026-12-22: "every 20 to 25 floors, a
+     *   little unpredictable"). Two equal numbers make a fixed interval. A
+     *   trial floor is never picked.
+     * - `foesAfterRest`: how many times over the next fighting floor is
+     *   stocked with wild Pokémon (`pitFoeScale`): the ones the rest floor
+     *   would have held wait below it.
+     * - `relearnCost`: the keeper's price a move, the town's `relearnCost`
+     *   (`pit-config.spec.ts` holds the two equal).
+     * - `movesPerRun`: how many moves he sells one player in a run, whichever
+     *   of their Pokémon learn them.
+     * - `maxMovePower`: the strongest attack he sells, every strike of a use
+     *   added up (`tutorMovePower`); a status move is always for sale.
+     * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     *
+     * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
+     * same teams and seeds with and without these floors: run it again before
+     * changing a number here. The two limits on the keeper come from it (doc 97
+     * §6): without them a player who never picks a move got 4 to 10 floors
+     * deeper with him, and at power 60 still 2 to 3.
+     */
+    pitRest: {
+        enabled: true,
+        minGapFloors: 20,
+        maxGapFloors: 25,
+        foesAfterRest: 2,
+        relearnCost: 500,
+        movesPerRun: 1,
+        maxMovePower: 50,
+        roomWidth: 11,
+        roomHeight: 7,
+    },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
@@ -1646,6 +1789,13 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * How many times a day one device reports a party link that keeps
+     * dropping (`sentFromEveryDevice`, owner 2026-12-20). Every device sends
+     * it, unsampled. Not balance.
+     */
+    crashReportRepeatedDropsPerDay: 2,
+
+    /**
      * How long `CrashReportService` holds a bare Dexie transaction abort
      * ("AbortError: Transaction aborted", no inner error) met while the page
      * is visible and the save reads open, before sending it as an error.
@@ -1658,9 +1808,10 @@ export const BALANCE = {
 
     /**
      * The bug report's diagnostics (#6342). `recentErrors` is how many of
-     * the client's latest errors `CrashReportService.recentErrors()` keeps,
-     * in memory only, and `recentErrorMessageChars` the most characters of
-     * each one's "name: message" it keeps. `sendTimeoutMs` is how long
+     * the client's latest errors and handled warnings
+     * `CrashReportService.recentErrors()` keeps, in memory only (errors
+     * before warnings), and `recentErrorMessageChars` the most characters of
+     * each one's message it keeps. `sendTimeoutMs` is how long
      * `BugReportService.send` waits for api-time's answer before it tells
      * the player the report did not go (`offline`). Not balance: a give-up
      * bound.
@@ -1701,6 +1852,37 @@ export const BALANCE = {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
         dayGlow: 0.1,
+        /**
+         * The wall's light (`LanternWallScenery`), at full night. The
+         * halo is added over the night, map px across. `pool` is the wall's
+         * one wide light in the square's light map (the frame and the ground
+         * in front of it), `core` each lantern's small one, near white so its
+         * paper keeps its own colors.
+         */
+        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
+        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
+        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
+        swayPeriodMs: 4200,
+        /**
+         * When its candles are lit and how they burn (`LampSchedule`): one
+         * after another early in the evening, while the sky is still bright
+         * and before most of the street lamps, then a slow, slight breath.
+         */
+        candles: {
+            onDusk: { from: 0.18, to: 0.42 },
+            offHysteresis: 0.06,
+            fadeOutMs: 600,
+            ignite: [] as { ms: number; level: number }[],
+            igniteJitter: 0.3,
+            igniteRampMs: 500,
+            igniteDelayMs: 900,
+            igniteReachFrom: 0.8,
+            flickerAmount: 0.06,
+            flickerHz: { low: 0.35, high: 0.6 },
+            flickerReach: 0,
+            colour: 0xffd27f,
+        },
     },
 
     /**
@@ -1789,6 +1971,19 @@ export const BALANCE = {
     littleDance: {
         stepMs: 260,
         hopMaxMs: 900,
+    },
+
+    /**
+     * The turn on the spot a Pokémon makes as its HP reaches 0, before it
+     * faints (`faint-spin.ts`). A picture only: no turn waits for it.
+     *
+     * - `maxMs`: the longest its `Rotate` sheet is shown (the sheets run 300).
+     * - `stepMs`: how long each of the eight facings stays up when the body
+     *   has no `Rotate` to play (360 for the turn).
+     */
+    faintSpin: {
+        maxMs: 400,
+        stepMs: 45,
     },
 
     /**
@@ -2280,6 +2475,23 @@ export const BALANCE = {
     },
 
     /**
+     * The main menu's Play, and its Settings row's wait for the dex (report
+     * #7220): how a press is answered while the game is on its way.
+     */
+    mainMenuPlay: {
+        /** "Opening the game…" shows once a press has waited this long, so a fast Play does not flash it. */
+        waitLineDelayMs: 300,
+        /** How often one press starts over because the save, account or session moved under it, before it asks. */
+        restarts: 3,
+        /**
+         * How long the steps after the cloud-save wait (`SAVE_SYNC.playWaitMs`)
+         * may take before Play asks Try again or Close. They go on behind the
+         * question, and enter the game if they finish first.
+         */
+        limitMs: 30_000,
+    },
+
+    /**
      * The boot's watchdog (2026-10-28). An edge that took 5-20s per file left
      * players on the loading screen for good, told nothing, and the owner
      * thought the server was down. Times are from navigation start, or from
@@ -2596,7 +2808,7 @@ export const BALANCE = {
         reloadWaitMs: 5_000,
         /**
          * An old tab that met a missing chunk saves before it reloads itself
-         * (`AppUpdateService.reloadForStaleChunk`, PMD-ONLINE-7), but never
+         * (`AppUpdateService.reloadForStaleBuild`, PMD-ONLINE-7), but never
          * waits longer than this for the save: the reload goes ahead.
          */
         chunkReloadSaveMs: 3_000,
@@ -2806,6 +3018,15 @@ export const BALANCE = {
      * wrapper, so this is the same distance under the finger at every UI size.
      */
     listDragPageMinPx: 24,
+    /**
+     * A mouse wheel or a trackpad over a paged list (a cursor list, an icon
+     * grid: the bags, storage, the shops) turns ONE page per gesture
+     * (`shared/lib/input/wheel-page.ts`, Discord QoL request 2026-12-18): a
+     * wheel event less than this long after the last one is the same gesture
+     * and turns nothing. The quick item strip's `quickBarWheelGapMs`, for the
+     * same reason.
+     */
+    listWheelGapMs: 180,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies, by the
@@ -2826,9 +3047,10 @@ export const BALANCE = {
      * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
      * the draw barely moved them. Lv 16-50, the rows are the median of
      * what each sampled dungeon needed to reach its own pre-draw floor in
-     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
-     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
-     * a playtest. A row keys on the attacker's level rather
+     * `pnpm sim:wild-moves`. Lv 51 and up stayed 0.9 at first (owner
+     * 2026-12-13, option B), while the sims asked for ×2; on 2026-12-20 the
+     * owner met them halfway at 1.4 rather than wait for a playtest.
+     * A row keys on the attacker's level rather
      * than the dungeon's so the damage calculator, which has no dungeon,
      * works a hit out the same way; a floor's level runs from its DL to
      * DL + 4, so a row's level is roughly a dungeon level.
@@ -2837,7 +3059,7 @@ export const BALANCE = {
         { maxLevel: 15, scalar: 0.9 },
         { maxLevel: 35, scalar: 1.2 },
         { maxLevel: 50, scalar: 1.5 },
-        { maxLevel: Infinity, scalar: 0.9 },
+        { maxLevel: Infinity, scalar: 1.4 },
     ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
@@ -3245,17 +3467,24 @@ export const BALANCE = {
      * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
      * #5810), and keeps its coat (roster `shiny`). The wild rate was
      * reviewed for that change and kept at 1/256, the pond's odds with it
-     * (owner 2026-12-12): no cut to pay for "always joins".
+     * (owner 2026-12-12): no cut to pay for "always joins". Owner
+     * 2026-12-19 (epic #85, players: "shinies are way too common"): cut to
+     * 1/1024, and a story boss's 1/64 to 1/256 with it. An Egg's hatch reads
+     * this rate too (`hatchShiny`). A parked run's resume keeps the floor's
+     * coats (`floor-contents.ts`): a reroll there was the farm.
      */
-    shinySpawnChance: 1 / 256,
-    shinyBossChance: 1 / 64,
+    shinySpawnChance: 1 / 1024,
+    shinyBossChance: 1 / 256,
     /**
      * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
-     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): rarer
-     * than any other wild shiny, so the Pit trials and the weekly raid, whose
-     * bosses are always shiny, stay the way to count on one.
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"). Half
+     * the wild rate until 2026-12-19, and since then the SAME 1/1024 as any
+     * other wild Pokémon (owner, epic #85), a legendary story boss included.
+     * The Pit trials and the weekly raid, whose bosses are always shiny,
+     * stay the way to count on one. Kept as its own number so the two can
+     * part again without a code change.
      */
-    legendaryShinyChance: 1 / 512,
+    legendaryShinyChance: 1 / 1024,
     /**
      * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
      * rate, make them easy to spot): the sparkle off its sprite
@@ -3267,6 +3496,22 @@ export const BALANCE = {
      * reduced motion nothing moves: one ✦ fades up over the sprite, holds
      * and fades out (`glint*Ms`), well under three changes a second.
      */
+    /**
+     * The Mega Evolution's look on a floor (owner 2026-12-21, `mega-look.ts`):
+     * a burst on every Mega Evolution and a glow on a body whose Mega has no
+     * sprite of its own. On since the owner approved the previews
+     * (2026-12-21, `docs/design/mega-glow/`); with `enabled` false nothing is
+     * drawn and nothing else changes. Sizes are shares of the body's frame height
+     * (`radiusOfHeight`). The glow breathes from `minAlpha` to `maxAlpha` and
+     * back every `pulseMs` (held at the middle under reduced motion). The
+     * burst runs `ms`, or `stillMs` as one fading ring under reduced motion.
+     */
+    megaLook: {
+        enabled: true as boolean,
+        radiusOfHeight: 0.38,
+        glow: { minAlpha: 0.55, maxAlpha: 0.95, pulseMs: 1800 },
+        burst: { ms: 650, stillMs: 700 },
+    },
     shinySighting: {
         stars: 8,
         fontPx: 16,
@@ -3296,7 +3541,7 @@ export const BALANCE = {
      */
     dungeonWalkSpeedPxPerSec: 96,
     /**
-     * PMD's run — hold Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ by
+     * PMD's run — hold Sprint (`INPUT_ACTIONS.SPRINT`: Shift / pad Ⓑ by
      * default) — as a multiplier on the walk speed above.
      */
     dungeonRunSpeedMultiplier: 4,
@@ -3329,12 +3574,38 @@ export const BALANCE = {
      */
     highCritRate: 0.3,
     /**
+     * Scope Lens (doc 06 §3.14, owner 2026-12-19): added to the holder's crit
+     * chance on its own attacks, beside the IQ and ability bonuses, so the
+     * one crit draw stays one draw. Our pick, the same +0.15 as Sharp Shooter
+     * and Super Luck: Sky's own figure is not in this repo's data.
+     */
+    scopeLensCritBonus: 0.15,
+    /**
      * The flat [min, max] a damaging move does when the damage calc fails in
      * production (a bug — it throws in dev). Never the answer for a missing
      * rule, and never an interim effect: every `damageRule: 'resolver'` move
      * in pmd-move-overrides.ts is branched by the turn resolver.
      */
     unresolvedMoveDamage: [3, 5] as const,
+    /**
+     * A rampage's per-strike power, as a share of the move's listed (dex)
+     * power: Outrage, Petal Dance and Raging Fury strike 2 to 5 times, Thrash
+     * 3 times, then the user is confused (doc 83 §3.1). Owner 2026-12-21:
+     * "2 to 5 weaker hits", so a use adds up, on average, to about one strong
+     * hit. 0.32 is 1 / 3.1, the mean strike count of `multihitDistribution`
+     * (2 × 0.35 + 3 × 0.35 + 4 × 0.15 + 5 × 0.15), so 120 power becomes 38 a
+     * strike, ~118 a use on average (114 for Thrash's three).
+     *
+     * Source and where it differs: Bulbapedia's Explorers of Sky rows
+     * (Outrage, Thrash and Petal Dance pages, the Mystery Dungeon tables, read
+     * 2026-12-21 through the Internet Archive) give each strike the move's
+     * whole listed power, 18 for Outrage and Thrash and 7 for Petal Dance.
+     * On Sky's own scale that is about half of one strong hit of the same
+     * mainline power (Close Combat 43, Wood Hammer 36, Flare Blitz 32), so a
+     * Sky use of Outrage averages about 1.3 to 1.7 strong hits. This share is
+     * weaker than Sky by the owner's choice.
+     */
+    rampageStrikePowerFactor: 0.32,
     /**
      * The odds of a [2, 5] multi-hit's strike count: modern mainline's. Every
      * Explorers of Sky row for such a move (Fury Attack, Bullet Seed, Rock
@@ -3394,8 +3665,17 @@ export const BALANCE = {
      * room-wide Surf over five bodies must still read as one move, not five.
      */
     aoeHitStaggerMs: 80,
-    /** Burned attackers deal −25% with physical moves (doc 07 §1). */
-    burnPhysicalScalar: 0.75,
+    /**
+     * Every damaging hit a burned attacker lands, physical or special, is
+     * multiplied by this (`burnWeakens` in landed-damage.ts), rounded down,
+     * at least 1. Explorers of Sky's `BURN_DAMAGE_MULTIPLIER`, 0xCC = 204/256
+     * (pmdsky-debug's `symbols/overlay10.yml`, NA 0x22C4744; pret/pmd-sky
+     * `asm/overlay_10_rodata_022C464C.s`), applied in its type step with no
+     * category test (doc 01 row 16, owner 2026-12-20 on #7048 (a)). One
+     * recorded departure: a Guts holder is not weakened here, where EoS
+     * weakens it too (owner).
+     */
+    burnDamageScalar: 204 / 256,
     /**
      * Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3).
      * What abilities, items and traps still read, and the fallback for an
@@ -3819,14 +4099,26 @@ export const BALANCE = {
      * Both poisons also stop natural HP regen in EoS (the same page), which
      * `applyNaturalRegen` already does.
      *
-     * Burn is left at our own numbers. The same ROM says 6 HP every 50
-     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
-     * every 20, and neither is this change's to make.
+     * Burn is Explorers of Sky's too (owner 2026-12-20, #7048 (a)), read the
+     * same way: the same `ActivateEndOfTurnEffects` branch counts
+     * `burn_damage_countdown` down, and on 0 resets it to the cooldown and
+     * deals the damage.
+     *  - `BURN_DAMAGE` 6 [0x22C44D4] (pret/pmd-sky
+     *    `asm/overlay_10_022C4394.s`), `BURN_DAMAGE_COOLDOWN` 50 [0x22C4610]
+     *    (`asm/overlay_10_rodata_022C4584.s`, the byte 0x32).
+     *  - The first beat: `TryInflictBurnStatus` (`asm/overlay_29_02311C28.s`)
+     *    stores 0 in the countdown (monster +0xC1, `statuses.burn_damage_countdown`
+     *    in pmdsky-debug's `headers/types/dungeon_mode/dungeon_mode.h`), exactly
+     *    as `TryInflictPoisonedStatus` does, so the first beat lands at the next
+     *    end of turn like the poisons': `firstTurn: 1`. Bulbapedia's "every 20
+     *    turns" is not the ROM's.
+     *  - No random interval: a draw per beat would be a gameplay-stream change
+     *    every party client has to make the same way, and EoS has none.
      */
     statusDot: {
         poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
         badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
-        burn: { damage: 2, everyTurns: 3 },
+        burn: { damage: 6, everyTurns: 50, firstTurn: 1 },
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
@@ -3869,8 +4161,8 @@ export const BALANCE = {
      * not to the total afterwards, so the log line, the HP that leaves the
      * ally and the HP a Leech Seed hands its seeder are all the same number.
      * The product is rounded to a whole HP, so a value between 0 and 1 only
-     * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
-     * and poison beat but leaves the 1-HP Leech Seed drain at 1. `0` is the
+     * changes a DoT it can actually move: 0.5 halves the 2-HP poison beat
+     * but leaves the 1-HP Leech Seed drain at 1. `0` is the
      * explicit off switch — no tick damage on allies at all, while durations
      * still count down and statuses still expire on schedule.
      *
@@ -3954,14 +4246,40 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
-     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
-     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
-     * a Gengar that curses twice has spent its floor.
+     * Ghost Curse: the cursed bleeds a share of its OWN max HP every
+     * `curseEveryTurns` ticks for `curseTurns`, each beat
+     * `max(curseMinDamage, floor(maxHp * curseMaxHpFraction))` (owner,
+     * 2026-12-20, #7048 (b): the flat 2 HP it used to be meant nothing past
+     * the early game). Its user's price is EoS's own, half its current HP
+     * (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile: a
+     * Gengar that curses twice has spent its floor.
+     *
+     * All four numbers are Explorers of Sky's, read from the ROM like the
+     * poisons (#5509). pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L525-L545) counts `curse_damage_countdown`
+     * down each turn, and on zero deals `(max_hp_stat + max_hp_boost) / 4`
+     * (capped at `MAX_HP_LIMIT`, 999), at least 1, and re-arms the countdown
+     * to `CURSE_DAMAGE_COOLDOWN` 3 (pmdsky-debug `symbols/overlay10.yml`, NA
+     * 0x22C44BC; pret `asm/overlay_10_022C4394.s` L173-L175). The length is
+     * `CURSE_TURN_RANGE` [3, 9) (NA 0x22C4784), so 3 to 8 turns, read the
+     * way `move-rules/trapping.ts` reads EoS's ranges: one beat or two,
+     * a quarter or a half of max HP. EoS's 999 cap is left out: nothing but a
+     * boss stands above it here, and a boss has `curseBossMaxHpFraction`.
      */
-    curseDamage: 2,
-    curseEveryTurns: 2,
-    curseTurns: 10,
+    curseMaxHpFraction: 1 / 4,
+    curseMinDamage: 1,
+    curseEveryTurns: 3,
+    curseTurns: { min: 3, max: 8 },
+    /**
+     * The most one Curse beat takes from a BOSS, as a share of the boss's
+     * own max HP. This game's addition: a raid boss carries
+     * `raidBossHpMultiplier` (8, plus 4 a teammate) times a body's HP, so
+     * EoS's quarter would be a quarter of a raid's whole fight for one move.
+     * A boss also halves the length (doc 03 §1), and its curse is held to
+     * `curseEveryTurns` turns, so it takes one beat at most: none when the
+     * halved roll is shorter than the cadence.
+     */
+    curseBossMaxHpFraction: 1 / 16,
     /** Taunt: only damaging moves for this many turns (EoS runs it short). */
     tauntTurns: 5,
     /** Encore: the target repeats its last move for this many turns. */
@@ -3985,12 +4303,26 @@ export const BALANCE = {
      */
     decoyHp: 20,
     /**
-     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes this
-     * much every `bindEveryTurns` ticks while its BINDER is still adjacent.
-     * The binder walking away frees it immediately — that is the half of the
-     * mechanic the generic `immobilized` state never had.
+     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes
+     * `max(bindMinDamage, floor(maxHp * bindMaxHpFraction))` every
+     * `bindEveryTurns` ticks while its BINDER is still adjacent. The binder
+     * walking away frees it immediately — that is the half of the mechanic
+     * the generic `immobilized` state never had.
+     *
+     * The share of max HP is THIS GAME'S DEPARTURE (owner, 2026-12-20, #7048
+     * (b): a flat 2 meant nothing past the early game). Explorers of Sky's
+     * squeeze is flat. pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L476-L505) deals `CONSTRICTION_DAMAGE` 5
+     * every `ov10_022C4454` 2 turns to a Constriction (Bind, Clamp, Fire
+     * Spin, Whirlpool, Sand Tomb, Magma Storm), and `WRAP_DAMAGE` 6 every
+     * `WRAP_DAMAGE_COOLDOWN` 2 to Wrap's Wrapped (pmdsky-debug
+     * `symbols/overlay10.yml`, NA 0x22C446C, 0x22C4454, 0x22C45D0,
+     * 0x22C45F0; pret `asm/overlay_10_022C4394.s` L95-L115 and
+     * `asm/overlay_10_rodata_022C4584.s` L62-L88). The 2 HP floor is the
+     * old flat beat, so nothing squeezes for less than it did.
      */
-    bindDamage: 2,
+    bindMaxHpFraction: 1 / 16,
+    bindMinDamage: 2,
     bindEveryTurns: 1,
 
     // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───
@@ -4098,6 +4430,15 @@ export const BALANCE = {
      */
     magnetRiseTurns: 10,
     /**
+     * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): how long a flier
+     * or a floater is held on the ground. The main series holds it until it
+     * switches out, which a dungeon has no word for; here it is Magnet
+     * Rise's own ten turns, so the state that knocks a floater down lasts as
+     * long as the one that lifts it. A boss takes it halved, as it takes
+     * any timed affliction.
+     */
+    groundedTurns: 10,
+    /**
      * The self and team states of dungeon moves 1/2, at their Explorers of
      * Sky numbers (Bulbapedia, "Pokémon Mystery Dungeon series"). A range is
      * EoS's own spread, rolled on application like sleep's.
@@ -4131,6 +4472,18 @@ export const BALANCE = {
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**
+     * Wide Open (Glaive Rush, doc 83 §3.11), a move no Mystery Dungeon game
+     * has. The main series leaves the user open "until its next turn": every
+     * move against it hits and deals double damage. The state ends as the
+     * holder's own next turn starts (`STATUS_META.endsAtOwnTurn`), and these
+     * turns of the floor's clock only bound it for a holder that never gets
+     * one. Two, because the clock ticks at the end of the round that laid it
+     * (one turn would end a foe's state before the player's next move).
+     */
+    wideOpenTurns: 2,
+    /** What a strike on a Wide Open body deals, times the damage (the main series' 2). */
+    wideOpenDamageScalar: 2,
+    /**
      * The foe-facing states of dungeon moves 2/2, at their Explorers of Sky
      * numbers (Bulbapedia, "Pokémon Mystery Dungeon series"):
      *
@@ -4142,7 +4495,28 @@ export const BALANCE = {
     pausedTurns: { min: 5, max: 12 },
     healBlockTurns: { min: 5, max: 7 },
     gastroAcidTurns: { min: 6, max: 8 },
+    /**
+     * The type changes laid on a target (doc 98: Soak, Magic Powder, Forest's
+     * Curse, Trick-or-Treat), which no Mystery Dungeon game has. The main
+     * series holds them until a switch; here they last as long as Gastro
+     * Acid, the other state that rewrites what its holder is.
+     */
+    typeChangeTurns: { min: 6, max: 8 },
+    /**
+     * Roosting (Roost, doc 98): the bound, for a holder that never gets a
+     * turn of its own to end it with. Two, for `wideOpenTurns`' reason.
+     */
+    roostingTurns: 2,
     destinyBondTurns: 11,
+    /**
+     * Throat Chop (doc 83 §3.11, #7114): how long its target cannot use a
+     * sound-based move. No Explorers game has the move, and Rescue Team DX's
+     * row names no length, so this is the main series' 2 turns taken one to
+     * one, as §4.9 takes a stage for a move EoS never had. The clock runs at
+     * the end of each round, so a target struck before it acts loses its
+     * sound moves for that action and its next, as in the main series.
+     */
+    throatChopTurns: 2,
     /**
      * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
      * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
@@ -4921,7 +5295,8 @@ export const BALANCE = {
     /**
      * Share of a floor's enemies placed ON its secondary terrain rather than
      * on plain ground, when the terrain can hold anyone at all (water: Water
-     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * dwellers, fliers and Ghosts; lava: Fire types; chasm: fliers and
+     * Ghosts). A quarter is
      * enough that the river reads as inhabited without the floor's roster
      * collapsing into whatever happens to swim.
      */
@@ -5023,6 +5398,170 @@ export const BALANCE = {
         boardTreasureChance: 0.06,
         boardTreasureMinDifficulty: 5,
     },
+    /** Explorers of Sky's exclusive items (doc 88): each knob says whether its number is the source's. */
+    exclusiveItems: {
+        /**
+         * The share of eligible daily notices that also pay a type Dust
+         * (`town/lib/missions/board-dust.ts`, which says who is eligible).
+         * Doc 88 gives no rate, so this is a starting value to tune. The
+         * real boards of 2026 to 2031 then offer 195 to 212 Dusts a year,
+         * about one every two days.
+         */
+        boardDustChance: 0.5,
+        /**
+         * Only a box from before 2026-12-22 (the plain `treasure_box` id): a
+         * box that knows its foe reads the three numbers after this one.
+         * The chance that a Treasure Box holds an item for the team
+         * (`shared/lib/items/treasure-box.ts`): one that helps a species in
+         * the party when Xatu opens it. The rest of the time it is any of
+         * the box's 220 items. The source gives no rate, so this is a
+         * starting value to tune.
+         */
+        treasureBoxTeamShare: 0.5,
+        /**
+         * Hunting (owner, 2026-12-22): when a Treasure Box holds an exclusive
+         * item, the chance it is one that helps the foe that left the box.
+         * The rest of the time it is any of the box's 220 items.
+         */
+        treasureBoxFoeShare: 0.5,
+        /**
+         * The letdown (owner, 2026-12-22, "2/10"): the chance that a
+         * Treasure Box holds an ordinary item a job pays instead of an
+         * exclusive one. Explorers of Sky's is about 4 in 10. Rolled before
+         * `treasureBoxFoeShare`, so 20% of boxes are ordinary, 40% fit the
+         * foe and 40% are any of the 220.
+         */
+        treasureBoxOrdinaryShare: 0.2,
+        /**
+         * Whose reward list the ordinary item is from: a board notice of
+         * this many stars (pmd-contracts' `BOARD_REWARD_TUNING.itemBands`).
+         * Two stars pay common and uncommon items (food, berries, seeds,
+         * orbs), never a deposit box or a band. A starting value to tune.
+         */
+        treasureBoxOrdinaryStars: 2,
+        /**
+         * The chance that a foe the team knocks out on an expedition leaves
+         * a Treasure Box (`TurnEngine.setTreasureBoxChance`). Bosses leave
+         * none. A starting value to tune.
+         */
+        treasureBoxDropChance: 0.02,
+        /**
+         * What `treasureBoxDropChance` is multiplied by when the Pokémon that
+         * made the knockout has a `boxDropUp` egg item (§8 EX-4c). The source
+         * says only "a higher chance", so this is a starting value to tune.
+         */
+        treasureBoxDropUpScalar: 2,
+        /**
+         * What "sometimes" is for the 58 `counterStatus` items (§8 EX-6b):
+         * the chance a hit sets one off. Explorers of Sky's own figure, one
+         * constant every such item reads: `ov10_022C45B4`, 30 (pret/pmd-sky
+         * at 0952645, `asm/overlay_10_rodata_022C4584.s`), rolled as
+         * `DungeonRandInt(100) < 30` in `src/overlay_29_0230BBAC.c`.
+         */
+        counterStatusChance: 0.3,
+        /**
+         * The reactions to a hit (§8 EX-6c): turning Invisible (Heart
+         * Brooch), speeding up (Eon Veil) and slowing the attacker (Slowpoke
+         * Hat, Spina-Scarf). EoS rolls the counter statuses' own constant,
+         * `ov10_022C45B4`, for them (the table `ov29_023535DC`).
+         */
+        hitReactionChance: 0.3,
+        /**
+         * The lake trio's Robes (§8 EX-6c, `lowHpWarp`): EoS's
+         * `ov10_022C45B0`, 50, while HP is under a quarter of the maximum
+         * (`HasLowHealth`, `src/dungeon_logic_4.c`).
+         */
+        lowHpWarpChance: 0.5,
+        lowHpWarpFraction: 0.25,
+        /**
+         * The three birds' Veils (§8 EX-6c, `endureChance`): the chance a
+         * fatal hit leaves 1 HP. EoS's `ov10_022C4834`, 50
+         * (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        endureChance: 0.5,
+        /**
+         * Rainbow Veil (§8 EX-6c, `statusReflect`): the chance a status move
+         * goes back at its user. EoS's `ov10_022C483C`, 60, rolled in
+         * `ExecuteMoveEffect` (`asm/overlay_29_0232E864.s`).
+         */
+        statusBounceChance: 0.6,
+        /**
+         * Chatot Scarf (§8 EX-6c, `moveReflect`): the chance a foe's move
+         * goes back at it. EoS's `CHATOT_SCARF_BOUNCE_CHANCE`, 20
+         * (`src/dungeon_parameters_1.c`).
+         */
+        moveBounceChance: 0.2,
+        /**
+         * How much likelier a Kecleon Shop is on every floor of a run whose
+         * team has a `kecleonShopUp` item (§8 EX-6d): EoS's
+         * `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER`, 0x133 in 8.8 fixed point,
+         * about ×1.2 (`asm/overlay_10_rodata_022C464C.s`).
+         */
+        kecleonShopChanceScale: 0x133 / 0x100,
+        /**
+         * The same for Hidden Stairs (`hiddenStairsUp`): EoS's
+         * `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER`, 0x133 too. It scales
+         * `hiddenStairsChance`.
+         */
+        hiddenStairsChanceScale: 0x133 / 0x100,
+        /**
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6d).
+         * With a `pickupUp` item, the chance that Pickup also works for a
+         * holder whose hands are full, sending its find to the Treasure Bag.
+         * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
+         * `ov10_022C4858`, 0x159, ×1.35), but this game's Pickup always
+         * works with empty hands, so there is no chance here to raise. The
+         * number is EoS's raised one; what it rolls for is this game's rule.
+         */
+        pickupFullHandsChance: 0.33,
+        /**
+         * The HP a `berryHeal` item gives back when its holder eats or
+         * drinks anything (§8 EX-6h), flat, on top of what the food does. The
+         * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
+         * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
+         * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
+         */
+        berryHealHp: 10,
+        /**
+         * The share of the plain Exp. award an `xpScale` item adds (§8
+         * EX-6h): EoS's `EXCLUSIVE_ITEM_EXP_BOOST`, 12 (percent,
+         * `asm/overlay_10_rodata_022C4584.s`), added in `AddExpSpecial`
+         * (`src/dungeon_logic_2.c`). The wiki the source table was read from
+         * rounds it to 1.1; the owner chose EoS's (2026-12-22).
+         */
+        expBoost: 0.12,
+        /**
+         * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
+         * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
+         * (`asm/overlay_10_rodata_022C4584.s`), rolled in `ApplyDamage`
+         * (`src/overlay_29_02308FBC.c`).
+         */
+        ppOnDamageChance: 0.3,
+        /** The PP that comes back, to one move that is missing some: the 1 of `RestoreRandomMovePP(defender, defender, 1, 0)` there. */
+        ppOnDamageAmount: 1,
+        /**
+         * How far a straight throw flies under Long Toss (§8 EX-6f): EoS's 99
+         * tiles, in place of its 10 (`UseThrowableItem`,
+         * `asm/overlay_29_022F52CC.s`). A wall or a body stops it first.
+         */
+        longTossRange: 99,
+        /**
+         * The chance that a foe knocked out by the holder of a `pokeDropUp`
+         * item leaves Poké (§8 EX-6g), when it left no box. EoS's
+         * `ov10_022C4650`, 10 (`asm/overlay_10_rodata_022C464C.s`), rolled at
+         * the end of `TrySpawnEnemyItemDrop` (`src/overlay_29_0230F8AC.c`).
+         * No other foe there leaves Poké either.
+         */
+        pokeDropChance: 0.1,
+        /**
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6g). The
+         * type AI Brooch turns its holder into when a Fairy move hits it. EoS
+         * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
+         * Fire, Poison and Steel resist Fairy; Steel is the one that table
+         * already gives for two types (Poison and Dragon).
+         */
+        fairyResistType: 'Steel' as const,
+    },
     /**
      * Shopkeepers and their posse use the Lv90 row of ZappedAmpharos's Level
      * Up Stats FAQ (v1.01a), #352: 330 HP and 255 in every combat stat,
@@ -5044,6 +5583,13 @@ export const BALANCE = {
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
+    /**
+     * A rank tier's money and items are paid once per save (owner
+     * 2026-12-19, Discord #bugs 12-18: steal, drop a tier, climb back, and
+     * the tier paid again). Climbing back into a tier already paid gives
+     * this instead, about an Escape Orb's worth (`rankUpsFor`).
+     */
+    rankRepeatReward: { itemId: 'escape_orb', qty: 1 },
 
     /**
      * White impact flashes: each preset is the NOMINAL length in ms that
@@ -5297,16 +5843,40 @@ export const BALANCE = {
      * dungeon level (owner, 2026-12-04, after the Discord feedback that
      * early dungeons should lay no traps, as no early Mystery Dungeon game
      * does). Both were flat before: 5 and 20 on every floor, DL 3 included.
-     * The last row is that old value, which is Explorers of Sky's usual
-     * mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8 Mt. Blaze to
-     * Buried Relic, 9-11 Lightning Field to Northwind Field, 12-14
-     * Surrounded Sea to Aegis Cave: Rock.
+     * The last row's trap density is that old value, which is Explorers of
+     * Sky's usual mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8
+     * Mt. Blaze to Buried Relic, 9-11 Lightning Field to Northwind Field,
+     * 12-14 Surrounded Sea to Aegis Cave: Rock.
+     *
+     * The Monster House chances were 5/10/15/20 until generator 20 (owner,
+     * Discord 2026-12-19: "swung a little too far on the later dungeons").
+     * Once generator 18 built houses at all, a player met one on about 18%
+     * of floors from DL 15 (about 20,000 registry floors measured; a floor
+     * with a Kecleon Shop never has one), so one run in twenty met four or
+     * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
+     * gets the same chance: no registry row or override moves it, and
+     * `floor-generation-profile.spec.ts` measures each band's rate on real
+     * floors.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
-     * 1 lays none, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles are drawn from
-     * the same tiles, `trapIdentityAt`). The wiki's floor-generation page
-     * states those counts from this table.
+     * 1 lays none, 2 lays exactly 1, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles
+     * are drawn from the same tiles, `trapIdentityAt`). The wiki's
+     * floor-generation page states those counts from this table.
+     *
+     * DL 9-11 was density 1 from 2026-12-04 to generator 21, so it laid
+     * none, against the owner's intent of one a floor (answered on #5508,
+     * 2026-12-06). It is 2 now: one trap a floor.
+     *
+     * `houseTrapMax` is how many traps a Monster House lays among its items
+     * (`monster_house_trap_max`, generator 21; player report 2026-12-19: six
+     * traps in one small room on a DL 15+ floor). The house picks 6-7 of its
+     * tiles and makes each a trap on a coin flip, Explorers of Sky's rule, so
+     * a house laid about 3.5 traps (up to 7) on top of the floor's own. Now a
+     * pick past the cap lays nothing: neither a trap nor an item, so the
+     * house's loot does not grow. The cap is half the floor's own density,
+     * rounded down (2 at DL 15+, 1 at DL 12-14), and 0 below DL 12, where a
+     * floor's own one trap is the band's whole share.
      *
      * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
      * `floorGenerationProps` lays into every floor at a dungeon level: an
@@ -5316,11 +5886,11 @@ export const BALANCE = {
      * stays flat (4) on purpose.
      */
     floorHazardsByDL: [
-        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
-        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 10 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 15 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 20 },
+        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0, houseTrapMax: 0 },
+        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5, houseTrapMax: 0 },
+        { maxDL: 11, trapDensity: 2, monsterHouseChance: 8, houseTrapMax: 0 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10, houseTrapMax: 1 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12, houseTrapMax: 2 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
@@ -5494,8 +6064,9 @@ export const BALANCE = {
      * Nothing in EoS guarantees one, and a floor with trap density 0 lays
      * none. Ours does the same through `trapIdentityAt` (weight 4 in
      * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
-     * never had one (`floorHazardsByDL` lays no traps there) and a floor
-     * from DL 15 had about 8-9%.
+     * never had one (`floorHazardsByDL` laid no traps there) and a floor
+     * from DL 15 had about 8-9%. Since generator 21 a DL 9-11 floor lays one
+     * trap, which may be a Wonder Tile; DL 1-8 still lays none.
      *
      * This roll is the step past EoS: a seeded per-floor chance, independent
      * of trap density, of one more Wonder Tile on a plain room tile
@@ -5530,6 +6101,12 @@ export const BALANCE = {
     throwArcHeightPx: 28,
     throwArcHeightPerPixel: 0.3,
     throwSpriteScale: 0.8,
+    /**
+     * Trawl's gathering (doc 95 §4.3): every item on the floor reaches the
+     * leader together, however far off it lay, so the pick opens after one
+     * beat on every floor. Under the turn loop's 2s animation bound.
+     */
+    trawlGatherMs: 600,
     /**
      * The box a furniture piece's own art is contain-fitted into on a dungeon
      * floor tile (and in flight when thrown): the size of an `item/` sprite,
@@ -5850,6 +6427,11 @@ export const BALANCE = {
      *   (Solar Beam, Fly, Dig: one turn charging, one striking).
      * - `allyRecoilWeight`: recoil taken, as a share of the user's own max
      *   HP, is subtracted at this weight.
+     * - `allySelfConfusionCost`: a rampage that leaves its user confused
+     *   (Outrage, Thrash, Petal Dance, Raging Fury: doc 83 §3.1) costs this
+     *   much, times the odds a strike lands. Half a foe, as a knockout is
+     *   worth: 7 to 12 turns of half its actions going astray, so a partner
+     *   does not rampage on a foe a plain hit finishes.
      * - `allyWeakTypePickerLean`: Weak-Type Picker's extra lean on a
      *   super-effective hit (×1.5 on that foe's value).
      * - `allyIqTargetLean`: Efficiency Expert's lean toward a hurt foe
@@ -5860,6 +6442,7 @@ export const BALANCE = {
     allyPpTieShare: 0.1,
     allyChargeMoveShare: 0.5,
     allyRecoilWeight: 1,
+    allySelfConfusionCost: 0.5,
     allyWeakTypePickerLean: 0.5,
     allyIqTargetLean: 0.5,
     /**
@@ -6544,6 +7127,20 @@ export const BALANCE = {
      */
     rosterCap: 1000,
     /**
+     * The warning before that wall (doc 93 §5.3 item 3), counted back from
+     * `rosterCap` so it moves with it: it starts `belowCap` places short of
+     * the cap, and the square's notice repeats every `step` Pokémon after.
+     * Read through `rosterCapWarningStep`, never on its own.
+     */
+    rosterCapWarning: { belowCap: 50, step: 10 },
+    /**
+     * Gummis for spare duplicates set free (owner 2026-12-22, doc 28 §6): a
+     * spare is 1 point and a spare shiny `shinyPoints`; every
+     * `pointsPerGummi` points of ONE release give 1 Gummi, at most
+     * `gummisPerDay` a game day. Read through `duplicateThanks`.
+     */
+    duplicateThanks: { pointsPerGummi: 5, shinyPoints: 5, gummisPerDay: 3 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not
@@ -6885,12 +7482,11 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
-     * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
+     * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
-     * inside it). Off removes the toggle entirely; on still needs the device
+     * inside it). Off leaves 2D alone; on still needs the device
      * to pass the capability gate (`features/home/services/home-3d-capability.ts`),
-     * and 3D is the default until a player picks 2D (owner playtest
-     * 2026-10-07). The view's own
+     * and a player has no 2D to choose (owner 2026-12-21). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
      * forces it on for one page regardless.
      */
@@ -7032,6 +7628,15 @@ export const BALANCE = {
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
     fishContestBonus: 5,
+    /**
+     * Fishing in dungeon water (doc 27 §2.3, owner 2026-12-22): a cast spends
+     * one turn, and this is its chance of a bite. A bite then rolls as the
+     * pond's does, junk included, and junk reads as no bite: about 22% of
+     * casts land a Pokémon.
+     */
+    dungeonFishBiteChance: 0.3,
+    /** Pokémon landed per dungeon floor before its water goes quiet (doc 27 §2.3). */
+    dungeonFishCatchesPerFloor: 2,
     // ─── Lakeside 3D presentation (doc 44) ───
     /** The catch's leap from the bobber to the jetty (ms). */
     fish3dLeapMs: 800,
@@ -7237,6 +7842,8 @@ export const BALANCE = {
     terrainSeedFlowerCap: 2,
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
+    /** Rooms the home built of the furniture packs may have, per deed; it starts with as many as there are, four at most. */
+    packHomeRoomsByTier: [1, 2, 4, 6, 8],
     /**
      * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
@@ -7431,6 +8038,15 @@ export const BALANCE = {
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
     },
+    /**
+     * How much of the furniture packs is for sale on a day (`waresToday`,
+     * owner 2026-12-21: "we can't just offer all furniture items on sale").
+     * Every department offers everything it sells once in `cycleDays`, a
+     * day's share of it at a time and never fewer than `minPerDepartment`,
+     * so nothing is away for more than two cycles. The featured room's set
+     * is on top.
+     */
+    waresFurniture: { cycleDays: 45, minPerDepartment: 4 },
 
     // ─── Crafting (doc 53) ───
     /**
@@ -7757,6 +8373,18 @@ export const BALANCE = {
          * a radiant seed with this chance. Clones of a radiant stay radiant.
          */
         radiantChance: 0.2,
+        /**
+         * Two blooms of a species' `specialCross` parent colour (two black
+         * roses) that breed give its child colour (a gold rose) with this
+         * chance. The rest of their seeds are the parents' own colour.
+         */
+        specialCrossChance: 0.25,
+        /**
+         * Breeds on the garden shelf a day, both stock beds of each
+         * (`flowerSeedShelf`). Nine breeds rotate, so three a day bring every
+         * one round again every third day.
+         */
+        seedBreedsPerDay: 3,
         /** Yard tickets for a species' first radiant bloom, once ever. */
         radiantTickets: 10,
         /**
@@ -7890,6 +8518,33 @@ export const BALANCE = {
         tokenTimeoutMs: 5_000,
         requestTimeoutMs: 6_000,
         cacheMs: 30_000,
+    },
+    /**
+     * Friends chat (doc 84 §4, `FriendMessagesService`): direct messages
+     * between mutual friends through the Zosma relay.
+     *
+     *  - `tokenRefreshMarginS`: a new friends token is fetched this long
+     *    before the last one expires (`WORLD_FRIENDS_TOKEN_TTL_S`, 900 s), so
+     *    the relay never holds an expired one, which reads as no friends at
+     *    all. About two minutes (doc 84 §4.1).
+     *  - `tokenTimeoutMs`: the token fetch (`POST /pmd/world/friends-token`),
+     *    one api-time hop, as the world ticket's.
+     *  - `tokenRetryMs`: after a fetch that got no token (offline, a 5xx, a
+     *    429), the next try. A refusal that is an answer (signed out, no
+     *    consent, a ban) is not retried until the next `welcome`. One a
+     *    minute keeps well inside the route's own bucket
+     *    (`world-friends-token`, 120 an hour).
+     *  - `historyLinesPerFriend` and `historyMaxConversations`: the local
+     *    history's bounds (doc 84 §4.4, `DmHistory`): past 100 lines a
+     *    conversation drops its oldest, and a 31st conversation drops the
+     *    least recently active one whole.
+     */
+    friendMessages: {
+        tokenRefreshMarginS: 120,
+        tokenTimeoutMs: 8_000,
+        tokenRetryMs: 60_000,
+        historyLinesPerFriend: 100,
+        historyMaxConversations: 30,
     },
     /**
      * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
@@ -8049,6 +8704,20 @@ export const BALANCE = {
      */
     focusZoomResetMs: 300,
     /**
+     * The page held at scroll 0 (`provideViewportScrollPin`): iOS scrolls it
+     * to keep a focused field above the keyboard and can leave it scrolled
+     * when the keyboard closes (in-game report 2026-12-19, a misclicked chat
+     * field). `settleMs` is the second look after a field lets go, once the
+     * keyboard's closing animation (about 250ms) is over. `keyboardMinPx` is
+     * how much shorter than the page the visual viewport must be to count as
+     * a keyboard being up: Safari's collapsing toolbars move it by well under
+     * this, and the smallest phone keyboard covers well over it.
+     */
+    viewportScrollPin: {
+        settleMs: 350,
+        keyboardMinPx: 120,
+    },
+    /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
      * than running off the edge (`bubbleWrapWidth`).
@@ -8117,6 +8786,41 @@ export const BALANCE = {
         reaction: 300,
         performance: 600,
     },
+    /**
+     * The emotes a body does by itself on a town map (owner 2026-12-19,
+     * Discord #feedback "Emote features:"; `idle-emotes.ts`): no purchase,
+     * nothing added to the wheel, the wheel's own send path.
+     *
+     * - `spinCircleMs`: running in circles this long spins the walker (the
+     *   `anim.spin` row). Circling is the heading turning one way while the
+     *   walker moves, at least one full turn in all.
+     * - `spinMaxStraightMs`: a stretch with no turn longer than this is a
+     *   straight walk, and the count starts again. Keyboard circling turns in
+     *   45° steps a few hundred ms apart; walking a square round a building
+     *   holds each side longer than this.
+     * - `spinReverseDeg`: turning back the other way by more than this (a
+     *   figure-eight's crossover) starts the count again; less is the jitter
+     *   of keys rolled under a thumb.
+     * - `spinBreakDeg`: a heading jump this large in one frame is a reversal
+     *   (left to right), never a step round a circle.
+     * - `spinSendDelayMs`: the walker stops when the spin starts, and the
+     *   spin is sent this long after, so a peer's ghost, drawn up to
+     *   `ghostInterp.ceilMs` in the past, has stopped too before it hears it
+     *   (a ghost's walk ends a held emote, as the walker's does).
+     * - `afkNapMs`: no input for this long and the walker naps (the
+     *   `anim.nap` row), if its species has a Sleep or Laying animation.
+     * - `afkCheckMs`: how often the nap is checked for, on a timer of its
+     *   own so a hidden tab, whose frames have stopped, still falls asleep.
+     */
+    idleEmotes: {
+        spinCircleMs: 5_000,
+        spinMaxStraightMs: 1_000,
+        spinReverseDeg: 90,
+        spinBreakDeg: 135,
+        spinSendDelayMs: 600,
+        afkNapMs: 120_000,
+        afkCheckMs: 1_000,
+    },
 
     // ─── The Wardrobe shelf at Kecleon Wares (2026-10-04) ───
     /**
@@ -8130,6 +8834,15 @@ export const BALANCE = {
         plain: 450,
         fancy: 1200,
     },
+    /**
+     * How long the wardrobe's preview strip waits after the last change to
+     * the draft look before it asks the game for its pictures (parent #7316,
+     * `WardrobePreviewComponent`). Each picture is a sheet load and a
+     * texture export per facing, five a set, so a run of presses on the
+     * nudge pad asks once, when it settles. Short enough that one press
+     * still reads as an immediate redraw.
+     */
+    wardrobePreviewDebounceMs: 200,
     /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
@@ -8216,6 +8929,15 @@ export const BALANCE = {
 
     // ─── Outdoor maps (doc 32 §6, DistrictScene) ───
     /**
+     * How stale square v5's CDN manifest (`square-v5-manifest.ts`) may be,
+     * ms. It is fetched with `?v=<now / this>`, so the edge and the browser
+     * each keep one copy at most this long, whatever the CDN's 30-day TTL and
+     * its one cached copy per `Origin`: an upload of new art reaches players
+     * within a minute with no purge (owner 2026-12-19, #7222). Each new value
+     * is one miss per edge location, on a file of about 100 bytes.
+     */
+    squareV5ManifestFreshMs: 60_000,
+    /**
      * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
      * the west road, and the districts.
      *
@@ -8256,6 +8978,8 @@ export const BALANCE = {
         party: 40,
         guild: 38,
         visitor: 38,
+        /** Croagunk's Swap Shop on v5, 98 px from Xatu: clear of his 56 (doc 88 §5). */
+        swapshop: 38,
     },
     /**
      * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`
@@ -8382,6 +9106,17 @@ export const BALANCE = {
     stadiumControlsHoldMs: 6_000,
     stadiumControlsFadeMs: 800,
     /**
+     * The longest the Stadium keeps the loading curtain down for its cast
+     * (`castSettledWithin`, doc 66 §4). The room is drawn at once and the
+     * cast loads one sheet after another, so the curtain waits for them
+     * rather than lifting over an empty floor. Past this the curtain lifts
+     * anyway and whoever is still loading walks on late: well below the
+     * curtain's own `sceneLoading.timeLimitMs` (30 s) and a hung sheet's
+     * `spriteRequestTimeoutMs` (20 s), and above its slow line (5 s), so a
+     * slow link reads as slow before the floor is given up on.
+     */
+    stadiumCastWaitMs: 8_000,
+    /**
      * How long the world map (doc 41) holds its loading panel for the
      * painting before it opens on the CSS placeholder instead. The art is
      * ~64 KB and `WorldMapArtService` starts it when the square comes up, so
@@ -8393,7 +9128,7 @@ export const BALANCE = {
     walkerWalkPxPerSecond: WALKER_WALK_PX_PER_SECOND,
     /**
      * `HubWorldPlayer`'s sprint pace — hold Sprint (`INPUT_ACTIONS.SPRINT`:
-     * Shift / B / pad Ⓑ by default, remappable in Controls) — world px a
+     * Shift / pad Ⓑ by default, remappable in Controls) — world px a
      * second. Towns, the square, the plot and the club all walk on it (the
      * club times `CLUB_WALK.scale`, the scale it draws the body at:
      * `HubWorldPlayer.paceScale`, so it is the same pace in body lengths).
@@ -8755,6 +9490,17 @@ export const BALANCE = {
          * gives EoS's number). A female of a two-gender species never does.
          */
         itemChance: 0.5,
+        /**
+         * Whether a hatchling is saved with roster origin `egg` (doc 91 §4),
+         * through `hatchlingRosterOrigin`. OFF until api-time is deployed
+         * with the pmd-contracts that accepts `egg` in the save's roster
+         * origin: the enum is closed, so an api-time older than that refuses
+         * the WHOLE blob on a push, and the player's cloud save stops. Off,
+         * a hatchling is saved `unfiled`, as it was before `egg` existed.
+         * Turn it on once that api-time is live; nothing migrates the
+         * hatchlings saved `unfiled` before then.
+         */
+        saveOriginEgg: false as boolean,
     },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter
@@ -9011,7 +9757,7 @@ export const BALANCE = {
         /**
          * A sprinting chef's pace over the walk, DERIVED from the district
          * walker's own sprint (`walkerRunPxPerSecond / walkerWalkPxPerSecond`,
-         * 1.5), so Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ) moves a
+         * 1.5), so Sprint (`INPUT_ACTIONS.SPRINT`: Shift / pad Ⓑ) moves a
          * chef exactly as it moves the walker in the square (owner
          * 2026-11-26, movement parity). A sprinting chef covers that distance
          * in two half-steps a tick (`moveChefs`), each no longer than a
@@ -9634,6 +10380,42 @@ export const BALANCE = {
         tombstoneDays: 90,
     },
 
+    /** A job of ours the party says is done (doc 100 §4.8, `job-evidence.ts`). */
+    partyJobs: {
+        /**
+         * How near a client the shared floor has to have a member for our
+         * game to believe they reached it, in tiles. Reaching a client means
+         * standing beside it (1); the rest is a lagging player's last steps,
+         * which the host may have refused after their own game took them.
+         */
+        clientReachTiles: 3,
+    },
+
+    /**
+     * Goods from other players (doc 100 §4.8, `received-goods.ts`): what a
+     * trade, a throw, a floor item a teammate dropped and a rescue's
+     * thank-you bring in, counted together.
+     */
+    partyGoods: {
+        /** The most items a day, all ways together. Copies count one each. */
+        itemsPerDay: 50,
+        /**
+         * Lines kept in the save's list of what came in; the oldest goes
+         * first. `received-goods.spec.ts` holds the fullest list to an
+         * eighth of the save contract's `townRecordsBytes`.
+         */
+        listMax: 150,
+        /** Longest player name a line keeps, UTF-16 units. */
+        nameMaxLength: 32,
+        /**
+         * The most one beaten foe can leave on a floor: the item it carried,
+         * a Pay Day pile, a Collector's box and a Treasure Box. A party
+         * believes no more of a floor's own drops than this for each foe
+         * beaten (`party-goods.ts`).
+         */
+        floorDropsPerFoe: 4,
+    },
+
     /**
      * Save slots (`SaveSlotsService`). A switch backs the slot it is leaving
      * up before it reloads, and waits at most this long for that push: a slow
@@ -9711,6 +10493,8 @@ export const BALANCE = {
     vowPage: {
         /** One letter of the answer, with one pen stroke. */
         letterMs: 70,
+        /** One pen sound at a time: the file lasts a second. */
+        strokeMs: 1000,
         /** The written page sliding away into the Team Log. */
         slideMs: 600,
     },
@@ -9861,13 +10645,27 @@ export const MINECRAFT_LINK = {
  */
 export const REGISTRY = {
     /**
-     * HTTP writes one drain may spend. Deliberately far below the hourly
+     * HTTP writes one drain may spend on mints and redemptions (releases have
+     * `drainReleaseBudget`). Deliberately far below the hourly
      * bucket: hub entries are minutes apart, so a long queue still empties
      * over a session, and a player who does nothing but re-enter the square
      * cannot exhaust the hour in a minute. Non-HTTP work (retiring a legacy
      * mint, skipping one whose context was never stored) costs nothing.
      */
     drainWriteBudget: 6,
+    /**
+     * Releases one pass may send, apart from `drainWriteBudget`: api-time
+     * takes 300 an hour (doc 93 §3.2), so five full passes fit in one. A
+     * batch may be a whole roster set free at once; what a pass leaves
+     * waits for the next one.
+     */
+    drainReleaseBudget: 60,
+    /**
+     * Releases in a row that may be answered with an error worth retrying (a
+     * 5xx, an unreadable answer) before the pass takes it for an outage. One
+     * row the register keeps failing on is passed over instead.
+     */
+    releaseMissLimit: 3,
     /**
      * Gap between writes inside one drain. The hourly bucket does not care
      * about spacing; the EDGE does — an instant burst of six is what a
@@ -9880,10 +10678,11 @@ export const REGISTRY = {
     writeMaxBackoffMs: 900_000,
     /**
      * How long before asking for an attestation again once one did not
-     * arrive. Hub entry asks on every visit, and with the register's public
-     * key still unpublished (`REGISTRY_PUBLIC_KEY_SPKI_B64` is empty) EVERY
-     * answer fails verification and nothing is cached — so without a
-     * cooldown the request fires on every single walk into the square.
+     * arrive. Hub entry asks on every visit, and whenever answers fail
+     * verification (a build with no register key, or a dev build against a
+     * local api-time's ephemeral key, fails every one) nothing is cached, so
+     * without a cooldown the request fires on every single walk into the
+     * square.
      */
     attestationRetryMs: 900_000,
     /**
@@ -9982,6 +10781,23 @@ export const BOARD = {
     /** Accepted missions a team may carry at once (doc 05 §2). */
     maxAcceptedMissions: 8,
     /**
+     * Of those, how many may be player rescues: SOS calls taken off the
+     * Rescue Post or typed in as a code (ids under `player-rescue-`). Every
+     * one rides the same run, so this is also the most a team can rescue
+     * in one run (owner, Discord "Bot Rescues" 2026-12-10, decided
+     * 2026-12-19: was the job cap's 8). The job cap still counts them.
+     */
+    maxAcceptedRescues: 4,
+    /**
+     * The share of daily RESCUE notices whose "???" is the rescued Pokémon,
+     * who asks to join the team once the turn-in is over (`board-recruit.ts`;
+     * owner 2026-12-19: "on a rare occasion ... there is a chance to recruit
+     * the pokemon"; asking first decided 2026-12-21).
+     * About two of a day's notices are rescues, so this is one every five
+     * days or so. A notice whose "???" is an Egg never carries it.
+     */
+    rescueRecruitChance: 0.1,
+    /**
      * How long a turn-in waits for `POST /pmd/board/complete` before it pays
      * locally as an offline claim. The turn-in waits at all because a job
      * the server refuses as out of its window must not pay here either.
@@ -10064,6 +10880,14 @@ export const SAVE_SYNC = {
      * during floor play (`RUN_IN_PLAY`).
      */
     hideFlushGapMs: 15_000,
+    /**
+     * How long the server's last answer about the save (a pull, a PUT that
+     * landed) is trusted to still describe what it holds. A push later than
+     * this pulls first, so a page left open while another device played asks
+     * instead of overwriting (user 2321, 2026-12-21). api-time allows 120
+     * pulls an hour; this is at most 60.
+     */
+    agreementMs: 60_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
@@ -10149,6 +10973,11 @@ export function getFloorTrapDensity(dungeonLevel: number): number {
 /** Generator monster_house_chance (percent) for a dungeon level (see floorHazardsByDL). */
 export function getMonsterHouseChance(dungeonLevel: number): number {
     return floorHazardsFor(dungeonLevel).monsterHouseChance;
+}
+
+/** Generator monster_house_trap_max: the traps a Monster House may lay at a dungeon level (see floorHazardsByDL). */
+export function getMonsterHouseTrapMax(dungeonLevel: number): number {
+    return floorHazardsFor(dungeonLevel).houseTrapMax;
 }
 
 /** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */

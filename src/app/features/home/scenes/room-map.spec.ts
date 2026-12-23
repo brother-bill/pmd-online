@@ -7,6 +7,7 @@ import {
     roomWalkBounds,
     safeRoomCell,
     atRoomDoor,
+    besideRoomDoor,
     houseHasBackRoom,
     innerDoorOf,
     onInnerDoor,
@@ -87,6 +88,10 @@ describe('saved bases become walkable rooms', () => {
                 const room: RoomLayout = { id: 'main', w, h, placed: [] };
                 expect(atRoomDoor(room, roomDoor(room))).toBe(true);
                 expect(atRoomDoor(room, { x: 1, y: 1 })).toBe(false);
+                const door = roomDoor(room);
+                expect(besideRoomDoor(room, { x: door.x - 1, y: door.y })).toBe(true);
+                expect(besideRoomDoor(room, { x: door.x, y: door.y - 1 })).toBe(true);
+                expect(besideRoomDoor(room, { x: door.x + 1, y: door.y - 1 })).toBe(false);
             }
         }
     });

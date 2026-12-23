@@ -139,6 +139,11 @@ gap**, not a claim to enumerate all 759 files mentioned in its loader.
 Completing individual credits requires the original acquisition records and
 a bucket listing from the asset owner; neither is present in this checkout.
 
+The Dungeon Gate's thumbnails (`feature/gate/thumb/<tileset>.png`, 104,
+staged in `docs/reference/gate-thumbs/`) are cut by `scripts/gate-thumbs.ts`
+from the tiles of `tilesets/<tileset>/dungeon-atlas.png` and nothing else, so
+their provenance is that tileset's.
+
 PMDODump/RawAsset art in `tilesets/`, `particle/`, `item/`, `bg/`, `icon/`,
 `objects/` and `beam/` retains the category provenance in
 [asset-pipeline.md](asset-pipeline.md) and the preserved lock. Individual
@@ -194,6 +199,22 @@ Their release treatment remains the owner's recorded decision under ticket
 How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
+### Sentry Duty footprint cards (`feature/sentry-duty/footprints/`)
+
+The 42 footprint prints Sentry Duty shows beside a visitor's silhouette
+(doc 87 §5.3) are **the main series' footprint art**, © Nintendo /
+Creatures Inc. / GAME FREAK inc.: 36 from Brilliant Diamond / Shining
+Pearl, 6 from the Generation V games, each taken from its Bulbagarden
+Archives file page and recolored to one brown (`#5c3e24`) on a transparent
+32×32 canvas. The owner decided on 2026-12-20 to ship them with credits.
+Each file's `manual.json` row names the species, the games and the file
+page; no individual artist, ripper or editor is recorded, and the rows
+carry no sha256 yet, because the files were staged for an upload (job
+10702) and were not on the CDN when the rows were written. No reuse
+license is established for them; the credit records where they came from.
+The seven blank cards (species that leave no print) are transparent files
+the game never fetches, so they have no row.
+
 ### The guild stairwell on square v5 (`feature/hub-world/square-v5/`)
 
 The Lampkeepers' Guild's stairwell, east of Ampharos's shop, and its banner
@@ -247,6 +268,7 @@ third-party work, and the records below are the project's own.
 | Rank badge: Guildmaster (`item/Rank_Badge_Guildmaster.None.png`) | 1 | PixelLab, 16x16, 2026-11-18, styled after the six `Rank_Badge_*` items above | `rank.config.ts` (tier 10's `artBadge` row) |
 | The Partner's hand bell (`feature/story/hand-bell.png`), the evening bell vignette's prop | 1 | PixelLab, 16x16, 2026-11-18 | `vignette-bell-cutscene.ts` (`VIGNETTE_BELL_ART`) |
 | Berries PMDO draws no sprite for: Pecha, Cheri, Chesto, Rawst, Aspear (`item/Berry_<Name>.None.png`) | 5 | PixelLab, 16x16, 2026-12-07, styled after PMDODump's `item/Berry_Oran.None.png`; made and published by the operator, look approved by the owner | `docs/art/orders/2026-12-04-berry-seed-icons.md` (rows 1 to 5); `item-registry.ts` (the berry rows); `berry-seed-icons.spec.ts` |
+| Guild emblem parts: 8 frames and 12 symbols, each drawn at 24 and 64 px (`ui/guild-emblem-{shapes,symbols}-{24,64}.png`) | 20 x 2 | PixelLab, styled after `ui/type-icons.png`; five key values, no hue, recolored by the client; made and published by the operator, the redraw approved by the owner on 2026-12-21 | `docs/art/orders/2026-12-14-guild-emblem-parts.md`; `guild-emblem-art.ts`; `guild-emblem-art.spec.ts` (the fixture strips under `src/testing/fixtures/guild-emblem/`) |
 | Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labeled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
 | Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
 | Spinda's Café art set, v1 (shipped 2026-11-06 under `feature/cafe/v1/`: the room and station atlas `cafe-art.{png,json}`, `facade.png` and the HUD's `ui/*.png`; carried unchanged into `feature/cafe/v2/`) | 15 + 2 + 1 | PixelLab, 2026-11-06: `create_image_pro` for the table, stool, chopping board, plate, pan, bin, drying rack, Shuckle juice press, call bell, radio, window, wall menu board, Spinda emblem, potted plant and facade; `create_ui_asset` for the dialog panel and the HUD kit (the red menu buttons); `create_topdown_tileset` for the rug body. A crop of north-v3 as the style reference, palette-locked to `style-guide.md`'s colors; 332 generations. No PixelLab job is recorded for the rest of the set's 72 PNGs: the counter is hand-laid (a rejected counter run was its color reference), the pot is hand-drawn, the dirty plate and the plate stack are derived from the clean plate, and the floors, walls, stove, sink, pass, crates, door and HUD icons carry no tool record. The build script draws the stove's embers, the pot's steam, the mop, the sconce and the runner's joins | `docs/design/cafe-art/pixellab-ids.md` ("Used in the set": job ids and picks; rejected runs; style references); `docs/design/cafe-art/inventory.md`; doc 45 §19; commit bd8e8157 (#1342) |
@@ -260,6 +282,8 @@ third-party work, and the records below are the project's own.
 | Chartroom Study set: 2D sheets (`objects/Chart_*.None`, 2026-11-24) and 3D models (`models/chart_*.glb`) | 8 + 7 | Sheets: one PixelLab batch, `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat compass rug) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1 (`face_limit` 10000 for the one-cell pieces, 12000 for the map table and the map chest), each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/chart.json` (the briefs); `art-order/provenance/chart.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
 | Snug Burrow set: 2D sheets (`objects/Burrow_*.None`, 2026-11-24) and 3D models (`models/burrow_*.glb`) | 10 + 9 | Sheets: PixelLab `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat curtains) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1, each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/burrow.json` (the briefs); `art-order/provenance/burrow.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
 | Emberglow Parlor set: 2D sheets (`objects/Ember_*.None`, 2026-11-24) and 3D models (`models/ember_*.glb`) | 9 + 8 | Sheets: one PixelLab batch, `create_image_pro`, the piece's `styleRef` sheet as the style image and a render of its approved model (the set board's crop for the flat drapes) as the reference, palette-locked to the set's materials with a `#3a2115` outline, then palette-snapped and cleaned by hand; some pieces were drawn by hand in code where the generator failed. Models: Tripo3D `image_to_image` (seedream_v5) then `image_to_3d` v3.1 (`face_limit` 12000 for the chimney breast and the piano bench, 10000 for the six one-cell pieces), each master palette-baked to the set's materials before its tiers were derived; one `manual.json` row per model | `docs/art/furniture-sets-2026-11/art-order/ember.json` (the briefs); `art-order/provenance/ember.json` (task ids, masters, fixes, tier counts, hashes, the sheet batch); `manual.json` |
+| World map: the moving sea (`feature/world-map/sea.png`) | 1 | PixelLab `animate_image_pixminimax`, seed 7474, 2026-12-22, from a crop of the map's own painting (`wide-painted.png`) as the first and last frame. Frames 2 to 8 are PixelLab's, cut to the open water and put back on the painting's six sea colors by script; frame 1 is the painting's own water. Look approved by the owner on 2026-12-22 | `docs/art/orders/2026-12-22-world-map-sea-strip.md` ("What was drawn": the job id); `docs/reference/world-map-art/motion/sea/` (raw frames, `pick.json`, scripts, check) |
+| World map: the "you are here" arrow (`feature/world-map/marker-party.png`) | 1 | PixelLab `create_image_pro`, 2026-12-22, job `5deec678`, candidate 8; the light rim and the second frame (the first, one pixel lower) are added by script. The owner's pick of three on 2026-12-22 | `docs/art/orders/2026-12-22-world-map-party-marker.md` ("The record"); `docs/reference/world-map-art/motion/marker-party/` (raw output, scripts, check) |
 
 Shipped by the operator with **no tool recorded either way**, and so not in
 the notices' generated-art table: the 31 front-on redraws
@@ -267,9 +291,13 @@ the notices' generated-art table: the 31 front-on redraws
 (commit 3707d3fb) and `Crop_Reviver.None` (commit 58db9212). Name the tool
 here and in the notices if it turns out to be a generator.
 
-Not generated: the world-map art (`docs/reference/world-map-art/PROMPTS.md`
-says so, and it is staged, not published), the favicon (a sprite crop) and the
-title film (rendered from game assets by `scripts/title-film`).
+Not generated: the rest of the world-map art, the favicon (a sprite crop) and
+the title film (rendered from game assets by `scripts/title-film`). The
+world map's painting, node frames and emblems are drawn by the project's own
+scripts (`docs/reference/world-map-art/PROMPTS.md`). Its drifting clouds
+(`feature/world-map/sky.png`) are the painting's own clouds, cut out by a
+script; PixelLab's first version of them was turned down and nothing of it is
+in the file (`docs/art/orders/2026-12-22-world-map-sky-strip.md`).
 
 PixelLab's terms were read on 2026-10-13 (last updated 2025-11-23): the
 maker owns the output and may use it for any purpose without permission, bar

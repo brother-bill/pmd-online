@@ -51,6 +51,7 @@ function setup(opts: { editorOpen?: boolean; home3d?: boolean; readOnly?: boolea
     const editorOpen = signal(opts.editorOpen ?? true);
     const home3dOpen = signal(opts.home3d ?? false);
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+        view2d: { camp: () => false, room: () => false },
         interiorOpen: true,
         houseSet: {},
         cursorRect: { visible: true, x: 200, y: 100, width: 32, height: 16 },
@@ -150,6 +151,7 @@ function tapSetup(opts: { drawable?: boolean; underCursor?: boolean; held?: stri
         previewAt: vi.fn(),
     };
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+        view2d: { camp: () => false, room: () => false },
         interiorOpen: true,
         houseSet: {},
         sitting: null,

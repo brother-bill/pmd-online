@@ -21,7 +21,7 @@ import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { HomeVisitRequestService } from '../../../services/home-visit-request.service';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
-import type { Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
+import type { BlockedPlayer, Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -44,8 +44,10 @@ import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/
 import { PlayerBadgesComponent } from '../../../../../shared/components/player-badges/player-badges.component';
 import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { ChatService } from '../../../../multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
-import type { FriendsOutcome } from '../../../../multiplayer/services/friends.service';
+import type { FriendsActionResult, FriendsOutcome } from '../../../../multiplayer/services/friends.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { FriendActionComponent, friendCardName } from '../../../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import { FriendPlotsService } from '../../../services/friend-plots.service';
@@ -96,7 +98,8 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
  * ## The selected card's actions
  *
  * A card stays ONE button. What else can be done with the selected card —
- * Add friend, Accept / Decline, Remove friend — lives in an action area
+ * Add friend, Accept / Decline, Message, Remove friend, Block, Unblock —
+ * lives in an action area
  * BELOW the list, with focus of its own, rather than as a second button
  * inside a list row. Only a canonical account card ever gets one: a live
  * peer, a model home and my own card have none, and nothing is guessed from
@@ -104,6 +107,25 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
  * and what it captured — account, dialog, the friend — is checked again
  * after the answer, after the DELETE and when the focus move it schedules
  * actually runs, so an account switch or a newer prompt in between wins.
+ * Block (doc 84 §4.2) asks and checks the same way.
+ *
+ * ## Online, Message and Blocked (doc 84 §4)
+ *
+ * A friend a direct message would reach (`FriendMessagesService`'s
+ * `onlineFriendIds`) opens their detail line with the word Online, inside
+ * the card's one button and so in its accessible name, and gets Message,
+ * which closes this dialog and opens the chat on them.
+ *
+ * The Friends tab's "Blocked players" button is a toggle (`aria-pressed`)
+ * that swaps the one list for the players I have blocked, whose action is
+ * Unblock. It swaps rather than adding a list under the friends: there may
+ * be 200 of them, and a windowed-list dialog owns no scroller (doc 29 §7b).
+ *
+ * Blocking also mutes their pseudonym, the name they carry in Zosma: the
+ * relay drops a blocked player's party invites only while it holds my
+ * friends token, which it does not with "Friends can message me" off, and a
+ * mute declines them always (`PartyInviteService`). Unblocking leaves the
+ * mute, and says so.
  *
  * Row height is uniform WITHIN a tab, which is all a measured window needs:
  * directory rows are two lines, model rows are three (the authored
@@ -146,13 +168,24 @@ export const HOME_VISIT_FACE = new InjectionToken<HomeVisitFace>('HOME_VISIT_FAC
 export type HomeVisitResult = VisitTarget | { kind: 'home' };
 
 /** What activating a card does: walk in, or hand over to the action area. */
-type RowKind = 'visit' | 'incoming' | 'outgoing';
+type RowKind = 'visit' | 'incoming' | 'outgoing' | 'blocked';
 
 /** Whose friends-tab state a scheduled callback was started under. */
 interface ActionOwner {
     version: number;
     userId: number | null;
     epoch: number;
+}
+
+/** What Remove and Block each ask and send (`part`); the words are i18n keys. */
+interface PartingAsk {
+    title: string;
+    body: string;
+    confirm: string;
+    cancel: string;
+    send: () => Promise<FriendsActionResult>;
+    /** What a success says, or null for the service's own outcome line. */
+    done: string | null;
 }
 
 /** One card, whichever tab it came from (doc 29 §7b). */
@@ -169,6 +202,8 @@ interface VisitRow {
     /** The account's badges (#6137), off its card: none for a row with no card. */
     badges: readonly PlayerBadgeView[];
     teamName: string;
+    /** A friend a message would reach now: the word Online opens the detail line. */
+    online?: boolean;
     detail: string;
     /**
      * The third line, or `null` when this TAB has none. Not optional: a tab
@@ -230,10 +265,10 @@ interface VisitRow {
                 }
                 } @else if (tab() === 'model') {
                 <p class="quiet" role="note">{{ t('story.home.visit.model.intro') }}</p>
-                } @else if (tab() === 'friends' && friendsView() === 'ready' && friends.failure()) {
+                } @else if (tab() === 'friends' && listView() === 'ready' && listFailure()) {
                 <!-- A refresh failed after a good load: the lists shown are
                      the last verified ones, and saying so beats hiding them. -->
-                <p class="quiet" role="note">{{ t('story.home.visit.friends.stale') }}</p>
+                <p class="quiet" role="note">{{ t(blockedShown() ? 'story.friends.blocked.stale' : 'story.home.visit.friends.stale') }}</p>
                 }
 
                 <!-- ONE list for every tab. A card is one button, so this is
@@ -274,7 +309,7 @@ interface VisitRow {
                                          each means is in the actions below. -->
                                     <app-player-badges inline [badges]="row.badges" />
                                 </span>
-                                <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
+                                <span class="card-detail" appAutoScrollLine>@if (row.online) {<span class="online">{{ t('story.friends.online') }}</span> · }{{ row.detail }}</span>
                                 <!-- Rendered whenever the TAB has blurbs, even
                                      if this entry's is empty: one short row
                                      among tall ones is a window that no longer
@@ -293,23 +328,51 @@ interface VisitRow {
 
                 <!-- The selected card's actions, OUTSIDE the list: a card is
                      one button, and this area takes focus of its own. -->
+                <div class="under-list">
                 @if (actionRow(); as row) {
                 <div
                     class="row-actions"
                     role="group"
                     [attr.aria-label]="t('story.home.visit.friends.actions', { team: row.teamName })">
-                    @if (row.kind === 'visit' && tab() === 'friends') {
+                    @if (row.kind === 'blocked') {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [attr.aria-label]="t('story.friends.block.unblock-name', { team: row.teamName })"
+                        [attr.aria-disabled]="friends.isUnblockBusy(row.card.userId) ? 'true' : null"
+                        (click)="unblock(row.card)">
+                        {{ t('story.friends.block.unblock') }}
+                    </button>
+                    } @else if (row.kind === 'visit' && tab() === 'friends') {
+                    @if (chat.canMessage(row.card.userId)) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [attr.aria-label]="t('story.friends.message.name', { team: row.teamName })"
+                        (click)="message(row.card)">
+                        {{ t('story.friends.message.label') }}
+                    </button>
+                    }
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="t('story.home.visit.friends.remove.name', { team: row.teamName })"
-                        [attr.aria-disabled]="removing() ? 'true' : null"
-                        [attr.aria-describedby]="removing() ? 'pmd-visit-remove-reason' : null"
+                        [attr.aria-disabled]="parting() ? 'true' : null"
+                        [attr.aria-describedby]="parting() ? 'pmd-visit-parting-reason' : null"
                         (click)="confirmRemove(row.card)">
                         {{ t('story.home.visit.friends.remove.label') }}
                     </button>
-                    @if (removing()) {
-                    <span class="reason" id="pmd-visit-remove-reason">{{ t('story.friends.action.reason.busy') }}</span>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [attr.aria-label]="t('story.friends.block.name', { team: row.teamName })"
+                        [attr.aria-disabled]="parting() ? 'true' : null"
+                        [attr.aria-describedby]="parting() ? 'pmd-visit-parting-reason' : null"
+                        (click)="confirmBlock(row.card)">
+                        {{ t('story.friends.block.label') }}
+                    </button>
+                    @if (parting()) {
+                    <span class="reason" id="pmd-visit-parting-reason">{{ t('story.friends.action.reason.busy') }}</span>
                     }
                     } @else {
                     <app-friend-action [card]="row.card" (outcome)="announce($event)" />
@@ -317,6 +380,17 @@ interface VisitRow {
                     <app-player-badges class="row-badges" [badges]="row.badges" />
                 </div>
                 }
+                <!-- On the actions' line, so it takes no height from the list. -->
+                @if (tab() === 'friends' && signedIn()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="action blocked-toggle"
+                    [attr.aria-pressed]="blockedShown()"
+                    (click)="toggleBlocked()">
+                    {{ t('story.friends.blocked.title') }}
+                </button>
+                }
+                </div>
 
                 @if (tab() === 'friends') {
                 @if (!signedIn()) {
@@ -333,12 +407,12 @@ interface VisitRow {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action retry"
-                    [attr.aria-disabled]="friends.loading() ? 'true' : null"
+                    [attr.aria-disabled]="listLoading() ? 'true' : null"
                     (click)="retryFriends()">
                     {{ t('story.home.visit.friends.retry') }}
                 </button>
                 }
-                @if (signedIn()) {
+                @if (signedIn() && !blockedShown()) {
                 <!-- My deeds (doc 22 §6.4): the exits work without visiting,
                      so a host going private never traps a deed. -->
                 <section class="deeds" data-slot="my-deeds" aria-labelledby="pmd-visit-deeds-title">
@@ -690,6 +764,22 @@ interface VisitRow {
                 color: rgba(255, 255, 255, 0.78);
             }
 
+            .online {
+                color: var(--pmd-ok);
+            }
+
+            .under-list {
+                display: flex;
+                flex: none;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0 6px;
+            }
+
+            .blocked-toggle {
+                margin: 4px 0 0 auto;
+            }
+
             .retry,
             .deeds-retry {
                 align-self: flex-start;
@@ -763,6 +853,8 @@ export class HomeVisitDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     protected readonly friends = inject(FriendsService);
+    private readonly friendMessages = inject(FriendMessagesService);
+    protected readonly chat = inject(ChatService);
     protected readonly plots = inject(FriendPlotsService);
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly crashReports = inject(CrashReportService);
@@ -798,12 +890,12 @@ export class HomeVisitDialogComponent {
     private actionEpoch = 0;
     private destroyed = false;
 
-    /** The friend whose removal is in progress, under the account that asked. */
-    private readonly removal = signal<{ userId: number; version: number; owner: number | null } | null>(null);
-    /** Read against the CURRENT account: an old account's pending remove never locks a new one out. */
-    protected readonly removing = computed(() => {
-        const removal = this.removal();
-        return !!removal && removal.version === this.auth.accountVersion && removal.owner === (this.auth.user()?.id ?? null);
+    /** The friend whose removal or block is in progress, under the account that asked. */
+    private readonly pendingParting = signal<{ version: number; owner: number | null } | null>(null);
+    /** Read against the CURRENT account: an old account's pending one never locks a new one out. */
+    protected readonly parting = computed(() => {
+        const pending = this.pendingParting();
+        return !!pending && pending.version === this.auth.accountVersion && pending.owner === (this.auth.user()?.id ?? null);
     });
 
     /** Labels resolved here: the strip prints strings, not keys. */
@@ -861,10 +953,25 @@ export class HomeVisitDialogComponent {
         return this.friends.failure() ? 'failed' : 'unknown';
     });
 
+    /** The Friends tab's Blocked players button is pressed. */
+    private readonly blockedPressed = signal(false);
+    /** The Friends tab shows the players I have blocked instead of my friends. */
+    protected readonly blockedShown = computed(() => this.tab() === 'friends' && this.signedIn() && this.blockedPressed());
+
+    /** `friendsView` of whichever list the Friends tab shows. */
+    protected readonly listView = computed(() => {
+        if (!this.blockedShown()) return this.friendsView();
+        if (this.friends.blocks() !== null) return 'ready';
+        if (this.friends.blocksLoading()) return 'loading';
+        return this.friends.blocksFailure() ? 'failed' : 'unknown';
+    });
+    protected readonly listFailure = computed(() => (this.blockedShown() ? this.friends.blocksFailure() : this.friends.failure()));
+    protected readonly listLoading = computed(() => (this.blockedShown() ? this.friends.blocksLoading() : this.friends.loading()));
+
     /** A Retry whenever the lists are not known-good — never a dead end. */
     protected readonly friendsRetry = computed(() => {
-        const view = this.friendsView();
-        return view === 'failed' || view === 'unknown' || (view === 'ready' && this.friends.failure() !== null);
+        const view = this.listView();
+        return view === 'failed' || view === 'unknown' || (view === 'ready' && this.listFailure() !== null);
     });
 
     /**
@@ -875,12 +982,15 @@ export class HomeVisitDialogComponent {
      */
     private readonly friendRows = computed<VisitRow[]>(() => {
         if (this.friendsView() !== 'ready') return [];
+        const online = new Set(this.friendMessages.onlineFriendIds());
         return [
             ...(this.friends.incoming() ?? []).map(request => this.requestRow(request, 'incoming')),
-            ...(this.friends.friends() ?? []).map(friend => this.friendRow(friend)),
+            ...(this.friends.friends() ?? []).map(friend => this.friendRow(friend, online.has(friend.userId))),
             ...(this.friends.outgoing() ?? []).map(request => this.requestRow(request, 'outgoing')),
         ];
     });
+
+    private readonly blockedRows = computed<VisitRow[]>(() => (this.friends.blocks() ?? []).map(player => this.blockedRow(player)));
 
     /**
      * "The road is quiet today." — shown when the server did not answer, or
@@ -892,6 +1002,7 @@ export class HomeVisitDialogComponent {
      * directory, and their detail line still says "live".
      */
     protected readonly rows = computed<VisitRow[]>(() => {
+        if (this.blockedShown()) return this.blockedRows();
         if (this.tab() === 'friends') return this.friendRows();
         if (this.tab() === 'model') {
             return this.modelEntries().map(entry => ({
@@ -964,6 +1075,8 @@ export class HomeVisitDialogComponent {
         this.t(
             this.tab() === 'model'
                 ? 'story.home.visit.tab.model'
+                : this.blockedShown()
+                  ? 'story.friends.blocked.title'
                 : this.tab() === 'friends'
                   ? 'story.home.visit.tab.friends'
                   : 'story.home.visit.directory.title',
@@ -972,17 +1085,18 @@ export class HomeVisitDialogComponent {
 
     protected readonly emptyMessage = computed(() => {
         if (this.tab() !== 'friends') return this.t('story.home.visit.directory.none');
-        switch (this.friendsView()) {
+        const blocked = this.blockedShown();
+        switch (this.listView()) {
             case 'signed-out':
                 return this.t(this.friendsFace ? 'story.friends.menu.signed-out' : 'story.home.visit.friends.signed-out');
             case 'loading':
-                return this.t('story.home.visit.friends.loading');
+                return this.t(blocked ? 'story.friends.blocked.loading' : 'story.home.visit.friends.loading');
             case 'failed':
-                return this.t(this.friends.failure()?.key ?? 'story.friends.outcome.unavailable');
+                return this.t(this.listFailure()?.key ?? 'story.friends.outcome.unavailable');
             case 'unknown':
-                return this.t('story.home.visit.friends.unknown');
+                return this.t(blocked ? 'story.friends.blocked.unknown' : 'story.home.visit.friends.unknown');
             case 'ready':
-                return this.t('story.home.visit.friends.none');
+                return this.t(blocked ? 'story.friends.blocked.none' : 'story.home.visit.friends.none');
         }
     });
 
@@ -994,7 +1108,16 @@ export class HomeVisitDialogComponent {
     protected switchTab(tab: VisitTab): void {
         if (this.tab() === tab) return;
         this.tab.set(tab);
+        this.blockedPressed.set(false);
         this.list()?.toEdge(-1);
+    }
+
+    /** Swap the friends for the players I have blocked, read afresh each time, or back. */
+    protected toggleBlocked(): void {
+        const shown = !this.blockedPressed();
+        this.blockedPressed.set(shown);
+        this.list()?.toEdge(-1);
+        if (shown) void this.friends.refreshBlocks();
     }
 
     /**
@@ -1033,7 +1156,7 @@ export class HomeVisitDialogComponent {
         // card names its leader's species and nothing else (no coat travels
         // with it from api-time), so this is the species' own face.
         effect(() => {
-            const species = [...new Set(this.friendRows().flatMap(row => (row.portraitSpecies ? [row.portraitSpecies] : [])))];
+            const species = [...new Set([...this.friendRows(), ...this.blockedRows()].flatMap(row => (row.portraitSpecies ? [row.portraitSpecies] : [])))];
             if (species.length > 0) untracked(() => void this.art.load(species.map(speciesPortrait)));
         });
     }
@@ -1064,8 +1187,17 @@ export class HomeVisitDialogComponent {
         const owner = this.captureOwner();
         await this.friends.refresh();
         if (!announce || !this.owns(owner)) return;
-        const failure = this.friends.failure();
-        this.notice.set(this.t(failure ? failure.key : 'story.home.visit.friends.loaded'));
+        this.announceLoad(this.friends.failure(), 'story.home.visit.friends.loaded');
+    }
+
+    private async retryBlocks(): Promise<void> {
+        const owner = this.captureOwner();
+        await this.friends.refreshBlocks();
+        if (this.owns(owner)) this.announceLoad(this.friends.blocksFailure(), 'story.friends.blocked.loaded');
+    }
+
+    private announceLoad(failure: FriendsOutcome | null, loadedKey: string): void {
+        this.notice.set(this.t(failure ? failure.key : loadedKey));
     }
 
     protected retryDeeds(): void {
@@ -1145,8 +1277,8 @@ export class HomeVisitDialogComponent {
     }
 
     protected retryFriends(): void {
-        if (this.friends.loading()) return;
-        void this.loadFriends(true);
+        if (this.listLoading()) return;
+        void (this.blockedShown() ? this.retryBlocks() : this.loadFriends(true));
     }
 
     /** Directory key -> visit target; the key's prefix says which kind. */
@@ -1166,7 +1298,7 @@ export class HomeVisitDialogComponent {
     }
 
     /** A friend's card is a visit to their home, by account id — never by name. */
-    private friendRow(friend: Friend): VisitRow {
+    private friendRow(friend: Friend, online: boolean): VisitRow {
         const teamName = friendCardName(friend);
         return {
             key: `friend:${friend.userId}`,
@@ -1175,6 +1307,7 @@ export class HomeVisitDialogComponent {
             badge: rankBadgeView(friend.rankTier),
             badges: this.badgesOf(friend),
             teamName,
+            online,
             detail: `${this.leaderName(friend)} · ${this.t('story.home.visit.friends.friend')}`,
             blurb: this.aliasLine(friend),
             portraitSpecies: friend.leaderSpecies,
@@ -1196,6 +1329,21 @@ export class HomeVisitDialogComponent {
             )}`,
             blurb: this.aliasLine(card),
             portraitSpecies: card.leaderSpecies,
+            target: null,
+        };
+    }
+
+    private blockedRow(player: BlockedPlayer): VisitRow {
+        return {
+            key: `blocked:${player.userId}`,
+            kind: 'blocked',
+            card: player,
+            badge: rankBadgeView(player.rankTier),
+            badges: this.badgesOf(player),
+            teamName: friendCardName(player),
+            detail: `${this.leaderName(player)} · ${this.t('story.friends.blocked.row')}`,
+            blurb: this.aliasLine(player),
+            portraitSpecies: player.leaderSpecies,
             target: null,
         };
     }
@@ -1230,7 +1378,8 @@ export class HomeVisitDialogComponent {
 
     /**
      * A card's activation. A home walks in; a request has no home yet, so
-     * an incoming one hands focus to its Accept / Decline, and an outgoing
+     * an incoming one hands focus to its Accept / Decline (as a blocked
+     * player's does to Unblock), and an outgoing
      * one (aria-disabled — it is waiting on someone else) does nothing.
      */
     protected activate(row: VisitRow): void {
@@ -1238,7 +1387,7 @@ export class HomeVisitDialogComponent {
             this.pick(row.target);
             return;
         }
-        if (row.kind !== 'incoming') return;
+        if (row.kind !== 'incoming' && row.kind !== 'blocked') return;
         this.host.nativeElement.querySelector<HTMLElement>('.row-actions button')?.focus();
     }
 
@@ -1272,8 +1421,56 @@ export class HomeVisitDialogComponent {
         this.notice.set(this.t(outcome.key));
     }
 
+    /** Message a friend: this dialog goes first, since the chat never opens under one. */
+    protected message(card: Readonly<PlayerCard>): void {
+        this.dialogRef.close();
+        this.chat.openFriendChat(card.userId);
+    }
+
+    protected confirmRemove(card: Readonly<PlayerCard>): Promise<void> {
+        return this.part(card, {
+            title: 'story.home.visit.friends.remove.title',
+            body: 'story.home.visit.friends.remove.body',
+            confirm: 'story.home.visit.friends.remove.confirm',
+            cancel: 'story.home.visit.friends.remove.cancel',
+            send: () => this.friends.remove(card.userId),
+            done: null,
+        });
+    }
+
+    /** Block a friend, after saying what that ends; the mute is what stops their invites (class doc). */
+    protected confirmBlock(card: Readonly<PlayerCard>): Promise<void> {
+        return this.part(card, {
+            title: 'story.friends.block.title',
+            body: 'story.friends.block.body',
+            confirm: 'story.friends.block.confirm',
+            cancel: 'story.friends.block.cancel',
+            send: async () => {
+                const result = await this.friends.block(card.userId);
+                if (result.code === 'success') this.chat.mute(card.alias);
+                return result;
+            },
+            done: 'story.friends.block.done',
+        });
+    }
+
+    /** Lift a block. Nothing it ended comes back, their mute included, which the notice says. */
+    protected async unblock(card: Readonly<PlayerCard>): Promise<void> {
+        if (this.friends.isUnblockBusy(card.userId)) return;
+        const owner = this.captureOwner(++this.actionEpoch);
+        const result = await this.friends.unblock(card.userId);
+        if (result.code === 'stale' || !this.owns(owner)) return;
+        if (result.code !== 'success') {
+            this.announce(result);
+            return;
+        }
+        const key = this.chat.isMuted(card.alias) ? 'story.friends.block.undone-muted' : 'story.friends.block.undone';
+        this.notice.set(this.t(key, { team: friendCardName(card) }));
+        this.refocusList(owner);
+    }
+
     /**
-     * Remove a friend, after asking. Cancel is the focused answer: this
+     * End a friendship (Remove, Block), after asking. Cancel is the focused answer: this
      * cannot be undone from here, and a press that reaches the prompt unread
      * must cost nothing.
      *
@@ -1283,35 +1480,37 @@ export class HomeVisitDialogComponent {
      * `stale`); and the focus move is decided when it RUNS, not when it was
      * scheduled.
      */
-    protected async confirmRemove(card: Readonly<PlayerCard>): Promise<void> {
-        if (this.removing()) return;
+    private async part(card: Readonly<PlayerCard>, ask: PartingAsk): Promise<void> {
+        if (this.parting()) return;
         const owner = this.captureOwner(++this.actionEpoch);
-        const removal = { userId: card.userId, version: owner.version, owner: owner.userId };
-        this.removal.set(removal);
+        const pending = { version: owner.version, owner: owner.userId };
+        this.pendingParting.set(pending);
         try {
             const team = friendCardName(card);
             const confirmed = await this.dialogs.confirm({
-                title: this.t('story.home.visit.friends.remove.title'),
-                body: this.t('story.home.visit.friends.remove.body', { team }),
-                confirmLabel: this.t('story.home.visit.friends.remove.confirm'),
-                cancelLabel: this.t('story.home.visit.friends.remove.cancel'),
+                title: this.t(ask.title, { team }),
+                body: this.t(ask.body, { team }),
+                confirmLabel: this.t(ask.confirm),
+                cancelLabel: this.t(ask.cancel),
                 defaultTo: 'cancel',
             });
             if (!confirmed || !this.owns(owner)) return;
             // Still a friend under this account? A refresh in between may
             // have taken them off already; there is nothing to delete then.
-            if (!this.friends.friends()?.some(friend => friend.userId === card.userId)) return;
-            const result = await this.friends.remove(card.userId);
+            // A block still has its point.
+            if (ask.done === null && !this.friends.friends()?.some(friend => friend.userId === card.userId)) return;
+            const result = await ask.send();
             if (result.code === 'stale' || !this.owns(owner)) return;
-            this.announce(result);
+            if (result.code === 'success' && ask.done) this.notice.set(this.t(ask.done, { team }));
+            else this.announce(result);
             if (result.code === 'success') this.refocusList(owner);
         } finally {
-            if (this.removal() === removal) this.removal.set(null);
+            if (this.pendingParting() === pending) this.pendingParting.set(null);
         }
     }
 
     /**
-     * The removed friend's row (and the Remove button with it) is gone, so
+     * The row that was acted on (and its buttons with it) is gone, so
      * focus goes back to the list's cursor — after the render that removed
      * it, and only if nothing newer owns the screen by then: another action,
      * another account, or another dialog that focus has since moved into.
@@ -1326,7 +1525,7 @@ export class HomeVisitDialogComponent {
                 if (!ours) return;
                 const list = this.list();
                 if (list && list.total() > 0) list.focusCursor();
-                else this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+                else this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], .blocked-toggle')?.focus();
             },
         }, { injector: this.injector });
     }

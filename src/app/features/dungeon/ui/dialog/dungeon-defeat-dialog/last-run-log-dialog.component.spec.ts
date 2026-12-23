@@ -6,12 +6,15 @@ import { Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import {
     DungeonRunService,
     LAST_RUN_LOG_KEY,
     LAST_RUN_LOG_PAGE_SIZE,
 } from '../../../services/dungeon-run.service';
+import { indefiniteItem } from '../../../../../shared/lib/items/indefinite-item';
+import { entityRef } from '../../../../../shared/lib/log-line/log-line';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { provideLastRunLogDialog } from './last-run-log-dialog.component';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
@@ -67,7 +70,7 @@ describe('the hub "Last Expedition" log', () => {
     const tick = () => TestBed.inject(ApplicationRef).tick();
     const pane = () => document.querySelector<HTMLElement>('cdk-dialog-container')!;
     const named = (name: string) => [...pane().querySelectorAll<HTMLButtonElement>('button')]
-        .find(button => button.textContent?.trim() === name)!;
+        .find(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name)!;
     const items = () => [...pane().querySelectorAll('li')].map(li => li.textContent?.trim());
 
     beforeEach(() => {
@@ -128,6 +131,23 @@ describe('the hub "Last Expedition" log', () => {
         gamepad.setVirtualButton(button, false);
         tick();
     }
+
+    it("reads April Fools' words on April 1 over a log that keeps the ordinary key (doc 99)", () => {
+        const today = vi.spyOn(TestBed.inject(GAME_CLOCK), 'gameDay').mockReturnValue('2027-04-01');
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon('Tiny Woods');
+        store.addMessage('dungeon.log.floor.reinforcement');
+        store.endDungeon();
+        open();
+        expect(items().at(-1)).toContain('your taking too long');
+        expect(TestBed.inject(DungeonRunService).lastRunLog()!.lines.map(line => line.key))
+            .toEqual(['dungeon.log.floor.reinforcement']);
+        dialogs.closeAll();
+        today.mockReturnValue('2027-04-02');
+        open();
+        expect(items().at(-1)).toContain('Something is stirring...');
+        today.mockRestore();
+    });
 
     it('opens on an empty state before any run, with a way out', () => {
         open();
@@ -212,6 +232,25 @@ describe('the hub "Last Expedition" log', () => {
         expect(pane().querySelector('h2')?.textContent?.trim()).toBe('Última expedición');
         expect(pane().textContent).toContain('Huida desde el piso S3.');
         expect(named('Anteriores')).toBeTruthy();
+    });
+
+    it('re-translates the item in a line with the line, and leaves a nickname that equals one alone', () => {
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon('Tiny Woods');
+        store.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem('oran_berry') });
+        store.addMessage('dungeon.log.item.heal-hp', { name: entityRef('self', 'Apple'), item: 'Oran Berry', amount: 40 });
+        store.endDungeon();
+        open();
+        expect(items()).toEqual([
+            'Turn 0: You picked up an Oran Berry!',
+            'Turn 0: Apple ate the Oran Berry! Restored 40 HP.',
+        ]);
+        lang.use('es');
+        tick();
+        expect(items()).toEqual([
+            'Turno 0: ¡Recogiste Baya Aranja!',
+            'Turno 0: ¡Apple se comió Baya Aranja! Recuperó 40 PS.',
+        ]);
     });
 
     it('pages with the pad, the keyboard and a tap', () => {

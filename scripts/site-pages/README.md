@@ -31,6 +31,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
 | `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
+| `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists its rows for discussion links |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |

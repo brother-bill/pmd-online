@@ -35,7 +35,9 @@ import {
     hasStatus,
     hasSureShot,
     isExposed,
+    isHeldDown,
     isPoisoned,
+    isWideOpen,
     statusAccuracyStages,
 } from './status-engine';
 import {
@@ -55,6 +57,7 @@ import {
     activeAbilities,
     activeAbility,
 } from './ability-engine';
+import { exclusiveExplosionGuard, exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
 import { genderOf } from './gender';
 import { strikeMoveRank } from './body-move-ranks';
 import {
@@ -67,6 +70,7 @@ import {
 } from './iq-skills';
 import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
+import { liveTypes, retypedContext } from './live-types';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -82,7 +86,10 @@ export interface StrikeUse {
     damageScale?: number;
     /** Another move called this one (`EntityAction.calledMove`): it fights at rank 1 (doc 87 §4). */
     calledMove?: boolean;
-    /** A Magic Bounce turned this status move back on its user, and it is not turned again. */
+    /**
+     * A Magic Bounce or a bag item (Rainbow Veil, Chatot Scarf: doc 88 §8
+     * EX-6c) turned this move back on its user, and it is not turned again.
+     */
     bounced?: boolean;
 }
 
@@ -134,17 +141,21 @@ function wonderSkinScalar(move: Pick<PMDMove, 'id' | 'category'>, target: Dungeo
 /**
  * True when the strike cannot miss, so the resolver draws NO accuracy roll
  * for it: a PMD sure-hit move (accuracy 0), the Sure-Hit Attacker IQ skill,
- * or Sure Shot (Lock-On, Mind Reader). Kept apart from `strikeHitChance`
- * because the draw is skipped only for these, never for a chance that the
- * stages merely push to 1 or above.
+ * Sure Shot (Lock-On, Mind Reader), or a Wide Open `target` (Glaive Rush,
+ * doc 83 §3.11). Kept apart from `strikeHitChance` because the draw is
+ * skipped only for these, never for a chance that the stages merely push to
+ * 1 or above. Wide Open is the target's, so it skips the draw only for a
+ * strike on its holder: every other strike keeps its draw.
  */
-export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): boolean {
+export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity, target: DungeonEntity): boolean {
     // "Sure hit" moves (accuracy === 0 means always hits in PMD)
     if (moveAccuracy === 0) return true;
     // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
     if (iqSureHit(attacker)) return true;
     // Sure Shot (Lock-On, Mind Reader, EoS): the same, for a while.
-    return hasSureShot(attacker);
+    if (hasSureShot(attacker)) return true;
+    // Wide Open (Glaive Rush): every strike on the holder hits.
+    return isWideOpen(target);
 }
 
 /**
@@ -171,7 +182,7 @@ export function strikeHitChance(
     moveId?: string,
     accuracyScalar = 1,
 ): number {
-    if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
+    if (strikeIsSureHit(moveAccuracy, attacker, target)) return 1;
 
     // No Guard on either side (EoS): accuracy and evasion changes, good and
     // bad, count for nothing, and so do the holder's own accuracy and
@@ -292,7 +303,7 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const attackerTypes = attacker.stats.types;
+    const attackerTypes = [...liveTypes(attacker)];
     // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
     const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
@@ -427,6 +438,12 @@ export function onPlayerTeam(body: DungeonEntity): boolean {
     return body.isPlayer === true || body.isAlly === true || body.isRemotePeer === true;
 }
 
+/** A bag item's guard against explosions (doc 88 §8 EX-6f), written only for a body with one. */
+function explosionGuardOf(target: DungeonEntity): Pick<PMDDamageContext, 'defenderExplosionGuard'> {
+    const held = exclusiveExplosionGuard(target.stats);
+    return held ? { defenderExplosionGuard: held.guard } : {};
+}
+
 /** `getPMDMove`, with an unknown move as `null` the way the resolver reads it. */
 function moveOrNull(moveName: string): PMDMove | null {
     try {
@@ -473,6 +490,16 @@ export function strongWindsOf(
 }
 
 /**
+ * The attacker's `typeMatchupUp` items (doc 88 §8 EX-6c), written only when
+ * the bag gives one, so every other strike's context is what it always was.
+ * The enemy AI's estimate for a partner reads it too.
+ */
+export function bagMatchupsOf(attacker: DungeonEntity): Pick<PMDDamageContext, 'attackerMatchups'> {
+    const attackerMatchups = exclusiveTypeMatchups(attacker.stats);
+    return attackerMatchups.length > 0 ? { attackerMatchups } : {};
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -510,7 +537,10 @@ export function strikeDamageContext(
         defenderHp: target.stats.hp,
         // An explosion's bite reads the body's side and live types.
         defenderOnTeam: onPlayerTeam(target),
-        defenderTypes: target.stats.types,
+        defenderTypes: [...liveTypes(target)],
+        ...explosionGuardOf(target),
+        // Both sides' types, when a state or a bag item changed them (docs 98, 88).
+        ...retypedContext(attacker, target),
         // Where a two-turn move's charge turn hid the target (Dig's
         // underground, Fly's sky): read by the moves that double there.
         defenderHiddenIn: hiddenPlaceOf(target.stats.charging?.moveName) ?? undefined,
@@ -519,6 +549,8 @@ export function strikeDamageContext(
         // Stomping Tantrum: the record the user's previous use left
         // (`move-outcome.ts`), not yet overwritten by this one.
         attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Rage Fist: the hits the user has taken on this floor.
+        attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
@@ -540,6 +572,7 @@ export function strikeDamageContext(
         // Foresight / Odor Sleuth: an Exposed Ghost takes Normal and
         // Fighting moves at the type chart's own value.
         ...(isExposed(target) ? { defenderExposed: true } : {}),
+        ...bagMatchupsOf(attacker),
         // Live HP + status state: pinch abilities (Torrent etc.),
         // engine-side HP gates (Defeatist/Multiscale), and the PMD
         // Guts/Marvel Scale modifiers all read these — the full-HP/
@@ -595,6 +628,10 @@ export function strikeDamageContext(
         ...damageAurasOf(attacker, target, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
+        // Smack Down's Grounded (doc 83 §3.11): Gravity for the target alone.
+        // Written only for a held-down target, so every other strike's
+        // context is what it always was.
+        ...(isHeldDown(target) ? { defenderGrounded: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
         ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above

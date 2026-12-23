@@ -71,6 +71,8 @@ describe('shop state across save/resume', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            settleFloorBoosts: vi.fn(async () => undefined),
+            pitPartyReady: async () => true,
             // No story Keeper due here: the resume is not a story descent.
             storyDirector: { bossBeatAt: async () => null },
             changeScene: vi.fn(),
@@ -78,7 +80,7 @@ describe('shop state across save/resume', () => {
         if (mode === 'story') {
             await HubWorldScene.prototype['launchFrozenRun'].call(hub, dungeon, state);
         } else if (mode === 'pit') {
-            HubWorldScene.prototype['launchFrozenPit'].call(hub, state);
+            await HubWorldScene.prototype['launchFrozenPit'].call(hub, state);
         } else {
             expect(await resumeFrozenRaid(run, {
                 weekKey: '2026-W38',

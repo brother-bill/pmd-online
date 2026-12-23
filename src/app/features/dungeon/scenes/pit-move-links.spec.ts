@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { normalizeMoveLinks, toggleMoveLink } from '../lib/progression/move-links';
+import { writePitMovePick } from '../lib/progression/pit-move-picks';
 import { PIT_ENTRY_LEVEL } from '../../../shared/config/pit-config';
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/database/database.service';
 
 /**
  * The Pit's copies and the roster's move links, through the scene's own
- * methods (owner 2026-12-04): a Pit copy starts unlinked, a link made in the
+ * methods (owner 2026-12-04): a rebuilt Pit copy starts unlinked, a link made in the
  * Pit is parked with the run and resumed from it, and none of it is ever
  * written to the roster, so the roster's links are there again after the run.
  */
@@ -46,6 +47,18 @@ describe('the Pit and the roster move links', () => {
         expect(copy.moveLinks?.every(linked => !linked)).toBe(true);
     });
 
+    it('keeps the player moves and their links when all are learnable by the entry level', async () => {
+        // Owner 2026-12-19: Scratch, Growl and Ember are Charmander's by
+        // level 4, so the copy fights with the player's own pick, in its
+        // slots, rather than the level's last four rows.
+        const roster: PmdRosterEntry = { ...rosterLeader(), moves: ['Ember', 'Scratch', 'Growl'], moveLinks: [true, false] };
+        const copy = await pitCopyOf.call({ pitResumeParty: null } as unknown as DungeonScene, roster);
+
+        expect(copy.level).toBe(PIT_ENTRY_LEVEL);
+        expect(copy.moves).toEqual(['Ember', 'Scratch', 'Growl']);
+        expect(copy.moveLinks).toEqual([true, false]);
+    });
+
     it('parks the links made in the Pit with the run, and resumes them from there', async () => {
         const roster = rosterLeader();
         const copy = await pitCopyOf.call({ pitResumeParty: null } as unknown as DungeonScene, roster);
@@ -74,6 +87,35 @@ describe('the Pit and the roster move links', () => {
         );
         expect(resumed.moves).toEqual(copy.moves);
         expect(resumed.moveLinks).toEqual(normalizeMoveLinks(copy.moves, runLinks));
+    });
+
+    it('enters with the moves picked on this device, and a resumed run keeps them after the pick changes', async () => {
+        const roster = rosterLeader();
+        const before = structuredClone(roster);
+        writePitMovePick(roster.id, ['Ember', 'Scratch'], [roster.id]);
+        const copy = await pitCopyOf.call({ pitResumeParty: null } as unknown as DungeonScene, roster);
+        expect(copy.moves).toEqual(['Ember', 'Scratch']);
+        expect(copy.moveLinks).toEqual([false]);
+
+        const snapshot = snapshotPitParty.call({
+            leaderEntry: copy,
+            playerAdapter: {
+                stats: createEntityStats('Charmander', PIT_ENTRY_LEVEL),
+                moves: [...copy.moves],
+                heldItem: null,
+            },
+            turnEngine: { getMoveLinks: () => [false] },
+            entityGrid: { getAllAllies: () => [] },
+            allyRoster: new Map(),
+        } as unknown as DungeonScene) as PmdPitPartyMember[];
+
+        writePitMovePick(roster.id, ['Growl'], [roster.id]);
+        const resumed = await pitCopyOf.call({ pitResumeParty: snapshot } as unknown as DungeonScene, roster);
+        expect(resumed.moves).toEqual(['Ember', 'Scratch']);
+        // A fresh run takes the new pick; the roster never changed.
+        const fresh = await pitCopyOf.call({ pitResumeParty: null } as unknown as DungeonScene, roster);
+        expect(fresh.moves).toEqual(['Growl']);
+        expect(roster).toEqual(before);
     });
 
     it('never writes a Pit link to the roster, so the roster links are back after the run', async () => {

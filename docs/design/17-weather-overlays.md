@@ -261,3 +261,13 @@ not found: TinyWoods" and the floor stayed black. It now only fails on its
 own two files — the idiom `SheetLoaderService` already used, and the reason
 that guard is kept even though the 404 that exposed it is gone: the next
 un-uploaded category will do the same thing.
+
+## Open items
+
+- none (idea, not approved: the asset table marks them "future") The room
+  move backdrops (`Magic_Room.1`, `Trick_Room.1`, `Wonder_Room.1`,
+  `Inverse.11`, `Distortion.11`, `Psychic.11`) and the move backdrops not
+  used yet. Some of the move and dressing sheets already serve the town's
+  biome ambience (`biome-selection.ts`).
+- none (idea, "if it is ever wanted") Snow's visibility half, hung off the
+  `weatherSightRange` seam fog uses; snow ships with hail's chip only.

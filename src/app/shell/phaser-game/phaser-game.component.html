@@ -2,12 +2,12 @@
     <!-- Canvas Injected Here -->
     @if (home3dWalk.isOpen()) {
         <app-home-3d-walk-host />
-    } @else if (home3dWalk.interrupted()) {
+    } @else if (home3dWalk.interrupted() || home3dWalk.offered()) {
         <app-home-3d-walk-host />
     }
     <!-- The camp's 3D view (#3303, B3D-10), in place under the HUD: up
-         while the camp is shown in 3D, interrupted, or merely offered (the
-         host then only declares the dock's "3D view (preview)"). -->
+         while the camp is shown in 3D, interrupted, or offered again after
+         a failure (the host then only declares the dock's "3D view"). -->
     @if (camp3dWalk.isOpen() || camp3dWalk.interrupted() || camp3dWalk.offered()) {
         <app-camp-3d-walk-host />
     }
@@ -17,7 +17,7 @@
     }
     <app-ui-overlay *ngIf="uiOverlayReady()"></app-ui-overlay>
     <!-- The one bottom-right HUD dock (#3112): the chat's resting form, the
-         house's Decorate/Residents and the 3D walk view's "2D view", each
+         house's Decorate/Residents and the walk's "3D view", each
          declared where its logic lives (appHudDockItem). Inside the canvas
          box, so it never straddles a pillarbox bar; after the overlay and
          the walk host, so it stacks above both. -->
@@ -123,6 +123,12 @@
 @if (uiOverlayReady()) {
     <app-scene-replay-banner></app-scene-replay-banner>
 }
+<!-- "Gathering the party…" (doc 66 §4): the square's gate waiting on the
+     party's mission offers or a rescue claim read before the handoff, with
+     the square still live. Renders an empty status region otherwise. -->
+@if (uiOverlayReady()) {
+    <app-gathering-line></app-gathering-line>
+}
 <!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
      the canvas and everything above it, instead of in a dialog. Screen space
      for the chat's reason — it is sized to the real viewport, not the canvas
@@ -130,7 +136,7 @@
 @if (pond.isOpen()) {
     <app-pond-overlay></app-pond-overlay>
 }
-<!-- The home in 3D (ticket #1583): the home editor's 2D/3D toggle, in full
+<!-- The home in 3D (ticket #1583): the home editor in 3D, in full
      view for the pond's reason. The three.js view inside it is behind
      @defer. -->
 @if (home3d.isOpen()) {
@@ -175,6 +181,13 @@
      the overlay gate for the dock and the translations. -->
 @if (uiOverlayReady()) {
     <app-mute-shortcut></app-mute-shortcut>
+}
+<!-- The performance overlay (Ctrl+Shift+F by default, remappable in
+     Controls; Settings → Video → Show performance): the frame rate and what
+     the 3D view draws, for every player. Renders and measures nothing while
+     off. Behind the overlay gate for the font and the translations. -->
+@if (uiOverlayReady()) {
+    <app-performance-overlay></app-performance-overlay>
 }
 <!-- This browser cannot draw the game with WebGL (webgl-support.ts): the
      page instead of the game, with what to try, Try again and the game on

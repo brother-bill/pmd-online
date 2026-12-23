@@ -29,15 +29,18 @@ import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
  * other marker on the map has (WCAG 1.4.1).
  */
 
-const BURIED = { x: 6, y: 0 };
+const BURIED = { x: 6, y: 2 };
 const FLOOR_ITEM = { x: 9, y: 1 };
 
-/** A 12×3 corridor; one wall above it carries a buried item. */
+/**
+ * A 12×4 map: a corridor along y 1, and one wall below it, inside the
+ * border (which never holds a buried item), carries a buried item.
+ */
 function floorTiles(): Tile[][] {
     const tiles: Tile[][] = [];
     for (let x = 0; x < 12; x++) {
         tiles[x] = [];
-        for (let y = 0; y < 3; y++) {
+        for (let y = 0; y < 4; y++) {
             const tile = new Tile();
             tile.terrain_flags.terrain_type =
                 y === 1 ? TerrainType.TERRAIN_NORMAL : TerrainType.TERRAIN_WALL;
@@ -179,6 +182,7 @@ function mountMinimap(opts: { heldItem?: string; explored?: string[]; buried: { 
                     minimapStairs: signal([]),
                     minimapItems: items,
                     minimapTraps: signal([]),
+                    minimapHiddenTraps: signal([]),
                     minimapBuried: buried,
                     downedTeammates: signal([]),
                 },
@@ -215,7 +219,7 @@ function buriedMarkers(frame: Call[], tiles: { x: number; y: number }[]): { x: n
     });
 }
 
-const ALL_TILES = Array.from({ length: 12 * 3 }, (_, i) => `${Math.floor(i / 3)},${i % 3}`);
+const ALL_TILES = Array.from({ length: 12 * 4 }, (_, i) => `${Math.floor(i / 4)},${i % 4}`);
 
 afterEach(() => {
     vi.restoreAllMocks();

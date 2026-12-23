@@ -211,11 +211,11 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         );
     });
 
-    it('full storage refuses the catch with a logged line — never lost silently', async () => {
+    it.each([false, true])('full storage refuses the catch with a logged line — never lost silently (shiny: %s)', async shiny => {
         rosterEntries = Array.from({ length: BALANCE.rosterStorageCap }, () => ({
             partySlot: -1,
         }));
-        await seams.resolvePokemon(pokemonCatch());
+        await seams.resolvePokemon(pokemonCatch({ shiny }));
         expect(addToRoster).not.toHaveBeenCalled();
         expect(savedRecord).toBeNull();
         expect(service.messages()).toContain('story.fishing.msg.storageFull');

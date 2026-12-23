@@ -215,6 +215,7 @@ describe('economy claims — Haggler (kecleon-shop-dialog, HAGGLER_DISCOUNT)', (
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
                         getLeader: async () => leader,
+                        getTownLook: async () => ({ leader }),
                         getBag: async () => BAG,
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
@@ -406,7 +407,14 @@ describe('economy claims — the Secret Bazaar (secret-bazaar.config.ts)', () =>
         // nothing at all, and `applyBazaarOffer` refuses it with
         // `dungeon.log.bazaar.no-swap` and the bag untouched. A3-4b's
         // keepsakes are worth 0 too, so a job's keepsake is never swapped away.
-        const empty = Object.values(ITEM_REGISTRY).filter(item => bazaarTradeReturn(1, item.id, 1) === null);
+        // Every exclusive item is worth 0 too (doc 88 §3): no counter buys one
+        // and Swalot offers it no row, so all of them come back empty.
+        const exclusive = Object.values(ITEM_REGISTRY).filter(item => item.category === 'exclusive');
+        expect(exclusive.length).toBeGreaterThan(600);
+        expect(exclusive.every(item => item.sellPrice === 0 && bazaarTradeReturn(1, item.id, 1) === null)).toBe(true);
+        const empty = Object.values(ITEM_REGISTRY).filter(
+            item => item.category !== 'exclusive' && bazaarTradeReturn(1, item.id, 1) === null,
+        );
         const floorItems = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot && item.sellPrice > 0);
         const cheapest = Math.min(...floorItems.map(item => item.sellPrice));
         // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at

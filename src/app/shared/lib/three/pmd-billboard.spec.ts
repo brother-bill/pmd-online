@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
 import {
-    aimBillboardRim, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE,
+    aimBillboardRim, billboardNudgeToClear, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE,
     PMD_BILLBOARD_SET_FRONT, PmdBillboard,
 } from './pmd-billboard';
 import { billboardCornerDepth } from './pmd-billboard-depth-twin';
-import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
+import { frameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
-import { ActorSteadyScale } from './pmd-actor-scale';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 
 /**
@@ -68,44 +67,41 @@ const POLARS = [F.camera.pitch];
 /** A 1080p desktop, a capped-DPR phone in portrait (390x844 at 2x), and a small pane. */
 const BUFFER_HEIGHTS = [1080, 1688, 480];
 
-describe('PmdBillboard screen scale (doc 44 §5.1, D7)', () => {
-    it('is a whole number of pixels per texel at every doc camera distance, angle and buffer', () => {
-        for (const dist of DISTANCES) {
+describe('PmdBillboard size (owner 2026-12-21: it slid from its place as the camera came near or zoomed)', () => {
+    it('is as big as the floor it stands on says, at every distance, angle and buffer', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        for (const dist of [...DISTANCES, F.camera.startDistance + 0.013]) {
             for (const polar of POLARS) {
                 for (const az of [...F.camera.stops, Math.PI / 2, Math.PI]) {
-                    const camera = cameraAt(az, polar, dist);
                     for (const height of BUFFER_HEIGHTS) {
-                        const scale = billboardTexelScale(camera, anchor, height, F.worldPerTexel);
-                        expect(Number.isInteger(scale), `d=${dist} polar=${polar} az=${az} h=${height}`).toBe(true);
-                        expect(scale).toBeGreaterThanOrEqual(1);
+                        const camera = cameraAt(az, polar, dist);
+                        const viewportPx = new THREE.Vector2(height * camera.aspect, height);
+                        // Off the middle of the view too: a pan must not change it against the floor.
+                        for (const x of [0, 0.7]) {
+                            const feet = anchor.clone().add(new THREE.Vector3(x, 0, 0));
+                            billboard.setAnchor(feet);
+                            billboard.update(0, { camera, viewportPx, tint: new THREE.Color(1, 1, 1), worldPerTexel: F.worldPerTexel });
+                            // Ten texels of the sprite are what ten texels of the world, stood across the view there, cover on screen.
+                            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(10 * F.worldPerTexel);
+                            const across = (feet.clone().add(right).project(camera).x - feet.clone().project(camera).x) * 0.5 * viewportPx.x;
+                            expect(10 * billboard.pxPerTexel, `d=${dist} az=${az} h=${height} x=${x}`).toBeCloseTo(across, 4);
+                        }
                     }
                 }
             }
         }
+        billboard.dispose();
     });
 
-    it('is 6 px per texel at the start pose on a 1080-px buffer, and steps up as the camera closes in (§5.1)', () => {
-        const at = (dist: number) =>
-            billboardTexelScale(cameraAt(F.camera.startAzimuth, F.camera.pitch, dist), anchor, 1080, F.worldPerTexel);
-        expect(at(F.camera.startDistance)).toBe(6);
-        expect(at(F.camera.startDistance - 1)).toBe(7);
-        expect(at(F.camera.startDistance - 2)).toBe(8);
-        expect(at(F.camera.minDistance)).toBeGreaterThan(at(F.camera.startDistance));
-        expect(at(F.camera.maxDistance)).toBeLessThan(at(F.camera.startDistance));
-    });
-
-    it('the billboard feeds that same integer to its shader, and shows its back to the start camera', () => {
+    it('shows its back to the start camera', () => {
         const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
         billboard.setAnchor(anchor);
         const camera = cameraAt(F.camera.startAzimuth, F.camera.pitch, F.camera.startDistance);
-        billboard.update(0, {
-            camera,
-            viewportPx: new THREE.Vector2(1920, 1080),
-            tint: new THREE.Color(1, 1, 1),
-            worldPerTexel: F.worldPerTexel,
-        });
-        expect(billboard.pxPerTexel).toBe(6);
+        billboard.update(0, { camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(1, 1, 1), worldPerTexel: F.worldPerTexel });
         expect(billboard.directionName).toBe('up');
+        // It reads its shadow where it stands, unless `PmdActorSunShadows` moves that.
+        const { uSunStep } = (billboard.mesh.material as THREE.ShaderMaterial).uniforms;
+        expect((uSunStep.value as THREE.Vector3).length()).toBe(0);
         billboard.dispose();
     });
 });
@@ -128,15 +124,15 @@ describe('PmdBillboard hand anchor (doc 44 §5.4)', () => {
         expect(hand!.distanceTo(anchor)).toBeLessThan(0.6);
 
         // Projected back, it lands on the centre of the block the shader
-        // draws that texel into — the same snapped grid as the sprite.
+        // draws that texel into.
         const feet = anchor.clone().project(camera);
-        const origin = snappedFrameOrigin(
+        const origin = frameOrigin(
             { x: (feet.x * 0.5 + 0.5) * 1920, y: (feet.y * 0.5 + 0.5) * 1080 },
             { w: 32, h: 40 },
             8,
-            6,
+            billboard.pxPerTexel,
         );
-        const expected = texelToScreenPx(origin, { x: 20, y: 24 }, 40, 6);
+        const expected = texelToScreenPx(origin, { x: 20, y: 24 }, 40, billboard.pxPerTexel);
         const back = hand!.clone().project(camera);
         expect((back.x * 0.5 + 0.5) * 1920).toBeCloseTo(expected.x, 3);
         expect((back.y * 0.5 + 0.5) * 1080).toBeCloseTo(expected.y, 3);
@@ -381,34 +377,17 @@ describe('PmdBillboard light and output (2026-11-19: cards and actors in one sce
         billboard.dispose();
     });
 
-    it('sized by its view\'s steady distance, holds one whole scale wherever it stands, feet, shadow and reach at that size', () => {
-        const sheet = fakeSheet();
-        const idle = sheet.animations.get('Idle')!;
-        const billboard = new PmdBillboard({ ...sheet, animations: new Map([['Idle', { ...idle, shadowTexels: 12 }]]) }, { facing: { x: 0, z: -1 } });
-        const fov = THREE.MathUtils.degToRad(camera.fov);
-        const reference = camera.position.length();
-        const steady = new ActorSteadyScale({ depthShare: 0, hysteresisPx: 0.1 });
-        steady.step(view.worldPerTexel, reference, fov, 1080);
-        const own = new Set<number>();
-        const drawn = new Set<number>();
-        for (const z of [-4, -2, 0, 2, 4]) {
-            const feet = new THREE.Vector3(0, 0, z);
-            billboard.setAnchor(feet);
-            const distance = camera.position.distanceTo(feet);
-            // Its own distance: the old rule.
-            billboard.update(0, view);
-            own.add(billboard.pxPerTexel);
-            billboard.update(0, { ...view, scaleDistance: steady.distanceFor(distance), scaleHysteresisPx: steady.hysteresisPx });
-            drawn.add(billboard.pxPerTexel);
-            // The blob and the body's reach are as wide as the sprite is DRAWN there.
-            const worldPerPx = (2 * distance * Math.tan(fov / 2)) / 1080;
-            expect(billboard.shadowWidth(camera, 0.5)).toBeCloseTo(12 * steady.pxPerTexel * worldPerPx, 9);
-            expect(billboard.drawnHalfWidths(camera).left).toBeCloseTo(16 * steady.pxPerTexel * worldPerPx, 9);
-            // …which is its true width times what the view says it is drawn at (a head mark's lift).
-            expect(billboard.shadowWidth(camera, 0.5)).toBeCloseTo(12 * view.worldPerTexel * steady.worldScaleAt(distance), 9);
-        }
-        expect(own.size).toBeGreaterThan(1);
-        expect([...drawn]).toEqual([steady.pxPerTexel]);
+    it('is drawn smaller to fit a room it is too wide for, shadow and reach with it', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        billboard.setAnchor(new THREE.Vector3());
+        billboard.update(0, view);
+        const [size, full] = [billboard.pxPerTexel, billboard.drawnHalfWidths()];
+        expect(full.left + full.right).toBeCloseTo(32 * view.worldPerTexel, 9);
+        billboard.update(0, { ...view, maxWidth: full.left + full.right + 1e-6 });
+        expect(billboard.pxPerTexel).toBe(size);
+        billboard.update(0, { ...view, maxWidth: (full.left + full.right) / 2 });
+        expect(billboard.pxPerTexel).toBeCloseTo(size / 2, 9);
+        expect(billboard.drawnHalfWidths().left).toBeCloseTo(full.left / 2, 9);
         billboard.dispose();
     });
 
@@ -421,9 +400,8 @@ describe('PmdBillboard light and output (2026-11-19: cards and actors in one sce
             billboard.setAnchor(new THREE.Vector3());
             billboard.update(0, view);
         }
-        const worldPerPx = (2 * camera.position.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / 1080;
-        expect(shadowed.shadowWidth(camera, 0.5)).toBeCloseTo(12 * shadowed.pxPerTexel * worldPerPx, 9);
-        expect(plain.shadowWidth(camera, 0.5)).toBeCloseTo(32 * 0.5 * plain.pxPerTexel * worldPerPx, 9);
+        expect(shadowed.shadowWidth(0.5)).toBeCloseTo(12 * view.worldPerTexel, 9);
+        expect(plain.shadowWidth(0.5)).toBeCloseTo(32 * 0.5 * view.worldPerTexel, 9);
         plain.dispose();
         shadowed.dispose();
     });
@@ -574,10 +552,9 @@ describe('PmdBillboard upright depth (owner playtest 2026-11-21: the wall cut th
             const billboard = new PmdBillboard(source, { facing: { x: 0, z: 1 } });
             billboard.setAnchor(feet);
             billboard.update(0, { camera, viewportPx: viewport, tint: new THREE.Color(1, 1, 1), worldPerTexel: 0.5 / 16 });
-            const worldPerPx = (2 * camera.position.distanceTo(feet) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / viewport.y;
-            const reach = billboard.drawnHalfWidths(camera);
-            expect(reach.left).toBeCloseTo(left * billboard.pxPerTexel * worldPerPx, 9);
-            expect(reach.right).toBeCloseTo(right * billboard.pxPerTexel * worldPerPx, 9);
+            const reach = billboard.drawnHalfWidths();
+            expect(reach.left).toBeCloseTo((left * 0.5) / 16, 9);
+            expect(reach.right).toBeCloseTo((right * 0.5) / 16, 9);
             billboard.dispose();
         }
     });

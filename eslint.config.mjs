@@ -7,7 +7,9 @@ import featureOrder from './eslint-rules/feature-order.mjs';
 import noInjectorGet from './eslint-rules/no-injector-get.mjs';
 import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
+import noPrivateScale from './eslint-rules/no-private-scale.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
+import noNativeTitle from './eslint-rules/no-native-title.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import noHardcodedText from './eslint-rules/no-hardcoded-text.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
@@ -24,7 +26,9 @@ const pmd = {
         'no-injector-get': noInjectorGet,
         'no-raw-frame-listener': noRawFrameListener,
         'no-component-interaction-styles': interactionStyles,
+        'no-private-scale': noPrivateScale,
         'focusable-has-ring': focusableHasRing,
+        'no-native-title': noNativeTitle,
         'no-raw-interactive': noRawInteractive,
         'no-hardcoded-text': noHardcodedText,
     },
@@ -108,8 +112,15 @@ config.push({
     plugins: { pmd },
     rules: {
         'pmd/focusable-has-ring': 'error',
+        'pmd/no-native-title': 'error',
         'pmd/no-raw-interactive': ['error', { allow: allowance('pmd/no-raw-interactive') }],
     },
+});
+// The dev-only script reader draws a thousand rows, each naming its key on
+// hover: a tooltip directive per row made opening it take seconds.
+config.push({
+    files: ['src/app/features/dev-tools/ui/dialog/story-dev-dialog/story-script-reader.component.ts/**/*.html'],
+    rules: { 'pmd/no-native-title': 'off' },
 });
 // Words a player reads come from the translation packs (en/es/ja), never a
 // template literal (eslint-rules/no-hardcoded-text.mjs, 2026-12-03). Out of
@@ -127,6 +138,8 @@ config.push({
     plugins: { pmd },
     rules: { 'pmd/no-hardcoded-text': ['error', { allow: allowance('pmd/no-hardcoded-text') }] },
 });
+// …and none sets a size of its own (no-private-scale): the UI scale model does.
+const privateScaleRule = ['error', { allow: allowance('pmd/no-private-scale') }];
 const interactionStylesRule = [
     'error',
     { allow: allowance('pmd/no-component-interaction-styles') },
@@ -135,14 +148,14 @@ config.push({
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     plugins: { pmd },
-    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule },
+    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule, 'pmd/no-private-scale': privateScaleRule },
 });
 config.push({
     files: ['src/**/*.scss'],
     ignores: ['src/styles.scss'],
     languageOptions: { parser: plainTextParser },
     plugins: { pmd },
-    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule },
+    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule, 'pmd/no-private-scale': privateScaleRule },
 });
 
 // Override specific rules for pmd-online. Each 'off' below is a backlog, not

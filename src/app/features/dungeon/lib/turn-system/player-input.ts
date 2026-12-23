@@ -1,3 +1,4 @@
+import type { SeededLogBazaarStall } from '@singularity/pmd-contracts';
 import type { EntityAction } from './entity-types';
 
 /**
@@ -33,4 +34,18 @@ export type PlayerInput =
      * turn system. The engine hands a `ShopCheckoutChoice` to this field, so
      * a fourth answer there fails to compile until it is added here.
      */
-    | { readonly kind: 'choice'; readonly prompt: 'checkout'; readonly answer: 'pay' | 'put-back' | 'steal' };
+    | { readonly kind: 'choice'; readonly prompt: 'checkout'; readonly answer: 'pay' | 'put-back' | 'steal' }
+    /**
+     * A Secret Bazaar keeper's sheet (doc 30 §1.3.2): the stall stepped up
+     * to (`BazaarStallDef.key`, typed as the input log's stall so a new
+     * keeper with no digit there fails to compile) and the offer taken there (`BazaarOffer.id`:
+     * `heal`, `belly`, `escape`, `buy:<item>`, `swap:<slot>`, `sell:<slot>`),
+     * or null when the player left the stall without one. The offer chosen,
+     * not what it bought: Kecleon's checkout is kept the same way.
+     */
+    | { readonly kind: 'choice'; readonly prompt: 'bazaar'; readonly stall: SeededLogBazaarStall; readonly offer: string | null }
+    /**
+     * The Trawl omen's pick as a floor begins (doc 95 §4): the key of the
+     * gathered item the leader kept, or null for "Keep none".
+     */
+    | { readonly kind: 'choice'; readonly prompt: 'trawl'; readonly keep: string | null };

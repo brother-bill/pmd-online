@@ -99,16 +99,17 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // where the expedition ends, not on a district nobody walks back
         // through.
         //
-        // `stairs` is the newest (doc 87 §3): the Lampkeepers' Guild's way
-        // down into its hall, which has no keeper.
+        // `stairs` (doc 87 §3) is the Lampkeepers' Guild's way down into its
+        // hall, which has no keeper; `swapshop` is the newest (doc 88 §5):
+        // Croagunk's Swap Shop.
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
                 'appraisal', 'bank', 'board', 'gate', 'guild', 'party',
-                'plot', 'shop', 'stairs', 'storage', 'team', 'tmshop',
+                'plot', 'shop', 'stairs', 'storage', 'swapshop', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(13 - 1); // the visitor is the 13th
-        expect(ALL_STATIONS).toHaveLength(13);
+        expect(SQUARE_STATIONS).toHaveLength(14 - 1); // the visitor is the 14th
+        expect(ALL_STATIONS).toHaveLength(14);
     });
 
     it("stands the guild's stairs 64px or more from Ampharos's desk, and lands coming up them on ground a step away (doc 87 §3.2)", () => {

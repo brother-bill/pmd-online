@@ -19,7 +19,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
 
 /**
  * The home in 3D, full view (ticket #1583) — the 3D half of the home
- * editor's 2D/3D toggle. The same chrome as the pond's lake and the 3D café
+ * editor. The same chrome as the pond's lake and the 3D café
  * (`FullViewComponent`: the pane's zoom, the modal gate that stands the
  * walker and the 2D editor down, the pad claim, the focus trap and its
  * return, Escape), opened through `Home3dOverlayService`.
@@ -48,20 +48,11 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * piece taken folds it to that header row over the room until the hands are
  * empty again (`HomeEditorComponent`).
  *
- * "2D view" and the toggle's own binding (J / L3 by default) write the
- * preference back to 2D and take the surface down. That button is the ONE
- * view toggle on the surface (owner 2026-11-20: it was on the bar AND in the
- * docked editor), and since 2026-11-21 ("the 2D view button should be
- * moved/tinier") a small icon button with a tooltip among the docked
- * editor's secondary controls (its header row, beside the Bag and Controls),
- * away from Done. Escape and the pad's B step
- * out one layer a press first (#4474): the piece's toolbar closes, then
- * the piece in hand goes back, then a shut Bag opens. Past those, they and
- * the lost-context alert
- * only take it down: they store nothing, so the next room visit and the
- * next editor still open in the view the player last CHOSE (doc 56
- * section 4). Every route out lands in the 2D editor, still open; the
- * toggle keeps the piece in hand.
+ * No button leads to 2D (owner 2026-12-21: "i am trapped", and 2D goes for
+ * everyone). Escape and the pad's B step out one layer a press (#4474): the
+ * piece's toolbar closes, then the piece in hand goes back, then a shut Bag
+ * opens, and the last press closes the editor, as Done does. Only a failure
+ * leaves the 2D editor standing.
  *
  * Which view it mounts follows the editor's room (doc 77 §2.1, A5, owner
  * 2026-11-20; `Home3dOverlayService.dockedView`). A house room is the room
@@ -87,7 +78,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * takes the surface down
  * onto the 2D editor, still open, and is the room's failure
  * (`Home3dWalkService.fail`): one notice, and neither the editor nor walk
- * mode asks for 3D again this session until the player toggles.
+ * mode asks for 3D again this session until the player tries it again.
  *
  * The docked palette covers the room's right-hand side while its Bag is
  * open; this surface owns both, so it publishes that inset
@@ -102,7 +93,6 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
     imports: [FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
         View3dChunkFailedComponent, HomePieceToolbarComponent, LibGameButtonDirective, LibIconComponent],
     host: {
-        '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
         <app-full-view
@@ -124,8 +114,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                      large, filled, at the bar's right end. Out here, above
                      the room, so the piece toolbar (clamped in the room)
                      can never cover it. Named "Done"; the key in front of
-                     it is a hint, said by aria-keyshortcuts. No "2D view"
-                     here: that is the docked editor's small icon button. -->
+                     it is a hint, said by aria-keyshortcuts. -->
                 <button type="button" libGameBtn class="done"
                     [disabled]="editor.saving()"
                     [attr.aria-keyshortcuts]="doneShortcut()"
@@ -358,8 +347,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                remove the header in 3d view where we have the done button
                and 'Your home in 3d'"). It was 58 px of a 390x844 screen held
                upright and the top 56 px of the side sheet. Done is the
-               docked editor's, first after "2D view" in its header row, so
-               it is in the sheet and in the folded bar alike, and keyboard
+               docked editor's, at the end of its header row, so it is in the sheet and in the folded bar alike, and keyboard
                and pad reach it in the sheet's order. The title still names
                the surface (aria-labelledby reads a node that is not drawn).
                The same two queries as the sheets (view-3d-phone.spec.ts). */
@@ -474,7 +462,7 @@ export class Home3dOverlayComponent {
     });
     /**
      * Done's keycap: the key on a keyboard, Done's own pad button on a pad
-     * (none ships: B from the open Bag leads to the 2D editor instead), and
+     * (none ships: B from the open Bag closes the editor too), and
      * nothing on touch, where the button is the way.
      */
     protected readonly doneGlyph = computed(() =>
@@ -494,17 +482,11 @@ export class Home3dOverlayComponent {
         this.host.nativeElement.querySelector<HTMLElement>('.room canvas')?.focus();
     }
 
-    /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
-    protected to2d(): Promise<void> {
-        this.walk.chose();
-        return this.home3d.show2d();
-    }
-
     /**
      * The surface's Escape: one layer a press, as the docked editor's B
      * (#4474). The piece's bar closes, then the piece in hand goes back,
      * then a shut Bag opens (the docked editor moves focus into it), and
-     * only then does the surface go down (`dismiss`).
+     * only then does the editor close (`dismiss`).
      */
     protected back(): Promise<void> {
         if (this.toolbar.backOut()) return Promise.resolve();
@@ -515,26 +497,13 @@ export class Home3dOverlayComponent {
         return this.dismiss();
     }
 
-    /** The view's leave, its lost-context alert, or back past every layer: down to the 2D editor for now, nothing stored. */
+    /** The view's leave, or back past every layer: the editor closes, and the surface with it, never onto a 2D editor. */
     protected dismiss(): Promise<void> {
-        return this.home3d.close();
-    }
-
-    /**
-     * The toggle's key, mirrored: the same binding that switched to 3D
-     * switches back. Only for a key aimed at the surface (or at nothing), as
-     * the chrome's Escape is — a prompt raised over it keeps its own keys.
-     */
-    protected onDocumentKeydown(event: KeyboardEvent): void {
-        if (event.defaultPrevented || event.repeat || event.isComposing) return;
-        const target = event.target as Node | null;
-        const doc = this.host.nativeElement.ownerDocument;
-        if (target && target !== doc.body && target !== doc.documentElement && !this.host.nativeElement.contains(target)) {
-            return;
+        if (this.editor.open()) {
+            this.done();
+            return Promise.resolve();
         }
-        if (this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_VIEW_3D]) === null) return;
-        event.preventDefault();
-        void this.to2d();
+        return this.home3d.close();
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

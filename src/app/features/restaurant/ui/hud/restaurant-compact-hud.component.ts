@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
 import { HUD_STAGE_ICONS, hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText, HudTicket } from './restaurant-hud.model';
 import { RestaurantHudStore } from './restaurant-hud.store';
 
@@ -43,7 +44,7 @@ export const COMPACT_HUD_BAR_PX = 56;
 @Component({
     selector: 'app-restaurant-compact-hud',
     standalone: true,
-    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, RestaurantTutorialCoachComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.up]': 'shown()',
@@ -124,7 +125,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                         class="tool"
                         [attr.aria-pressed]="glance()"
                         [attr.aria-label]="t({ key: 'story.restaurant.hud.glance' })"
-                        [attr.title]="t({ key: 'story.restaurant.hud.glance' })"
+                        [libTooltip]="t({ key: 'story.restaurant.hud.glance' })" libTooltipPassEscape
                         (click)="toggleGlance()"
                     >
                         <lib-icon name="visibility" />
@@ -136,7 +137,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                             variant="ghost"
                             class="tool menu"
                             [attr.aria-label]="t({ key: 'story.restaurant.hud.menu' })"
-                            [attr.title]="t({ key: 'story.restaurant.hud.menu' })"
+                            [libTooltip]="t({ key: 'story.restaurant.hud.menu' })" libTooltipPassEscape
                             (click)="openMenu()"
                         >
                             <img [src]="ui('hud_button_menu')" alt="" />
@@ -147,7 +148,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                 @if (others().length > 0) {
                     <ul class="avatars" [attr.aria-label]="t({ key: 'story.restaurant.hud.chefs' })">
                         @for (chef of others(); track chef.index) {
-                            <li [class.parked]="chef.parked" [attr.title]="chef.name">
+                            <li [class.parked]="chef.parked" [libTooltip]="chef.name" libTooltipPassEscape>
                                 <span class="initial" aria-hidden="true">{{ chef.name.slice(0, 1) }}</span>
                                 <span class="sr-only">{{ chef.name }}{{ chef.held ? ': ' + t(chef.held) : '' }}</span>
                                 @if (chef.heldIcon; as icon) {
@@ -647,7 +648,8 @@ export class RestaurantCompactHudComponent {
     }
 
     protected t(text: HudText): string {
-        const value = this.trans.instant(text.key, text.params);
+        const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
+        const value = this.trans.instant(text.key, params);
         return typeof value === 'string' ? value : text.key;
     }
 }

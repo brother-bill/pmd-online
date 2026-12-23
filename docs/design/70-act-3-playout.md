@@ -1452,8 +1452,9 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   not count, a build with no server) leaves the authored sky. Under Reduce
   motion an online well is a steady glow halfway to its pulse's peak. It
   is cosmetic: no gate, no beat, nothing on the wire. Doc 13 asks for one
-  light per answerer who played today, and nothing counts that, so
-  players online now stand in for it (Open items). The
+  light per answerer who played today: since 2026-12-16 (#6909) the sky
+  reads api-time's `playedToday`, and the players online now stand in only
+  when it cannot count. The
   `sky-of-wells` painting (gray daytime wells, not the night of lit well
   mouths the line describes) left `STORY_BACKDROPS` on 2026-11-29 and stays
   out; the CDN still serves it.
@@ -1461,7 +1462,8 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   (`vow-2`), as Vow 1 is, asked on the Vow page (`vow: true`,
   `story-vow-page.ts`, beside the story box), the Partner watching. It is
   still the party's vote. The pen is a stand-in, the text crawl's blip
-  (`vowPen`), until #6495 generates the real one.
+  (`vowPen`), until the real one is generated (Open items, "The Vow
+  pen's sound").
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
   Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
@@ -1596,13 +1598,13 @@ gate reads a server-only source.
 
 ### §15.3 The real-time wait
 
-Proposed (doc 68 §3.7, wait 2; owner decides after playing Act 2): **The
+Kept (doc 68 §3.7, wait 2; owner, 2026-12-19, #5072): **The
 Long Walk plays at the next dusk** on the game's day/night cycle, server
 clock with the local fallback (the same `ServerClock` and `source: 'local'`
 as Jirachi's Week). At most a few hours. The Dungeon Gate's banner meanwhile
 says "{{partner}} wants to walk at sunset." Movements 5 and the free-play
-dungeons stay open, so nobody waits with nothing to do. If dropped: the
-scene plays on the next hub entry with the grade forced to dusk.
+dungeons stay open, so nobody waits with nothing to do. The Team Log's
+Story page says "Next: the story picks up at dusk." while the wait holds.
 
 ---
 
@@ -2378,13 +2380,14 @@ holds it (`after.2b`); the Partner says it out loud, as Darkrai told them
 
 Checked against the code on 2026-12-12; the #6493 rows on 2026-12-16.
 Act 3 is built (§19); §14.1 lists what the build approximated, and this is
-what is still undone. The Long Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
-question in doc 68's Open items (#5072).
+what is still undone. The Long Walk's real-time wait (§15.3) is built, and
+the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
   doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen`); generating the real one is #6495.
+  (`vowPen`); generating the real one is Open items' "The Vow pen's
+  sound".
 - #6490 done **Story on the quest board** (item 15, A3-4b): the return jobs
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
@@ -2402,12 +2405,13 @@ question in doc 68's Open items (#5072).
   (item 7): `feature/set/hideout.png` is not on the CDN yet, so the square
   still tells A3-3b and A3-4a over the `hideout` painting. Once it answers,
   the key comes off `PENDING_UPLOAD` and the set plays with no code change.
-- none (proposed as an api-time ticket by fleet job 10281) **A "played
-  today" count** for the sky of wells (item 12, §9): doc 13 §9 pulses one
-  light per answerer who played today. api-time counts only the players
-  online now (`GET /api/pmd/population`), which the sky uses in its stead;
-  a daily count of distinct players there would let `skyPulses` read it,
-  under the same cap.
+- #6905 #6906 #6907 #6908 #6909 done **A "played today" count** for the
+  sky of wells (item 12, §9): doc 13 §9 pulses one light per answerer who
+  played today. `GET /api/pmd/population` answers `playedToday` (distinct
+  tabs that sent a heartbeat during the game day), and the
+  sky pulses for it, falling back to the players online now when the
+  server cannot count (#6909, 2026-12-16, `sky-of-wells.ts`,
+  `population.ts`).
 - #6494 done **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
@@ -2415,15 +2419,24 @@ question in doc 68's Open items (#5072).
 - #6780 done **The act card over the walk home** (item 14): Act 3's card
   opens over Tyranitar walking off the summit painting, not over the
   square, since 2026-12-15 (§14.1, the summit).
-- #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
-  loop is a `shipped: false` row in `ambience-registry.ts` with its brief
-  and prompt, held under its scene's music (ducked, never replacing it):
-  the square skipping, Halfturn and the Observatory through their beats'
-  score rows (`story-score.config.ts`), and Temporal Tower, Spacial Rift
-  (the fabric tearing is in that loop), World Abyss, The Nightmare, Dark
-  Crater and Hidden Land through their Keeper scenes' `ambience`. Every
-  one is silent until its file is generated, uploaded and its row
-  flipped; the blizzard is `summit-wind`, which nothing claims (its row
-  carries the owner's windy track as music, which would replace A3-7e's
-  score), and the town's evening through the door of dusk (A3-2a) has no
-  mid-scene hook yet (Evensong's own beat holds that loop).
+- #6495 done **Sound, wired** (item 18): since 2026-12-13. The ticket
+  closed with nothing generated; the next bullet generated it.
+- #6495 done **Sound, generated** (item 18), with doc 71's: since
+  2026-12-20 every loop is on the CDN and its row in `ambience-registry.ts`
+  says `shipped: true` (`scripts/assets/cdn-keys.json` records each key),
+  held under its scene's music (ducked, never replacing it): the square
+  skipping, Halfturn and the Observatory through their beats' score rows
+  (`story-score.config.ts`), and Temporal Tower, Spacial Rift (the fabric
+  tearing is in that loop), World Abyss, The Nightmare, Dark Crater and
+  Hidden Land through their Keeper scenes' `ambience`. The owner generated
+  them with `pnpm run generate:story-sound` (every prompt word for word in
+  `scripts/audio/story-sound-briefs.ts`, each loop mastered to about
+  -25 LUFS) and uploaded them; each file has its row in
+  `public/asset-attribution/audio.json`. The blizzard is `summit-wind`,
+  shipped too, which nothing claims (its row carries the owner's windy
+  track as music, which would replace A3-7e's score), and the town's
+  evening through the door of dusk (A3-2a) plays no loop mid-scene by
+  design: Evensong's own beat holds that loop.
+- #7279 done **The Vow pen's sound** (item 13): one second of soft writing,
+  the owner's pick on 2026-12-22 (`vowPen`, `sound/menu/VowPen.mp3`), one at
+  a time and just under the text blip's level.

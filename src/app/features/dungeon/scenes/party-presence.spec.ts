@@ -5,6 +5,7 @@ import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { DungeonScene } from './dungeon.scene';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import {
     PRESENCE_TICK_MS,
     PartyPresence,
@@ -134,6 +135,8 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             fm: '',
             il: '',
             ab: '',
+            ty: '',
+            hi: '',
             mvs: 'Ember,Scratch',
         });
     });
@@ -160,6 +163,21 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             { dungeonId: '', floor: 1, midStep: false },
         );
         expect(status).toMatchObject({ ab: 'Mummy' });
+    });
+
+    it("names the held item's id (doc 06 §3.12), '' for none", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, heldItem: 'gaggle_specs' } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ hi: 'gaggle_specs' });
+        expect(
+            dungeonPresenceStatus({ ...adapter, heldItem: null } as unknown as typeof adapter, {
+                dungeonId: '',
+                floor: 1,
+                midStep: false,
+            }),
+        ).toMatchObject({ hi: '' });
     });
 
     it('flags a step in flight, names the mega forme, and sends no statuses as empty', () => {
@@ -238,6 +256,31 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(manager.destroy).not.toHaveBeenCalled();
         expect(presence.ghosts.size).toBe(0);
+    });
+
+    // Team shadows (owner 2026-12-19): a co-op teammate is on our side, so
+    // their ghost stands on the team's yellow shadow, still at the ghost's 0.3.
+    it("stands a teammate's ghost on the team shadow, set before its sprites mount", async () => {
+        const { host, loadPokemon } = makeHost();
+        loadPokemon.mockResolvedValue({});
+        const sprite = fakeSprite();
+        const shadow = fakeSprite();
+        const tone = vi.spyOn(PMDAnimationDriver.prototype, 'setShadowTone').mockImplementation(() => undefined);
+        const init = vi.spyOn(PMDAnimationDriver.prototype, 'initSprites')
+            .mockReturnValue({ sprite, shadow } as unknown as ReturnType<PMDAnimationDriver['initSprites']>);
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        try {
+            const presence = new PartyPresence(host);
+            presence.reconcile([peer()]);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(presence.ghosts.size).toBe(1);
+            expect(tone).toHaveBeenCalledExactlyOnceWith('team');
+            expect(tone.mock.invocationCallOrder[0]).toBeLessThan(init.mock.invocationCallOrder[0]);
+            expect(shadow.alpha).toBe(0.3);
+        } finally {
+            vi.restoreAllMocks();
+        }
     });
 
     it("rebuilds a ghost in its forme's art when a move changes its forme, and back", () => {
@@ -329,6 +372,22 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         expect(driver.setIdle).toHaveBeenCalledExactlyOnceWith('left');
         expect(ghost.direction).toBe('left');
         expect(driver.setAccessories).toHaveBeenCalledOnce();
+    });
+
+    it('dresses a ghost in the peer\'s look, nudges and all (parent #7316)', () => {
+        const clock = { now: 0 };
+        const { host } = makeHost();
+        const presence = new PartyPresence(host);
+        const { ghost, driver } = fakeGhost(clock);
+        presence.ghosts.set('peer-a', ghost);
+
+        presence.reconcile([peer({ accessories: 'straw-hat,sunglasses,hat_2_-1_b_r15,neck_1_1' })]);
+
+        // The neck token has no piece worn: dropped, as the session drops it.
+        expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(
+            ['straw-hat', 'sunglasses'],
+            { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } },
+        );
     });
 });
 

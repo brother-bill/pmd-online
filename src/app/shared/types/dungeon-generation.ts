@@ -40,6 +40,12 @@ export interface DungeonGenerationConfig {
      */
     hiddenStairs?: boolean;
     /**
+     * The team's bag makes Kecleon Shops likelier on this run (doc 88 §8,
+     * EX-6d, `FloorBoosts.kecleonShop`). The generator draws what it always
+     * drew and only compares it with a higher chance.
+     */
+    kecleonShopBoost?: boolean;
+    /**
      * Would the trap on tile (x, y) carry the walker away? Read only by
      * `generateReachableFloor`'s way-out pass, which moves such traps off
      * the only way to the stairs. The scene answers from the floor's trap

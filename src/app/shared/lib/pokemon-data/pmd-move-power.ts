@@ -13,7 +13,7 @@ import { doublesOnHiddenPlace } from './move-rules/hidden-place';
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
-    | 'raised-user' | 'user-type' | 'pp'
+    | 'raised-user' | 'hits-taken' | 'user-type' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -114,13 +114,20 @@ interface FixedDamageInput {
     /** The defender is on the player's team (an explosion's half-HP rule). */
     defenderOnTeam: boolean;
     defenderTypes: readonly TypeName[];
+    /** The defender's bag item against explosions. */
+    defenderExplosionGuard: PMDDamageContext['defenderExplosionGuard'];
 }
 
 /** An explosion's bite on the defender (`move-rules/self-ko.ts`). */
 function blast(radius: 1 | 2): (input: FixedDamageInput) => number {
     const explosion = radius === 2 ? EOS_EXPLOSIONS.explosion : EOS_EXPLOSIONS.selfdestruct;
-    return ({ defenderHp, defenderOnTeam, defenderTypes }) =>
-        explosionDamage(explosion, { hp: defenderHp, onTeam: defenderOnTeam, types: defenderTypes });
+    return ({ defenderHp, defenderOnTeam, defenderTypes, defenderExplosionGuard }) =>
+        explosionDamage(explosion, {
+            hp: defenderHp,
+            onTeam: defenderOnTeam,
+            types: defenderTypes,
+            guard: defenderExplosionGuard,
+        });
 }
 
 /**
@@ -249,6 +256,18 @@ export function raisedUserSteps(stages: Partial<PMDDamageContext['attackerStatSt
         sum + Math.min(raisedUserMaxStepsPerStat, Math.max(0, (stages[stat] ?? neutralStatStage) - neutralStatStage)), 0);
 }
 
+/**
+ * Rage Fist's power: `base` plus `hitsTakenPowerPerHit` for each hit the user
+ * has taken on this floor, counting at most `hitsTakenMaxHits` of them (the
+ * main series' 50 + 50 a hit, 350 at most). A count that is not a whole
+ * number at or above 0 reads as no hits.
+ */
+export function hitsTakenPower(base: number, hitsTaken: number | undefined): number {
+    const { hitsTakenPowerPerHit, hitsTakenMaxHits } = PMD_VARIABLE_DAMAGE;
+    const hits = Number.isFinite(hitsTaken) ? Math.max(0, Math.floor(hitsTaken!)) : 0;
+    return base + hitsTakenPowerPerHit * Math.min(hitsTakenMaxHits, hits);
+}
+
 /** Pure target calculation. State-changing effects belong to the turn resolver. */
 export function resolveMovePower(
     move: PMDMove,
@@ -295,6 +314,7 @@ export function resolveMovePower(
                     // Without the body's side, the defender is the user's foe.
                     defenderOnTeam: context.defenderOnTeam ?? !context.isTeamMember,
                     defenderTypes: context.defenderTypes ?? [],
+                    defenderExplosionGuard: context.defenderExplosionGuard,
                 }),
                 ...(FIXED_NO_MATCHUP.has(move.id)
                     ? {}
@@ -370,6 +390,8 @@ export function resolveMovePower(
                 power: move.basePower + config.raisedUserPowerPerStep * raisedUserSteps(context.attackerStatStages),
                 scalar: hidden,
             };
+        case 'hits-taken':
+            return { power: hitsTakenPower(move.basePower, context.attackerHitsTaken), scalar: hidden };
         case 'user-type': {
             const type = userTypeFor(context.attackerTypes);
             return { power: move.basePower, scalar: hidden, ...(type ? { type } : {}) };

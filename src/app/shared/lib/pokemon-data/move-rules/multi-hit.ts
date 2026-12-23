@@ -11,8 +11,9 @@ import {
 
 /**
  * Multi-hit (doc 83 §3.1): Fury Attack, Double Kick, Bullet Seed, Population
- * Bomb. Each strike checks accuracy and crits on its own and a miss does not
- * end the run (doc 16); the targets are locked at the first strike.
+ * Bomb, and the rampages (Outrage, Thrash, Petal Dance, Raging Fury). Each
+ * strike checks accuracy and crits on its own and a miss does not end the
+ * run (doc 16); the targets are locked at the first strike.
  */
 
 const TWO_TO_FIVE: MoveHitCount = Object.freeze({ min: 2, max: 5 });
@@ -22,9 +23,14 @@ const TWICE: MoveHitCount = Object.freeze({ min: 2, max: 2 });
  * Explorers of Sky's strike count for every move it has that strikes more
  * than once, read off each move's Bulbapedia page ("In the Mystery Dungeon
  * series", the Explorers rows) on 2026-12-05. Each says "2 to 5 times",
- * "twice" or "3 times", the same counts as the dex, so only Triple Kick
- * plays differently for being here: Explorers gives its second and third
- * kicks 2× and 3× damage. Keyed by dex id.
+ * "twice" or "3 times". Two play differently for being here: Explorers
+ * gives Triple Kick's second and third kicks 2× and 3× damage, and Fury
+ * Cutter, one strike in the dex whose power doubles on each consecutive
+ * use, strikes twice in every Mystery Dungeon game from Rescue Team to
+ * Explorers (added 2026-12-19, Discord report: its text said twice and it
+ * hit once). Its power per strike is its override's
+ * (pmd-move-overrides.ts). The three rampages (2026-12-19) are one strike
+ * in the dex too. Keyed by dex id.
  */
 const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     armthrust: TWO_TO_FIVE,
@@ -42,9 +48,52 @@ const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     bonemerang: TWICE,
     doublehit: TWICE,
     doublekick: TWICE,
+    furycutter: TWICE,
     twineedle: TWICE,
     triplekick: Object.freeze({ min: 3, max: 3, rising: true }),
+    // The rampages: the dex gives them one strike and a 2 or 3 turn lock
+    // (`lockedmove`), which no dungeon turn has. Explorers' Outrage and Petal
+    // Dance strike 2 to 5 times in one use, and its Thrash three times
+    // (Bulbapedia's Explorers rows, doc 83 §3.1); each then confuses the user
+    // (`EOS_CONFUSES_USER`), and each strike is weaker (`RAMPAGE_SPLIT`).
+    outrage: TWO_TO_FIVE,
+    petaldance: TWO_TO_FIVE,
+    thrash: Object.freeze({ min: 3, max: 3 }),
 });
+
+/** Explorers of Sky's rampages: once the use is over, the user is confused (doc 83 §3.1). */
+const EOS_CONFUSES_USER: ReadonlySet<string> = new Set(['outrage', 'petaldance', 'thrash']);
+
+/**
+ * Moves Explorers never had that rampage as its Outrage does (doc 83 §3.1,
+ * doc 83a): the same 2 to 5 strikes in one use, then the user is confused.
+ * Raging Fury is Outrage's rule in the main series.
+ */
+const RAMPAGE_NON_EOS: ReadonlySet<string> = new Set(['ragingfury']);
+
+/**
+ * The rampages whose strikes split one strong hit (doc 83 §3.1, owner
+ * 2026-12-21): Explorers' three and Raging Fury. Each strike is the dex's
+ * power times `BALANCE.rampageStrikePowerFactor`, so a use's strikes add up,
+ * on average, to about one hit of the move's listed power.
+ */
+const RAMPAGE_SPLIT: ReadonlySet<string> = new Set([...EOS_CONFUSES_USER, ...RAMPAGE_NON_EOS]);
+
+/**
+ * One strike's power for a move whose dex power is `power`: a rampage's
+ * share (`RAMPAGE_SPLIT`, rounded, never below 1), any other move's own
+ * power. The move adapter reads it, so the move card and the damage calc
+ * agree, and every user (partner, enemy, boss, spar) strikes the same.
+ */
+export function rampageStrikePower(id: string, power: number): number {
+    if (!RAMPAGE_SPLIT.has(id) || power <= 0) return power;
+    return Math.max(1, Math.round(power * BALANCE.rampageStrikePowerFactor));
+}
+
+/** Whether `id` is a rampage whose strikes split one hit (`RAMPAGE_SPLIT`). */
+export function splitsRampagePower(id: string): boolean {
+    return RAMPAGE_SPLIT.has(id);
+}
 
 /**
  * Moves Explorers never had whose strikes rise the way its Triple Kick's do
@@ -82,16 +131,30 @@ export function cappedHitCount(input: MoveRuleInput, dex: MoveHitCount | null): 
 }
 
 /**
- * The move's strike count: override, then EoS, then the hit cap (doc 83
- * §4.4), then the dex.
+ * The move's strike count: override, then EoS, then the rule (a rampage's
+ * 2 to 5, the hit cap of doc 83 §4.4), then the dex.
  */
 export function resolveHits(input: MoveRuleInput): Resolved<MoveHitCount | null> {
     const dex = dexHitCount(input.dex?.multihit);
     return resolveLayers({
         override: input.mechanics?.hits,
         eos: byId(EOS_HITS, input.id),
-        rule: cappedHitCount(input, dex),
+        rule: RAMPAGE_NON_EOS.has(input.id) ? TWO_TO_FIVE : cappedHitCount(input, dex),
         dex,
+    });
+}
+
+/**
+ * Whether the user is confused once the use is over: override, then EoS's
+ * rampages, then the rule's (Raging Fury), then no (the dex's `lockedmove`
+ * is a turn lock, which the dungeon does not play).
+ */
+export function resolveConfusesUser(input: MoveRuleInput): Resolved<boolean> {
+    return resolveLayers({
+        override: input.mechanics?.confusesUser,
+        eos: EOS_CONFUSES_USER.has(input.id) ? true : undefined,
+        rule: RAMPAGE_NON_EOS.has(input.id) ? true : undefined,
+        dex: false,
     });
 }
 

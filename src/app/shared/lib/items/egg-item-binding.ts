@@ -12,8 +12,8 @@
  * Pure over the bag, the bindings and the team: no Angular, no save.
  */
 import { EXCLUSIVE_ITEMS_BY_ID } from '../../config/exclusive-items/exclusive-item-id';
-import type { EosExclusiveItem } from '../../config/exclusive-items/exclusive-item-source';
 import type { ExclusiveBagEntry } from './exclusive-bag-set';
+import { exclusiveItemHelps } from './exclusive-item-helps';
 
 /** A hatched Egg's binding of its item to its Pokémon (doc 91 §8). */
 export interface EggItemBinding {
@@ -75,7 +75,8 @@ export interface EggItemMember {
  * Whether the egg item `item` helps `member` (doc 91 §6): its owner's set
  * binds that item to the member's roster id, AND the member's species is
  * in the item's `appliesTo` (the baby only, so it stops helping once the
- * Pokémon evolves, as in EoS).
+ * Pokémon evolves, as in EoS), by the one species test every exclusive
+ * item uses (`exclusiveItemHelps`).
  *
  * `ownerSet` is the set of the player who owns `member`, never the party's
  * union: roster ids are only unique within one save (a guest's hatchling id
@@ -92,12 +93,8 @@ export function eggItemHelps(
 ): boolean {
     const row = EXCLUSIVE_ITEMS_BY_ID.get(item);
     if (row?.group !== 'egg' || member.rosterId === null) return false;
-    if (!appliesToSpecies(row, member.species)) return false;
+    if (!exclusiveItemHelps(row, member.species)) return false;
     return ownerSet.some(entry => entry.item === item && entry.rosterId === member.rosterId);
-}
-
-function appliesToSpecies(row: EosExclusiveItem, species: string): boolean {
-    return 'species' in row.appliesTo && row.appliesTo.species.includes(species);
 }
 
 function compare(a: string, b: string): number {

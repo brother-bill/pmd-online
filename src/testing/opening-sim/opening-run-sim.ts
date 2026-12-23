@@ -59,6 +59,7 @@ import {
     dungeonLevel,
     getDungeonById,
     type DungeonDef,
+    type SpawnEntry,
 } from '../../app/shared/config/dungeon-registry';
 import {
     TREASURE_SUBPOOL,
@@ -212,7 +213,7 @@ interface Body {
     leader: boolean;
 }
 
-interface Team {
+export interface Team {
     bag: Record<string, number>;
     leader: DungeonEntity;
     partner?: DungeonEntity;
@@ -220,7 +221,7 @@ interface Team {
 }
 
 /** A body built the way a roster entry or a floor spawn is. */
-async function makeBody(
+export async function makeBody(
     id: string,
     species: string,
     level: number,
@@ -274,20 +275,22 @@ export function spawnLevelFor(def: DungeonDef, entry: { level?: number }, floor:
 }
 
 export class OpeningRunSim {
-    private readonly def: DungeonDef;
-    private readonly dl: number;
-    private readonly stream: () => number;
+    // `PitRunSim` (`src/testing/pit-sim`) plays the Pit over this class: what
+    // it reads or replaces floor by floor is `protected`.
+    protected def: DungeonDef;
+    protected dl: number;
+    protected stream: () => number;
     private readonly status: StatusEngine;
-    private readonly pp = new PPTracker();
+    protected readonly pp = new PPTracker();
     private grid = new EntityGrid();
     private bodies: Body[] = [];
     private claimed: Set<string> | null = null;
     private turn = 0;
-    private floor = 0;
+    protected floor = 0;
     private spawned = 0;
-    private readonly teams: Team[] = [];
+    protected readonly teams: Team[] = [];
     private readonly useItems: boolean;
-    private readonly result: SimRun = {
+    protected readonly result: SimRun = {
         cleared: false,
         diedOn: null,
         leaderFaints: 0,
@@ -299,7 +302,7 @@ export class OpeningRunSim {
     private readonly party: boolean;
     private readonly context: TurnEngineContext;
 
-    constructor(private readonly options: SimOptions) {
+    constructor(protected readonly options: SimOptions) {
         const def = getDungeonById(options.dungeonId);
         if (!def) throw new Error(`No dungeon ${options.dungeonId}`);
         this.def = def;
@@ -315,7 +318,7 @@ export class OpeningRunSim {
         return this.stream();
     }
 
-    private levelOn(floor: number): number {
+    protected levelOn(floor: number): number {
         return this.options.floorLevel ? this.options.floorLevel(this.def, floor) : dungeonEnemyLevel(this.def, floor);
     }
 
@@ -326,54 +329,64 @@ export class OpeningRunSim {
             this.floor = floor;
             const boss = floor > floors;
             this.rollLoot();
-            // Stat stages last the floor.
-            for (const team of this.teams) for (const e of [team.leader, team.partner]) if (e) e.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
-            // A party member down on the last floor wakes on this one at 1 HP (doc 10 §5).
-            for (const team of this.teams) {
-                if (team.leaderDown || team.leader.stats.hp <= 0) {
-                    team.leaderDown = false;
-                    team.leader.stats.hp = 1;
-                }
-            }
-            if (boss) {
-                if (!this.encounter(await this.bossGroup())) {
-                    this.result.diedOn = floor;
-                    return this.finish();
-                }
-                continue;
-            }
-            const queue = await this.floorGroups(floor, Math.min(BALANCE.maxEnemiesPerFloor, this.options.met ?? MET_PER_FLOOR));
-            let restTurns = 0;
-            // The stairs are the last stop: a careful player rests there too.
-            for (let i = 0; i <= queue.length; i++) {
-                this.walk(WALK_TURNS);
-                // Rest up before the next fight, and pay for it: the floor restocks
-                // every `BALANCE.reinforcementIntervalTurns` turns, and the newcomer finds the team.
-                while (this.weakestLeaderShare() < REST_BELOW && restTurns < REST_BUDGET) {
-                    this.walk(BALANCE.naturalRegenEveryTurns);
-                    const before = Math.floor(restTurns / BALANCE.reinforcementIntervalTurns);
-                    restTurns += BALANCE.naturalRegenEveryTurns;
-                    if (Math.floor(restTurns / BALANCE.reinforcementIntervalTurns) > before) queue.splice(i, 0, ...(await this.floorGroups(floor, 1)));
-                    if (this.weakestLeaderShare() >= REST_TO) break;
-                }
-                const group = queue[i];
-                if (!group) break;
-                if (!this.encounter(group)) {
-                    this.result.diedOn = floor;
-                    return this.finish();
-                }
+            this.arriveOnFloor();
+            const survived = boss ? this.encounter(await this.bossGroup()) : await this.fightFloor(floor);
+            if (!survived) {
+                this.result.diedOn = floor;
+                return this.finish();
             }
         }
         this.result.cleared = true;
         return this.finish();
     }
 
-    private finish(): SimRun {
+    /** What the stairs do to the team itself. */
+    protected arriveOnFloor(): void {
+        // Stat stages last the floor.
+        for (const team of this.teams) for (const e of [team.leader, team.partner]) if (e) e.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
+        // A party member down on the last floor wakes on this one at 1 HP (doc 10 §5).
+        for (const team of this.teams) {
+            if (team.leaderDown || team.leader.stats.hp <= 0) {
+                team.leaderDown = false;
+                team.leader.stats.hp = 1;
+            }
+        }
+    }
+
+    /** Enemies the team meets on a regular floor before the stairs. */
+    protected metOn(_floor: number): number {
+        return Math.min(BALANCE.maxEnemiesPerFloor, this.options.met ?? MET_PER_FLOOR);
+    }
+
+    /** A regular floor, from its first step to its stairs. False when the run is over. */
+    protected async fightFloor(floor: number): Promise<boolean> {
+        const queue = await this.floorGroups(floor, this.metOn(floor));
+        let restTurns = 0;
+        // The stairs are the last stop: a careful player rests there too.
+        for (let i = 0; i <= queue.length; i++) {
+            this.walk(WALK_TURNS);
+            // Rest up before the next fight, and pay for it: the floor restocks
+            // every `BALANCE.reinforcementIntervalTurns` turns, and the newcomer finds the team.
+            while (this.weakestLeaderShare() < REST_BELOW && restTurns < REST_BUDGET) {
+                this.walk(BALANCE.naturalRegenEveryTurns);
+                const before = Math.floor(restTurns / BALANCE.reinforcementIntervalTurns);
+                restTurns += BALANCE.naturalRegenEveryTurns;
+                if (Math.floor(restTurns / BALANCE.reinforcementIntervalTurns) > before) queue.splice(i, 0, ...(await this.floorGroups(floor, 1)));
+                if (this.weakestLeaderShare() >= REST_TO) break;
+            }
+            const group = queue[i];
+            if (!group) break;
+            if (!this.encounter(group)) return false;
+        }
+        return true;
+    }
+
+    protected finish(): SimRun {
         this.result.endLevels = this.teams.map(t => t.leader.stats.level);
         return this.result;
     }
 
-    private async buildTeams(): Promise<void> {
+    protected async buildTeams(): Promise<void> {
         for (const [i, player] of this.options.players.entries()) {
             const leader = await makeBody(i === 0 ? 'player' : `peer-${i}`, player.starter, player.level, 'team', true, player.starterXp);
             const partner = !this.party && player.partner
@@ -398,7 +411,7 @@ export class OpeningRunSim {
         return this.result.loot;
     }
 
-    private rollLoot(): void {
+    protected rollLoot(): void {
         const draws = getFloorItemDensity(this.dl);
         // The boss arena is keyed as the dungeon's last floor.
         const key = floorLootKey({
@@ -434,15 +447,23 @@ export class OpeningRunSim {
         return Math.min(...this.teams.filter(t => t.leader.stats.hp > 0).map(t => t.leader.stats.hp / t.leader.stats.maxHp), 1);
     }
 
+    protected poolOn(floor: number): SpawnEntry[] {
+        return floorPool(this.def, floor);
+    }
+
+    protected entryLevel(entry: SpawnEntry, floor: number, floorLevel: number): number {
+        return spawnLevelFor(this.def, entry, floor, floorLevel);
+    }
+
     private async floorGroups(floor: number, count: number): Promise<DungeonEntity[][]> {
-        const pool = floorPool(this.def, floor);
+        const pool = this.poolOn(floor);
         const level = this.levelOn(floor);
         const enemies: DungeonEntity[] = [];
         for (let i = 0; i < count; i++) {
             const total = pool.reduce((s, e) => s + Math.max(1, e.weight), 0);
             let roll = this.rand() * total;
             const entry = pool.find(e => (roll -= Math.max(1, e.weight)) < 0) ?? pool[pool.length - 1]!;
-            const at = spawnLevelFor(this.def, entry, floor, level);
+            const at = this.entryLevel(entry, floor, level);
             enemies.push(
                 await makeBody(
                     `enemy-${floor}-${this.spawned++}`,
@@ -464,7 +485,7 @@ export class OpeningRunSim {
         return groups;
     }
 
-    private async bossGroup(): Promise<DungeonEntity[]> {
+    protected async bossGroup(): Promise<DungeonEntity[]> {
         const level = dungeonBossLevel(this.def);
         const count = this.def.boss.count ?? 1;
         const swarm = count > 1;
@@ -490,7 +511,7 @@ export class OpeningRunSim {
         return out;
     }
 
-    private teamBodies(): DungeonEntity[] {
+    protected teamBodies(): DungeonEntity[] {
         const out: DungeonEntity[] = [];
         for (const team of this.teams) {
             if (!team.leaderDown && team.leader.stats.hp > 0) out.push(team.leader);
@@ -500,7 +521,7 @@ export class OpeningRunSim {
     }
 
     /** Fight one group to the end. False when the run is over. */
-    private encounter(wild: DungeonEntity[]): boolean {
+    protected encounter(wild: DungeonEntity[]): boolean {
         this.grid = new EntityGrid();
         this.bodies = [];
         const team = this.teamBodies();
@@ -699,9 +720,14 @@ export class OpeningRunSim {
             for (const member of [team.leader, team.partner]) {
                 if (!member || member.stats.hp <= 0) continue;
                 // EoS's rule, as the engine pays it: every member the whole award.
-                this.gainXp(member, xpYield(defeated.speciesName, defeated.stats.level, member.stats.xp ?? xpForLevel(member.stats.level), dungeonExpLadderScale(this.def)));
+                this.gainXp(member, xpYield(defeated.speciesName, defeated.stats.level, member.stats.xp ?? xpForLevel(member.stats.level), this.expShare(defeated, member)));
             }
         }
+    }
+
+    /** The share of a foe's EoS award `member` is paid. */
+    protected expShare(_defeated: DungeonEntity, _member: DungeonEntity): number {
+        return dungeonExpLadderScale(this.def);
     }
 
     private gainXp(member: DungeonEntity, gained: number): void {
@@ -712,6 +738,10 @@ export class OpeningRunSim {
         const hpGain = fresh.maxHp - member.stats.maxHp;
         const xp = member.stats.xp;
         member.stats = { ...fresh, xp, hp: Math.min(fresh.maxHp, member.stats.hp + Math.max(0, hpGain)), statStages: member.stats.statStages };
+        this.learnMoves(member, level);
+    }
+
+    protected learnMoves(member: DungeonEntity, level: number): void {
         // The default kit for the new level is what a player keeps when a move is offered.
         void getDefaultMoveset(member.speciesName, level).then(moves => {
             const learned = moves.filter(m => !member.moves.includes(m));
@@ -724,7 +754,7 @@ export class OpeningRunSim {
         });
     }
 
-    private walk(turns: number): void {
+    protected walk(turns: number): void {
         const heal = Math.floor(turns / BALANCE.naturalRegenEveryTurns);
         for (const e of this.teamBodies()) e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + heal);
     }

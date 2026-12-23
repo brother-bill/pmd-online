@@ -11,11 +11,15 @@ import { DungeonMoveCardsComponent, MOVE_CARD_PIPS, MOVE_CARD_RANGE_KEYS, ppPips
 import { castMoveSlot, moveCastRefusal } from './move-cast';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import type { FloorConditionType } from '../../lib/turn-system/floor-condition-type';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { contrastRatio, TYPE_COLOURS, typeTint } from '../../../../shared/config/type-colours.config';
+import { DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from '../../../../shared/config/ui-colours.config';
+import { MOVE_RANK_POINTS_CAP } from '../../../../shared/lib/pokemon-data';
 
 /**
  * The bottom bar's move cards (doc 69 §3 [H], ticket H3): four cards in one
@@ -35,6 +39,9 @@ interface Gates {
     dialog?: boolean;
     answer?: boolean;
     phone?: boolean;
+    /** The floor's conditions, and the leader's types (a Grass walker by default). */
+    floor?: FloorConditionType[];
+    types?: string[];
 }
 
 function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
@@ -44,7 +51,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     const confirm = vi.fn(() => ({ closed: of({ go: gates.answer ?? false, snooze: false }) }));
     const play = vi.fn();
     const requestMoveWheel = vi.fn();
-    const player = signal({ id: 'player', moveSlots: slots });
+    const player = signal({ id: 'player', moveSlots: slots, stats: { types: gates.types ?? ['Grass'] } });
     TestBed.configureTestingModule({
         imports: [DungeonMoveCardsComponent],
         providers: [
@@ -52,6 +59,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                 provide: DungeonTurnStore,
                 useValue: {
                     playerEntity: player,
+                    floorConditions: signal((gates.floor ?? []).map(type => ({ type, remainingTurns: 5 }))),
                     dungeonActive: () => gates.active ?? true,
                     groundMenuOpen: () => gates.groundMenu ?? false,
                     moveWheelOpen: () => gates.wheel ?? false,
@@ -141,6 +149,21 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         expect(view.card(1).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Fire · Line 10 tiles');
         expect(view.card(1).getAttribute('aria-label')).toContain(', Fire, Line 10 tiles, ');
         expect(view.card(2).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Grass · Around user');
+    });
+
+    it('prints the range this floor gives the leader: the dash on Grassy Terrain, the room on Psychic Terrain (doc 83 §3.13)', () => {
+        const glide = { name: 'Grassy Glide', currentPp: 20, maxPp: 20 };
+        const force = { name: 'Expanding Force', currentPp: 10, maxPp: 10 };
+        const words = (view: ReturnType<typeof render>, slot: number) =>
+            view.card(slot).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim();
+        const plain = render([glide]);
+        const dash = render([glide], { floor: ['grassyTerrain'] });
+        expect(words(dash, 1)).not.toBe(words(plain, 1));
+        expect(words(dash, 1)).toBe(`Grass · ${logText(MOVE_CARD_RANGE_KEYS['front-2'])}`);
+        expect(dash.card(1).getAttribute('aria-label')).toContain(`, Grass, ${logText(MOVE_CARD_RANGE_KEYS['front-2'])}, `);
+        // Off the ground the terrain does nothing.
+        expect(words(render([glide], { floor: ['grassyTerrain'], types: ['Flying'] }), 1)).toBe(words(plain, 1));
+        expect(words(render([force], { floor: ['psychicTerrain'] }), 1)).toBe(`Psychic · ${logText(MOVE_CARD_RANGE_KEYS.room)}`);
     });
 
     it('marks a sealed card and a status-locked card refused in words, not only dimmed', () => {
@@ -311,6 +334,24 @@ describe('the move cards on a phone (doc 69 §7, ticket H10)', () => {
         expect(requestMoveWheel).toHaveBeenCalledTimes(1);
     });
 
+    it('the slim row draws every known move small, each named in full, and casts on a tap (owner 2026-12-23)', () => {
+        const { fixture, host, card, submitAction } = render([FOUR[0], { ...FOUR[1], sealed: true }, FOUR[2]], { phone: true });
+        const full = [1, 2].map(slot => card(slot).getAttribute('aria-label'));
+        fixture.componentRef.setInput('slim', true);
+        fixture.detectChanges();
+        // The moves there are: no empty card and no More
+        expect(host.querySelectorAll('.card')).toHaveLength(3);
+        expect(host.querySelector('[data-move-more]')).toBeNull();
+        expect([1, 2].map(slot => card(slot).getAttribute('aria-label'))).toEqual(full);
+        expect(card(1).querySelector('.name')?.textContent).toBe(FOUR[0].name);
+        expect(card(1).querySelector('.pp')?.textContent?.trim()).toBe(`${FOUR[0].currentPp}/${FOUR[0].maxPp}`);
+        // Shut, it says why instead of its PP
+        expect(card(2).querySelector('.pp')).toBeNull();
+        expect(card(2).querySelector('.state')?.textContent).toBe(logText('dungeon.hud.moves.sealed'));
+        card(1).click();
+        expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: FOUR[0].name });
+    });
+
     it('keeps all four cards and no More card off a phone', () => {
         const { host } = render(FOUR);
         expect(host.querySelectorAll('[data-slot]')).toHaveLength(4);
@@ -325,5 +366,49 @@ describe('the move cards keep their sections aligned (owner 2026-11-03)', () => 
         for (const row of ['.head', '.pp']) expect(card.querySelector(row), row).not.toBeNull();
         const style = getComputedStyle(card);
         expect(style.display).toBe('grid');
+    });
+});
+
+describe('the move cards show each move’s rank (doc 87 §7; player request 2026-12-18)', () => {
+    it('draws the move lists’ chip and bar, compact, after the type and range, and says it after the PP', () => {
+        const view = render([{ ...TACKLE, rankPoints: 32 }]);
+        const meter = view.card(1).querySelector('.sub app-move-rank-meter')!;
+        expect(meter).not.toBeNull();
+        expect(meter.classList).toContain('compact');
+        expect(meter.querySelector('.chip')?.textContent?.trim()).toBe('R2');
+        expect((meter.querySelector('.fill') as HTMLElement).style.width).toBe('48.6%');
+        expect(view.card(1).getAttribute('aria-label')).toContain('12 of 35 PP, Rank 2 of 5, 32 of 50 points');
+    });
+
+    it('at rank 5 the bar is full and the chip says R5, with "Max" in the name rather than on the card', () => {
+        const view = render([{ ...TACKLE, rankPoints: MOVE_RANK_POINTS_CAP }]);
+        const meter = view.card(1).querySelector('app-move-rank-meter')!;
+        expect(meter.querySelector('.chip')?.textContent?.trim()).toBe('R5');
+        expect((meter.querySelector('.fill') as HTMLElement).style.width).toBe('100%');
+        expect(meter.querySelector('.max-word')).toBeNull();
+        expect(view.card(1).getAttribute('aria-label')).toContain('Rank 5 of 5, Max');
+    });
+
+    it('keeps the rank ahead of a dry card’s state words', () => {
+        const view = render([{ ...TACKLE, currentPp: 0, rankPoints: 32 }]);
+        expect(view.card(1).getAttribute('aria-label')).toContain('Rank 2 of 5, 32 of 50 points, No PP');
+    });
+
+    it('shows no rank for a slot without the team’s points (a guest, a spar), nor for a move that does not rank', () => {
+        const view = render([TACKLE, { name: 'Growl', currentPp: 40, maxPp: 40, rankPoints: 40 }]);
+        for (const slot of [1, 2]) {
+            expect(view.card(slot).querySelector('app-move-rank-meter')).toBeNull();
+            expect(view.card(slot).getAttribute('aria-label')).not.toContain('Rank');
+        }
+    });
+
+    it('holds the chip at 4.5:1 and the bar at 3:1 on every type’s card, lit, flat and hovered (WCAG 1.4.3, 1.4.11)', () => {
+        for (const type of [...Object.keys(TYPE_COLOURS), '???']) {
+            const tint = typeTint(type, DHUD_PANEL_BG);
+            for (const ground of [tint.top, tint.body, tint.hover]) {
+                expect(contrastRatio(PMD_GOLD, ground), `${type} chip and fill on ${ground}`).toBeGreaterThanOrEqual(4.5);
+                expect(contrastRatio(PMD_INFO, ground), `${type} bar edge on ${ground}`).toBeGreaterThanOrEqual(3);
+            }
+        }
     });
 });

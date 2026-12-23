@@ -941,7 +941,7 @@ export class GuildGroundsScene extends DistrictScene {
                 await this.visitLookStudio('studio', STUDIO_GREETINGS);
                 return;
             case 'quiz':
-                this.openQuizTent();
+                await this.openQuizTent();
                 return;
             case 'dojo':
                 await this.openDojoStation();
@@ -996,8 +996,18 @@ export class GuildGroundsScene extends DistrictScene {
         });
     }
 
-    /** Quiz tent (doc 08 §6): retakes add starters, never wipe progress. */
-    private openQuizTent(): void {
+    /**
+     * Quiz tent (doc 08 §6): retakes add starters, never wipe progress. A
+     * full roster has no place for one, so it is said at the door, before a
+     * sitting the starter could not join from (doc 93 §5.3).
+     */
+    private async openQuizTent(): Promise<void> {
+        const room = await this.save.canAddToRoster();
+        if (!this.scene.isActive()) return;
+        if (!room) {
+            await this.sayStory([this.storyText('story.register.cap.full_hint')]);
+            return;
+        }
         this.dialogBusy = true;
         // disableClose off: backing out of the tent must stay possible
         void this.dialogService

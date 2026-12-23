@@ -11,6 +11,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { GUILD_STAIRS_ARRIVAL_FACING, GUILD_STAIRS_STATION, SQUARE_GUILD_STAIRS_ARRIVAL } from './square-guild-stairs';
+import { SWAP_SHOP_STATION } from './square-swap-shop';
 
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art
@@ -45,9 +46,11 @@ export function v4GuildOnCrossroads(contract: Pick<SquareV4Contract, 'stations'>
  * contract square is walked into (`swappable`): every keeper there is
  * served across a counter or a desk, Ampharos behind his own at
  * the house drawn for him (owner 2026-11-22, `stations.guild` (760,479)).
- * The one exception is a contract that still stands the guild on the
- * crossroads (the live one, until its re-export is uploaded), which keeps
- * him walked into there, as before.
+ * The exceptions: a contract that still stands the guild on the crossroads
+ * (the live one, until its re-export is uploaded), which keeps him walked
+ * into there, as before; and Croagunk (`SWAP_SHOP_STATION`), who has no
+ * counter on any square and stands on open grass, so is walked into on
+ * every one.
  */
 export function v4Stations(
     contract: SquareV4Contract,
@@ -59,7 +62,7 @@ export function v4Stations(
         // A station the contract names no point for (the guild's stairs,
         // placed from code on v5 by `v5Stations`) stands at the shipped point.
         const point = contract.stations[station.key] ?? { x: station.x, y: station.y };
-        const swappable = station.key === 'guild' && crossroadsGuild;
+        const swappable = (station.key === 'guild' && crossroadsGuild) || station.key === SWAP_SHOP_STATION;
         return {
             ...rest,
             x: point.x,
@@ -236,6 +239,10 @@ export function v4PresenceAnchors(
     const anchors: PresenceAnchor[] = [];
     const crossroadsGuild = v4GuildOnCrossroads(contract);
     for (const station of shipped.stations) {
+        // Croagunk stands on opposite sides of the plaza on the two squares,
+        // so pairing his points would drag the ground between them
+        // (`square-swap-shop.ts`); the anchors round him place him.
+        if (station.key === SWAP_SHOP_STATION) continue;
         // The guild's wire point is the shipped square's desk, the south-east
         // doorstep, which is where v5 stands him too. A contract that still
         // puts him on the crossroads pairs with the crossroads on the wire

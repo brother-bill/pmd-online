@@ -38,9 +38,10 @@ import type {
     TradeSummaryLine,
     TradeSummaryStatus,
 } from '../../../../../shared/components/trade-summary/trade-summary.component';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { describeItem } from '../../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
 import { clampQty, pickerMax, stepQty } from '../../../../../shared/lib/items/storage-quantity';
@@ -98,10 +99,6 @@ interface TradeLine {
 
 /** The phases before anything moves (the machine's `NEGOTIATING`). */
 const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
-
-function itemName(itemId: string): string {
-    return getItemDef(itemId)?.name ?? itemId;
-}
 
 function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
     return rows.map(([itemId, qty]) => ({ kind: 'item', itemId, qty }));
@@ -333,6 +330,9 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
             </div>
 
             <div class="footer" pmdDialogFooter>
+                <!-- Always in the DOM: a live region speaks only what changes
+                     inside it. Beside Ready, which it describes. -->
+                <p class="limit" role="status" [id]="limitId">{{ limitText() }}</p>
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {
                     <button
@@ -341,7 +341,7 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                         [class.on]="view().myReady"
                         [attr.aria-pressed]="view().myReady"
                         [attr.aria-disabled]="readyBlocked() ? 'true' : null"
-                        [attr.aria-describedby]="readyDescId"
+                        [attr.aria-describedby]="limitId + ' ' + readyDescId"
                         (click)="toggleReady()">
                         {{ t('story.trade.ready') }}
                     </button>
@@ -585,6 +585,13 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                 cursor: default;
             }
 
+            .limit {
+                margin: 0;
+                color: var(--pmd-warn);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
             .live {
                 margin: 0;
                 min-height: calc(1.3 * 11px * var(--ui-font-scale, 1));
@@ -606,6 +613,7 @@ export class TradeDialogComponent {
     protected readonly bigStep = BALANCE.storageQtyBigStep;
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
     protected readonly readyDescId = `trade-ready-desc-${mintId()}`;
+    protected readonly limitId = `trade-limit-${mintId()}`;
     /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = {
         'data-pmd-arrow-owner': true,
@@ -620,6 +628,11 @@ export class TradeDialogComponent {
         return this.trans.instant(key, params) as string;
     }
 
+    /** In the player's language; the offer on the wire is ids. */
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
     protected readonly title = computed(() =>
         this.t('story.trade.title', { name: this.view().peer.name }),
     );
@@ -628,7 +641,7 @@ export class TradeDialogComponent {
     private readonly offeredQty = computed(() => new Map(this.view().mine));
 
     protected readonly theirs = computed<TradeLine[]>(() =>
-        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: itemName(itemId), qty })),
+        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: this.itemName(itemId), qty })),
     );
 
     protected readonly cells = computed<TradeCell[]>(() => {
@@ -638,7 +651,7 @@ export class TradeDialogComponent {
             const blocked = !isTradeable(stack.itemId) ? 'untradeable' : loose <= 0 ? 'sticky' : null;
             return {
                 itemId: stack.itemId,
-                name: itemName(stack.itemId),
+                name: this.itemName(stack.itemId),
                 qty: stack.qty,
                 stickyQty: stack.stickyQty,
                 offerable: blocked === null ? loose : 0,
@@ -652,7 +665,7 @@ export class TradeDialogComponent {
         const inBag = new Set(cells.map(cell => cell.itemId));
         for (const [itemId, qty] of this.view().mine) {
             if (inBag.has(itemId)) continue;
-            cells.push({ itemId, name: itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
+            cells.push({ itemId, name: this.itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
         }
         return cells;
     });
@@ -708,7 +721,7 @@ export class TradeDialogComponent {
     private rowsText(rows: readonly TradeRow[]): string {
         if (rows.length === 0) return this.t('story.trade.readyLine.nothing');
         return rows
-            .map(([itemId, count]) => this.t('story.trade.readyLine.item', { count, item: itemName(itemId) }))
+            .map(([itemId, count]) => this.t('story.trade.readyLine.item', { count, item: this.itemName(itemId) }))
             .join(', ');
     }
 
@@ -723,10 +736,30 @@ export class TradeDialogComponent {
         return NEGOTIATING.includes(view.phase) ? 'negotiate' : 'settled';
     });
 
-    /** Ready says no while nothing can be edited or the table is bare. */
+    /** Ready says no while nothing can be edited, the table is bare, or a side would take in too much today. */
     protected readonly readyBlocked = computed(() => {
         const view = this.view();
-        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0);
+        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0) || view.overLimit !== null;
+    });
+
+    /** Why the day's limit on goods from other players holds Ready back (doc 100 §4.8), or ''. */
+    protected readonly limitText = computed(() => {
+        const over = this.view().overLimit;
+        if (over === null) return '';
+        const params = {
+            name: this.view().peer.name,
+            items: over.items,
+            room: over.room,
+            max: BALANCE.partyGoods.itemsPerDay,
+        };
+        if (over.side === 'mine') {
+            return over.room === 0
+                ? this.t('story.trade.limit.mineNone', params)
+                : this.t('story.trade.limit.mine', params);
+        }
+        return over.room === 0
+            ? this.t('story.trade.limit.theirsNone', params)
+            : this.t('story.trade.limit.theirs', params);
     });
 
     // ─── the cursor and the pane ───
@@ -786,6 +819,7 @@ export class TradeDialogComponent {
             title: cell.name,
             sub: this.paneFacts(cell),
             description: describeItem(cell.itemId),
+            itemId: cell.itemId,
         };
     });
 
@@ -911,7 +945,7 @@ export class TradeDialogComponent {
         switch (change.c) {
             case 'theirOffer': {
                 const lines = change.delta.map(d => {
-                    const item = itemName(d.itemId);
+                    const item = this.itemName(d.itemId);
                     if (d.from === 0) return this.t('story.trade.live.added', { name, count: d.to, item });
                     if (d.to === 0) return this.t('story.trade.live.removed', { name, item });
                     return this.t('story.trade.live.changed', { name, count: d.to, item });

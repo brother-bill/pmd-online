@@ -21,11 +21,15 @@ import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import type { RankTier } from '../../../../shared/config/rank.config';
 import { DUNGEON_SPAWN_TABLES } from '../../../dungeon/config/dungeon-spawn-tables.generated';
 import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../dungeon/services/dungeon-spawn-tables.service';
+import { claimRewardScene, dailyThanksKey } from '../../../dungeon/lib/missions/claim-reward-scene';
 import type { RewardSceneSpec } from '../../../story/lib/reward-scene';
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
+import { BoardRecruitOfferService } from '../../services/mission-turn-in/board-recruit-offer.service';
+import { boardDust } from '../../lib/missions/board-dust';
+import { boardRecruit } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from '../../services/mission-turn-in/mission-payout.service';
 import type { TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
@@ -50,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; recipesThrow?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -63,6 +67,20 @@ describe('the square entry: where the turn-in step sits', () => {
             host.holdWalker(false);
             return [];
         });
+        const noticeIfReady = vi.fn(async () => {
+            if (options.eggThrows) throw new Error('egg broke');
+            return options.eggNotice ?? false;
+        });
+        const noticeIfNear = vi.fn(async () => {
+            order.push('roster-cap');
+            if (options.capThrows) throw new Error('cap broke');
+            return false;
+        });
+        const noticeIfTaught = vi.fn(async () => {
+            order.push('recipes');
+            if (options.recipesThrow) throw new Error('recipes broke');
+            return false;
+        });
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             hubVisitId: 1,
             scene: { key: Scenes.HubWorld, isActive: () => true },
@@ -74,17 +92,19 @@ describe('the square entry: where the turn-in step sits', () => {
             player,
             run: { isActive: () => running },
             homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => null },
-            save: { ensureCampLedger: async () => {} },
+            save: { ensureCampLedger: async () => {}, pruneFreedPokemonRecords: async () => 0 },
             resolveFrozenRun: vi.fn(async () => {
                 order.push('frozen-run');
                 if (options.leavesAtFrozenRun) running = true;
             }),
             rescueTurnIn: { turnInCompleted: async () => { order.push('rescues'); return []; } },
-            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; } },
+            rescueThanks: { recoverSends: async () => {}, receivePending: async () => { order.push('thanks'); return []; }, announceHeld: async () => {} },
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
-            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady: async () => false },
+            eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
+            rosterCapNotice: { noticeIfNear },
+            taughtRecipesNotice: { noticeIfTaught },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
             refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
@@ -93,13 +113,34 @@ describe('the square entry: where the turn-in step sits', () => {
             maybePlayStoryCutscenes: vi.fn(async () => { order.push('beat'); return 'some-beat'; }),
             crashReports,
         }) as unknown as Hub;
-        return { scene, order, turnInFinished, crashReports, run: () => call(scene, 'performHubEntryFlow') };
+        return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the Old Well and the story beat', async () => {
+    it('after the rescues, thank-yous and gifts; before the drain, the Eggs, the taught recipes, the roster cap, the Old Well and the story beat, then the recipes again', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('the roster cap notice waits for another entry when the Egg has said its own', async () => {
+        const { noticeIfNear, order, run } = entry({ eggNotice: true });
+        await run();
+        expect(noticeIfNear).not.toHaveBeenCalled();
+        expect(order).toContain('beat');
+    });
+
+    it('an Egg step that throws does not cost the roster cap notice, and one that throws itself is reported', async () => {
+        const { crashReports, order, run } = entry({ eggThrows: true, capThrows: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/egg-hatch', 'hub/roster-cap-notice']);
+        expect(order.slice(order.indexOf('roster-cap'))).toEqual(['roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
+    });
+
+    it('a taught-recipes notice that throws is reported each time, and the entry carries on', async () => {
+        const { crashReports, order, run } = entry({ recipesThrow: true });
+        await run();
+        expect(crashReports.wheres()).toEqual(['hub/taught-recipes', 'hub/taught-recipes']);
+        expect(order.slice(order.indexOf('recipes'))).toEqual(['recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 
     it('holds the walker while it works and hands it back', async () => {
@@ -127,7 +168,7 @@ describe('the square entry: where the turn-in step sits', () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'old-well', 'beat', 'old-well']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'drain', 'eggs', 'recipes', 'roster-cap', 'old-well', 'beat', 'old-well', 'recipes']);
     });
 });
 
@@ -164,6 +205,23 @@ function questDoc(questId: string, acceptedAt: string): PmdMissionDoc {
     };
 }
 
+/** A finished daily rescue whose "???" is the rescued client (`board-recruit.ts`). */
+function recruitDoc(n: number, target: string): PmdMissionDoc {
+    const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'rescue', target };
+    for (let i = 0; ; i++) {
+        const mission = { ...base, id: `daily-${TODAY}-${n}-r${i}` };
+        if (boardRecruit(mission) === null) continue;
+        return {
+            id: mission.id,
+            boardDate: TODAY,
+            missionJson: mission as unknown as Record<string, unknown>,
+            status: 'completed',
+            progress: {},
+            acceptedAt: `${TODAY}T0${n}:00:00.000Z`,
+        };
+    }
+}
+
 function rescueDoc(): PmdMissionDoc {
     return { ...dailyDoc(TODAY, 9), id: 'player-rescue-42', boardDate: '', acceptedAt: '2026-11-10T00:00:00.000Z' };
 }
@@ -177,7 +235,10 @@ interface Pending {
 describe('ArrivalTurnInService: the turn-in on arrival', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    function arrival(rows: PmdMissionDoc[], options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[] } = {}) {
+    function arrival(
+        rows: PmdMissionDoc[],
+        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number } = {},
+    ) {
         const order: string[] = [];
         const pending: Pending[] = [];
         const paidIds: string[] = [];
@@ -201,9 +262,14 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             paidIds.push(doc.id);
             order.push(`pay:${doc.id}`);
             afterPay(doc.id);
-            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null };
+            const itemIds = mission.reward.item ? [mission.reward.item] : [];
+            return { itemIds, itemNames: itemIds, crossed: options.crossed ?? [], egg: null };
         });
         const showRankUps = vi.fn(async (crossed: readonly RankTier[]) => { order.push(`rank-ups:${crossed.length}`); });
+        const askRecruit = vi.fn(async (offer: { species: string }) => {
+            order.push(`recruit-ask:${offer.species}:walker-held=${walker.held}`);
+            return 'declined' as const;
+        });
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -218,6 +284,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                 { provide: SyncService, useValue: { completeBoardMission } },
                 { provide: ServerClock, useValue: { gameDay: () => TODAY } },
                 { provide: MissionPayoutService, useValue: { pay, showRankUps } },
+                { provide: BoardRecruitOfferService, useValue: { ask: askRecruit } },
                 { provide: DungeonSpawnTablesService, useValue: { load: options.tables ?? (async () => DUNGEON_SPAWN_TABLES) } },
                 {
                     provide: StoryQuestService,
@@ -233,6 +300,8 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                         play: vi.fn(async (spec: RewardSceneSpec) => {
                             order.push('scene');
                             scenes.push(spec);
+                            // The player presses the box's Skip in this scene (1-based).
+                            if (scenes.length === options.skipInScene) spec.skip?.skip();
                             // A story scene hands the walker back when it ends.
                             walker.held = false;
                         }),
@@ -274,6 +343,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             walker,
             pay,
             showRankUps,
+            askRecruit,
             completeBoardMission,
             crashReports,
             end: () => { alive = false; },
@@ -335,7 +405,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         ]);
         expect(h.asked).toEqual([fresh.id]);
         expect(rows.map(row => row.id)).toEqual([fresh.id]);
-        expect(h.summaries[0].rows.map(row => [row.lines, row.paid])).toEqual([
+        expect(h.summaries[0].rows.map(row => [row.lines.map(line => line.text), row.paid])).toEqual([
             [['story.turn-in-summary.expired'], false],
             [expect.arrayContaining([expect.stringContaining('story.turn-in-summary.paid')]), true],
         ]);
@@ -350,22 +420,112 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.asked).toEqual([plain.id]);
         expect(h.paidIds).toEqual([plain.id]);
         expect(rows.find(row => row.id === eggJob.id)?.status).toBe('completed');
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.egg-unreadable'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.egg-unreadable' }], paid: false }));
         expect(h.crashReports.wheres()).toEqual(['board/egg-tables']);
     });
 
-    it("a story quest plays its scene with the outro and no handout, then the ONE summary, then every tier's rank-up", async () => {
+    it("a story quest's scene reads its outro and hands over its rewards; the ONE summary follows, then every tier's rank-up", async () => {
         const quest = getStoryQuest('whismur-lost-sibling')!;
         const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
         const job = dailyDoc(TODAY, 1);
         const h = arrival([job, story], { crossed: [RANK_TIERS[1]] });
         await h.run();
-        expect(h.order).toEqual([`pay:${story.id}`, `pay:${job.id}`, 'scene', 'summary:walker-held=true', 'rank-ups:2']);
-        expect(h.scenes).toHaveLength(1);
+        expect(h.order).toEqual([`pay:${story.id}`, `pay:${job.id}`, 'scene', 'scene', 'summary:walker-held=true', 'rank-ups:2']);
         expect(h.scenes[0].narration).toEqual(quest.outro);
-        expect(h.scenes[0].rewards).toEqual([]);
+        expect(h.scenes[0].rewards).toEqual(claimRewardScene(storyQuestToMission(quest)).rewards);
+        expect(h.scenes[0].rewards.length).toBeGreaterThan(0);
         expect(h.showRankUps).toHaveBeenCalledExactlyOnceWith([RANK_TIERS[1], RANK_TIERS[1]]);
         expect(h.walker.held).toBe(false);
+    });
+
+    it("a top-rank job's scene hands over the type Dust it paid (doc 88 §5)", async () => {
+        const base = dailyDoc(TODAY, 1);
+        let mission = base.missionJson as unknown as Mission;
+        const carrier: Mission = { ...mission, type: 'find-item', client: 'Wooper', difficulty: 5 };
+        for (let i = 0; boardDust(mission) === null; i++) mission = { ...carrier, id: `daily-${TODAY}-1-d${i}` };
+        const dust = boardDust(mission)!;
+        const h = arrival([{ ...base, id: mission.id, missionJson: mission as unknown as Record<string, unknown> }]);
+        await h.run();
+        expect(h.pay).toHaveBeenCalledExactlyOnceWith(expect.anything(), mission, expect.objectContaining({ dust }));
+        expect(h.scenes[0].rewards).toEqual(claimRewardScene(mission, undefined, undefined, { dust }).rewards);
+        expect(h.scenes[0].rewards).toContainEqual({ kind: 'item', itemId: dust });
+    });
+
+    it('two daily jobs and a story quest: three scenes, oldest first, each its own client and rewards, then the summary (owner 2026-12-19)', async () => {
+        const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
+        const first = dailyDoc(TODAY, 1);
+        const second = dailyDoc(TODAY, 2);
+        const h = arrival([second, story, first]);
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${story.id}`, `pay:${first.id}`, `pay:${second.id}`,
+            'scene', 'scene', 'scene',
+            'summary:walker-held=true',
+            'rank-ups:0',
+        ]);
+        const missions = [story, first, second].map(doc => doc.missionJson as unknown as Mission);
+        for (const [i, mission] of missions.entries()) {
+            const expected = claimRewardScene(mission, i === 0 ? getStoryQuest('whismur-lost-sibling')!.outro : undefined);
+            expect(h.scenes[i].thankers).toEqual(expected.thankers);
+            expect(h.scenes[i].rewards).toEqual(expected.rewards);
+        }
+        expect(h.scenes[1].thankers[0].lines).toEqual([{ key: dailyThanksKey(first.id) }]);
+        expect(h.scenes[2].thankers[0].lines).toEqual([{ key: dailyThanksKey(second.id) }]);
+        // Presentation only: no scene is handed a grant; every job was paid before the first.
+        expect(h.scenes.every(scene => scene.grant === undefined)).toBe(true);
+        expect(h.pay).toHaveBeenCalledTimes(3);
+        // One Skip for the whole batch.
+        expect(new Set(h.scenes.map(scene => scene.skip)).size).toBe(1);
+        expect(h.summaries[0].rows.map(row => row.paid)).toEqual([true, true, true]);
+    });
+
+    it('Skip in the first scene plays no more scenes, and the summary and rank-ups still follow', async () => {
+        const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
+        const first = dailyDoc(TODAY, 1);
+        const second = dailyDoc(TODAY, 2);
+        const h = arrival([story, first, second], { skipInScene: 1, crossed: [RANK_TIERS[1]] });
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${story.id}`, `pay:${first.id}`, `pay:${second.id}`,
+            'scene',
+            'summary:walker-held=true',
+            'rank-ups:3',
+        ]);
+        expect(h.paidIds).toEqual([story.id, first.id, second.id]);
+        expect(h.summaries[0].rows).toHaveLength(3);
+        expect(h.walker.held).toBe(false);
+    });
+
+    it('a daily rescue whose "???" is its client: the client asks to join only after the summary and rank-ups (owner 2026-12-21)', async () => {
+        const plain = dailyDoc(TODAY, 1);
+        const rescue = recruitDoc(2, 'Togepi');
+        const h = arrival([rescue, plain], { crossed: [RANK_TIERS[1]] });
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${plain.id}`,
+            `pay:${rescue.id}`,
+            'scene',
+            'scene',
+            'summary:walker-held=true',
+            'rank-ups:2',
+            'recruit-ask:Togepi:walker-held=true',
+        ]);
+        expect(h.askRecruit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ missionId: rescue.id, species: 'Togepi' }));
+        expect(h.walker.held).toBe(false);
+    });
+
+    it('a visit that ends before the ask asks nothing', async () => {
+        const ended = arrival([recruitDoc(3, 'Pichu')]);
+        ended.showRankUps.mockImplementation(async () => { ended.end(); });
+        await ended.run();
+        expect(ended.askRecruit).not.toHaveBeenCalled();
+    });
+
+    it('a job that did not pay (expired) never asks', async () => {
+        const stale = recruitDoc(4, 'Azurill');
+        const tooLate = arrival([{ ...stale, boardDate: TWO_DAYS_AGO }]);
+        await tooLate.run();
+        expect(tooLate.askRecruit).not.toHaveBeenCalled();
     });
 
     it('leaves finished rescues to their own pass', async () => {
@@ -410,6 +570,6 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         const results = await h.run();
         expect(results.map(result => result.outcome.kind)).toEqual(['failed', 'paid']);
         expect(h.crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: ['story.turn-in-summary.failed'], paid: false }));
+        expect(h.summaries[0].rows[0]).toEqual(expect.objectContaining({ lines: [{ text: 'story.turn-in-summary.failed' }], paid: false }));
     });
 });

@@ -87,10 +87,11 @@ function partyScene(
         },
         mpSeededSpawn: { ...SEED },
         dungeonRenderer: {
-            // An open 11x11 room.
+            // An open 11x11 room of ground (type 2: a spawn ring never takes
+            // type 1, the dungeon's water, lava or chasm, #6099).
             getDataManager: () => ({
                 getTileAt: (x: number, y: number) =>
-                    x >= 0 && x <= 10 && y >= 0 && y <= 10 ? { type: 1 } : undefined,
+                    x >= 0 && x <= 10 && y >= 0 && y <= 10 ? { type: 2 } : undefined,
             }),
         },
         run: { enemyLevelFor: () => 5, sparring: () => null, onBossFloor: () => false },

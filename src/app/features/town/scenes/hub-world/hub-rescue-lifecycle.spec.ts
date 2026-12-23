@@ -1,4 +1,5 @@
 import { Subject } from 'rxjs';
+import { esInstant } from '../../../../../testing/es-pack';
 import { HubWorldScene } from './hub-world.scene';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 
@@ -32,6 +33,19 @@ describe('hub rescue lifecycle', () => {
         expect(ownsAccount()).toBe(true);
         Object.assign(scene, { auth: { accountVersion: 2 } });
         expect(ownsAccount()).toBe(false);
+    });
+
+    it('names the offer that came back in Spanish for a Spanish player', async () => {
+        const confirm = vi.fn(async (_data: { body: string }) => true);
+        const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+            hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 },
+            save: { settleFrozenCollapse: async () => true },
+            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
+            dialogService: { confirm },
+            trans: { instant: esInstant },
+        }) as HubWorldScene;
+        await HubWorldScene.prototype['resolveRescueStatus'].call(scene, { ...state, rescueRewardItem: 'oran_berry' });
+        expect(confirm.mock.calls[0][0].body).toContain('Baya Aranja');
     });
 
     it.each(['account', 'visit', 'shutdown'] as const)('retires a pending review before writes after %s replacement', async change => {

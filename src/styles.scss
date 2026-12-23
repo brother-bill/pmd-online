@@ -92,6 +92,8 @@
     // - wheel: the move and emote wheels, over the deck they are opened from.
     // - banner: screen-space notices (rejoin, transfer, gift, update…).
     // - full-view: the pond and other whole-viewport views.
+    // - performance: the performance overlay (app-performance-overlay), over
+    //   the 3D editor's and the pond's full views, whose numbers it shows.
     // - screen-notice: the one short notice (app-screen-notice), over the
     //   full views it can be raised from (the pond's step-down line) and
     //   placed clear of the chat, the dock and the deck rather than over them.
@@ -115,6 +117,7 @@
     --pmd-z-wheel: 60;
     --pmd-z-banner: 70;
     --pmd-z-full-view: 900;
+    --pmd-z-performance: 901;
     --pmd-z-screen-notice: 902;
     --pmd-z-view-handover: 905;
     --pmd-z-connection: 910;
@@ -127,6 +130,24 @@
     // Components must use these vars, never the literals.
     --pmd-gold: #ffd76a;
     --pmd-gold-bright: #ffd54f;
+
+    // The guild emblem's twelve swatches (GUILD_EMBLEM_COLORS in
+    // pmd-contracts; docs/art/orders/2026-12-14-guild-emblem-parts.md).
+    // The emblem's canvas cannot read a CSS var: its mirror is
+    // GUILD_EMBLEM_COLOR_FILLS (features/town/config/guild-emblem-art.ts),
+    // and ui-colours.config.spec.ts holds the two to the same value.
+    --pmd-emblem-gold: var(--pmd-gold);
+    --pmd-emblem-amber: #f59e0b;
+    --pmd-emblem-ember: #e4572e;
+    --pmd-emblem-crimson: #b3203a;
+    --pmd-emblem-rose: #f28cb1;
+    --pmd-emblem-violet: #7c4dbd;
+    --pmd-emblem-navy: #1f3a68;
+    --pmd-emblem-sky: #5fb3f0;
+    --pmd-emblem-teal: #1f9e8f;
+    --pmd-emblem-meadow: #5bb55b;
+    --pmd-emblem-slate: #5b6573;
+    --pmd-emblem-ivory: #f4efdd;
 
     // Status accents — gold's counterparts, one MEANING each. Components
     // must use these vars, never the literals (UI audit 2026-09-11 #9).
@@ -439,6 +460,9 @@
 app-full-view {
     --ui-chrome: var(--ui-pane-chrome, 1);
     --ui-real-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333));
+    // A dialog's page arrows (app-pmd-cursor-rail) are a finger's 44 CSS px
+    // whatever points at them (owner, 2026-12-22).
+    --pmd-rail-target: calc(44 * var(--ui-real-px));
 }
 
 :root,
@@ -529,7 +553,8 @@ app-full-view {
 //                       CSS px (UI_TEXT_FLOOR_PX); 0 everywhere else, so a
 //                       desktop is untouched. A pane's small text floors
 //                       against it: `max(var(--ui-text-floor, 0px),
-//                       calc(10px * var(--ui-font-scale, 1)))`.
+//                       calc(10px * var(--ui-font-scale, 1)))`. The band
+//                       sheet sets its own, 14px (pmd-menu-panel.scss).
 //
 // The owner's trade, noted in the audit: bigger text and targets mean more
 // scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
@@ -783,6 +808,20 @@ app-hud-dock {
     --lib-game-btn-border-width: max(1px, 0.03em);
 }
 
+// A scrolling column never squeezes what is in it. A button's own min-height
+// is all a flex column leaves it, so its second line of text would hang out
+// below it (owner report 2026-12-21).
+[appPmdDialogScroll] > * {
+    flex-shrink: 0;
+}
+
+// A button whose content is an icon centers it (owner 2026-12-21). The theme
+// lays a game button out as an inline block, so an icon in one stood on the
+// text's baseline with the rest of the line box under it: high of the middle.
+.lib-game-btn:has(> app-hud-icon) {
+    --lib-game-btn-display: inline-flex;
+}
+
 .pmd-hud-btn {
     --lib-game-btn-border-width: 1px;
     --lib-game-btn-radius: 0.3em;
@@ -794,20 +833,23 @@ app-hud-dock {
     box-sizing: border-box;
 }
 
-// An ngx-ui tooltip on a HUD control (`libTooltipClass="pmd-hud-tooltip"`,
-// the decorating HUD's "2D view", owner playtest 2026-11-21). Its CDK pane
-// is screen space that nothing scales, so the lib's 0.75rem drew 12 CSS px
-// at every size, about a third of the row it labels on a 1440p monitor: one
-// font size magnified off --ui-magnification (the editor header row's 9px),
-// never under 12px, the box em off it, and the game font with its own line
-// box.
-.pmd-hud-tooltip lib-tooltip-content {
-    max-width: 20em;
-    padding: 0.3em 0.55em;
-    border-radius: 0.3em;
+// ngx-ui's tooltip (`libTooltip`), PMD's look, everywhere (owner 2026-12-22:
+// never the browser's own `title` box, which is plain and slow to come). Its
+// CDK pane is screen space that nothing scales, so its one font size is
+// magnified off --ui-magnification (the editor header row's 9px), never under
+// 12px, with the box em off it, and the game font with its own line box.
+// The same card as the info tip's below.
+.cdk-overlay-pane lib-tooltip-content {
+    max-width: 24em;
+    padding: 0.45em 0.7em;
+    border: 1px solid var(--pmd-gold);
+    border-radius: 0.4em;
+    background: rgba(12, 18, 38, 0.98);
+    color: #fff;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     font-size: max(12px, calc(9px * var(--ui-magnification, 3)));
-    line-height: 1.25;
+    line-height: 1.3;
+    box-shadow: 0 0.2em 0.8em rgb(0 0 0 / 0.5);
 }
 
 app-pmd-scroll-shell > [data-pmd-scroll-region] {
@@ -1271,7 +1313,9 @@ textarea {
 // Types that hold no typed text are left out (a checkbox is a 1.1em glyph):
 // typed-text.ts's NON_TEXT_INPUT_TYPES, which ui-scale.config.spec.ts holds
 // this list to.
-// What resets a zoom that happens anyway: `provideFocusZoomReset`.
+// What resets a zoom that happens anyway: `provideFocusZoomReset`. What puts
+// back the page scroll iOS leaves after the keyboard closes (html and body
+// above are `overflow: hidden`, so the player cannot): `provideViewportScrollPin`.
 @media (any-pointer: coarse) {
     input:not(
             [type='checkbox'],

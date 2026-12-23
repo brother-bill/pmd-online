@@ -1,5 +1,5 @@
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { itemNameText } from '../../../shared/lib/items/item-name';
 
 /**
  * The Reviver Seed question for a fainted ALLY (`TurnEngine.onConfirmAllyRevive`).
@@ -16,8 +16,7 @@ export function allyRevivePrompt(
     speciesName: string,
     t: (key: string, params?: Record<string, unknown>) => string,
 ): ConfirmData {
-    // The seed's name is a registry name (English by design for now).
-    const params = { name: speciesName, item: getItemDef('reviver_seed')?.name ?? 'Reviver Seed' };
+    const params = { name: speciesName, item: itemNameText('reviver_seed', t) };
     return {
         title: t('story.dungeon.allyRevive.title', params),
         body: t('story.dungeon.allyRevive.body', params),

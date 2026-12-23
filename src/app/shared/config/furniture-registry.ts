@@ -6,6 +6,7 @@ import type { RoomEffects } from './room-effects.config';
 import type { CraftStationId } from './craft-recipes.config';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { Compass } from '../lib/home-layout/facing';
+import { artPreviewBox } from '../lib/graphics/art-preview';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -213,6 +214,14 @@ export interface FurnitureDef extends ObjectConfig {
      */
     view3d?: 'card' | 'box' | 'turnaround';
     /**
+     * A `surface` row whose art is a thing LYING on its host's top (a book,
+     * doc 30 A6's diaries): the 3D views lay its picture flat on that top,
+     * a decal on its own cell, never a card standing up (`furniture3dKind`
+     * makes it a floor decal). A standing card of a book seen from above
+     * floated over the table's back corner (operator, 2026-12-21).
+     */
+    liesFlat?: true;
+    /**
      * Display px of the TOP face at the top of the picture (doc 58 §2.3): the
      * 3D box samples `[0, boxTop)` for its top and the rest, down to `feet`,
      * for its front. Half px steps, like `feet`. Declared, never derived — the
@@ -315,6 +324,8 @@ export interface FurnitureDef extends ObjectConfig {
     /** Which Wares shelf stocks it (doc 31 §4 D1) — a shop tab, not a layer. */
     category: FurnitureCategory;
     source: FurnitureSource;
+    /** Sold and found nowhere any more; a placed or owned one still works (`ItemDef.retired`). */
+    retired?: true;
     /** Relative chance in the Wares daily rotation; 0 = never stocked. */
     shopWeight: number;
     /** Low-weight dungeon floor drop (doc 22 §5.2). */
@@ -599,6 +610,8 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
+    // The diaries (doc 30 A6).
+    diary_green: 'Green Diary', diary_purple: 'Purple Diary',
     // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
@@ -683,7 +696,14 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         baseTexture,
         ...rest,
         ...(PERCH_ROWS.has(id) ? { perch: true as const } : {}),
+        ...previewArt(id),
     };
+}
+
+/** The art reset's preview box (`art-preview.ts`; dev or debugHooks only): new art box, no turnaround. */
+function previewArt(id: string): Partial<FurnitureDef> {
+    const art = artPreviewBox(id);
+    return art ? { art: { w: art.w, h: art.h }, turnaround: undefined } : {};
 }
 
 /**
@@ -704,11 +724,12 @@ function animatedProp(id: string, baseTexture: string, rest: FurnitureRow): Furn
  * (`flowers_town_1`), and every frame stands on pixel row 28, three empty
  * rows above the frame's bottom edge (measured on the delivered PNGs), so
  * `feet` is 3. A `shopWeight` above 0 is a `shop` species' bed on the
- * Wares roll; every other bed is reached through its species' `firstSeed`.
+ * Wares roll; every other bed is reached through its species' `firstSeed`,
+ * most of them on the garden shelf's rotation.
  * The row stays a `prop('<id>', '<sheet>', …)` call with its `itemTexture`
  * spelled out, which is the shape `scripts/audit-item-assets.ts` reads.
  */
-function stageStripBed(stock: Pick<FurnitureRow, 'shopWeight' | 'tint' | 'itemTexture'>): FurnitureRow {
+function stageStripBed(stock: Pick<FurnitureRow, 'shopWeight' | 'tint' | 'itemTexture' | 'retired'>): FurnitureRow {
     return {
         footprint: { w: 2, h: 2 },
         feet: 3,
@@ -1130,9 +1151,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('flowers_lotus_1', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf0d24a, itemTexture: 'Seed_Yellow.None' })),
     prop('flowers_lotus_2', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
     prop('flowers_lotus_wild', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xffd76b, itemTexture: 'Seed_Yellow.None' })),
-    prop('flowers_gracidea_1', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
-    prop('flowers_gracidea_2', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
-    prop('flowers_gracidea_wild', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_1', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_2', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_wild', 'Flower_Gracidea_Base.None', stageStripBed({ retired: true, shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
 
     // ─── crop beds (doc 58 §4.2, item 4) ───
     //
@@ -4949,6 +4970,41 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xe8d040,
         itemTexture: 'Orb_Yellow.None',
+    }),
+    // The diaries (doc 30 A6): a journal on a desk that opens the Team Log.
+    // Each draws its OPENING strip, played by use (`AnimatedObject.onUse`):
+    // shut at rest, opening as the log does and shutting as it closes, in
+    // the 2D room and the 3D one alike. No `readLines`, so `read` opens the
+    // Team Log, as the bookshelf does. A `surface` row, read at a desk: it
+    // stands on a host's top only (a walk-up verb keeps a row off the perch
+    // list, `PERCH_ROWS`), and the walker reaches it from beside the table.
+    animatedProp('diary_green', 'Diary_Green_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        liesFlat: true,
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x5a9a4a,
+        itemTexture: 'Scarf_Green.None',
+    }),
+    animatedProp('diary_purple', 'Diary_Purple_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        liesFlat: true,
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x8a5ab0,
+        itemTexture: 'Orb_Purple.None',
     }),
 
     // ─── flower craft pieces (2026-11-18) ───

@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { flowerPoseFor } from '../../config/flower-pose.config';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { FlowerLook } from '../../../../shared/lib/garden/garden';
 import {
     FLOWER_PLANT_CELL,
     dressFlowerModel,
     flowerCellOffsets,
+    flowerFootprints,
     flowerHeads,
     plantPerCell,
     poseFlowerHead,
@@ -216,5 +218,30 @@ describe('one plant per cell of a bed', () => {
         expect(heads).toHaveLength(4);
         for (const head of heads) expect(head.rotation.x).toBeCloseTo(THREE.MathUtils.degToRad(flowerPoseFor('rose').wiltDegrees), 12);
         for (const mesh of petals) expect((mesh.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0x8a8a8a);
+    });
+});
+
+describe('a bed\'s shade on the ground', () => {
+    it('lies under each plant, not over the whole bed', () => {
+        const { root } = bloomModel();
+        root.position.set(3, 0.2, -1);
+        dressFlowerModel(root, look('bloom'), 'rose', { w: 2, h: 2 }, tinted);
+        root.userData['flower'] = 'bloom';
+        const cell = CAMP_3D.worldPerPx * CELL_PX;
+        const shade = flowerFootprints(root)!;
+        expect(shade).toHaveLength(4);
+        expect(shade[0].x).toBeCloseTo(3 - cell / 2);
+        expect(shade[3].z).toBeCloseTo(-1 + cell / 2);
+        for (const spot of shade) {
+            expect(spot.y).toBeCloseTo(0.2);
+            expect(spot.w).toBeLessThan(cell);
+        }
+    });
+
+    it('is one spot under a single plant, and nothing for what is not a flower', () => {
+        const { root } = bloomModel();
+        expect(flowerFootprints(root)).toBeNull();
+        root.userData['flower'] = 'seed';
+        expect(flowerFootprints(root)).toHaveLength(1);
     });
 });

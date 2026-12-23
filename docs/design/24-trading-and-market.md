@@ -140,13 +140,18 @@ and both are bounded by rows the server already keeps per day and per job.
 They are stated here so nobody mistakes the vault for a proof system; it is
 a *ledger* system with two bounded, audited honesty gaps.
 
-**Verification upgrade path (separate ticket, not built):** rescue
-completion can carry a proof — the rescuer's floor-state hash sequence for
-the same-seed run (`floorStateHash`, `features/multiplayer/lib/floor-state.ts`)
-— which the server compares against the poster's recorded run; board
-completion can require the run's seed-derived clear token once doc 21's
-revisit economy assigns seeds server-side. Until then, the audit in §5 item
-12 watches mint rate against board size.
+**Verification upgrade path (corrected 2026-12-22; see
+[doc 100](100-fair-play.md), #7153):** this paragraph used to propose that a
+rescuer send its floor-state hash sequence, for the server to compare with
+"the poster's recorded run". **No such run is recorded.** An SOS carries the
+dungeon, the floor and the seed, and api-time stores nothing else about the
+run. Doc 100 §5 says why the hash would not match even between two honest
+players, and why a token made from the seed proves nothing for the board. Doc
+100 §4 weighs what can replace both: matching each paid claim to the run
+record the server already keeps for wild recruits, and changing the rescue
+reward so that a false claim takes it from nobody. The owner approved that
+plan on 2026-12-22. Until it is built, the audit in §5 item 12 is what
+watches these two sources.
 
 ### 2.4 Withdrawal: the one-way door
 
@@ -952,3 +957,24 @@ Acceptance: §9 client tests; `pnpm exec eslint .`,
 `pnpm run validate:story-keys`, `pnpm run validate:market-items` green; skip
 Playwright (automated job); every string an i18n key in en/es/ja; report
 `git status --porcelain` in the handoff.
+
+## Open items
+
+- none (marked "later" in §1, with no design) Mail: letters at the Post,
+  and the Rascal mailbox arc that runs through it (doc 20 §4.3).
+- none (marked "later" in §2.3, with no design) Server events as a vault
+  source: Wonder Mail eggs, festival drops, server-minted Pokémon.
+- #7153 §2.3's verification upgrade, both halves. The floor-state proof it
+  named cannot work, because no poster's run is recorded.
+  [Doc 100](100-fair-play.md) §5 says why, and its §7 is the plan that replaces
+  it, approved by the owner on 2026-12-22.
+- none (owner parked it 2026-09-28, stability first; doc 19 §4 owns it)
+  `PlayerCardService` and the player card and friends half of the routes
+  row (Definition of done). A player card has since shipped
+  (`features/town/ui/player-card/`).
+- none (bookkeeping; the server half is api-time's and not checked out
+  here) The Definition of done's other unticked rows: entities, routes,
+  Post credits, transactions, safeguards, the five-tab dialog, `square.post`
+  and WCAG. The Post Vault, market, parcels and raid claims are live (the
+  app's CLAUDE.md), and the dialog was rewritten as shipped in #4601
+  (§6.3); nobody re-ticked the rows.

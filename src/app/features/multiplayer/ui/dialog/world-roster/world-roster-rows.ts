@@ -52,6 +52,16 @@ export interface WorldRosterRow {
      * ourselves included, since that is the name the world knows us by.
      */
     name: string;
+    /**
+     * The name the world knows a party-mate by (their display name, or the
+     * pseudonym), shown as a second line under the team name `name` shows,
+     * and null when the row already shows it (ourselves, strangers, a
+     * party-mate with no team name or one that reads the same). The relay
+     * stamps it from their world ticket, so a display name they change
+     * reaches this line when their session renews (Discord, 2026-12-19:
+     * a party friend otherwise never saw it in this list).
+     */
+    displayName: string | null;
     where: WorldRosterWhere;
     tag: PartyTagMark | null;
     /**
@@ -112,6 +122,7 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
             id: entry.id,
             alias: entry.alias,
             name: teamName || entry.alias,
+            displayName: teamName && teamName !== entry.alias ? entry.alias : null,
             where: whereOf(entry, presence, input.translate ?? (key => key)),
             tag: partyTagMark(entry.pt),
             helper: entry.helper === 1,

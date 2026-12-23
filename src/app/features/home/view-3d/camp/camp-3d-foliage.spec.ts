@@ -153,6 +153,13 @@ describe('CampFoliage', () => {
         expect(onBank).toBeGreaterThan(0);
     });
 
+    it('grows a small camp\'s trees: none past the row\'s distance, some two hundred in all (owner 2026-12-21)', () => {
+        const { within } = CAMP_3D.forest.grown;
+        const trees = treesAt();
+        expect(trees.length).toBeLessThan(260);
+        for (const at of trees) expect(Math.hypot(at.x - world.centre.x, at.z - world.centre.z)).toBeLessThanOrEqual(within);
+    });
+
     it('keeps the path and the pond clear of trees', () => {
         for (const at of treesAt()) {
             expect(world.pathDistance(at.x, at.z)).toBeGreaterThanOrEqual(CAMP_3D.forest.pathClear);
@@ -216,7 +223,7 @@ describe('CampFoliage', () => {
             fragmentShader: THREE.ShaderLib.basic.fragmentShader,
         } as THREE.WebGLProgramParametersWithUniforms;
         card.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
-        expect(shader.vertexShader).toContain('vFadeWorld = impostorWorld;');
+        expect(shader.vertexShader).toContain('vFadeWorld = vec4(impostorWorld, distance(impostorAt.xz, cameraPosition.xz));');
         expect(shader.fragmentShader).toMatch(/#include <clipping_planes_fragment>\s*if \(uFadeOn > 0\.5 && uCardFade > 0\.5\)/);
         expect(shader.fragmentShader).toContain('discard;');
         const gate = shader.uniforms['uCardFade'];

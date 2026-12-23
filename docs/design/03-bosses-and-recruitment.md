@@ -114,13 +114,46 @@ bossRecruitChance = 20%                        // base, per user spec
   beaten on a revisit it always asks to join, and joins shiny (owner,
   2026-12-06, #5810: a boss cannot be rescued, so a failed roll lost the
   shiny for good). The coat is a hash of the shared run seed, so the whole
-  party is asked. The first-clear rule, the one-per-species rule and the
+  party is asked. The first-clear rule, the ownership rule below and the
   roster cap still hold.
 
-- One boss of each species can ever be recruited (they're unique). A
-  recruited boss joins at `bossLevel`, usable like any roster member.
-  Registry marks recruited bosses so the boss floor still runs (fight a
-  "wild echo") but never re-rolls recruitment for an owned species.
+- Owning one already (owner, 2026-12-20, #7036). This covers every
+  single-boss guardian, legendary or not, and changes no reward.
+  - **Solo**, a revisit boss asks even if you already have one of its
+    species, in either coat.
+  - **In a party** (an active session with another entrant in the run,
+    `entrantPeers`, the list the boss HP scaling reads), a member who
+    already has one from a boss is not asked, and the log says why (`dungeon.log.recruit.boss-owned-party`). Members without one are
+    asked as before.
+  - "Has one" is `SaveService.hasBossRecruit`: any roster or storage entry of
+    the species marked `isBossRecruit`, raid and Pit prizes included.
+  - The check comes after the shared roll, so the party line only appears
+    when the boss would otherwise have asked; the roll itself stays the
+    shared `bossRecruitRoll`, and only who is asked differs per client
+    (`bossOfferOpen` in `recruitment.ts`). The roster-cap refusal and the
+    confirm come after it.
+- A recruited boss joins at `bossLevel`, usable like any roster member, and
+  is marked `isBossRecruit`. The boss floor still runs on every revisit.
+
+### The weekly raid's prize (#7153, doc 100 §4.4)
+
+Everyone who clears the weekly raid takes their own shiny legendary home,
+once per week each. There is no roll and no pick between players.
+
+- Each entrant's own game claims for its own player when that game clears the
+  raid (`BossFloor.maybeClaimRaidReward`). It reads this save's week only;
+  nothing a teammate's game says changes it. api-time files one claim a week
+  an account.
+- A player who already has this week's is told so
+  (`dungeon.log.recruit.raid-already-yours`) and gets nothing more. They can
+  still go in to help a friend, and it costs the friend nothing.
+- A full roster holds the prize at the Guild Register (doc 28 §4) and the
+  week stays open until it is taken home. A held prize counts as this
+  week's: clearing the raid again does not add a second.
+- A member who stayed in town did not clear the raid and gets nothing.
+- Until 2026-12-22 one member of the team was picked. The presence field that
+  pick read (`rc`) is still sent, because older clients read it; this build
+  does not.
 
 ## §3 Wild recruitment (regular floors)
 
@@ -128,6 +161,17 @@ Faithful-ish to the originals, simplified to visible math:
 
 - Trigger: an enemy is defeated by the **player's team leader** (like PMD,
   where the leader must land the KO), player has party room or roster space.
+- **Any finishing blow of the leader's counts** (owner 2026-12-19): a move,
+  a thrown item, or regular attacks alone. A partner's knockout, a status
+  tick and a trap never roll. `RECRUIT_KNOCKOUTS` (`recruitment.ts`) is the
+  table, the wiki's Recruiting line is written from it, and
+  `recruit-knockouts.spec.ts` plays every row through `TurnEngine`.
+  Explorers of Sky has no regular-attack recruit rule either: its
+  `RecruitCheck` (pret/pmd-sky, `src/dungeon_recruitment.c`) asks for the
+  leader's blow, the foe beside the leader and in sight, and the rate roll
+  ([Bulbapedia, "Recruitment"](https://bulbapedia.bulbagarden.net/wiki/Recruitment)
+  lists the same). Its regular-attack rule is EXP, kept here as
+  `BALANCE.regularOnlyExpScale` (§5). We do not require adjacency or sight.
 - Chance:
 
 ```
@@ -155,6 +199,9 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   the log; the recruit either **joins the active party** (if a slot is free —
   becomes an ally for the rest of the run) or is **sent to storage**
   ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
+- With a full roster nothing asks to join (doc 93 §5.3): the draw is spent as
+  usual and the log says the roster is full. A shiny is no exception (owner,
+  2026-12-22): it is not held at the Guild Register.
 - Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
   hostile entities, and take their turns in the turn engine's Ally phase
   (`setPhase('ally')` in `turn-engine.ts`). (Corrected 2026-10-12: there is
@@ -169,11 +216,19 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   §4): every acquisition asks `SaveService.canAddToRoster` first and refuses
   with a keyed line naming Set free. The pond also refuses a catch once
   storage holds `BALANCE.rosterStorageCap` (500).
-- **Active party: leader + 1 partner = 2 max in dungeon** (revised
-  2026-07-11 from leader + 2: multiplayer stacks each player's party into
-  one run, and three-mon teams trivialized bosses even solo). Party is
-  edited **only in the hub** (doc 08). Legacy saves with a member in the
-  old slot 2 are demoted to storage on the next party read.
+- **Active party: the leader + up to 2 more = 3 max in dungeon**
+  (`MAX_PARTY_SLOT`, owner 2026-12-19 at the players' request, "why not a
+  three poke team offline?"). It was leader + 1 from 2026-07-11, when
+  multiplayer stacked each player's party into one run and three-mon teams
+  trivialized bosses; party runs have brought only each player's leader
+  since (doc 10 §1), so the cap governs a solo team alone. Leader + 3 was
+  tried on 2026-12-06 and taken back the same day. A boss's HP wall counts
+  every fielded ally on the same path as a party's entrants (`bossCrowd`,
+  `bossHpMultiplier`: 3× + 1.5× a member, so 6× against a solo trio, as
+  against three players), and the floors themselves do not scale with the
+  team, in a party or out of one. Party is edited **only in the hub**
+  (doc 08). A member in a slot past the cap is demoted to storage on the
+  next party read.
 - **The leader's faint ends the run** (revised 2026-07-28, the classic PMD
   rule; `TurnEngine.handlePlayerDown`). A partner fainting is a setback; the
   leader fainting is **team collapse**: run ends, PMD penalty (lose money +
@@ -263,3 +318,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
 - [x] Party of 2 with the collapse flow (the faint cascade was replaced by the leader-faint rule, §4)
 - [x] XP/level/move-learn engines with unit tests
+
+## Open items
+
+- none (nothing left undone: every box in the Definition of done shipped,
+  and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
+  `odds-claims.spec.ts`)

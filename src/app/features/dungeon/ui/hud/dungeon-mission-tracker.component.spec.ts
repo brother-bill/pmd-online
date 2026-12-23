@@ -160,6 +160,127 @@ describe('the dungeon job tracker', () => {
     });
 });
 
+/**
+ * Doc 86 §6 row 4: a list longer than its card scrolls inside it, and the
+ * player sees that there is more (§2.5) and can reach it by key, pad and
+ * pointer (§2.6). jsdom has no layout, so the list's box and each row's
+ * place are given here: a 70px box over four 30px rows 10px apart.
+ */
+describe('the requests card, when it holds more than fits (doc 86 §2.5, §2.6)', () => {
+    const FOUR = ['Rescue Caterpie', 'Find an Oran Berry', 'Escort Pidgey', 'Deliver a Gravelerock'].map(label => ({
+        label,
+        done: false,
+    }));
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+    });
+
+    function overflowing() {
+        const view = render(FOUR);
+        document.body.append(view.host);
+        const list = view.list();
+        Object.defineProperty(list, 'clientHeight', { configurable: true, value: 70 });
+        Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 150 });
+        list.getBoundingClientRect = () => ({ top: 0, bottom: 70 }) as DOMRect;
+        view.host.querySelectorAll('li').forEach((li, i) => {
+            li.getBoundingClientRect = () =>
+                ({ top: i * 40 - list.scrollTop, bottom: i * 40 + 30 - list.scrollTop }) as DOMRect;
+        });
+        const settle = () => {
+            list.dispatchEvent(new Event('scroll'));
+            view.fixture.detectChanges();
+        };
+        settle();
+        const up = () => view.host.querySelector<HTMLButtonElement>('button.scroll.up');
+        const down = () => view.host.querySelector<HTMLButtonElement>('button.scroll.down');
+        const key = (k: string) => {
+            const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+            view.fold().dispatchEvent(event);
+            settle();
+            return event.defaultPrevented;
+        };
+        return { ...view, list, settle, up, down, key };
+    }
+
+    it('draws ▲ and ▼ while there is more, each disabled (not hidden) at its end', () => {
+        const view = overflowing();
+        expect(view.up()).not.toBeNull();
+        expect(view.up()!.disabled, 'at the top: nothing above').toBe(true);
+        expect(view.down()!.disabled).toBe(false);
+        for (const arrow of [view.up()!, view.down()!]) {
+            expect(arrow.getAttribute('aria-label')).toMatch(/^Scroll the requests (up|down)$/);
+            expect(arrow.getAttribute('aria-controls')).toBe('dhud-requests-list');
+            // Pointer controls: the group's one stop stays the fold button.
+            expect(arrow.tabIndex).toBe(-1);
+            expect(arrow.classList).toContain('lib-game-btn');
+        }
+        // The fold button says the keys that scroll.
+        const hint = view.host.querySelector(`#${view.fold().getAttribute('aria-describedby')}`);
+        expect(hint?.textContent?.trim()).toBe('More requests than fit: the arrow keys or the d-pad scroll the list.');
+
+        view.list.scrollTop = 80;
+        view.settle();
+        expect(view.up()!.disabled).toBe(false);
+        expect(view.down()!.disabled, 'at the bottom: nothing below').toBe(true);
+    });
+
+    it('from the fold button, Down and Up scroll a row, End and Home to the ends, and an end leaves the key', () => {
+        const view = overflowing();
+        expect(view.key('ArrowUp'), 'at the top: unanswered').toBe(false);
+        expect(view.key('ArrowDown')).toBe(true);
+        // The third row (80-110) cut off at 70: its bottom meets the box's.
+        expect(view.list.scrollTop).toBe(40);
+        expect(view.key('End')).toBe(true);
+        expect(view.list.scrollTop).toBe(80);
+        expect(view.key('ArrowDown'), 'at the bottom: unanswered').toBe(false);
+        expect(view.key('ArrowUp')).toBe(true);
+        expect(view.list.scrollTop).toBe(40);
+        expect(view.key('Home')).toBe(true);
+        expect(view.list.scrollTop).toBe(0);
+    });
+
+    it('PageDown and PageUp (and the pad’s LT / RT, the same page owner) scroll a card’s height while focus is in it', () => {
+        const view = overflowing();
+        view.fold().focus();
+        expect(view.key('PageDown')).toBe(true);
+        expect(view.list.scrollTop).toBe(70);
+        expect(view.key('PageUp')).toBe(true);
+        expect(view.list.scrollTop).toBe(0);
+    });
+
+    it('a click on ▼ or ▲ scrolls a row and never takes focus', () => {
+        const view = overflowing();
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        view.down()!.dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(true);
+        view.down()!.click();
+        view.settle();
+        expect(view.list.scrollTop).toBe(40);
+        view.up()!.click();
+        view.settle();
+        expect(view.list.scrollTop).toBe(0);
+    });
+
+    it('draws no arrows and takes no keys when everything fits', () => {
+        const view = render(FOUR.slice(0, 1));
+        expect(view.host.querySelector('button.scroll')).toBeNull();
+        expect(view.fold().getAttribute('aria-describedby') ?? '').not.toContain('scroll-hint');
+        const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+        view.fold().dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('folded, it draws no arrows and takes no keys', () => {
+        const full = overflowing();
+        full.fold().click();
+        full.settle();
+        expect(full.host.querySelector('button.scroll')).toBeNull();
+        expect(full.key('ArrowDown')).toBe(false);
+    });
+});
+
 /** The body of the first emitted rule whose selector matches `selector`. */
 function ruleFor(selector: RegExp): string {
     const css = Array.from(document.querySelectorAll('style'), style => style.textContent ?? '')

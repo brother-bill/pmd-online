@@ -25,13 +25,13 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
 import {
-    RESCUE_REWARD_RP,
     RescueService,
     rescueCodeFrom,
     rescueCodeMissionId,
     rescueJobIdFrom,
+    rescueTargetFloor,
 } from './rescue.service';
-import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
+import { rescueDifficulty, rescueRewardItem, rescueRewardRp } from '../lib/rescue-reward/rescue-reward';
 import { freshSeed } from '../../../shared/lib/util/rng';
 import { mintMissionCode, mintRescueCode } from '../lib/rescue-code/mint';
 import type { CodeSeed } from '../lib/rescue-code/mint';
@@ -104,6 +104,7 @@ export type AcceptSosOutcome =
     | 'locked'
     | 'duplicate'
     | 'full'
+    | 'rescues-full'
     | 'expedition';
 
 /**
@@ -344,21 +345,22 @@ export class RescueCodeService {
         // The code the player typed, verbatim — the run this mission
         // rides is re-derived from this id and nothing else.
         const id = rescueCodeMissionId(reading.normalized);
+        const targetFloor = rescueTargetFloor(dungeon.id, dungeon.index, code.floor);
         return {
             id,
             kind: 'player-rescue',
             type: 'rescue',
             dungeonId: dungeon.id,
-            // The mission contract caps a target floor at 5 and the marker
-            // has to stand on a floor that exists — same clamp the board's
-            // own rescue jobs take.
-            targetFloor: Math.min(Math.max(1, code.floor), 5),
+            // The floor the code names, in that dungeon: the same clamp the
+            // board's own rescue jobs take (a boss-floor collapse stands on
+            // the last regular floor).
+            targetFloor,
             client: rescueCodeClient(speciesName),
             target: speciesName ?? 'Substitute',
             difficulty,
             reward: {
                 money: 0,
-                rp: RESCUE_REWARD_RP,
+                rp: rescueRewardRp(targetFloor),
                 item: rescueRewardItem(difficulty, id),
             },
         };

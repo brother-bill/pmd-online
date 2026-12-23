@@ -19,6 +19,7 @@ import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { DragPage } from '../../lib/input/drag-page';
+import { WheelPage } from '../../lib/input/wheel-page';
 import { measureRowFit } from './row-fit';
 import { PmdDialogLists } from './pmd-dialog-lists';
 
@@ -132,7 +133,8 @@ export interface PmdCursorRailHost {
  * (`DragPage`, doc 29 §3.4): left for the next page, mirrored right to left.
  * Sideways, not up and down, because a phone dialog in fill mode scrolls its
  * whole column vertically, list included, and the list keeps that pan
- * (`touch-action: pan-y`).
+ * (`touch-action: pan-y`). A mouse wheel or a trackpad over a list with more
+ * than one page turns ONE page per gesture (`WheelPage`): down for the next.
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -399,11 +401,19 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             minPx: BALANCE.listDragPageMinPx,
             rightToLeft: () => dir?.value === 'rtl',
         }).attach(this.element);
+        // The wheel turns one page per gesture the same way (Discord QoL
+        // request 2026-12-18), and leaves a list of one page to the column.
+        const unwheel = new WheelPage({
+            pageBy: step => this.pageBy(step),
+            gapMs: BALANCE.listWheelGapMs,
+            paged: () => this.pageCount() > 1,
+        }).attach(this.element);
 
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
             unpage();
             unswipe();
+            unwheel();
         });
     }
 

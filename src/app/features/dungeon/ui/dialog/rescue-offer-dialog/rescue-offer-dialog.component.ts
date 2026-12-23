@@ -6,7 +6,9 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
-import { getItemDef } from '../../../../../shared/config/item-registry';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import type { RescueOfferChoice, RescueOfferOption } from '../../../../../core/services/save/rescue-offer-escrow.service';
 
 export interface RescueOfferData {
@@ -21,6 +23,8 @@ interface OfferRow {
     id: string;
     name: string;
     where: string;
+    /** The item whose picture the row shows; null for "No item" and for an id with no art. */
+    icon: string | null;
     choice: RescueOfferChoice | null;
 }
 
@@ -41,7 +45,7 @@ interface OfferRow {
     selector: 'app-rescue-offer-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent, ItemIconComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.rescue.offer.title')" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.rescue.offer.title') }}</h2>
@@ -64,8 +68,16 @@ interface OfferRow {
                             (pointerenter)="offerList.pointTo(slot.index)"
                             (focus)="offerList.pointTo(slot.index)"
                             (click)="pick(row)">
-                            <span class="card-name">{{ row.name }}</span>
-                            <span class="card-where">{{ row.where }}</span>
+                            <!-- Kept on every row, so the names line up under "No item" -->
+                            <span class="card-art">
+                                @if (row.icon; as icon) {
+                                <app-item-icon class="art" [itemId]="icon" />
+                                }
+                            </span>
+                            <span class="card-text">
+                                <span class="card-name">{{ row.name }}</span>
+                                <span class="card-where">{{ row.where }}</span>
+                            </span>
                         </button>
                     </li>
                     }
@@ -117,11 +129,26 @@ interface OfferRow {
 
             .card {
                 display: flex;
-                flex-direction: column;
-                gap: 2px;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 8px;
                 width: 100%;
                 text-align: left;
                 padding: 6px 8px;
+            }
+
+            .card-art,
+            .art {
+                flex: 0 0 auto;
+                width: 24px;
+                height: 24px;
+            }
+
+            .card-text {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                min-width: 0;
             }
 
             .card-name {
@@ -143,13 +170,14 @@ export class RescueOfferDialogComponent {
     private readonly trans = inject(TranslationService);
 
     protected readonly rows = computed<OfferRow[]>(() => [
-        { id: 'none', name: this.t('story.rescue.offer.none'), where: this.t('story.rescue.offer.none-detail'), choice: null },
+        { id: 'none', name: this.t('story.rescue.offer.none'), where: this.t('story.rescue.offer.none-detail'), icon: null, choice: null },
         ...this.data.options.map(option => ({
             id: `${option.from}:${option.itemId}`,
-            name: getItemDef(option.itemId)?.name ?? option.itemId,
+            name: itemNameText(option.itemId, (key, params) => this.t(key, params)),
             where: this.t(option.from === 'bag' ? 'story.rescue.offer.from-bag' : 'story.rescue.offer.from-storage', {
                 count: String(option.count),
             }),
+            icon: hasItemIcon(option.itemId) ? option.itemId : null,
             choice: { itemId: option.itemId, from: option.from },
         })),
     ]);
@@ -159,7 +187,7 @@ export class RescueOfferDialogComponent {
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
+    protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }

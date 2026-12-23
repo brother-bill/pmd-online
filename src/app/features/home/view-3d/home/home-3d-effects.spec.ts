@@ -351,7 +351,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
     it('drifts the room\'s ambience from the 2D sheet over the 2D emitter cells, as one draw', async () => {
         const layout: RoomLayout = { ...SCENE_ROOM, placed: [...SCENE_ROOM.placed, item(carpet.id, 1, 4)] };
         const { scene, stage, image, sheetFor } = open(layout, () => frameWith({}));
-        await settle();
+        await scene.ambienceSettled();
         scene.start();
         callback!(16);
         expect(sheetFor).toHaveBeenCalledWith(AMBIENCE_PARTICLE.petals);
@@ -367,7 +367,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         expect(stage.getObjectByName('home-3d-ambience')).toBeUndefined();
         expect(scene.effects().ambience).toBeNull();
         scene.setReducedMotion(false);
-        await settle();
+        await scene.ambienceSettled();
         callback!(32);
         expect(effectDraws(stage)).toBe(1);
 
@@ -375,6 +375,24 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         scene.showRoom(SCENE_ROOM, { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null }, '');
         callback!(48);
         expect(effectDraws(stage)).toBe(0);
+        scene.dispose();
+    });
+
+    it('plays an effect over spots of the caller\'s own, until it is asked for no more', async () => {
+        const { scene, stage } = open(SCENE_ROOM, () => frameWith({}));
+        const at = (x: number) => ({ x, y: 1, z: 0, startedMs: 0 });
+        scene.playAt(new Map([['petals', [at(0), at(1)]]]));
+        await settle();
+        scene.start();
+        callback!(16);
+        const mesh = () => stage.getObjectByName('home-3d-ambience') as THREE.Mesh<THREE.InstancedBufferGeometry> | undefined;
+        expect(mesh()!.geometry.instanceCount).toBe(2);
+        scene.playAt(new Map([['petals', [at(0), at(1), at(2)]]]));
+        callback!(32);
+        expect(effectDraws(stage)).toBe(1);
+        expect(mesh()!.geometry.instanceCount).toBe(3);
+        scene.playAt(new Map());
+        expect(mesh()).toBeUndefined();
         scene.dispose();
     });
 
@@ -389,7 +407,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         missing.scene.dispose();
 
         const failing = open(layout, () => frameWith({}), { picture: () => Promise.reject(new Error('404')) });
-        await settle();
+        await failing.scene.ambienceSettled();
         expect(failing.image).toHaveBeenCalledTimes(1);
         failing.scene.start();
         callback!(16);

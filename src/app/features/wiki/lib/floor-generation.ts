@@ -26,16 +26,11 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameKey, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { FloorLayout } from '../../../shared/lib/floor-generator/enums';
 import type { FloorProperties } from '../../../shared/lib/floor-generator/key_types';
+import { GenerationConstants } from '../../../shared/lib/floor-generator/settings';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
-import type { WikiTable } from '../wiki.models';
+import type { WikiTable, WikiText } from '../wiki.models';
 
-/** A line of text as a key and its params; a param may itself be a keyed text (a dungeon's name). */
-export interface WikiText {
-    readonly key: string;
-    readonly params?: Readonly<Record<string, string | number | WikiText>>;
-    /** Said when the key has no row (a dungeon with no name key). */
-    readonly fallback?: string;
-}
+export type { WikiText };
 
 /** `TranslationService.instant` or the static site's `translate`. */
 export type WikiTranslate = (key: string, params: Readonly<Record<string, string | number>>) => string;
@@ -100,12 +95,23 @@ export function buriedItemCount(props: FloorProperties): CountRange {
 
 /**
  * The floor's own traps and Wonder Tiles: half the density up to just under
- * it, capped. A Monster House's traps come on top (and only where the floor
- * lays traps at all); the floor's own may also land inside the house.
+ * it, capped. A Monster House's traps come on top (`monsterHouseTrapMax`);
+ * the floor's own may also land inside the house.
  */
 export function trapCount(props: FloorProperties): CountRange {
     const density = props.trap_density;
     return mapRange(randRangeSpan(Math.floor(density / 2), density), n => Math.min(Math.max(n, 0), TRAP_CAP));
+}
+
+/**
+ * The most traps a Monster House lays among its items: none where the floor
+ * builds no house or lays no traps of its own (`nonstory_flag`), otherwise
+ * the profile's `monster_house_trap_max` (generator 21), at most the house's
+ * own picks. A house may lay fewer: each pick is a trap on a coin flip.
+ */
+export function monsterHouseTrapMax(props: FloorProperties, picks: number = new GenerationConstants().max_number_monster_house_item_spawns): number {
+    if (monsterHouseChance(props) === 0 || props.trap_density <= 0) return 0;
+    return Math.min(props.monster_house_trap_max ?? picks, picks);
 }
 
 /**
@@ -275,6 +281,12 @@ export const FLOOR_GENERATION_ROWS: readonly FloorGenerationRow[] = [
     { id: 'traps', label: t('story.wiki.floorGeneration.row.traps'), cell: band => [range(trapCount(band.profile.floor))] },
     { id: 'wonderTile', label: t('story.wiki.floorGeneration.row.wonderTile'), cell: band => [chance(roundPercent(band.profile.bonusWonderTileChance))] },
     { id: 'monsterHouse', label: t('story.wiki.floorGeneration.row.monsterHouse'), cell: band => [monsterHouseWords(band.profile.floor)] },
+    {
+        id: 'houseTraps', label: t('story.wiki.floorGeneration.row.houseTraps'),
+        cell: band => [monsterHouseTrapMax(band.profile.floor) > 0
+            ? t('story.wiki.floorGeneration.value.upTo', { count: monsterHouseTrapMax(band.profile.floor) })
+            : t('story.wiki.floorGeneration.value.none')],
+    },
     { id: 'shop', label: t('story.wiki.floorGeneration.row.shop'), cell: band => [chance(band.profile.floor.kecleon_shop_chance)] },
     { id: 'items', label: t('story.wiki.floorGeneration.row.items'), cell: band => [range(floorItemCount(band.profile.floor))] },
     { id: 'buried', label: t('story.wiki.floorGeneration.row.buried'), cell: band => [t('story.wiki.floorGeneration.value.buried', { range: range(buriedItemCount(band.profile.floor)) })] },

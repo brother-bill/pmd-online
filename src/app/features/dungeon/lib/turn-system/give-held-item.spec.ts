@@ -137,6 +137,25 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
         ]);
     });
 
+    it('gives the copy the bag pick named, and leaves the pick spent (player report 2026-12-17)', async () => {
+        const { engine, store, player } = fixture([
+            { type: 'giveItem', itemKey: 'power_band', targetId: 'player', bagIndex: 0 },
+        ]);
+        store.addToInventory('power_band', 1);
+        store.addToInventory('apple', 1);
+        store.addToInventory('power_band', 1);
+
+        await engine.run();
+
+        expect(player.heldItem).toBe('power_band');
+        // The FIRST band went, as picked; with no pick the later one would have
+        expect(store.inventory()).toEqual([
+            { itemKey: 'apple', count: 1 },
+            { itemKey: 'power_band', count: 1 },
+        ]);
+        expect(store.peekChosenStack('power_band')).toBeUndefined();
+    });
+
     /** Discord, 2026-12-04/06: holding a Mega Stone did nothing and nothing said why. */
     describe('a Mega Stone given says where Mega Evolution is', () => {
         async function giveStone(species: string, stone: string) {
@@ -183,6 +202,25 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
                     expect.objectContaining({ itemKey: 'egg', count: 1 }),
                 ]);
                 expect(store.messages().map(line => line.key)).toContain('dungeon.log.egg.kept');
+            });
+        }
+    });
+
+    /** An exclusive item works from the bag (doc 88 §3): never held, never thrown. */
+    describe('an exclusive item stays in the bag', () => {
+        for (const action of [
+            { type: 'giveItem', itemKey: 'grass_silk', targetId: 'player' },
+            { type: 'throwItem', itemKey: 'grass_silk' },
+        ] as EntityAction[]) {
+            it(`${action.type} keeps it`, async () => {
+                const { engine, store, player } = fixture([action]);
+                store.addToInventory('grass_silk', 1);
+                await engine.run();
+                expect(player.heldItem).toBeNull();
+                expect(store.inventory().filter(slot => slot.itemKey === 'grass_silk')).toEqual([
+                    expect.objectContaining({ itemKey: 'grass_silk', count: 1 }),
+                ]);
+                expect(store.messages().map(line => line.key)).toContain('dungeon.log.item.exclusive');
             });
         }
     });

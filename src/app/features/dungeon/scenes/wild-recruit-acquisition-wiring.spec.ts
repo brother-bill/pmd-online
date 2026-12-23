@@ -674,17 +674,20 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(s.log).toEqual(['dungeon.log.recruit.declined']);
     });
 
-    it('a full roster is refused before any slot is spent', async () => {
+    it.each([false, true])('a full roster is refused before any slot is spent (shiny: %s)', async shiny => {
         const server = fakeServer();
         const s = scene();
         await s.enter();
         vi.spyOn(s.save, 'canAddToRoster').mockResolvedValue(false);
 
-        expect(await s.offer()).toBeNull();
+        expect(await s.offer({ species: 'Pidgey', level: 7, moves: ['tackle'], shiny })).toBeNull();
 
         expect(server.slotCalls()).toEqual([]);
         expect(s.prompts).toEqual([]);
         expect(s.log).toEqual(['story.register.cap.wild']);
+        // A shiny is not held at the register either (owner, 2026-12-22).
+        expect(await s.registry.pendingPrizes()).toEqual([]);
+        expect(await s.roster()).toEqual([]);
     });
 
     it.each([

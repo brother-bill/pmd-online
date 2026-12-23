@@ -172,3 +172,12 @@ carry those three points).
   produce the swatch masks for the two interiors.
 
 Parked: multiple houses per base, a second interior room, guests' beds.
+
+## 5. Open items
+
+W5a shipped on 2026-09-15. W5b and W5c were never built as written.
+
+- none (superseded, no ticket: the walkable room shipped as `HomeRoomScene` on `interior-set.ts`, walked in 3D since doc 58) W5b's interior on the `hut` / `postoffice` paintings. Nothing loads `hut.json` or `postoffice.json` (`map-preview-registry.ts` says so), so the operator's swatch masks for those two paintings are moot too.
+- none (needs the owner's call: doc 67's 3D camp views now draw each camp's water, river and sky, and the owner made 3D the default for the base on 2026-11-05) W5c's scenic layers on the 2D camps: a `bg/` sky, `Clouds_Overhead` cloud shadows and per-terrain ambience. No 2D camp draws them today.
+- none (moot: the base stands only on the seven camps since 2026-11-05, and `peak` is not one) The operator's collision for `peak` (§4).
+- none (parked by the owner in §4) Several houses per base, a second interior room, beds for guests.

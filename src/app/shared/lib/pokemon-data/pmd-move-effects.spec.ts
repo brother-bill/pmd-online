@@ -70,6 +70,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Fishious Rend', 'melee', 'Fishious_Rend'],
     ['Stored Power', 'projectile', 'Stored_Power'],
     ['Power Trip', 'melee', 'Power_Trip'],
+    ['Rage Fist', 'melee', 'Rage_Fist'],
     ['Revelation Dance', 'projectile', 'Revelation_Dance'],
     ['Sonic Boom', 'projectile', 'Sonic_Boom'],
     ['Final Gambit', 'projectile', 'Final_Gambit'],
@@ -142,11 +143,25 @@ const EFFECTS: readonly EffectRow[] = [
     // Rows for their dungeon price's description (doc 83 §3.16): each plays
     // the sheet named after it, as the adapter infers it.
     ['Misty Explosion', 'special', 'Misty_Explosion'],
+    // The live type changes' descriptions (doc 98): the looks the adapter
+    // infers for them.
+    ['Double Shock', 'melee', 'Double_Shock', { beamFallback: 'Lightning' }],
+    ['Soak', 'status', 'Soak'],
+    ['Magic Powder', 'status', 'Magic_Powder'],
+    ["Forest's Curse", 'status', "Forest's_Curse"],
+    ['Trick-or-Treat', 'status', 'Trick-or-Treat'],
     ['Mind Blown', 'special', 'Mind_Blown'],
     ['Steel Beam', 'projectile', 'Steel_Beam'],
     // Its teammate heal's description (move-rules/ally-heal.ts): the sheet
     // named after it, as the adapter infers it.
     ['Pollen Puff', 'projectile', 'Pollen_Puff'],
+    // Their drain's description (doc 83 §4.8, half the damage dealt): the
+    // sheet named after each, as the adapter infers it.
+    ['Draining Kiss', 'projectile', 'Draining_Kiss'],
+    ['Oblivion Wing', 'projectile', 'Oblivion_Wing'],
+    // Its rampage's description (move-rules/multi-hit.ts): the look the
+    // adapter infers for it.
+    ['Raging Fury', 'melee', 'Raging_Fury'],
     ['Chloroblast', 'projectile', 'Chloroblast'],
     ['Clangorous Soul', 'status', 'Clangorous_Soul'],
     ['Fillet Away', 'status', 'Fillet_Away'],
@@ -385,12 +400,16 @@ describe('R13: every overridden move plays the effect its row names', () => {
         // A misspelled name resolves to the Tackle fallback, whose id is not
         // an override row, so it shows up here rather than passing quietly.
         const covered = names.map(name => getPMDMove(name).id).sort();
-        // A row that only sets a secondary's chance (`pmdEffectChance`)
-        // names no look, so it has no line here.
+        expect(covered.filter(id => !(id in PMD_MOVE_OVERRIDES)), 'not an override row').toEqual([]);
+        // A row that only sets numbers, a secondary's chance
+        // (`pmdEffectChance`) or a power (`pmdPower`, Fury Cutter's), or only
+        // its line (`pmdDescription`), names no look, so it needs no line
+        // here (a description-only row may still have one, for its look).
+        const noLook = new Set(['pmdEffectChance', 'pmdPower', 'pmdDescription']);
         const looks = Object.entries(PMD_MOVE_OVERRIDES)
-            .filter(([, row]) => Object.keys(row).some(key => key !== 'pmdEffectChance'))
+            .filter(([, row]) => Object.keys(row).some(key => !noLook.has(key)))
             .map(([id]) => id);
-        expect(covered).toEqual(looks.sort());
+        expect(looks.filter(id => !covered.includes(id)), 'a row with a look and no line here').toEqual([]);
     });
 
     it.each(EFFECTS.map(row => [row[0], row] as const))('%s', (_name, row) => {

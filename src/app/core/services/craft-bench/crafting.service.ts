@@ -4,15 +4,25 @@ import { ItemGrantService, type GrantResult } from '../grant/item-grant.service'
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import type { PmdTownRecords } from '../database/database.service';
+import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import {
+    CRAFT_TABLE_UPGRADES,
+    RETIRED_STATION_LEVEL,
+    craftLevelOf,
+    craftTableLevelOf,
     getCraftRecipe,
+    levelFromStations,
     starterCraftRecipeIds,
+    upgradeLevelOf,
     type CraftRecipeDef,
+    type CraftTableLevel,
 } from '../../../shared/config/craft-recipes.config';
 import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
 import { craftability, craftCounts, spendPlan, type Craftability } from '../../../shared/lib/craft-resolver/craft-resolver';
+import { recipesTaughtBy } from '../../../shared/lib/craft-resolver/craft-teaching';
+import { highestTierReached } from '../../../shared/lib/rank/rank-rewards';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { isFurniturePlaced, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
 
 /**
  * Why a craft wrote nothing.
@@ -20,9 +30,11 @@ import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/craf
  *                 earned catalogue piece (nothing could be delivered).
  * - `not-known` — the player has not learned it.
  * - `short`     — an input or a tool is missing; `craftability` says which.
- * - `owned`     — an accessory recipe whose piece is already in the wardrobe.
+ * - `owned`     — an accessory recipe whose piece is already in the wardrobe,
+ *                 or a table upgrade already made.
+ * - `level`     — the Crafting Table is not upgraded far enough.
  */
-export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned';
+export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned' | 'level';
 
 /**
  * Where a crafted output went.
@@ -35,8 +47,9 @@ export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned';
  *   "leave it behind".
  * - `delivered` — the ledger says another caller (a drain) already placed it.
  * - `wardrobe`  — an accessory, now owned.
+ * - `level`     — the Crafting Table is one level higher.
  */
-export type CraftDelivery = 'bag' | 'storage' | 'owed' | 'declined' | 'delivered' | 'wardrobe';
+export type CraftDelivery = 'bag' | 'storage' | 'owed' | 'declined' | 'delivered' | 'wardrobe' | 'level';
 
 export type CraftResult =
     /** `count` crafts went through, so `count × output.qty` copies were made. */
@@ -108,9 +121,29 @@ export class CraftingService {
      */
     readonly known = computed<ReadonlySet<string>>(() => new Set([...STARTER_IDS, ...this.stored()]));
 
+    /** How far this player's Crafting Table is upgraded. One level, for every table they stand at. */
+    readonly level = computed<CraftTableLevel>(() => craftTableLevelOf(this.known()));
+
     async load(): Promise<ReadonlySet<string>> {
         this.adopt(await this.save.getTownRecords());
+        await this.creditRetiredStations();
         return this.known();
+    }
+
+    /**
+     * A player who owns a station the table took over (in the bag, in
+     * storage or placed) has the level it is worth, for free and for good, so
+     * it stays when the station goes. Writes only when it raises the level.
+     */
+    private async creditRetiredStations(): Promise<void> {
+        if (this.level() === 3) return;
+        const [bag, storage, home] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getHome()]);
+        const stock = [...bag, ...storage];
+        const owned = Object.keys(RETIRED_STATION_LEVEL).filter(
+            id => ownedCopies(id, stock) > 0 || isFurniturePlaced(home.rooms, id),
+        );
+        const level = levelFromStations(owned);
+        if (level > this.level()) await this.remember(upgradesUpTo(level));
     }
 
     /**
@@ -119,15 +152,33 @@ export class CraftingService {
      * that were NEW.
      */
     async learn(ids: readonly string[]): Promise<string[]> {
-        const real = ids.filter(id => getCraftRecipe(id) !== undefined);
+        return this.remember(ids.filter(id => getCraftRecipe(id) !== undefined));
+    }
+
+    /** Add ids to the known set in the save. Returns the ones that were new. */
+    private async remember(ids: readonly string[]): Promise<string[]> {
         const fresh = await this.save.mutateTownRecords(current => {
             const before = craftingRecordOf(current.crafting);
-            const after = learnRecipes(before, real);
+            const after = learnRecipes(before, ids);
             const added = after.known.filter(id => !before.known.includes(id));
             return { patch: after === before ? {} : { crafting: after }, result: { known: after.known, added } };
         });
         this.stored.set(fresh.known);
         return fresh.added;
+    }
+
+    /**
+     * Learn every recipe the story and the rank ladder have taught this save
+     * (doc 53 §15), and return the ids that were NEW. Idempotent, and it reads
+     * the whole save each time, so one that passed a beat or a rank before the
+     * recipe existed gets it too.
+     */
+    async learnTaught(): Promise<string[]> {
+        const profile = await this.save.getProfile();
+        return this.learn(recipesTaughtBy({
+            beats: playedBeats(profile),
+            rankTier: highestTierReached(profile.rankPoints, profile.storyFlags),
+        }));
     }
 
     /** Craft a recipe from the table by id. */
@@ -144,8 +195,9 @@ export class CraftingService {
      */
     async craftRecipe(recipe: CraftRecipeDef, opts: CraftOptions = {}): Promise<CraftResult> {
         const accessory = recipe.output.kind === 'accessory';
+        const upgradesTo = upgradeLevelOf(recipe);
         if (accessory && !isEarnedPiece(recipe.output.id)) return { ok: false, reason: 'unknown', recipe };
-        const count = accessory ? 1 : Math.max(1, Math.floor(opts.count ?? 1));
+        const count = accessory || upgradesTo ? 1 : Math.max(1, Math.floor(opts.count ?? 1));
 
         const [records, bag, storage] = await Promise.all([
             this.save.getTownRecords(),
@@ -153,7 +205,10 @@ export class CraftingService {
             this.save.getStorage(),
         ]);
         this.adopt(records);
-        const check = craftability(recipe, craftCounts(bag, storage), this.known(), count);
+        if (upgradesTo && this.level() >= upgradesTo) return { ok: false, reason: 'owned', recipe };
+        // An upgrade needs the level just below it; a recipe, its own.
+        if (this.level() < (upgradesTo ? upgradesTo - 1 : craftLevelOf(recipe))) return { ok: false, reason: 'level', recipe };
+        const check = craftability(recipe, craftCounts(bag, storage), this.knownFor(recipe), count);
         if (!check.ok) {
             return { ok: false, reason: check.unknown ? 'not-known' : 'short', recipe, craftability: check };
         }
@@ -168,7 +223,12 @@ export class CraftingService {
         const grantId = craftGrantId(recipe.id, globalThis.crypto.randomUUID());
         let ownedAlready = false;
         const spent = await this.save.spendItems(plan, {
-            record: accessory
+            record: upgradesTo
+                ? async () => {
+                      ownedAlready = (await this.remember([recipe.id])).length === 0;
+                      return !ownedAlready;
+                  }
+                : accessory
                 ? async () => {
                       // A second craft of the same piece can pass the check
                       // above while this one is in the queue; only the one
@@ -190,6 +250,7 @@ export class CraftingService {
             // deposit): report what is short now.
             return { ok: false, reason: 'short', recipe, craftability: await this.recheck(recipe, count) };
         }
+        if (upgradesTo) return { ok: true, recipe, delivery: 'level', count };
         if (accessory) return { ok: true, recipe, delivery: 'wardrobe', count };
         return { ok: true, recipe, delivery: await this.deliver(recipe, grantId, count, opts), count };
     }
@@ -228,12 +289,35 @@ export class CraftingService {
 
     private async recheck(recipe: CraftRecipeDef, count: number): Promise<Craftability> {
         const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
-        return craftability(recipe, craftCounts(bag, storage), this.known(), count);
+        return craftability(recipe, craftCounts(bag, storage), this.knownFor(recipe), count);
+    }
+
+    /** What `craftability` should count as known. An upgrade's id joins the known set by being MADE, so it always counts. */
+    private knownFor(recipe: CraftRecipeDef): ReadonlySet<string> {
+        return upgradeLevelOf(recipe) ? new Set([recipe.id]) : this.known();
     }
 
     private adopt(records: PmdTownRecords): void {
         this.stored.set(craftingRecordOf(records.crafting).known);
     }
+}
+
+/** The upgrade ids a table of this level has behind it. */
+function upgradesUpTo(level: CraftTableLevel): string[] {
+    return CRAFT_TABLE_UPGRADES.slice(0, level - 1).map(upgrade => upgrade.id);
+}
+
+/**
+ * The beats a save has played, without the `spine.` storage prefix. The same
+ * read as `buildGateSnapshot`, which belongs to the story feature and so
+ * cannot be imported from here.
+ */
+function playedBeats(profile: PmdProfile): ReadonlySet<string> {
+    return new Set(
+        Object.entries(profile.story?.beats ?? {})
+            .filter(([, done]) => done === true)
+            .map(([key]) => (key.startsWith('spine.') ? key.slice('spine.'.length) : key)),
+    );
 }
 
 function isEarnedPiece(id: string): boolean {

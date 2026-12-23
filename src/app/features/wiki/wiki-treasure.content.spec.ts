@@ -4,19 +4,21 @@ import { DEPOSIT_BOXES } from '../../shared/config/deposit-box.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../shared/config/item-registry';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
 import { isTradeable } from '../../shared/lib/items/item-trade';
+import { TREASURE_BOX_PRIZES } from '../../shared/lib/items/treasure-box';
 import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/items/treasure-rates';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { LUMINOUS_RIBBON_ID, evolutionOptionsFor, evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { PMD_EVOLUTIONS } from '../dungeon/lib/progression/pmd-evolution.generated';
 import { chanceText } from './lib/wiki-words';
 import { WIKI_SECTIONS } from './wiki.content';
+import { EXCLUSIVE_SECTION, TYPE_ITEMS_TITLE } from './wiki-exclusive.content';
 import type { WikiTable, WikiTopic } from './wiki.models';
 import {
     BOX_GALLERY, BOX_TABLE, CHAMBER_BOX_TABLE, EEVEE_CHART, EVOLUTION_CHAMBER_TABLE, EVOLUTION_ITEM_TABLE,
     TRADE_FRIENDSHIP_EVOLUTIONS, TRADE_FRIENDSHIP_EXAMPLES, TRADE_FRIENDSHIP_TABLE,
     EVOLUTION_KIND_EXAMPLES, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, EVOLUTION_STALL_TABLE, KEY_IMPORT_ODDS,
-    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_SECTION,
-    TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
+    LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT,
+    TREASURE_SECTION, TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
 } from './wiki-treasure.content';
 
 const dex = () => pmdGenerations.get(9);
@@ -137,10 +139,11 @@ describe('wiki: evolution (player report 2026-12-03)', () => {
         });
     });
 
-    it('says a Lycanroc may change into the form of the hour, free, and no longer that it keeps its form (#6651)', () => {
+    it('says a Lycanroc keeps its form, and one from before the rule may change once (owner 2026-12-19)', () => {
         const words = topicText(topic('Rockruff and the hour'));
-        expect(words).toContain('A Lycanroc can change into the form of the hour at the Luminous Spring, free and as often as you like');
-        expect(words).not.toContain('keeps its form');
+        expect(words).toContain("A Lycanroc's form is permanent: the form a Rockruff evolves into is the one it keeps");
+        expect(words).toContain('A Lycanroc you already had before this rule came in may change once, free, into the form of the hour at the Luminous Spring');
+        expect(words).not.toContain('as often as you like');
     });
 
     it('states the daily notice treasure from BALANCE', () => {
@@ -235,6 +238,44 @@ describe('wiki: Keys, sealed chambers and deposit boxes', () => {
         expect(BOX_TABLE.rows.map(row => row[0])).toEqual(DEPOSIT_BOXES.map(box => box.name));
         // Only the boxes marked `onFloors` (tier 1 and the Pretty Box) are floor loot.
         DEPOSIT_BOXES.forEach((box, i) => expect(cell(BOX_TABLE, i, 2).includes('dungeon floors'), box.id).toBe(box.onFloors));
+    });
+});
+
+describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
+    it('says where one comes from and what is inside, from the tuned numbers and the pool, on both pages that explain boxes', () => {
+        expect(TREASURE_BOX_TEXT).toContain(`one of ${TREASURE_BOX_PRIZES.length} exclusive items`);
+        expect(TREASURE_BOX_TEXT).toContain(`${Math.round(BALANCE.exclusiveItems.treasureBoxTeamShare * 1000) / 10}% of the time`);
+        expect(TREASURE_BOX_TEXT).toContain(`${Math.round(BALANCE.exclusiveItems.treasureBoxDropChance * 1000) / 10}% chance`);
+        expect(topicText(topic('Deposit boxes'))).toContain(TREASURE_BOX_TEXT);
+        const items = WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!;
+        expect(topicText(items)).toContain(TREASURE_BOX_TEXT);
+        expect(items.table!.rows.map(row => row[0])).toContain('Treasure Box');
+    });
+
+    it('says what a box that remembers its foe holds, from the tuned numbers, beside the older rule', () => {
+        const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
+        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxOrdinaryShare)} of the newer boxes hold an ordinary item`);
+        expect(TREASURE_BOX_FOE_TEXT).toContain(`${pct(BALANCE.exclusiveItems.treasureBoxFoeShare)} of the time the item is one that helps the Pokémon that left the box`);
+        for (const paragraphs of [topic('Deposit boxes').paragraphs!, WIKI_SECTIONS.find(s => s.id === 'items')!.topics.find(t => t.title === 'Keys, boxes and the Link Box')!.paragraphs!]) {
+            expect(paragraphs.indexOf(TREASURE_BOX_FOE_TEXT)).toBe(paragraphs.indexOf(TREASURE_BOX_TEXT) + 1);
+        }
+    });
+
+    it('is in none of the deposit boxes’ tables, which are tiers and chamber odds', () => {
+        for (const table of [BOX_TABLE, CHAMBER_BOX_TABLE]) {
+            expect(table.rows.some(row => row[0].startsWith('Treasure Box')), table.caption).toBe(false);
+        }
+    });
+});
+
+describe('wiki: the way from the treasure page to the exclusive items (doc 88 §8, EX-4d)', () => {
+    it('says the Silks’ floors always have a sealed staircase, and links to the table that names them', () => {
+        const staircases = topic('Sealed staircases');
+        expect(topicText(staircases)).toContain(`Some floors always have one on an expedition: each floor named in the table under “${TYPE_ITEMS_TITLE}”`);
+        expect(EXCLUSIVE_SECTION.topics.map(t => t.title)).toContain(TYPE_ITEMS_TITLE);
+        for (const from of [staircases, topic('Deposit boxes')]) {
+            expect(from.links?.map(link => link.href), from.title).toContain(`/wiki#${EXCLUSIVE_SECTION.id}`);
+        }
     });
 });
 

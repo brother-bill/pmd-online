@@ -1,5 +1,7 @@
 import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
+import { ingredientParamText, isIngredientParam } from '../../lib/kitchen/ingredient-text';
+import type { IngredientParam } from '../../lib/kitchen/ingredient-text';
 import { patienceStage } from '../../lib/kitchen/kitchen-machine';
 import type { CustomerState, KitchenState, Order } from '../../lib/kitchen/kitchen-machine';
 
@@ -102,7 +104,7 @@ export function patienceFor(group: CustomerState, relaxed: boolean): PatienceCue
  */
 export interface CustomerLine {
     key: string;
-    params: Record<string, string | number | { key: string }>;
+    params: Record<string, string | number | { key: string } | IngredientParam>;
     /** Jump the announcer's queue (only a customer about to walk out). */
     urgent?: boolean;
 }
@@ -208,14 +210,15 @@ export function customerEvents(
     return { lines, served };
 }
 
-/** Resolve a line (and its nested dish keys) through the scene's translator. */
+/** Resolve a line (and its nested dish keys and ingredients) through the scene's translator. */
 export function resolveCustomerLine(
     line: CustomerLine,
     t: (key: string, params?: Record<string, string>) => string,
 ): string {
     const params: Record<string, string> = {};
     for (const [name, value] of Object.entries(line.params)) {
-        params[name] = typeof value === 'object' ? t(value.key) : String(value);
+        if (isIngredientParam(value)) params[name] = ingredientParamText(value, t);
+        else params[name] = typeof value === 'object' ? t(value.key) : String(value);
     }
     return t(line.key, params);
 }

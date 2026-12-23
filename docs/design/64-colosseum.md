@@ -34,6 +34,14 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 
 ## Owner decisions
 
+### Polish (2026-12-22)
+
+**Owner:** fix all 12 findings of the [polish report](64-colosseum-polish.md).
+Three of them change this design once their tickets land: fights start at 1×
+(§2.4 has 3×), control is open from turn 1 in every bout (§2.2 recommended it;
+the shipped numbers are still v1's), and `opponentLevelGap` is tuned again
+(§9.6). Each ticket updates the section it changes.
+
 ### The starter pick (2026-10-30)
 
 **Owner**, verbatim: *"when starting the first bout, maybe give an option of
@@ -113,7 +121,11 @@ flow must not put one there next bout (§7 V2).
 - **Kecleon's stall** opens before bouts 3 and 5 (`armyStallBefore`).
 - **A kit's reinforcements** (Call for Backup, the Rescue Team) stop at 6
   (`sideCap`), so a full team gains nothing from them. Whether to drop them
-  from the v2 offers is #3137's call.
+  from the v2 offers is #3137's call. Since #7349 (2026-12-21) the piece
+  text names the cap, the next bout's panel and the kit panel say how many
+  join this bout and who they copy (`reinforceNote`), and the copy is the
+  highest level, then the highest base stat total: on level alone every
+  army member ties, so the copies had always been the starter.
 - **The receipt key moves to `colosseum.run.v3`**, and the first write drops
   `colosseum.run.v2` with v1's. No player ever held either (`playerOpen` is
   off), and a v2 receipt's 8-bout card would otherwise read as corrupt.
@@ -430,8 +442,9 @@ bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
   a run opens on, and the only one with no army. A reload therefore shows the same
   offers, as v1's Spoils did;
 - `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
-  `seed` is crypto-drawn when Start is pressed. `formation` is v1's sealed
-  tiles, `hop` v1's `ColosseumHop`, and `uses` the consumable orders (§4.3).
+  `seed` is crypto-drawn when Start is pressed (the Daily Card's is derived,
+  §16.3). `formation` is v1's sealed tiles, `hop` v1's `ColosseumHop`, and
+  `uses` the consumable orders (§4.3).
   `finalBet: { stake }` is the Final bet, sealed with the seed (§6), so a
   reload can neither add it nor take it back;
 - `last` (the last result), `over`, `endReason`, `paid`.
@@ -561,7 +574,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, `bank.v22a6528e.json` from the 2026-12-09 combat merges, `bank.v1d763771.json` since no type grants an immunity, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, `bank.v22a6528e.json` from the 2026-12-09 combat merges, `bank.v1d763771.json` since no type grants an immunity, `bank.v0dc84b44.json` since a line stops at the first body, `bank.v9cee13ff.json` since doc 83's move riders, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -663,6 +676,10 @@ Spoils after every bout, win or lose. That gives a loss too much, given R4.
   banking them is the stall's decision.
 - Prices are fixed Poké, no longer shares of a buy-in (§5.1).
 - A purchase can never take the purse below 0.
+- What the purse cannot cover is grayed out, stays focusable, and says how
+  much is missing ("You need 30 P more."). A visit where every item costs
+  more than the purse is skipped (owner 2026-12-22); a run saved at the
+  stall before that still opens on it.
 
 ### §4.2 Kit pieces as army-wide relics
 
@@ -809,7 +826,7 @@ screen opens.
 | **Flawless run, Final bet** | 2 × 1,950 + 1,500 = **5,400**: the ceiling for any played run; 5,300 net | derived |
 | **Out of hearts** | keep half the purse (R9a) | `bustKeepShare` 0.5 |
 | **Called off** | the purse and the fee back (R12) | — |
-| **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next UTC day; a run in progress finishes | `dailyNetWinCap` (kept) |
+| **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next game day (02:00 New York, `ServerClock.gameDay()`); a run in progress finishes | `dailyNetWinCap` (kept) |
 
 #3137 measured the prizes and the fee against the army bots and kept the
 prizes; the fee went from 500 to 300 (§9.4). The owner lowered it to 100
@@ -2294,7 +2311,38 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `1d763771` today (2026-12-14). No type grants an immunity (owner
+- It is `c6614ebc` today (2026-12-21). Two changes share it. Static, Poison
+  Point and Flame Body answer a physical hit only, on every body (owner
+  2026-12-21, option B on #7240): a special move never sets them off, at any
+  range, and draws nothing from the stream. Outrage, Thrash, Petal Dance and
+  Raging Fury strike several weaker times (doc 83 §3.1, #7188). The token
+  hash in `colosseum-consumables.spec.ts` moved with it, to `2da8e9ab`. The
+  bank was regenerated once for both.
+- It was `3c417a39` before that (2026-12-21): a reinforcement copies the
+  highest base stats among fighters of the top level (#7349).
+- It was `9cee13ff` before that (2026-12-20). Doc 83's move riders (#7114:
+  Glaive Rush's Wide Open, Rage Fist's count, Smack Down's grounding, Core
+  Enforcer, Alluring Voice and Burning Jealousy, the stat riders of Clear
+  Smog, Fell Stinger and Spectral Thief) moved it from `0dc84b44`. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3`: "simVersion
+  9cee13ff: 115 rows, 89344 sims, 327 candidates"; exhibition cards 99.7%
+  repeat-free (never more than one repeat), army cards 100%.
+  `bank.v0dc84b44.json` is gone; a live army run whose card no longer
+  re-deals the same is called off on its next entry, as below. §9.5's curve
+  was not re-measured on it.
+- It was `0dc84b44` before that (2026-12-20). A non-piercing line and a 2-tile
+  move (front-1, front-2, front-10, front-endlessly) now stop at the first
+  body in the way, as in Explorers of Sky: they hit that body only if it is
+  a valid target, so a teammate standing in front of a foe shields it and
+  the move hits nothing. That moved it from `1d763771`. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3`: "simVersion
+  0dc84b44: 116 rows, 90032 sims, 328 candidates"; exhibition cards 99.5%
+  repeat-free (never more than one repeat), army cards 100%. The branch
+  was then rebased over 26 later merges on `main`, and the fingerprint
+  stayed `0dc84b44`, so the bank stands. `bank.v1d763771.json` is gone; a
+  live army run whose card no longer re-deals the same is called off on its
+  next entry, as below. §9.5's curve was not re-measured on it.
+- It was `1d763771` before that (2026-12-14). No type grants an immunity (owner
   2026-12-10, epic #84) and moved it from `22a6528e`: Ghost into a Normal
   type and Electric into a Ground type are half damage ("It had little
   effect") where they did nothing, Levitate turns a Ground move away (it
@@ -2826,12 +2874,756 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best. *Not built* (Open items).
+   It needs no server for a local best. *Designed and approved
+   2026-12-22* in §16 (#6469); the run core is built, the screen is not.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
-   built* (Open items).
+   "your own Pokémon in the draft". That is a later lane, not #3120.
+   *Designed 2026-12-22, not built* (§15).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
-   later (Open items).
+   so until the owner answers §17.2. *Designed 2026-12-22* (§17).
+
+## §15 Your own Pokémon in the draft (roster mode)
+
+_Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text._
+
+**Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
+you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
+Pokémon acquired."*
+
+### §15.1 In one screen
+
+- The run stays the run: 100 Poké in, 6 bouts, one more Pokémon after each.
+- Wherever a run already asks you to pick a Pokémon (the starter, and the
+  pick after each bout), the picker also has **Bring your own**. It lists
+  your roster and says, for each one that cannot come, why.
+- **One of yours a run**, at the pick you choose. Early in the card only a
+  small one fits; from bout 4 any size does. So the choice is whether to
+  open with your Pikachu or hold the seat for your Dragonite.
+- It fights at the army's level with **the four moves you taught it**, in its
+  own coat. What it holds, its IQ and its vitamins stay home.
+- It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
+  a dungeon meanwhile.
+
+### §15.2 Questions for the owner
+
+- **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
+  the picks the army run already has. (b) v1's Grand Exhibition: a separate
+  fight with 3 to 6 of your own. **Recommend (a).** The run's loop is
+  building a team from what you meet (your 2026-10-29 rules), and (b) needs
+  its own opponents, prizes and tuning.
+- **RM-2. How many of your own a run?** (a) One, at any pick. (b) One, as
+  the starter only. (c) Up to three. (d) No limit. **Recommend (a).** With no
+  limit, a player's best six would be the best picks every run, and taking
+  a Pokémon you just beat would stop mattering.
+- **RM-3. Which sizes fit when?** (a) The sizes Marowak's recruits come in,
+  by base stat total: under 340 as the starter, under 470 before bouts 2 and
+  3, any size from bout 4. (b) Any size at any pick. **Recommend (a).** Level
+  sync evens out levels, not species: at Lv 12 a Garchomp still has a
+  Garchomp's stats, and bout 1 is one against one.
+- **RM-4. Legendaries and mythicals?** (a) Never. (b) From bout 4, like any
+  big one. (c) For the Final only. **Recommend (a).** Marowak never offers
+  one, and the Final's own legends stay the event.
+- **RM-5. What comes with it?** (a) Its four moves and its looks; the level
+  becomes the army's, up or down. (b) Also its held item, IQ and vitamins,
+  closer to the dojo's rule. (c) Only its species and looks, with Marowak's
+  moves. **Recommend (a).** The moves are the part of a build you can see
+  working, and in the arena the kit already does the held items' job.
+- **RM-6. Does it gain or risk anything?** (a) Nothing: a copy fights. (b) A
+  little XP for each bout won. **Recommend (a).** §5.3's rule 5 says only
+  the payout leaves a run, and XP would make the arena a leveling spot.
+- **RM-7. What if its species is already on the card?** (a) It cannot come
+  this run, and the list says "One like it is already on this card". (b) Your
+  own may face its double. **Recommend (a),** your 2026-10-29 rule that no
+  species is on both sides. The cost: the line gives away that the species
+  is coming.
+- **RM-8. Is it unlocked?** (a) Open to everyone who can enter the arena.
+  (b) At 20 different species on your roster, as v1 had it. **Recommend
+  (a).** One seat needs no team of 20, and the size rule already rewards a
+  bigger roster.
+- **RM-9. Same fee and prizes?** (a) Yes. (b) A smaller purse with your own
+  along. **Recommend (a).** The ceiling of 5,400 a run and the 30,000 a day
+  still hold, and the bots measure the rest before players get it (§15.5).
+
+### §15.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **Who can come** is one pure function, `ownRefusal`, that the list and the
+  receipt both ask. It gives the first reason that applies: `spent` (this run
+  has its one), `legend` (`isLegendarySpecies`), `size` (RM-3), `army` (the
+  army has that species), `card` (RM-7), `sprite` (no PMD sheet, so it would
+  fight as the Substitute) or `moves` (no damaging move the arena's AI would
+  ever choose, so it would stand there). Null means it can come.
+- **The receipt stores a copy**, not a pointer: the roster id, the moves, the
+  nickname, and what its looks are read from (`arrivedAs`, `look`,
+  `spotSeed`), on the member as `from: 'own'`. Setting it free, evolving it or
+  teaching it a move mid-run therefore cannot change a sealed bout, which a
+  reload has to replay exactly (§1.5 R11). `colosseum.run.v3` keeps its key:
+  the field is optional, so a run in progress still reads.
+- **Moves** are the same four in every bout, as taught. They need no bank
+  row, so a species the bank never fields can come too. A move the AI never
+  picks stays, because the player can order it when they take control.
+- **The sim, the bank and `simVersion` do not change.** An own member is an
+  ordinary `ColosseumFighterSpec` with other moves.
+- **The kit treats it like any member.** A TM piece can replace its weakest
+  move and Link Cable can evolve it, for that bout's copy only.
+- **After it joins,** its species is left out of the offers, as any member's
+  is. The seat uses up the pick it is taken at: the army still grows by one a
+  bout.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
+  launch ticket, so the parts before it can merge in any order.
+- **A save edited by hand** can claim any four real moves. That is doc 38's
+  trust limit, unchanged; the run's ceiling and the daily cap bound it.
+- **The Daily Card** (#6469) should not take own Pokémon: a card everyone
+  shares is only a comparison if everyone drafts from the same offers.
+
+### §15.4 The screen
+
+- **Bring your own** is a `libGameBtn` under the offers in the army picker
+  (`data-testid="army-picker-own"`, so the offers' own test ids still count
+  the offers). It is there while the run has its seat left, and it says how
+  many of yours can come at this pick.
+- It opens a dialog in `ui/dialog/own-pokemon-dialog/`: one `lib-game-menu`
+  over `rosterPickerOrder` (party first, then by name, with typeahead), the
+  way the town's item use lists a roster. A row shows the name
+  (`pokemonName`), the species when it has a nickname, and its own level. One
+  that cannot come is disabled and carries its reason in words.
+- Choosing one closes the dialog and puts it in the offers as a fourth card,
+  already picked: its own portrait (`portraitOf`), its moves with their
+  previews, and the level it will fight at. **Confirm** is still the one
+  button that spends the pick, so changing your mind costs nothing.
+- Keyboard, pad and touch are the picker's and the menu's own. The dialog
+  opens over the HUD's input claim, as How to play does.
+
+### §15.5 What to measure first
+
+The curve was tuned for Marowak's offers and level-up moves. Two bots join
+the harness (§13.2), each otherwise `steady`:
+
+| Bot | Its own Pokémon |
+|---|---|
+| `owner` | a seeded, ordinary roster of 12, with default moves at Lv 30; brings the strongest that fits, as the starter |
+| `ownerMax` | the best case: the strongest species of the size, with four of the strongest moves it can learn, as the starter or held for bout 4, whichever its sims prefer |
+
+Before launch, every existing target still holds for the bots that bring
+nobody, and cashing out after bout 2 to start again earns less a minute than
+playing on, for `owner` and `ownerMax` as for `steady` (§5.1 E1). The opener,
+the Final and the net are reported, not capped: strong armies and profit are
+fine (your 2026-10-27 brief). If the farm check misses, the size limits
+(`ownSizeBelow`) are the knob.
+
+### §15.6 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
+| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 4. Measure | the two bots, and the size limits if they need it | 1 |
+| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+---
+
+## §16 The Daily Card
+
+_Status: **approved 2026-12-22** as recommended, with one change: on Q-D5 the
+owner wants friends to see each other's results in a ranking, which is server
+work of its own (#6469, Open items). For #6469: the owner unfroze it on
+2026-12-22, design first, every product choice a question with a
+recommendation. The code was read at pmd-online `1fb500b78`. The run core
+(#7542) and the arena screen (#7543) are built, 2026-12-23; §16.6 is the
+as-built note. §16.3 on is written to the recommended picks._
+
+### §16.1 In one screen
+
+**One army run a game day, the same for every player.** Marowak posts today's
+card. Everybody who takes it meets the same six opponents, is offered the same
+three starters, and fights bouts rolled from the same seeds. What differs is
+what each player does: who they pick, where they stand them, when they take
+control, and whether they bet on the Final.
+
+It is the run of §1 in every rule: 6 bouts, 2 hearts, one more Pokémon after
+each bout, Spoils, Kecleon's stall, seeds and orbs, hop-in, cash out and the
+Final bet. The only new things are where the seeds come from, one attempt a
+day, a record of the day, and a line to copy. Your own Pokémon (§15) stay out
+of it: everybody drafts from the same offers (§15.3).
+
+### §16.2 Questions for the owner
+
+| # | Question | Recommended | Alternative |
+|---|---|---|---|
+| **Q-D1** | **What is shared?** | **Everything seeded**: the card, the starters, the recruit offers, the Spoils, the stall and each bout's own seed, on the normal rules (6 bouts, 2 hearts, hop-in, items). The same picks, formation and orders then give the same result, so two players can compare decisions and not luck | The same card and offers, with each player's bout seeds rolled at Start, as a normal run's are. The same team can then win for one player and lose for another |
+| **Q-D2** | **How many attempts?** | **One a game day**, enforced in the save. A reload resumes it, as any run | Unlimited, and the best one counts. With shared bout seeds that becomes trial and error: replay bout 3 until the pick that wins it is known |
+| **Q-D3** | **Money?** | **As a normal run**: the 100 fee, the prizes, cash out and the Final bet. It counts in the 30,000 daily cap, and it is refused when the cap has closed the gate. It adds no faucet (§16.4) | Free, and it pays nothing, as doc 87's Daily Descent did at first (doc 87 §5.1). The purse is then only a score, and the cash-out and Final bet decisions lose their weight |
+| **Q-D4** | **What is recorded?** | **Each bout's outcome, how the run ended and the Poké paid**, for the latest day played, and the **best day** (more bouts won, then more Poké) | Also a streak of days played. It rewards turning up, and one missed day takes it away |
+| **Q-D5** | **Is it ranked?** | **No.** A record in your own save, and a line to copy to a friend or to Discord | A friends board on the pattern doc 87 §5.2 built for the seeded runs: signed-in players, attempts opened and reported to api-time. It is server work and a ticket of its own |
+| **Q-D6** | **Where do you enter?** | **A second choice on the arena's start panel**, beside "Pay 100 P and enter" | Also a notice on the daily board, as the Daily Descent has. More players see it, on a board that already carries one pinned daily |
+| **Q-D7** | **What if another run is open?** | **One run at a time.** Finish it or cash it out first, then take the Daily Card. The same holds the other way round | Two receipts side by side, so a normal run waits while you play the daily. Every screen then has to say which run it means, and every step has to pick one |
+| **Q-D8** | **What is it called?** | **"Daily Card"**; es **"Cartel diario"**; ja **「デイリー対戦表」**. "Cartel" and 「対戦表」 are the arena's own words for a card in those packs, and "diario" and 「デイリー」 are how they name the Daily Descent | "Card of the Day"; es "Cartel del día"; ja 「本日の対戦表」. It reads oddly beside another day's date, which the best day and the copied line both show |
+
+### §16.3 Behavior (decided)
+
+Technical, not questions. Each follows from the code as it is.
+
+**The seeds**
+
+- **The run seed** is `hashString('colosseum-daily:' + dayKey)`, with
+  `hashString` from `@singularity/pmd-contracts` and `dayKey` from
+  `ServerClock.gameDay()` (it turns at 02:00 New York time). It is stored as
+  every `runSeed` is, as an int32 (`| 0`).
+- **The card and every offer** already come from `runSeed`, so they need no new
+  code. An offer also leaves out what you already have (a species in the army,
+  a unique kit piece), so it is the same for two players who have made the
+  same picks so far, not for any two players.
+- **The bout seeds** are `mixSeed(mixSeed(runSeed, DAILY_BOUT_SALT), bout)`,
+  with a salt that no other stream in the receipt uses. This is the one
+  exception to R10: a daily bout's seed is not drawn from crypto when Start is
+  pressed. The hop-in bell and the consumables' stream derive from the bout
+  seed, so they are shared as well.
+- **A bout seed is still sealed** in `boutRecord` at Start, and a reload still
+  replays it (R11). Sealing a daily bout derives the seed and does not take
+  the caller's.
+
+**The save**
+
+- **The attempt is a marker on the existing receipt**, `colosseum.run.v3`:
+  `daily: { dayKey, outcomes }`. A receipt without it is a normal run, so every
+  open run reads as it did. `outcomes` is there because the receipt otherwise
+  keeps only the last bout. The parser fails closed: a marker is a corrupt
+  receipt when its `runSeed` is not its day's seed, when an open bout's seed is
+  not the derived one, or when its outcomes are not the bouts played, a loss a
+  heart.
+- **The day's record is `colosseum.daily.v1`**, a new entry in
+  `profile.settings`, a JSON string: `day` (the latest day played) and `best`, each
+  `{ dayKey, code, outcomes, end?, paid? }`. `outcomes` is one of W, L or D per
+  bout played. It is well under a setting's 4,096 characters
+  (`SAVE_LIMITS.settingValueMax`).
+- **Both commit in the same `mutateProfile`** as the fee, the payout and
+  `colosseum.day.v1`. There is no schema bump and no new collection. It is not
+  in `townRecords`, where the seeded runs keep theirs, because that is a second
+  document and a crash between two writes could pay a run and leave its
+  attempt unrecorded.
+- **Start opens the day's row** (`day` with no outcomes yet), and a settled
+  bout adds to it. A row for today is what says the attempt is spent. The
+  marker alone could not, because the next normal run overwrites the receipt.
+- **An unreadable `colosseum.daily.v1` reads as no record**, as
+  `colosseum.day.v1` does. It holds no Poké, and a second attempt costs a
+  second fee.
+
+**The day**
+
+- **A run open at the rollover finishes and counts for its own day**, the
+  marker's. Its payout goes into the net of the day it ends on, as any run's
+  does. The new day's card is open once it has ended (Q-D7).
+- **The cap and the card turn at the same moment.** A player whose net has
+  reached 30,000 has no Daily Card until the next one. Being refused does not
+  spend the attempt.
+- **A card called off by a new bank** (R12) returns the purse, the fee **and
+  the day's attempt**: the day's row is removed, so the same day can be played
+  again on the new bank's card. A run called off after its day has ended
+  returns the Poké, and the attempt has nothing left to be used on. It never
+  becomes the best day.
+
+**The copied line**
+
+- One line of plain text, in the player's language, for example
+  `Daily Card 2026-12-22 · C661 · W W L W W W · Champion · 4,700 Poké`
+  (a 1,600 purse doubled by the Final bet, and the Final's 1,500).
+- `C661` is **the card code**: the first four characters of the bank's
+  `simVersion`, in capitals. Two builds on the same day can deal different
+  cards, because a bank ships with each combat change. Same date and same code
+  means the same card; a different code means the results do not compare.
+- The line is self-reported. It is worth what a screenshot is worth.
+
+**Known limit: tomorrow's card can be computed today.** The seed comes from a
+public day key, as in doc 87 §4.2's first step, so somebody who reads the code
+can work out a future card and its bouts on the build they hold. The same goes
+for a friend who has played today's card and tells you how it went. With no
+ranking this costs other players nothing, and §16.4 says why it mints nothing.
+This section first said that a board would need the server to hold the seed.
+The owner kept the public seed for the friends ranking (§16.7.2, Q-F1).
+
+### §16.4 Why the money adds no faucet
+
+§5.3's invariants hold as they are, because the Daily Card is a run through
+the same reducer:
+
+1. **It pays what a normal run could.** The ceiling is the same 5,400 (5,300
+   net of the fee), and it costs the same 100.
+2. **It takes a share of the day's cap and adds none.** Its fee and payout
+   move the same `colosseum.day.v1` net, and the same gate refuses it. The
+   most the arena can mint in a day is unchanged: 30,000 net plus one run's
+   best case.
+3. **It is one run a day.** Normal runs are not limited in number, so a player
+   who wants Poké already has a better way to earn it.
+4. **Knowing the card helps, within that ceiling.** A player who has worked out
+   the card, or heard how it went, can win a run they might have lost and bet
+   on a Final they know. That is at most 5,300 net a day, inside the cap.
+
+### §16.5 What each lane builds
+
+The three #6469 lanes are briefed on the recommended picks. **This section is
+the authority**: where a brief and §16 differ, §16 wins. It was first written as
+§15, so a brief that names §15 for the Daily Card means this section.
+
+| Lane | Builds |
+|---|---|
+| **Run core** | the seeds, the marker, `colosseum.daily.v1` and its pure reducer; start, settle, cash out and call off through the run service. Specs: two runs with the same inputs give the same results; one attempt a day, a normal run in between included; the rollover; the call-off; the cap; a tampered marker; every day key of the next year deals a card and three starters on the shipped bank |
+| **Arena screen** | the second choice on the start panel (today's card open, played today with its result, or closed by the cap); the day's name on the run's HUD; the result with Copy result (ngx-ui's `libCopy`) and the best day. All text in en, es and ja |
+| **Manual** | the Colosseum page's part on the Daily Card: the same card for everyone, one attempt, 02:00 New York time, the Poké, the card code |
+
+**What the answers change for these lanes:** nothing. The owner took every
+recommended pick, and the friends' ranking asked for on Q-D5 is server work
+outside them (Open items).
+
+### §16.6 As built: the arena screen (2026-12-23)
+
+- **The start panel** hosts `ColosseumDailyCardComponent`, between the normal
+  start's words and Marowak's line. The normal start keeps the footer, its
+  test id and the first focus.
+- **Open**, it says what the card is, its day, and "Pay 100 P for the Daily
+  Card". Short of the fee, or with the cap closing the gate, a line says why
+  in the button's place.
+- **Played today**, it says the bouts in words, how the run ended and what it
+  paid (the words the last run's line uses), the best day, and the line with
+  Copy result. When today is the best day it says that instead of repeating it.
+- **The line** is §16.3's, code second and "Poké" spelled out
+  (`dailyShareLine`, `colosseum-hud.model.ts`). A run cashed out before bout 1
+  has "No bouts fought" where the letters go. The letters are each language's
+  own: W L D, V D E, 勝 負 分. The text box is described by the bouts in words,
+  and the best day's letters carry the same words as their name.
+- **Up and Down leave the text box**, so the arrow keys walk the panel as the
+  d-pad does. Once the day's result makes the panel overflow, its scrollbar is
+  a stop between Start and the rest, as on the next bout's panel: Left and
+  Right walk past it.
+- **The top bar** reads "Daily Card 2026-12-22 · Bout 3 of 6" during one, with
+  the run's own day, which a run open over the rollover keeps.
+- **At the rollover** the panel opens the new card by itself, and the gate
+  with it: `gateOpen` reads a counter from another day as none, so a player
+  the cap had turned away need not come back in.
+
+### §16.7 The friends ranking
+
+_Status: **approved 2026-12-22, not built.** The owner took the recommended
+answer to all three questions in §16.7.2. Written by fleet job 11317 for #6469, on the owner's answer to Q-D5
+(2026-12-22): "Yes, plus a friends ranking (needs server work)". The code was
+read at pmd-online `1be1c4806` with #7542's branch, pmd-shared `51b8a84` and
+api-time `7b3d8e65`._
+
+#### §16.7.1 In one screen
+
+**You and your friends, ranked on today's Daily Card.** Bouts won come first,
+then Poké paid, which is the rule the best day already uses. The game sends
+your result by itself when the run ends. A *Friends ranking* button on the
+arena's start panel and on the day's result opens the list.
+
+- **Friends only.** There is no public list.
+- **Rank never pays.** No Poké, item, badge or cosmetic reads it.
+- **Offline play still counts**, if the result is sent before the next game
+  day ends. A guest plays the same card and is not ranked.
+- **The server believes the result.** It checks who sent it, which day it is
+  for, that it is that account's first for the day, and that the card's rules
+  allow it. It cannot tell that the run was played (§16.7.4).
+
+#### §16.7.2 Questions for the owner (all answered 2026-12-22)
+
+**The owner said yes to all three recommended choices:** Q-F1, the public seed,
+so the card works offline and for guests; Q-F2, who has played, with no results
+until you finish; Q-F3, today and yesterday only.
+
+| # | Question | Recommended | Alternative |
+|---|---|---|---|
+| **Q-F1** | **Where does the day's seed come from, now that there is a ranking?** §16.3 said a board would need the server to hold it | **Keep the public seed.** The card works offline and for guests, and it is the same for everybody. The cost: somebody who reads the code can work out tomorrow's card. Hiding it would not stop cheating here, because the same person could simply send a made-up result | The server holds the seed and opens each attempt, as the Daily Descent does. Tomorrow's card is then secret and one attempt a day holds on every device. But an offline or guest player gets a different card, a start waits on the server, and #7542's seed rule is rebuilt |
+| **Q-F2** | **What do you see before you have finished today's card?** Everybody plays the same bouts, so a friend's result is a hint | **Who has played, without their results.** The results appear when your own run ends. Yesterday's ranking is always open | Everything, at once. A friend's score is then a target to beat, and "lost bout 3" is a warning |
+| **Q-F3** | **Which days does it show?** | **Today and yesterday.** Each day is its own contest, and missing one costs nothing | Also a running total, such as days won this month. It rewards turning up every day, which is why Q-D4 left out a streak |
+
+#### §16.7.3 What is ranked
+
+- **The order** is `betterDaily`'s: more bouts won, then more Poké paid. Equal
+  on both shares a rank, and the next rank skips (1, 1, 3), as on the seeded
+  boards.
+- **Every finished run counts**, however it ended: champion, cashed out, out of
+  hearts. A run in play does not, nor does a card called off by a new bank,
+  which gives the attempt back.
+- **The first result of the day counts**, not the best. One attempt a day is
+  enforced in the save, and an account has two save slots and any number of
+  devices. The server keeps the first result it receives for the account and
+  the day, and answers any later one with the stored one.
+- **Only the same card is compared.** Two builds can deal different cards on
+  one day, and §16.3 says a different card code means the results do not
+  compare. So ranks are counted per code. The player's own code comes first,
+  and the others follow under *Played a different card*, each with its own
+  ranks. Before the player has a result, their code is their build's.
+
+#### §16.7.4 What the server checks
+
+The shape is the café Weekly Shift's (doc 45 §20.4): the result is the
+client's word, a bound refuses the impossible, only friends see it, and it
+pays nothing. The café's server half was never built, so there is no table to
+reuse. This plan builds one that the café can join (§16.7.5).
+
+| | What | How |
+|---|---|---|
+| Verifies | Who sent it | The signed-in session |
+| Verifies | The day | By the server's clock: today's game day or the one before. That leaves time for a run finished after 02:00, or offline |
+| Verifies | One result an account and day | A unique index. The first one stays |
+| Verifies | The account may take part | The one standing check (§16.7.6) |
+| Bounds | The result is one the rules allow | The table below |
+| Believes | **That the run was played, and how it went** | Nothing checks it |
+
+**The bound.** `colosseumDailyResultFits` in pmd-contracts, pure, over the
+outcomes, the end and the Poké. The purse is the sum of the prizes for the
+bouts won before the Final. The stall can only lower it, so the Poké has a
+ceiling and not one exact value.
+
+| End | Outcomes | Poké paid |
+|---|---|---|
+| `champion` | 6, the last a win, at most 1 loss | From 1,500 to twice the purse plus 1,500 |
+| `cashOut` | 0 to 5, at most 1 loss | At most the purse |
+| `finalDrawn` | 6, the last a draw, at most 1 loss | At most the purse |
+| `finalLost` | 6, the last the only loss | At most the purse |
+| `betLost` | 6, the last a loss, at most 2 losses, and a win before it | 0 |
+| `hearts` | The last bout is the 2nd loss | At most half the purse, rounded down |
+
+`calledOff` is never sent. The numbers (6 bouts, 2 hearts, the prizes) are
+copied into pmd-contracts. A pmd-online spec holds them equal to
+`BALANCE.colosseum` and drives the real reducer over every sequence of
+outcomes, with and without the bet, so an honest result is never refused.
+**Raising a prize therefore ships the server first.**
+
+**What this leaves open, said plainly:** a made-up perfect run (6 wins, 5,400
+Poké) passes, because a real one looks the same. The people who see it are the
+sender's friends, and it earns nothing. That is the limit doc 87 §3 and doc 45
+§20.4 already accept.
+
+**Doc 100's rules, applied.** It takes from nobody, and no save figure becomes
+Vault Poké. A flag refuses nothing, and a person's decision does (doc 100
+§4.4). A refused result is logged and raises no flag.
+
+**A replay on the server is possible later and is not planned.** The sim runs
+without Phaser, and the day's seeds are known. It would need every pick,
+formation and order recorded and sent, and the sim with its bank moved where
+api-time can import it. Doc 100 §4.9 says when a replay becomes worth
+building, and a friends-only list that pays nothing is not that case.
+
+#### §16.7.5 The table and the routes, shared
+
+**One table, `pmd_friend_board_result`**, for any friends board whose result is
+sent once and believed:
+
+| Column | For the Daily Card |
+|---|---|
+| `user_id` | The account |
+| `board` | `colosseum-daily` |
+| `key` | The game day key |
+| `variant` | The card code. Ranks are counted within it |
+| `score`, `tiebreak` | Bouts won, and Poké paid. The server works them out from the result and never takes them from the client |
+| `detail` (jsonb) | The outcomes and the end |
+| `received_at` | The server's time |
+
+It is unique on (`user_id`, `board`, `key`), and that index also serves the
+read, which asks for at most 101 accounts. A send deletes its own account's
+rows older than 30 days, so it needs no cron. **It needs a migration**, which
+an operator generates.
+
+**Two routes, signed in:**
+
+- `PUT /pmd/friend-boards/{board}/{key}` sends the caller's result. The answer
+  is the stored result and whether it is the one just sent (`counted`). Sending
+  again is harmless. Refusals: 400 `friend-board.impossible`, 409
+  `friend-board.closed` (not today or yesterday), and the standing check's 403.
+- `GET /pmd/friend-boards/{board}?key=` answers the ranked rows and `friends`,
+  how many friends the caller has. A row carries the rank, `userId`, `you`, the
+  chosen name or pseudonym, its portrait, the card code, the outcomes, the end
+  and the Poké.
+
+**The café's board, if it is built, is a row in `FRIEND_BOARDS`**: its period
+(the week), its own result shape and ceiling, and a *best counts* rule beside
+*first counts*. The table and both routes stay as they are. The seeded runs
+keep `pmd_seeded_attempt`: their attempts are opened by the server and timed by
+it, and one account can have many in a week.
+
+#### §16.7.6 Who sees whom, and held accounts
+
+- **The caller and their friends, decided before any result is read**
+  (`friendIdsOf`, as `SeededBoardService` does it). Removing or blocking a
+  friend takes each off the other's list at the next read. A deleted account is
+  left off.
+- **A banned or frozen account** is `accountHold`'s answer, the check every
+  other door uses:
+  - **Its rows are left off its friends' rankings** while the hold lasts
+    (`accountsOnHold`), and they come back when it ends.
+  - **Its results are refused** with 403 `online_banned` or `frozen`. The game
+    says why in words (`accountHoldIn`), and keeps the result in the save. If
+    the hold ends in time, the result is sent then.
+  - **It can still play the card**, keep its best day, be paid and copy its
+    line. That is its own save. It can also still read its friends' ranking,
+    without its own row.
+- **Resetting a save keeps the day's row.** The reset must not hand back a day,
+  as with the daily claims (`account-reset.ts`).
+
+#### §16.7.7 What the player sees
+
+The dialog follows the seeded runs' friends board: a plain table, *Today* and
+*Yesterday* as two `libGameBtn`s with `aria-pressed`, "(you)" in words, and
+*Try again* when it cannot be read. The columns are rank, player, bouts won,
+the bouts in order, Poké and how it ended. The bouts are letters, with the
+words for a screen reader.
+
+| State | What it says |
+|---|---|
+| Today's card not finished (Q-F2) | The names of the friends who have played, and "Finish today's card to see how they did." |
+| **No friends yet** | Your own result if you have one, "Add friends to see how they did on the same card.", and a **Friends** button that opens `FRIENDS_DIALOG` |
+| Friends, but none has played | Your own row, and "None of your friends has played this card yet." |
+| Nobody has played, you included | "Nobody has played today's card yet." |
+| A guest | "The ranking needs an account. Your result stays in this save." |
+| Offline, or the server cannot answer | "The ranking cannot be read right now.", with *Try again* |
+| A build with no server | The online-only notice every server dialog shows |
+| Account banned or under review | The reason, over the friends' ranking |
+
+**The day's result** gains one line on where it stands: on your friends'
+ranking, waiting to be sent, not sent because you are a guest, not sent because
+of a hold, too late to count, or "Your first result today is the one your
+friends see." when another save slot or device was first.
+
+**Sending** rides a landed save push (`SavePushedEvents`), as the lantern does.
+That push has already proved the session, the connection and that this save is
+this account's, so a guest's save is never sent as somebody else's. The answer
+is kept on the day's row in `colosseum.daily.v1` as an optional `sent`, so
+there is no schema bump. The record holds one day: a result still unsent when
+the next card is started is never sent.
+
+#### §16.7.8 Behavior (decided)
+
+Technical calls of this plan, which the owner can overrule:
+
+- Friends see results without a separate opt-in, as on the seeded runs' friends
+  board.
+- The first result counts, per account, across save slots and devices.
+- Ranks are per card code, and other codes are shown apart.
+- A result is accepted until the end of the next game day.
+- A held account's result is refused and said, not stored in silence.
+- Hiding today's results until you finish (Q-F2) is the game's to do. The
+  server sends the whole list, because a player who peeks spoils only their
+  own run.
+- The bouts in order are shown, because two results with the same wins read
+  differently.
+
+#### §16.7.9 Tickets
+
+Three, in order, filed on the owner's answers. The blocks below are the
+tickets as filed; the board holds their ids.
+
+| Ticket | Builds | After |
+|---|---|---|
+| friend-board-contracts | The board list, the Daily Card's result and its bound, both routes | #7543 |
+| friend-board-api | The table (**migration required**) and the two routes | friend-board-contracts |
+| friend-board-client | Sending, the dialog, the result's line, the manual | friend-board-api, #7543, #7544 |
+
+```
+FLEET_TICKET_BEGIN
+pmd-contracts: the friend boards' routes, and the Colosseum Daily Card's result with its bound
+key: friend-board-contracts
+touches: libs/pmd-shared/pmd-contracts/src/friend-board.ts, libs/pmd-shared/pmd-contracts/src/core.ts, libs/pmd-shared/pmd-contracts/src/http/pmd-friend-boards/routes.ts, libs/pmd-shared/pmd-contracts/src/http/pmd.ts, libs/pmd-shared/pmd-contracts/src/http/index.ts, libs/pmd-shared/pmd-contracts/test/friend-board.spec.ts, libs/pmd-shared/pmd-contracts/test/http-routes.spec.ts, libs/contracts/src/http-routes.ts, libs/contracts/src/http/document.ts, libs/contracts/openapi/bundled.yaml
+apps: singularity
+depends_on: #7543
+pmd-online doc 64 §16.7 is the authority (§16.7.3 to §16.7.5). A new friend-board.ts: FRIEND_BOARDS, one row today, 'colosseum-daily' { period: 'day', keep: 'first' }; COLOSSEUM_DAILY_RULES (6 bouts, 2 hearts, prizes 50, 200, 350, 550, 800, the Final's 1,500, the bet's multiple 2, the bust share 0.5); ColosseumDailyResultSchema { code (1 to 4 of 0-9A-Z), outcomes (W, L or D, at most 6), end (ArmyEndReason without calledOff), paid }; the pure colosseumDailyResultFits(result), which is §16.7.4's table, and colosseumDailyScore(result) → { score: bouts won, tiebreak: paid }; friendBoardKeysOpen(board, now) → today's and yesterday's game day keys; the row and response schemas (rows at most FRIEND_LIMITS.maxFriends + 1, and `friends`, the count); FRIEND_BOARD_ERRORS impossible 'friend-board.impossible' (400) and closed 'friend-board.closed' (409) with their statuses. Routes in http/pmd-friend-boards/routes.ts, on pmd-seeded's pattern: PUT /pmd/friend-boards/{board}/{key} (200 { counted, result }; 400, 401, 403 with the standing codes, 409, 429) and GET /pmd/friend-boards/{board}?key= (200, 400, 401, 429), then httpRoutes, the tag and the bundled document in libs/contracts. Do not build the café's row. Specs: every row of §16.7.4's table at its edges, the 5,400 ceiling, a loss too many, a result one Poké over; the open keys around 02:00 New York time and both DST changes. Acceptance: pmd-contracts build and node tests; the browser tsconfig accepts the file; libs/contracts tests, and its OpenAPI bundle regenerates.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+api-time: the friend boards' table and routes, for the Colosseum's Daily Card [MIGRATION REQUIRED]
+key: friend-board-api
+touches: apps/api-time/src/app-modules/pmd/friend-boards/**, apps/api-time/src/entities/pmd/pmd-friend-board-result.entity.ts, apps/api-time/src/entities/pmd/index.ts, apps/api-time/src/mikro-orm.config.ts, apps/api-time/src/app-modules/pmd/pmd.module.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.service.ts, apps/api-time/src/app-modules/pmd/account-standing/account-standing.integration.spec.ts, apps/api-time/src/app-modules/pmd/account-reset.ts, apps/api-time/src/app/throttlers.ts, apps/api-time/src/app/cross-user/pmd.fixtures.ts
+apps: api-time
+depends_on: friend-board-contracts
+MIGRATION REQUIRED: one new table. Change the entity and say so in the handoff; never write the migration (an operator generates it, one pending at a time). pmd-online doc 64 §16.7.4 to §16.7.6 is the authority. Entity PmdFriendBoardResult (pmd_friend_board_result): user, board, key, variant, score, tiebreak, detail jsonb, receivedAt; unique (user, board, key), and no other index. PUT: 400 on a key that is no game day, AccountStandingService.assertMayEarnAndTrade, friendBoardKeysOpen by the server's clock (409), colosseumDailyResultFits (400, logged, no flag), then insert ON CONFLICT DO NOTHING and read back, so two racing sends agree; the score and tiebreak are computed here, never read from the body; delete the caller's own rows older than 30 days in the same transaction. GET: friendIdsOf plus the caller, decided before any result is read, minus accountsOnHold and soft-deleted accounts; named by bylinesFor; ranked per variant by score, then tiebreak, ties sharing a rank (1, 1, 3); `friends` is the friend count before anybody is left off. The answer never hides a result: the game does that (Q-F2). Add the two routes to AccountStandingService's table of doors, the kept row to account-reset.ts's docblock, two throttle buckets with their reasons (about 20 sends an hour, 60 reads a minute), and the cross-user fixtures (A, no friend of B's, never sees B's row). Specs: the first result stays against a better later one; a race; yesterday accepted and the day before refused; an impossible result; a banned and a frozen account refused, left off a friend's list, and back after the hold; two card codes ranked apart; no friends. Acceptance: api-time lint, both typechecks, unit and integration tests.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+pmd-online: the Daily Card's friends ranking: sending the result, the dialog and the manual
+key: friend-board-client
+touches: apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily.spec.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily-board.ts, apps/pmd-online/src/app/features/colosseum/lib/colosseum-daily-board.spec.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board.service.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board.service.spec.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-daily-board-fetch.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-run.service.ts, apps/pmd-online/src/app/features/colosseum/services/colosseum-run.service.spec.ts, apps/pmd-online/src/app/features/colosseum/ui/dialog/colosseum-daily-board-dialog/**, apps/pmd-online/src/app/features/colosseum/ui/colosseum-phase-panel.component.ts, apps/pmd-online/src/app/features/colosseum/ui/colosseum-hud.component.ts, apps/pmd-online/src/app/features/colosseum/ui/colosseum-hud-run.component.spec.ts, apps/pmd-online/src/app/features/wiki/wiki.content.ts, apps/pmd-online/src/app/features/wiki/wiki.content.spec.ts, apps/pmd-online/src/app/shared/config/balance.config.ts, apps/pmd-online/public/i18n/en.json, apps/pmd-online/public/i18n/es.json, apps/pmd-online/public/i18n/ja.json, apps/pmd-online/i18n/translation-state.json, apps/pmd-online/src/app/i18n-keys.spec.ts, apps/pmd-online/docs/design/64-colosseum.md
+apps: pmd-online
+depends_on: friend-board-api, #7543, #7544
+pmd-online doc 64 §16.7 is the authority, §16.7.7 for the screens. The record's `day` gains an optional `sent` (counted, another result was first, or too late), read tolerantly, no schema bump. ColosseumDailyBoardService sends a finished, unsent day on SavePushedEvents, as LanternWallService does, so a guest's or another account's save is never sent; a hold (accountHoldIn) or no answer leaves it unsent for the next push; writing `sent` does not mark the save dirty again. Its requests are a lazy chunk (colosseum-daily-board-fetch.ts, on seeded-attempt-fetch.ts's pattern, over pmdRoute), with the timeout in BALANCE. The dialog is marked onlineOnly and follows SeededBoardDialogComponent: Today and Yesterday, a plain table, ngx-ui only, every state of §16.7.7's table, the player's card code first and the others under their own heading; opening it with an unsent result asks for a save push first. Before today's own run has ended it shows names only (Q-F2). The start panel and the day's result open it, and the result says where the result stands. The Colosseum's manual page says who sees the ranking, that the first result of the day counts, and that rank pays nothing. Keys in en, es and ja, then pnpm run i18n:state. Specs: COLOSSEUM_DAILY_RULES equals BALANCE.colosseum, and colosseumDailyResultFits accepts every result the real reducer can end on (all outcome sequences, bet and no bet, stall spending from nothing to the whole purse); sending once, again after no answer, never for a guest; each state's words. Set this section's status to built. Acceptance: eslint on the changed files, typecheck, test:dir on every changed folder, the AOT run for src/app/features/colosseum, validate:story-keys, i18n:state -- --check, lint:spelling, lint:doc-followups.
+FLEET_TICKET_END
+```
+
+---
+
+## §17 Renown
+
+_Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §17.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text. §16 is kept for the Daily Card
+(#6469), written on a branch of its own._
+
+v1 §1.5's rule stands: Renown unlocks looks, **never power and never Poké**.
+
+### §17.1 In one screen
+
+- Every bout you win in the Colosseum earns **Renown**: 1 for bout 1, 2 for
+  bout 2, up to 5 for bout 5, and 10 for the Final. A perfect run is 25.
+- Renown only goes up. Losing, cashing out and running out of hearts take
+  none of it away.
+- It opens four looks, in order, each for good. Two change your arena and two
+  are worn in town:
+
+| Renown | Look | Where it shows |
+|---|---|---|
+| 10 | **Flag colors**: pick the color of the flags along the arena's rim | your arena |
+| 40 | **Arena Sash**, a neck piece | worn, wherever your Pokémon is |
+| 100 | **Your starter's fans**: a block of its species in the front seats | your arena |
+| 250 | **Champion's Laurel**, a hat | worn, wherever your Pokémon is |
+
+- The start panel says how much you have and what comes next. A **Renown**
+  button beside it lists all four and holds the two arena choices.
+
+### §17.2 Questions for the owner
+
+- **RN-1. What earns it?** (a) Each bout won gives its own number, and the
+  Final 10. (b) v1's rule: 1 a bout, and 5 more for winning the Final.
+  **Recommend (a).** With a flat 1, replaying bout 1 and cashing out earns
+  almost as fast as playing on (§17.3).
+- **RN-2. Kept or spent?** (a) Kept: each look opens by itself at its number.
+  (b) Spent at a counter, in any order. **Recommend (a).** There is nothing
+  to save up for or regret, and the arena gets no second currency beside the
+  purse.
+- **RN-3. What does it open?** (a) The four looks above, at 10, 40, 100 and
+  250: about 2, 5, 12 and 30 runs for an average player. (b) v1's list:
+  banner colors, a crowd emote, your team name on the board, a wall plaque.
+  (c) Also v1's special cards, such as a Legends Night. **Recommend (a).** It
+  needs no new art order. The special cards change how hard a run is, so
+  they are not cosmetics.
+- **RN-4. Who else sees it?** (a) Only the two worn pieces, as others see any
+  accessory. (b) Also your Renown number on your player card. **Recommend
+  (a).** The number lives in your own save, where an edited save can say
+  anything, and you dropped the Play Yard's titles on 2026-11-18.
+- **RN-5. Which runs count?** (a) All of them at the same rate, a Daily Card
+  run or one with your own Pokémon included. (b) Ordinary runs only.
+  **Recommend (a).** It is one arena, and a look gives nobody an edge.
+- **RN-6. What about runs already played?** (a) Everyone starts at 0. (b) A
+  one-time 10 Renown for a save that has finished a run, which opens the flag
+  colors at once. **Recommend (a).** The game kept only each player's latest
+  run, so it cannot credit the rest fairly.
+- **RN-7. What is it called?** (a) **Renown**; es **Renombre**; ja **名声**.
+  (b) Fame; es Fama; ja 人気. **Recommend (a),** the word this design has
+  used since v1.
+
+### §17.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **The record** is a new entry in `profile.settings`,
+  `colosseum.renown.v1`: a JSON string `{ points, flags, fans }`, with the
+  chosen flag color and whether the fans are seated. Which looks are open is
+  worked out from `points` and never stored. No schema bump and no new
+  collection.
+- **It is earned at the settle**, in the same `mutateProfile` that settles
+  the bout. `settleArmyBout` settles a bout once, so a reload, a double click
+  or a second tab cannot earn it twice. A card called off keeps what its bouts
+  earned.
+- **The run's receipt does not change.** The gain is read off the settled
+  bout (`last.bout` and `last.outcome`), so `colosseum.run.v3`, the sim, the
+  bank and `simVersion` stay as they are.
+- **An unreadable record is left alone.** The bout still settles and pays, no
+  Renown is added, and the Renown dialog says it cannot be read. Writing over
+  it would throw the player's points away.
+- **The two worn pieces** are ordinary earned wardrobe pieces
+  (`earnedBy: 'colosseum-sash'` and `'colosseum-laurel'`), drawn in code like
+  the café's hats. The wardrobe is a second document, so a crash can fall
+  between the two writes. Each visit to the arena therefore grants again
+  whatever the points say is owed; `grantMilestone` writes nothing when the
+  piece is already owned.
+- **The flags** are the koi flags on the north rim only. The gate banners and
+  the start lines keep Red and Blue, because they say whose side is whose.
+  The 3D view reads each prop's tint from the 2D scene, so it follows.
+- **The fans** are the species, in the coat, of the first Pokémon in the
+  run's army. Starters are small (§1.2), so they hide nobody. They take common
+  seats in the north stand's front tier and never a legend's. Both views draw
+  the one crowd plan.
+- **The numbers** are `BALANCE.colosseum.renownPerBout` ([1, 2, 3, 4, 5, 10])
+  and `renownSteps`. After launch a step may go down but not up: raising one
+  would close a look somebody already has.
+- **The switch** is `BALANCE.colosseum.renownOpen`, `false` until the launch
+  ticket. While it is off nothing is earned, nothing shows, and the two
+  pieces are not in the wardrobe.
+
+**The pace**, worked out from `steady`'s win shares and the 2 hearts (§9.6),
+not simulated:
+
+| | Renown a run | Bouts a run | Renown a bout |
+|---|---|---|---|
+| Play on, (a) | 8.4 | 4.5 | 1.9 |
+| Win bout 1, cash out, start again, (a) | 0.7 | 1 | 0.7 |
+| Play on, a flat 1 and 5 for the Final | 3.6 | 4.5 | 0.8 |
+| Win bout 1, cash out, start again, the same | 0.7 | 1 | 0.7 |
+
+### §17.4 The screen
+
+- **The start panel** gains one line, "Renown 37. Arena Sash at 40.", and a
+  **Renown** button (`libGameBtn variant="secondary"`). With all four open it
+  says only the number. Start stays the primary action and keeps the focus.
+- **The result card** gains "+3 Renown" under the prize, and "New: Arena
+  Sash" when the win opened a look. The Final says it too. The HUD's live
+  region reads both.
+- **The dialog** (`ui/dialog/renown-dialog/`, on `PmdDialogFrameComponent`)
+  lists the four looks in order. An open one says so in words; a closed one
+  says what it needs. Under Flag colors is one button per color, named in
+  words, with `aria-pressed` on the chosen one. Under the fans is an on and
+  off button. A worn piece says to put it on in the Wardrobe.
+- A choice is saved as it is pressed and shows in the arena the next time the
+  arena is built, at the next pit or the next visit.
+- Keyboard, pad and touch are the lib's. The dialog opens over the HUD's
+  input claim, as How to play does.
+
+### §17.5 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the record, earning it at the settle, and the choices, switched off | the answers to §17.2 |
+| 2. Screen | the start panel's line, the result's line, the dialog, and every string | 1 |
+| 3. Arena | the flag colors and the starter's fans, 2D and 3D | 1 |
+| 4. Wardrobe | the Arena Sash and the Champion's Laurel | 1 |
+| 5. Launch | the switch, the item manifest and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+### §17.6 Files shared with the tickets of §15 and §16
+
+Seen from the plans: §15.6's five tickets (#7561 to #7565, taken in that
+order) and the Daily Card's three lanes (#7542 run core, #7543 arena screen,
+#7544 manual). Their own `touches` could not be read from this checkout, so
+check them on the board before starting. A shared file means the two tickets
+take turns; none of them needs the other's code.
+
+| File | This plan | Also edited by |
+|---|---|---|
+| `services/colosseum-run.service.ts` and its spec | 1 | #7561, #7542 |
+| `shared/config/balance.config.ts` | 1, 5 | #7561, #7564, #7565 |
+| `ui/colosseum-phase-panel.component.ts` | 2 | #7543, #7565 |
+| `ui/colosseum-hud.component.ts`, `ui/colosseum-hud-run.component.spec.ts` | 2 | #7562, #7543 |
+| `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json`, `src/app/i18n-keys.spec.ts` | 2 | #7562, #7543, #7565 |
+| `scenes/colosseum.scene.ts` | 3 | #7562, #7563 |
+| `features/wiki/wiki.content.ts` and its spec | 5 | #7544, #7565 |
+| this document | 5 | #7565, and any lane that records what it built |
+
+Not shared: ticket 4's wardrobe files, the crowd plan, and the new files.
+This plan does not touch `colosseum-army.ts`, `colosseum-army-receipt.ts`,
+the army picker, the presenter or the harness, where most of §15 and §16 is
+built.
+
+---
 
 ## Open items
 
@@ -2843,14 +3635,23 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
-  7).
-- #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
-- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1 §1.5).
-- #6472 **Watching a party member's run** (§8 M2), the first multiplayer
-  step: one party action, `colRun`, with its `parse*` validator. Nothing of
-  it is in the code.
-- #6473 **A co-op army** (§8 M3), after spectating.
+- #6469 done: **the Daily Card, a seeded daily army run** (§16; §14 call 3,
+  v1 phase 7). The run core (#7542), the arena screen (#7543, §16.6) and the
+  manual's part (#7544, §16.5) are built, 2026-12-23.
+- #7613, #7614, #7615 **Friends see each other's Daily Card results in a
+  ranking** (the owner's change to Q-D5, 2026-12-22). Planned in §16.7; the
+  owner approved its three questions as recommended on 2026-12-22.
+- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+  designed 2026-12-22; the owner approved every recommended answer in §15.2
+  that day.
+- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1
+  §1.5). Unfrozen by the owner and designed 2026-12-22 (§17); the
+  owner approved every recommended answer in §17.2 that day.
+- none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
+  said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
+  first.
+- #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
+  2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 

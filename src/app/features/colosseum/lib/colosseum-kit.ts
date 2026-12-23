@@ -205,7 +205,11 @@ export function makePiece(
                 params['hpPct'] = e.hpPct;
                 params['sharePct'] = Math.round(e.share * 100);
             }
-            if (e.kind === 'reinforce') params['count'] = e.count;
+            if (e.kind === 'reinforce') {
+                params['count'] = e.count;
+                // The side cap the text names (#7349): a full side gets none.
+                params['cap'] = C.teamCap;
+            }
         }
         if (t.id === 'soulDew') params['pct'] = C.soulDewPct;
     }

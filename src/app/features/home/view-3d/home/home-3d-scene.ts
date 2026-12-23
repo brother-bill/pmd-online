@@ -15,13 +15,14 @@ import {
     DEFAULT_GRAPHICS_LIMITS,
     graphicsPixelRatio,
     graphicsPreset,
+    webglGpuRenderer,
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
-import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, home3dUpdateWithin, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
@@ -32,18 +33,19 @@ import type * as ObjectOutlineChunk from '../../../../shared/lib/three/object-ou
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
+import type { PmdActorSunShadows } from '../../../../shared/lib/three/pmd-actor-sun-shadows';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
 import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet, type ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
-import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
+import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
+import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
 import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
 import type { Home3dArt } from './home-3d-art';
@@ -76,6 +78,8 @@ export interface Home3dSceneOptions {
         step(dtSec: number, frame: Home3dRoomFrame | null): Readonly<OrbitPose>;
         /** The follow's damped, clamped x pivot, read AFTER step; null keeps the room centred. */
         targetX?(): number | null;
+        /** The same along z; absent or null keeps the room centred. */
+        targetZ?(): number | null;
     };
     readonly onContextLost: () => void;
     /**
@@ -152,6 +156,50 @@ export interface Home3dSceneOptions {
      * straight to the canvas at every preset.
      */
     readonly loadPost?: () => Promise<typeof StagePostChunk>;
+    /** Smooth the models' edges at every preset: for a set of modeled furniture, where the room's own is pixel art. */
+    readonly smoothEdges?: boolean;
+}
+
+/** What lights the room, for a set that is lit its own way. */
+export interface Home3dLights {
+    readonly fill: THREE.HemisphereLight;
+    readonly key: THREE.DirectionalLight;
+}
+
+/**
+ * A set of its own standing in the room's place (`Home3dScene.dress`): the
+ * furnished test rooms of the Dev tools, whose files bring their own walls
+ * and floor. The room's lights, shadow map, post chain and residents light
+ * and people it; its lamps are its own. Its owner builds it and disposes it.
+ */
+export interface Home3dDressing {
+    readonly group: THREE.Object3D;
+    /** How many times the room's own size its Pokémon are drawn at, for a set built to another scale. */
+    readonly actorScale: number;
+    /** How far its Pokémon keep off its furniture: each is sorted this much nearer the lens, so nothing beside it cuts it. */
+    readonly bodyClearance: number;
+    /** How high a Pokémon stands over the floor, by its id: on a seat. */
+    readonly raised: ReadonlyMap<string, number>;
+    /** Which way a seated Pokémon looks off its seat, by its id, level and one long: its back is to the seat's back. */
+    readonly seated?: ReadonlyMap<string, { readonly x: number; readonly z: number }>;
+    /** What its lamps add to a body's color where it stands, into `out`. */
+    tintAt(x: number, y: number, z: number, out: THREE.Color): THREE.Color;
+    /** What the hover outline goes round. */
+    outlined(): readonly THREE.Object3D[];
+    /** That outline's color, or null for the game's own. */
+    readonly outlineColor?: string | null;
+    /** And how wide it is, CSS px. */
+    readonly outlinePx?: number;
+    /** What the AO pass must not see: glass. */
+    hiddenFromAo(): readonly THREE.Object3D[];
+    /** What it draws over the finished picture, whatever stands before it. */
+    afterOutput?(): readonly THREE.Object3D[];
+    /** What stands behind it, in place of the room's dark. */
+    readonly backdrop?: THREE.Color;
+    /** Relight the room's lights its own way, after each reading of the hour. */
+    light?(lights: Home3dLights): void;
+    /** Its own curve and exposure, before each draw. */
+    tone?(renderer: THREE.WebGLRenderer): void;
 }
 
 /** What the room's effects draw now: for a spec and the probe. */
@@ -427,7 +475,7 @@ export class Home3dScene {
      * floor, the whole room's residents one draw.
      */
     private readonly actors = new PmdActorBillboards<Home3dActor>(billboard => this.stage.scene.add(billboard.mesh), {
-        contactShadows: { name: 'home-3d-actor-shadows', feet: actor => this.drawnFeet(actor), ground: () => 0, lift: HOME_3D.floorLift.shadow },
+        contactShadows: { name: 'home-3d-actor-shadows', feet: actor => this.drawnFeet(actor), ground: actor => this.raised(actor), lift: HOME_3D.floorLift.shadow },
     });
     /** Each actor's feet as drawn this frame, kept inside the side walls (`home3dActorInsideWalls`): its shadow stands there too. */
     private readonly drawnX = new Map<string, number>();
@@ -443,10 +491,6 @@ export class Home3dScene {
     private readonly seatBox = new THREE.Box3();
     /** This draw's animation clock, for `drawActor`. */
     private actorClock = 0;
-    /** The one size every actor's sprite is drawn at this draw, whatever its depth (`HOME_3D.actorSteadySize`). */
-    private readonly steady = new ActorSteadyScale(HOME_3D.actorSteadySize);
-    /** Scratch for `actorLift`. */
-    private readonly liftAt = new THREE.Vector3();
     private cssHeight = 1;
     /** The share of the canvas's width, on the right, the room is framed clear of (`setFrameInset`). */
     private inset = 0;
@@ -470,13 +514,28 @@ export class Home3dScene {
      * none: no ambience named, no sheet for it, or Reduce Motion.
      */
     private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
+    /** More of them over spots of their own (`playAt`), by which it is. */
+    private readonly placed = new Map<RoomAmbience, { flipbook: ParticleFlipbook | null }>();
+    /** The last ambience's sheet and chunk, until both landed or one failed (`ambienceSettled`). */
+    private ambienceLoading: Promise<void> | null = null;
     private disposed = false;
+    /** What stands in the room's place, or null for the room itself (`dress`). */
+    private dressing: Home3dDressing | null = null;
+    /** A dressing's Pokémon cast their own shapes, where the key casts at all: a chunk the first dressing asks for. */
+    private sunShadows: PmdActorSunShadows | null = null;
+    private sunShadowsLoading: Promise<void> | null = null;
+    /** Scratch: level, from the pivot to the lens, for a dressing's upright bodies. */
+    private readonly towardsCamera = new THREE.Vector3();
+    private readonly bodyReach = new THREE.Vector3();
+    private readonly bodyTint = new THREE.Color();
     /** The garden's day the beds are drawn on (`options.gardenDay`, then each frame's). */
     private gardenDay: string | undefined;
     /** The GPU's anisotropy cap, read once from the renderer (1 where it gives none, as a headless spec's). */
     private maxAnisotropy = 1;
     /** Settings → Video's row (`setGraphics`). */
     private graphics: GraphicsSettings = graphicsPreset('high');
+    /** The key light's shadow map, drawn again only when a caster or the light moved; null where the renderer has none. */
+    private shadows: StaticShadows | null = null;
     /** The post chain (`stage-post.ts`), once a setting has asked for it and its chunk landed (`ensurePost`). */
     private post: StagePost | null = null;
     private postLoading = false;
@@ -484,11 +543,6 @@ export class Home3dScene {
     private postAsked = false;
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
-
-    /** How a change of the actors' whole scale eases in: `HOME_3D.actorScaleEase`, none (a snap) under reduced motion. */
-    private get scaleEase(): ActorScaleEaseConfig | undefined {
-        return this.reducedMotion ? undefined : HOME_3D.actorScaleEase;
-    }
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -548,6 +602,7 @@ export class Home3dScene {
             if (shadowMap) {
                 shadowMap.type = THREE.PCFShadowMap;
                 shadowMap.enabled = false;
+                this.shadows = new StaticShadows(shadowMap);
             }
 
             const capabilities = (this.stage.renderer as Partial<Pick<THREE.WebGLRenderer, 'capabilities'>>).capabilities;
@@ -574,7 +629,7 @@ export class Home3dScene {
 
     /** The GPU boundary; headless tests keep the real room, frame loop and camera. */
     protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-        return createStageRenderer(canvas);
+        return createStageRenderer(canvas, this.options.smoothEdges);
     }
 
     /** Retired rooms settle false; only the current room may finish the current visit. */
@@ -633,7 +688,7 @@ export class Home3dScene {
             const pieces = home3dPieces(layout);
             this.room.sync(pieces);
             this.standModels(this.room, layout);
-            this.lamps.setSources(home3dLampSources(pieces));
+            this.lamps.setSources(this.dressing ? [] : home3dLampSources(pieces));
             // A rug, a swatch or a set that names an ambience changes it at once.
             this.syncAmbience();
             // A rug or a set that names a light changes the room's at once.
@@ -654,6 +709,25 @@ export class Home3dScene {
         this.cursor = this.buildCursor(layout);
         this.lightSampledAt = Number.NEGATIVE_INFINITY;
         this.light(performance.now());
+    }
+
+    /**
+     * Stand `dressing` where the room is drawn, hiding the room's own shell
+     * and pieces, or put the room back with null. It stays through
+     * `showRoom`, and the last one's owner may dispose it once this returns.
+     */
+    dress(dressing: Home3dDressing | null): void {
+        if (this.disposed) return;
+        if (this.dressing) this.stage.scene.remove(this.dressing.group);
+        this.dressing = dressing;
+        this.room.group.visible = !dressing;
+        this.lamps.setSources(dressing ? [] : home3dLampSources(home3dPieces(this.layout)));
+        if (dressing) {
+            this.stage.scene.add(dressing.group);
+            this.ensureSunShadows();
+        }
+        this.stage.scene.background = dressing?.backdrop ?? new THREE.Color(HOME_3D.fallback.background);
+        this.relight();
     }
 
     /**
@@ -743,6 +817,7 @@ export class Home3dScene {
             this.key.color.lerp(this.mood, lean);
             this.room.setLightTint(0xffffff);
             this.room.setDaylight(day, hour.sunset);
+            this.dressing?.light?.({ fill: this.fill, key: this.key });
             return;
         }
         this.mood.set(frame.tint);
@@ -898,7 +973,6 @@ export class Home3dScene {
                         y: 0,
                         z: effect.y * HOME_3D_WORLD_PER_PX - (this.layout.h * HOME_3D.cellWorld) / 2,
                     }),
-                    liftScale: feet => this.actorLift(feet.x, feet.z, 1),
                 });
                 this.stage.scene.add(this.emoteParticles.group);
             },
@@ -916,6 +990,11 @@ export class Home3dScene {
     /** Settles once the emotes' chunk landed or failed; at once with none asked for. */
     emotesSettled(): Promise<void> {
         return this.emotesLoading ?? Promise.resolve();
+    }
+
+    /** Settles once the room's ambience sheet and the chunk its flipbook rides landed or failed; at once with none asked for. */
+    ambienceSettled(): Promise<void> {
+        return this.ambienceLoading ?? Promise.resolve();
     }
 
     /** Settles once the outline's chunk landed or failed; at once with none asked for. */
@@ -1054,7 +1133,10 @@ export class Home3dScene {
         const size = this.graphics.shadowMapSize;
         const on = size > 0;
         let changed = this.key.castShadow !== on;
-        if (this.rig.setShadowMap(size)) changed = true;
+        if (this.rig.setShadowMap(size)) {
+            changed = true;
+            this.shadows?.invalidate();
+        }
         const shadowMap = this.shadowMap();
         if (shadowMap && shadowMap.enabled !== on) {
             shadowMap.enabled = on;
@@ -1140,17 +1222,6 @@ export class Home3dScene {
         return { x, y, z };
     }
 
-    /**
-     * A height over an actor's feet on the floor at world `x`, `z` (a chat
-     * line's, a story glyph's: `HOME_3D.chatHeadWorld`), as high as the body
-     * is DRAWN there: the actors hold one size whatever their depth
-     * (`ActorSteadyScale`), so a head by the back wall is higher over its
-     * feet than perspective puts it, and one by the front lower.
-     */
-    actorLift(x: number, z: number, lift: number): number {
-        return lift * this.steady.worldScaleAt(this.camera.position.distanceTo(this.liftAt.set(x, 0, z)));
-    }
-
     /** Frame times against wall time, for the probe and the test API. Renderer-only. */
     bench(ms: number): Promise<ThreeStageBench | null> {
         return this.stage.bench(ms);
@@ -1162,8 +1233,12 @@ export class Home3dScene {
         this.outline?.dispose();
         this.outline = null;
         this.actors.dispose();
+        this.sunShadows?.dispose();
+        this.sunShadows = null;
         this.cursor.dispose();
         this.clearAmbience();
+        for (const { flipbook } of this.placed.values()) flipbook?.dispose();
+        this.placed.clear();
         this.digOutline.dispose();
         this.emoteParticles?.dispose();
         this.room.dispose();
@@ -1186,11 +1261,13 @@ export class Home3dScene {
     private render(dt: number): void {
         // The grade is one uniform per page: this view's, for this draw.
         this.rig.applyGrade(this.stage.renderer);
+        this.dressing?.tone?.(this.stage.renderer);
         // At the first draw, as the outline's chunk is: a room never drawn fetches neither.
         if (!this.postAsked) {
             this.postAsked = true;
             this.applyPost();
         }
+        if (this.key.castShadow) this.shadows?.step(this.stage.scene, this.key);
         if (this.post && this.postActive) this.post.render(dt);
         else this.stage.renderer.render(this.stage.scene, this.camera);
     }
@@ -1214,7 +1291,7 @@ export class Home3dScene {
         if (!load || this.post || this.postLoading || this.disposed) return;
         this.postLoading = true;
         load().then(chunk => chunk.createStagePost(this.stage.renderer, this.stage.scene, this.camera, {
-            numbers: HOME_3D.post,
+            numbers: this.options.smoothEdges ? { ...HOME_3D.post, msaaSamples: 4 } : HOME_3D.post,
             hiddenFromAo: () => this.hiddenFromAo(),
             afterOutput: () => this.afterOutput(),
         })).then(
@@ -1247,13 +1324,13 @@ export class Home3dScene {
      * the residents' billboards.
      */
     private hiddenFromAo(): THREE.Object3D[] {
-        return [...this.room.hiddenFromAo(), ...this.actors.billboards().map(entry => entry.billboard.mesh)];
+        return [...this.room.hiddenFromAo(), ...(this.dressing?.hiddenFromAo() ?? []), ...(this.sunShadows?.meshes() ?? []), ...this.actors.billboards().map(entry => entry.billboard.mesh)];
     }
 
     /**
      * What sits the post chain out, drawn after its output as a straight
      * render draws it (`StagePostOptions.afterOutput`): what the room blends
-     * over the picture (`Home3dRoom.afterOutput`), the residents' contact
+     * over the picture (`Home3dRoom.afterOutput`), the sprites and their contact
      * shadows, the lamps' glow, the effects (the dig outline, the emotes,
      * the ambience), and the editor's marks, whose colors are UI (the
      * cursor, the hover rings). None of it takes AO or bloom.
@@ -1262,13 +1339,17 @@ export class Home3dScene {
         const actorShadows = this.actors.shadowGroup;
         return [
             ...this.room.afterOutput(),
+            // Else the corner shading of what stands behind a Pokémon is laid over it (owner 2026-12-21).
+            ...this.actors.billboards().map(entry => entry.billboard.mesh),
             ...(actorShadows ? [actorShadows] : []),
             this.lamps.glowMesh,
             this.digOutline.mesh,
             ...(this.emoteParticles ? [this.emoteParticles.group] : []),
             ...(this.ambience?.flipbook ? [this.ambience.flipbook.mesh] : []),
+            ...[...this.placed.values()].flatMap(({ flipbook }) => (flipbook ? [flipbook.mesh] : [])),
             this.cursor.group,
             ...(this.outline?.meshes() ?? []),
+            ...(this.dressing?.afterOutput?.() ?? []),
         ];
     }
 
@@ -1296,7 +1377,8 @@ export class Home3dScene {
         this.standModels(room, layout);
         // The yard's house asks the camp's chain (doc 77 §3.2, B1); its facade is held meanwhile.
         room.standHouse(this.modelSource);
-        this.lamps.setSources(home3dLampSources(pieces));
+        this.lamps.setSources(this.dressing ? [] : home3dLampSources(pieces));
+        room.group.visible = !this.dressing;
         this.roomLight = this.roomLightOf(layout, shell.outdoors);
         this.stage.scene.add(room.group);
         this.syncAmbience();
@@ -1344,24 +1426,52 @@ export class Home3dScene {
         if (!ambience || !sheet || !key) return;
         const playing: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } = { key, sheet: sheet.key, flipbook: null };
         this.ambience = playing;
-        void this.textures.image(particleSheetPath(sheet)).then(
-            texture => {
+        // The flipbook rides the emotes' chunk (`loadEmotes`), fetched beside the sheet's picture.
+        this.ambienceLoading = Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
+            ([texture, chunk]) => {
                 if (this.disposed || this.ambience !== playing) return;
-                playing.flipbook = this.ambienceFlipbook(sheet, texture, ambience, layout);
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, home3dAmbienceSpots(layout));
                 this.stage.scene.add(playing.flipbook.mesh);
             },
             () => undefined,
         );
     }
 
-    private ambienceFlipbook(sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout): ParticleFlipbook {
-        const flipbook = new ParticleFlipbook(sheet, texture, {
+    /** Play these over spots of the caller's own, in place of the last ones played so; what was playing already goes on. */
+    playAt(wanted: ReadonlyMap<RoomAmbience, readonly ParticleFlipbookSpot[]>): void {
+        if (this.disposed) return;
+        for (const [ambience, { flipbook }] of this.placed) {
+            const spots = this.reducedMotion ? undefined : wanted.get(ambience);
+            if (spots) flipbook?.setSpots(spots);
+            else {
+                flipbook?.dispose();
+                this.placed.delete(ambience);
+            }
+        }
+        if (this.reducedMotion) return;
+        for (const [ambience, spots] of wanted) {
+            const sheet = this.placed.has(ambience) ? null : this.options.particleSheet?.(AMBIENCE_PARTICLE[ambience]);
+            if (!sheet) continue;
+            const playing: { flipbook: ParticleFlipbook | null } = { flipbook: null };
+            this.placed.set(ambience, playing);
+            void Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(([texture, chunk]) => {
+                if (this.disposed || this.placed.get(ambience) !== playing) return;
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, spots);
+                this.stage.scene.add(playing.flipbook.mesh);
+            }, () => undefined);
+        }
+    }
+
+    private ambienceFlipbook(
+        Flipbook: typeof Home3dEmoteChunk.ParticleFlipbook, sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, spots: readonly ParticleFlipbookSpot[],
+    ): ParticleFlipbook {
+        const flipbook = new Flipbook(sheet, texture, {
             name: 'home-3d-ambience',
             worldPerPx: HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE[ambience],
             loop: true,
             opacity: HOME_3D.effects.ambienceOpacity,
         });
-        flipbook.setSpots(home3dAmbienceSpots(layout));
+        flipbook.setSpots(spots);
         return flipbook;
     }
 
@@ -1442,6 +1552,10 @@ export class Home3dScene {
 
     /** The seat a seated actor sits on, as drawn this frame; null off a seat, or with no seat drawn there. */
     private seatOf(actor: Home3dActor): THREE.Box3 | null {
+        if (this.dressing) {
+            const across = 2 * this.dressing.bodyClearance;
+            return this.seatBox.setFromCenterAndSize(this.anchor, this.bodyReach.set(across, 0, across));
+        }
         if (!actor.seated) return null;
         const seat = seatItemAt(this.layout, { x: Math.floor(actor.x / CELL_PX), y: Math.floor(actor.y / CELL_PX) });
         return seat && this.room.pieceBounds(seat.instanceId, this.seatBox) ? this.seatBox : null;
@@ -1452,40 +1566,66 @@ export class Home3dScene {
         return { x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z };
     }
 
+    /** How high an actor stands over the room's floor: 0, but on a dressing's seat. */
+    private raised(actor: Home3dActor): number {
+        return this.dressing?.raised.get(actor.id) ?? 0;
+    }
+
+    /** One sprite texel, world units: the room's, or a dressing's own scale of it. */
+    private get worldPerTexel(): number {
+        return HOME_3D.worldPerTexel * (this.dressing?.actorScale ?? 1);
+    }
+
     /** One mounted actor, this draw: stand it, face it, animate it. */
     private readonly drawActor = (actor: Home3dActor, billboard: PmdBillboard): void => {
         const clock = this.actorClock;
+        const y = this.raised(actor);
         // Where it was drawn last frame, so this frame's scale reads the same spot.
-        billboard.setAnchor(this.anchor.set(this.drawnX.get(actor.id) ?? actor.anchor.x, 0, actor.anchor.z));
+        billboard.setAnchor(this.anchor.set(this.drawnX.get(actor.id) ?? actor.anchor.x, y, actor.anchor.z));
         billboard.facing = actor.facing;
         // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
         this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
         // As fast as 2D plays it: the sprinting leader's Walk at the run's speed.
         billboard.setSpeed(actor.speed, clock);
         // A seated leader is drawn over its seat, card, box or model (doc 77 §6).
-        billboard.clearDepthOf(this.seatOf(actor), this.camera);
+        const off = this.dressing?.seated?.get(actor.id);
+        if (off) {
+            // Sorted off the front of its seat: whole from the front, and behind the backrest from the back.
+            const [x, z] = [this.camera.position.x - this.anchor.x, this.camera.position.z - this.anchor.z];
+            billboard.sortNearer(((off.x * x + off.z * z) / Math.max(1e-3, Math.hypot(x, z))) * this.dressing!.bodyClearance);
+        } else billboard.clearDepthOf(this.seatOf(actor), this.camera);
         // Lit as a standing card is, by the room's own lights (its mood, the
         // key, a lamp's point light): the tint is theirs, never a second grade.
         // …and never wider than the floor between the side walls, so the clamp below can always hold it.
-        home3dUpdateWithin(billboard, clock, {
+        billboard.update(clock, {
             camera: this.camera,
             viewportPx: this.stage.viewport,
-            tint: WHITE,
-            worldPerTexel: HOME_3D.worldPerTexel,
+            tint: this.dressing?.tintAt(this.anchor.x, y, this.anchor.z, this.bodyTint) ?? WHITE,
+            worldPerTexel: this.worldPerTexel,
             lights: this.lights,
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
-            upright: PMD_BILLBOARD_SET_FRONT,
-            // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
-            scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
-            scaleHysteresisPx: this.steady.hysteresisPx,
-            // …and a change of that size (a zoom) eased in, not jumped (owner 2026-11-29).
-            scaleEase: this.scaleEase,
-        }, this.bodyWidth, this.anchor);
+            upright: this.dressing ? this.towardsCamera : PMD_BILLBOARD_SET_FRONT,
+            maxWidth: this.bodyWidth,
+        });
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
-        const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
+        const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(), this.room.shell);
         this.drawnX.set(actor.id, x);
-        billboard.setAnchor(this.anchor.set(x, 0, actor.anchor.z));
+        billboard.setAnchor(this.anchor.set(x, y, actor.anchor.z));
     };
+
+    /** Ask for the dressing's shadows, unless they are here or on their way. */
+    private ensureSunShadows(): void {
+        this.sunShadowsLoading ??= import('../../../../shared/lib/three/pmd-actor-sun-shadows').then(
+            chunk => {
+                if (this.disposed) return;
+                this.sunShadows = new chunk.PmdActorSunShadows('home-3d-actor-sun-shadows');
+                this.stage.scene.add(this.sunShadows.group);
+            },
+            () => {
+                this.sunShadowsLoading = null;
+            },
+        );
+    }
 
     /** Ask for the outline's chunk (`options.loadOutline`), unless it is here or on its way. */
     private ensureOutline(): void {
@@ -1504,6 +1644,7 @@ export class Home3dScene {
     /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
     private outlineObjects(roomFrame: Home3dRoomFrame | null): THREE.Object3D[] {
         const target = home3dOutlineTarget(this.cursorState !== null, this.highlight, roomFrame?.prompt);
+        if (this.dressing) return [...this.dressing.outlined()];
         if (!target) return [];
         if (target.kind === 'piece') return this.room.pieceObjects(target.instanceId);
         const object = target.kind === 'house' ? this.room.houseObject() : target.kind === 'lot' ? this.room.signObject() : null;
@@ -1518,14 +1659,16 @@ export class Home3dScene {
         this.followGardenDay(roomFrame);
         const pose = this.options.camera.step(dt, roomFrame);
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
+        this.pivot.z = this.options.camera.targetZ?.() ?? this.room.shell.centre.z;
         placeOrbitCamera(this.camera, this.pivot, pose);
-        // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
-        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y, nowMs, this.scaleEase);
+        // A set may be seen from every side, so its bodies stand upright facing the lens, not the room's front.
+        if (this.dressing) this.towardsCamera.subVectors(this.camera.position, this.pivot).setY(0).normalize();
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);
         // Animated furniture plays its strip; reduced motion holds frame one.
-        this.room.stepStrips(nowMs, this.reducedMotion);
+        // A diary opens and shuts with its Team Log (the frame's opening and closing).
+        this.room.stepStrips(nowMs, this.reducedMotion, roomFrame?.effects);
         // The lamps nearest the pivot take the lights; reduced motion holds a flame steady.
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
@@ -1541,6 +1684,7 @@ export class Home3dScene {
         this.emoteParticles?.step(nowMs);
         this.room.garden.step(nowMs);
         this.ambience?.flipbook?.step(nowMs);
+        for (const { flipbook } of this.placed.values()) flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
@@ -1555,6 +1699,10 @@ export class Home3dScene {
         if (!this.outline && ringed.length > 0 && this.outlineChunk) {
             this.outline = new this.outlineChunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
         }
+        if (this.dressing) {
+            this.outline?.recolor(this.dressing.outlineColor ?? PMD_GOLD);
+            this.outline?.rewiden(this.dressing.outlinePx ?? HOME_3D.highlight.outlinePx);
+        }
         this.outline?.set(ringed);
         this.options.framed?.(roomFrame);
         const actors = home3dActors(this.layout, roomFrame);
@@ -1565,6 +1713,7 @@ export class Home3dScene {
         this.actorClock = this.reducedMotion ? 0 : nowMs;
         collectLights(this.stage.scene, this.lights);
         this.actors.each(this.drawActor);
-        this.actors.drawShadows(this.camera);
+        this.actors.drawShadows();
+        this.sunShadows?.lay(this.actors.billboards(), this.dressing && this.key, this.camera);
     }
 }

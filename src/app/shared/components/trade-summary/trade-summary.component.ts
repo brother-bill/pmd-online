@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslatePipe } from '@ngx-translate/core';
-import { getItemDef } from '../../config/item-registry';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { hasItemIcon } from '../../lib/items/item-icon';
+import { itemNameText } from '../../lib/items/item-name';
 import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
 import type { PortraitSubject } from '../../lib/portraits/species-portrait';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
@@ -363,6 +363,7 @@ export class PmdTradeSummaryComponent {
     /** Shorter cells for a dialog whose list needs the height; the words are the same. */
     readonly compact = input(false);
 
+    private readonly trans = inject(TranslateService);
     protected readonly headingId = `pmd-trade-summary-${nextId++}`;
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
@@ -390,8 +391,8 @@ export class PmdTradeSummaryComponent {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
-    /** Registry English, like every item name (the content rules). */
+    /** In the player's language; the lines carry ids. */
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => String(this.trans.instant(key, params)));
     }
 }

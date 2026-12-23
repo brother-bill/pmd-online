@@ -7,8 +7,10 @@ import {
     Injector,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { Provider } from '@angular/core';
@@ -36,6 +38,7 @@ import {
     dailyShopStock,
     emoteShelf,
     foodRestockStock,
+    flowerSeedShelf,
     gardenShelf,
     shelfWithDelivery,
     groundShelf,
@@ -59,6 +62,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { FriendAreasDialogComponent } from '../friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasData } from '../../../../../core/dialogs/friend-areas.dialog';
 import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import type { TerrainPickerData } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -72,17 +76,18 @@ import { injectDialogData, provideDialog } from '../../../../../core/services/di
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
     GARDEN_CAN_IDS,
-    ITEM_REGISTRY,
     WATERING_CAN_ID,
     describeItem,
     getItemDef,
 } from '../../../../../shared/config/item-registry';
+import { registryItemId } from '../../../../../shared/config/treasure-box.config';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
@@ -113,8 +118,11 @@ import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
-import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
+import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
+import { pictureModelId } from '../../../../../shared/components/item-icon/model-picture.service';
+import { WornPreviewComponent } from '../../worn-preview/worn-preview.component';
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
@@ -125,10 +133,17 @@ import { OnlineUnavailableComponent } from '../../../../../shared/components/onl
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import {
+    tmLearners,
+    tmLearnersCellPhrase,
+    tmLearnersLine,
+    tmMoveOf,
+    type TmLearners,
+} from '../../../lib/tm-learners';
 
 interface BagRow {
     itemId: string;
-    name: string;
     qty: number;
     sellPrice: number;
     /** Stuck copies (doc 30 §1.4) — Kecleon won't buy those. */
@@ -268,9 +283,9 @@ export type KecleonShopDialogData = ShopDialogData;
  * use it — the Wares counter's buy side is its ten shelves. `'buyback'` is
  * what the player sold this counter today, offered back at a markup
  * (`shop-buyback.ts`). `'closed'` is
- * the one tab that stands for all of those shelves while Sudowoodo's stall
- * is closed (no stock from api-time): its panel says so, once, and offers
- * Try again.
+ * the one tab that stands for the shelves the server stocks while Sudowoodo's
+ * stall is closed (no stock from api-time): its panel says so, once, and
+ * offers Try again. The emotes are never server stock, so they stay on sale.
  */
 type ShopTab = 'buy' | 'sell' | 'buyback' | 'closed' | WaresCategory;
 
@@ -471,7 +486,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibToolTipDirective,
         OnlineUnavailableComponent,
         LibGameButtonDirective,
         PmdDialogFrameComponent,
@@ -488,21 +503,24 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
         EmotePreviewComponent,
+        WornPreviewComponent,
+        FurniturePictureComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
-            <!-- Sudowoodo's day (#4598): the server's weekday set, the
-                 season's line on a seasonal day, and when the stock next
+            <!-- Sudowoodo's day (#4598): the server's weekday set, or
+                 the season's line on a seasonal day, and when the stock next
                  changes. Only while the counter is open: a closed stall has
                  no stock to describe. The wrapper stays outside the @if,
                  since a node inside a control-flow block cannot reach the
                  header slot; it is not drawn while it holds nothing. -->
             <div class="wares-day" pmdDialogHeader [class.shown]="waresDay() !== null">
                 @if (waresDay(); as day) {
-                <p class="weekday">{{ day.weekday }}</p>
                 @if (day.season) {
                 <p class="season">{{ day.season }}</p>
+                } @else {
+                <p class="weekday">{{ day.weekday }}</p>
                 }
                 <p class="next-stock">{{ day.nextStock }}</p>
                 }
@@ -584,7 +602,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 <app-pmd-item-shelf
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
-                    [preview]="selectedIsEmote()"
+                    [preview]="selectedHasStage()"
                     (back)="returnToShelf()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the Buy panel
@@ -624,12 +642,13 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 class="icon"
                                 appPmdItemTile
                                 [name]="item.name"
-                                [iconId]="hasIcon(item.key) ? item.key : null"
+                                [iconId]="hasIcon(item.key) && !isPictured(item.key) ? item.key : null"
                                 [glyph]="hasIcon(item.key) || previewFor(item.key) || isEmote(item.key) ? null : glyphFor(item.key)"
                                 [qty]="item.showQty ? item.qty : null"
                                 [detail]="t('story.shop.grid.price', { price: item.price })"
                                 detailTone="price"
                                 [mark]="markFor(item)"
+                                [flag]="flagFor(item)"
                                 [tone]="item.disabled ? 'blocked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
@@ -637,7 +656,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 (iconFailed)="iconFailed($event)"
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(slot.index)">
-                                @if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
+                                @if (isPictured(item.key)) {
+                                <app-furniture-picture class="art" [itemId]="item.key" (failed)="iconFailed(item.key)" />
+                                } @else if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
                                 <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
                                      the viewBox's 2px margin keeps an 11px hat off
                                      the art box's edge. -->
@@ -654,7 +675,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                      your head (app-emote-preview): never
                                      its bare glyph, never a species
                                      portrait standing in for it. -->
-                                <app-emote-preview class="art" [emoteId]="item.key" [speaker]="leader()" />
+                                <app-emote-preview class="art" [emoteId]="item.key" [speaker]="shownOn()" />
                                 } }
                             </button>
                         </span>
@@ -678,32 +699,39 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         class="art"
                         [itemId]="row.key"
                         (failed)="iconFailed(row.key)" />
-                    } @else if (previewFor(row.key); as preview) {
-                    <svg class="art accessory" aria-hidden="true" focusable="false"
-                        shape-rendering="crispEdges"
-                        [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
-                        @for (run of preview.runs; track $index) {
-                        <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
-                            [attr.fill]="run.fill" />
-                        }
-                    </svg>
-                    } @else if (isEmote(row.key)) {
-                    <app-emote-preview class="art" [emoteId]="row.key" [speaker]="leader()" />
                     } @else {
                     {{ glyphFor(row.key) }}
                     }
                     }
                 </ng-container>
-                <!-- An emote's stage: your Pokémon with the emote playing
-                     over its head (or the move itself), the way the square
-                     will show it. -->
+                <!-- The ware on your own Pokémon: an emote playing the way
+                     the square will show it, a wardrobe piece worn in all
+                     eight facings. -->
                 <ng-container ngProjectAs="[pmdShelfPreview]">
                     @if (selected(); as row) { @if (isEmote(row.key)) {
                     <app-emote-preview
                         class="stage-preview"
                         mode="stage"
                         [emoteId]="row.key"
-                        [speaker]="leader()" />
+                        [speaker]="shownOn()" />
+                    } @else if (isPictured(row.key)) {
+                    <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" (failed)="iconFailed(row.key)" />
+                    } @else if (pieceFor(row.key); as piece) {
+                    <app-worn-preview
+                        class="stage-preview"
+                        [layout]="phone() ? 'rows' : 'compass'"
+                        [piece]="piece"
+                        [wearer]="shownOn()">
+                        @if (previewFor(row.key); as preview) {
+                        <svg class="worn-fallback" focusable="false" shape-rendering="crispEdges"
+                            [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
+                            @for (run of preview.runs; track $index) {
+                            <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
+                                [attr.fill]="run.fill" />
+                            }
+                        </svg>
+                        }
+                    </app-worn-preview>
                     } }
                 </ng-container>
                 <ng-container ngProjectAs="[pmdShelfActions]">
@@ -746,7 +774,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                             libGameBtn variant="secondary" class="refresh"
                             (click)="performRefresh()"
                             [attr.aria-label]="refreshAria()"
-                            [title]="refreshAria()">
+                            [libTooltip]="refreshAria()">
                             {{ refreshLabel() }}
                         </button>
                     </div>
@@ -945,6 +973,29 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
             /* An emote's stage, projected under the Buy panel's name. */
             .stage-preview {
                 flex: 1 1 auto;
+                min-width: 0;
+                --worn-height: 176px;
+            }
+
+            /* Two rows of four on a phone, and the shelf keeps its half. */
+            @media (max-width: 700px), (max-height: 500px) {
+                .stage-preview {
+                    --worn-height: 104px;
+                    --stage-height: 112px;
+                }
+            }
+
+            .stage-preview.furniture {
+                box-sizing: border-box;
+                height: var(--stage-height, 148px);
+                padding: var(--ui-space-2, 4px);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: var(--ui-radius-sm, 4px);
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+            .worn-fallback {
+                height: 64px;
             }
 
             /* The Buy panel's button, projected into the shared shelf's
@@ -1066,9 +1117,13 @@ export class KecleonShopDialogComponent {
     private readonly wardrobe = inject(WardrobeOwnershipService);
     private readonly crafting = inject(CraftingService);
     private readonly terrains = inject(HomeTerrainService);
+    /** 2D-only mode (owner 2026-12-21): the camp is not customizable, so its ground is not for sale. */
+    private readonly view2d = inject(View2dOnlyService);
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly document = inject(DOCUMENT);
@@ -1085,12 +1140,16 @@ export class KecleonShopDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
 
     /**
-     * Who emotes: the team leader, the walker the square draws. The emote
-     * shelf previews and describes every emote on THIS Pokémon, because a
+     * Who emotes: the walker the town draws, the leader unless a Town look
+     * is picked. The emote shelf sells and previews on THIS Pokémon, because a
      * portrait emote shows its own face and an animation its own body.
      * Null until the save answers (and on a save with no team yet).
      */
     protected readonly leader = signal<(EmotePreviewSpeaker & { name: string }) | null>(null);
+    /** The save answered that nobody leads yet (Dev tools on the title screen). */
+    private readonly leaderless = signal(false);
+    /** Who the previews are drawn on. Buying reads the leader itself, never the stand-in. */
+    protected readonly shownOn = computed(() => this.leader() ?? (this.leaderless() ? { species: 'Pikachu', name: 'Pikachu' } : null));
     /**
      * A phone either way up: the Wares shelves scroll in one row there.
      * Where the Buy panel goes on a phone (under the shelf when it is held
@@ -1142,12 +1201,13 @@ export class KecleonShopDialogComponent {
     /**
      * The strip as drawn: `openTabs`, except at a closed Wares stall, where
      * the shelves have nothing to show and are ONE tab whose panel says so
-     * (and Sell and Buy back, which need no stock).
+     * (and the emotes, Sell and Buy back, which need no stock).
      */
     protected readonly tabs = computed<readonly { key: ShopTab; label: string }[]>(() =>
         this.counter() === 'closed'
             ? [
                   { key: 'closed', label: this.t(TAB_LABEL_KEYS.closed) },
+                  { key: 'emotes', label: this.t(TAB_LABEL_KEYS.emotes) },
                   { key: 'sell', label: this.t(TAB_LABEL_KEYS.sell) },
                   { key: 'buyback', label: this.t(TAB_LABEL_KEYS.buyback) },
               ]
@@ -1156,7 +1216,7 @@ export class KecleonShopDialogComponent {
 
     /** Just the keys, for the loop that rebuilds the pane (see the template). */
     protected readonly tabKeys = computed<readonly ShopTab[]>(() => this.tabs().map(entry => entry.key));
-    protected readonly tab = signal<ShopTab>(this.openTabs[0].key);
+    protected readonly tab = signal<ShopTab>((this.openTabs.find(({ key }) => key === this.data?.tab) ?? this.openTabs[0]).key);
     /** Try again is asking api-time; a second press joins it. */
     protected readonly retrying = signal(false);
     /** Sudowoodo's face for the closed stall; null until (or unless) the CDN answers. */
@@ -1298,7 +1358,22 @@ export class KecleonShopDialogComponent {
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
+    /**
+     * Who of the player's Pokémon can learn each TM on show, by move
+     * (`tm-learners.ts`; Discord 12-11, owner-approved 2026-12-19): the
+     * tile's ✓, the label's words and the Buy panel's list of names. A move
+     * not in the map yet is still being read, and says so.
+     */
+    protected readonly tmLearners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    /** The roster, read once, on the first TM row: nothing a counter sells changes it. */
+    private tmRoster: Promise<readonly PmdRosterEntry[] | null> | null = null;
+    /** Species answers already read, so a refreshed shelf reads nothing twice. */
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
+    /** Moves whose learners are being read or have been. */
+    private readonly tmLearnersAsked = new Set<string>();
+
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         return this.trans.instant(key, params) as string;
     }
 
@@ -1328,7 +1403,7 @@ export class KecleonShopDialogComponent {
      * so a purchase takes its own row off the shelf without a refresh.
      */
     protected readonly emoteRows = computed(() =>
-        this.kind === 'wares' ? emoteShelf(this.emotes.owned()) : [],
+        this.kind === 'wares' ? emoteShelf(this.emotes.ownedBy(this.leader())) : [],
     );
 
     /**
@@ -1431,7 +1506,10 @@ export class KecleonShopDialogComponent {
      * Wares only — the other three brothers do not sell land.
      */
     protected readonly ground = computed<ShopStockEntry[]>(() =>
-        this.kind === 'wares' ? groundShelf() : [],
+        this.kind !== 'wares' ? []
+            // No Change of Ground in 2D-only mode: that camp is always the default one.
+            : this.view2d.camp() ? groundShelf().filter(entry => entry.itemKey !== TERRAIN_WARE_ID)
+                : groundShelf(),
     );
 
     /**
@@ -1445,6 +1523,7 @@ export class KecleonShopDialogComponent {
         ...this.shelvedStock(),
         ...this.swatches(),
         ...this.garden(),
+        ...flowerSeedShelf(this.serverStock()?.dayKey ?? ''),
         ...this.workshop(),
         ...this.wardrobeRows(),
         ...this.emoteRows(),
@@ -1454,8 +1533,8 @@ export class KecleonShopDialogComponent {
     /** The current tab's cells, in the one shape the icon grid renders. */
     protected readonly rows = computed<ShopRow[]>(() => {
         // Nothing is on any tab until the Wares' stock answers. A closed
-        // stall still buys back (Sell needs no stock list); its shelves are
-        // the one 'closed' tab, which draws no grid.
+        // stall still buys back (Sell needs no stock list) and still sells
+        // emotes; its other shelves are the one 'closed' tab, with no grid.
         if (this.counter() === 'loading') return [];
         if (this.tab() === 'buyback') {
             return this.buyback().map(row => {
@@ -1474,20 +1553,23 @@ export class KecleonShopDialogComponent {
             });
         }
         if (this.tab() === 'sell') {
-            return this.pricedBag().map(row => ({
-                key: row.itemId,
-                name: row.name,
-                qty: row.qty,
-                showQty: true,
-                price: row.sellPrice,
-                stickyQty: row.stickyQty,
-                action: this.t('story.market.action.sell'),
-                disabled: row.qty - row.stickyQty <= 0,
-                actionAria: this.t('story.shop.action.sell_aria', { item: row.name, price: row.sellPrice }),
-            }));
+            return this.pricedBag().map(row => {
+                const name = this.rowName(row.itemId);
+                return {
+                    key: row.itemId,
+                    name,
+                    qty: row.qty,
+                    showQty: true,
+                    price: row.sellPrice,
+                    stickyQty: row.stickyQty,
+                    action: this.t('story.market.action.sell'),
+                    disabled: row.qty - row.stickyQty <= 0,
+                    actionAria: this.t('story.shop.action.sell_aria', { item: name, price: row.sellPrice }),
+                };
+            });
         }
         const tab = this.tab();
-        if (this.counter() === 'closed' || tab === 'closed') return [];
+        if (tab === 'closed' || (this.counter() === 'closed' && tab !== 'emotes')) return [];
         const buyable = this.buyable().filter(
             entry => tab === 'buy' || waresCategory(entry.itemKey) === tab,
         );
@@ -1627,12 +1709,32 @@ export class KecleonShopDialogComponent {
     protected readonly panelDetail = computed<ItemShelfDetail | null>(() => {
         const row = this.selected();
         if (!row) return null;
+        const detail = { label: this.panelLabel(row), title: row.name };
+        if (this.kind !== 'wares' || !this.onShelf()) {
+            return {
+                ...detail,
+                sub: this.cellDetail(row),
+                ...this.describe(row.key),
+                itemId: row.key,
+                kind: this.t(wareKindKey(row.key)),
+                note: this.learnerNote(row.key),
+            };
+        }
+        // Sudowoodo's shelves say the name, the price and any reason (owner,
+        // 2026-12-21: "too much words describing everything"). The tab has
+        // said the kind; only whose face it is, or which set a piece is in and
+        // how much of it is owned, needs a line of its own. What
+        // a ware does is read out, and drawn only where nothing shows it.
+        const reason = this.reasonFor(row);
+        const price = this.t('story.shop.grid.price', { price: row.price });
         return {
-            label: this.panelLabel(row),
-            title: row.name,
-            sub: this.cellDetail(row),
-            description: this.describe(row.key),
-            kind: this.t(wareKindKey(row.key)),
+            ...detail,
+            sub: reason ? `${price} · ${reason}` : price,
+            ...this.describe(row.key),
+            itemId: row.key,
+            quiet: !this.needsWords(row.key),
+            kind: this.faceOwner(row.key) || this.setOf(row),
+            note: this.learnerNote(row.key),
         };
     });
 
@@ -1647,25 +1749,31 @@ export class KecleonShopDialogComponent {
     });
 
     constructor() {
+        // Whichever tab is showing, a TM on it gets its learners read.
+        effect(() => {
+            const moves = this.rows().flatMap(row => tmMoveOf(row.key) ?? []);
+            untracked(() => this.readTmLearners(moves));
+        });
         if (this.kind === 'wares') {
             // api-time's day stock: no rank term, one list for everyone.
             void this.reloadWares();
         } else {
             // Stock SIZE scales with team rank tier (doc 08 §3), never its prices
-            void this.save.getProfile().then(profile => {
-                const tier = rankForRp(profile.rankPoints).tier;
-                void this.reloadStock(tier);
-            });
+            this.save
+                .getProfile()
+                .then(profile => this.reloadStock(rankForRp(profile.rankPoints).tier))
+                .catch(this.crashReports.reportRejection('KecleonShop.stock'));
         }
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
-        void this.save.getLeader().then(leader => {
+        this.save.getTownLook().then(({ leader, look }) => {
+            if (look) {
+                const { id, species, shiny, arrivedAs, forme, moves } = look;
+                const name = arrivedAs?.name ?? getPMDSpecies(species)?.name ?? species;
+                // A Spinda previews its own spots (`spotSeedOf`).
+                this.leader.set({ id, spotSeed: look.spotSeed ?? null, species, shiny, arrivedAs, forme, moves, look: look.look, name });
+            }
+            this.leaderless.set(!look);
             if (!leader) return;
-            this.leader.set({
-                species: leader.species,
-                shiny: leader.shiny,
-                arrivedAs: leader.arrivedAs ?? null,
-                name: getPMDSpecies(leader.species)?.name ?? leader.species,
-            });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
             // Switched off at the team desk, it haggles no more than in a dungeon.
             if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups, leader.iqSkillsOff)) {
@@ -1675,7 +1783,7 @@ export class KecleonShopDialogComponent {
                     this.notice.set(this.say('story.shop.haggler'));
                 }
             }
-        });
+        }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
         void this.refresh();
     }
 
@@ -1764,10 +1872,10 @@ export class KecleonShopDialogComponent {
             this.serverStock.set(null);
             this.stock.set([]);
             this.counter.set('closed');
-            // The shelves are one tab now; Sell, if that is where the player
-            // stands, stays. The closed panel is the ONE place that says it,
+            // The shelves are one tab now; Sell or the emotes, if that is
+            // where the player stands, stay. The closed panel is the ONE place that says it,
             // so the footer drops any line from before.
-            if (this.tab() !== 'sell') this.switchTab('closed');
+            if (this.tab() !== 'sell' && this.tab() !== 'emotes') this.switchTab('closed');
             this.notice.set('');
             this.stockLoaded.set(true);
             void this.loadKeeperPortrait();
@@ -1901,8 +2009,12 @@ export class KecleonShopDialogComponent {
      */
     /** A Wardrobe row draws its piece's own pixels; nothing else has a preview. */
     protected previewFor(key: string): AccessoryPreview | null {
-        const def = wardrobeWareAccessory(key);
+        const def = this.pieceFor(key);
         return def ? accessoryPreview(def) : null;
+    }
+
+    protected pieceFor(key: string) {
+        return wardrobeWareAccessory(key);
     }
 
     protected glyphFor(key: string): string {
@@ -2023,7 +2135,56 @@ export class KecleonShopDialogComponent {
 
     /** The whole cell in words — what a screen reader hears on focus. */
     protected cellLabel(row: ShopRow): string {
-        return `${row.name}, ${this.cellDetail(row)}`;
+        const learners = this.learnerPhrase(row);
+        return `${row.name}, ${this.cellDetail(row)}${learners ? `, ${learners}` : ''}`;
+    }
+
+    /** A TM's "2 of your Pokémon can learn it" for its cell's label; empty otherwise. */
+    private learnerPhrase(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move ? tmLearnersCellPhrase(this.tmLearners().get(move), (k, p) => this.t(k, p)) : '';
+    }
+
+    /** The tile's ✓: a TM one of your Pokémon can learn and does not know yet. */
+    protected flagFor(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move && (this.tmLearners().get(move)?.can.length ?? 0) > 0 ? '✓' : '';
+    }
+
+    /** The Buy panel's line naming who can learn a TM; undefined for anything else. */
+    private learnerNote(key: string): string | undefined {
+        const move = tmMoveOf(key);
+        return move ? tmLearnersLine(this.tmLearners().get(move), (k, p) => this.t(k, p)) : undefined;
+    }
+
+    /**
+     * Read who can learn each of `moves` not read yet. The roster is read
+     * once; a save that cannot answer leaves the moves "checking" rather
+     * than claiming nobody can learn them.
+     */
+    private readTmLearners(moves: readonly string[]): void {
+        const fresh = moves.filter(move => !this.tmLearnersAsked.has(move));
+        if (fresh.length === 0) return;
+        for (const move of fresh) this.tmLearnersAsked.add(move);
+        this.tmRoster ??= this.loadRoster();
+        this.tmRoster.then(async roster => {
+            if (!roster) return;
+            const answers = await Promise.all(
+                fresh.map(async move => [move, await tmLearners(move, roster, undefined, this.learnsetCache)] as const),
+            );
+            const next = new Map(this.tmLearners());
+            for (const [move, learners] of answers) next.set(move, learners);
+            this.tmLearners.set(next);
+        }).catch(this.crashReports.reportRejection('KecleonShop.tmLearners'));
+    }
+
+    private async loadRoster(): Promise<readonly PmdRosterEntry[] | null> {
+        try {
+            return await this.save.getRoster();
+        } catch (error) {
+            this.crashReports.reportRejection('KecleonShop.tmLearners')(error);
+            return null;
+        }
     }
 
     protected panelLabel(row: ShopRow): string {
@@ -2035,9 +2196,21 @@ export class KecleonShopDialogComponent {
      * has nothing to say about it — the pane says what KIND it is instead,
      * which is the thing a buyer is actually choosing between. Nor is the
      * Ground row: what it sells is the camp you are standing on, and the pane
-     * names the one you are standing on now.
+     * names the one you are standing on now. Only a registry description is
+     * English on every page, so only it says so.
      */
-    protected describe(key: string): string {
+    private describe(key: string): Pick<ItemShelfDetail, 'description' | 'descriptionLang' | 'descriptionEnd'> {
+        const own = this.describeOwn(key);
+        if (own !== null) return { description: own };
+        return {
+            description: describeItem(key),
+            descriptionLang: 'en',
+            descriptionEnd: this.pointsToTutor(key) ? this.t('story.shop.tm-tutor.info') : undefined,
+        };
+    }
+
+    /** The counter's own words for a ware the item registry does not describe; null for a registry item. */
+    private describeOwn(key: string): string | null {
         if (getEmoteDef(key)) return this.describeEmote(key);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
@@ -2051,19 +2224,51 @@ export class KecleonShopDialogComponent {
                 ground: this.t(this.terrains.def().nameKey),
             });
         }
-        if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
-        return describeItem(key);
+        return scrollWareRecipe(key) ? this.t('story.shop.workshop.scroll.info') : null;
+    }
+
+    /**
+     * Whether a disc's description ends by pointing at Electivire (#6397):
+     * the purple counter shows 4 to 6 of the 258 discs a day, so a player
+     * after one move would read its absence as "it does not exist". Only on
+     * the stock tab (the line is about finding a move, not selling one), and
+     * only while his TM page is open. It rides on the description, above the
+     * learners' note (#7058), so the panel's two lines never share one.
+     */
+    private pointsToTutor(key: string): boolean {
+        return (
+            BALANCE.tmSupply.tutorEnabled && this.kind === 'tms' && this.tab() === 'buy' && tmMoveOf(key) !== null
+        );
     }
 
     protected isEmote(key: string): boolean {
         return !!getEmoteDef(key);
     }
 
-    /** The cursor is on an emote: the Buy panel stages it (`[pmdShelfPreview]`). */
-    protected readonly selectedIsEmote = computed(() => {
+    /** Sudowoodo's furniture is shown as it stands in the 3D home, never its 2D sprite (owner, 2026-12-21). */
+    protected isPictured(key: string): boolean {
+        return this.kind === 'wares' && !this.brokenIcons().has(key) && pictureModelId(key) !== null;
+    }
+
+    /** The cursor is on a ware the Buy panel shows large: on your Pokémon, or as its model (`[pmdShelfPreview]`). */
+    protected readonly selectedHasStage = computed(() => {
         const row = this.selected();
-        return !!row && this.isEmote(row.key);
+        return !!row && (this.isEmote(row.key) || !!this.pieceFor(row.key) || this.isPictured(row.key));
     });
+
+    /** "Pikachu's face" for a face emote, which is sold per Pokémon; nothing for any other ware. */
+    private faceOwner(key: string): string | undefined {
+        const leader = this.leader();
+        return leader && getEmoteDef(key)?.kind === 'portrait'
+            ? this.t('story.shop.emote.face', { species: leader.name })
+            : undefined;
+    }
+
+    /** A Wares row whose picture does not say what it does: a tool, a station, a recipe, land. */
+    private needsWords(key: string): boolean {
+        const tab = waresCategory(key);
+        return tab === 'workshop' || tab === 'ground' || wareKindKey(key) === 'story.shop.kind.gardenTool';
+    }
 
     /**
      * What an emote purchase IS, in words (owner playtest 2026-11-21): what
@@ -2167,10 +2372,10 @@ export class KecleonShopDialogComponent {
     protected async act(row: ShopRow): Promise<void> {
         if (this.acting) return;
         // Nothing trades before the stock answers, and nothing is bought at
-        // a closed stall, whichever route the press took. Selling and buying
-        // back need no stock list, so they go on.
+        // a closed stall but an emote, whichever route the press took.
+        // Selling and buying back need no stock list either, so they go on.
         if (this.counter() === 'loading') return;
-        if (this.counter() === 'closed' && this.tab() !== 'sell' && this.tab() !== 'buyback') return;
+        if (this.counter() === 'closed' && !this.tabs().some(({ key }) => key === this.tab())) return;
         this.acting = true;
         const fromPanel = this.panelHoldsFocus();
         try {
@@ -2233,7 +2438,7 @@ export class KecleonShopDialogComponent {
         // slot to make room in, and `canAddToBag` would refuse a row that
         // never touches the bag.
         if (entry.itemKey === TERRAIN_WARE_ID) {
-            await this.buyGround();
+            if (!this.view2d.camp()) await this.buyGround();
             return;
         }
         // Nor are the Friend Areas (doc 65): the row opens the camp list,
@@ -2299,10 +2504,11 @@ export class KecleonShopDialogComponent {
                 rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
             );
         }
+        const item = this.rowName(entry.itemKey);
         this.notice.set(
             bundle > 1
-                ? this.t('story.shop.notice.bought_bundle', { item: entry.name, count: bundle })
-                : this.t('story.shop.notice.bought', { item: entry.name }),
+                ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
+                : this.t('story.shop.notice.bought', { item }),
         );
         await this.refresh();
     }
@@ -2347,13 +2553,16 @@ export class KecleonShopDialogComponent {
      * broken.
      */
     private async buyEmote(entry: ShopStockEntry): Promise<void> {
-        if (this.emotes.isOwned(entry.itemKey)) return;
+        // A face is for whoever is on the stage: held, so a slow wallet
+        // cannot give it to someone else.
+        const buyer = this.leader();
+        if (this.emotes.ownedBy(buyer).has(entry.itemKey)) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
             this.notice.set(this.say('story.shop.refresh.short'));
             return;
         }
-        await this.emotes.grantPurchase(entry.itemKey);
+        await this.emotes.grantPurchase(entry.itemKey, buyer);
         this.notice.set(this.t('story.shop.notice.bought', { item: this.rowName(entry.itemKey) }));
         await this.refresh();
     }
@@ -2526,7 +2735,11 @@ export class KecleonShopDialogComponent {
         this.notice.set(this.say('story.shop.refresh.done'));
     }
 
-    /** Emote and Wardrobe cells carry an id; everything else already carries a name. */
+    /**
+     * A cell's name in the player's language, from its id: the shelves are
+     * built by pure config that cannot translate, and the `name` on a stock
+     * row is the registry's English one.
+     */
     private rowName(itemKey: string): string {
         if (itemKey === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.name');
@@ -2538,18 +2751,22 @@ export class KecleonShopDialogComponent {
         if (recipe) {
             const output = recipe.output.kind === 'accessory'
                 ? this.t(wardrobeKey(recipe.output.id))
-                : (ITEM_CONFIGS[recipe.output.id]?.name ?? recipe.output.id);
+                : this.itemName(recipe.output.id);
             return this.t('story.shop.workshop.scroll.name', { item: output });
         }
         const emote = getEmoteDef(itemKey);
-        return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
+        return emote ? this.t(emote.nameKey) : this.itemName(itemKey);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
-        const item = ITEM_REGISTRY[itemId];
+        const item = getItemDef(itemId);
         if (this.kind === 'megas') return item?.megaStone === true;
         if (this.kind === 'tms') return item?.category === 'tm';
         if (this.kind === 'wares') return item?.category === 'furniture';
@@ -2583,7 +2800,7 @@ export class KecleonShopDialogComponent {
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
         await this.recordSaleToShop(row.itemId, row.sellPrice);
-        this.notice.set(this.t('story.shop.notice.sold', { item: row.name, price: row.sellPrice }));
+        this.notice.set(this.t('story.shop.notice.sold', { item: this.rowName(row.itemId), price: row.sellPrice }));
         await this.refresh();
     }
 
@@ -2670,9 +2887,8 @@ export class KecleonShopDialogComponent {
                 .filter(entry => this.sellableHere(entry.itemId))
                 .map(entry => ({
                     itemId: entry.itemId,
-                    name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
                     qty: entry.qty,
-                    sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                    sellPrice: SHOP_PRICING[registryItemId(entry.itemId)]?.sellPrice ?? 10,
                     stickyQty: entry.stickyQty,
                 })),
         );

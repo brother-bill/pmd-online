@@ -1,5 +1,6 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { cameraShade } from '../../features/home/scenes/camera-shade';
+import { CraftingService } from '../../core/services/craft-bench/crafting.service';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
@@ -90,6 +91,7 @@ import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
+import { SwapShopDialogComponent } from '../../features/town/ui/dialog/swap-shop-dialog/swap-shop-dialog.component';
 import { PartyDialogComponent } from '../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
@@ -313,7 +315,7 @@ function sceneObjectKeys(object: unknown): string[] {
  */
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
-    | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
+    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -331,6 +333,8 @@ const HUB_STATION_DIALOGS: Record<
     bank: { component: PersianBankDialogComponent },
     /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
     appraisal: { component: AppraisalDialogComponent },
+    /** Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items swapped for rarer ones. */
+    swapshop: { component: SwapShopDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
@@ -375,6 +379,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly trans = inject(TranslationService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly save = inject(SaveService);
+    private readonly crafting = inject(CraftingService);
     private readonly appearance = inject(AppearanceService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
@@ -698,6 +703,9 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        // Learn what those beats teach now: the hub's "Learned: …" notice would
+        // otherwise cover the next test's view and take its first Escape.
+        await this.crafting.learnTaught();
         if (opts?.starter) {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
         }
@@ -2311,24 +2319,31 @@ export class TestApiService implements TestApiHookSink {
                     stored: localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY),
                 }),
             },
-            /** Fresh-device coverage only; ordinary resetGame still chooses 2D. */
+            /**
+             * The room's renderer. A player's is always 3D (2D is the last
+             * resort after a failure, and nothing is stored); every reset
+             * pins 2D for this page, `clear()` takes the pin off and
+             * `pin2d()` puts it back.
+             */
             homeRendererPreference: {
                 clear: () => this.homeRenderer.clearChoice(),
+                pin2d: () => this.homeRenderer.setRenderer('2d'),
                 state: () => ({
                     choice: this.homeRenderer.choice(),
                     renderer: this.homeRenderer.renderer(),
                 }),
             },
             /**
-             * The camp's 3D view (ticket #3303, B3D-10): this device's stored
-             * camp renderer and whether the view is offered, up or
-             * interrupted. Every reset chooses 2D, as it does for the room;
+             * The camp's 3D view (ticket #3303, B3D-10): this page's camp
+             * renderer and whether the view is offered, up or
+             * interrupted. Every reset pins 2D, as it does for the room;
              * a test opens 3D through the real J or the dock's button. The
              * live renderer's probe is `camp3d` (state, bench), installed
              * by the view once the camp is drawing.
              */
             campRendererPreference: {
                 clear: () => this.campRenderer.clearChoice(),
+                pin2d: () => this.campRenderer.setRenderer('2d'),
                 state: () => ({
                     choice: this.campRenderer.choice(),
                     renderer: this.campRenderer.renderer(),
@@ -2340,9 +2355,9 @@ export class TestApiService implements TestApiHookSink {
             /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
-             * and the suite has to see the toggle without a build of its
-             * own; `resetGame` turns it off again. The toggle itself is
-             * driven through the editor's real button. `close()` resolves
+             * and the suite has to see the "3D view" button without a build
+             * of its own; `resetGame` turns it off again. The button is
+             * the editor's real one. `close()` resolves
              * once the view has gone and Phaser is awake. The live
              * renderer's probe is `home3d` (state, bench), installed by the
              * view once the room is drawn.
@@ -4106,7 +4121,7 @@ export class TestApiService implements TestApiHookSink {
             stageEnemy: (enemyId: string, x: number, y: number) =>
                 this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
             /**
-             * Flag enemy `enemyId` as a wild shiny, as its 1-in-256 spawn roll
+             * Flag enemy `enemyId` as a wild shiny, as its 1-in-1,024 spawn roll
              * would have (`BALANCE.shinySpawnChance`), so a probe can stage
              * the first-sight cue (`shiny-sighting.ts`: the sparkle, the
              * sound, the log line) and the minimap's star without searching
@@ -4716,6 +4731,14 @@ export class TestApiService implements TestApiHookSink {
                     .sort((a, b) => a.x - b.x || a.y - b.y),
                 claimed: [...this.floorSync.claimedTiles()].sort(),
             }),
+            /**
+             * The rescue and delivery clients standing on this floor, so a
+             * probe can walk the leader up to one and finish a request the
+             * way a player does ("Leave the dungeon?", Discord 2026-12-19).
+             */
+            missionClients: () =>
+                (this.turnEngine?.missionClients() ?? [])
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
 
             /**
              * What THIS client believes about the floor's traps, and what the
@@ -5069,6 +5092,12 @@ export class TestApiService implements TestApiHookSink {
                     maxHp: p.maxHp,
                     st: p.st ?? '',
                     stg: p.stg ?? '',
+                    // The pose a ghost is drawn from: where, which way, walking.
+                    x: p.x,
+                    y: p.y,
+                    dir: p.dir,
+                    hd: p.hd ?? null,
+                    mv: p.mv,
                 })),
 
             /**
@@ -5345,6 +5374,8 @@ export class TestApiService implements TestApiHookSink {
                 if (next !== undefined) this.uiSettings.setScale(next);
                 return this.uiSettings.scale();
             },
+            /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
+            setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 
             spriteLoadStats: (scope?: string) =>
                 scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),

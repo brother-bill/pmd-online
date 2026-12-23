@@ -132,6 +132,7 @@ function fixture(opts: FixtureOptions = {}) {
             return 100;
         }),
         earnRunMoney: vi.fn(),
+        endReason: () => null,
     };
     // The wares are held on the carpet the stairs stand on (the only way a
     // theft reaches the stairs: stepping OFF the carpet opens the sheet).
@@ -513,6 +514,38 @@ describe('onPlayerInput (doc 87 §5.3, SR-6): every command the engine accepts',
         const unheard = await played(false);
         expect(heard.order).toEqual(unheard.order);
         expect(heard.draw).toBe(unheard.draw);
+    });
+
+    /** A step onto a plain tile below a Secret Bazaar counter, with the keeper's sheet answered. */
+    async function atTheCounter(answer: string | null | undefined): Promise<{ inputs: PlayerInput[]; stalls: string[] }> {
+        const target = { x: 1, y: 1 };
+        const f = fixture({ target });
+        f.state.setBazaarStall(target.x, 0, { kind: 'wares', species: 'Ursaring' });
+        const stalls: string[] = [];
+        f.engine.onBazaarStall = vi.fn(async (kind: string) => {
+            stalls.push(kind);
+            return answer;
+        });
+        const inputs: PlayerInput[] = [];
+        f.engine.onPlayerInput = input => void inputs.push(input);
+        await f.run();
+        return { inputs, stalls };
+    }
+
+    it('hears the Secret Bazaar keeper\'s sheet: the stall and the offer taken there', async () => {
+        const { inputs, stalls } = await atTheCounter('buy:oran_berry');
+        expect(stalls).toEqual(['wares']);
+        expect(inputs).toEqual([
+            { kind: 'action', action: { type: 'move', direction: 'right', targetPosition: { x: 1, y: 1 } } },
+            { kind: 'choice', prompt: 'bazaar', stall: 'wares', offer: 'buy:oran_berry' },
+        ]);
+    });
+
+    it('hears a stall left with nothing taken, and nothing when no sheet opened', async () => {
+        expect((await atTheCounter(null)).inputs.at(-1)).toEqual({ kind: 'choice', prompt: 'bazaar', stall: 'wares', offer: null });
+        const unopened = await atTheCounter(undefined);
+        expect(unopened.stalls).toEqual(['wares']);
+        expect(unopened.inputs.map(input => input.kind)).toEqual(['action']);
     });
 
     it('hears nothing for a prompt nobody wired (the engine\'s own default is no choice)', async () => {

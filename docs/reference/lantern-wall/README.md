@@ -1,0 +1,64 @@
+# The lantern wall in the square: the moon ring (2026-12-22)
+
+The owner, 2026-12-22: "the lantern wall is really ugly looking in the hub,
+the lanterns dont even lightup that well, and it just looks really bad." Three
+looks were previewed in the real square (a tiled rack, garlands between posts,
+a moon ring), and the owner picked the ring: "a moon ring is nice", with one
+fix. The first drawing ran off its canvas, so it "abruptly flattens" at the
+left and right by the grass edge.
+
+**Status: built, waiting on the owner seeing the pictures below and then on
+the upload** of [`feature/lantern-wall/moon.png`](staging/feature/lantern-wall/moon.png)
+([`upload-allowlist.json`](upload-allowlist.json)). Until that key answers,
+the square draws the first wall in code, as before.
+
+## The pictures
+
+Every one is a capture of the running game: the first wall on the left, the
+moon ring on the right.
+
+- [By day](previews/day.png), [at dusk](previews/dusk.png) (17:36) and
+  [at night](previews/night.png), at the square's normal zoom.
+- [Close up](previews/close.png), by day over night.
+- [The walk-up label](previews/label.png), clear over the star.
+- [The sway](previews/sway.png), about one swing, as an animated PNG (a
+  browser plays it).
+
+## What it is
+
+- **A full circle.** 44 px across, every pixel whose center lies between two
+  radii. Its edge runs 8 px straight at the left, right, top and bottom
+  alike, and the outline is whole. `build-sheet.cjs` refuses to write a ring
+  whose sides run flatter than its top, and `square-lantern-wall-ring.spec.ts`
+  holds the committed sheet to it.
+- **Ground beside it.** The ring starts 3 px in from where the sand does.
+- **The same walkable space.** Both feet stand inside the first wall's
+  collider, which has not changed (`square-v5-reach.spec.ts`).
+- **Five lanterns**, two over three, in the shape of the shipped
+  `Lantern_Paper.None`. The player's own is first, with a blue ribbon tied
+  under it. A blank lantern is white, and the list's first blank one takes
+  the last hook when it would not fit. No words on any of them; the panel
+  lists every lantern.
+
+## The light and the sway
+
+The square's night is a light map multiplied over everything under it. The
+first wall's glow was drawn under that map and gave the map no light, so the
+night turned it into gray-blue discs. Here a lantern is three things: the
+paper changes to a lit drawing with a bright core and a warm edge, a soft halo
+is added over the night, and it is a light in the map, so the ring, the
+ground and anyone standing there are lit. The candles come on one after
+another early in the evening and breathe slightly.
+
+Each lantern's paper sways one whole pixel either side of its hook, on a slow
+swing. Turning the sprite by a few degrees instead was tried, and tore it.
+Under reduced motion the lanterns neither sway nor flicker. The numbers are
+`BALANCE.lanternWall`.
+
+## Making it again
+
+- `scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three looks'
+  frames were PixelLab's; this ring is drawn by hand after the one picked.
+- `scripts/capture-lantern-wall.cjs` shoots it in the game (`moon`, and
+  `drawn` for the wall drawn in code), and `scripts/lantern-wall/build-previews.cjs` lays
+  the shots out.

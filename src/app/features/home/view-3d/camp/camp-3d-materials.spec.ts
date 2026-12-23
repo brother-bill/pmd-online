@@ -87,10 +87,10 @@ describe('stylize', () => {
         const material = stylize(new THREE.MeshLambertMaterial(), uniforms, { amp: 0.05, key: 'bark' });
         const shader = compiled(material);
         // The fragment's world point, wind and instance included, after three's own projection.
-        expect(shader.vertexShader).toMatch(/#include <project_vertex>[\s\S]*fadeAt = instanceMatrix \* fadeAt;[\s\S]*vFadeWorld = /);
+        expect(shader.vertexShader).toMatch(/#include <project_vertex>[\s\S]*fadeAt = instanceMatrix \* fadeAt;[\s\S]*vFadeWorld\.xyz = /);
         // Near the lens, and in the capsule from the lens to the focus.
         expect(shader.fragmentShader).toMatch(/#include <clipping_planes_fragment>\s*if \(uFadeOn > 0\.5\)/);
-        expect(shader.fragmentShader).toContain('distance(vFadeWorld, cameraPosition)');
+        expect(shader.fragmentShader).toContain('distance(vFadeWorld.xyz, cameraPosition)');
         expect(shader.fragmentShader).toContain('uFocus - cameraPosition');
         expect(shader.fragmentShader).toContain('discard;');
         expect(shader.uniforms['uFocus']).toBe(uniforms.uFocus);

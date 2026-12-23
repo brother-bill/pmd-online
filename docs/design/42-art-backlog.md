@@ -1,7 +1,5 @@
 # 42 — Art backlog: a prompt for every stand-in, and the next ten accessories
 
-<!-- doc-followups-baseline: 2 -->
-
 _2026-09-22, agent-written. A **work order**, not a design: doc 31 decides
 what the art is for and what the pipeline is; this decides what to type into
 it, in what order, and how to know a batch landed. Nothing here proposes a
@@ -682,6 +680,15 @@ furniture row in the catalog has real art.
 
 ## 8. Batch 6 — the five animated fill strips (5 sheet rows)
 
+> **Not wanted (owner, 2026-12-19, narrowed 2026-12-21, #7148 item 5).** None
+> of these strips was ever exported, and none is coming: new wall textures
+> come from an asset pack instead. The two walls are retired
+> (`RETIRED_SHEET_SWATCH_ROWS` in `swatch-registry.ts`, never offered; a room
+> already wearing one draws its still tile as before). The three floors stay
+> on offer as named still floors (`STILL_FLOOR_SWATCH_ROWS`): each draws its
+> dungeon's still floor tile, which is its art. How they all looked before:
+> `docs/art/home-surfaces/dropped/before.png`.
+
 These are **not furniture** and they are not really a generation job. They are
 doc 31 §2.2's "batch 2" swatch rows: `swatch-registry.ts` already declares
 them with a sheet key, an fps and a dungeon unlock, and
@@ -1143,7 +1150,8 @@ The seven dining/storage rows `table`, `chair_wood`, `teaset`, `bench`, `crate`,
 footprints, verbs and sources are unchanged; the chair and bell use the
 authored heights above. Café tables, seats and ingredient crates share those
 rows. The thirteen static kitchen sheets are published in the object manifest
-under the `Cafe_*` keys and are ready for the station/vessel renderer follow-up.
+under the `Cafe_*` keys, and the station/vessel renderer bound them on
+September 26 (below).
 The stove remains a placeholder: no stable `Stove.*` strip is published, so its
 `animatedProp()` row and `ANIMATED_OBJECTS` rate must land together after the
 four-frame body/fire consistency review. The painted facade and SFX remain
@@ -1188,7 +1196,8 @@ animates. It is bound in both places that drew a placeholder:
   primitive in `station-art.ts` stays as the load-time fallback, and a
   second stove bought for a run gets the strip the moment its slot resolves.
 
-The remaining operator inputs are exact and still block art-only follow-ups:
+Two operator inputs remained on 2026-09-27. The facade has since landed
+(#873, doc 45 §5.4); the SFX are still stand-ins, and #6477 holds them:
 
 - Publish the approved painted district asset at
   `feature/district/restaurant-facade.png`; until that CDN publication exists,
@@ -1470,3 +1479,21 @@ it (`hub-world/square-v3-layout.ts`, from the batch's `layout-v3.json`).
 - **Water**: only the west river shimmers (`WaterMaskSpec.region`); baking the
   north-east moat into the same strip made it 9864 px wide, past a GPU's
   texture limit, and it drew as a black rectangle over the whole map.
+
+## 14. Open items
+
+B1–B5 and the café batch are landed: doc 31 §7 counts 0 furniture
+placeholders (the last, `floor_tiles`, on 2026-11-18), and the stove strip
+and the painted facade are live (§12).
+
+- none (proposed as a fleet ticket by job 10667) §8's Batch 6: the five
+  animated fill strips (`Wall_CrystalCave1`, `Wall_SteamCave`,
+  `Floor_MagmaCavern2`, `Floor_WaterfallPond`, `Floor_MiracleSea`) are still
+  absent from the `objects/` manifest, so each swatch draws its static atlas
+  twin (doc 31 §7). Operator work after doc 31 §4 D5's fill-strip exporter.
+- #6477 §12's restaurant SFX: the nine kitchen sounds are stand-ins from
+  `sound/battle/`; doc 45 owns the swap.
+- none (agent proposal, never approved or ticketed) §10's ten accessories
+  (`explorer-bandana` … `pearl-string`) and §10.3's two decisions (earned
+  accessories, a hand slot). The wardrobe has grown since with other items
+  (`chef-toque`, `monocle`, `bow-tie` and more), none of these ten.

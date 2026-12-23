@@ -215,7 +215,8 @@ describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s cl
         expect(now.bushes + now.shrubs).toBeLessThan(0.7 * (before.bushes + before.shrubs));
         expect(now.ferns).toBeLessThanOrEqual(before.ferns);
         expect(now.rocks).toBeLessThanOrEqual(before.rocks);
-        expect(now.draws).toBe(before.draws);
+        // Fewer since 2026-12-21: no tree stands far enough off to be a billboard (`forest.grown`).
+        expect(now.draws).toBeLessThanOrEqual(before.draws);
     });
 
     it('leaves no clump plant standing alone: each has another of its clump within the clump\'s reach', () => {

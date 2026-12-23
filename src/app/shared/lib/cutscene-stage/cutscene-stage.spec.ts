@@ -267,10 +267,36 @@ describe('CutsceneStage accessories (docs/pokemon-accessories.md)', () => {
         const dress = vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories');
         await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['straw-hat'] });
         expect(sort).toHaveBeenCalled();
-        expect(dress).toHaveBeenCalledWith(['straw-hat']);
+        // No nudge was given: none is drawn.
+        expect(dress).toHaveBeenCalledWith(['straw-hat'], undefined);
         // Both listen on postupdate, and they run in the order they listened.
         expect(sort.mock.invocationCallOrder[0]).toBeLessThan(dress.mock.invocationCallOrder[0]);
         dress.mockRestore();
+    });
+
+    it('keeps the worn slots\' nudges on the cast member, draws them, and reports them in its frame', async () => {
+        const { fake, stage } = makeStage();
+        letSceneDrawAccessories(fake);
+        const hero = (await stage.spawn(CAST, { x: 0, y: 0 }, {
+            accessories: ['straw-hat'],
+            fit: {
+                hat: { x: 2, y: -1, rotation: 0, layer: 'front' },
+                // Nothing is worn at the neck: that nudge is dropped.
+                neck: { x: 1, y: 1, rotation: 0, layer: 'auto' },
+            },
+        }))!;
+        const bare = (await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['straw-hat'] }))!;
+        const kept = { hat: { x: 2, y: -1, rotation: 0, layer: 'front' } };
+        expect(hero.cast.fit).toEqual(kept);
+        expect(hero.driver.getAccessoryFit()).toEqual(kept);
+        expect(bare.cast.fit).toBeUndefined();
+        expect(bare.driver.getAccessoryFit()).toEqual({});
+        const [heroFrame, bareFrame] = stage.actorFrames();
+        expect(heroFrame.fit).toEqual(kept);
+        expect('fit' in bareFrame).toBe(false);
+        // A frame's copy is its own.
+        delete (heroFrame.fit as Record<string, unknown>)['hat'];
+        expect(stage.actorFrames()[0].fit).toEqual(kept);
     });
 
     it("ignores a frame's copy of the look", async () => {

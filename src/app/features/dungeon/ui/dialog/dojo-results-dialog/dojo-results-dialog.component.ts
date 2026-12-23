@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
 import type { ExpeditionResultsData } from '../expedition-results-dialog/expedition-results-dialog.component';
 
 export interface DojoResultsData {
@@ -37,7 +39,7 @@ export interface DojoResultsData {
     selector: 'app-dojo-results-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, ItemMentionComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.dojo.results.title')"
@@ -49,15 +51,8 @@ export interface DojoResultsData {
                 <li>🥋 {{ t('story.dojo.results.belt', { belt: beltName(data.beltEarned) }) }}</li>
                 }
                 @if (data.firstClearItem; as item) {
-                <li>
-                    🎁
-                    {{
-                        t('story.dojo.results.prize', {
-                            item: itemName(item.itemId),
-                            qty: item.qty,
-                        })
-                    }}
-                </li>
+                @let line = itemLine('story.dojo.results.prize', item.qty);
+                <li>🎁 {{ line.before }}<app-item-mention [itemId]="item.itemId">{{ itemName(item.itemId) }}{{ line.after }}</app-item-mention></li>
                 }
                 @if (data.ticketsEarned > 0) {
                 <li>🎟️ {{ t('story.dojo.results.tickets', { count: data.ticketsEarned }) }}</li>
@@ -170,7 +165,12 @@ export class DojoResultsDialogComponent {
         return this.t(`story.dojo.belt.${belt}`);
     }
 
+    /** A one-item line, cut around the item so its icon sits beside its name. */
+    protected itemLine(key: string, qty: number): ItemSentence {
+        return itemSentence(key, { qty }, (k, params) => this.t(k, params));
+    }
+
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 }

@@ -80,17 +80,26 @@ function parseKept(kept: unknown): SeededInputLog | null {
     return parsed.success ? parsed.data : null;
 }
 
-/** The engine's action types are the log's, one for one (a new one fails to compile here). */
-const ACTION_TYPES: Readonly<Record<EntityActionType, SeededLogActionType>> = {
+/**
+ * The engine's action types are the log's, one for one (a new one fails to
+ * compile here). Null for one the log has no op for, which is dropped:
+ * `placeItem` (Discord 2026-12-17) waits on an op in `SEEDED_LOG_ACTION_OPS`,
+ * a `@singularity/pmd-contracts` change. `fish` needs none: a seeded run
+ * never offers Fish (doc 27 §2.3).
+ */
+const ACTION_TYPES: Readonly<Record<EntityActionType, SeededLogActionType | null>> = {
     move: 'move',
     attack: 'attack',
     useItem: 'useItem',
     throwItem: 'throwItem',
     giveItem: 'giveItem',
+    placeItem: null,
     takeItem: 'takeItem',
     sellItem: 'sellItem',
     wait: 'wait',
     megaEvolve: 'megaEvolve',
+    // Seeded runs never offer Fish (doc 27 §2.3), so the log has no op for it.
+    fish: null,
     useMove: 'useMove',
     breakWall: 'breakWall',
 };
@@ -107,13 +116,13 @@ function logDirection(direction: Direction8 | undefined): SeededLogDirection | u
  * move, an item's key and target.
  */
 export function seededLogEntryOf(input: PlayerInput): SeededLogEntry | null {
-    if (input.kind === 'choice') return input satisfies SeededLogChoice;
-    return seededLogActionOf(input.action);
+    if (input.kind === 'action') return seededLogActionOf(input.action);
+    return input satisfies SeededLogChoice;
 }
 
 function seededLogActionOf(action: EntityAction): SeededLogAction | null {
-    if (action.synthetic) return null;
     const type = ACTION_TYPES[action.type];
+    if (action.synthetic || type === null) return null;
     const direction = logDirection(action.direction);
     const confused = action.confused ? { confused: true } : {};
     const at = action.targetPosition ? { at: { x: action.targetPosition.x, y: action.targetPosition.y } } : {};
@@ -158,5 +167,9 @@ function seededLogActionOf(action: EntityAction): SeededLogAction | null {
         case 'wait':
         case 'megaEvolve':
             return { kind: 'action', type };
+        case 'placeItem':
+        case 'fish':
+            // No op (`ACTION_TYPES`): never reached, `type` is null.
+            return null;
     }
 }

@@ -1233,3 +1233,33 @@ Code and staging:
 | Every square scene played on arrival (A4-0a, A4-4b, A4-6c and the rest) | The Old Well is drawn before the entry's scene plays (`hub-world.scene.ts`), and read again after it, as before. |
 | A2-4 d3 "Chime and the star" | Chime's nameplate reads "Chime", not "Chimecho" (`jirachi-week-cutscene.ts`; the Script tab's speaker and portrait in `story-script-catalog.ts`). |
 | A4-0a Two seats | The hero, who carried the map down from the snow, holds it up (a sparkle on the hero); it no longer passes from Tyranitar to the Partner (`act4-square-cutscenes.ts`, its spec and the Script tab's stage direction). |
+
+---
+
+## 10. Open items
+
+This report is analysis for the owner; most of what it proposes waits on the
+owner or on the act passes, not on a ticket of its own. Checked against the
+code and `en.json` on 2026-12-20.
+
+- none (proposed as a fleet ticket by job 10667) The Play Yard's Alakazam
+  chess sitter is not story-gated, so he sits at the board while the story
+  has him two regions away (from A2-0b) and Silenced (A3-7e) until his
+  return in A4-6b (§3, marked a bug; §6 change 8).
+- none (owner's call: gate him or re-species him, §3) Sableye still stands
+  in the Guild Grounds as the swap keeper, against his story from A3-4a on
+  (§3, §6 change 8).
+- none (owner's call: §5b.5's three questions are unanswered) The
+  irredeemable villain. §5's options and §5b's four candidates (Kangaskhan
+  recommended) are analysis only, and nothing is built.
+- none (recommendations to the owner, not approved as written; scene
+  rewrites belong to the act passes, #5205 and #5209 for the earlier acts)
+  §6's changes 1, 3 to 7 and 10, §7.4's missing lines, §4's unpaid setups
+  (whether the quiet stops, Rayquaza's "hungrier", Zapdos's shout, Ampharos's
+  lantern name) and §3's Tyranitar narration. Of their proposed lines only
+  Calyrex's "whose sweets" is in `en.json`.
+- #2062 done: the Kecleon stall text against the shared stall (§3, §6
+  change 8).
+- none (built since this report) §6 change 2, the Return: §8.3 was built on
+  2026-11-29 (doc 71 §24). §6 change 9, Mewtwo's pay-off (A2-5e), plays on a
+  Western Cave revisit (`story-timeline.ts`).

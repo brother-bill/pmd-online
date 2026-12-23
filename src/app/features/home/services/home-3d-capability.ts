@@ -5,12 +5,14 @@ import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
 
 /**
  * Why this device does not get the home room's or the camp's 3D view, or
- * null when it does (ticket #1583). The editor SAYS why: the toggle is
- * disabled with a visible reason, never silently missing.
+ * null when it does (ticket #1583).
  *
  * Only the device's ability to draw counts here. 3D is the primary view of
  * the home room and the camp, and 2D is the last resort for a device that
  * cannot run 3D at all (owner, 2026-11-19), so save-data does NOT block it.
+ * That 2D is 2D-only mode (owner 2026-12-21, `View2dOnlyService`): one
+ * default camp and room, nothing customizable, and a notice asking for a
+ * bug report, so the editor never opens on such a device.
  * The lake reads the same `webgl2Capable()` (`lakeside-capability.ts`);
  * `threeViewAvailable()` is for the optional views (the Colosseum). A
  * browser that asks for less data gets 3D at the Low preset instead, when

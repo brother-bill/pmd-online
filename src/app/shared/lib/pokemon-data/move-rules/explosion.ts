@@ -32,15 +32,32 @@ export interface ExplosionBody {
     /** On the player's team (EoS's `!is_not_team_member`). */
     readonly onTeam: boolean;
     readonly types: readonly TypeName[] | readonly string[];
+    /** A bag item's guard (doc 88 §8 EX-6f), absent without one. */
+    readonly guard?: ExplosionGuard;
+}
+
+/** What a bag item leaves of an explosion: 1 damage, or half (EoS's effects 7 and 6). */
+export type ExplosionGuard = 'one' | 'half';
+
+/**
+ * `damage` from an explosion once the body's guard has had its say, after
+ * every other rule, as `CalcExplosionDamage` has it. Half is rounded down and
+ * at least 1, this game's floor for a blast (EoS lets it reach 0). No guard
+ * leaves the number alone.
+ */
+export function guardExplosion(damage: number, guard: ExplosionGuard | undefined): number {
+    if (guard === undefined || damage <= 0) return damage;
+    return guard === 'one' ? 1 : Math.max(1, Math.floor(damage / 2));
 }
 
 /**
  * What one body takes from an explosion (`CalcExplosionDamage`): a team
  * member half its current HP, rounded down and at least 1, anyone else the
- * blast's flat number, and a Fire type half of either.
+ * blast's flat number, a Fire type half of either, and a bag item's guard
+ * last.
  */
 export function explosionDamage(blast: MoveExplosion, body: ExplosionBody): number {
     let damage = body.onTeam ? Math.floor(body.hp / 2) : blast.foeDamage;
     if ((body.types as readonly string[]).includes('Fire')) damage = Math.floor(damage / 2);
-    return body.onTeam ? Math.max(1, damage) : damage;
+    return guardExplosion(body.onTeam ? Math.max(1, damage) : damage, body.guard);
 }

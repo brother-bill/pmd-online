@@ -73,7 +73,7 @@ interface SetupOptions {
     open?: boolean;
     /** The house's tier; 3 is the first with a second room. */
     tier?: number;
-    /** Extra providers — the 3D toggle's device gate, say. */
+    /** Extra providers — the 3D view's device gate, say. */
     providers?: Provider[];
 }
 
@@ -1387,7 +1387,7 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // The header is `flex: 0 0 auto` + max-height + overflow: clip, so a
         // sentence that wraps in there is a sentence cut off at whatever line
         // the cap lands on. Since #4474 part 3 it holds ONE row of buttons
-        // (Done, the rooms, the 2D/3D toggle, the Bag, Controls) and the
+        // (Done, the rooms, "3D view", the Bag, Controls) and the
         // off-screen heading; the room/slots line is the Bag's own.
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
         const head = ui.root.querySelector('.frame-head')!;
@@ -1693,28 +1693,26 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
 });
 
 /**
- * The 2D/3D toggle (ticket #1583, step 2): a native button in the editor
- * with `aria-pressed`, a translated name and its own bindable action (V /
- * L3), behind `BALANCE.home3dEnabled` and the device gate. The choice is the
- * DEVICE's — localStorage, never the save — and the 3D view's own chrome is
- * `home-3d-overlay.component.spec.ts`'s.
+ * "3D view" (ticket #1583, step 2): a native button in the 2D editor with a
+ * translated name and its own bindable action (J / L3), behind
+ * `BALANCE.home3dEnabled` and the device gate. The way back up after a 3D
+ * view failed; nothing leads the other way (owner 2026-12-21). The 3D view's
+ * own chrome is `home-3d-overlay.component.spec.ts`'s.
  */
-describe('HomeEditorComponent — the 2D/3D toggle', () => {
+describe('HomeEditorComponent — "3D view"', () => {
     const SHIPPED_HOME_3D = BALANCE.home3dEnabled;
 
     /**
-     * `stored` defaults to '2d' — a player who chose 2D, which is where the
-     * toggle's own tests start. `null` is a player who never chose, who gets
-     * the default (3D, on a device that can).
+     * `pinned` defaults to '2d' — a test's pin, which stands the editor in
+     * 2D, where the button's own tests start. `null` is every player: 3D, on
+     * a device that can.
      */
     async function setup3d(opts: {
         enabled?: boolean;
         block?: Home3dDeviceBlock | null;
-        stored?: '2d' | '3d' | null;
+        pinned?: '2d' | null;
         stocked?: { itemId: string; qty: number }[];
     } = {}) {
-        const stored = opts.stored === undefined ? '2d' : opts.stored;
-        if (stored) localStorage.setItem(HOME_RENDERER_STORAGE_KEY, stored);
         // The flag ships on (step 3); "off" is the balance knob turned down for one test.
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = opts.enabled ?? true;
         const device = vi.fn(() => opts.block ?? null);
@@ -1724,6 +1722,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         });
         const home3d = TestBed.inject(Home3dOverlayService);
         home3d.setForced(opts.enabled ?? true);
+        if (opts.pinned !== null) TestBed.inject(HomeRendererPreferenceService).setRenderer('2d');
         await ui.store.openEditor();
         ui.fixture.detectChanges();
         const root: HTMLElement = ui.fixture.nativeElement;
@@ -1750,9 +1749,9 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
     });
 
     // Doc 77 §2.1 (A5, owner 2026-11-20): the flat 3D yard is no editor
-    // surface, so a yard with no camp under it is edited in 2D, untoggled.
+    // surface, so a yard with no camp under it is edited in 2D.
     it('is not offered on a yard with no camp under it, and comes back on a house room and over a camp', async () => {
-        const ui = await setup3d({ stored: '3d' });
+        const ui = await setup3d({ pinned: null });
         expect(ui.home3d.isOpen()).toBe(true);
         for (let i = 0; i < ui.store.rooms().length && ui.store.room()?.id !== EXTERIOR_ID; i++) ui.store.nextRoom();
         expect(ui.store.room()?.id).toBe(EXTERIOR_ID);
@@ -1782,12 +1781,12 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.device).toHaveBeenCalledOnce();
     });
 
-    it('is a native, named toggle button that is not pressed in the 2D editor', async () => {
+    it('is a native, named button in the 2D editor, an action and no toggle', async () => {
         const ui = await setup3d();
         const button = ui.button()!;
         expect(button.tagName).toBe('BUTTON');
         expect(button.type).toBe('button');
-        expect(button.getAttribute('aria-pressed')).toBe('false');
+        expect(button.hasAttribute('aria-pressed')).toBe(false);
         expect(button.disabled).toBe(false);
         expect(button.textContent).toContain('story.home.editor.action.view-3d');
         // The binding is in the legend beside every other verb.
@@ -1796,14 +1795,13 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         );
     });
 
-    it('switches to 3D by click, remembering the choice on this device and not in the save', async () => {
+    it('switches to 3D by click, storing it neither on the device nor in the save', async () => {
         const ui = await setup3d();
         const saved = JSON.stringify(ui.save.home);
         ui.button()!.click();
         ui.fixture.detectChanges();
         expect(ui.home3d.isOpen()).toBe(true);
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
-        expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
         expect(JSON.stringify(ui.save.home)).toBe(saved);
     });
 
@@ -1812,13 +1810,13 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         const event = keyed.press(keyed.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0]);
         expect(event.defaultPrevented).toBe(true);
         expect(keyed.home3d.isOpen()).toBe(true);
-        await keyed.home3d.show2d();
+        await keyed.home3d.close();
         TestBed.resetTestingModule();
 
         const padded = await setup3d();
         padded.pad.press(LibGamepadButton.L3);
         expect(padded.home3d.isOpen()).toBe(true);
-        await padded.home3d.show2d();
+        await padded.home3d.close();
         TestBed.resetTestingModule();
 
         const remapped = await setup3d();
@@ -1850,99 +1848,71 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.device).toHaveBeenCalledOnce();
     });
 
-    it('docked, its one 2D/3D toggle is a small "2D view" icon button with a tooltip, first in the header row, and Done is not in the row (owner playtest 2026-11-21)', async () => {
-        const ui = await setup3d({ stored: null });
+    it('docked, has no button and no key to another view, and Done is not in its header row (owner 2026-12-21, 2026-11-21)', async () => {
+        const ui = await setup3d({ pinned: null });
         expect(ui.home3d.isOpen()).toBe(true);
         ui.fixture.componentRef.setInput('docked', true);
         ui.fixture.detectChanges();
-        // No text "3D view" button, and no reason line: the view is up.
+        // No "3D view" button, and no reason line: the view is up.
         expect(ui.button()).toBeNull();
         expect(ui.root.querySelector('.view-reason')).toBeNull();
         const row = ui.root.querySelector<HTMLElement>('.header-row')!;
-        const to2d = row.querySelector<HTMLButtonElement>('button.to-2d')!;
-        expect(to2d, 'the docked toggle').not.toBeNull();
-        expect(row.firstElementChild, 'first in the row, the farthest from Done').toBe(to2d);
-        expect(to2d.type).toBe('button');
-        expect(to2d.classList.contains('lib-game-btn') || to2d.hasAttribute('libgamebtn')).toBe(true);
-        expect(to2d.getAttribute('data-variant')).toBe('secondary');
-        // An icon, named in words; the words are not drawn.
-        expect(to2d.querySelector('lib-icon')?.getAttribute('name')).toBe('2d');
-        expect(to2d.textContent?.trim()).toBe('');
-        expect(to2d.getAttribute('aria-label')).toBe('story.home.view3d.to-2d');
-        const viewKey = ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase();
-        expect(to2d.getAttribute('aria-keyshortcuts')).toBe(viewKey);
-        // The tooltip is ngx-ui's, its words the key and the name.
-        expect(ui.fixture.componentInstance['to2dTooltip']()).toBe(`[${viewKey}] story.home.view3d.to-2d`);
+        expect(row.textContent).not.toContain('view');
         // Done is the 3D surface's large button, not one of these.
         expect(row.querySelector('.done')).toBeNull();
-        // A click is the toggle's route: back to the 2D editor.
-        const show2d = vi.spyOn(ui.home3d, 'show2d');
-        to2d.click();
-        expect(show2d).toHaveBeenCalledOnce();
-        // …and so is the key (`dispatch`); the docked copy's keydown needs
-        // the real full-view claim, which this module does not mount.
-        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
-        expect(show2d).toHaveBeenCalledTimes(2);
+        // The key's route (`dispatch`): nothing to switch to, so the press is left alone.
+        expect(ui.fixture.componentInstance['show3d']()).toBe(false);
+        expect(ui.home3d.isOpen()).toBe(true);
     });
 
-    it('in 2D, keeps Done in its header row and draws no 2D icon', async () => {
+    it('in 2D, keeps Done in its header row', async () => {
         const ui = await setup3d();
         const row = ui.root.querySelector<HTMLElement>('.header-row')!;
         expect(row.querySelector('.done')?.textContent).toContain('story.home.editor.action.done');
-        expect(row.querySelector('.to-2d')).toBeNull();
     });
 
-    it('docked, back (B / Escape) steps out one layer a press: the piece in hand goes back, then the 3D view goes down and stores nothing (#4474)', async () => {
-        const ui = await setup3d({ stored: null, stocked: [{ itemId: 'table', qty: 1 }] });
+    it('docked, back (B / Escape) steps out one layer a press: the piece in hand goes back, then the editor closes, never onto the 2D one (#4474, owner 2026-12-21)', async () => {
+        const ui = await setup3d({ pinned: null, stocked: [{ itemId: 'table', qty: 1 }] });
         expect(ui.home3d.isOpen()).toBe(true);
         ui.fixture.componentRef.setInput('docked', true);
         ui.fixture.detectChanges();
         ui.store.select('table');
         ui.fixture.detectChanges();
-        const preference = TestBed.inject(HomeRendererPreferenceService);
-        const setRenderer = vi.spyOn(preference, 'setRenderer');
-        const close = vi.spyOn(ui.home3d, 'close');
         // B and Escape both reach `back()`; the docked copy's pad route
         // needs the real full-view claim, which this module does not mount.
         const back = () => ui.fixture.componentInstance['back']();
         back();
-        expect(close, 'the first press is the piece in hand').not.toHaveBeenCalled();
-        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.heldFurnitureId(), 'the first press is the piece in hand').toBeNull();
+        expect(ui.store.open()).toBe(true);
         expect(ui.home3d.isOpen()).toBe(true);
         back();
-        expect(close).toHaveBeenCalledOnce();
-        expect(setRenderer).not.toHaveBeenCalled();
-        expect(preference.choice()).toBeNull();
+        expect(ui.store.open()).toBe(false);
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-        expect(ui.home3d.isOpen()).toBe(false);
-        expect(ui.store.open()).toBe(true);
     });
 
-    it('after a 3D failure this session, opens in 2D with the choice kept, until its own "3D view" tries again (owner 2026-11-19)', async () => {
+    it('after a 3D failure this session, closes and stays shut: 2D-only mode offers no Decorate until 3D is tried again (owner 2026-12-21)', async () => {
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const ui = await setup3d({ stored: '3d' });
+        const ui = await setup3d({ pinned: null });
         expect(ui.home3d.isOpen()).toBe(true);
-        // The full view's failure (`Home3dOverlayComponent.failed`): the room's hold, and down onto the 2D editor.
+        // The full view's failure (`Home3dOverlayComponent.failed`): the room's hold, and the editor goes with its view.
         const walk = TestBed.inject(Home3dWalkService);
         walk.fail('context-lost');
         await ui.home3d.close();
-        ui.store.close();
         ui.fixture.detectChanges();
-        await ui.store.openEditor();
-        ui.fixture.detectChanges();
-        TestBed.tick();
-        expect(ui.store.open()).toBe(true);
-        expect(ui.home3d.isOpen(), 'no automatic retry').toBe(false);
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBe('3d');
-        ui.button()!.click();
-        ui.fixture.detectChanges();
+        expect(ui.store.open(), 'nothing is customizable in 2D-only mode').toBe(false);
+        expect(ui.store.entry().kind, 'no Decorate').toBe('hidden');
+        expect(await ui.store.openEditor(), 'no other way in').toBe(false);
+        expect(ui.store.open()).toBe(false);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBeNull();
+        // The notice's "Try 3D again": Decorate is back.
+        walk.retry();
         expect(walk.held()).toBe(false);
-        expect(ui.home3d.isOpen()).toBe(true);
+        expect(await ui.store.openEditor()).toBe(true);
     });
 
-    it('opens in the view the room is in: 3D when this visit carried it through the camp door over a stored 2D, until its own toggle chooses (decorate-entry e2e, 2026-11-21)', async () => {
-        const ui = await setup3d({ stored: '2d' });
-        expect(ui.home3d.isOpen(), 'a stored 2D, nothing carried').toBe(false);
+    it('opens in the view the room is in: 3D when this visit carried it through the camp door over a pinned 2D (decorate-entry e2e, 2026-11-21)', async () => {
+        const ui = await setup3d();
+        expect(ui.home3d.isOpen(), 'pinned 2D, nothing carried').toBe(false);
         ui.store.close();
         ui.fixture.detectChanges();
         const walk = TestBed.inject(Home3dWalkService);
@@ -1952,58 +1922,30 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         ui.fixture.detectChanges();
         TestBed.tick();
         expect(ui.home3d.isOpen(), 'walking the room in 3D, Decorate opens in 3D').toBe(true);
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'the walk in stored nothing').toBe('2d');
-        // The docked surface's toggle is a choice made in the room: it wins
-        // over the carry, so walk mode after the editor and the next editor follow it.
-        ui.fixture.componentRef.setInput('docked', true);
-        ui.fixture.detectChanges();
-        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
-        await ui.home3d.close();
-        expect(walk.renderer()).toBe('2d');
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'the walk in stored nothing').toBeNull();
     });
 
-    it('reopens in 3D for a player who left it in 3D — on a device that can', async () => {
-        const remembered = await setup3d({ stored: '3d' });
-        expect(remembered.home3d.isOpen()).toBe(true);
-        await remembered.home3d.show2d();
-        TestBed.resetTestingModule();
-
-        const blocked = await setup3d({ stored: '3d', block: 'no-webgl' });
-        expect(blocked.home3d.isOpen()).toBe(false);
+    it('opens in 3D for a player whose device stored 2D before the choice was gone', async () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+        const ui = await setup3d({ pinned: null });
+        expect(ui.home3d.isOpen()).toBe(true);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
     /**
      * The default view (owner playtest 2026-10-07: "the 3D view should be
-     * the DEFAULT view"). Three players: one who never chose, one who chose
-     * 2D, one whose device cannot draw 3D.
+     * the DEFAULT view"), and the only one since 2026-12-21, on a device
+     * that can draw it.
      */
     describe('the default view', () => {
-        it('opens in 3D for a player who never chose, without storing a choice for them', async () => {
-            const ui = await setup3d({ stored: null });
+        it('opens in 3D, storing nothing', async () => {
+            const ui = await setup3d({ pinned: null });
             expect(ui.home3d.isOpen()).toBe(true);
             expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-            // 2D is one press away on the same labelled toggle — and THAT
-            // press is the choice, remembered from then on.
-            expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
-            expect(ui.button()!.disabled).toBe(false);
-            ui.fixture.detectChanges();
-            // (This copy is the 2D editor UNDER the surface; the route out is
-            // the surface's "2D view", which is `show2d`.)
-            await ui.home3d.show2d();
-            expect(ui.home3d.isOpen()).toBe(false);
-            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
-        });
-
-        it('opens in 2D for a player who chose 2D', async () => {
-            const ui = await setup3d({ stored: '2d' });
-            expect(ui.home3d.isOpen()).toBe(false);
-            expect(ui.button()!.getAttribute('aria-pressed')).toBe('false');
-            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
         });
 
         it('opens in 2D, with the reason shown, on a device with no WebGL 2', async () => {
-            const ui = await setup3d({ stored: null, block: 'no-webgl' });
+            const ui = await setup3d({ pinned: null, block: 'no-webgl' });
             expect(ui.home3d.isOpen()).toBe(false);
             expect(ui.button()!.disabled).toBe(true);
             expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe(
@@ -2777,7 +2719,6 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         expect(ui.home3d.isOpen()).toBe(true);
         expect(ui.button()).not.toBeNull();
         expect(ui.button()!.disabled).toBe(false);
-        expect(ui.button()!.getAttribute('aria-pressed')).toBe('true');
         // The docked copy is the editor on the same lot: what the 3D view draws.
         const docked = TestBed.createComponent(HomeEditorComponent);
         docked.componentRef.setInput('docked', true);
@@ -2785,14 +2726,10 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         const dockedRoot: HTMLElement = docked.nativeElement;
         expect(dockedRoot.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
         expect(ui.store.room()).toMatchObject({ id: EXTERIOR_ID, ...FRIEND_PLOT_LOT });
-        // Its toggle is the small "2D view" icon, not the 2D text button,
-        // and the toggle's key leads back to the 2D editor, which stays open
-        // on the lot (the key's route, `dispatch`).
+        // No way to the 2D editor, by button or by key (the key's route, `dispatch`).
         expect(dockedRoot.querySelector('.view-3d')).toBeNull();
-        expect(dockedRoot.querySelector('.header-row > .to-2d')).not.toBeNull();
-        expect(docked.componentInstance['toggle3d']()).toBe(true);
-        await vi.waitFor(() => expect(ui.home3d.isOpen()).toBe(false));
-        expect(ui.store.open()).toBe(true);
+        expect(docked.componentInstance['show3d']()).toBe(false);
+        expect(ui.home3d.isOpen()).toBe(true);
         expect(ui.store.plotMode()).toBe(true);
         docked.destroy();
     });
@@ -2806,8 +2743,8 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         expect(ui.home3d.isOpen()).toBe(false);
         expect(ui.button()).toBeNull();
         expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
-        // The player's 3D is still their choice for the next room that has a view.
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).not.toBe('2d');
+        // The next room that has a view still opens in 3D.
+        expect(TestBed.inject(HomeRendererPreferenceService).renderer()).toBe('3d');
     });
 
     it('a tap on the 3D lot places through the plot write, never the save', async () => {
@@ -3031,7 +2968,7 @@ describe('HomeEditorComponent — docked on a yard over the 3D camp (doc 77 §2.
 /**
  * #4474 part 3 (owner: the decorating UI was "cluttered and complex"): one
  * Bag drawer with Furniture, Sets and Wall & floor as its tabs, no Cursor
- * tab, and one header row with Done, the room switch, the 2D/3D toggle, the
+ * tab, and one header row with Done, the room switch, "3D view", the
  * Bag and Controls. Every verb on a piece is the piece toolbar's.
  */
 describe('HomeEditorComponent — one Bag drawer (#4474 part 3)', () => {
@@ -3097,18 +3034,16 @@ describe('HomeEditorComponent — one Bag drawer (#4474 part 3)', () => {
         expect(ui.store.open()).toBe(false);
     });
 
-    it('docked, B from the open Bag leads to the 2D editor, still open', async () => {
+    it('docked, B opens a shut Bag, then closes the editor', async () => {
         const ui = await setup([{ itemId: 'table', qty: 1 }]);
         ui.fixture.componentRef.setInput('docked', true);
         ui.fixture.detectChanges();
-        const close = vi.spyOn(TestBed.inject(Home3dOverlayService), 'close').mockResolvedValue();
         ui.store.closeBag();
         ui.fixture.componentInstance['back']();
         expect(ui.store.bagOpen()).toBe(true);
-        expect(close).not.toHaveBeenCalled();
-        ui.fixture.componentInstance['back']();
-        expect(close).toHaveBeenCalledTimes(1);
         expect(ui.store.open()).toBe(true);
+        ui.fixture.componentInstance['back']();
+        expect(ui.store.open()).toBe(false);
     });
 
     it('keeps one header row: Done with its icon and words, the Bag, Controls', async () => {

@@ -12,7 +12,9 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { tiersCrossed } from '../../../../shared/lib/rank/rank-engine';
+import { rankTierPaidFlag } from '../../../../shared/lib/rank/rank-rewards';
 import { EggService } from '../egg.service';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 
 /**
@@ -81,6 +83,7 @@ function session(rows: Rows) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
+            new FakePartyGoods().provider(),
             { provide: DatabaseService, useValue: db.service },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             // The items are owed through the real pending-grant store, so a
@@ -118,7 +121,7 @@ function session(rows: Rows) {
 }
 
 const FRESH: Rows = { profile: [PROFILE], missions: [completedDoc()], pendingGrants: [], unlockLedger: [] };
-const turnIn = (payout: MissionPayoutService) => payout.pay({ id: MISSION.id }, MISSION, { bonusItem: null, treasure: null, via: 'board' });
+const turnIn = (payout: MissionPayoutService) => payout.pay({ id: MISSION.id }, MISSION, { bonusItem: null, treasure: null, dust: 'grass_dust', via: 'board' });
 
 /** The step a turn-in dies in front of: that call throws, as a closed tab stops it. */
 type Kill = 'claimMissionReward' | 'setMissionStatus' | 'clearMissionClaimReceipts';
@@ -129,6 +132,7 @@ function expectPaidOnce(s: ReturnType<typeof session>): void {
     expect(s.profile().rankPoints).toBe(START_RP + MISSION.reward.rp);
     expect(s.profile().storyFlags['story.seen']).toBe(true);
     expect(s.owed().filter(id => id === `mission:${MISSION.id}:reward`)).toHaveLength(1);
+    expect(s.owed().filter(id => id === `mission:${MISSION.id}:exclusive`)).toHaveLength(1);
     for (const tier of CROSSED) {
         for (const item of tier.rewardItems) {
             expect(s.owed().filter(id => id === `rank:${tier.tier}:${item.itemId}`)).toHaveLength(1);
@@ -220,13 +224,13 @@ describe('a mission turn-in across a reload (doc 82 §6)', () => {
         const first = session(rows);
         vi.spyOn(first.save, 'setMissionStatus').mockRejectedValueOnce(new Error('tab closed'));
         const pay = (payout: MissionPayoutService) =>
-            payout.pay({ id: rescue.id }, rescue, { bonusItem: 'oran_berry', treasure: null, pointsOnly: true, via: 'board' });
+            payout.pay({ id: rescue.id }, rescue, { bonusItem: 'oran_berry', treasure: null, dust: 'grass_dust', pointsOnly: true, via: 'board' });
         await expect(pay(first.payout)).rejects.toThrow('tab closed');
 
         const second = session(structuredClone(first.rows()));
         const payment = await pay(second.payout);
 
-        expect(payment).toEqual({ itemNames: [], crossed: CROSSED, egg: null });
+        expect(payment).toEqual({ itemIds: [], itemNames: [], crossed: CROSSED, egg: null });
         expect(second.status(rescue.id)).toBe('claimed');
         expect(second.profile().money).toBe(START_MONEY + TIER_MONEY);
         expect(second.profile().rankPoints).toBe(START_RP + rescue.reward.rp);
@@ -252,6 +256,8 @@ describe('SaveService.claimMissionReward (doc 82 §6)', () => {
             [FLAGS[1]]: true,
             [`claim:${MISSION.id}`]: true,
             ...Object.fromEntries(CROSSED.map(tier => [`claim:${MISSION.id}:rank:${tier.tier}`, true])),
+            // The tier's pay-once record, in the same commit as its money.
+            ...Object.fromEntries(CROSSED.map(tier => [rankTierPaidFlag(tier.tier), true])),
         });
         // The claim is not the flip: the doc waits for `setMissionStatus`.
         expect(s.status()).toBe('completed');

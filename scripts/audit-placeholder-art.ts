@@ -12,9 +12,9 @@
  *   1. every furniture row with no `baseTexture` (the labelled primitives,
  *      doc 22 §8) — none since `floor_tiles` got its art on 2026-11-18;
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
- *      list — checked against the doc 31 §2.2 batch-2 swatch strips waiting
- *      on the D5 exporter, the structures' default interior sheets
- *      (`home-style.config.ts`), the starter tents (`starter-home.config.ts`)
+ *      list — checked against the animated swatch strips the registry offers
+ *      (`SHEET_SWATCH_ROWS`; the retired walls and the still floors wait on no art), the
+ *      structures' default interior sheets (`home-style.config.ts`)
  *      and `SHADOW_SHEET`, the drop shadow every
  *      standing prop sits on. These never 404: `SheetLoaderService` only requests keys
  *      its manifest carries, so they fall back in silence;
@@ -59,8 +59,6 @@ import {
     missingSheetRows,
     renderArtLedger,
     sortLedger,
-    starterTentSheetRows,
-    heroHouseSheetRows,
 } from '../src/app/shared/lib/gallery/placeholder-art.ts';
 import type {
     FurnitureLedgerInput,
@@ -81,7 +79,6 @@ const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
 const DRAW_SRC = 'src/app/shared/lib/home-draw/furniture-draw.ts';
 const HOME_STYLE_SRC = 'src/app/shared/config/home/home-style.config.ts';
-const STARTER_HOME_SRC = 'src/app/shared/config/home/starter-home.config.ts';
 const MANIFEST_FIXTURE = 'src/testing/fixtures/objects-manifest.json';
 const DOC = 'docs/design/31-decoration-objects.md';
 
@@ -166,7 +163,10 @@ function scanItemTextures(source: string): string[] {
 /**
  * The sheet-backed swatch rows (doc 31 §2.2). `SHEET_SWATCH_ROWS` is a flat
  * array of object literals, so each `slug:` starts a row and the three fields
- * the ledger wants follow it before the next one does.
+ * the ledger wants follow it before the next one does. Only that array:
+ * `RETIRED_SHEET_SWATCH_ROWS` (two walls, never offered) and
+ * `STILL_FLOOR_SWATCH_ROWS` (three floors whose still tile is their art)
+ * wait on no strip (owner 2026-12-21, #7148 item 5).
  */
 function scanSwatchSheets(source: string): SheetLedgerInput[] {
     const block = source.match(/SHEET_SWATCH_ROWS: readonly SheetSwatchRow\[\] = \[([\s\S]*?)\n\];/)?.[1];
@@ -191,7 +191,7 @@ function scanSwatchSheets(source: string): SheetLedgerInput[] {
             fallback: 'draws its static atlas twin',
         });
     }
-    if (rows.length < 6) stale(`only ${rows.length} sheet swatch rows found`);
+    if (rows.length < 3) stale(`only ${rows.length} sheet swatch rows found`);
     return rows;
 }
 
@@ -210,46 +210,16 @@ function scanShadowSheet(source: string): SheetLedgerInput {
 
 /**
  * The structures' default interior sheets (ticket #1583): every
- * `sheet: 'Floor_Home_…'` / `'Wall_Home_…'` in `HOME_STYLES`. Two per style,
- * four styles; fewer means the file changed shape under the scan.
+ * `sheet: 'Floor_Home_…'` / `'Wall_Home_…'` in `HOME_STYLES`. Two per style
+ * for the tent and the house (the dome and the hut draw atlas tiles and name
+ * no sheet since 2026-12-19); fewer means the file changed shape under the scan.
  */
 function scanHomeStyleSheets(source: string): SheetLedgerInput[] {
     const sheets = [
         ...source.matchAll(/\bsheet:\s*'((?:Floor|Wall)_Home_[A-Za-z]+\.None)'/g),
     ].map(m => m[1]);
-    if (sheets.length < 8) stale(`only ${sheets.length} home style sheets in ${HOME_STYLE_SRC}`);
+    if (sheets.length < 4) stale(`only ${sheets.length} home style sheets in ${HOME_STYLE_SRC}`);
     return homeStyleSheetRows(sheets);
-}
-
-/**
- * The starter tents (ticket #1583, part 4). `house-registry.ts` builds their
- * keys from the themes rather than writing sixteen literals, so the scan
- * reads the themes out of `STARTER_HOME_FAMILIES` and spells the key the
- * registry's way — `placeholder-art.spec.ts` holds the two spellings equal.
- */
-function scanStarterTentSheets(source: string): SheetLedgerInput[] {
-    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
-    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
-    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
-    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
-    return starterTentSheetRows(
-        themes.map(theme => `Tent_${theme[0].toUpperCase()}${theme.slice(1)}.None`),
-    );
-}
-
-/**
- * The hero houses (#2474), keyed off the same themes as the tents: the
- * registry builds `House_Hero_<Species>_V1.None` from each, so the scan does
- * too, and `placeholder-art.spec.ts` holds the two spellings equal.
- */
-function scanHeroHouseSheets(source: string): SheetLedgerInput[] {
-    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
-    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
-    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
-    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
-    return heroHouseSheetRows(
-        themes.map(theme => `House_Hero_${theme[0].toUpperCase()}${theme.slice(1)}_V1.None`),
-    );
 }
 
 /** Keys the frozen `objects/` manifest lists. */
@@ -317,8 +287,6 @@ const furniture = scanFurniture(furnitureSource);
 const sheets = [
     ...scanSwatchSheets(read(SWATCH_SRC)),
     ...scanHomeStyleSheets(read(HOME_STYLE_SRC)),
-    ...scanStarterTentSheets(read(STARTER_HOME_SRC)),
-    ...scanHeroHouseSheets(read(STARTER_HOME_SRC)),
     scanShadowSheet(read(DRAW_SRC)),
 ];
 

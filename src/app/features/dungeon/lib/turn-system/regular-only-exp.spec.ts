@@ -58,7 +58,7 @@ function harness() {
         syncEntities: vi.fn(), setEndReason: vi.fn(), endDungeon: vi.fn(),
         allyTacticFor: () => 'normal' as const,
     };
-    const engine = new TurnEngine(store as never, grid, {} as never, player as never, {} as never);
+    const engine = new TurnEngine(store as never, grid, {} as never, player as never, { getTileStateAt: () => undefined } as never);
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     engine.setEnemies([enemy]);
     const internal = engine as unknown as {
@@ -200,6 +200,22 @@ describe('half EXP for a foe felled by regular attacks alone', () => {
         h.engine.partyRegularOnlyKill = () => false;
         await regularUntilDown(h);
         expect(h.gained()).toBe(award(false));
+    });
+
+    it('a party floor pays our own kill, and a shared one, as what the floor could hold', async () => {
+        // A host that took the floor over fells foes another game placed.
+        const own = harness();
+        own.engine.partyFoeWorth = foe => ({ ...foe, level: 2 });
+        own.enemy.stats.hp = 0;
+        await own.engine.defeatEntity(own.enemy, own.player);
+        expect(own.gained()).toBeGreaterThan(0);
+        expect(own.gained()).toBeLessThan(award(false));
+
+        const none = harness();
+        none.engine.partyFoeWorth = () => null;
+        (none.engine as unknown as { running: boolean }).running = true;
+        await none.engine.awardSharedExperience({ speciesName: 'Blissey', level: 100 });
+        expect(none.gained()).toBe(0);
     });
 
     it('a no-XP run (the dojo) pays nothing either way', async () => {

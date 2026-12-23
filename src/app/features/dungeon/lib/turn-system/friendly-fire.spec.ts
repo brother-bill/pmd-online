@@ -19,6 +19,7 @@ import { RemotePeerEntity } from './remote-peer-entity';
 import { areHostile, isEnemy } from './entity-queries';
 import { enemyDamageScalarFor } from '../../../../shared/config/balance.config';
 import { pushLog } from '../../../../../testing/log-text';
+import { KEEPER_AWAY, KEEPER_IN_ROOM, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 describe('hitsAllySide (move data)', () => {
     it('flags the room-wide `all` family and nothing else', () => {
@@ -440,5 +441,36 @@ describe('calm Kecleon is neutral to AI, not immune to players', () => {
         const before = shopkeeper.stats.hp;
         await basicAttack({ direction: 'right' });
         expect(shopkeeper.stats.hp).toBeLessThan(before);
+    });
+});
+
+describe('a calm keeper who moves into range before a queued attack lands', () => {
+    beforeEach(() => setGameplayRng(() => 0.5));
+    afterEach(() => resetGameplayRng());
+
+    const BLIZZARD = { type: 'attack', moveName: 'Blizzard', direction: 'right' } as const;
+
+    it('the ally swings its regular attack at the foe in front instead', async () => {
+        const board = shopkeeperBoard({ moves: ['Blizzard'], keeperAt: KEEPER_AWAY });
+        const pp = board.ppLeft('Blizzard');
+        await board.turn(BLIZZARD, () => board.moveTo(board.keeper, KEEPER_IN_ROOM));
+        expect(board.swings).toEqual([REGULAR_SWING]);
+        expect(board.foe.stats.hp).toBeLessThan(900);
+        expect(board.keeperHurt()).toBe(false);
+        expect(board.ppLeft('Blizzard')).toBe(pp);
+    });
+
+    it('it waits when the foe is out of its swing', async () => {
+        const board = shopkeeperBoard({ moves: ['Blizzard'], keeperAt: KEEPER_AWAY, foeAt: { x: 8, y: 8 } });
+        await board.turn(BLIZZARD, () => board.moveTo(board.keeper, KEEPER_IN_ROOM));
+        expect(board.swings).toEqual([]);
+        expect(board.keeperHurt()).toBe(false);
+    });
+
+    it('it casts the move when he stays away', async () => {
+        const board = shopkeeperBoard({ moves: ['Blizzard'], keeperAt: KEEPER_AWAY });
+        await board.turn(BLIZZARD);
+        expect(board.swings).toEqual(['Blizzard']);
+        expect(board.foe.stats.hp).toBeLessThan(900);
     });
 });

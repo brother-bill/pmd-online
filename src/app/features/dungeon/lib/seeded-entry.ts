@@ -1,10 +1,13 @@
+import { InjectionToken } from '@angular/core';
 import {
     gameWeekKey,
     nextGameDayRollover,
     seededRunFor,
     seededWeekFor,
+    type SeededGeneratorPin,
     type SeededRun,
     type SeededRunMode,
+    type SeededTeamVerdict,
 } from '@singularity/pmd-contracts';
 import {
     seededStatus,
@@ -15,6 +18,9 @@ import {
     type SeededResult,
 } from '../../../shared/lib/records/seeded-records';
 import type { RunResume } from '../services/parked-resume';
+import { GENERATOR_VERSION } from './dungeon-generator/generator-version';
+import { seededGeneratorFit } from './seeded-run';
+import { seededOmenForWeek, seededOmenName } from './seeded-omen';
 
 /**
  * The seeded runs' entry and result (doc 87 §4.4 and §5.1, ticket SR-3):
@@ -28,6 +34,17 @@ import type { RunResume } from '../services/parked-resume';
 
 /** Translate a key: the one seam these helpers reach i18n through. */
 export type SeededTranslate = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * The floor generator this build plays seeded runs on, as the gate and the
+ * board read it (#7345): `GENERATOR_VERSION`. A token only so a component
+ * spec can state the version its day keys are pinned to, rather than lean
+ * on today's pin table.
+ */
+export const SEEDED_BUILD_GENERATOR = new InjectionToken<number>('SEEDED_BUILD_GENERATOR', {
+    providedIn: 'root',
+    factory: () => GENERATOR_VERSION,
+});
 
 /** The clock reads the entry needs: `ServerClock` answers both. */
 export interface SeededClock {
@@ -186,16 +203,24 @@ export const SEEDED_END_KEYS: Readonly<Record<SeededEnd, { readonly word: string
 /**
  * The line Copy result puts on the clipboard (doc 87 §4.4), plain text for
  * Discord: `Daily Descent 2026-12-11 · B47F · 38:12 · Pikachu, Togepi,
- * Mudkip`. Self-reported, the same trust as a screenshot. In the player's
- * language; species names stay as the game spells them.
+ * Mudkip`, and a Weekly Trial's with the week's omen after its key.
+ * Self-reported, the same trust as a screenshot. In the player's language;
+ * species names stay as the game spells them.
  */
 export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result: SeededResult): string {
-    return t(mode === 'daily' ? 'dungeon.seeded.share.daily' : 'dungeon.seeded.share.weekly', {
+    const params = {
         key: result.key,
         floor: result.floor,
         time: formatSeededTime(result.elapsedMs),
         team: result.team.join(', '),
-    });
+    };
+    if (mode === 'daily') return t('dungeon.seeded.share.daily', params);
+    // A week with an omen names it after the week (doc 95 §1.4):
+    // `Weekly Trial 2026-W52 · Trawl · B47F · 38:12 · Treecko, Torchic,
+    // Mudkip`. The omen is the week's, read off the result's own key.
+    const omen = seededOmenForWeek(result.key);
+    if (omen) return t('dungeon.seeded.share.weekly_omen', { ...params, omen: seededOmenName(t, omen) });
+    return t('dungeon.seeded.share.weekly', params);
 }
 
 /**
@@ -212,6 +237,29 @@ export function seededRecordingLine(t: SeededTranslate, result: SeededResult): s
 }
 
 /**
+ * What each team verdict says to its own player (doc 87 §5.3.1, SR-8): the
+ * result can go on the public daily board, or why it cannot.
+ */
+export const SEEDED_TEAM_KEYS: Readonly<Record<SeededTeamVerdict, string>> = {
+    held: 'dungeon.seeded.team.held',
+    unnamed: 'dungeon.seeded.team.unnamed',
+    'out-of-sync': 'dungeon.seeded.team.out_of_sync',
+    unscanned: 'dungeon.seeded.team.unscanned',
+    lineage: 'dungeon.seeded.team.lineage',
+    'team-flag': 'dungeon.seeded.team.team_flag',
+};
+
+/**
+ * The result screen's line on the public daily board: the server's verdict on
+ * the team a recorded daily brought. Empty for a weekly, an attempt not
+ * recorded, or one recorded by an api-time that sent no verdict.
+ */
+export function seededTeamLine(t: SeededTranslate, result: SeededResult): string {
+    const team = result.recording?.state === 'recorded' ? result.recording.team : undefined;
+    return team ? t(SEEDED_TEAM_KEYS[team]) : '';
+}
+
+/**
  * A weekly preset's name (`dungeon.seeded.preset.<id>`, one row per
  * `SEEDED_WEEKLY_SCHEDULE` id in en, es and ja). The id itself for a preset
  * this build has no row for, so a newer contracts row still reads.
@@ -222,15 +270,49 @@ export function seededPresetName(t: SeededTranslate, presetId: string): string {
     return name === key ? presetId : name;
 }
 
+/** What the status line reads: the record, today's and this week's keys, and the build's generator. */
+export interface SeededStatusInput {
+    readonly t: SeededTranslate;
+    readonly record: PmdSeededRecord;
+    readonly dayKey: string;
+    readonly weekKey: string;
+    /** The build's floor generator; `GENERATOR_VERSION` when absent. */
+    readonly generatorVersion?: number;
+    /** The pin table; pmd-contracts' `SEEDED_GENERATOR_PINS` when absent. */
+    readonly pins?: readonly SeededGeneratorPin[];
+}
+
+/**
+ * Why this build cannot play `mode`'s run for `key`, as a status line, or
+ * null when it can (doc 87 §4.3 and §4.4, #7345): a build older than the
+ * run needs the update; a newer one says the run is on the previous floors
+ * and the date this build's floors start (`seededGeneratorFit`), never
+ * "reload". Null too for a key no run has.
+ */
+export function seededGeneratorStatus(
+    t: SeededTranslate,
+    mode: SeededRunMode,
+    key: string,
+    generatorVersion: number = GENERATOR_VERSION,
+    pins?: readonly SeededGeneratorPin[],
+): string | null {
+    const run = seededRunForKey(mode, key);
+    if (!run) return null;
+    const fit = seededGeneratorFit(run, generatorVersion, pins);
+    if (fit.kind === 'plays') return null;
+    if (fit.kind === 'older') return t('set_out.seeded.status.older');
+    if (fit.from === null) return t('set_out.seeded.status.newer_undated');
+    return t(mode === 'daily' ? 'set_out.seeded.status.newer_daily' : 'set_out.seeded.status.newer_weekly', { date: fit.from });
+}
+
 /**
  * Where `mode` stands, in words (the gate's rows and nodes, the board's
  * notice): today's attempt open, in play on a floor, or played with its
- * floor and time; the weekly's best so far.
+ * floor and time; the weekly's best so far. Where the attempt would be open
+ * (or the weekly has no best yet) but this build cannot play the run, it
+ * says why instead (`seededGeneratorStatus`).
  */
-export function seededStatusLine(
-    input: { readonly t: SeededTranslate; readonly record: PmdSeededRecord; readonly dayKey: string; readonly weekKey: string },
-    mode: SeededRunMode,
-): string {
+export function seededStatusLine(input: SeededStatusInput, mode: SeededRunMode): string {
     const { t } = input;
     const key = mode === 'daily' ? input.dayKey : input.weekKey;
     const status = seededStatus(input.record, mode, key);
@@ -238,9 +320,9 @@ export function seededStatusLine(
     if (status.kind === 'done') {
         return t('set_out.seeded.status.played', { floor: status.result.floor, time: formatSeededTime(status.result.elapsedMs) });
     }
-    if (mode === 'daily') return t('set_out.seeded.status.open');
+    const unplayable = seededGeneratorStatus(t, mode, key, input.generatorVersion, input.pins);
+    if (mode === 'daily') return unplayable ?? t('set_out.seeded.status.open');
     const best = seededWeeklyBest(input.record, key);
-    return best
-        ? t('set_out.seeded.status.weekly_best', { floor: best.floor, time: formatSeededTime(best.elapsedMs) })
-        : t('set_out.seeded.status.weekly_none');
+    if (best) return t('set_out.seeded.status.weekly_best', { floor: best.floor, time: formatSeededTime(best.elapsedMs) });
+    return unplayable ?? t('set_out.seeded.status.weekly_none');
 }

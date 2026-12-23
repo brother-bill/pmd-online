@@ -66,6 +66,8 @@ describe('raidEventPanel', () => {
         expect(p.paragraphs[0]).toContain(`look:${week.raid.sourceDungeonId}`);
         expect(p.paragraphs[0]).toContain('20-floor');
         expect(p.paragraphs.join(' ')).toContain('Monday 2:00 AM');
+        // Everyone who cleared, not one member of the team (#7153).
+        expect(p.paragraphs[2]).toContain(`everyone who cleared the raid takes their own shiny ${week.raid.boss} home`);
     });
 
     it('names api-time’s raid for next week when it differs from the rotation (an override, #4967)', () => {

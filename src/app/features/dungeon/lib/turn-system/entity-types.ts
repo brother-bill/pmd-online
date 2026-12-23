@@ -1,6 +1,7 @@
 import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
+import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
@@ -13,6 +14,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
+import type { NeutralizingGasCloud } from './held-abilities';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -111,6 +113,12 @@ export type EntityActionType =
     | 'throwItem'
     | 'giveItem'
     /**
+     * Put a bag item down on the leader's own tile (`place-item.ts`), the
+     * whole first loose stack of `itemKey`. One turn; refused for free on
+     * the stairs or a tile that already holds an item.
+     */
+    | 'placeItem'
+    /**
      * Take a party member's held item back into the bag (ticket #3111), the
      * mirror of giveItem. `targetId` is the holder; the engine reads its live
      * `heldItem`, so `itemKey` is never what gets taken (a menu may set it to
@@ -121,6 +129,12 @@ export type EntityActionType =
     | 'sellItem'
     | 'wait'
     | 'megaEvolve'
+    /**
+     * Cast into the water beside the leader (doc 27 §2.3). One turn; refused
+     * for free with no water beside it (`fishable-water.ts`), or when the
+     * scene's `onFish` turns the cast away.
+     */
+    | 'fish'
     | 'useMove'
     /**
      * Break the wall at `targetPosition` without stepping onto it: an
@@ -172,6 +186,16 @@ export interface EntityAction {
      */
     targetPeerId?: string;
     /**
+     * useItem / throwItem / giveItem / sellItem / placeItem: the bag stack the player
+     * picked, by index (player report 2026-12-17). The item is still named by
+     * `itemKey`; this only says which of its stacks pays, and the store's
+     * `spendStacks` ignores it when it no longer names a loose stack of that
+     * item (the bag was sorted or spent while the action waited). Local
+     * only: bag order is nobody else's business, so it never goes on the
+     * party wire or into the input log.
+     */
+    bagIndex?: number;
+    /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
      * intent and never counted as the player's own action.
@@ -212,6 +236,13 @@ export interface EntityAction {
      * rank in it. Never sent, for the same reason as `damageScale`.
      */
     calledMove?: boolean;
+    /**
+     * Shell Trap's blast (doc 83 §3.15): the holder's out-of-turn use of the
+     * move whose trap a physical hit sprang (`TurnEngine.answerTraps`). The
+     * cast laid the trap and paid the PP; this one strikes. Never sent: traps
+     * are laid on solo floors only.
+     */
+    sprungTrap?: boolean;
     /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
@@ -337,6 +368,18 @@ export interface EntityStats {
      */
     lastDamageTaken?: { physical?: number; special?: number; bide?: number };
     /**
+     * The hits this body has taken on this floor (`noteDamageTaken`, the one
+     * writer): every landed hit that took HP, a flat one (Fling, a payback)
+     * included, and nothing else (no recoil, weather, poison or trap). Rage
+     * Fist's power (`hits-taken`, doc 83 §3.2) reads it: the main series'
+     * "during the battle" read as the floor, by §4.2's conversion. Absent
+     * before the first hit. The stairs clear it (`statsAfterRebuild`), as
+     * does a new spar game; a leader switch keeps it. It crosses the wire on
+     * the combat sheet, so a floor host resolving a teammate's Rage Fist
+     * knows how hard that body has been hit.
+     */
+    hitsTaken?: number;
+    /**
      * The flat bonuses from vitamins and held items that are already IN
      * `atk` / `def` / `spAtk` / `spDef`, kept apart as a record. The damage
      * calc does not read them (it reads the four stats themselves, since
@@ -345,6 +388,38 @@ export interface EntityStats {
      * and held.
      */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    /**
+     * What the bag's exclusive items give this body now (doc 88 §3, EX-1b),
+     * already IN the stats it names (`atk`…`spDef` and `combatBonuses`,
+     * `maxHp`). Written only by `applyExclusiveGrant`, which applies the bag
+     * hook's answer as a difference from this record: applying twice is a
+     * no-op, and an item leaving the bag comes off exactly. It sits on the
+     * stats it changed, so a carry that copies them (the stairs, a leader
+     * switch, `reformStats`) copies it too, and a body rebuilt from its
+     * species has neither. Absent when the bag gives nothing.
+     *
+     * `mechanics` (EX-1c) names the items, by registry id, whose effect is an
+     * ability mechanic (`exclusive-mechanics.ts`: a type absorbed, a status,
+     * a critical hit or a stat drop refused, Pressure's extra PP, and since
+     * EX-1d evasion or a second strike in a weather), and the `ppSaver` items
+     * (EX-1d), and EX-6a's kinds (weather chip and Clear status immunity,
+     * screens pierced, damage dealt or taken scaled, a physical counter),
+     * and EX-3a's (a type's moves stopped, status immunity or a held speed
+     * level in a weather), and EX-6b's statuses laid on an attacker
+     * (`exclusiveCounterStatuses`), and EX-4c's better Treasure Box chance
+     * (`exclusiveBoxDropScalar`), and EX-6e's PP, floor-entry, water and
+     * eating kinds (`exclusiveItemOfKind`, `exclusiveAmountOfKind`), and
+     * EX-6f's combat-path kinds (those two and `exclusiveExplosionGuard`),
+     * and EX-6g's Exp., Poké and type kinds.
+     * Nothing in the stats moves for those; `mechanicsOf` in
+     * `ability-engine.ts` reads them off here, after the body's abilities,
+     * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers
+     * theirs (`exclusive-mechanics.ts`), and `StatusEngine.syncHeldSpeed`
+     * the speed (`exclusiveWeatherSpeeds`).
+     */
+    exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>> & {
+        mechanics?: readonly string[];
+    };
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;
@@ -357,8 +432,9 @@ export interface EntityStats {
     /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
     waryRetreat?: boolean;
     /**
-     * Moves a Seal Trap has shut (doc 30 §1.2) — a set by contract, an array
-     * by type: stats cross the MP wire and survive a quicksave, and a `Set`
+     * Moves shut by a Seal Trap (doc 30 §1.2) or by a bag item of a body it
+     * hit (doc 88 §8 EX-6b), both through `seal-move.ts`. A set by contract,
+     * an array by type: stats cross the MP wire and survive a quicksave, and a `Set`
      * serialises to `{}`. Cleared with the rest of the floor state on the
      * stairs. `canEntityUseMove` is the one gate that reads it.
      */
@@ -405,6 +481,17 @@ export interface EntityStats {
      * (`CombatSheet.abilityOverride`) and in presence (`ab`).
      */
     abilityOverride?: string;
+    /**
+     * AI Brooch (doc 88 §8 EX-6g): the one type a hit turned this body into,
+     * already IN `types`, and the types it had before (`own`), which come back
+     * when the item leaves the bag or the floor ends. Written only by
+     * `shiftBodyType`. On stats for `pinchWarped`'s reason: a leader switch
+     * keeps it, and the stairs clear it (`statsAfterRebuild`). `to` reaches
+     * the party on the combat sheet (`CombatSheet.typeShift`) and in presence
+     * (`ty`), and the damage calc through `retypedContext` (`live-types.ts`,
+     * which also says how it meets a Soak: the latest change wins).
+     */
+    typeShift?: { readonly to: ExclusiveType; readonly own: readonly TypeName[] };
     /**
      * Commander (#6486, part 21): set once a Commander holder near this
      * Dondozo has raised its stats on this floor (`abilityCommandedPartner`),
@@ -481,6 +568,16 @@ export interface EntityStats {
      * Plain data like the rest of stats, so it survives a quicksave.
      */
     stageResetTurn?: number;
+    /**
+     * A wild Pokémon that runs from the team instead of fighting it: while it
+     * sees a foe it steps away, over tiles that foe could stand on too
+     * (`EnemyAI.decide`). It fights when it has no step to take, and out of
+     * sight it behaves as any wild Pokémon. It never leaves the floor. Read
+     * on an enemy only. On stats for `pinchWarped`'s reason: a leader switch
+     * rebuilds every foe and keeps its stats (`captureEnemyCarry`). Absent
+     * on every ordinary foe.
+     */
+    runsFromFoes?: boolean;
 }
 
 /**
@@ -547,6 +644,13 @@ export interface DungeonEntity {
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
     /**
+     * A wild Spinda's spot seed (doc 94 §7, `wildSpotSeed`), off the floor's
+     * seed and its id; a recruit keeps it as its roster `spotSeed`. Absent
+     * for every other body, and for a Spinda on a floor with no seed (stock
+     * spots). An ally's spots come from its roster entry (`spriteVariantFor`).
+     */
+    spotSeed?: number;
+    /**
      * Mega forme suffix ('Mega' | 'Mega-X' | 'Mega-Y') when the holder is
      * mega-evolved via a held stone (2026-07-16). Drives the sprite variant
      * and the HUD badge; stats/types/ability already reflect the mega.
@@ -606,6 +710,16 @@ export interface DungeonEntity {
      */
     cudChew?: { itemKey: string; turnsLeft: number };
     /**
+     * Neutralizing Gas: the cloud of the floor this body stands on, which
+     * names the bodies there that hold the ability (`held-abilities.ts`).
+     * The turn engine owns one per floor and hands it to every body on the
+     * floor (`TurnEngine.settleNeutralizingGas`), so the state is the
+     * floor's, never a module's. `activeAbilities` reads it. Absent on a
+     * body no engine has settled: nothing is suppressed. Every screen works
+     * it out from the bodies it sees: never on the wire.
+     */
+    neutralizingGas?: NeutralizingGasCloud;
+    /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
      * shopkeeper minding his carpet. Still solid (the grid holds it), still
      * targetable by the player, but ignored by AI until provoked. Hitting
@@ -651,6 +765,11 @@ export interface DungeonEntity {
      */
     warpTo?(pos: GridPosition, direction?: Direction8): void;
     playFaint?(): Promise<void>;
+    /**
+     * The leader's turn on the spot as it goes down (`faint-spin.ts`). Its
+     * body stays up, so it has no `playFaint`; nothing waits for this.
+     */
+    playFaintSpin?(): void;
     playDamageFlash?(): Promise<void>;
     /** Play the "Double" speed-up animation if available. */
     playSpeedUpAnim?(): Promise<void>;
@@ -767,7 +886,8 @@ export interface TurnEngineContext {
     isLavaAt?(pos: GridPosition): boolean;
     /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —
      *  without this a non-host's thrown seed slept the enemy on their
-     *  screen only while the host's authoritative AI kept attacking. */
+     *  screen only while the host's authoritative AI kept attacking. Also
+     *  the type a wild Pokémon's own move spent (Double Shock, doc 98). */
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
     /**
      * MP: replicate stat changes an ABILITY put on an enemy that was not
@@ -794,6 +914,31 @@ export interface TurnEngineContext {
      * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
      */
     arrivedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Core Enforcer (doc 83 §3.11): `entity` has used a move or the regular
+     * attack this turn. The resolver tells it at the top of every strike it
+     * resolves (`resolveStrike`); the turn engine keeps the record until
+     * the round's world phase (`TurnEngine.actedThisTurn`). Absent in a
+     * context with no turn: nothing is recorded.
+     */
+    noteActed?(entity: DungeonEntity): void;
+    /**
+     * Core Enforcer (doc 83 §3.11): has `entity` already used a move or the
+     * regular attack this turn (`noteActed`)? A step or an item is not a
+     * move. Absent in a context with no turn: no, so the move lays nothing.
+     */
+    hasActedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): did one of
+     * `entity`'s stats rise this turn (`TurnEngine.statsRoseThisTurn`, kept
+     * by `noteStatsRose`)? Absent in a context with no turns: no.
+     */
+    statsRoseThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * A stage or travel-speed raise just landed on `entity`
+     * (`noteStageRaises` in `stats-rose.ts`, the one caller). No draws.
+     */
+    noteStatsRose?(entity: DungeonEntity): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**
@@ -803,6 +948,21 @@ export interface TurnEngineContext {
      * number, which a holder there never sees. Absent: a solo floor.
      */
     partyFloor?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): can a trap laid here be sprung, with its
+     * holder striking out of its own turn (`springTrap`)? True only on the
+     * dungeon engine of a solo floor (`TurnEngine.trapsSpring`). Absent or
+     * false: a party floor, whose wire has no out-of-turn strike, and the
+     * Colosseum, so the move is the plain strike on its own turn there.
+     */
+    trapsSpring?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): a physical hit sprang `holder`'s striking
+     * reactive `state` (`CombatResolver.reflectDamage`). The engine spends
+     * the state and has the holder use the move that laid it once the
+     * strike that sprang it has resolved (`TurnEngine.answerTraps`).
+     */
+    springTrap?(holder: DungeonEntity, state: StatusType): void;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).
@@ -820,6 +980,12 @@ export interface TurnEngineContext {
      * `LogLine`. Never a finished sentence — see `log-line.ts`.
      */
     addMessage(key: string | LogLine, params?: LogParams): void;
+    /**
+     * Party floors (doc 100 §4.8): the line that says why the leader may not
+     * take what lies on `at`, or null when they may. Only another player's
+     * goods past the daily limit are ever refused. Absent solo.
+     */
+    floorItemRefusal?(at: GridPosition): LogLine | null;
     /**
      * An area move resolves its targets one at a time (doc 07 §3.5). Called
      * just before target `index` (0-based, the strike's order) is announced
@@ -948,8 +1114,8 @@ export interface TurnEngineContext {
      * go to `addMessage` (the engine's log when absent).
      */
     cureAfflictions?(target: DungeonEntity, addMessage?: AddMessage): StatusType[];
-    /** Take one named status off `target` (a replicated cure). True if it was there. */
-    cureStatusOnEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /** Take one named status off `target` (a replicated cure), `quiet` without its line. True if it was there. */
+    cureStatusOnEntity?(target: DungeonEntity, status: StatusType, quiet?: boolean): boolean;
     /**
      * Belly Drum's price (move-support `BELLY_DRUM_MOVE`): set `entity`'s
      * Belly to `keep`. `'paid'` when it had more than that, `'short'` when it
@@ -1043,6 +1209,13 @@ export interface TurnEngineContext {
      * past empty is a no-op, not a negative.
      */
     spendExtraPp?(entity: DungeonEntity, moveName: string, amount: number): void;
+    /**
+     * `body` lost HP to damage: its `ppOnDamage` bag item may give one of its
+     * moves a PP back (doc 88 §8 EX-6f). Does nothing, and draws nothing, for
+     * a body without the item, one that fell, or one whose PP this client does
+     * not keep.
+     */
+    restorePpFromDamage?(body: DungeonEntity): void;
     /**
      * Trump Card: the PP `entity` has left of `moveName` as a fraction of
      * its max, read after this use paid. Undefined when nothing tracks that
@@ -1173,7 +1346,17 @@ export interface DamageTrace {
 }
 
 /** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
-export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+export type MoveLockReason =
+    | 'taunt'
+    | 'terrified'
+    | 'torment'
+    | 'disable'
+    | 'encore'
+    | 'healBlock'
+    /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
+    | 'repeatLockout'
+    /** Throat Chop: a move the dex flags as sound (doc 83 §3.11). */
+    | 'throatChop';
 
 export interface MoveSlotSnapshot {
     name: string;
@@ -1196,9 +1379,11 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus gray the slot and say this reason in words; the
-     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
-     * player learns it before casting, not from the log after.
+     * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
+     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * gray the slot and say this reason in words; the engine refuses the
+     * same casts (`TurnEngine.moveLockReason`), so the player learns it
+     * before casting, not from the log after.
      */
     lockedBy?: MoveLockReason;
     /**

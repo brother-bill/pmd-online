@@ -58,17 +58,17 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
         ]);
         expect(FLOWER_COLOUR_TINT.pink).toBe(0xf09ac0);
         expect(FLOWER_COLOUR_TINT.green).toBe(0x6fbf5a);
-        // The art order's first seeds, one system each.
+        // The nine nothing handed out rotate through the shop (owner, 2026-12-22).
         expect(Object.fromEntries(ROWS.filter(([, row]) => row.firstSeed.kind !== 'shop').map(([id, row]) => [id, row.firstSeed]))).toEqual({
-            sunflower: { kind: 'resident', species: 'grass' },
-            cosmos: { kind: 'dungeon', theme: 'meadow' },
-            hyacinth: { kind: 'fishing' },
-            mum: { kind: 'story', act: 2 },
-            windflower: { kind: 'dungeon', theme: 'sky' },
-            bellflower: { kind: 'resident', species: 'chimecho' },
-            orchid: { kind: 'dungeon', theme: 'jungle' },
-            poppy: { kind: 'dungeon', theme: 'grass' },
-            lotus: { kind: 'fishing' },
+            sunflower: { kind: 'rotation' },
+            cosmos: { kind: 'rotation' },
+            hyacinth: { kind: 'rotation' },
+            mum: { kind: 'rotation' },
+            windflower: { kind: 'rotation' },
+            bellflower: { kind: 'rotation' },
+            orchid: { kind: 'rotation' },
+            poppy: { kind: 'rotation' },
+            lotus: { kind: 'rotation' },
             gracidea: { kind: 'story', act: 3 },
         });
         // A dungeon first seed names a theme some dungeon really has.
@@ -87,7 +87,8 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
 
             it('has a whole genotype table that wears only its declared colours', () => {
                 expect(Object.keys(row.table).sort()).toEqual([...ALL_GENOTYPES].sort());
-                expect([...new Set(Object.values(row.table))].sort()).toEqual([...row.colours].sort());
+                expect([...new Set([...Object.values(row.table), ...(row.specialCross ? [row.specialCross.child] : [])])].sort())
+                    .toEqual([...row.colours].sort());
                 for (const colour of row.colours) {
                     expect(FLOWER_COLOURS, colour).toContain(colour);
                     expect(typeof lookup(`story.home.garden.colour.${colour}`), colour).toBe('string');
@@ -95,9 +96,16 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
                 for (const genes of ALL_GENOTYPES.filter(g => g.endsWith('0'))) expect(row.table[genes]).toBe('white');
             });
 
-            it('keeps its hybrid in the 222 slot alone', () => {
-                expect(row.hybrids.length).toBeLessThanOrEqual(1);
-                for (const colour of row.hybrids) {
+            it('keeps its hybrid in the 222 slot alone, and a special cross out of the table', () => {
+                const special = row.specialCross;
+                if (special) {
+                    expect(row.hybrids).toContain(special.child);
+                    expect(Object.values(row.table)).not.toContain(special.child);
+                    expect(Object.values(row.table)).toContain(special.parents);
+                }
+                const slot = row.hybrids.filter(colour => colour !== special?.child);
+                expect(slot.length).toBeLessThanOrEqual(1);
+                for (const colour of slot) {
                     expect(row.colours).toContain(colour);
                     expect(Object.entries(row.table).filter(([, c]) => c === colour).map(([g]) => g)).toEqual(['222']);
                 }
@@ -138,7 +146,7 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
             });
 
             it('says how its first seed is found, and is on the Wares roll only if that is the shop', () => {
-                expect(['shop', 'dungeon', 'fishing', 'resident', 'story']).toContain(row.firstSeed.kind);
+                expect(['shop', 'rotation', 'dungeon', 'fishing', 'resident', 'story']).toContain(row.firstSeed.kind);
                 // A shop species is bought as a bed: at least one bed is on the
                 // counter. Any other species' first seed is its system's to hand out.
                 const sold = Object.keys(row.beds).filter(id => id !== row.wildRow && FURNITURE_REGISTRY[id].shopWeight !== 0);

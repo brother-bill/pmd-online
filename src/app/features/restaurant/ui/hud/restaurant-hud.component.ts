@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
@@ -22,6 +22,7 @@ import {
     hudUpgrades,
     hudWatching,
 } from './restaurant-hud.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText } from './restaurant-hud.model';
 
 /**
@@ -65,7 +66,7 @@ import type { HudText } from './restaurant-hud.model';
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
-    imports: [HeadChefMarkComponent, LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
+    imports: [LibToolTipDirective, HeadChefMarkComponent, LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[style.--cafe-frame]': 'frameUrl("hud_frame")',
@@ -128,7 +129,7 @@ import type { HudText } from './restaurant-hud.model';
                             variant="ghost"
                             class="menu"
                             [attr.aria-label]="t({ key: 'story.restaurant.hud.menu' })"
-                            [attr.title]="t({ key: 'story.restaurant.hud.menu' })"
+                            [libTooltip]="t({ key: 'story.restaurant.hud.menu' })" libTooltipPassEscape
                             (click)="openMenu()"
                         >
                             <img [src]="ui('hud_button_menu')" alt="" />
@@ -181,7 +182,7 @@ import type { HudText } from './restaurant-hud.model';
                                 <!-- What goes in it (section 16.3): a picture per ingredient, ticked once the kitchen has it. -->
                                 <ul class="steps" aria-hidden="true">
                                     @for (step of ticket.steps; track $index) {
-                                        <li [class.done]="step.done" [attr.title]="t(step.label)">
+                                        <li [class.done]="step.done" [libTooltip]="t(step.label)" libTooltipPassEscape>
                                             @if (step.icon; as icon) {
                                                 <img class="step-icon" [class.chopped]="step.chopped" [src]="asset(icon)" alt="" />
                                             } @else {
@@ -199,7 +200,7 @@ import type { HudText } from './restaurant-hud.model';
                                 <!-- Where it goes (R23): a picture per station; the next one is boxed, the ones behind it ticked. -->
                                 <ol class="chain" aria-hidden="true">
                                     @for (step of ticket.chain; track step.stage) {
-                                        <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'" [attr.title]="t(step.label)">
+                                        <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'" [libTooltip]="t(step.label)" libTooltipPassEscape>
                                             <img class="stage-icon" [src]="asset(stageIcons[step.stage])" alt="" />
                                             @if (step.state === 'done') {
                                                 <img class="tick" [src]="ui('hud_icon_tick')" alt="" />
@@ -811,7 +812,8 @@ export class RestaurantHudComponent {
     }
 
     protected t(text: HudText): string {
-        const value = this.trans.instant(text.key, text.params);
+        const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
+        const value = this.trans.instant(text.key, params);
         return typeof value === 'string' ? value : text.key;
     }
 }

@@ -187,7 +187,8 @@ export class ScenePackPlayerService {
             maps: visit ? { goTo: entryId => visit.goTo(entryId) } : null,
         });
         const player = new ScenePackPlayer({
-            say: lines => session.say(lines, { disableClose: true }),
+            // A guest's Stop watching rides on every line (doc 90 §9.1).
+            say: lines => session.say(lines, { disableClose: true, sceneSkip: opts.party?.leave }),
             stage: build.stage,
             speech,
             // Leave on the banner ends the sitting at its next step.
