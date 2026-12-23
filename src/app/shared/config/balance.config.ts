@@ -6973,14 +6973,13 @@ export const BALANCE = {
          * Lv 16 starter against a Lv 9 opener (owner, 2026-10-30: "my army
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
-         * army's win share falls smoothly from the opener to the Final: 67,
-         * 64, 62, 59, 56 and 47% of the bouts `steady` plays (doc 64 v2
-         * §9.6, re-tuned on the `c756b77b` bank with the starter pick; §9.5
-         * had −3, 0, +4, +1, +11, +5). Uneven because the bank's rows are:
-         * bout 1's opponents are middle evolutions against a basic starter,
-         * bout 5's hordes of basic forms against an army with its giants.
+         * army's win share falls at every bout from the opener to the Final:
+         * 70, 63, 61, 60, 57 and 47% of the bouts `steady` plays (doc 64 v2
+         * §9.7, re-tuned 2026-12-23 on the `c6614ebc` bank; §9.6 had −2, +2,
+         * +5, +2, +9, +2 on `c756b77b`). Uneven because the bank's rows are:
+         * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [-2, 2, 5, 2, 9, 2],
+        opponentLevelGap: [1, 1, 3, 6, 11, 6],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

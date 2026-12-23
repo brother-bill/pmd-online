@@ -40,7 +40,7 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 Three of them change this design once their tickets land: fights start at 1×
 (§2.4 has 3×), control is open from turn 1 in every bout (§2.2 recommended it;
 the shipped numbers are still v1's), and `opponentLevelGap` is tuned again
-(§9.6). Each ticket updates the section it changes.
+(done 2026-12-23, §9.7). Each ticket updates the section it changes.
 
 ### The starter pick (2026-10-30)
 
@@ -262,16 +262,16 @@ What follows from them, decided by this run (each is in its section):
 
 | Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1 | Opening Bell | 1 | 1 | 12 | 10 (−2) | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 16 | 18 (+2) | 12 × 8 | 200 |
-| 3 | 4 | — | 3 | 3 | 20 | 25 (+5) | 14 × 8 | 350 |
-| 4 | 6 | Main Card | 4 | 4 | 25 | 27 (+2) | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 30 | 39 (+9) | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 38 (+2) | **16 × 10** | **1,500** (the bonus) |
+| 1 | 1 | Opening Bell | 1 | 1 | 12 | 13 (+1) | 12 × 8 | 100 |
+| 2 | 3 | — | 2 | 2 | 16 | 17 (+1) | 12 × 8 | 200 |
+| 3 | 4 | — | 3 | 3 | 20 | 23 (+3) | 14 × 8 | 350 |
+| 4 | 6 | Main Card | 4 | 4 | 25 | 31 (+6) | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 41 (+11) | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 42 (+6) | **16 × 10** | **1,500** (the bonus) |
 
 (Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
-2026-10-31 on the `c756b77b` bank, §9.6, where §9.5 had −3, 0, +4, +1,
-+11 and +5. #3137 had the army
+2026-12-23 on the `c6614ebc` bank, §9.7, where §9.6 had −2, +2, +5, +2,
++9 and +2. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -294,8 +294,7 @@ army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
   spread (an elite stays above its horde). The gap, not the army level, sets
   how hard each bout is, and it is the number the player sees beside their
   own (owner, 2026-10-30; §9.5). It is uneven because the bank's rows are:
-  bout 1's opponents are middle evolutions (Kadabra, Vigoroth, Onix) against
-  a basic starter, and bout 5's are hordes of basic forms.
+  bout 5's, say, are hordes of basic forms.
 - **The pit** (`pits`) is cut for 6 a side, never larger than the ladder
   row's: the front lines stay `frontGap` apart, and the formation area (3
   columns × the pit's height) holds 24 tiles at least.
@@ -830,8 +829,8 @@ screen opens.
 
 #3137 measured the prizes and the fee against the army bots and kept the
 prizes; the fee went from 500 to 300 (§9.4). The owner lowered it to 100
-on 2026-11-04 ("300 feels like a lot"); the bot tables in §9 were measured
-at 300 and have not been re-run.
+on 2026-11-04 ("300 feels like a lot"). §9.7's bot tables are measured at
+100, the older ones in §9 at 300 or more.
 
 **E1 — Prize curve.** *Decided:* **back-loaded**. With the 100 fee and
 bout 1 at 50 (owner, 2026-11-04) the cheapest loop still loses: "win bout 1,
@@ -1511,6 +1510,101 @@ three shards; the bots' results do not depend on whether the oracle runs):
   floor). It is set by the ramp: once the opener is at 67%, each later bout
   can only fall from it. Moving the floor, or giving the run a third heart,
   is a target change for the owner, not a gap to tune.
+
+### §9.7 Re-tuned on the `c6614ebc` bank (2026-12-23)
+
+Finding 5 of the [polish report](64-colosseum-polish.md). §9.6's gaps were
+tuned on `simVersion c756b77b`, and the bank has been rebuilt several times
+since (§11.6) without a new check. This is the same measurement on the
+shipped `bank.vc6614ebc.json`, with the same run seeds and 2,000 runs a bot.
+
+**What changed** (`BALANCE.colosseum`; the prizes, the fee, the hearts,
+`armyLevel` and the bank did not):
+
+| Knob | Was | Now |
+|---|---|---|
+| `opponentLevelGap` | −2, +2, +5, +2, +9, +2 | **+1, +1, +3, +6, +11, +6** |
+
+The card now reads Lv 12 against Lv 13, 16 against 17, 20 against 23, 25
+against 31, 30 against 41, and 36 against 42.
+
+**Runs**: `steady`'s win share of the bouts it played.
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| before, §9.6's gaps | **87.4%** | 57.6% | 45.9% | **80.2%** | 60.6% | 62.5% |
+| after | **70.3%** | **63.3%** | **61.0%** | **59.7%** | **56.8%** | **47.3%** |
+
+Every bout is now harder than the one before it, and the Final is the
+biggest step (9.5pp).
+
+**Curve** (`curve`, 32 cards × 60 sims, no kit) at §9.6's gaps: 83.3, 42.5,
+31.3, 62.4, 44.1 and 35.3%. Its suggestion (+1, −1, +2, +5, +14, +8) aims at
+§9.5's no-kit shares, so it was only the first guess, as in §9.6.
+
+**Reach and Poké**, before → after:
+
+| Bot | Final | Champion | Mean net | P(net > 0) |
+|---|---|---|---|---|
+| `random` | 22.3% → 17.2% | 8.5% → 4.6% | 387 → 236 | 42.7% → 44.0% |
+| `steady` | 42.9% → **37.2%** | 26.8% → **17.6%** | 1,150 → **819** | 57.1% → 58.3% |
+| `typer` | 46.8% → 39.7% | 28.6% → 18.3% | 1,249 → 853 | 61.9% → 60.5% |
+| `spender` | 45.2% → 37.6% | 23.1% → 13.4% | 797 → 466 | 48.3% → 40.3% |
+| `oracle` (300 runs) | not run → 76.3% | not run → 50.0% | not run → 2,054 | not run → 75.7% |
+| `quitter` | — | — | 424 → 386 | 52.0% → 48.1% |
+| `restart1` / `2` / `3` | | | −56 / 59 / 199 → −65 / 62 / 235 | |
+
+These are the first tables at the 100 fee and the 50 prize for bout 1
+(owner, 2026-11-04), so the net columns do not compare with §9.6's.
+
+**Targets** (§13.2, `runs --check --shards 3`): all but one pass, so the
+check **exits 1**.
+
+| Target | Before | After | |
+|---|---|---|---|
+| `steady` reaches the Final, 35–55% | 42.9% | 37.2% | pass |
+| `steady` wins the Final, 15–30% | 26.8% | 17.6% | pass |
+| `steady` wins the opener, 60–75% | **87.4%** | 70.3% | pass (missed before) |
+| `steady`'s share never rises by more than 2pp a bout | **+34.3pp** | −1.3pp (it never rises) | pass (missed before) |
+| `steady` mean net > 0 | 1,150 | 819 | pass |
+| `random` mean net below `steady`'s | 387 | 236 | pass |
+| `restart1`–`3` earn less a minute than `steady` | −64, 41, 103 against 401 | −74, 43, 123 against 295 | pass |
+| `restart1` loses Poké | −56 | −65 | pass |
+| `restart2` loses Poké | **+59** | **+62** | **miss, before and after** |
+| a run pays at most 5,400 | 5,400 | 5,400 | pass |
+| draw rate < 3% | 0.1% | 0.0% | pass |
+
+**No gaps can make `restart2` lose Poké.** It cashes out after bout 2, so it
+nets 50 × (bout 1's win share) + 200 × (bout 2's) − 100. The opener must be
+won at least 60% of the time, so bout 2 would have to be won less than 35%
+of the time. No later bout may then rise by more than 2pp, and with 2 hearts
+at most about 10% of runs would reach the Final, against a floor of 35%.
+The target was set at the 300 fee (§9.4). The 100 fee broke it: §5.1 E1
+already says that cashing out after two won bouts pays (250 − 100). The other
+half of the farm rule still holds: `restart2` earns 43 Poké a minute, against
+295 for playing on.
+
+**How it was tuned** (`runs` with `COLOSSEUM_BOTS=steady`, about a minute a
+pass on three shards):
+
+| Gaps | Opener | Max rise | Final reach | Champion | Fails (`steady`'s targets) |
+|---|---|---|---|---|---|
+| −2, +2, +5, +2, +9, +2 (§9.6) | 87.4% | +34.3pp | 42.9% | 26.8% | opener, rise |
+| +1, +1, +2, +6, +10, +4 | 70.3% | +5.3pp | 40.1% | 20.8% | rise |
+| +1, +1, +3, +6, +10, +4 | 70.3% | +1.1pp | 38.1% | 20.2% | — |
+| +1, +1, +3, +6, +11, +4 | 70.3% | −1.3pp | 37.2% | 19.8% | — |
+| **+1, +1, +3, +6, +11, +6** | 70.3% | −1.3pp | 37.2% | 17.6% | — |
+
+**Behavior (decided, 2026-12-23)**:
+
+- **The Final's gap is +6, not +4.** Both pass. At +4 the Final was a 3.6pp
+  step, smaller than the one from bout 1 to bout 2, and §1.1 wants the Final
+  to be the biggest.
+- **The `restart2` target stays as it is and stays missed.** Dropping it, or
+  changing the fee or the prizes, is the owner's call (Open items).
+- **The full check now takes about 3 hours** on three shards, nearly all of
+  it the oracle (about 135 CPU-seconds a run). `COLOSSEUM_BOTS` without the
+  oracle takes about 8 minutes and checks every target.
 
 ---
 
@@ -2707,7 +2801,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [-2, 2, 5, 2, 9, 2],      // 2026-10-31 on the c756b77b bank (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [1, 1, 3, 6, 11, 6],      // 2026-12-23 on the c6614ebc bank (§9.7); 2026-10-31 had [-2, 2, 5, 2, 9, 2] (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2719,7 +2813,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5, §9.6)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.7)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -2802,10 +2896,11 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-10-31 (§9.6), on `simVersion c756b77b` with the
-starter pick: every target passes after `opponentLevelGap` was re-tuned.
-At §9.5's gaps `steady`'s opener was 75.9%, which missed. Re-run
-`curve` and `runs --check` whenever `simVersion` or the starter rules move.
+Last measured on 2026-12-23 (§9.7), on `simVersion c6614ebc`, after
+`opponentLevelGap` was re-tuned: every target passes but `restart2` loses
+Poké (+62). That one cannot pass at the 100 fee, whatever the gaps (§9.7),
+so `runs --check` exits 1 until the owner settles it. Re-run `curve` and
+`runs --check` whenever `simVersion` or the starter rules move.
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
@@ -2855,7 +2950,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 9. **Small fights swing harder.** A 1v1 opener and N v N bouts make a single
    type matchup decisive (the owner wants "pokemon variance"). *Mitigation:*
    ~~three hearts~~ two hearts (2026-10-30), the offers after a loss, an
-   opener tuned for the army (`steady` wins ~~83.5%~~ ~~70.2%~~ 67.0% of 1v1s, §9.5, §9.6),
+   opener tuned for the army (`steady` wins ~~83.5%~~ ~~70.2%~~ ~~67.0%~~ 70.3% of 1v1s, §9.5–§9.7),
    and `opponentCap` as a knob if N v N proves too swingy or too easy.
 7. **The Final bet reads as gambling.** *Mitigation:* §6.2 B5 (no odds on
    screen, no "win it back"), and it is one optional choice a run, on
@@ -3652,6 +3747,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
   first.
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
+- none (the owner's call, reported with the 2026-12-23 re-tune) **`restart2`
+  cannot lose Poké at the 100 fee** (§9.7), so `runs --check` exits 1. Either
+  the target goes, keeping "earns less a minute than `steady`", or the fee or
+  the first two prizes change.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 
