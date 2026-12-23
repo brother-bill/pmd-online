@@ -2,6 +2,8 @@ import { CROPS, cropOf, type CropId } from './crops.config';
 import { FLOWER_SPECIES, FLOWER_STAGE_LADDER, isFlowerRow, type FlowerSpecies, type FlowerStage } from './flower-genetics';
 import type { FurnitureDef } from './furniture-registry';
 import type { CampId } from './terrain-registry';
+import { artPreview } from '../lib/graphics/art-preview';
+import { packFlowerModelId, packFlowerRow, packFlowers } from './pack-flowers.config';
 
 /**
  * The 3D models a view may ask `PmdModelLibrary` for (ticket #3303, step 5),
@@ -78,6 +80,8 @@ export interface ModelRow {
      * footprint stays an axis-aligned box. Absent: the file already faces +Z.
      */
     readonly frontYaw?: number;
+    /** The art reset's preview candidate (`art-preview.ts`, dev only): drawn as the file has it, with no smoothing and no grade. */
+    readonly authored?: boolean;
 }
 
 /** The file a view at `tier` fetches for a row: `path`, or its tier's beside it. */
@@ -671,6 +675,22 @@ export const MODEL_REGISTRY = {
     'lake_signboard': shipped('lake_signboard', LAKE_MODEL_SIZES.lake_signboard, 0.500),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
+// The art reset's preview candidates, on a developer's page only (`art-preview.ts`): drawn as their files have them.
+for (const id of artPreview().ids) {
+    const row = (MODEL_REGISTRY as Readonly<Record<string, ModelRow>>)[id];
+    if (row) Object.assign(row, { scale: 1, yOffset: 0, frontYaw: 0, authored: true });
+}
+
+// The pack flowers' rows, where they stand (`pack-flowers.config.ts`).
+if (packFlowers()) {
+    for (const species of FLOWER_SPECIES) {
+        for (const stage of [...FLOWER_STAGE_LADDER, 'wilted'] as const) {
+            const id = packFlowerModelId(species, stage);
+            if (id) Object.assign(MODEL_REGISTRY, { [id]: packFlowerRow(id) satisfies ModelRow });
+        }
+    }
+}
+
 export type ModelId = keyof typeof MODEL_REGISTRY;
 
 export const MODEL_IDS = Object.keys(MODEL_REGISTRY) as readonly ModelId[];
@@ -740,9 +760,12 @@ export function yardModelId(furnitureId: string): string {
  * order §3): the shared `flower_seed` or `flower_sprout`, and the species'
  * `flower_<species>_bloom` for a bud, a bloom or a wilt. The camp renderer
  * poses the bloom model for the other two (its `head` node scaled down for a
- * bud, tipped forward for a wilt) and tints its `petals` mesh.
+ * bud, tipped forward for a wilt) and tints its `petals` mesh. Where the
+ * pack flowers stand it is their slot (`packFlowerModelId`).
  */
 export function flowerModelId(species: FlowerSpecies, stage: FlowerStage): string {
+    const pack = packFlowers() ? packFlowerModelId(species, stage) : null;
+    if (pack) return pack;
     if (stage === 'seed' || stage === 'sprout') return `flower_${stage}`;
     return `flower_${species}_bloom`;
 }

@@ -378,6 +378,24 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         scene.dispose();
     });
 
+    it('plays an effect over spots of the caller\'s own, until it is asked for no more', async () => {
+        const { scene, stage } = open(SCENE_ROOM, () => frameWith({}));
+        const at = (x: number) => ({ x, y: 1, z: 0, startedMs: 0 });
+        scene.playAt(new Map([['petals', [at(0), at(1)]]]));
+        await settle();
+        scene.start();
+        callback!(16);
+        const mesh = () => stage.getObjectByName('home-3d-ambience') as THREE.Mesh<THREE.InstancedBufferGeometry> | undefined;
+        expect(mesh()!.geometry.instanceCount).toBe(2);
+        scene.playAt(new Map([['petals', [at(0), at(1), at(2)]]]));
+        callback!(32);
+        expect(effectDraws(stage)).toBe(1);
+        expect(mesh()!.geometry.instanceCount).toBe(3);
+        scene.playAt(new Map());
+        expect(mesh()).toBeUndefined();
+        scene.dispose();
+    });
+
     it('draws nothing, and raises nothing, when the manifest has no sheet or the picture never comes', async () => {
         const layout: RoomLayout = { ...SCENE_ROOM, placed: [...SCENE_ROOM.placed, item(carpet.id, 1, 4)] };
         const missing = open(layout, () => frameWith({}), { sheet: null });

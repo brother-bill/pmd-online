@@ -795,7 +795,7 @@ test.describe('desktop, 2560x1440', () => {
         const { page } = game;
 
         // The house, where the dock holds the most in 2D (the shared page
-        // chose 2D): the chat's resting form, Decorate and Residents. A
+        // pins 2D): the chat's resting form, Decorate and Residents. A
         // cabin (tier 0 is a tent), with Phaser's loop asleep for the write.
         // The square's chat stands up first: leave before it does and the
         // house's dock has no chat item (measured against the e2e build,

@@ -8,7 +8,7 @@ import { DEPOSIT_BOXES } from '../../../../shared/config/deposit-box.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
-import { FLOWER_SPECIES, wildRowFor } from '../../../../shared/config/flower-genetics';
+import { FLOWER_SPECIES, FLOWER_SPECIES_DEFS, wildRowFor } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, POKE_MONEY_ITEM_ID, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
@@ -175,6 +175,7 @@ function addWaresSources(index: SourceIndex): void {
     }
     for (const id of [WATERING_CAN_ID, ...GARDEN_CAN_IDS]) add(index, registryKey(id), 'wares', 'Wares garden shelf');
     for (const species of FLOWER_SPECIES) {
+        if (FLOWER_SPECIES_DEFS[species].retired) continue;
         add(index, registryKey(wildRowFor(species)), 'wares', 'Wares garden shelf, once the Garden Ledger has the species');
     }
     for (const id of [...WORKSHOP_STATIONS, ...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]) {

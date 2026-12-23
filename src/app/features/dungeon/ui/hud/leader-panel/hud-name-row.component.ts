@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 /**
@@ -14,13 +15,14 @@ import { TranslationService } from '@singularity/ngx-utils';
     selector: 'app-dungeon-hud-name-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibToolTipDirective],
     template: `
         @if (shiny()) {
         <span class="shiny" role="img" [attr.aria-label]="t('dungeon.hud.shiny')">✨</span>
         }
         <span class="name" [class.foldable]="foldName()">{{ name() }}</span>
         @if (mega()) {
-        <span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">{{ t('dungeon.hud.mega') }}</span>
+        <span class="tag mega-tag" [libTooltip]="t('dungeon.hud.mega_evolved')" libTooltipPassEscape>{{ t('dungeon.hud.mega') }}</span>
         } @if (capped()) {
         <span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>
         } @if (level() !== undefined) {

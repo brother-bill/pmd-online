@@ -1,5 +1,11 @@
 # Themed tier-1 houses (#2474): sixteen hero-starter designs
 
+**Retired in 2D, 2026-12-21 (owner):** every hero has the plain house there, so
+nothing draws the 32 `House_Hero_*` sheets any more. They stay on the CDN until
+the owner approves removing them. The designs live on as the 3D camp's
+`house_h1sNN` models. No new starter needs a design. The rest of this page is
+the record from before that.
+
 The owner accepted the sixteen themed tier-1 exteriors on 2026-11-10: one
 112×112 RGBA day picture per starter line, from
 `~/pokemon-assets/custom/houses/starter-concepts-20261109-fixed/` on the

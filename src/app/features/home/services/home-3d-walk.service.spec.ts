@@ -48,36 +48,43 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it('stays in 2D on a device without WebGL2', () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup('no-webgl');
+    it('stays in 2D on a device without WebGL2, and offers no way to a view it cannot draw', () => {
+        const { walk, flush } = setup('no-webgl');
         walk.enterRoom();
         flush();
-        walk.toggle();
+        expect(walk.offered()).toBe(false);
+        walk.to3d();
         flush();
         expect(walk.isOpen()).toBe(false);
-        expect(preference.renderer()).toBe('3d');
     });
 
-    it('honours a stored 2D override on automatic room entry', () => {
+    it("walks in 3D for a player whose device stored 2D before the choice was gone", () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
         const { walk, preference, flush } = setup();
         walk.enterRoom();
         flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(preference.choice()).toBe('2d');
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(walk.isOpen()).toBe(true);
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
-    it('carries the camp\'s 3D through the door over a stored 2D room choice, for that visit only', async () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+    it("stays in a test's pinned 2D on room entry", () => {
         const { walk, preference, flush } = setup();
+        preference.setRenderer('2d');
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
+    it('carries the camp\'s 3D through the door over a pinned 2D room, for that visit only', async () => {
+        const { walk, preference, flush } = setup();
+        preference.setRenderer('2d');
         walk.carryThroughDoor('3d');
         walk.enterRoom();
         flush();
         expect(walk.isOpen()).toBe(true);
         expect(walk.renderer()).toBe('3d');
-        // The stored choice is the player's, untouched by the walk in.
+        // The pin is untouched by the walk in.
         expect(preference.choice()).toBe('2d');
         await walk.leaveRoom(true);
         flush();
@@ -87,19 +94,16 @@ describe('Home3dWalkService', () => {
         expect(walk.renderer()).toBe('2d');
     });
 
-    it("drops the door's carry when the editor's own toggle stores a choice: a press in the room wins, as J's does", () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
-        const { walk, preference, flush } = setup();
-        walk.carryThroughDoor('3d');
+    it("drops the door's 2D carry when the player asks for 3D", () => {
+        const { walk, flush } = setup();
+        walk.carryThroughDoor('2d');
         walk.enterRoom();
         flush();
-        expect(walk.renderer()).toBe('3d');
-        // The docked surface's "2D view": `chose()`, then the stored 2D.
-        walk.chose();
-        preference.setRenderer('2d');
-        flush();
-        expect(walk.renderer()).toBe('2d');
         expect(walk.isOpen()).toBe(false);
+        walk.to3d();
+        flush();
+        expect(walk.renderer()).toBe('3d');
+        expect(walk.isOpen()).toBe(true);
     });
 
     it('never mounts the yard pane', () => {
@@ -155,21 +159,37 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it('honours 2D and remembers both toggle directions; ignores the plot', () => {
-        const { walk, preference, flush } = setup();
-        preference.setRenderer('2d');
-        walk.toggle();
-        expect(preference.renderer()).toBe('2d');
+    it('offers 3D only to a walker standing in a room whose 3D failed, and to3d opens it', () => {
+        const { walk, editorOpen, preference, flush } = setup();
+        // Outdoors: no room to show.
+        expect(walk.offered()).toBe(false);
         walk.enterRoom();
         flush();
+        // Up already: nothing to offer.
+        expect(walk.offered()).toBe(false);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        walk.fail('chunk');
+        flush();
         expect(walk.isOpen()).toBe(false);
-        walk.toggle();
+        expect(walk.held()).toBe(true);
+        expect(walk.offered()).toBe(true);
+        // The editor has a "3D view" of its own.
+        editorOpen.set(true);
+        flush();
+        expect(walk.offered()).toBe(false);
+        walk.to3d();
+        expect(walk.held(), 'nothing to press for with the editor up').toBe(true);
+        editorOpen.set(false);
+        flush();
+        expect(walk.offered()).toBe(true);
+        walk.to3d();
         flush();
         expect(walk.isOpen()).toBe(true);
-        walk.toggle();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        expect(localStorage.getItem('pmd:home-renderer')).toBe('2d');
+        expect(walk.held()).toBe(false);
+        expect(walk.interrupted()).toBe(false);
+        expect(walk.offered()).toBe(false);
+        expect(preference.renderer()).toBe('3d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
     it('hands off to the full-view editor and remounts when it closes', async () => {
@@ -278,16 +298,13 @@ describe('Home3dWalkService', () => {
         expect(preference.choice()).toBeNull();
     });
 
-    it('a lost context leaves a stored 3D choice as it was, and the next visit stays 2D this session (owner 2026-11-19)', async () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup();
+    it('the visit after a lost context stays 2D this session (owner 2026-11-19)', async () => {
+        const { walk, flush } = setup();
         walk.enterRoom();
         flush();
         walk.contextLost();
         flush();
         expect(walk.isOpen()).toBe(false);
-        expect(preference.choice()).toBe('3d');
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
         await walk.leaveRoom();
         // The notice goes with the room; the hold does not.
         expect(walk.interrupted()).toBe(false);
@@ -295,16 +312,16 @@ describe('Home3dWalkService', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(walk.held()).toBe(true);
-        expect(preference.choice()).toBe('3d');
+        expect(walk.offered()).toBe(true);
     });
 
-    it('after a lost context the toggle leads to 3D, the view not on screen', () => {
+    it('after a lost context "3D view" brings 3D back', () => {
         const { walk, preference, flush } = setup();
         walk.enterRoom();
         flush();
         walk.contextLost();
         flush();
-        walk.toggle();
+        walk.to3d();
         flush();
         expect(preference.choice()).toBe('3d');
         expect(walk.interrupted()).toBe(false);

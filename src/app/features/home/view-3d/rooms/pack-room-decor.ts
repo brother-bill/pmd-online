@@ -1,0 +1,200 @@
+import { PACKS_URL } from '../../../../shared/config/pack-assets';
+
+/**
+ * The furnished rooms' decorating, as data: what stands where, on what. A
+ * room is rebuilt from this list after every change, so its seats, doors,
+ * lamplight and walk always match it. Free of three.js.
+ */
+
+/** Where the server of the packs lists the packs' single pieces, and keeps their pictures. */
+export const PACK_ROOM_CATALOG_URL = `${PACKS_URL}pack/`;
+/** The interactive pack's list, the square rooms', and the packs that are only on show. */
+export const PACK_ROOM_CATALOGS = ['catalog.json', 'catalog-squares.json', 'catalog-extras.json'] as const;
+
+/** How a piece is held up: by what is under it, by a wall, or by nothing to be seen (a hanging lamp, a garland). */
+export type DecorMount = 'stand' | 'wall' | 'free';
+
+/** Middle of the piece's underside in the set's own meters, and degrees about it from how the pack stood it. */
+export interface DecorPose {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly turn: number;
+}
+
+export interface DecorPiece extends DecorPose {
+    readonly id: string;
+    /** The pack's room file it is from, and its name there. */
+    readonly file: number;
+    readonly name: string;
+    /** The piece it stands on, which carries it; null on the floor or a wall. */
+    readonly on: string | null;
+}
+
+/** The room itself: never picked up. */
+export function isShell(name: string): boolean {
+    return /(^|_)(Wall|Floor|Tiles|Wall_Bricks|Doorway|Column|Stairs|Raised_Platform|Wi[nm]dow|WIndow|Window_Opening)(_?\d+)*$/.test(name);
+}
+
+/**
+ * What each piece stands on, with no two holding each other up: whoever
+ * follows a piece down to the floor always gets there. A ring is broken at
+ * the piece it is first met from.
+ */
+export function unringed(pieces: readonly Pick<DecorPiece, 'id' | 'on'>[]): Map<string, string | null> {
+    const on = new Map(pieces.map(piece => [piece.id, piece.on]));
+    for (const { id } of pieces) {
+        const seen = new Set([id]);
+        for (let at = id, up = on.get(id) ?? null; up !== null; at = up, up = on.get(up) ?? null) {
+            if (seen.has(up)) {
+                on.set(at, null);
+                break;
+            }
+            seen.add(up);
+        }
+    }
+    return on;
+}
+
+/** A piece and everything it carries, itself first. */
+export function familyOf(pieces: readonly DecorPiece[], id: string): Set<string> {
+    const family = new Set([id]);
+    for (let size = 0; size !== family.size;) {
+        size = family.size;
+        for (const piece of pieces) if (piece.on !== null && family.has(piece.on)) family.add(piece.id);
+    }
+    return family;
+}
+
+export function normalTurn(turn: number): number {
+    return ((turn % 360) + 360) % 360;
+}
+
+/** Put a piece somewhere else, on something else; what it carries keeps its place on it. */
+export function carry(pieces: readonly DecorPiece[], id: string, to: DecorPose, on: string | null): DecorPiece[] {
+    const from = pieces.find(piece => piece.id === id);
+    if (!from) return [...pieces];
+    const family = familyOf(pieces, id);
+    // Nothing stands on what it carries itself.
+    const host = on !== null && family.has(on) ? null : on;
+    const angle = ((to.turn - from.turn) * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return pieces.map(piece => {
+        if (piece.id === id) return { ...piece, ...to, turn: normalTurn(to.turn), on: host };
+        if (!family.has(piece.id)) return piece;
+        const [dx, dz] = [piece.x - from.x, piece.z - from.z];
+        return {
+            ...piece,
+            x: to.x + dx * cos + dz * sin,
+            y: to.y + piece.y - from.y,
+            z: to.z - dx * sin + dz * cos,
+            turn: normalTurn(piece.turn + to.turn - from.turn),
+        };
+    });
+}
+
+/** Take a piece out, with everything on it. */
+export function putAway(pieces: readonly DecorPiece[], id: string): DecorPiece[] {
+    const family = familyOf(pieces, id);
+    return pieces.filter(piece => !family.has(piece.id));
+}
+
+/** An id no piece has yet. */
+export function freshId(pieces: readonly DecorPiece[], name: string): string {
+    const taken = new Set(pieces.map(({ id }) => id));
+    let n = 1;
+    while (taken.has(`${name}+${n}`)) n++;
+    return `${name}+${n}`;
+}
+
+/** A piece's name for people: `R10_Coffee_Bag_2` is a "Coffee Bag". */
+export function pieceLabel(name: string): string {
+    return name.replace(/^R\d+l?_/, '').replace(/(_?\d+)+$/, '').replace(/_+/g, ' ').trim();
+}
+
+/** What a piece is, whichever of its kind: `R10_Coffee_Bag_2` and `Coffee_Bag` are both `coffee bag`. */
+export function pieceKind(name: string): string {
+    return pieceLabel(name).toLowerCase();
+}
+
+function isSize(value: unknown): value is readonly [number, number, number] {
+    return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+}
+
+/** A kept arrangement, or null for anything that is not one. */
+export function parseDecor(value: unknown): DecorPiece[] | null {
+    if (!Array.isArray(value)) return null;
+    const out: DecorPiece[] = [];
+    for (const entry of value as readonly unknown[]) {
+        if (typeof entry !== 'object' || entry === null) return null;
+        const { id, file, name, x, y, z, turn, on } = entry as Record<string, unknown>;
+        if (typeof id !== 'string' || typeof name !== 'string' || !(on === null || typeof on === 'string')) return null;
+        if (![file, x, y, z, turn].every(Number.isFinite)) return null;
+        out.push({ id, file, name, x, y, z, turn, on } as DecorPiece);
+    }
+    if (new Set(out.map(({ id }) => id)).size !== out.length) return null;
+    const on = unringed(out);
+    return out.map(piece => (on.get(piece.id) === piece.on ? piece : { ...piece, on: on.get(piece.id) ?? null }));
+}
+
+/** One piece the pack offers. */
+export interface CatalogPiece {
+    readonly name: string;
+    readonly file: number;
+    readonly label: string;
+    /** What it is, whichever room it is from: `Chair`. */
+    readonly kind: string;
+    /** Width, depth and height, meters. */
+    readonly size: readonly [number, number, number];
+    /** Its picture's name: another's, where its room has several just like it. */
+    readonly picture: string;
+    /** Its room has one just like it listed before it. */
+    readonly repeat: boolean;
+}
+
+/** The preview server's `catalog.json`, without the walls and floors. */
+export function readCatalog(value: unknown): CatalogPiece[] {
+    const pieces = (value as { pieces?: unknown } | null)?.pieces;
+    if (!Array.isArray(pieces)) return [];
+    return (pieces as readonly { id?: unknown; room?: unknown; kind?: unknown; size?: unknown; like?: unknown }[]).flatMap(({ id, room, kind, size, like }) =>
+        typeof id === 'string' && typeof room === 'number' && !isShell(id) ? [{
+            name: id, file: room, label: `${pieceLabel(id)} ${/_(\d+)$/.exec(id)?.[1] ?? ''}`.trim(),
+            kind: typeof kind === 'string' ? pieceKind(kind) : pieceKind(id),
+            // The list has the height second.
+            size: isSize(size) ? [size[0], size[2], size[1]] as const : [0, 0, 0] as const,
+            picture: typeof like === 'string' ? like : id,
+            repeat: typeof like === 'string',
+        }] : [],
+    ).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }) || a.name.localeCompare(b.name, 'en'));
+}
+
+/** The pack's list names some pieces a little otherwise than its rooms: `R13_Chair` is `R13_Chair_1` there. */
+export function namesFor(name: string): string[] {
+    const bare = name.replace(/^R\d+_/, '');
+    return [name, `${name}_1`, bare, name.replace(/_\d+$/, '')];
+}
+
+/** The pack's list entry for a piece as its room names it. */
+export function catalogEntry(catalog: readonly CatalogPiece[], piece: { readonly file: number; readonly name: string }): CatalogPiece | undefined {
+    const near = catalog.filter(({ file }) => file === piece.file);
+    return near.find(({ name }) => name === piece.name) ?? near.find(({ name }) => namesFor(name).includes(piece.name));
+}
+
+/** What decorating is at, for the dialog. */
+export interface DecorState {
+    /** The name of the piece in hand or last put down. */
+    readonly chosen: string | null;
+    /** That piece, to look it up by. */
+    readonly piece: { readonly id: string; readonly file: number; readonly name: string } | null;
+    /** It goes where the pointer goes. */
+    readonly following: boolean;
+    readonly fits: boolean;
+    readonly canUndo: boolean;
+    /** The room is not as the pack arranged it. */
+    readonly changed: boolean;
+    /** There is something to save. */
+    readonly unsaved: boolean;
+    /** An arrangement is only being looked at, until it is kept or not. */
+    readonly trying: boolean;
+}
+export const DECOR_IDLE: DecorState = { chosen: null, piece: null, following: false, fits: true, canUndo: false, changed: false, unsaved: false, trying: false };

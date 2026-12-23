@@ -34,7 +34,7 @@ const intersects = (a: Box, b: Box): boolean =>
 async function arriveOnCamp3d(page: Page): Promise<void> {
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        // The fixture stores 2D; a device with nothing chosen arrives in 3D.
+        // The fixture pins 2D; a player arrives in 3D.
         api.campRendererPreference.clear();
         await api.setHomeTier(1);
         await api.openPlot();

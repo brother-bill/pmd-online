@@ -106,23 +106,12 @@ export function pmdFrameOnce(durations: readonly number[], elapsedMs: number): n
 }
 
 /**
- * Whole screen pixels per sprite texel for a billboard `distance` away.
- *
- * Pixel art only stays crisp when each texel covers an integer block of
- * pixels. The perspective size of one texel is computed, then rounded — so a
- * zoom changes the sprite's size in whole steps rather than smearing it
- * across fractional ones. Never below 1: a sprite smaller than its own art
- * drops texels, which reads worse than being a little too big.
+ * Screen pixels per sprite texel for a billboard `depth` in front of the
+ * camera (along its forward): the perspective size, never rounded.
  */
-export function integerTexelScale(
-    worldPerTexel: number,
-    distance: number,
-    fovYRad: number,
-    viewportHeightPx: number,
-): number {
-    const worldPerScreen = 2 * Math.max(distance, 1e-3) * Math.tan(fovYRad / 2);
-    const px = (worldPerTexel / worldPerScreen) * viewportHeightPx;
-    return Math.max(1, Math.round(px));
+export function texelScreenPx(worldPerTexel: number, depth: number, fovYRad: number, viewportHeightPx: number): number {
+    const worldPerScreen = 2 * Math.max(depth, 1e-3) * Math.tan(fovYRad / 2);
+    return (worldPerTexel / worldPerScreen) * viewportHeightPx;
 }
 
 /**
@@ -158,29 +147,24 @@ export interface ScreenPx {
 }
 
 /**
- * The bottom-left corner of a snapped frame, in whole drawing-buffer pixels
- * — the CPU twin of `BILLBOARD_VERTEX`'s snapped branch, and it has to stay
- * one: the hand anchor (below) is placed with it, so a drift would put the
- * line beside the paw instead of in it.
+ * The bottom-left corner of a frame, in drawing-buffer pixels — the CPU twin
+ * of `BILLBOARD_VERTEX`, and it has to stay one: the hand anchor (below) is
+ * placed with it, so a drift would put the line beside the paw.
  *
  * `anchorPx` is the feet projected to the buffer; the frame's horizontal
- * centre and its `feetTexels` row land there, then the corner is floored
- * onto the pixel grid so every texel covers an exact `pxPerTexel` block.
+ * centre and its `feetTexels` row land there.
  */
-export function snappedFrameOrigin(
+export function frameOrigin(
     anchorPx: ScreenPx,
     frameTexels: { w: number; h: number },
     feetTexels: number,
     pxPerTexel: number,
 ): ScreenPx {
-    return {
-        x: Math.floor(anchorPx.x - 0.5 * frameTexels.w * pxPerTexel + 0.5),
-        y: Math.floor(anchorPx.y - feetTexels * pxPerTexel + 0.5),
-    };
+    return { x: anchorPx.x - 0.5 * frameTexels.w * pxPerTexel, y: anchorPx.y - feetTexels * pxPerTexel };
 }
 
 /**
- * Where the centre of texel (`tx`, `ty`) of a snapped frame lands on screen.
+ * Where the centre of texel (`tx`, `ty`) of a frame lands on screen.
  * Texel coordinates are the atlas's: x right, y DOWN from the frame's top —
  * the unit SpriteCollab's `Offsets` data is written in.
  */
@@ -271,7 +255,7 @@ export interface SheetFrameRect {
 /**
  * How far the drawn Pokémon reaches either side of its feet, in texels: the
  * widest of every frame on the sheet, measured from the frame's middle
- * column, which is where the billboard stands its anchor (`snappedFrameOrigin`).
+ * column, which is where the billboard stands its anchor (`frameOrigin`).
  * `sheet` is the whole sheet's pixels; a frame rect off its edge is read as
  * far as it goes. Null when no frame has an opaque texel. A 3D room keeps
  * this much of a body inside its side walls (owner 2026-11-21: "regardless

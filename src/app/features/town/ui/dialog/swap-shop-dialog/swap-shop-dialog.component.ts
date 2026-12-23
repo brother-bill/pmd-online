@@ -510,7 +510,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .swap {
                 align-self: flex-start;
-                min-height: 32px;
+                --lib-game-btn-min-height: 32px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }

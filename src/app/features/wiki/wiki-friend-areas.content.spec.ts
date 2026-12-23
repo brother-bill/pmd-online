@@ -146,7 +146,7 @@ describe('wiki: Friend Areas (player report 2026-12-08)', () => {
             .find(existsSync)!;
         const source = readFileSync(file, 'utf-8');
         // Only the Wares counter stocks the ground shelf, and its Friend Areas row opens the list in shop mode.
-        expect(source).toMatch(/this\.kind === 'wares' \? groundShelf\(\) : \[\]/);
+        expect(source).toMatch(/this\.kind !== 'wares' \? \[\][\s\S]{0,120}: this\.view2d\.camp\(\) \? groundShelf\(\)[^:]*: groundShelf\(\)/);
         expect(source).toMatch(/entry\.itemKey === CAMP_WARE_ID\) \{\s*await this\.openFriendAreas\(\)/);
         expect(source).toMatch(/const data: FriendAreasData = \{ mode: 'shop' \}/);
         expect(topicText(topic('Where to buy one'))).toContain('Sudowoodo’s Wares');

@@ -9,7 +9,11 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
+import { keyName } from '../../../../../shared/lib/controls-labels/controls-labels';
 import {
     GRAPHICS_PRESET_ORDER,
     type GraphicsControl,
@@ -46,7 +50,8 @@ const RANGES: readonly RangeControl[] = [
  * Settings → Video (#3531), a section of the settings dialog: the quality
  * (Auto, Low, Medium, High, Ultra, or Custom once an Advanced control has
  * moved), each with its one line, "Reset to Auto", and the Advanced
- * controls behind a disclosure. Everything applies live through
+ * controls behind a disclosure, with "Show performance" (the performance
+ * overlay's switch for a pad or a finger) above them. Everything applies live through
  * `GraphicsSettingsService`, which a 3D view reads; nothing here knows a
  * renderer.
  *
@@ -89,6 +94,14 @@ const RANGES: readonly RangeControl[] = [
                 </div>
             }
         </div>
+
+        <label libGameChoice class="toggle-row">
+            <input id="video-performance" type="checkbox" libGameCheckbox aria-describedby="video-performance-hint"
+                [checked]="performance.shown()"
+                (change)="onPerformance($event)" />
+            {{ t('story.settings.video.performance.label') }}
+        </label>
+        <p id="video-performance-hint" class="hint">{{ performanceHint() }}</p>
 
         <div class="actions-row">
             <!-- Never disabled: at Auto it still forgets the verdict, so the
@@ -327,6 +340,8 @@ const RANGES: readonly RangeControl[] = [
 })
 export class VideoSettingsSectionComponent {
     protected readonly graphics = inject(GraphicsSettingsService);
+    protected readonly performance = inject(PerformanceOverlayService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
 
     protected readonly settings = this.graphics.settings;
@@ -348,10 +363,18 @@ export class VideoSettingsSectionComponent {
         }));
     });
 
+    /** What Show performance shows, and its key while it has one. */
+    protected readonly performanceHint = computed(() => {
+        const key = this.bindings.bindings()[INPUT_ACTIONS.PERFORMANCE_OVERLAY].keys[0];
+        return key
+            ? this.t('story.settings.video.performance.hintKey', { key: keyName(key, (k, p) => this.t(k, p)) })
+            : this.t('story.settings.video.performance.hint');
+    });
+
     /** What the quality is now, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');
 
-    protected t(key: string, params?: Record<string, string | number>): string {
+    protected t(key: string, params?: object): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
@@ -374,6 +397,10 @@ export class VideoSettingsSectionComponent {
         const was = this.graphics.mode();
         this.graphics.setControl(control, value);
         if (was !== 'custom') this.qualityAnnouncement.set(this.t('story.settings.video.customAnnounce'));
+    }
+
+    protected onPerformance(event: Event): void {
+        this.performance.setShown((event.target as HTMLInputElement).checked);
     }
 
     protected onToggle(control: 'ambientOcclusion' | 'bloom', event: Event): void {

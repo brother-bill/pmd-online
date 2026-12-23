@@ -4,11 +4,12 @@ import type { Direction8 } from '../../types/grid';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import { lensCut } from './eyewear-lenses';
 import { usesBodyFit } from './fitted-facings';
+import type { AccessorySlot } from './fitted-facings';
 import type { LensCut, LensView } from './eyewear-lenses';
 
 export interface SnapPoint { x: number; y: number }
 export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';
-export type AccessorySlot = 'hat' | 'face' | 'neck';
+export type { AccessorySlot };
 /** Every slot, in the order the wardrobe lists them. */
 export const ACCESSORY_SLOTS: readonly AccessorySlot[] = ['hat', 'face', 'neck'];
 export type OffsetFrame = Partial<Record<'black' | 'green' | 'red' | 'blue', readonly SnapPoint[]>>;
@@ -190,13 +191,13 @@ export function seatedOffset(
 
 /**
  * The body's measured seat for a piece's slot in one facing, or null (the
- * default seat applies). Always null on a diagonal (`usesBodyFit`: off by the
- * owner's review of 2026-12-03, the diagonals draw as before the audit).
+ * default seat applies). On a diagonal only a hat has one (`usesBodyFit`:
+ * off for glasses by the owner's review of 2026-12-03).
  */
 export function measuredSeat(definition: AccessoryDefinition, directionIndex: number, fit: CosmeticBodyFit | undefined): SnapPoint | null {
     if (definition.anchor !== SLOT_ANCHOR[definition.slot]) return null;
     const direction: Direction8 | undefined = PMD_DIRECTIONS[directionIndex];
-    if (!direction || !usesBodyFit(direction)) return null;
+    if (!direction || !usesBodyFit(direction, definition.slot)) return null;
     return fit?.[definition.slot]?.[directionIndex] ?? null;
 }
 

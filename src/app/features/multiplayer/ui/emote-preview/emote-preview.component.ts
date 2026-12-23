@@ -1,62 +1,43 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    computed,
-    effect,
-    inject,
-    input,
-    resource,
-    viewChild,
-} from '@angular/core';
-import type { ElementRef } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import { getEmoteDef, PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emote-registry';
-import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
+import { EmoteStripComponent } from '../emote-strip/emote-strip.component';
 import { EmotePreviewArtService } from './emote-preview-art.service';
-import type { EmoteParticleStrip, EmotePreviewSpeaker, EmoteSpriteStrip } from './emote-preview-art.service';
+import type { EmotePreviewSpeaker, EmoteStrip } from './emote-preview-art.service';
 
 /**
- * How big a preview is drawn: the 32px art box of a shelf tile or the Buy
- * panel's thumb (`icon`), or the panel's stage, with the speaker's body
- * under what pops over its head (`stage`).
+ * How big a preview is drawn: the 32px art box of a shelf tile (`icon`), or
+ * the panel's stage, with the speaker's body under what pops over its head
+ * (`stage`).
  */
 export type EmotePreviewMode = 'icon' | 'stage';
 
 /** What the preview is drawing right now, for a spec or a probe to read. */
-export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
+export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'particle' | 'glyph';
 
 /**
- * An emote, drawn the way it will look over the player's head (Wares
- * counter, owner playtest 2026-11-21):
+ * An emote, drawn the way it will look over the player's head, by what
+ * `EmoteStage` will really do with it and off the same assets:
  *
- * > "for the sudowoodo emotes, I wish we had better icons for those. some
- * > icons are used as emojis, but others use pokemon portraits, so it
- * > should be more detailed [...] as to what is being bought."
- *
- * The shelf drew every emote as its registry glyph, so a Happy Face (your
- * own portrait in a bubble) and a Bounce (your Pokémon hopping, no bubble at
- * all) looked like two more emoji. Now every emote is drawn by what
- * `EmoteStage` will really do with it, off the same assets:
- *
- * - `emoji`: the cream speech bubble with the glyph in it. A PMD reaction
- *   (`sheet`) also plays its `Emote_*` strip beside the bubble on the stage,
- *   as the scene draws it beside the bubble when above would not fit.
- * - `portrait`: the bubble with the speaker's OWN portrait at the row's
- *   emotion (`emotePortraitTrait`, the face `loadEmotePortrait` picks). Until
- *   the portrait lands, the glyph bubble, which is what the scene shows
- *   first too.
+ * - `portrait`: the speech bubble with the speaker's OWN portrait at the
+ *   row's emotion (`emotePortraitTrait`, the face `loadEmotePortrait` picks).
  * - `anim`: no bubble. The speaker's sprite plays the first animation of the
  *   row's chain its manifest has, so a species with no Dance previews the
  *   Twirl or Rotate it will really do.
+ * - `emoji`: a PMD reaction (`sheet`: Angry, Surprise, Notice…) is its
+ *   playing `Emote_*` strip on a tile; the stage has the glyph bubble beside
+ *   it, as the scene does. The rest (Star, Gift, Sleepy…) have no other art
+ *   in the game: the bubble with the glyph in it IS the emote.
  *
- * The stage puts the speaker's Idle under a bubble emote, and the
- * animation itself for an `anim` one. Reduced motion stills both: a strip
- * shows its middle frame and nothing loops.
+ * Every strip loops, on a tile too, and is fit to its box by the pixels it
+ * paints (`app-emote-strip`), so no emote is cut off. While art loads the
+ * preview shows none of it; the glyph stands in only once the art has really
+ * failed, which is the scene's fallback too (owner, 2026-12-21: "we
+ * shouldn't need to show the fallback image if we have the proper animation
+ * for it").
  *
- * A failure (no speaker yet, a CDN miss) falls back where the scene falls
- * back: the glyph bubble. Decorative to a screen reader (`aria-hidden`):
- * the shop's description says in words what the picture shows.
+ * Decorative to a screen reader (`aria-hidden`): the shop says in words what
+ * the picture shows.
  */
 @Component({
     selector: 'app-emote-preview',
@@ -70,69 +51,60 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
         '[attr.data-emote-art]': 'shows()',
     },
     template: `
-        @if (mode() === 'stage') {
-        <span class="ground" aria-hidden="true"></span>
-        @if (body(); as strip) {
-        <span
-            #bodyEl
-            class="sprite body"
-            [style.width.px]="strip.frameW"
-            [style.height.px]="strip.frameH"
-            [style.background-image]="'url(' + strip.url + ')'"
-            [style.background-position]="stillPosition(strip)"></span>
-        }
+        @if (bubble() || particle()) {
         <span class="overhead">
             @if (bubble(); as content) {
-            <ng-container *ngTemplateOutlet="bubbleTpl; context: { $implicit: content }" />
-            }
-            @if (particle(); as strip) {
-            <span
-                #particleEl
-                class="particle"
-                [style.width.px]="strip.frameW"
-                [style.height.px]="strip.frameH"
-                [style.background-image]="'url(' + strip.url + ')'"
-                [style.background-position]="particleStill(strip)"></span>
-            }
-        </span>
-        } @else {
-        @if (bubble(); as content) {
-        <ng-container *ngTemplateOutlet="bubbleTpl; context: { $implicit: content }" />
-        } @else if (body(); as strip) {
-        <span class="frame">
-            <span
-                class="sprite"
-                [style.width.px]="strip.frameW"
-                [style.height.px]="strip.frameH"
-                [style.background-image]="'url(' + strip.url + ')'"
-                [style.background-position]="stillPosition(strip)"></span>
-        </span>
-        }
-        }
-
-        <ng-template #bubbleTpl let-content>
-            <app-pmd-speech-bubble class="bubble" tone="light" [unit]="1" [class.face]="content.portrait">
+            <app-pmd-speech-bubble class="bubble" tone="light" [unit]="1" [class.face]="def()?.kind === 'portrait'">
                 @if (content.portrait) {
                 <img class="portrait" [src]="content.portrait" alt="" />
                 } @else {
                 <span class="glyph">{{ content.glyph }}</span>
                 }
             </app-pmd-speech-bubble>
-        </ng-template>
+            }
+            @if (particle(); as strip) {
+            <app-emote-strip class="particle" [strip]="strip" [room]="16" />
+            }
+        </span>
+        }
+        @if (body(); as strip) {
+        <app-emote-strip
+            class="body"
+            [strip]="strip"
+            [room]="mode() === 'stage' && def()?.kind === 'anim' ? 40 : 28"
+            [ground]="mode() === 'stage'"
+            [still]="def()?.kind === 'anim' ? null : 0" />
+        }
     `,
-    imports: [NgTemplateOutlet, PmdSpeechBubbleComponent],
+    imports: [EmoteStripComponent, PmdSpeechBubbleComponent],
     styles: [
         `
-            /* Icon: fills the box it is put in (a tile's 32px art box, the
-               Buy panel's thumb), as every item icon does. */
+            /* Icon: fills the box it is put in (a tile's 32px art box), as
+               every item icon does. */
             :host {
-                position: relative;
                 display: flex;
+                flex-direction: column;
                 align-items: center;
                 justify-content: center;
                 width: 100%;
                 height: 100%;
                 image-rendering: pixelated;
+            }
+
+            .overhead {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .body,
+            .particle {
+                flex: 1 1 0;
+                width: 100%;
+                height: 100%;
             }
 
             /* The speech bubble the scene draws: the game's one bubble
@@ -169,60 +141,24 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
                 image-rendering: pixelated;
             }
 
-            /* An anim icon: the speaker's frame at one source px per px,
-               centered (SpriteCollab frames are centered on the body). */
-            .frame {
-                position: relative;
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-            }
-
-            .sprite {
-                position: absolute;
-                left: 50%;
-                top: 50%;
-                transform: translate(-50%, -50%);
-                background-repeat: no-repeat;
-                image-rendering: pixelated;
-            }
-
-            /* ─── the stage ─── */
+            /* ─── the stage: what pops up over the body, which has the rest ─── */
             :host(.stage) {
-                display: block;
+                box-sizing: border-box;
+                gap: var(--ui-space-1, 2px);
                 width: 100%;
-                height: 112px;
+                height: var(--stage-height, 148px);
+                padding: var(--ui-space-2, 4px);
                 overflow: hidden;
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: var(--ui-radius-sm, 4px);
                 background: rgba(255, 255, 255, 0.05);
             }
 
-            /* The body stands with its frame's centre on the ground point. */
-            :host(.stage) .ground {
-                position: absolute;
-                left: 50%;
-                top: 86px;
-                width: 22px;
-                height: 6px;
-                transform: translate(-50%, -50%);
-                border-radius: 50%;
-                background: rgba(0, 0, 0, 0.35);
-            }
-
-            :host(.stage) .body {
-                top: 86px;
-            }
-
-            /* Over the head: the bubble, and a PMD mark beside it. */
             :host(.stage) .overhead {
-                position: absolute;
-                left: 50%;
-                top: 4px;
-                display: flex;
+                flex: 0 0 auto;
                 align-items: flex-end;
                 gap: 2px;
-                transform: translateX(-50%);
+                height: auto;
             }
 
             :host(.stage) .bubble {
@@ -234,6 +170,8 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
             }
 
             :host(.stage) .bubble.face {
+                min-width: 44px;
+                min-height: 44px;
                 padding: 2px;
             }
 
@@ -246,17 +184,16 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
                 font-size: calc(20px * var(--ui-font-scale, 1));
             }
 
-            .particle {
+            :host(.stage) .particle {
                 flex: 0 0 auto;
-                background-repeat: no-repeat;
-                image-rendering: pixelated;
+                width: 40px;
+                height: 40px;
             }
         `,
     ],
 })
 export class EmotePreviewComponent {
     private readonly art = inject(EmotePreviewArtService);
-    private readonly ui = inject(UiSettingsService);
 
     /** The registry id (`portrait.happy`). */
     readonly emoteId = input.required<string>();
@@ -266,118 +203,62 @@ export class EmotePreviewComponent {
 
     protected readonly def = computed(() => getEmoteDef(this.emoteId()) ?? null);
 
-    private readonly bodyEl = viewChild<ElementRef<HTMLElement>>('bodyEl');
-    private readonly particleEl = viewChild<ElementRef<HTMLElement>>('particleEl');
-
-    /** The portrait and the body strip, fetched for this emote and speaker. */
+    /** The art of this emote on this speaker. A mark needs no speaker, the rest waits for one. */
     private readonly loaded = resource({
-        params: () => ({ def: this.def(), speaker: this.speaker(), stage: this.mode() === 'stage' }),
-        loader: async ({ params }): Promise<{ portrait: string | null; body: EmoteSpriteStrip | null }> => {
-            const { def, speaker, stage } = params;
-            if (!def || !speaker) return { portrait: null, body: null };
-            const chain =
-                def.kind === 'anim' && def.anim
-                    ? [def.anim.animation, ...def.anim.degradeTo]
-                    : stage
-                      ? ['Idle']
-                      : null;
-            const [portrait, body] = await Promise.all([
-                def.kind === 'portrait'
+        params: () => {
+            const def = this.def();
+            const speaker = this.speaker();
+            return def && (speaker || def.kind === 'emoji') ? { def, speaker, stage: this.mode() === 'stage' } : undefined;
+        },
+        loader: async ({ params: { def, speaker, stage } }): Promise<{
+            portrait: string | null;
+            body: EmoteStrip | null;
+            particle: EmoteStrip | null;
+        }> => {
+            const chain = def.anim ? [def.anim.animation, ...def.anim.degradeTo] : stage ? ['Idle'] : null;
+            const [portrait, body, particle] = await Promise.all([
+                def.kind === 'portrait' && speaker
                     ? this.art.portraitUrl(speaker, def.portrait?.emotion ?? PORTRAIT_FALLBACK_EMOTION)
-                    : Promise.resolve(null),
-                chain ? this.art.spriteStrip(speaker, chain) : Promise.resolve(null),
+                    : null,
+                chain && speaker ? this.art.spriteStrip(speaker, chain) : null,
+                def.sheet ? this.art.particle(def.sheet) : null,
             ]);
-            return { portrait, body };
+            return { portrait, body, particle };
         },
     });
 
+    private readonly pieces = computed(() => (this.loaded.hasValue() ? this.loaded.value() : null));
+    /** The art answered, or cannot: only now is a missing piece a failure. */
     private readonly settled = computed(() => {
         const status = this.loaded.status();
         return status === 'resolved' || status === 'error' || status === 'local';
     });
 
-    protected readonly body = computed<EmoteSpriteStrip | null>(() =>
-        this.loaded.hasValue() ? this.loaded.value().body : null,
-    );
-
-    private readonly portrait = computed<string | null>(() =>
-        this.loaded.hasValue() ? this.loaded.value().portrait : null,
-    );
-
-    /**
-     * What pops over the head, if anything: the glyph or the portrait. An
-     * `anim` emote has no bubble, unless its body could not be drawn, when
-     * the glyph bubble is the scene's own fallback.
-     */
-    protected readonly bubble = computed<{ glyph: string; portrait: string | null } | null>(() => {
-        const def = this.def();
-        if (!def) return null;
-        if (def.kind === 'anim') {
-            return this.settled() && !this.body() ? { glyph: def.glyph, portrait: null } : null;
-        }
-        return { glyph: def.glyph, portrait: def.kind === 'portrait' ? this.portrait() : null };
-    });
-
-    /** A PMD reaction's strip, on the stage only. */
-    protected readonly particle = computed<EmoteParticleStrip | null>(() => {
-        const sheet = this.def()?.sheet;
-        return this.mode() === 'stage' && sheet ? this.art.particle(sheet) : null;
-    });
+    protected readonly body = computed(() => this.pieces()?.body ?? null);
+    protected readonly particle = computed(() => this.pieces()?.particle ?? null);
 
     protected readonly shows = computed<EmotePreviewArt>(() => {
         const def = this.def();
-        if (!def) return 'glyph';
-        if (def.kind === 'anim') return this.body() ? 'sprite' : this.settled() ? 'glyph' : 'loading';
-        if (def.kind === 'portrait') return this.portrait() ? 'portrait' : this.settled() ? 'glyph' : 'loading';
-        return 'glyph';
+        const pieces = this.pieces();
+        if (!def || (def.kind === 'emoji' && !def.sheet)) return 'glyph';
+        if (def.kind === 'portrait' && pieces?.portrait) return 'portrait';
+        if (def.kind === 'anim' && pieces?.body) return 'sprite';
+        if (def.sheet && pieces?.particle) return 'particle';
+        return this.settled() ? 'glyph' : 'loading';
     });
 
-    constructor() {
-        // The loops: Web Animations over background-position, one keyframe
-        // per frame so SpriteCollab's uneven durations hold. Reduced motion
-        // (and a DOM with no `animate`, jsdom) keeps the still frame the
-        // template already set.
-        effect(onCleanup => {
-            const el = this.bodyEl()?.nativeElement;
-            const strip = this.body();
-            if (!el || !strip || this.ui.reduceMotion() || typeof el.animate !== 'function') return;
-            const total = strip.durations.reduce((sum, ticks) => sum + ticks, 0);
-            let at = 0;
-            const frames: Keyframe[] = strip.durations.map((ticks, i) => {
-                const frame = { backgroundPosition: `${-i * strip.frameW}px 0px`, offset: at / total };
-                at += ticks;
-                return frame;
-            });
-            frames.push({ backgroundPosition: `${-(strip.durations.length - 1) * strip.frameW}px 0px`, offset: 1 });
-            const run = el.animate(frames, {
-                duration: (total / 60) * 1000,
-                iterations: Infinity,
-                easing: 'steps(1, end)',
-            });
-            onCleanup(() => run.cancel());
-        });
-        effect(onCleanup => {
-            const el = this.particleEl()?.nativeElement;
-            const strip = this.particle();
-            if (!el || !strip || this.ui.reduceMotion() || typeof el.animate !== 'function') return;
-            const run = el.animate(
-                [{ backgroundPosition: '0px 0px' }, { backgroundPosition: `${-strip.frames * strip.frameW}px 0px` }],
-                { duration: strip.cycleMs, iterations: Infinity, easing: `steps(${strip.frames}, end)` },
-            );
-            onCleanup(() => run.cancel());
-        });
-    }
-
     /**
-     * The frame shown when nothing loops: the middle of an emote's own
-     * animation (its most telling pose), the first of a standing Idle.
+     * What pops over the head, if anything: the portrait, or the glyph where
+     * that is the emote (or all that is left of it).
      */
-    protected stillPosition(strip: EmoteSpriteStrip): string {
-        const index = this.def()?.kind === 'anim' ? Math.floor(strip.durations.length / 2) : 0;
-        return `${-index * strip.frameW}px 0px`;
-    }
-
-    protected particleStill(strip: EmoteParticleStrip): string {
-        return `${-Math.floor(strip.frames / 2) * strip.frameW}px 0px`;
-    }
+    protected readonly bubble = computed<{ glyph: string; portrait: string | null } | null>(() => {
+        const def = this.def();
+        const shows = this.shows();
+        if (!def) return null;
+        if (shows === 'portrait') return { glyph: def.glyph, portrait: this.pieces()?.portrait ?? null };
+        // The scene shows the glyph bubble beside its mark; a tile, the mark alone.
+        return shows === 'glyph' || (shows === 'particle' && this.mode() === 'stage')
+            ? { glyph: def.glyph, portrait: null }
+            : null;
+    });
 }

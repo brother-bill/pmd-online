@@ -2,12 +2,14 @@ import type { PmdOrbitCamera } from './pmd-orbit-camera';
 
 /** Wheel `deltaMode` → pixels: DOM_DELTA_LINE is ~16px, DOM_DELTA_PAGE a canvas. */
 const WHEEL_LINE_PX = 16;
+/** A trackpad's pinch arrives as a wheel with Ctrl held, in much smaller steps. */
+const TRACKPAD_PINCH = 6;
 
 /** What the binding drives: the camera's event half. */
 export type OrbitInputTarget = Pick<
     PmdOrbitCamera,
     'pointerDown' | 'pointerMove' | 'pointerUp' | 'wheel' | 'keyDown' | 'keyUp' | 'releaseKeys'
->;
+> & Partial<Pick<PmdOrbitCamera, 'pans' | 'pan'>>;
 
 export interface OrbitInputOptions {
     /**
@@ -31,6 +33,9 @@ export interface OrbitInputOptions {
  * the window's capture phase, so a camera key is stopped before an overlay's
  * focus walk (arrows, WASD) sees it, and a key released after focus moved
  * still comes up.
+ *
+ * A camera that pans (`PmdOrbitCameraOptions.onPan`) is slid by a drag with
+ * the right or the middle button, or with Shift held, as other 3D viewers do.
  */
 export function bindOrbitInput(
     canvas: HTMLCanvasElement,
@@ -41,24 +46,45 @@ export function bindOrbitInput(
     const viewKeys = options.keydown ?? ((event: KeyboardEvent) =>
         event.target === canvas && !event.isComposing ? 'camera' : 'done');
 
+    /** The mouse sliding the view, and where it was last. */
+    let sliding: { readonly id: number; x: number; y: number } | null = null;
+
     const down = (event: PointerEvent): void => {
+        const mouse = event.pointerType === 'mouse';
+        const slides = mouse && !!camera.pans && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
         // A mouse orbits on the primary button only; touch and pen always.
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (mouse && event.button !== 0 && !slides) return;
+        // The middle button would start the browser's own scroll.
+        if (slides) event.preventDefault();
         try {
             canvas.setPointerCapture?.(event.pointerId);
         } catch {
             // Not every environment can capture (jsdom); the drag still works on the canvas.
         }
-        camera.pointerDown(event.pointerId, event.clientX, event.clientY);
+        if (slides) sliding = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        else camera.pointerDown(event.pointerId, event.clientX, event.clientY);
     };
-    const move = (event: PointerEvent): void => camera.pointerMove(event.pointerId, event.clientX, event.clientY);
-    const up = (event: PointerEvent): void => camera.pointerUp(event.pointerId);
+    const move = (event: PointerEvent): void => {
+        if (sliding?.id !== event.pointerId) {
+            camera.pointerMove(event.pointerId, event.clientX, event.clientY);
+            return;
+        }
+        camera.pan?.(event.clientX - sliding.x, event.clientY - sliding.y);
+        sliding = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    };
+    const up = (event: PointerEvent): void => {
+        if (sliding?.id === event.pointerId) sliding = null;
+        camera.pointerUp(event.pointerId);
+    };
+    const menu = (event: Event): void => {
+        if (camera.pans) event.preventDefault();
+    };
     const wheel = (event: WheelEvent): void => {
         // Ours, not the page's scroll: the scene is sized to its overlay.
         event.preventDefault();
         // A line- or page-mode wheel (`deltaMode` 1 / 2, Firefox's default) is scaled to pixels.
         const scale = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
-        camera.wheel(event.deltaY * scale);
+        camera.wheel(event.deltaY * scale * (event.ctrlKey ? TRACKPAD_PINCH : 1));
     };
     const keydown = (event: KeyboardEvent): void => {
         if (viewKeys(event) === 'done') return;
@@ -76,6 +102,7 @@ export function bindOrbitInput(
     };
 
     canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('contextmenu', menu);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
@@ -87,6 +114,7 @@ export function bindOrbitInput(
     win.addEventListener('blur', release);
     return () => {
         canvas.removeEventListener('pointerdown', down);
+        canvas.removeEventListener('contextmenu', menu);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
         canvas.removeEventListener('pointercancel', up);

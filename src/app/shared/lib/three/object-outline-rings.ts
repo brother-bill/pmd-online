@@ -234,8 +234,10 @@ export class ObjectOutline {
     };
     private readonly hullMaterial: THREE.ShaderMaterial;
     private disposed = false;
+    private widthPx: number;
 
     constructor(private readonly options: ObjectOutlineOptions) {
+        this.widthPx = options.widthPx;
         this.colour = new THREE.Color(options.colour);
         this.hullUniforms.uColour.value.copy(this.colour);
         this.hullMaterial = new THREE.ShaderMaterial({
@@ -249,6 +251,20 @@ export class ObjectOutline {
             polygonOffsetFactor: 1,
             polygonOffsetUnits: 1,
         });
+    }
+
+    /** Draw every ring in another color from the next frame. */
+    recolor(color: THREE.ColorRepresentation): void {
+        this.colour.set(color);
+        this.hullUniforms.uColour.value.copy(this.colour);
+        for (const { kind, mesh } of this.rings) {
+            if (kind === 'card') ((mesh.material as THREE.ShaderMaterial).uniforms['uColour'].value as THREE.Color).copy(this.colour);
+        }
+    }
+
+    /** Draw every ring this wide from the next frame, CSS px. */
+    rewiden(widthPx: number): void {
+        this.widthPx = widthPx;
     }
 
     /** What is outlined now, as last set. */
@@ -379,7 +395,7 @@ export class ObjectOutline {
         else renderer.getDrawingBufferSize(drawingSize);
         renderer.getSize(cssSize);
         const perCss = cssSize.x > 0 ? drawingSize.x / cssSize.x : 1;
-        const width = Math.max(1, this.options.widthPx * perCss);
+        const width = Math.max(1, this.widthPx * perCss);
         const material = mesh.material as THREE.ShaderMaterial;
         const uniforms = kind === 'hull' ? this.hullUniforms : material.uniforms;
         (uniforms['uResolution'].value as THREE.Vector2).set(Math.max(1, drawingSize.x), Math.max(1, drawingSize.y));

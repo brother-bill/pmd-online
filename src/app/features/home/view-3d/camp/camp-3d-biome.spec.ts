@@ -496,11 +496,13 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
      * Garden's hedges natural hedges with specimen shrubs behind them. Then
      * for each of the five other camps, one at a time, as its own row's
      * clumps landed (the Cliff, the Cave Stop, the Canyon, the Spring, the
-     * Snow).
+     * Snow). Re-taken 2026-12-21 for every camp when its trees were cut to
+     * `forest.grown`; the cover's own tables (`camp-3d-cover.spec.ts`,
+     * `camp-3d-clumps.spec.ts`) held, so nothing but trees went.
      */
     const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
-        forest: ['798c21b4', 5379], cavestop: ['ebecc4a3', 3913], spring: ['cc33532a', 5479], snow: ['e30c6551', 3939],
-        garden: ['4c798bbd', 5198], cliff: ['a9b1de80', 2621], canyon: ['c814f6d6', 4729],
+        forest: ['a6247843', 930], cavestop: ['cbf73b', 1104], spring: ['57e0e7ec', 943], snow: ['ea76f140', 649],
+        garden: ['ba7a9ba0', 671], cliff: ['2e7f2053', 249], canyon: ['9a15dfd5', 349],
     };
 
     it.each(CAMP_3D_TERRAINS)('stands the %s camp\'s cover exactly where it stood', (id: TerrainId) => {

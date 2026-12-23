@@ -1,4 +1,5 @@
 import type { FlowerSpecies } from '../../../shared/config/flower-genetics';
+import { packFlowers } from '../../../shared/config/pack-flowers.config';
 import type { FlowerPose } from '../lib/flower-pose-fit';
 
 /**
@@ -58,9 +59,20 @@ export const FLOWER_POSE_ROWS: Readonly<Partial<Record<FlowerSpecies, Partial<Fl
     sunflower: { wiltDegrees: 28 },
 };
 
+/** The same for the pack flowers (`pack-flowers.config.ts`), measured with `--pack`. */
+export const PACK_POSE_ROWS: Readonly<Partial<Record<FlowerSpecies, Partial<FlowerPose>>>> = {
+    // One big flower low over its leaves: it grays where it stands.
+    daisy: { wiltDegrees: 3 },
+    lavender: { wiltDegrees: 15, budLiftByHead: { head_3: 0.12 } },
+    hyacinth: { wiltDegrees: 15, budScale: 0.6 },
+    bellflower: { wiltDegrees: 15 },
+    orchid: { wiltDegrees: 33 },
+};
+
 /** The pose a species' bud and wilt take. */
-export function flowerPoseFor(species: FlowerSpecies | undefined): FlowerPose {
+export function flowerPoseFor(species: FlowerSpecies | undefined, pack = packFlowers()): FlowerPose {
     if (species === undefined) return FLOWER_POSE_DEFAULT;
+    if (pack && species !== 'gracidea') return { ...FLOWER_POSE_DEFAULT, ...PACK_POSE_ROWS[species] };
     const base = FLOWER_CLUSTER_SPECIES.includes(species) ? FLOWER_POSE_CLUSTER : FLOWER_POSE_DEFAULT;
     return { ...base, ...FLOWER_POSE_ROWS[species] };
 }

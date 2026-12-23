@@ -743,12 +743,12 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         // Ingot they are made from, and a scroll recipe says so.
         const expected =
             `${enText('story.relearner.hint.tm')} You still need: ` +
-            'Plank (Crafting Table with Saw, from 2 × Wood), ' +
-            'Nails (Crafting Table with Hammer, from 1 × Iron Ingot), ' +
-            'Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll), ' +
-            'Cloth (Loom, from 4 × Plant Fiber; recipe from a scroll), ' +
-            "Glass (Potter's Wheel, from 3 × Sand; recipe from a scroll). " +
-            'Stations and tools are on the Workshop shelf at Sudowoodo Wares.';
+            'Plank (Woodwork with Saw, from 2 × Wood), ' +
+            'Nails (Woodwork with Hammer, from 1 × Iron Ingot), ' +
+            'Iron Ingot (Metal with Tongs, from 3 × Iron Ore; recipe from a scroll), ' +
+            'Cloth (Weaving, from 4 × Plant Fiber; recipe from a scroll), ' +
+            "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+            'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.';
         expect(ui.component.hint()).toBe(expected);
         expect((ui.fixture.nativeElement as HTMLElement).querySelector('.hint')!.textContent!.trim()).toBe(expected);
     });
@@ -769,8 +769,8 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         // Charmander's stock reaches tier 3, which wants Glass too.
         expect(tier1.component.hint()).toBe(
             `${enText('story.relearner.hint.tm')} You still need: ` +
-                "Glass (Potter's Wheel, from 3 × Sand; recipe from a scroll). " +
-                'Stations and tools are on the Workshop shelf at Sudowoodo Wares.',
+                "Glass (Clay and glass, from 3 × Sand; recipe from a scroll). " +
+                'The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.',
         );
         TestBed.resetTestingModule();
 

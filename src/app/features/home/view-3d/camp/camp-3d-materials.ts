@@ -37,8 +37,8 @@ import { guardVertexColor } from '../../../../shared/lib/three/varying-domain';
  * capsule from the lens to `uFocus` (the leader) bar its last
  * `fade.focusGap` units, so a trunk or canopy between the two never hides
  * him (`CAMP_3D.cameraClear`). `uFadeOn` 0 turns it off (a spec's scene,
- * a baked impostor). The arm in `camp-3d-camera-clear.ts` keeps the lens out
- * of every plant; this is what keeps the ones in front of it out of the way.
+ * a baked impostor). A lens standing IN a plant takes the whole of it, and any
+ * other rooted within `fade.rootFrom` to `rootTo` of it, away.
  */
 
 /** The uniforms every foliage material of ONE scene shares: its clock, its wind and its rim colour. */
@@ -50,7 +50,10 @@ export interface FoliageUniforms {
     readonly uRim: THREE.IUniform<THREE.Color>;
     /** The point the camera must keep in sight (the leader), world units. */
     readonly uFocus: THREE.IUniform<THREE.Vector3>;
-    /** 1 fades what crowds the lens or hides the focus; 0 draws every plant whole. */
+    /**
+     * 1 fades what crowds the lens or hides the focus; 0 draws every plant
+     * whole. Up to 2, the lens is in a plant: whole plants rooted by it go too.
+     */
     readonly uFadeOn: THREE.IUniform<number>;
     /**
      * The lawn growing in after the reveal (`Camp3dScene`'s staging): x and
@@ -76,20 +79,25 @@ export function foliageUniforms(): FoliageUniforms {
 }
 
 const FADE_VERTEX_PARS = /* glsl */ `
-varying vec3 vFadeWorld;
+varying vec4 vFadeWorld;
 `;
 
-/** After project_vertex: the fragment's world point, wind included. */
+/** After project_vertex: the fragment's world point, wind included, and how far along the ground its plant is rooted from the lens. */
 const FADE_VERTEX = /* glsl */ `
 vec4 fadeAt = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
     fadeAt = instanceMatrix * fadeAt;
 #endif
-vFadeWorld = (modelMatrix * fadeAt).xyz;
+vFadeWorld.xyz = (modelMatrix * fadeAt).xyz;
+vec4 fadeRoot = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+    fadeRoot = instanceMatrix * fadeRoot;
+#endif
+vFadeWorld.w = distance((modelMatrix * fadeRoot).xz, cameraPosition.xz);
 `;
 
 const FADE_FRAGMENT_PARS = /* glsl */ `
-varying vec3 vFadeWorld;
+varying vec4 vFadeWorld;
 uniform vec3 uFocus;
 uniform float uFadeOn;
 `;
@@ -99,19 +107,19 @@ uniform float uFadeOn;
  * while `gate` holds (a material of its own may gate it further).
  */
 function fadeFragment(gate = 'uFadeOn > 0.5'): string {
-    const { nearFrom, nearTo, radius, focusGap } = CAMP_3D.cameraClear.fade;
+    const { nearFrom, nearTo, radius, focusGap, rootFrom, rootTo } = CAMP_3D.cameraClear.fade;
     const f = (n: number) => n.toFixed(3);
     return /* glsl */ `
 #include <clipping_planes_fragment>
 if (${gate}) {
-    float fadeKeep = smoothstep(${f(nearTo)}, ${f(nearFrom)}, distance(vFadeWorld, cameraPosition));
+    float fadeKeep = smoothstep(${f(nearTo)}, ${f(nearFrom)}, distance(vFadeWorld.xyz, cameraPosition));
     vec3 fadeSeg = uFocus - cameraPosition;
     float fadeLen = max(length(fadeSeg), 1e-3);
-    float fadeH = clamp(dot(vFadeWorld - cameraPosition, fadeSeg) / (fadeLen * fadeLen), 0.0, 1.0);
-    float fadeOff = distance(vFadeWorld, cameraPosition + fadeSeg * fadeH);
+    float fadeH = clamp(dot(vFadeWorld.xyz - cameraPosition, fadeSeg) / (fadeLen * fadeLen), 0.0, 1.0);
+    float fadeOff = distance(vFadeWorld.xyz, cameraPosition + fadeSeg * fadeH);
     float fadeIn = (1.0 - smoothstep(${f(radius * 0.55)}, ${f(radius)}, fadeOff))
         * smoothstep(${f(focusGap * 0.6)}, ${f(focusGap)}, (1.0 - fadeH) * fadeLen);
-    fadeKeep = min(fadeKeep, 1.0 - fadeIn);
+    fadeKeep = min(fadeKeep, 1.0 - max(fadeIn, (uFadeOn - 1.0) * (1.0 - smoothstep(${f(rootFrom)}, ${f(rootTo)}, vFadeWorld.w))));
     float fadeNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (fadeKeep < 0.999 && fadeKeep <= fadeNoise) discard;
 }

@@ -1,0 +1,41 @@
+import { SAVE_LIMITS } from '@singularity/pmd-contracts';
+import { describe, expect, it } from 'vitest';
+
+import { BIG_HOME, DESIGN_ROOMS } from './pack-room';
+import { PACK_HOME_MOST, readPackHome } from './pack-home';
+
+const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index));
+/** Nineteen in twenty of the packs' 9,187 names are no longer than this (22 letters; the middle one is 14). The fullest pack room holds 189 pieces of 75 kinds. */
+const NAME = 'R104_Wall_Decoration_1';
+const piece = (index: number) => ({ id: `${NAME}-${index}`, file: 104, name: NAME, x: -12.345, y: 1.234, z: -12.345, turn: -1.571, on: `${NAME}-${index + 1}` });
+const ware = (index: number) => `104/${NAME}_${index}`;
+
+/** Everything the game lets one player keep, and `more` of each past it. */
+function full(more = 0) {
+    const pieces = times(PACK_HOME_MOST.pieces + more, piece);
+    return {
+        id: 'pack-home',
+        rooms: Object.fromEntries([BIG_HOME, ...DESIGN_ROOMS].map(({ id }) => [id, { pieces: pieces.map((each, index) => (index === pieces.length - 1 ? { ...each, on: null } : each)) }])),
+        owned: Object.fromEntries(times(PACK_HOME_MOST.wares + more, index => [ware(index), 12])),
+        tracked: times(PACK_HOME_MOST.tracked + more, ware),
+        designs: times(PACK_HOME_MOST.designs + more, index => ({ id: `room-${index}`, wares: times(PACK_HOME_MOST.designWares + more, ware) })),
+    };
+}
+
+describe('the packs’ home in the save', () => {
+    it('leaves the old home its 128 KB of the save’s limit when it is as full as the game lets it be', () => {
+        const home = readPackHome([full()]);
+        expect(Object.values(home.rooms).every(({ pieces }) => pieces?.length === PACK_HOME_MOST.pieces)).toBe(true);
+        expect(Object.keys(home.owned)).toHaveLength(PACK_HOME_MOST.wares);
+        expect(new TextEncoder().encode(JSON.stringify(home)).length).toBeLessThan(SAVE_LIMITS.homeBytes - 128 * 1024);
+    });
+
+    it('reads no more than that back, the newest marks first', () => {
+        const home = readPackHome([full(3)]);
+        expect(home.rooms[BIG_HOME.id].pieces).toHaveLength(PACK_HOME_MOST.pieces);
+        expect(Object.keys(home.owned)).toHaveLength(PACK_HOME_MOST.wares);
+        expect(home.tracked).toHaveLength(PACK_HOME_MOST.tracked);
+        expect(home.tracked.at(-1)).toBe(ware(PACK_HOME_MOST.tracked + 2));
+        expect(home.designs.map(({ id }) => id)).toEqual(times(PACK_HOME_MOST.designs, index => `room-${index + 3}`));
+    });
+});

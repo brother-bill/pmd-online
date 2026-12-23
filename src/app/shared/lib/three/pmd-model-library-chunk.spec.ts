@@ -5,8 +5,9 @@ import { appSourceFiles, appSourceText } from '../../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
 
 /**
- * GLTFLoader, DRACOLoader and KTX2Loader are lazy chunks of their own
- * (#3303 step 5; KTX2 since #3531, for the tiers' compressed textures),
+ * GLTFLoader, DRACOLoader, KTX2Loader and the meshopt decoder are lazy
+ * chunks of their own (#3303 step 5; KTX2 since #3531, for the tiers'
+ * compressed textures; meshopt since 2026-12-20, for their vertices),
  * fetched the first time a view asks `PmdModelLibrary` for a SHIPPED model
  * and never for a view whose models are all placeholders.
  *
@@ -19,17 +20,20 @@ import { describe, expect, it } from 'vitest';
  *    downloads on top of it. Measured 16,790 B gzip on 2026-11-02 for
  *    GLTFLoader and DRACOLoader (13,764 and 3,026, three 0.185.1), and
  *    41,092 B with KTX2Loader added the same day (its zstd decoder and
- *    worker pool). Neither decoder is in it: Draco's and Basis's are the
+ *    worker pool); 49,032 B on 2026-12-20 with the meshopt decoder, whose
+ *    WebAssembly is inside its script. Neither of the other decoders is in it: Draco's and Basis's are the
  *    app's own `/draco/` and `/basis/` assets.
  */
 
 /** The loaders' chunks together, gzip level 9: the measure rounded up to the next 5 KB. */
-const MAX_LOADER_GZIP_BYTES = 45 * 1024;
+const MAX_LOADER_GZIP_BYTES = 50 * 1024;
 
 const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/shared/lib/three/pmd-model-library.ts')))!;
 const LIBRARY = join(APP_ROOT, 'src/app/shared/lib/three/pmd-model-library.ts');
+/** Where the four are imported: itself a lazy chunk of the library's. */
+const PARSER = join(APP_ROOT, 'src/app/shared/lib/three/model-parser.ts');
 
 /**
  * Bundle in a plain Node child, as the 3D chunk specs do: esbuild refuses to
@@ -51,7 +55,7 @@ esbuild.build({
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
             if (args.path === 'three') return { path: args.path, external: true };
-            if (args.path.startsWith('three/')) return undefined;
+            if (args.path.startsWith('three/') || args.path === './model-parser') return undefined;
             if (args.importer.includes('node_modules')) return undefined;
             return { path: args.path, external: true };
         });
@@ -85,10 +89,10 @@ function sources(dir: string): readonly string[] {
     return appSourceFiles(dir, { extensions: ['.ts'] });
 }
 
-const LOADER = String.raw`three/(?:addons|examples/jsm)/loaders/(?:GLTF|DRACO|KTX2)Loader(?:\.js)?`;
+const LOADER = String.raw`three/(?:addons|examples/jsm)/(?:loaders/(?:GLTF|DRACO|KTX2)Loader|libs/meshopt_decoder\.module)(?:\.js)?`;
 
 describe('PmdModelLibrary loader chunk', () => {
-    it('GLTFLoader, DRACOLoader and KTX2Loader are only ever dynamic imports, in the model library alone', () => {
+    it('GLTFLoader, DRACOLoader, KTX2Loader and the meshopt decoder are only ever dynamic imports, in the model parser alone', () => {
         const mentions = new RegExp(`['"]${LOADER}['"]`, 'g');
         const dynamic = new RegExp(`import\\(\\s*['"]${LOADER}['"]\\s*\\)`, 'g');
         const barrel = /['"]three\/(?:addons|examples\/jsm\/Addons(?:\.js)?)['"]/;
@@ -99,12 +103,13 @@ describe('PmdModelLibrary loader chunk', () => {
             const lazy = source.match(dynamic)?.length ?? 0;
             const where = relative(APP_ROOT, path);
             if (all !== lazy) offenders.push(`${where}: a static import of a loader`);
-            if (lazy && path !== LIBRARY) offenders.push(`${where}: loads a loader outside the model library`);
+            if (lazy && path !== PARSER) offenders.push(`${where}: loads a loader outside the model parser`);
             if (barrel.test(source)) offenders.push(`${where}: the three/addons barrel`);
         }
         expect(offenders).toEqual([]);
-        const library = readFileSync(LIBRARY, 'utf-8');
-        expect(library.match(dynamic)).toHaveLength(3);
+        expect(readFileSync(PARSER, 'utf-8').match(dynamic)).toHaveLength(4);
+        // The parser itself is reached the same way.
+        expect(readFileSync(LIBRARY, 'utf-8')).not.toMatch(/^import (?!type).*model-parser/m);
     });
 
     it('the loaders split off the library into their own chunk, under the gzip budget', () => {
@@ -120,7 +125,7 @@ describe('PmdModelLibrary loader chunk', () => {
         const lazy = outputs.filter(output => !output.entry);
         expect(entry).toHaveLength(1);
         // The library's own chunk carries neither loader's code.
-        expect(entry[0].inputs.some(input => /Loader\.js$/.test(input))).toBe(false);
+        expect(entry[0].inputs.some(input => /Loader\.js$|meshopt_decoder|model-parser/.test(input))).toBe(false);
         expect(entry[0].text).not.toContain('KHR_draco_mesh_compression');
         // Both loaders really are in the split chunks, so a broken plugin
         // cannot pass by measuring nothing.
@@ -128,8 +133,9 @@ describe('PmdModelLibrary loader chunk', () => {
         expect(lazyInputs.some(input => input.endsWith('loaders/GLTFLoader.js'))).toBe(true);
         expect(lazyInputs.some(input => input.endsWith('loaders/DRACOLoader.js'))).toBe(true);
         expect(lazyInputs.some(input => input.endsWith('loaders/KTX2Loader.js'))).toBe(true);
+        expect(lazyInputs.some(input => input.endsWith('libs/meshopt_decoder.module.js'))).toBe(true);
         // The color grades (#4820 part 2) are fetched with the first model file, never with the view.
-        expect(entry[0].inputs.some(input => input.endsWith('material-grade.ts'))).toBe(false);
+        expect(entry[0].inputs.some(input => /material-grade|model-finish/.test(input))).toBe(false);
         const gzip = lazy.reduce((sum, output) => sum + output.gzip, 0);
         expect(gzip).toBeGreaterThan(8 * 1024);
         expect(gzip).toBeLessThan(MAX_LOADER_GZIP_BYTES);

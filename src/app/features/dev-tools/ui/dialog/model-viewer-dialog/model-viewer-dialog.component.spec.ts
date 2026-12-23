@@ -9,6 +9,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ModelPrefetchService } from '../../../../../core/services/graphics/model-prefetch.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import type { StageTime } from '../../../../../shared/lib/three/stage-time';
 import { MODEL_IDS, MODEL_REGISTRY } from '../../../../../shared/config/model-registry';
 import type { ModelManifest } from '../../../../../shared/lib/graphics/model-tiers';
 import type {
@@ -16,7 +17,6 @@ import type {
     ModelViewerShown,
     ModelViewerStage,
     ModelViewerStageDeps,
-    ModelViewerTime,
 } from '../../../lib/model-viewer/model-viewer';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 import { MODEL_VIEWER_STAGE_LOADER, ModelViewerDialogComponent, modelViewerRegistry } from './model-viewer-dialog.component';
@@ -52,7 +52,7 @@ class FakeStage implements ModelViewerStage {
         this.shows.push(request);
         return this.answer;
     }
-    setTime(time: ModelViewerTime): void { this.calls.push(`time ${time}`); }
+    setTime(time: StageTime): void { this.calls.push(`time ${time}`); }
     turn(direction: -1 | 1): void { this.calls.push(`turn ${direction}`); }
     zoom(direction: -1 | 1): void { this.calls.push(`zoom ${direction}`); }
     wheel(deltaPx: number): void { this.calls.push(`wheel ${deltaPx}`); }

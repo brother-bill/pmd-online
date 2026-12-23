@@ -5,7 +5,7 @@ vi.mock('phaser', async () =>
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
+import { LibGamepadService, pressActivationKey, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
@@ -61,7 +61,7 @@ async function setup(slots: (string | null)[] = []) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
     TestBed.overrideComponent(DungeonHudOverlayComponent, {
-        set: { imports: [DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        set: { imports: [LibToolTipDirective, DungeonQuickItemsComponent, DungeonGroundMenuComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     TestBed.configureTestingModule({
         providers: [

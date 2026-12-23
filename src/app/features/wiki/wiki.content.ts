@@ -1,13 +1,13 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
-    CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
+    CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, starterCraftRecipeIds, upgradeLevelOf, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
@@ -71,6 +71,7 @@ import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-s
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
+import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -1233,22 +1234,15 @@ const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
 /**
- * The deepest floor a daily board notice can point at: the board's own roll
- * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
- * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
- * a floor-99 pay the board never rolls into every star's range.
- */
-const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
-
-/**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
- * itself, asked for every target floor and every jitter step (one draw
+ * itself, asked for every floor a notice of that star can point at (the
+ * longest of its dungeons, `boardMaxTargetFloor`) and every jitter step (one draw
  * picks the step, so a stream that always answers the step's middle reaches it).
  */
 export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
     const steps = BOARD_REWARD_TUNING.jitterSteps;
     const paid: number[] = [];
-    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+    for (let floor = MIN_BOARD_TARGET_FLOOR; floor <= boardMaxTargetFloor(star); floor++) {
         steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
     }
     return [Math.min(...paid), Math.max(...paid)];
@@ -1497,12 +1491,12 @@ export const TRADE_NEVER = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[
 
 /** The stations as en.json names them; the spec checks it. */
 export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
-    table: 'Crafting Table',
-    anvil: 'Anvil',
-    spinning: 'Spinning Wheel',
-    loom: 'Loom',
-    sewing: 'Sewing Machine',
-    potter: 'Potter’s Wheel',
+    table: 'Woodwork',
+    anvil: 'Metal',
+    spinning: 'Yarn',
+    loom: 'Weaving',
+    sewing: 'Sewing',
+    potter: 'Clay and glass',
 };
 
 /**
@@ -1513,7 +1507,7 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
  */
 const TM_MATERIAL_SOURCES = tmShortfall(Object.values(BALANCE.tmSupply.tutorCost), new Map());
 export const TM_MATERIAL_ROUTE: readonly string[] = TM_MATERIAL_SOURCES.map(source =>
-    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))} at the ${CRAFT_STATION_NAMES[source.station]}`);
+    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))}`);
 /** The materials whose recipe a scroll teaches first. */
 export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
     .filter(source => source.learn === 'scroll')
@@ -1521,7 +1515,7 @@ export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
 
 /** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
 export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
-    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the Crafting Table: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
     : [];
 
 /** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
@@ -1587,6 +1581,10 @@ export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
     .map(recipeOutputName);
 
+/** "Level 2 takes 8 Wood, 4 Iron Ore and 6 Clay." */
+const upgradeSentence = (upgrade: (typeof CRAFT_TABLE_UPGRADES)[number]): string =>
+    `Level ${upgradeLevelOf(upgrade)} takes ${listAnd(upgrade.inputs.map(input => `${input.qty} ${getItemDef(input.itemId)?.name ?? input.itemId}`))}.`;
+
 /** What the story's recipes make, in the order the recipe table lists them (doc 53 §15). */
 export const STORY_RECIPES: readonly string[] = CRAFT_RECIPES
     .filter(recipe => recipe.learn === 'story')
@@ -1600,14 +1598,13 @@ export const RANK_RECIPES: readonly string[] = CRAFT_RECIPES.flatMap(recipe => {
 });
 
 export const CRAFT_STATION_TABLE: WikiTable = {
-    caption: 'Crafting stations',
-    headings: ['Station', 'Where it can stand', 'Recipes', 'Known from the start'],
+    caption: 'What the Crafting Table makes',
+    headings: ['Kind of work', 'Table level', 'Recipes', 'Known from the start'],
     rows: CRAFT_STATIONS.map(station => {
-        const piece = Object.values(FURNITURE_REGISTRY).find(def => def.station === station);
         const recipes = CRAFT_RECIPES.filter(recipe => recipe.station === station);
         return [
             CRAFT_STATION_NAMES[station],
-            piece?.outdoors ? 'House or yard' : 'House',
+            [...new Set(recipes.map(craftLevelOf))].sort().join(' or '),
             String(recipes.length),
             String(recipes.filter(recipe => recipe.learn === 'starter').length),
         ];
@@ -3234,7 +3231,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
-            ] },
+            ], keyedBullets: boardDepthLines() },
             { title: 'Rescues', paragraphs: [
                 'When your team collapses in a dungeon, another player can come and get you. Until somebody does, the run is kept as it was, and the collapse penalty waits.',
             ], diagram: SOS_STEPS, table: RESCUE_SIDES_TABLE, bullets: [
@@ -3394,11 +3391,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/material-haul/material-haul.ts',
         ],
         topics: [
-            { title: 'Stations', paragraphs: [
-                'Place a station in your house or yard, walk up and choose Craft. The Crafting window has a tab for every station on your plot.',
-                `Sudowoodo’s Workshop shelf sells each station, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}. Start with the Crafting Table.`,
+            { title: 'The Crafting Table', paragraphs: [
+                'Place a Crafting Table in your house or yard, walk up and choose Craft. The Crafting window has a tab for each kind of work.',
+                `A new table is level 1. Upgrade it in the Crafting window: ${CRAFT_TABLE_UPGRADES.map(upgradeSentence).join(' ')} The level is yours, so every table you use has it. Players who owned an Anvil, Spinning Wheel or Loom start at level 2, and owners of a Sewing Machine or Potter’s Wheel at level 3.`,
+                `Sudowoodo’s Workshop shelf sells the Crafting Table, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}.`,
                 'Crafting is instant and never fails. Materials come from your bag, then home storage. Tools are needed but never spent. Clothes go to your wardrobe.',
-                'At a friend’s home you can craft with your own materials.',
+                'At a friend’s home you can craft with your own materials, at your own table level.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
@@ -3477,11 +3475,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only blooms that have been open since that day began can breed, so a flower that opens during the day first breeds a night later.',
                 `A watered bloom with no partner can copy itself instead, with a ${percent(BALANCE.flowerCloneChance)} chance. A room gets at most ${BALANCE.flowerSpreadLimit} new seedlings a day, and only where there is room for them.`,
                 'Color comes from hidden genes. Two flowers of the same color can carry different genes.',
+                `A gold rose comes only from two black roses. When they breed, ${percent(GARDEN.specialCrossChance)} of their seeds are gold.`,
                 'Reloading does not reroll a breeding attempt.',
             ], table: {
                 caption: 'Flowers',
                 headings: ['Species', 'Colors', 'Hybrid'],
-                rows: Object.values(FLOWER_SPECIES_DEFS).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
+                rows: Object.values(FLOWER_SPECIES_DEFS).filter(def => !def.retired).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
             } },
             { title: 'Watering cans', paragraphs: [
                 'The plain can waters one flower. A Copper can also waters the flowers around it and helps breeding a little.',

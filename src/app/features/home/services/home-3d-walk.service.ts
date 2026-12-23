@@ -8,6 +8,7 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeRendererPreferenceService, type HomeRenderer } from './home-renderer-preference.service';
 import { View3dHandoverService } from './view-3d-handover.service';
+import { View2dOnlyService } from './view-2d-only.service';
 
 /**
  * Non-modal room renderer. The scene still owns every movement and verb.
@@ -20,9 +21,13 @@ import { View3dHandoverService } from './view-3d-handover.service';
  * Phaser draws the 2D room again, and one notice says so (`interrupted`).
  * The room's 3D then stays down for the rest of the SESSION (`held`): no
  * door, no editor, no new visit asks for it again, so a device that cannot
- * draw it is never sent round a loop of failing mounts. Only the player's
- * own toggle (J / L3, the editor's "3D view") or a reload tries again.
- * Nothing is stored: a failure is not a choice.
+ * draw it is never sent round a loop of failing mounts. Only the player
+ * (`to3d`, or the editor's "3D view") or a reload tries again.
+ *
+ * **2D-only** (owner 2026-12-21, `View2dOnlyService.room`): while the
+ * device cannot draw 3D or the room's 3D failed, the 2D room is the default
+ * room with nothing placed, nothing is customizable, and each visit to the
+ * house puts the notice up once (`interrupted`), with "Report a bug".
  */
 @Injectable({ providedIn: 'root' })
 export class Home3dWalkService extends FullViewHost {
@@ -35,14 +40,22 @@ export class Home3dWalkService extends FullViewHost {
     /** The yard's Decorate walked in: walk mode stays down until the editor has had its turn (`holdForEditor`). */
     private readonly editorFirst = signal(false);
     private readonly capable = signal(false);
-    private readonly _held = signal(false);
+    private readonly modes = inject(View2dOnlyService);
+    /** Kept on `View2dOnlyService`, so the editor store reads 2D-only mode without importing this service. */
+    private readonly _held = this.modes.roomHeld;
     /**
      * The room's 3D failed this session: walk mode and the editor's 3D stay
-     * down until the player toggles or the page reloads.
+     * down until the player tries again or the page reloads.
      */
     readonly held = this._held.asReadonly();
-    /** The one fallback notice is up (`fail`), until dismissed or the room is left. */
+    /**
+     * The 2D-only notice is up (`View2dOnlyNoticeComponent`): put up by a
+     * failure (`fail`), or once per visit to the house by `enterRoom` in
+     * 2D-only mode, until dismissed or the room is left.
+     */
     readonly interrupted = signal(false);
+    /** This visit to the house has had its chance to put the notice up; the way out (`leaveRoom(true)`) clears it. */
+    private noticed = false;
     /** A view that never reports itself ready in time is a failure too. */
     private readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
@@ -95,10 +108,7 @@ export class Home3dWalkService extends FullViewHost {
 
     /**
      * The renderer this visit shows: a choice carried in through the door
-     * (`carryThroughDoor`), else the stored preference (3D by default). A
-     * player walking the camp in 3D walks into the room in 3D, whatever an
-     * older press stored for the room (owner 2026-11-04: "it switches from
-     * 3d to 2d"); a press of the toggle in here is a new choice, and wins.
+     * (`carryThroughDoor`), else 3D.
      * The editor opens in this view too (`HomeEditorComponent`), so walk
      * mode and Decorate never disagree about which one the room is in.
      */
@@ -118,13 +128,14 @@ export class Home3dWalkService extends FullViewHost {
      * The door is about to hand the walker from a view drawn in `renderer`
      * to this room: carry it across. Applied at the next `enterRoom`, kept
      * for the visit (a door between rooms included), and dropped on the way
-     * out (`leaveRoom(true)`) or by the toggle. Nothing is stored.
+     * out (`leaveRoom(true)`) or by `to3d`. Nothing is stored.
      */
     carryThroughDoor(renderer: HomeRenderer): void {
         this.pendingCarry = renderer;
     }
 
-    private shows(): boolean {
+    /** A walker stands in a room walk mode could draw, with nothing else up. */
+    private standing(): boolean {
         // The room the scene is drawing, not the editor's: for a visitor
         // that is the host's room, never their own (doc 58 §1.6). The yard
         // stays 2D; a friend-plot slot's view is yard-shaped, and is the one
@@ -133,8 +144,11 @@ export class Home3dWalkService extends FullViewHost {
         const room = this.overlay.sceneRoom();
         const indoorsOrLot = !!room && (!isOutdoorRoom(room) || this.overlay.sceneLot() !== null);
         return indoorsOrLot && this.inside() && this.capable() && this.overlay.enabled()
-            && this.renderer() === '3d' && !this.editor.open()
-            && !this.overlay.isOpen() && !this._held() && !this.editorFirst();
+            && !this.editor.open() && !this.overlay.isOpen() && !this.editorFirst();
+    }
+
+    private shows(): boolean {
+        return this.standing() && this.renderer() === '3d' && !this._held();
     }
 
     /**
@@ -158,6 +172,8 @@ export class Home3dWalkService extends FullViewHost {
         }
         this.capable.set(this.device() === null);
         this.inside.set(true);
+        if (!this.noticed && untracked(this.modes.room)) this.interrupted.set(true);
+        this.noticed = true;
     }
 
     /**
@@ -171,19 +187,27 @@ export class Home3dWalkService extends FullViewHost {
         if (endVisit) {
             this.visitRenderer.set(null);
             this.pendingCarry = null;
+            this.noticed = false;
         }
         this.inside.set(false);
         this.interrupted.set(false);
         return this.close();
     }
 
-    /** J / L3 in the room: to the OTHER view than the one on screen, stored. After a failure that is 3D, tried again. */
-    toggle(): void {
-        if (!this.inside() || !this.capable() || !this.overlay.enabled() || this.editor.open()) return;
-        const showing3d = this.renderer() === '3d' && !this._held();
-        this.recover();
+    /**
+     * The room is in 2D though this device could draw it in 3D: its 3D
+     * failed. What puts the dock's "3D view" on screen, so nobody is left in
+     * 2D without a way out of it (owner 2026-12-21).
+     */
+    readonly offered = computed(() =>
+        this.standing() && !this.shows() && !this.isOpen());
+
+    /** J / L3 in the room, the dock's "3D view" and the notice's button: try 3D again. */
+    to3d(): void {
+        if (!untracked(this.offered)) return;
         this.visitRenderer.set(null);
-        this.preference.setRenderer(showing3d ? '2d' : '3d');
+        this.preference.setRenderer('3d');
+        this.recover();
     }
 
     /**
@@ -195,30 +219,10 @@ export class Home3dWalkService extends FullViewHost {
     }
 
     /**
-     * The editor's own toggle stored a choice (its "3D view", or the docked
-     * surface's "2D view"): like J here, a press in the room is a new
-     * choice and wins over the one carried in through the door, so walk
-     * mode after the editor and the next editor both follow it.
-     */
-    chose(): void {
-        this.visitRenderer.set(null);
-    }
-
-    /** The walk chip's "2D view": an explicit choice, so it is stored. */
-    to2d(): void {
-        this.visitRenderer.set(null);
-        this.preference.setRenderer('2d');
-        this.recover();
-        void this.close();
-    }
-
-    /**
      * The room's 3D failed (`View3dFailure`): the view closes and Phaser
-     * draws the 2D room, one notice says so, and the room stays 2D for the
-     * session until the player toggles (`held`). Nothing is stored (doc 56
-     * section 4): a backgrounded phone tab or a stale deploy is not a
-     * choice, and storing 2D here turned walk mode and the 3D editor off on
-     * that device for good. A second report of the same failure (the view's
+     * draws the 2D room, which is 2D-only now (the default room, nothing
+     * customizable: `View2dOnlyService.room`), one notice says so, and the room stays 2D for the
+     * session until the player tries again (`to3d`). A second report of the same failure (the view's
      * own, after the deadline's) changes nothing.
      */
     fail(reason: View3dFailure): void {
@@ -226,6 +230,10 @@ export class Home3dWalkService extends FullViewHost {
             console.warn(`[Home3D] 3D view failed (${reason}); the room stays 2D this session`);
             this._held.set(true);
             this.interrupted.set(true);
+            this.noticed = true;
+            // Nothing is customizable in 2D-only mode: an editor open over
+            // the view that failed (the docked editor's) closes with it.
+            if (untracked(this.editor.open)) this.editor.close();
         }
         void this.close();
     }

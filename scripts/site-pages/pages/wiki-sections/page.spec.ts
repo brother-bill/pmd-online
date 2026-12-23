@@ -391,3 +391,14 @@ test('a gallery and a table row draw the game’s own art beside their words, al
     });
     assert.ok(docOf(TREASURE_SECTION_ID).querySelector('main figure.site-gallery img[src$="Key_Brown.None.png"]'), 'the Key’s icon');
 });
+
+test('a topic\'s keyed bullets are English list items on its static page', () => {
+    const section = WIKI_SECTIONS.find(candidate => candidate.topics.some(topic => topic.keyedBullets))!;
+    const topic = section.topics.find(candidate => candidate.keyedBullets)!;
+    const items = [...docOf(section.id).querySelectorAll('main li')].map(text);
+    for (const line of topic.keyedBullets!) {
+        const words = englishWords(line);
+        assert.ok(!words.startsWith('story.'), words);
+        assert.ok(items.includes(words), words);
+    }
+});

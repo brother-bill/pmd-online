@@ -250,7 +250,7 @@ const MESSAGES = {
 };
 
 /** Raw text of a `styles:` value with `${…}` holes blanked in place. */
-function templateText(sourceCode, node) {
+export function templateText(sourceCode, node) {
     const text = sourceCode.text;
     const chars = text.slice(node.range[0] + 1, node.range[1] - 1).split('');
     const base = node.range[0] + 1;
@@ -263,7 +263,7 @@ function templateText(sourceCode, node) {
     return { css: chars.join(''), base };
 }
 
-function styleNodes(value) {
+export function styleNodes(value) {
     if (!value) return [];
     if (value.type === 'ArrayExpression') return value.elements.flatMap(styleNodes);
     if (value.type === 'TemplateLiteral') return [value];

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -176,7 +177,7 @@ describe('a dry move card and HUD focus (#6373 part 2)', () => {
 
     function setup({ opens = true } = {}) {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [DungeonMoveCardsComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective, DungeonMoveCardsComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const submitAction = vi.fn();
         TestBed.configureTestingModule({

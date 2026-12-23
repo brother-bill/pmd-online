@@ -37,6 +37,8 @@ test.describe('the developer cosmetics preview', () => {
             await expect(page.locator('app-debug-menu')).toBeAttached();
             await page.keyboard.press('F3');
             await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
+            await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'Previews' }).click();
+            await page.getByTestId('dev-preview-sprites').click();
             await page.getByTestId('open-cosmetics-preview').click();
             const dialog = page.locator('app-cosmetics-preview-dialog');
             await expect(dialog).toBeVisible();
