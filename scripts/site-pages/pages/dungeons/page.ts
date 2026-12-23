@@ -27,6 +27,7 @@ import {
 import {
     dungeonFloorLoot,
     floorTileOdds,
+    hasOwnSignatures,
     type DungeonFloorLoot,
     type FloorTileSource,
 } from '../../../../src/app/features/wiki/lib/floor-loot.ts';
@@ -237,7 +238,9 @@ export function floorLootSection(dungeon: DungeonFacts, site: SiteContext): Html
     return html`<section aria-labelledby="floor-items">
 <h2 id="floor-items">Items on the floors</h2>
 <p>${dungeon.name} draws its floor items from the ${pool}: ${why}.${
-        signatures.length > 0 && ` It is named after an Explorers of Sky dungeon, so its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`
+        signatures.length > 0 && (hasOwnSignatures(dungeon.def.id)
+            ? ` Its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`
+            : ` It is named after an Explorers of Sky dungeon, so its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`)
     }${lookalikes.length > 0 && ` Lookalike items lie on its floors too: ${listWords(lookalikes.map(lootItemName))}.`}${
         split && ' The chances change partway down, so each run of floors has its own column.'
     }</p>

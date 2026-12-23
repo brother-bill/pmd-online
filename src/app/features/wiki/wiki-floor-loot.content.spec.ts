@@ -3,6 +3,7 @@ import { BURIED_LOOT_TABLE, BURIED_LOOT_TOTAL_WEIGHT } from '../../shared/config
 import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
 import { EOS_SIGNATURE_LOOT } from '../../shared/config/eos-signature-loot.generated';
 import { POKE_MONEY_ITEM_ID } from '../../shared/config/item-registry';
+import { LATE_SIGNATURE_ITEMS, SIGNATURE_LOOT } from '../../shared/config/late-signature-loot.config';
 import {
     LOOT_THEME_BY_TAG,
     bellyPerItemTile,
@@ -27,13 +28,14 @@ import {
 import {
     BURIED_TABLE,
     DUNGEON_LOOT_TABLE,
+    EOS_SIGNATURE_DUNGEON_COUNT,
     FLOOR_LOOT_SECTION,
     FLOOR_LOOT_SECTION_ID,
     FLOOR_TREASURE_TABLE,
     LOOT_BAND_NAMES,
     LOOT_BAND_TABLE,
     LOOT_THEME_TABLE,
-    SIGNATURE_DUNGEON_COUNT,
+    OWN_SIGNATURE_DUNGEON_COUNT,
     bandPoolTable,
     lootChance,
     lootItemName,
@@ -104,6 +106,9 @@ describe('wiki: loot on dungeon floors (owner 2026-12-19, the Lootpool thread)',
             expect(lootBandFor(range.toDL)).toBe(range.band);
             if (range.fromDL > 1) expect(lootBandFor(range.fromDL - 1)).not.toBe(range.band);
         }
+        // The Deep band names its 18 type Gummis as one, not one by one.
+        expect(LOOT_BAND_TABLE.rows[3][2]).toContain('the 18 type Gummis');
+        expect(LOOT_BAND_TABLE.rows[3][2]).not.toContain('Normal Gummi');
         // The Beginner band has no Golden Seed on its floors, and says so.
         expect(BALANCE.floorLoot.bandMultipliers.beginner['golden_seed']).toBe(0);
         expect(LOOT_BAND_TABLE.rows[0][2]).toContain('No Golden Seed');
@@ -142,7 +147,7 @@ describe('wiki: loot on dungeon floors (owner 2026-12-19, the Lootpool thread)',
                 expect(range.signatures.length).toBeLessThanOrEqual(5);
                 for (let floor = range.from; floor <= range.to; floor++) {
                     const key = floorLootKey({ themeTags: def.themeTags, dungeonId: def.id, dungeonLevel: loot[i].dungeonLevel, floor });
-                    expect(signatureItemsFor(key, EOS_SIGNATURE_LOOT)).toEqual(range.signatures);
+                    expect(signatureItemsFor(key, SIGNATURE_LOOT)).toEqual(range.signatures);
                     expect(lookalikesFor(key)).toEqual(range.lookalikes);
                     expect(floorLootPool(key)).toBe(floorLootPool(range.key));
                     // "Every pool has at least a set amount of food in it."
@@ -150,7 +155,12 @@ describe('wiki: loot on dungeon floors (owner 2026-12-19, the Lootpool thread)',
                 }
             }
         }
-        expect(SIGNATURE_DUNGEON_COUNT).toBe(new Set(EOS_SIGNATURE_LOOT.map(row => row.dungeonId)).size);
+        expect(EOS_SIGNATURE_DUNGEON_COUNT).toBe(new Set(EOS_SIGNATURE_LOOT.map(row => row.dungeonId)).size);
+        expect(OWN_SIGNATURE_DUNGEON_COUNT).toBe(Object.keys(LATE_SIGNATURE_ITEMS).length);
+        // "three signature items each, on every floor"
+        for (const entry of loot.filter(row => row.dungeonId in LATE_SIGNATURE_ITEMS)) {
+            expect(entry.ranges.every(range => range.signatures.length === 3), entry.dungeonId).toBe(true);
+        }
     });
 
     it('lists what a wall holds from `BURIED_LOOT_TABLE`', () => {

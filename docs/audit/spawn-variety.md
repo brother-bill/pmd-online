@@ -492,7 +492,13 @@ The design:
 Decided by the owner on 2026-12-23:
 
 -   #7679: proposals 1, 2, 3 and 5, and section 2.5.
--   #7680: proposal 6.
+-   #7680 done: proposal 6. The band multipliers of §3.1 are in
+    `BALANCE.floorLoot.bandMultipliers`, and the 30 dungeons' signature items
+    of §3.2 in `shared/config/late-signature-loot.config.ts`. Measured with
+    the rarer Heal Seed of `status-cures.md` part A in the same build: two
+    late dungeons are 80% alike (median, 84% before), 2 pairs lay exactly the
+    same pool (36 before), and in #71 to #104 the best items are 4.3% of pool
+    items (2.5% before) and the basics 10.7% (17.3% before).
 -   none (declined): proposal 4. World Abyss keeps the Explorers of Sky list.
 -   none (a question for the owner): whether the legendary Pokémon in the wild
     tables stay.

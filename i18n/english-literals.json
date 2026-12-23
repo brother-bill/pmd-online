@@ -615,7 +615,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-floor-loot.content.ts": {
-            "count": 41,
+            "count": 43,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-friend-areas.content.ts": {

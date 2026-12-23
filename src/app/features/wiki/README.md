@@ -187,7 +187,8 @@ then the treasure sub-pool, then a lookalike on a floor that has them, then
 the dungeon's theme × band pool (`floorLootPool`), plus what a wall holds
 (`BURIED_LOOT_TABLE`). Every chance is per floor item, a pile counted as one.
 The page has the rules, the theme and band tables, every dungeon's pool,
-signature items and lookalikes, one table per band with a column per theme,
+signature items (Explorers of Sky's or our own, `SIGNATURE_LOOT`) and
+lookalikes, one table per band with a column per theme,
 and the buried table. `wiki-floor-loot.content.spec.ts` holds every figure to
 `floorItemTileOdds` (`shared/lib/items/treasure-rates.ts`), the treasure
 page's reading of the same draw. Each static dungeon page (the site

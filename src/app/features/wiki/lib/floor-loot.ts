@@ -27,8 +27,8 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BURIED_LOOT_TABLE, BURIED_LOOT_TOTAL_WEIGHT } from '../../../shared/config/buried-loot.config';
 import { DUNGEON_REGISTRY, dungeonLevel, type DungeonDef, type ThemeTag } from '../../../shared/config/dungeon-registry';
-import { EOS_SIGNATURE_LOOT } from '../../../shared/config/eos-signature-loot.generated';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { LATE_SIGNATURE_ITEMS, SIGNATURE_LOOT } from '../../../shared/config/late-signature-loot.config';
 import {
     LOOT_THEME_BY_TAG,
     TREASURE_SUBPOOL,
@@ -176,6 +176,11 @@ export function bandPoolRows(band: LootBand): readonly BandPoolRow[] {
 
 // ─── A dungeon ───
 
+/** Whether a dungeon's signature items are our own pick rather than its Explorers of Sky namesake's. */
+export function hasOwnSignatures(dungeonId: string): boolean {
+    return dungeonId in LATE_SIGNATURE_ITEMS;
+}
+
 /** A run of a dungeon's floors that lay the same thing. */
 export interface FloorLootRange {
     /** First and last floor, 1-based, inclusive. */
@@ -183,7 +188,7 @@ export interface FloorLootRange {
     readonly to: number;
     /** The key the first floor of the run is built with (every floor of it lays the same). */
     readonly key: FloorLootKey;
-    /** The Explorers of Sky signature items boosted here (`signatureItemsFor`), by id. */
+    /** The signature items boosted here (`signatureItemsFor`), by id. */
     readonly signatures: readonly string[];
     /** The lookalikes that lie here (`lookalikesFor`), by id. */
     readonly lookalikes: readonly LookalikeOnFloor[];
@@ -215,7 +220,7 @@ export function dungeonFloorLoot(def: DungeonDef): DungeonFloorLoot {
     let last = '';
     for (let floor = 1; floor <= def.floors; floor++) {
         const key = floorLootKey({ themeTags: def.themeTags, dungeonId: def.id, dungeonLevel: level, floor });
-        const signatures = signatureItemsFor(key, EOS_SIGNATURE_LOOT);
+        const signatures = signatureItemsFor(key, SIGNATURE_LOOT);
         const lookalikes = lookalikesFor(key);
         const id = rangeSignature(signatures, lookalikes);
         const open = ranges[ranges.length - 1];

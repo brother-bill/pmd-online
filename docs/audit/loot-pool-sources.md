@@ -442,7 +442,10 @@ wording.
   - `bandMultipliers[band][itemId]`: `golden_seed` 0 at beginner and
     middle, 1 at late and 2 at deep; `joy_seed` 0 at beginner, 1 at middle
     and late, 1.5 at deep. Deep is where the request's "special dungeons by
-    level" lands (§7, choice 3).
+    level" lands (§7, choice 3). Since #7680 (2026-12-23) late and deep also
+    raise the Max Elixir (×2, ×3) and Sitrus Berry (×1.5, ×2) and lower the
+    Elixir, Oran Berry, Gravelerock and Geo Pebble (×0.75, ×0.5), and deep
+    raises the four vitamins and the 18 type Gummis (×1.5).
   - `signatureBoost`: the multiplier a signature item gets (starting value
     3).
   - `minBellyPerItemTile`: the food floor (below).
@@ -501,6 +504,12 @@ and walls keep `BURIED_LOOT_TABLE`. The generator already has a
 `guaranteed_item_id` path (`dungeon.ts`), so a guaranteed signature item is
 a small follow-up if the owner wants one. #6021 already holds the data for
 both.
+
+**Ours beside them (#7680, 2026-12-23).** The 30 dungeons from #53 on with
+no Explorers of Sky list have three signature items each, picked by hand, on
+every floor and at the same `signatureBoost`:
+`shared/config/late-signature-loot.config.ts` (`spawn-variety.md` §3.2).
+Floors draw with both tables (`SIGNATURE_LOOT`).
 
 ### The food floor (with #6022)
 
@@ -690,6 +699,10 @@ Poké (the Mystery Dungeon Wiki's cost) with the depth markup. Ursaring's
 shelf is the stall's own stock function, so it carries them too.
 
 ## Open items
+
+- #7680 done: **deeper bands and 30 late dungeons with signature items of
+  our own**, and the Heal Seed's weight 5 → 3. The generator version did not
+  move with it: it goes out inside generator 22.
 
 Checked against the code on 2026-12-16. Every step of §8 is on `main`:
 floors draw a Poké pile, then the treasure share, then the floor's theme ×

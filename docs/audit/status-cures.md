@@ -178,7 +178,11 @@ One mistake found on the way: the wiki's page on Eggs says "Spinda's Café has n
 
 Decided by the owner on 2026-12-23:
 
--   #7680: part A, the Heal Seed's price and weight.
+-   #7680 done: part A, the Heal Seed at 200 / 60 and weight 3. Measured: a
+    floor item is one 0.9% of the time in Sky Tower (1.6% before), 1.2% in
+    Solar Cave (2.1%) and 0.7% in Howling Forest (1.4%). Kecleon's counter
+    has it on 9% to 10% of days (14% to 17%), and a dungeon stall 7% of the
+    time (11%).
 -   #7683: parts B, C and E, with a guard that lasts a number of turns and ends
     at the next floor, instead of the whole floor. It also corrects the wiki's
     Egg page.
