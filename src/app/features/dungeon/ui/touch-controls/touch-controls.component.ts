@@ -1028,8 +1028,9 @@ export class TouchControlsComponent {
 
     /**
      * The deck element a press is on when a question's backdrop took it, or
-     * null: a story box's replies, or a yes/no prompt. Only what the player sees through that backdrop counts: a
-     * full view or a panel over the deck is found first, and keeps the press.
+     * null: a story box's replies, or a yes/no prompt. Only what the player
+     * sees through that backdrop counts: a full view or a panel over the deck
+     * is found first, and keeps the press.
      */
     private underQuestion(event: PointerEvent): Element | null {
         const backdrop = (el: EventTarget | null): boolean =>
