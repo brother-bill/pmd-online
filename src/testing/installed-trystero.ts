@@ -19,13 +19,15 @@ export async function importInstalledTrysteroCore<T>(distPath: string): Promise<
 }
 
 /**
- * The `@trystero-p2p/nostr` this app actually runs (its `dist/index.mjs`),
- * past the worker's `vi.mock('trystero')`: what a spec of the pnpm patch
- * (`patches/@trystero-p2p__nostr@0.26.0.patch`) drives.
+ * A module of the `@trystero-p2p/nostr` this app actually runs, by its path
+ * under `dist/` (`'index.mjs'`, its public one, by default), past the
+ * worker's `vi.mock('trystero')`: what a spec of the pnpm patch
+ * (`patches/@trystero-p2p__nostr@0.27.0.patch`) drives. `'protocol.mjs'` is
+ * where the patched clock is read; both paths share one module instance.
  */
-export async function importInstalledTrysteroNostr<T>(): Promise<T> {
+export async function importInstalledTrysteroNostr<T>(distPath = 'index.mjs'): Promise<T> {
     const root = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
     const trystero = realpathSync(join(root, 'node_modules/trystero'));
     const nostr = realpathSync(join(dirname(trystero), '@trystero-p2p/nostr'));
-    return (await import(/* @vite-ignore */ pathToFileURL(join(nostr, 'dist', 'index.mjs')).href)) as T;
+    return (await import(/* @vite-ignore */ pathToFileURL(join(nostr, 'dist', distPath)).href)) as T;
 }

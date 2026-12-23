@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { joinRoom } from './room-transport';
 import {
     ACCESSORY_FIT_FACINGS,
     ACCESSORY_FIT_RULES,

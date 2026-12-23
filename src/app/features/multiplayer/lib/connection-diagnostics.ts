@@ -20,6 +20,7 @@
 
 import type { EngineRoundDiagnostics } from '../../../shared/types/engine-round-diagnostics';
 import type { MpLogEntry } from '../../../shared/lib/net/mp-event-log';
+import type { JoinError } from './room-transport';
 
 export type CandidateType = 'host' | 'srflx' | 'prflx' | 'relay';
 
@@ -412,10 +413,10 @@ export function linkDropCause(
     return 'graceful';
 }
 
-export function joinFailureCategory(error: unknown): RecordedJoinFailure {
-    if (typeof error !== 'string') return 'join-error';
-    if (error.startsWith('incorrect room password')) return 'password';
-    if (error.startsWith('could not connect to peer ')) return 'pairing';
+/** A join error's code (`room-transport.ts`) as the category reports carry. */
+export function joinFailureCategory(code: JoinError['code']): RecordedJoinFailure {
+    if (code === 'decrypt-failed') return 'password';
+    if (code === 'peer-connect-failed') return 'pairing';
     return 'join-error';
 }
 

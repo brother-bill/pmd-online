@@ -6,7 +6,6 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MpEventLogService, type PartyLinkLost } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
-import { RELAY_RECONNECT } from './relay-reconnect';
 import { TurnCredentialsService } from './turn-credentials.service';
 import type { RememberedParty } from '../../../shared/lib/net/remembered-party';
 import { forgetParty, recallParty, restoreParty } from '../../../shared/lib/net/remembered-party';
@@ -60,10 +59,9 @@ export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offlin
  * 4. **Look after the page's lifecycle** (doc 52 §3.2 causes 3-4). On
  *    `pagehide` it says goodbye to the room so a teammate does not keep a
  *    ghost of this page's id, while keeping the code for the reload; a
- *    page restored from the back/forward cache rejoins. While the page is
- *    hidden it holds Trystero's relay-reconnect lock, and on returning it
- *    releases it, so a relay socket the OS closed in the background
- *    reconnects at once instead of after its backoff (`relay-reconnect.ts`).
+ *    page restored from the back/forward cache rejoins. A relay socket the
+ *    OS closed in the background is Trystero's own to bring back: since 0.27
+ *    it reconnects every closed one as the page becomes visible.
  *
  * With Zosma (doc 50 §7a.6) the WORLD is rejoined first, then the party: a
  * remembered world (`pmd.world.rejoin`) is reopened before the party attempt
@@ -89,12 +87,7 @@ export class PartyRejoinService {
     private readonly run = inject(DungeonRunService);
     private readonly document = inject(DOCUMENT);
     private readonly relaySockets = inject(RELAY_SOCKETS);
-    private readonly relayReconnect = inject(RELAY_RECONNECT);
-    /**
-     * The relay lock is logged, so the trade-off it makes shows up in a
-     * report; so are every status and follow outcome, the page lifecycle and
-     * the relay sockets around them (doc 52 §4).
-     */
+    /** Every status and follow outcome, the page lifecycle and the relay sockets around them (doc 52 §4). */
     private readonly eventLog = inject(MpEventLogService);
     private readonly turnCredentials = inject(TurnCredentialsService);
 
@@ -161,8 +154,6 @@ export class PartyRejoinService {
     private onSettled: (() => void) | null = null;
     /** `pagehide` said goodbye to a party, so a back/forward-cache restore rejoins it. */
     private rejoinOnPageshow = false;
-    /** We hold Trystero's relay-reconnect lock (taken on hide, released on show). */
-    private holdingRelayLock = false;
 
     private started = false;
     private readonly destroyRef = inject(DestroyRef);
@@ -439,9 +430,6 @@ export class PartyRejoinService {
             () => this.windowClosed(remembered, cycle),
             BALANCE.partyRejoinWindowMs,
         );
-        // A hidden tab that just lost its link is the one a teammate's
-        // offer has to reach now (`visibilityChanged`).
-        this.releaseRelayLockWhileHidden('link lost');
     }
 
     /**
@@ -733,9 +721,6 @@ export class PartyRejoinService {
             win.removeEventListener('pagehide', hide);
             win.removeEventListener('pageshow', show);
             this.document.removeEventListener('visibilitychange', visibility);
-            // The lock is process-wide; never leave it held by a service that is gone.
-            if (this.holdingRelayLock) this.relayReconnect.resume();
-            this.holdingRelayLock = false;
         });
     }
 
@@ -778,77 +763,18 @@ export class PartyRejoinService {
     }
 
     /**
-     * Hidden → take Trystero's relay-reconnect lock, while in a party; visible
-     * → release it, which reconnects at once every relay socket that closed
-     * in between (`relay-reconnect.ts`). A backgrounded phone's sockets are
-     * closed by the OS, and without this they come back only after their own
-     * backoff, which can outlast the teammate's whole rejoin window.
-     *
-     * Released even when links are live — a held lock would park every relay
-     * socket forever — but not while the browser reports itself offline:
-     * then the lock is Trystero's own, and its `online` listener lifts it.
-     *
-     * The cost, accepted for the backgrounded-iPhone case (owner, 2026-09-30):
-     * a hidden DESKTOP tab whose relay socket drops cannot be found by a
-     * teammate's reload until it is brought back. Since 2026-12-02 that cost
-     * is paid only while a link is live: a page hidden with no live link
-     * does not take the lock, and one whose last link goes while hidden lets
-     * it go (`releaseRelayLockWhileHidden`), because then a teammate's offer
-     * is exactly what the page is waiting for. Every take and release is a
-     * `relay-lock` entry in the multiplayer event log, with the socket counts,
-     * so a report shows when that happened.
+     * Logged with the relay sockets as they are at that moment, so a report
+     * shows what the background closed. Nothing else is done here: Trystero
+     * 0.27 reconnects every closed relay socket when the page becomes
+     * visible, and keeps retrying them on its own backoff while it is
+     * hidden, so a teammate's offer can reach a hidden tab. Until 0.27 this
+     * held Trystero's reconnect lock while hidden to get the first half. The
+     * call that replaced that lock, `setRelayConnectivity('offline')`, also
+     * CLOSES the open sockets, and a hidden host could not be found by
+     * anybody: do not bring the lock back with it.
      */
     private visibilityChanged(): void {
         this.eventLog.page(this.document.visibilityState === 'hidden' ? 'hidden' : 'visible');
         this.eventLog.relaySockets(this.relaySockets);
-        if (this.document.visibilityState === 'hidden') {
-            if (this.holdingRelayLock || !this.session.isActive()) return;
-            // No live link: somebody may be trying to reach this tab now (a
-            // teammate's reload, a dropped link), and a socket parked by the
-            // lock cannot carry their offer until the player comes back.
-            if (!this.session.hasLivePeers()) {
-                this.eventLog.system('party', 'relay-lock', { detail: `not taken (no live links) ${this.relayCounts()}` });
-                return;
-            }
-            this.holdingRelayLock = true;
-            this.relayReconnect.pause();
-            this.eventLog.system('party', 'relay-lock', { detail: `pause ${this.relayCounts()}` });
-            return;
-        }
-        if (!this.holdingRelayLock) return;
-        this.holdingRelayLock = false;
-        if (this.document.defaultView?.navigator.onLine === false) {
-            this.eventLog.system('party', 'relay-lock', { detail: 'left to trystero (offline)' });
-            return;
-        }
-        const links = this.session.hasLivePeers() ? 'links live' : 'no live links';
-        this.eventLog.system('party', 'relay-lock', { detail: `resume ${this.relayCounts()} ${links}` });
-        this.relayReconnect.resume();
-    }
-
-    /**
-     * The party's last link went while the page is hidden: let go of the
-     * relay lock, so a socket that closed in the background reconnects on
-     * its own backoff and the teammate's offer can reach this tab before
-     * the player brings it back (ticket 5337 follow-up: the answering side
-     * should answer while hidden). Taken again on the next hide with links.
-     */
-    private releaseRelayLockWhileHidden(why: string): void {
-        if (!this.holdingRelayLock || this.document.visibilityState !== 'hidden') return;
-        this.holdingRelayLock = false;
-        if (this.document.defaultView?.navigator.onLine === false) return;
-        this.eventLog.system('party', 'relay-lock', { detail: `resume hidden (${why}) ${this.relayCounts()}` });
-        this.relayReconnect.resume();
-    }
-
-    /**
-     * Relay sockets by state, as `open:2 closed:1` — counts only, never a
-     * URL (doc 49 §3). Read before a resume, so a closed count there is the
-     * sockets the release is about to bring back.
-     */
-    private relayCounts(): string {
-        const sockets = Object.values(this.relaySockets() ?? {});
-        const open = sockets.filter(socket => socket?.readyState === 1).length;
-        return `open:${open} closed:${sockets.length - open}`;
     }
 }

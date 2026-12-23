@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_PACK_FORMAT, SCENE_PACK_VERSION, scenePackHash, type ScenePack, type ScenePackBlock } from '@singularity/pmd-contracts';
 import { NEVER } from 'rxjs';
-import type { JoinRoomConfig, joinRoom } from 'trystero';
+import type { JoinRoomConfig, joinRoom } from '../../multiplayer/lib/room-transport';
 import { EN_PACK } from '../../../../testing/en-pack';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

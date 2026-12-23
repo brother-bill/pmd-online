@@ -117,8 +117,8 @@ async function until(page, fn, { timeout = 60_000, label = 'condition', arg } = 
 
 /**
  * Runs in every page before the app does. Wraps RTCDataChannel's `send` and
- * `onmessage` to read Trystero's chunk header (a 32-byte NUL-padded action
- * id, 2 nonce bytes, a tag, a progress byte — `@trystero-p2p/core`'s
+ * `onmessage` to read Trystero's frame header (its version, a kind, a 32-byte
+ * NUL-padded action id, the metadata's length — `@trystero-p2p/core`'s
  * `action-wire`), tallies bytes per action in each direction, and pairs a
  * guest's `ckIntent {from, seq}` with the first `ckFrame` input `{c, q}`
  * that carries it back: that is the intent round trip.
@@ -157,26 +157,16 @@ function installTap() {
 
     const bytesOf = data =>
         data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
-    // Trystero 0.25 shares one peer connection across rooms and wraps every
-    // action chunk in a ROOM frame (`shared-peer`'s wrapRoomFrame: version 1,
-    // a 2-byte token length, the token); version 2 is a presence frame with
-    // no action inside. The bytes counted are the whole frame — what the
-    // channel carried.
-    const unwrap = bytes => {
-        if (bytes[0] === 1 && bytes.byteLength >= 3) {
-            const header = 3 + ((bytes[1] << 8) | bytes[2]);
-            return bytes.byteLength > header ? bytes.subarray(header) : null;
-        }
-        if (bytes[0] === 2) return null;
-        return bytes;
-    };
+    // Trystero 0.27's frame: byte 0 the wire version (3), the low nibble of
+    // byte 1 the kind (0 a whole message, 1 a large one's offer), then the
+    // action id. Kinds from 2 on (a large message's chunks and its control
+    // frames) carry a transfer id instead of an action, so they are not
+    // counted. The bytes counted are the whole frame: what the channel carried.
     const read = data => {
-        const raw = bytesOf(data);
-        const bytes = raw && unwrap(raw);
-        if (!bytes || bytes.byteLength < HEADER) return null;
-        const type = decoder.decode(bytes.subarray(0, TYPE_BYTES)).replace(/\0+$/, '');
-        const tag = bytes[34];
-        return { type, bytes, size: raw.byteLength, single: (tag & 1) === 1 && (tag & 2) === 0 && (tag & 8) === 8 };
+        const bytes = bytesOf(data);
+        if (!bytes || bytes.byteLength < HEADER || bytes[0] !== 3 || (bytes[1] & 15) > 1) return null;
+        const type = decoder.decode(bytes.subarray(2, 2 + TYPE_BYTES)).replace(/\0+$/, '');
+        return { type, bytes, size: bytes.byteLength, single: (bytes[1] & 15) === 0 };
     };
     const json = msg => {
         try {

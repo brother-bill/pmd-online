@@ -76,7 +76,7 @@ failure. The cause is a race the topology made unfair:
 - **Once a pair is strongly connected, Chromium stops gathering**
   (libwebrtc's `stop_gather_on_strongly_connected`, on by default), so a host
   candidate still waiting on its mDNS name is never emitted at all.
-- **Once its data channel is open, Trystero 0.26 ignores every later
+- **Once its data channel is open, Trystero 0.27 ignores every later
   signal from that peer** (`createSignalHandler`: a live `connectedPeer`
   returns early), so a host candidate emitted just before the open is
   dropped on the far side.
@@ -137,7 +137,7 @@ log (`--vmodule=*/webrtc/*=1`) and a STUN log on A's link show why:
 - **A learned B's addresses only from B's checks.** Under load B gathered
   its srflx and relay candidates 1.4 s after its offer, after A's answer was
   back, and its connectivity checks reached A before its trickled
-  candidates did. A connected first, and Trystero 0.26 drops a peer's
+  candidates did. A connected first, and Trystero (0.27 too) drops a peer's
   signals once it is connected (`createSignalHandler`, and the offerer's own
   `!state.connectedPeer` guard), so they never arrived at all. A knew B's
   direct and relayed addresses only as peer-reflexive candidates.

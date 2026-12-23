@@ -399,7 +399,7 @@
             "reason": "internal 1: Sentry report message"
         },
         "src/app/features/multiplayer/services/party-rejoin.service.ts": {
-            "count": 9,
+            "count": 6,
             "reason": "internal 7: mplog debug log; stays-english 6: event-log detail; only surfaces verbatim in the connection report event lines (untranslated by design)"
         },
         "src/app/features/multiplayer/services/party-session.service.ts": {

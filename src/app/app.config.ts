@@ -81,6 +81,7 @@ import { provideHelperBadge } from './features/multiplayer/services/helper-badge
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
 import { provideNostrClock } from './features/multiplayer/services/nostr-clock';
+import { providePartySelf } from './features/multiplayer/services/party-self.service';
 import { deviceReportInterceptor } from './core/services/device-report/device-report.interceptor';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
@@ -172,6 +173,8 @@ export const appConfig: ApplicationConfig = {
         // Trystero's Nostr timestamps read that clock too, so a device whose
         // own clock is off can still pair (`setSignalingClock`, doc 52 §8).
         provideNostrClock(),
+        // This page's own peer id, known before anything reads it (`PartySessionService.selfId`).
+        providePartySelf(),
         // Scenes draw physics bodies while the dev tools say so (`COLLIDER_MARKERS`).
         provideColliderMarkers(),
         // Scenes and menus ask the developer tools through `DEV_TOOLS`.

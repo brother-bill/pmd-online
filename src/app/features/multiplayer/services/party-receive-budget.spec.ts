@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { JoinRoomConfig, joinRoom } from 'trystero';
+import type { JoinRoomConfig, joinRoom } from '../lib/room-transport';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
