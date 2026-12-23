@@ -4881,17 +4881,62 @@ export const BALANCE = {
          * (owner 2026-12-09: ABSENT below, not rarer). Boss drops and
          * first-clear items are their own tables and unchanged. Deep is
          * where the request's "special dungeons" land (§7, choice 3).
+         * Late and Deep also trade the basics for better items (owner
+         * 2026-12-23, docs/audit/spawn-variety.md §3.1, #7680): until then
+         * a level 100 floor laid nearly what a level 15 one did.
          */
         bandMultipliers: {
             beginner: { golden_seed: 0, joy_seed: 0 },
             middle: { golden_seed: 0, joy_seed: 1 },
-            late: { golden_seed: 1, joy_seed: 1 },
-            deep: { golden_seed: 2, joy_seed: 1.5 },
+            late: {
+                golden_seed: 1,
+                joy_seed: 1,
+                max_elixir: 2,
+                sitrus_berry: 1.5,
+                elixir: 0.75,
+                oran_berry: 0.75,
+                gravelerock: 0.75,
+                geo_pebble: 0.75,
+            },
+            deep: {
+                golden_seed: 2,
+                joy_seed: 1.5,
+                max_elixir: 3,
+                sitrus_berry: 2,
+                protein: 1.5,
+                iron: 1.5,
+                calcium: 1.5,
+                zinc: 1.5,
+                normal_gummi: 1.5,
+                fire_gummi: 1.5,
+                water_gummi: 1.5,
+                electric_gummi: 1.5,
+                grass_gummi: 1.5,
+                ice_gummi: 1.5,
+                fighting_gummi: 1.5,
+                poison_gummi: 1.5,
+                ground_gummi: 1.5,
+                flying_gummi: 1.5,
+                psychic_gummi: 1.5,
+                bug_gummi: 1.5,
+                rock_gummi: 1.5,
+                ghost_gummi: 1.5,
+                dragon_gummi: 1.5,
+                dark_gummi: 1.5,
+                steel_gummi: 1.5,
+                fairy_gummi: 1.5,
+                elixir: 0.5,
+                oran_berry: 0.5,
+                gravelerock: 0.5,
+                geo_pebble: 0.5,
+            },
         } as Readonly<Record<'beginner' | 'middle' | 'late' | 'deep', Readonly<Record<string, number>>>>,
         /**
-         * The multiplier an EoS signature item gets on its namesake's floor
-         * range (`EOS_SIGNATURE_LOOT`, from #6021). A flavor touch, never a
-         * copied table (§8).
+         * The multiplier a signature item gets on its floors: an EoS one on
+         * its namesake's floor range (`EOS_SIGNATURE_LOOT`, from #6021), and
+         * our own three on every floor of the 30 late dungeons EoS has no
+         * list for (`LATE_SIGNATURE_LOOT`). A flavor touch, never a copied
+         * table (§8).
          */
         signatureBoost: 3,
         /**

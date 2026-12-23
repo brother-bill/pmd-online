@@ -3,9 +3,9 @@ import { BALANCE } from '../../config/balance.config';
 import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import { DUNGEON_REGISTRY, dungeonLevel, getDungeonByIndex } from '../../config/dungeon-registry';
 import type { DungeonDef } from '../../config/dungeon-registry';
-import { EOS_SIGNATURE_LOOT } from '../../config/eos-signature-loot.generated';
-import type { EosSignatureLootRow } from '../../config/eos-signature-loot.generated';
 import { FLOOR_LOOT_POOL, ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
+import { LATE_SIGNATURE_LOOT, SIGNATURE_LOOT } from '../../config/late-signature-loot.config';
+import type { SignatureLootRow } from '../../config/late-signature-loot.config';
 import { PIT_SEGMENT_FLOORS, pitDungeonLevel, pitSegmentDef } from '../../config/pit-config';
 import {
     FOOD_TOP_UP_ITEM_ID,
@@ -88,15 +88,15 @@ const FOGGY_FOREST = defAt(23); // DL 24, forest
 const WORLD_ABYSS = defAt(30); // DL 31, spooky
 const CRYSTAL_CAVE = defAt(53); // DL 52, crystal
 
-const FIXTURE: readonly EosSignatureLootRow[] = [
-    { dungeonId: SURROUNDED_SEA.id, itemId: 'joy_seed', fromFloor: 1, toFloor: SURROUNDED_SEA.floors, ratio: 4 },
-    { dungeonId: SURROUNDED_SEA.id, itemId: 'golden_seed', fromFloor: 1, toFloor: 5, ratio: 3 },
-    { dungeonId: FOGGY_FOREST.id, itemId: 'golden_seed', fromFloor: 1, toFloor: FOGGY_FOREST.floors, ratio: 2.5 },
-    { dungeonId: WORLD_ABYSS.id, itemId: 'escape_orb', fromFloor: 3, toFloor: 8, ratio: 2.2 },
-    { dungeonId: CRYSTAL_CAVE.id, itemId: 'gravelerock', fromFloor: 1, toFloor: 12, ratio: 5 },
-    { dungeonId: CRYSTAL_CAVE.id, itemId: 'wonder_orb', fromFloor: 1, toFloor: 12, ratio: 3 },
-    { dungeonId: CRYSTAL_CAVE.id, itemId: 'big_apple', fromFloor: 1, toFloor: 12, ratio: 2.4 },
-    { dungeonId: CRYSTAL_CAVE.id, itemId: 'escape_orb', fromFloor: 13, toFloor: CRYSTAL_CAVE.floors, ratio: 2.1 },
+const FIXTURE: readonly SignatureLootRow[] = [
+    { dungeonId: SURROUNDED_SEA.id, itemId: 'joy_seed', fromFloor: 1, toFloor: SURROUNDED_SEA.floors },
+    { dungeonId: SURROUNDED_SEA.id, itemId: 'golden_seed', fromFloor: 1, toFloor: 5 },
+    { dungeonId: FOGGY_FOREST.id, itemId: 'golden_seed', fromFloor: 1, toFloor: FOGGY_FOREST.floors },
+    { dungeonId: WORLD_ABYSS.id, itemId: 'escape_orb', fromFloor: 3, toFloor: 8 },
+    { dungeonId: CRYSTAL_CAVE.id, itemId: 'gravelerock', fromFloor: 1, toFloor: 12 },
+    { dungeonId: CRYSTAL_CAVE.id, itemId: 'wonder_orb', fromFloor: 1, toFloor: 12 },
+    { dungeonId: CRYSTAL_CAVE.id, itemId: 'big_apple', fromFloor: 1, toFloor: 12 },
+    { dungeonId: CRYSTAL_CAVE.id, itemId: 'escape_orb', fromFloor: 13, toFloor: CRYSTAL_CAVE.floors },
 ];
 
 describe('loot theme and band', () => {
@@ -201,9 +201,52 @@ describe('the signature boost', () => {
         expect(count(boosted, 'apple_red')).toBe(count(plain, 'apple_red'));
     });
 
+    it('triples our own three items on every floor of a late dungeon with no EoS list', () => {
+        for (const row of LATE_SIGNATURE_LOOT) {
+            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId)!;
+            const plain = floorLootPool({ ...keyFor(def, 1), dungeonId: null });
+            for (const floor of [1, def.floors]) {
+                const pool = floorLootPool(keyFor(def, floor));
+                const boost = count(pool, row.itemId) / count(plain, row.itemId);
+                // Entries are whole, so a row at a broken weight rounds a little off 3.
+                expect(Math.abs(boost - BALANCE.floorLoot.signatureBoost), `${def.id} ${row.itemId}`).toBeLessThan(0.35);
+            }
+        }
+    });
+
     it('reads no signature row for a run with no dungeon', () => {
         const key: FloorLootKey = { ...keyFor(WORLD_ABYSS, 4), dungeonId: null };
         expect(signatureItemsFor(key, FIXTURE)).toEqual([]);
+    });
+});
+
+describe('the late and deep bands (docs/audit/spawn-variety.md §3.1)', () => {
+    const share = (theme: LootTheme, band: LootBand, ids: readonly string[]): number => {
+        const pool = floorLootPool({ theme, band, dungeonId: null, floor: 1 });
+        return ids.reduce((sum, id) => sum + count(pool, id), 0) / pool.length;
+    };
+
+    it('lay more of the best items and fewer basics the deeper the band, in every theme', () => {
+        for (const theme of THEMES) {
+            const best = BANDS.map(band => share(theme, band, ['max_elixir', 'sitrus_berry', 'protein', 'iron', 'calcium', 'zinc']));
+            const basics = BANDS.map(band => share(theme, band, ['oran_berry', 'gravelerock', 'geo_pebble', 'elixir']));
+            const [, middle, late, deep] = BANDS.keys();
+            expect(best[late], theme).toBeGreaterThan(best[middle]);
+            expect(best[deep], theme).toBeGreaterThan(best[late]);
+            expect(basics[late], theme).toBeLessThan(basics[middle]);
+            expect(basics[deep], theme).toBeLessThan(basics[late]);
+        }
+    });
+
+    it('raises all 18 type Gummis in the deep band, and only there', () => {
+        const gummis = Object.values(ITEM_REGISTRY).filter(item => item.effect.kind === 'iq-gain' && item.effect.gummiType);
+        expect(gummis).toHaveLength(18);
+        for (const { id } of gummis) {
+            expect(BALANCE.floorLoot.bandMultipliers.deep[id], id).toBe(1.5);
+            for (const band of ['beginner', 'middle', 'late'] as const) {
+                expect(BALANCE.floorLoot.bandMultipliers[band][id], `${id} ${band}`).toBeUndefined();
+            }
+        }
     });
 });
 
@@ -224,12 +267,15 @@ describe('treasure', () => {
         // The pre-v16 pool: every floorLoot row at its base weight x 2, the
         // treasure rows included. Recounted so a new treasure row or a
         // reweighted one shows up here rather than quietly moving the odds.
+        // The Heal Seed's weight went 5 → 3 (owner 2026-12-23, #7680), 2 × 2
+        // entries fewer, and the share stayed the constant it was.
         const rows = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot);
         const entries = (id: string) => 2 * Math.max(1, ITEM_REGISTRY[id].lootWeight ?? ITEM_REGISTRY[id].shopWeight);
         const treasure = treasureIds.reduce((sum, id) => sum + entries(id), 0);
         const total = rows.reduce((sum, item) => sum + Math.round(entries(item.id)), 0);
-        expect([treasure, total]).toEqual([10, 491]);
-        expect(BALANCE.floorLoot.treasureShare).toBe(treasure / total);
+        const healSeedCut = 2 * 2;
+        expect([treasure, total]).toEqual([10, 491 - healSeedCut]);
+        expect(BALANCE.floorLoot.treasureShare).toBe(treasure / (total + healSeedCut));
     });
 
     it('is in no pool', () => {
@@ -256,22 +302,21 @@ describe('treasure', () => {
  * 4.39 (+5), Northern Desert 4.91 → 4.48 (+1), Crystal Cave 4.71 → 4.27
  * (+9), Mt. Travail 4.88 → 3.88 (+23), Mt. Horn 4.88 → 3.92 (+22 on its
  * second range, +17 on its first). The floor-loot switch (v16) settled them
- * with `foodTopUp` rather than an exception list.
+ * with `foodTopUp` rather than an exception list. Since #7680 (rarer Heal
+ * Seeds, and the late and deep bands' multipliers) Quicksand Cave, Northern
+ * Desert, Mt. Travail and Mt. Horn clear the floor without it, and none of
+ * our own signature dungeons (`LATE_SIGNATURE_LOOT`) needs it.
  */
 const TOPPED_UP: readonly string[] = [
     'aegis-cave-rock',
     'aegis-cave-steel',
-    'quicksand-cave',
     'crystal-crossing',
     'the-nightmare',
-    'northern-desert',
     'crystal-cave',
-    'mt-travail',
-    'mt-horn',
 ];
 
 /** The Apple entries `key`'s rows give it, before any top-up: base x theme x band x signature x resolution. */
-function applesBeforeTopUp(key: FloorLootKey, table: readonly EosSignatureLootRow[] = EOS_SIGNATURE_LOOT): number {
+function applesBeforeTopUp(key: FloorLootKey, table: readonly SignatureLootRow[] = SIGNATURE_LOOT): number {
     const config = BALANCE.floorLoot;
     const multiplier =
         (key.theme === 'neutral' ? 1 : (config.themeMultipliers[key.theme][FOOD_TOP_UP_ITEM_ID] ?? 1)) *
@@ -280,19 +325,35 @@ function applesBeforeTopUp(key: FloorLootKey, table: readonly EosSignatureLootRo
     return Math.max(1, Math.round(ITEM_REGISTRY[FOOD_TOP_UP_ITEM_ID].shopWeight * multiplier * config.poolResolution));
 }
 
-/** Belly per item tile on every floor of every range of `table`, with that table's signatures. */
-function signatureBellies(
-    table: readonly EosSignatureLootRow[],
-): { def: DungeonDef; at: string; belly: number }[] {
-    const out: { def: DungeonDef; at: string; belly: number }[] = [];
-    for (const row of table) {
-        const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
-        if (!def) throw new Error(`table names no registry dungeon: ${row.dungeonId}`);
-        for (let floor = row.fromFloor; floor <= row.toFloor; floor++) {
-            out.push({ def, at: `${def.id} ${floor}F`, belly: bellyPerItemTile(buildFloorLootPool(keyFor(def, floor), table)) });
+/**
+ * One floor for each different pool `table`'s dungeons draw from: past the
+ * dungeon, a floor matters only through which signature items apply.
+ */
+function signatureFloors(table: readonly SignatureLootRow[]): { def: DungeonDef; floor: number }[] {
+    const seen = new Set<string>();
+    const out: { def: DungeonDef; floor: number }[] = [];
+    for (const dungeonId of new Set(table.map(row => row.dungeonId))) {
+        const def = DUNGEON_REGISTRY.find(d => d.id === dungeonId);
+        if (!def) throw new Error(`table names no registry dungeon: ${dungeonId}`);
+        for (let floor = 1; floor <= def.floors; floor++) {
+            const id = `${dungeonId} ${signatureItemsFor(keyFor(def, floor), table).join(',')}`;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            out.push({ def, floor });
         }
     }
     return out;
+}
+
+/** Belly per item tile on every pool of `table`'s dungeons, with that table's signatures. */
+function signatureBellies(
+    table: readonly SignatureLootRow[],
+): { def: DungeonDef; at: string; belly: number }[] {
+    return signatureFloors(table).map(({ def, floor }) => ({
+        def,
+        at: `${def.id} ${floor}F`,
+        belly: bellyPerItemTile(buildFloorLootPool(keyFor(def, floor), table)),
+    }));
 }
 
 describe('the food floor', () => {
@@ -311,8 +372,8 @@ describe('the food floor', () => {
         }
     });
 
-    it('is met on every EOS_SIGNATURE_LOOT range', () => {
-        for (const { at, belly } of signatureBellies(EOS_SIGNATURE_LOOT)) {
+    it('is met on every SIGNATURE_LOOT range', () => {
+        for (const { at, belly } of signatureBellies(SIGNATURE_LOOT)) {
             expect(belly, at).toBeGreaterThanOrEqual(BALANCE.floorLoot.minBellyPerItemTile);
         }
     });
@@ -329,23 +390,20 @@ describe('the food floor', () => {
     it('tops up exactly the short namesake ranges, with the fewest Apples, and nothing else', () => {
         const toppedUp = new Set<string>();
         const floor = BALANCE.floorLoot.minBellyPerItemTile;
-        for (const row of EOS_SIGNATURE_LOOT) {
-            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId)!;
-            for (let f = row.fromFloor; f <= row.toFloor; f++) {
-                const key = keyFor(def, f);
-                const pool = buildFloorLootPool(key, EOS_SIGNATURE_LOOT);
-                const extra = count(pool, FOOD_TOP_UP_ITEM_ID) - applesBeforeTopUp(key);
-                expect(extra, `${def.id} ${f}F`).toBeGreaterThanOrEqual(0);
-                if (extra === 0) {
-                    expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
-                    continue;
-                }
-                toppedUp.add(def.id);
-                const oneFewer = [...pool];
-                oneFewer.splice(oneFewer.indexOf(FOOD_TOP_UP_ITEM_ID), 1);
+        for (const { def, floor: f } of signatureFloors(SIGNATURE_LOOT)) {
+            const key = keyFor(def, f);
+            const pool = buildFloorLootPool(key, SIGNATURE_LOOT);
+            const extra = count(pool, FOOD_TOP_UP_ITEM_ID) - applesBeforeTopUp(key);
+            expect(extra, `${def.id} ${f}F`).toBeGreaterThanOrEqual(0);
+            if (extra === 0) {
                 expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
-                expect(bellyPerItemTile(oneFewer), `${def.id} ${f}F: one Apple fewer`).toBeLessThan(floor);
+                continue;
             }
+            toppedUp.add(def.id);
+            const oneFewer = [...pool];
+            oneFewer.splice(oneFewer.indexOf(FOOD_TOP_UP_ITEM_ID), 1);
+            expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
+            expect(bellyPerItemTile(oneFewer), `${def.id} ${f}F: one Apple fewer`).toBeLessThan(floor);
         }
         expect([...toppedUp].sort()).toEqual([...TOPPED_UP].sort());
     });
@@ -385,7 +443,7 @@ describe('a pinned pool', () => {
             if (last?.[0] === id) last[1]++;
             else runs.push([id, 1]);
         }
-        expect(pool.length).toBe(981);
+        expect(pool.length).toBe(973);
         expect(runs).toEqual([
             ['normal_gummi', 8], ['fire_gummi', 8], ['water_gummi', 8], ['electric_gummi', 8],
             ['grass_gummi', 8], ['ice_gummi', 8], ['fighting_gummi', 8], ['poison_gummi', 8],
@@ -397,7 +455,7 @@ describe('a pinned pool', () => {
             ['oran_berry', 30], ['sitrus_berry', 15], ['lum_berry', 9], ['pecha_berry', 18],
             ['cheri_berry', 18], ['chesto_berry', 18], ['rawst_berry', 18], ['aspear_berry', 18],
             ['leppa_berry', 15], ['reviver_seed', 6], ['blast_seed', 24], ['sleep_seed', 24],
-            ['stun_seed', 20], ['warp_seed', 16], ['heal_seed', 20], ['doom_seed', 4],
+            ['stun_seed', 20], ['warp_seed', 16], ['heal_seed', 12], ['doom_seed', 4],
             ['blinker_seed', 20], ['eyedrop_seed', 16], ['totter_seed', 20], ['violent_seed', 8],
             ['vile_seed', 8], ['quick_seed', 12], ['life_seed', 4], ['elixir', 24],
             ['max_elixir', 8], ['protein', 4], ['iron', 4], ['calcium', 4],

@@ -362,7 +362,9 @@ describe('floor loot: the Key and the floor boxes', () => {
         // as often as a Golden Seed does. Since v16 a Golden Seed lies on
         // floors only from DL 41 (the late band), so the comparison is on a
         // late floor with no theme, where the seed is at its base weight;
-        // the box's odds are the same everywhere.
+        // the box's odds are the same everywhere. The boxes' share is a
+        // constant while the pool's size moves with its weights (#7680: rarer
+        // Heal Seeds, more Max Elixirs), so "as often" is to within 5%.
         const late: FloorLootKey = { ...NEUTRAL_LOOT_KEY, band: 'late' };
         const golden = floorItemTileOdds('golden_seed', late);
         expect(golden).toBeGreaterThan(0);
@@ -372,8 +374,8 @@ describe('floor loot: the Key and the floor boxes', () => {
         }
         const common = evolutionItemsInBand('common');
         const anyCommon = common.reduce((sum, id) => sum + floorBoxPrizeOdds(id), 0);
-        expect(anyCommon).toBeCloseTo(golden, 12);
-        expect(TREASURE_RATES.waterStone.perFloorItemTile).toBeCloseTo(golden / common.length, 12);
+        expect(Math.abs(anyCommon / golden - 1)).toBeLessThan(0.05);
+        expect(TREASURE_RATES.waterStone.perFloorItemTile).toBeCloseTo(anyCommon / common.length, 12);
         // The special and treasure bands stay behind a Key (#5498).
         for (const id of [...evolutionItemsInBand('special'), ...evolutionItemsInBand('treasure')]) {
             expect(floorBoxPrizeOdds(id), id).toBe(0);

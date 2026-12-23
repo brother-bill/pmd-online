@@ -4,7 +4,7 @@
  *
  * A floor's pool is chosen by its `FloorLootKey`: the loot theme of the
  * run's dungeon's FIRST `themeTag`, the level band of its dungeon level and,
- * for an EoS namesake, its id and the floor (which signature items apply).
+ * for a dungeon with signature items, its id and the floor (which apply).
  * Each row of `ITEM_REGISTRY` with `floorLoot` takes
  * `max(1, round(base × theme × band × signature × poolResolution))` entries,
  * or none when any multiplier is 0 (`BALANCE.floorLoot`), and a pool under
@@ -29,10 +29,10 @@
  */
 import { BALANCE } from '../../config/balance.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
-import { EOS_SIGNATURE_LOOT } from '../../config/eos-signature-loot.generated';
-import type { EosSignatureLootRow } from '../../config/eos-signature-loot.generated';
 import { ITEM_REGISTRY, floorLootEntries, gummiDungeonBelly, isFloorTreasure } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
+import { SIGNATURE_LOOT } from '../../config/late-signature-loot.config';
+import type { SignatureLootRow } from '../../config/late-signature-loot.config';
 import { LOOKALIKE_LOOT } from '../../config/lookalike-loot';
 import type { LookalikeLootRow } from '../../config/lookalike-loot';
 
@@ -149,7 +149,7 @@ export const TREASURE_SUBPOOL: readonly string[] = Object.freeze(
  * The signature items that apply on `key`'s floor: `table`'s rows for its
  * dungeon whose range holds the floor, sorted and without repeats.
  */
-export function signatureItemsFor(key: FloorLootKey, table: readonly EosSignatureLootRow[]): readonly string[] {
+export function signatureItemsFor(key: FloorLootKey, table: readonly SignatureLootRow[]): readonly string[] {
     if (key.dungeonId === null) return [];
     const ids = table
         .filter(row => row.dungeonId === key.dungeonId && key.floor >= row.fromFloor && key.floor <= row.toFloor)
@@ -204,7 +204,7 @@ export function bellyPerItemTile(pool: readonly string[]): number {
 /**
  * The fewest extra Apple entries that lift a pool of `entries` entries and
  * `belly` summed `floorItemBelly` to `minBellyPerItemTile`: 0 for a pool
- * already at or over it. Only a namesake's signature range falls short
+ * already at or over it. Only a signature range falls short
  * today (non-food signatures at x3 thin out the food; nine of them did,
  * by up to 23 Apples in a pool of about 1,250), so a flavor touch can never
  * starve a team, and no theme × band pool is touched.
@@ -223,14 +223,14 @@ function foodTopUp(entries: number, belly: number): number {
 /**
  * The pool for `key` with signature rows from `table`, built fresh. Pure:
  * the spec hands it a fixture table; the game reads `floorLootPool`, which
- * passes `EOS_SIGNATURE_LOOT` and caches.
+ * passes `SIGNATURE_LOOT` and caches.
  *
  * Every non-treasure `floorLoot` row in `ITEM_REGISTRY` order, at its
  * entries (`rowEntries`). A pool that then sits under the food floor gets
  * the fewest extra Apple entries that clear it (`foodTopUp`), added to the
  * Apple's own run so the order holds.
  */
-export function buildFloorLootPool(key: FloorLootKey, table: readonly EosSignatureLootRow[]): readonly string[] {
+export function buildFloorLootPool(key: FloorLootKey, table: readonly SignatureLootRow[]): readonly string[] {
     const signatures = new Set(signatureItemsFor(key, table));
     const rows = floorLootRows()
         .filter(item => !isFloorTreasure(item.id))
@@ -251,19 +251,19 @@ const POOL_CACHE = new Map<string, readonly string[]>();
  * The cache's string for a key. The dungeon and floor matter only through
  * which signature items apply, so the string carries those rather than the
  * floor: a dungeon with no signature rows shares its theme and band's one
- * pool, and a namesake has one pool per distinct signature set (§8, "The
+ * pool, and one with some has one pool per distinct signature set (§8, "The
  * cache").
  */
-function poolCacheKey(key: FloorLootKey, table: readonly EosSignatureLootRow[]): string {
+function poolCacheKey(key: FloorLootKey, table: readonly SignatureLootRow[]): string {
     return `${key.theme}|${key.band}|${signatureItemsFor(key, table).join(',')}`;
 }
 
 /** The floor-loot pool for `key`, built once and then shared (the same frozen array). */
 export function floorLootPool(key: FloorLootKey): readonly string[] {
-    const cacheKey = poolCacheKey(key, EOS_SIGNATURE_LOOT);
+    const cacheKey = poolCacheKey(key, SIGNATURE_LOOT);
     let pool = POOL_CACHE.get(cacheKey);
     if (!pool) {
-        pool = buildFloorLootPool(key, EOS_SIGNATURE_LOOT);
+        pool = buildFloorLootPool(key, SIGNATURE_LOOT);
         POOL_CACHE.set(cacheKey, pool);
     }
     return pool;

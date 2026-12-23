@@ -44,7 +44,7 @@
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `moneyPileChance`, the treasure draw
  *   (`BALANCE.floorLoot.treasureShare`, `TREASURE_SUBPOOL`), the theme ×
- *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `EOS_SIGNATURE_LOOT`),
+ *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `SIGNATURE_LOOT`),
  *   the lookalike step (`LOOKALIKE_LOOT`, `BALANCE.floorLoot.lookalikes`),
  *   the trap pool and `trapIdentityAt`,
  * - the Kecleon stall's wares (`dungeonShopStock`: its candidates, weights

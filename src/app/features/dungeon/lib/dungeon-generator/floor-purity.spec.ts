@@ -36,6 +36,10 @@ const CASES = [
     // above covered.
     { dungeonId: 'sky-tower', floor: 3, seed: 26 },
     { dungeonId: 'lightning-field', floor: 2, seed: 20261219 },
+    // Added with #7680: a late (DL 61) and a deep (DL 79) floor, whose loot
+    // bands and signature items none of the five above draws from.
+    { dungeonId: 'solar-cave', floor: 5, seed: 20261223 },
+    { dungeonId: 'howling-forest', floor: 10, seed: 20261223 },
 ] as const;
 
 /**
@@ -143,7 +147,7 @@ const PINNED: Record<string, number> = {
     // roll fell between the new and the old chance moved. Sky Tower B5F
     // (DL 21) was one: it no longer builds its house, and every field moved.
     // Tiny Woods (no houses at DL 3, nothing buried in such rock) did not.
-    'tiny-woods@3#123456789': 1312936078,
+    'tiny-woods@3#123456789': 1475545586,
     'surrounded-sea@1#-42': 535034196,
     'sky-tower@5#1592594996': 3529741435,
     // v21 (player report 2026-12-19: six traps in one small room). A Monster
@@ -155,8 +159,18 @@ const PINNED: Record<string, number> = {
     // four traps on v20 (47,25 48,27 50,25 51,22) and lays two (its hash was
     // 2053463254 on v20). Lightning Field B2F (DL 9) laid no trap on v20 and
     // lays one, a Chestnut Trap at 21,5.
-    'sky-tower@3#26': 1474619709,
+    'sky-tower@3#26': 2643620625,
     'lightning-field@2#20261219': 2140115401,
+    // #7680 (owner 2026-12-23): the Heal Seed's weight went 5 → 3, the late
+    // and deep bands got multipliers, and 30 late dungeons got signature
+    // items. The version did not move with it here: generator 22 waits on
+    // another branch for the same release, and this folds into it. Only
+    // `items` moved: Tiny Woods' Heal Seed is a Warp Seed and Sky Tower
+    // B3F's Sitrus Berry an Oran Berry; the other three's draws stayed
+    // inside their runs. The two floors below were added (3604575638 and
+    // 2939996676 before it).
+    'solar-cave@5#20261223': 3094954605,
+    'howling-forest@10#20261223': 525902798,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
