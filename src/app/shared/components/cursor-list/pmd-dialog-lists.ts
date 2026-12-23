@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
+import type { FootPagerLists, PmdDialogRail } from '../dialog/pmd-dialog-frame/foot-pager';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 
 /** The frame coordinates lists; each list still owns its cursor and window. */
@@ -11,9 +12,14 @@ export interface PmdDialogList extends PmdCursorRailHost {
 
 /** Scoped to ONE frame, so nested dialogs never share a pager or focus. */
 @Injectable()
-export class PmdDialogLists {
+export class PmdDialogLists implements FootPagerLists {
     private readonly members = signal<readonly PmdDialogList[]>([]);
     private readonly selected = signal<PmdDialogList | null>(null);
+    private readonly pageRails = signal<readonly PmdDialogRail[]>([]);
+    /** Every rail a list of the frame draws, the footer's shared one not counted. */
+    readonly rails = this.pageRails.asReadonly();
+    /** A pager is standing in the footer (the frame writes it). */
+    readonly footPager = signal(false);
     readonly multiple = computed(() => this.members().length > 1);
     readonly active = computed(() => {
         const members = this.members();
@@ -27,6 +33,11 @@ export class PmdDialogLists {
             this.members.update(members => members.filter(member => member !== list));
             if (this.selected() === list) this.selected.set(null);
         };
+    }
+
+    registerRail(rail: PmdDialogRail): () => void {
+        this.pageRails.update(rails => [...rails, rail]);
+        return () => this.pageRails.update(rails => rails.filter(entry => entry !== rail));
     }
 
     activate(list: PmdDialogList): void {
