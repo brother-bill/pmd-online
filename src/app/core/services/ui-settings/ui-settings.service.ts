@@ -107,10 +107,10 @@ export function isTouchFaceLayout(value: unknown): value is TouchFaceLayout {
 }
 
 /**
- * Whether a touch screen shows its deck: never while the player has hidden
- * it with the shortcut (`UiSettingsService.touchButtonsHidden`), else always
- * on Always, and on Auto while the last input was a touch
- * (`InputDeviceService.isTouch`).
+ * Whether a touch screen shows its deck: always on Always, and on Auto while
+ * the last input was a touch (`InputDeviceService.isTouch`). Never, on
+ * either, while the player has hidden it with the shortcut
+ * (`UiSettingsService.touchButtonsHidden`).
  */
 export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolean, hidden: boolean): boolean {
     return !hidden && (mode === 'always' || lastInputWasTouch);
