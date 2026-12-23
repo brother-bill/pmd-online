@@ -320,10 +320,16 @@ export class ColosseumHudStore {
         };
     }
 
-    /** A new bout: an empty log and no samples. */
+    /**
+     * A new bout: an empty log, no samples, and nothing of the last bout's
+     * scoreboard or control status. The scene publishes both again once the
+     * fighters stand on the sand.
+     */
     startBout(): void {
         this._log.set([]);
         this._samples.set([]);
+        this._watch.set(null);
+        this._control.set(null);
     }
 
     appendLog(lines: readonly ColosseumLogLine[]): void {

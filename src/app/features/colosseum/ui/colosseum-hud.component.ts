@@ -873,8 +873,9 @@ export class ColosseumHudComponent {
         if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
         if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
         if (c.open) return this.t('story.colosseum.control.open');
-        const w = this.store.watch();
-        if (c.bell !== null && w && w.turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
+        // No scoreboard yet (the fighters are walking in) is before turn 1.
+        const turn = this.store.watch()?.turn ?? 0;
+        if (c.bell !== null && turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
         return this.t('story.colosseum.control.spent');
     }
 
