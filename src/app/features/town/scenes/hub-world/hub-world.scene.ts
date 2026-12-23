@@ -1,3 +1,4 @@
+import { FurnitureConversionService } from '../../../home/services/furniture-conversion.service';
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
@@ -532,6 +533,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly furnitureConversion = inject(FurnitureConversionService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
@@ -3686,6 +3688,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.grants.drain({ interactive: true });
         } catch (error) {
             this.crashReports.reportRejection('hub/owed-grants')(error);
+        }
+        if (!alive()) return;
+        // The old furniture, whatever just arrived of it too, becomes the
+        // packs'. It tells the player once.
+        try {
+            await this.furnitureConversion.run(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/furniture-conversion')(error);
         }
         if (!alive()) return;
         // Eggs (doc 91 §2.3, §6): a hatched baby's egg item that had no

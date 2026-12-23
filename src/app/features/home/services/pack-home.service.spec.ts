@@ -5,12 +5,13 @@ import { homeSave } from '../../../../testing/fakes/home-save';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
+import { NOTHING_CONVERTED } from '../lib/furniture-conversion';
 import { PACK_HOME_MOST } from '../view-3d/rooms/pack-home';
 import { HomeService } from './home.service';
 import { PackHomeService } from './pack-home.service';
 
 const OTHER = { id: 'someone-else', x: 1 };
-const HOME = { id: 'pack-home', rooms: {}, owned: { '1/Chair': 2 }, tracked: ['1/Lamp'], designs: [] };
+const HOME = { id: 'pack-home', rooms: {}, owned: { '1/Chair': 2 }, tracked: ['1/Lamp'], designs: [], converted: NOTHING_CONVERTED };
 
 function setup(save = homeSave({ money: 500, placed: [OTHER, HOME] })) {
     const markDirty = vi.fn();

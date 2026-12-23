@@ -1,3 +1,4 @@
+import { isConvertedFurniture } from '../../../../../shared/config/furniture-swaps.config';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
@@ -744,7 +745,7 @@ export class CraftingDialogComponent {
 
     /** Every recipe of this trade, with its category. */
     private readonly stationRows = computed(() =>
-        CRAFT_RECIPES.filter(recipe => recipe.station === this.station()).map(recipe => ({
+        CRAFT_RECIPES.filter(recipe => recipe.station === this.station() && !(recipe.output.kind === 'furniture' && isConvertedFurniture(recipe.output.id))).map(recipe => ({
             recipe,
             category: craftCategory(recipe),
         })),

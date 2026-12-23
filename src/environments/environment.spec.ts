@@ -70,6 +70,7 @@ describe('environments', () => {
     it('only dev reads the art packs, from this computer, until the owner ships them', () => {
         expect(dev.packsUrl).toBe('http://localhost:8098/');
         for (const env of [e2e, prod, community, communityE2e]) expect(env.packsUrl).toBe('');
+        for (const env of [dev, e2e, prod, community, communityE2e]) expect(env.furnitureConversion).toBe(false);
     });
 
     it('only the shipped build registers the service worker', () => {

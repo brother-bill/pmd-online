@@ -28,3 +28,15 @@ export function usePacks(use = true): void {
 export function packsOn(): boolean {
     return on;
 }
+
+let converts = false;
+
+/** Switch the old furniture's conversion on or off for this page, as `usePacks` does the packs: before the app loads. */
+export function convertFurniture(convert = true): void {
+    converts = convert;
+}
+
+/** Whether this page turns the old furniture into the packs' (`furniture-swaps.config.ts`). Off until the owner has seen it work on a real save. */
+export function furnitureConverts(): boolean {
+    return converts && on;
+}

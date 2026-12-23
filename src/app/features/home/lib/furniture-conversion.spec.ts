@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+
+import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { convert, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
+
+const pay = (money = 0, yard = 0, fishing = 0) => ({ money, yard, fishing });
+const TABLE = new Map<string, OldPiece>([
+    ['chair', { ware: '1/Chair', pay: pay() }],
+    ['stool', { ware: '1/Chair', pay: pay(590) }],
+    ['harp', { ware: null, pay: pay(2400) }],
+    ['plaque', { ware: null, pay: pay(0, 12) }],
+    ['tank', { ware: null, pay: pay(0, 0, 100) }],
+]);
+const NEW = { owned: { '9/Rug': 1 } as Counts, converted: NOTHING_CONVERTED };
+
+describe('the conversion of old furniture', () => {
+    it('gives a new piece for each, the difference where it is cheaper, and pays back the rest in what it cost', () => {
+        const { owned, converted } = convert(NEW, { chair: 2, stool: 1, harp: 2, plaque: 1, tank: 1 }, TABLE);
+        expect(owned).toEqual({ '9/Rug': 1, '1/Chair': 3 });
+        expect(converted.paid).toEqual(pay(5390, 12, 100));
+        expect(converted.due).toEqual([{ id: 'furniture-7', from: { chair: 2, stool: 1, harp: 2, plaque: 1, tank: 1 }, ...pay(5390, 12, 100) }]);
+    });
+
+    it('gives nothing a second time, and only the one more for a piece that came later', () => {
+        const first = convert(NEW, { chair: 2, harp: 1 }, TABLE);
+        expect(convert(first, { chair: 2, harp: 1 }, TABLE)).toBe(first);
+        const later = convert(first, { chair: 3, harp: 1 }, TABLE);
+        expect(later.owned).toEqual({ '9/Rug': 1, '1/Chair': 3 });
+        expect(later.converted.due.map(({ id, money }) => [id, money])).toEqual([['furniture-3', 2400], ['furniture-4', 0]]);
+    });
+
+    it('pays nothing again for a piece that left and returned', () => {
+        const first = convert(NEW, { harp: 2 }, TABLE);
+        expect(convert(first, { harp: 1 }, TABLE)).toBe(first);
+        expect(convert(first, { harp: 2 }, TABLE)).toBe(first);
+    });
+
+    it('leaves a home with no old piece as it is', () => {
+        expect(convert(NEW, {}, TABLE)).toBe(NEW);
+        expect(convert(NEW, { apple: 9 }, TABLE)).toBe(NEW);
+    });
+
+    it('comes back from the save as it was written, and as nothing from a save that is not one', () => {
+        const { converted } = convert(NEW, { barrel: 2, harp: 1, aquarium: 1 });
+        expect(readConverted(JSON.parse(JSON.stringify(converted)))).toEqual(converted);
+        expect(readConverted(undefined)).toEqual(NOTHING_CONVERTED);
+        expect(readConverted({ done: { barrel: -1, nobody: 3 }, paid: 4, due: [{ id: 5 }] })).toEqual(NOTHING_CONVERTED);
+    });
+});
+
+describe('the old pieces a player has', () => {
+    it('are counted in every room, in the bag and in storage, and nothing else is', () => {
+        const rooms = [{ placed: [{ furnitureId: 'chair' }, { furnitureId: 'chair' }] }, {}, { placed: [{ furnitureId: 'harp' }, { furnitureId: 'lamp' }] }];
+        expect(oldPieces(rooms, [{ itemId: 'chair', qty: 3 }, { itemId: 'apple', qty: 5 }, { itemId: 'harp', qty: 0 }], TABLE)).toEqual({ chair: 5, harp: 1 });
+        expect(oldPieces(undefined, [], TABLE)).toEqual({});
+    });
+});
+
+describe('the table', () => {
+    it('names each old piece once, and only pieces the game has', () => {
+        const ids = [...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids.filter(id => !getFurnitureDef(id))).toEqual([]);
+        expect(OLD_FURNITURE.size).toBe(ids.length);
+    });
+});

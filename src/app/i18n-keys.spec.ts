@@ -334,6 +334,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.extra.*': one(PACK_ROOM_EXTRA_NAMES),
     // …and what a press would do to the thing in front.
     'packRooms.use.*': one(PACK_ROOM_ACTIONS),
+    'packRooms.converted.*': one(['title', 'body', 'became', 'refunded', 'ok', 'paid.money', 'paid.yard', 'paid.fishing']),
     'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
     'packRooms.wares.*': one([
         'title', 'talk', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'shelves', 'choose',

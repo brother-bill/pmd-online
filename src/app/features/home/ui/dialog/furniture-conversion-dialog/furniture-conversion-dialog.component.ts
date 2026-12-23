@@ -1,0 +1,83 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { OLD_FURNITURE, type Due, type Paid } from '../../../lib/furniture-conversion';
+import { PACK_ROOM_CATALOG_URL, pieceLabel } from '../../../view-3d/rooms/pack-room-decor';
+
+interface Row {
+    readonly id: string;
+    readonly old: string;
+    /** What it became; null for a piece that was paid back. */
+    readonly now: string | null;
+    readonly picture: string | null;
+}
+
+/** What became of the player's old furniture, and what came back for it. Told once. */
+@Component({
+    selector: 'app-furniture-conversion-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="t('title')">
+            <h2 class="title" pmdDialogHeader>{{ t('title') }}</h2>
+            <p class="body">{{ t('body') }}</p>
+            @for (line of paid; track line) {
+                <p class="body paid" data-testid="conversion-paid">{{ line }}</p>
+            }
+            <ul class="rows">
+                @for (row of rows; track row.id) {
+                    <li data-testid="conversion-row">
+                        @if (row.picture) { <img [src]="row.picture" alt="" loading="lazy" width="48" height="48" /> } @else { <span class="none"></span> }
+                        <span>{{ row.now ? t('became', { old: row.old, now: row.now }) : t('refunded', { old: row.old }) }}</span>
+                    </li>
+                }
+            </ul>
+            <div class="actions" pmdDialogFooter>
+                <button type="button" libGameBtn cdkFocusInitial data-testid="conversion-ok" (click)="ref.close()">{{ t('ok') }}</button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            :host { display: block; width: 420px; max-width: 100%; }
+            .body { margin: 0 0 8px; font-size: 0.8125rem; line-height: 1.5; }
+            .paid { color: var(--pmd-gold); }
+            .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.8125rem; line-height: 1.4; }
+            .rows li { display: flex; align-items: center; gap: 10px; }
+            .rows img, .none { flex: none; width: 48px; height: 48px; object-fit: contain; }
+            .actions { display: flex; justify-content: flex-end; }
+        `,
+    ],
+})
+export class FurnitureConversionDialogComponent {
+    protected readonly ref = inject<DialogRef<void>>(DialogRef);
+    private readonly due = inject<readonly Due[]>(DIALOG_DATA);
+    private readonly translations = inject(TranslationService);
+
+    protected readonly rows: readonly Row[] = this.due.flatMap(({ id: receipt, from }) =>
+        Object.entries(from).map(([id, n]) => {
+            const ware = OLD_FURNITURE.get(id)?.ware ?? null;
+            const [file, name] = ware?.split('/') ?? [];
+            const times = n > 1 ? ` ×${n}` : '';
+            return {
+                id: `${receipt}/${id}`,
+                old: itemNameText(id, (key, params) => this.translations.instant(key, params) as string) + times,
+                now: name ? pieceLabel(name.replace(/^[a-z]+-/, '').replace(/-[a-z]$/, '').replace(/-/g, ' ')) + times : null,
+                picture: name && file !== 'nature' ? `${PACK_ROOM_CATALOG_URL}thumbs/${name}.webp` : null,
+            };
+        }));
+    protected readonly paid = (['money', 'yard', 'fishing'] as const)
+        .map((kind: keyof Paid) => ({ kind, amount: this.due.reduce((all, each) => all + each[kind], 0) }))
+        .filter(({ amount }) => amount > 0)
+        .map(({ kind, amount }) => this.t(`paid.${kind}`, { amount: amount.toLocaleString(documentLocale()) }));
+
+    protected t(key: 'title' | 'body' | 'became' | 'refunded' | 'ok' | `paid.${keyof Paid}`, params?: Record<string, string>): string {
+        return this.translations.instant(`packRooms.converted.${key}`, params) as string;
+    }
+}

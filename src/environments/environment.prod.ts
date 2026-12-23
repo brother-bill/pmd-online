@@ -40,6 +40,7 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: '',
+    furnitureConversion: false,
     // Always the published PMD_REGISTRY_PUBLIC_KEY: a production build never
     // reads this (registryPublicKeyFor), and environment.spec.ts keeps it empty.
     registryPublicKey: '',

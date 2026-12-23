@@ -41,6 +41,7 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: '',
+    furnitureConversion: false,
     // A production build: always the published key (environment.ts says more).
     registryPublicKey: '',
 };

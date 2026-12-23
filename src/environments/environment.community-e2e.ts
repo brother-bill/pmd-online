@@ -18,4 +18,5 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: '',
+    furnitureConversion: false,
 };

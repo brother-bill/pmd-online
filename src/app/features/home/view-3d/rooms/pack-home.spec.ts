@@ -1,8 +1,9 @@
+import { convert, OLD_FURNITURE } from '../../lib/furniture-conversion';
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 
 import { BIG_HOME, DESIGN_ROOMS } from './pack-room';
-import { PACK_HOME_MOST, readPackHome } from './pack-home';
+import { emptyPackHome, PACK_HOME_MOST, readPackHome } from './pack-home';
 
 const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index));
 /** Nineteen in twenty of the packs' 9,187 names are no longer than this (22 letters; the middle one is 14). The fullest pack room holds 189 pieces of 75 kinds. */
@@ -19,6 +20,8 @@ function full(more = 0) {
         owned: Object.fromEntries(times(PACK_HOME_MOST.wares + more, index => [ware(index), 12])),
         tracked: times(PACK_HOME_MOST.tracked + more, ware),
         designs: times(PACK_HOME_MOST.designs + more, index => ({ id: `room-${index}`, wares: times(PACK_HOME_MOST.designWares + more, ware) })),
+        // Every old piece there is, twelve of each, not yet told.
+        converted: convert(emptyPackHome(), Object.fromEntries([...OLD_FURNITURE.keys()].map(id => [id, 12]))).converted,
     };
 }
 
@@ -33,7 +36,7 @@ describe('the packs’ home in the save', () => {
     it('reads no more than that back, the newest marks first', () => {
         const home = readPackHome([full(3)]);
         expect(home.rooms[BIG_HOME.id].pieces).toHaveLength(PACK_HOME_MOST.pieces);
-        expect(Object.keys(home.owned)).toHaveLength(PACK_HOME_MOST.wares);
+        expect(Object.keys(home.owned)).toHaveLength(PACK_HOME_MOST.wares + 3);
         expect(home.tracked).toHaveLength(PACK_HOME_MOST.tracked);
         expect(home.tracked.at(-1)).toBe(ware(PACK_HOME_MOST.tracked + 2));
         expect(home.designs.map(({ id }) => id)).toEqual(times(PACK_HOME_MOST.designs, index => `room-${index + 3}`));

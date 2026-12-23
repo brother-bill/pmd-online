@@ -1,0 +1,102 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { homeSave } from '../../../../testing/fakes/home-save';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
+import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
+import { FurnitureConversionService } from './furniture-conversion.service';
+import { PackHomeService } from './pack-home.service';
+
+interface Town { yard?: { tickets: number; refunds?: string[] }; fishing?: { tickets: number } }
+
+function setup({ pending = [] as unknown[] } = {}) {
+    const base = homeSave({ money: 100 });
+    const receipts = new Set<string>();
+    const town: Town = { yard: { tickets: 3 } };
+    const rows = { bag: [{ itemId: 'barrel', qty: 1 }], storage: [{ itemId: 'anvil', qty: 1 }, { itemId: 'aquarium', qty: 1 }, { itemId: 'chess_table', qty: 1 }] };
+    const save = {
+        ...base,
+        getBag: async () => rows.bag,
+        getStorage: async () => rows.storage,
+        creditGiftMoney: vi.fn(async (id: string, amount: number, active: () => boolean) => {
+            if (!active()) return null;
+            if (receipts.has(id)) return 'already' as const;
+            receipts.add(id);
+            await base.earnMoney(amount);
+            return 'credited' as const;
+        }),
+        mutateTownRecords: async (mutate: (current: Town) => { patch: Town }) => void Object.assign(town, mutate(town).patch),
+    };
+    const open = vi.fn(() => ({ closed: of(undefined) }));
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            { provide: FurnitureTransferJournal, useValue: { pending: async () => pending } },
+            { provide: DialogService, useValue: { open } },
+        ],
+    });
+    return { base, town, rows, open, service: TestBed.inject(FurnitureConversionService), homes: TestBed.inject(PackHomeService) };
+}
+
+describe('FurnitureConversionService', () => {
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        usePacks(false);
+        convertFurniture(false);
+    });
+
+    it('converts, pays and tells once, however often it is asked', async () => {
+        const { base, town, open, service, homes } = setup();
+        await service.run();
+        await service.run();
+        expect(homes.count('216/R216_Barrel_1')).toBe(1);
+        expect(base.state.money).toBe(950);
+        expect(town.yard?.tickets).toBe(33);
+        expect(town.fishing?.tickets).toBe(100);
+        expect(open).toHaveBeenCalledOnce();
+    });
+
+    it('pays once when the game was closed before it could tell', async () => {
+        const { base, town, open, service } = setup();
+        let asked = 0;
+        await service.run(() => ++asked < 3);
+        expect(open).not.toHaveBeenCalled();
+        await service.run();
+        expect(base.state.money).toBe(950);
+        expect(town.yard?.tickets).toBe(33);
+        expect(open).toHaveBeenCalledOnce();
+    });
+
+    it('converts a piece that comes later', async () => {
+        const { base, rows, service, homes } = setup();
+        await service.run();
+        rows.bag.push({ itemId: 'barrel', qty: 2 });
+        await service.run();
+        expect(homes.count('216/R216_Barrel_1')).toBe(3);
+        expect(base.state.money).toBe(950);
+    });
+
+    it('waits while a piece is on its way between storage and a room', async () => {
+        const { base, open, service } = setup({ pending: [{}] });
+        await service.run();
+        expect(base.state.money).toBe(100);
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('does nothing where it is off', async () => {
+        convertFurniture(false);
+        const { base, service } = setup();
+        await service.run();
+        expect(base.state).toEqual({ money: 100, placed: [] });
+    });
+});

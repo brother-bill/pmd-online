@@ -23188,6 +23188,18 @@
         "visit": {
             "title": "La casa de {{team}}",
             "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
+        },
+        "converted": {
+            "title": "Muebles nuevos",
+            "body": "Hemos cambiado tus muebles antiguos. Las piezas nuevas son tuyas y te esperan en la lista de tu casa.",
+            "became": "{{old}} ahora es {{now}}",
+            "refunded": "{{old}} no tiene versión nueva, así que te lo hemos pagado",
+            "ok": "Aceptar",
+            "paid": {
+                "money": "También recibes {{amount}} Poké.",
+                "yard": "También recibes {{amount}} tiques del Patio de Juegos.",
+                "fishing": "También recibes {{amount}} tiques del estanque."
+            }
         }
     },
     "site_home": {

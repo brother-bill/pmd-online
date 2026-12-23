@@ -22793,7 +22793,9 @@
             "netcodeLog": "Netcode log",
             "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
             "classicCamp": "Old art",
-            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
+            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
+            "convertFurniture": "Convert old furniture",
+            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
@@ -23557,6 +23559,18 @@
         "visit": {
             "title": "{{team}}'s home",
             "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+        },
+        "converted": {
+            "title": "New furniture",
+            "body": "Your old furniture has been replaced. The new pieces are yours, and wait in your home's list.",
+            "became": "{{old}} is now {{now}}",
+            "refunded": "{{old}} has no new version, so you were paid back",
+            "ok": "OK",
+            "paid": {
+                "money": "You also got {{amount}} Poké.",
+                "yard": "You also got {{amount}} Play Yard tickets.",
+                "fishing": "You also got {{amount}} pond tickets."
+            }
         }
     },
     "site_home": {

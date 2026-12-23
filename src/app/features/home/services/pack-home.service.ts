@@ -36,15 +36,17 @@ export class PackHomeService {
     /**
      * Change it, here at once and in the save behind every write before it.
      * The save's own copy is what changes, never the one shown here: a change
-     * made before `load`, or after another tab's, loses nothing.
+     * made before `load`, or after another tab's, loses nothing. The change is
+     * handed the old home's rooms as they are stored too, but not when it is
+     * tried on the one shown here.
      */
-    async update(change: (home: PackHome) => PackHome): Promise<void> {
-        this.record.update(change);
+    async update(change: (home: PackHome, rooms?: readonly Record<string, unknown>[]) => PackHome): Promise<void> {
+        this.record.update(home => change(home));
         this.writing++;
         let kept: PackHome | null = null;
         try {
-            const saved = await this.save.changeHomeIfOwned(({ placed = [] }) => {
-                kept = change(readPackHome(placed));
+            const saved = await this.save.changeHomeIfOwned(({ placed = [], rooms }) => {
+                kept = change(readPackHome(placed), rooms ?? []);
                 const { id } = kept;
                 return { placed: [...placed.filter(each => each['id'] !== id), { ...kept }] };
             });

@@ -44,6 +44,8 @@ export interface YardRecords {
     games: Record<string, YardGameRecord>;
     /** Prize ids already taken off the wall. */
     prizes: string[];
+    /** The conversions of old furniture whose tickets came back (`FurnitureConversionService`). */
+    refunds?: string[];
 }
 
 export type YardResult = 'win' | 'draw' | 'loss';
