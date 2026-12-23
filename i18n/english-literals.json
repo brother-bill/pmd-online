@@ -182,8 +182,16 @@
             "count": 33,
             "reason": "dev-only: developer tools"
         },
-        "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
+        "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
+            "count": 8,
+            "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
+        },
+        "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
             "count": 6,
+            "reason": "data-known: generated registry data, never shipped"
+        },
+        "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
+            "count": 4,
             "reason": "data-known: generated registry data"
         },
         "src/app/features/dungeon/config/secret-bazaar.config.ts": {

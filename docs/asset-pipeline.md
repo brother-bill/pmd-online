@@ -217,7 +217,9 @@ Once new assets are on the CDN, from `apps/pmd-online/`:
 # Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
-# Spawn pools exclude sprite-less species — regenerate whenever coverage changes
+# Spawn pools exclude sprite-less species — regenerate whenever coverage changes.
+# It ends by laying the hand edits (dungeon-spawn-overrides.ts) back on top, and
+# names any that no longer fit (design doc 02 §5.1)
 pnpm generate:spawn-tables
 
 # Rewrites src/app/shared/lib/pokemon-data/portrait-forms.generated.ts: which
@@ -238,7 +240,8 @@ pnpm emit:sprite-sets
 # Gate everything
 pnpm validate:content && pnpm audit:sprites && pnpm test
 
-# Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts
+# Commit sprite-coverage.ts + dungeon-spawn-tables.base.generated.ts
+# + dungeon-spawn-tables.generated.ts
 # (+ portrait-forms.generated.ts, sprite-sets.json, altcolor-looks.generated.ts) together
 ```
 

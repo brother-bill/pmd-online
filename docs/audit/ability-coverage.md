@@ -18,8 +18,8 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **264** abilities are held by **1073** species and Mega formes.
-- Works: **208** abilities, held by 1207 bodies (1055 in game).
-- Works (damage roll): **48** abilities, held by 350 bodies (328 in game).
+- Works: **208** abilities, held by 1207 bodies (1056 in game).
+- Works (damage roll): **48** abilities, held by 350 bodies (329 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **0** abilities, held by 0 bodies (0 in game).
 - Declined, with a reason: **8** abilities, held by 46 bodies (42 in game).
@@ -94,9 +94,9 @@ Every ability they hold does nothing or is declined.
 
 | Ability | State | In game | Dex |
 |---|---|---|---|
+| Keen Eye | Works | 33 | 34 |
 | Levitate | Works | 33 | 34 |
-| Keen Eye | Works | 32 | 34 |
-| Swift Swim | Works | 32 | 33 |
+| Swift Swim | Works | 33 | 33 |
 | Sturdy | Works | 31 | 35 |
 | Chlorophyll | Works | 31 | 31 |
 | Blaze | Works (damage roll) | 27 | 27 |
@@ -135,10 +135,10 @@ Every ability they hold does nothing or is declined.
 | Compound Eyes | Works | 11 | 11 |
 | Hyper Cutter | Works | 11 | 11 |
 | Ice Body | Works | 11 | 11 |
+| Sheer Force | Works (damage roll) | 11 | 11 |
 | Shield Dust | Works | 11 | 11 |
 | Hydration | Works | 10 | 13 |
 | Lightning Rod | Works | 10 | 12 |
-| Sheer Force | Works (damage roll) | 10 | 11 |
 | Technician | Works (damage roll) | 10 | 11 |
 | Snow Cloak | Works | 10 | 10 |
 | Soundproof | Works | 10 | 10 |
@@ -150,12 +150,12 @@ Every ability they hold does nothing or is declined.
 | Serene Grace | Works | 8 | 10 |
 | Strong Jaw | Works (damage roll) | 8 | 10 |
 | Battle Armor | Works | 8 | 9 |
+| Big Pecks | Works | 8 | 9 |
 | Sap Sipper | Works | 8 | 9 |
 | Damp | Works | 8 | 8 |
 | Healer | Works | 8 | 8 |
 | Klutz | Works | 8 | 8 |
 | Sticky Hold | Works | 8 | 8 |
-| Big Pecks | Works | 7 | 9 |
 | Prankster | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
 | Unnerve | Works | 7 | 8 |
@@ -226,7 +226,6 @@ Every ability they hold does nothing or is declined.
 | Stamina | Works | 3 | 3 |
 | Thermal Exchange | Works | 3 | 3 |
 | White Smoke | Works | 3 | 3 |
-| Protosynthesis | Works | 2 | 10 |
 | Solid Rock | Works (damage roll) | 2 | 4 |
 | Cursed Body | Works | 2 | 3 |
 | Heatproof | Works (damage roll) | 2 | 3 |
@@ -307,6 +306,7 @@ Every ability they hold does nothing or is declined.
 | Wonder Skin | Works | 1 | 1 |
 | Zero to Hero | Works | 1 | 1 |
 | Beast Boost | Works | 0 | 11 |
+| Protosynthesis | Works | 0 | 10 |
 | Quark Drive | Works | 0 | 10 |
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
