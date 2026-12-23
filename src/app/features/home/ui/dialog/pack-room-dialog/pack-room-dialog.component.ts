@@ -51,6 +51,7 @@ import { LeftOffService } from '../../../services/left-off.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
 import { HomePlanComponent, type HomeSpot } from '../../rooms/home-plan/home-plan.component';
+import { PanelSplitComponent } from '../../rooms/panel-split/panel-split.component';
 import { PanelSectionComponent } from '../../rooms/panel-section/panel-section.component';
 import { RoomControlsComponent } from '../../rooms/room-controls/room-controls.component';
 import { PieceCardComponent } from '../../rooms/piece-card/piece-card.component';
@@ -161,7 +162,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         LibToolTipDirective,
-        PanelSectionComponent, RoomControlsComponent,
+        PanelSectionComponent, PanelSplitComponent, RoomControlsComponent,
         PieceCardComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
@@ -178,8 +179,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             @if (!allowed) {
                 <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
             } @else {
-                <div class="layout" [class.folded]="!panel()">
-                    <div class="middle">
+                <app-panel-split place="home">
+                    <div splitStage class="middle">
                         <app-room-view
                             [name]="label(selected())"
                             [keysLabel]="t(decor().chosen ? 'packRooms.decor.hand' : 'packRooms.walk')"
@@ -238,21 +239,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 <button type="button" libGameBtn variant="secondary" data-testid="idea-back" (click)="dropIdea()">{{ t('packRooms.idea.back') }}</button>
                             </div>
                         }
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="fold"
-                            data-testid="preview-panel"
-                            [attr.aria-expanded]="panel()"
-                            [attr.aria-label]="t(panel() ? 'packRooms.panel.hide' : 'packRooms.panel.show')"
-                            (click)="panel.set(!panel())">
-                            <app-hud-icon [name]="panel() ? 'chevron-right' : 'chevron-left'" />
-                        </button>
                     </div>
 
-                    @if (panel()) {
-                        <div class="panel">
+                        <div splitPanel class="panel">
                             <div class="top">
                                 <button type="button" libGameBtn class="wide" data-testid="pack-room-shuffle" [attr.aria-disabled]="shuffling() || null" (click)="shuffle()">
                                     <app-room-icon name="wand" />{{ t(shuffling() ? 'packRooms.decor.shuffling' : 'packRooms.decor.shuffle') }}
@@ -344,8 +333,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 }
                             }
                         </div>
-                    }
-                </div>
+                </app-panel-split>
             }
         </app-pmd-dialog-frame>
     `,
@@ -353,16 +341,15 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         `
             :host { display: block; }
             .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
-            .layout { display: flex; gap: var(--ui-space-3); height: 100%; min-height: 0; }
+            app-panel-split { height: 100%; }
             .middle { flex: 1 1 auto; position: relative; display: flex; min-width: 0; min-height: 0; }
-            .fold { position: absolute; top: var(--ui-space-3); right: var(--ui-space-3); --hud-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); background-color: rgb(8 14 34 / 0.88); }
             .top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; --room-icon-size: 14px; --lib-game-btn-padding: 4px 5px; --lib-game-btn-min-height: var(--ui-target-min); }
             .top button { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .top .wide { grid-column: 1 / -1; }
             .changed { color: var(--pmd-gold); }
-            .panel { position: relative; overflow-y: auto; flex: 0 0 240px; display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; min-height: 0; }
+            .panel { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; min-height: 0; }
             .idea { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ui-space-2); max-width: 90%; box-sizing: border-box; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); z-index: 2; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.3; }
-            .tab { flex: 1 0 130px; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); }
+            .tab { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); }
             .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .chip { margin: 0; padding: 2px 8px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .float { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -379,23 +366,17 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; line-height: 1.35; }
             .options { display: flex; flex-direction: column; gap: var(--ui-space-4); }
             @media (max-aspect-ratio: 1/1) {
-                .layout { flex-direction: column; }
-                .middle { flex: 1 1 46%; }
-                .panel { flex: 1 1 54%; }
                 .top { grid-template-columns: 1.9fr 1fr 1fr 1.1fr; }
                 .top .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
-                /* Room for the list before the panel scrolls. */
-                .tab { flex-basis: 230px; }
-                .folded .panel { display: none; }
             }
             /* A phone held sideways: a wider panel, its buttons on one line. */
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-                .panel { flex-basis: 46%; gap: 4px; }
+                .panel { flex: none; gap: 4px; }
                 .top { grid-template-columns: 1.7fr 1fr 1fr 1.1fr; }
                 .top .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
-                .tab { flex-basis: 230px; }
+                .tab, .list { flex: none; overflow: visible; }
             }
         `,
     ],
@@ -433,7 +414,7 @@ export class PackRoomDialogComponent {
     protected readonly pieceActs = PACK_ROOM_PIECE_ACTS;
     protected readonly roomActs = ROOM_ACTS;
     protected readonly icons = ACT_ICONS;
-    protected readonly panel = signal(true);
+    private readonly split = viewChild(PanelSplitComponent);
     protected readonly tab = signal<Tab>('pieces');
     protected readonly tabs = computed<readonly PmdTab<Tab>[]>(() => [
         ...(this.stay ? [{ key: 'home', label: this.t('packRooms.stay.tab') } as const] : []),
@@ -728,7 +709,7 @@ export class PackRoomDialogComponent {
             this.chooseSpot({ room: spot.room, wall: spot.kind === 'wall' ? spot.key : null });
             if (spot.kind === 'floor' && !menu) return;
             this.tab.set('plan');
-            this.panel.set(true);
+            this.split()?.open();
         } else if (this.spot().wall) this.chooseSpot({ ...this.spot(), wall: null });
     }
 

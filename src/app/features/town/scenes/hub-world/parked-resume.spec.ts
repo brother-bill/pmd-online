@@ -80,6 +80,11 @@ describe('parkedRunResume', () => {
         expect(parkedRunResume(parked(), 4)).not.toHaveProperty('coatSalt');
     });
 
+    it('carries the boss already taken, and nothing for a row from before (owner 2026-12-23)', () => {
+        expect(parkedRunResume(parked({ bossTakenFloor: 4 }), 4).bossTakenFloor).toBe(4);
+        expect(parkedRunResume(parked(), 4)).not.toHaveProperty('bossTakenFloor');
+    });
+
     it('a resumed raid arms the run money too', async () => {
         TestBed.configureTestingModule({});
         const run = TestBed.inject(DungeonRunService);

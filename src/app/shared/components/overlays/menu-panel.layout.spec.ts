@@ -93,7 +93,7 @@ const panel = {
 const rail = {
     gap: number(RAIL, /\.rail\s*\{[^}]*gap:\s*(\d+)px/, 'rail gap'),
     // The exact box (not a min-width floor the icon could push past).
-    chevron: number(RAIL, /\.chev\s*\{[^}]*[\s;{]width:\s*(?:max\()?calc\((\d+)px/, 'chevron width'),
+    chevron: number(RAIL, /--pmd-rail-box:\s*max\(calc\((\d+)px/, 'chevron width'),
     counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
     // The rail's size the cue's letter is a share of. Through the phone
     // text floor, which is 0 in design space, where this panel is.

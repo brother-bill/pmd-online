@@ -8038,15 +8038,6 @@ export const BALANCE = {
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
     },
-    /**
-     * How much of the furniture packs is for sale on a day (`waresToday`,
-     * owner 2026-12-21: "we can't just offer all furniture items on sale").
-     * Every department offers everything it sells once in `cycleDays`, a
-     * day's share of it at a time and never fewer than `minPerDepartment`,
-     * so nothing is away for more than two cycles. The featured room's set
-     * is on top.
-     */
-    waresFurniture: { cycleDays: 45, minPerDepartment: 4 },
 
     // ─── Crafting (doc 53) ───
     /**

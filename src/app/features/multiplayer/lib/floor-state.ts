@@ -39,6 +39,8 @@ export interface EnemyReinforcement {
     level: number;
     at: GridPos;
     shiny?: boolean;
+    /** The coat draw that made it shiny (`EnemyEntity.coatDraw`); absent for a plain one or from an older host. */
+    coatDraw?: number;
 }
 
 /**
@@ -186,6 +188,12 @@ export interface EnemyLiveState {
      */
     level: number;
     shiny: boolean;
+    /**
+     * The coat draw that made it shiny (`EnemyEntity.coatDraw`), for a body
+     * built from this roster. Left out of the hash: a host on an older build
+     * names none, and the two are still the same floor.
+     */
+    coatDraw?: number;
 }
 
 /** One enemy's latest out-of-radius attack on players (`FloorSimState.rangedThreats`). */
@@ -204,15 +212,20 @@ export interface RangedThreat {
  */
 export const RANGED_THREAT_ROUNDS = 1;
 
+/** The coat draw an enemy carries, as a field to spread: none stays absent. */
+function coatDrawOf(from: { coatDraw?: number }): { coatDraw?: number } {
+    return from.coatDraw === undefined ? {} : { coatDraw: from.coatDraw };
+}
+
 /** Who an enemy is, before anything has told us (see `EnemyLiveState`). */
 const UNKNOWN_ENEMY = { species: '', level: 0, shiny: false } as const;
 
 /** The identity half of an entry, carried over as an event rewrites the rest. */
 function enemyIdentity(
     prev: EnemyLiveState | undefined,
-): Pick<EnemyLiveState, 'species' | 'level' | 'shiny'> {
+): Pick<EnemyLiveState, 'species' | 'level' | 'shiny' | 'coatDraw'> {
     return prev
-        ? { species: prev.species, level: prev.level, shiny: prev.shiny }
+        ? { species: prev.species, level: prev.level, shiny: prev.shiny, ...coatDrawOf(prev) }
         : { ...UNKNOWN_ENEMY };
 }
 
@@ -691,6 +704,7 @@ export function seedEnemies(
             species: known ? prev.species : entry.species,
             level: known ? prev.level : entry.level,
             shiny: known ? prev.shiny : entry.shiny,
+            ...coatDrawOf(known ? prev : entry),
         };
     }
     return { ...state, enemies };
@@ -704,6 +718,7 @@ export interface SeededEnemy {
     species: string;
     level: number;
     shiny: boolean;
+    coatDraw?: number;
 }
 
 /**
@@ -2026,6 +2041,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         level: body.level,
                         at: { ...body.at },
                         shiny: body.shiny === true,
+                        ...coatDrawOf(body),
                     },
                 ],
                 // Reinforcements enter the live-enemy map immediately so
@@ -2039,6 +2055,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         species: body.species,
                         level: body.level,
                         shiny: body.shiny === true,
+                        ...coatDrawOf(body),
                     },
                 },
             }, { enemyId: body.enemyId });

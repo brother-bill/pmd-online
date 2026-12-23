@@ -280,6 +280,8 @@ export interface BossFloorHost {
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
+    /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row; false takes it back. */
+    noteBossTaken(taken: boolean): Promise<void>;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
@@ -3608,9 +3610,13 @@ export class BossFloor {
      * anyway, in either coat. In a party, a member who already has one is
      * not asked and the log says why, and the members without one are. The
      * roll stays shared; only who is asked differs per client.
+     *
+     * Never twice on one run (owner, 2026-12-23): a boss that joined and was
+     * then met again on a resume of its floor asks nothing (`payBossOnce`).
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
+        if (this.host.run.bossTakenOn(this.host.dungeonTurnStore.floorNumber())) return;
         const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
@@ -3673,12 +3679,12 @@ export class BossFloor {
         const moves = await getDefaultMoveset(def.boss.species, level);
         // No `prizeSource`: a story boss moved to join is a recruit, not a
         // prize, and it has no run to name — so it writes no ledger row.
-        await this.host.saveService.addToRoster(def.boss.species, level, {
+        await this.payBossOnce(() => this.host.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
             ...(shiny ? { shiny: true } : {}),
             origin: 'boss',
-        });
+        }));
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -3692,10 +3698,30 @@ export class BossFloor {
     }
 
     /**
+     * Hand this floor's boss over with the parked row already saying so
+     * (`PmdRunState.bossTakenFloor`). The row outlives the hand-over: it
+     * holds the run's bag until the settlement ends, or until the Pit's next
+     * floor is saved, so a reload in between resumes this very fight. Marked
+     * first, no reload can find the Pokémon in the save and the boss still
+     * on offer (owner 2026-12-23). A hand-over that fails gives the mark
+     * back: nothing joined, so the resume may ask again.
+     */
+    private async payBossOnce(handOver: () => Promise<unknown>): Promise<void> {
+        try {
+            await this.host.noteBossTaken(true);
+            await handOver();
+        } catch (error) {
+            await this.host.noteBossTaken(false).catch(this.host.crashReports.reportRejection('dungeon/boss-taken-back'));
+            throw error;
+        }
+    }
+
+    /**
      * Pit arena beaten (pit-config): mint the shiny prize into storage and
      * DESCEND — returning 'continue' suppresses the engine's clear. The
      * engine already stop()ped (dungeonActive false), so revive the store
-     * before rebuilding the next floor.
+     * before rebuilding the next floor. A trial that already paid on this
+     * run (a resume of its floor) mints nothing and descends.
      */
     async handlePitBossVictory(): Promise<'continue'> {
         this.endInvertedArena();
@@ -3707,7 +3733,7 @@ export class BossFloor {
         }
         const def = this.host.run.dungeon();
         const trial = Math.floor(this.host.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
-        if (def) {
+        if (def && !this.host.run.bossTakenOn(this.host.dungeonTurnStore.floorNumber())) {
             const species = def.boss.species;
             const level = this.host.run.bossLevel();
             const moves = await getDefaultMoveset(species, level);
@@ -3715,7 +3741,7 @@ export class BossFloor {
             // raid prize is, so it gets the same deal: with no room it waits
             // on the register instead of evaporating into a full roster.
             if (await this.host.saveService.canAddToRoster()) {
-                await this.host.saveService.addToRoster(species, level, {
+                await this.payBossOnce(() => this.host.saveService.addToRoster(species, level, {
                     moves,
                     isBossRecruit: true,
                     shiny: true,
@@ -3723,13 +3749,13 @@ export class BossFloor {
                     origin: 'boss',
                     prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
-                });
+                }));
                 this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
                     trial,
                     name: species,
                 });
             } else {
-                await this.host.guildRegistry.holdPrize({
+                await this.payBossOnce(() => this.host.guildRegistry.holdPrize({
                     species,
                     level,
                     moves,
@@ -3738,7 +3764,7 @@ export class BossFloor {
                     origin: 'boss',
                     prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
-                });
+                }));
                 this.host.dungeonTurnStore.addMessage(
                     'story.register.cap.prize_held',
                     { species, cap: BALANCE.rosterCap },
