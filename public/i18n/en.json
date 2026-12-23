@@ -12800,6 +12800,17 @@
                     "2": "Pelipper stamps the delivery log with tremendous dignity."
                 }
             },
+            "skitty-first-day": {
+                "intro": {
+                    "1": "Chansey: \"Skitty was coming to my desk today to join the guild. It never arrived, dear.\"",
+                    "2": "Chansey: \"The road crosses Lightning Field, and Skitty is afraid of thunder. Please find it and bring it to town.\""
+                },
+                "outro": {
+                    "1": "Skitty signs its name in Chansey's book. It is a guild member now.",
+                    "2": "Chansey: \"I have a Friend Bow for you, dear. I wore it when I was new here and knew nobody.\"",
+                    "3": "Chansey: \"Let your leader hold it. More of the Pokémon you beat in dungeons will ask to join you.\""
+                }
+            },
             "genie-stormfront": {
                 "intro": {
                     "1": "Maractus: \"Our rains come all at once now: the plains flood, then crack dry for weeks.\"",
@@ -18286,7 +18297,8 @@
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "bag": "Bag expanded to {{slots}} slots.",
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
-                "recipe": "📜 New recipe: {{name}}"
+                "recipe": "📜 New recipe: {{name}}",
+                "quest": "📌 New job on the bulletin board: {{title}}"
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",
@@ -18803,6 +18815,7 @@
             "temporal-echo": "The Second That Slipped",
             "nightmare-patient": "The One Who Won't Wake",
             "canyon-post": "The Undeliverable Letter",
+            "skitty-first-day": "Skitty's First Day",
             "genie-stormfront": "Two Storms, One Sky",
             "genie-landsong": "The Fertile Furrow",
             "tao-embers": "Truth in the Ashes",
