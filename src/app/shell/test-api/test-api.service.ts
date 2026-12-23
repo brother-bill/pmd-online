@@ -3616,6 +3616,19 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * The local chef on every tick the kitchen applies, from `true`
+             * until `false`: the live list of `{ tick, x, move, run }`, or
+             * null with no service on screen. `restaurantState()` read once a
+             * frame misses the ticks a late frame applied together.
+             */
+            restaurantChefTrail: (on: boolean) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantChefTrail?: (on: boolean) => unknown;
+                };
+                return scene?.debugRestaurantChefTrail?.(on) ?? null;
+            },
+
+            /**
              * The café while nobody is cooking (owner 2026-11-06): how many idle
              * guests are in the room and where Spinda (and so her walk-up)
              * stands now. Null when the café is not the live scene.

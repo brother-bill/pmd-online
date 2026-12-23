@@ -518,6 +518,8 @@ export class RestaurantScene extends DistrictScene {
     /** `__pmdTestApi.restaurantBot(true)`: every service this visit is cooked by the crew bot. */
     private autopilot = false;
     private detachAutopilot?: () => void;
+    /** Stop recording `__pmdTestApi.restaurantChefTrail(true)`. */
+    private detachChefTrail?: () => void;
     /** What the crew bot did this visit — the probe's evidence that both clients cooked. */
     private autopilotTally = { states: 0, pressed: 0 };
     /** The crew bot riding this service, if any — its jobs are the probe's diagnosis of a stall. */
@@ -2702,6 +2704,26 @@ export class RestaurantScene extends DistrictScene {
             way: grid.kinds.map(kind => (isChefWay(kind) ? '.' : '#')).join(''),
             clickTrace: [...this.clickControl.trace],
         };
+    }
+
+    /**
+     * `__pmdTestApi.restaurantChefTrail(on)`: record the local chef on EVERY
+     * tick the machine applies, from now until `false` or the service's end.
+     * Returns the live list, which grows as ticks land, or null with no
+     * service (or when turned off). `restaurantState()` read once a frame
+     * misses ticks: a late frame applies up to `maxCatchUpTicks` at once.
+     */
+    debugRestaurantChefTrail(on: boolean): { tick: number; x: number; move: number; run: boolean }[] | null {
+        this.detachChefTrail?.();
+        this.detachChefTrail = undefined;
+        if (!on || !this.kitchen) return null;
+        const trail: { tick: number; x: number; move: number; run: boolean }[] = [];
+        const session = this.kitchenSession;
+        this.detachChefTrail = session.onEveryApplied(state => {
+            const chef = state.chefs[session.me];
+            if (chef) trail.push({ tick: state.tick, x: chef.x, move: chef.move, run: chef.run === 1 });
+        });
+        return trail;
     }
 
     /** `__pmdTestApi.restaurantIntent()`: untrusted input, parsed like a wire payload. */
