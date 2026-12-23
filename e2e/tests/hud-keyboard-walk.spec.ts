@@ -186,9 +186,11 @@ interface PanelBox {
 }
 
 function panelBox(page: Page): Promise<PanelBox> {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
         const panel = document.querySelector<HTMLElement>('section.chat-panel')!;
         const row = panel.querySelector<HTMLElement>('.input-row')!;
+        // A panel just drawn slides in (chat-panel-in): measured where it ends.
+        await Promise.allSettled(panel.getAnimations().map(each => each.finished));
         const box = panel.getBoundingClientRect();
         const style = getComputedStyle(panel);
         const gap = box.bottom - row.getBoundingClientRect().bottom;
