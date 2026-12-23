@@ -34,7 +34,7 @@ describe('defeat dialog', () => {
     const tick = () => TestBed.inject(ApplicationRef).tick();
     const pane = () => document.querySelector<HTMLElement>('cdk-dialog-container')!;
     const named = (name: string) => [...pane().querySelectorAll<HTMLButtonElement>('button')]
-        .find(button => button.textContent?.trim() === name)!;
+        .find(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name)!;
 
     beforeEach(() => {
         TestBed.configureTestingModule({ providers: [

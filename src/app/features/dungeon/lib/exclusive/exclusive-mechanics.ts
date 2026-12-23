@@ -588,8 +588,9 @@ export function exclusiveRegenIntervalScalar(
 }
 
 /**
- * What the bag multiplies this body's Exp. awards by (EX-6g, `xpScale`): the
- * item's own share, 1 without one. A row whose source gives no number (Evolve
+ * What the bag multiplies this body's Exp. awards by (EX-6g, `xpScale`):
+ * Explorers of Sky's share (`BALANCE.exclusiveItems.expBoost`, not the source
+ * table's rounder number), 1 without an item. A row whose source gives no number (Evolve
  * Charm, doc 88 §11.2) has no registry row, and would give 1. Two such items
  * are one (EoS tests a flag); no Pokémon has two. Reads no RNG.
  */
@@ -597,7 +598,7 @@ export function exclusiveXpScalar(
     stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
 ): number {
     for (const { effect } of exclusiveEffectsOf(stats)) {
-        if (effect.kind === 'xpScale') return effect.scalar ?? 1;
+        if (effect.kind === 'xpScale' && effect.scalar !== null) return 1 + BALANCE.exclusiveItems.expBoost;
     }
     return 1;
 }

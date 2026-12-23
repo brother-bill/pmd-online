@@ -3,9 +3,10 @@ import type { RunMission } from '../../../../shared/lib/mission-ledger/run-missi
 import { rescueJobIdFrom } from '../../services/rescue.service';
 
 /**
- * A shared SOS pays its reward item to the FIRST rescuer who finishes it
- * (#6019): api-time marks the job `rewardClaimed`, and every later rescuer
- * earns the rescue points alone. The rescuer learns it twice, by one rule:
+ * A shared SOS pays its reward item to every rescuer who set out before the
+ * first rescue landed (#6019, doc 100 §4.4). For anyone later, api-time marks
+ * the job `rewardClaimed` once a paid completion took the item, and they
+ * earn the rescue points alone. The rescuer learns it twice, by one rule:
  * at the dungeon's entrance (#6297, `HubWorldScene.claimedRescueSeed`) and
  * at each stairs of the run (`DungeonScene.recheckRescueReward`). The save
  * upload cannot carry the news mid-run, because it never runs during floor

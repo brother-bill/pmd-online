@@ -54,6 +54,17 @@ export function postCreditLine(credit: PostCredit | undefined, t: MissionTitleTe
 }
 
 /**
+ * Why a rescue paid its rank points and no reward though the reward is still
+ * there: the rescuer is past the day's limit. '' for any other rescue. One
+ * past the pair caps has a line of its own (`rp-withheld`).
+ */
+export function rescueLimitLine(
+    rescue: Pick<ConfirmedRescue, 'rewardLeft' | 'rpWithheld'>, rp: number, t: MissionTitleText,
+): string {
+    return rescue.rewardLeft && !rescue.rpWithheld ? t('story.board.notice.claimed-past-daily-limit', { rp }) : '';
+}
+
+/**
  * A board rescue as the server confirmed it (`RescueConfirmService`). The
  * caller confirms; the turn-in pays these terms, not the doc's own copy.
  */
@@ -62,8 +73,10 @@ export interface ConfirmedRescue {
     mission: Mission;
     /** The poster's thank-you offer, from the completion's copy (`rescueOfferPaid`). */
     bonusItem: string | null;
-    /** A shared SOS another rescuer reached first: the rank points alone. */
+    /** A shared SOS whose reward this rescuer did not win: the rank points alone. */
     pointsOnly: boolean;
+    /** ...because they were past a cap, so it is still on offer (`rescueRewardLeft`). */
+    rewardLeft: boolean;
     /** Past the pair caps (#6390): the rescue counts, the rank points do not. */
     rpWithheld: boolean;
     /** What the completion paid into the Post Vault, or why nothing; absent from an older server. */
@@ -98,6 +111,7 @@ export interface TurnInPaid {
      */
     recruit: BoardRecruitOffer | null;
     pointsOnly: boolean;
+    rewardLeft: boolean;
     rpWithheld: boolean;
 }
 
@@ -308,6 +322,7 @@ export class MissionTurnInService {
             // 2026-12-19): it only asks, after the turn-in (owner 2026-12-21).
             recruit: pointsOnly ? null : boardRecruitOffer(mission),
             pointsOnly,
+            rewardLeft: rescue?.rewardLeft ?? false,
             rpWithheld: rescue?.rpWithheld ?? false,
         };
     }

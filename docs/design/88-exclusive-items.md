@@ -338,7 +338,7 @@ Four of these needed more than a hook:
 - **`counterStatus`**: Seal, Constriction and a male-only infatuation were
   statuses or gates the engine did not have. EX-6b mapped all three (§8).
 - **`xpScale`**: Evolve Charm gives no number in the source (§11.2). EX-6g
-  built the kind without it (§8).
+  built the kind without it (§8), and EX-6h gave the other six EoS's 12%.
 - **`typeMatchupUp`**: the source says "more damage". EoS gives no
   multiplier: it reads the matchup as neutral (§8, EX-6c).
 
@@ -1441,8 +1441,8 @@ The last column's plain names are in `BALANCE.exclusiveItems`.
   Scarf and Kecleon Torc (real floors, with and without the boost). Both golden
   replays are unchanged.
 
-**For the owner.** One starting value to confirm, and the rule it belongs to.
-Neither is EoS's:
+**For the owner (answered 2026-12-22: keep both).** One starting value, and the
+rule it belongs to. Neither is EoS's:
 
 - **`pickupUp`: with full hands, a 33% chance to send the nearest item to the
   Treasure Bag** (`pickupFullHandsChance`). In EoS Pickup is a chance, and the
@@ -1469,7 +1469,7 @@ effects 71, 72, 74, 93, 100 and 101), and no other item does.
 | Kind | EoS | Where | Here |
 |---|---|---|---|
 | `ppBoost` | +2 to every move's maximum PP | `EXCLUSIVE_ITEM_PP_BOOST_AMOUNT`, `GetMaxPp` (`src/moves.c`) | the source row's `amount` |
-| `berryHeal` | 10 HP, after the item's own effect | `ov10_022C4864`, the end of `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`) | `BALANCE.exclusiveItems.berryHealHp` |
+| `berryHeal` | 10 HP, after the item's own effect | `ov10_022C4864`, the end of `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`) | `BALANCE.exclusiveItems.berryHealHp`, on everything eaten since EX-6h |
 | `floorFullHeal` | 999 HP as a floor begins | `TryActivateNewFloorHpRestoration` | full HP |
 | `floorPpRestore` | 1 PP to every move as a floor begins, after Deep Breather | `TryActivateNewFloorPpRestoration` | the source row's `amount` |
 | `waterRegen` | 20 HP at the end of a turn on the tile | `ov10_022C4664`, `ActivateEndOfTurnEffects` (`src/overlay_29_02311010.c`) | the source row's `amount` |
@@ -1509,13 +1509,13 @@ effects 71, 72, 74, 93, 100 and 101), and no other item does.
   Cache.
 
 **For the owner.** No starting value was picked, so there is none to confirm.
-Two items follow the source table's words where EoS's code is wider:
+Two items followed the source table's words where EoS's code is wider, and the
+owner answered both on 2026-12-22:
 
-- **What counts as a Berry or an Apple** (`berryHeal`). EoS's list
-  (`APPLES_AND_BERRIES_ITEM_IDS`) also has every seed, drink and Gummi. Here
-  it is this game's berries and the four apples, which is what the item's text
-  says.
-- **What counts as water** (`waterRegen`, `waterCure`). EoS tests for any tile
+- **What counts as a Berry or an Apple** (`berryHeal`): **match EoS**, whose
+  list (`APPLES_AND_BERRIES_ITEM_IDS`) also has every seed, drink and Gummi.
+  Built as EX-6h.
+- **What counts as water** (`waterRegen`, `waterCure`): **keep**. EoS tests for any tile
   that is not ground, so lava and a chasm would count for a Pokémon that can
   stand there. Here it is water only, as the owner's call on water and burns
   was (#7048).
@@ -1542,7 +1542,7 @@ and no other item does.
 | `longToss` | A straight throw flies 99 tiles, not 10 | `UseThrowableItem` (`asm/overlay_29_022F52CC.s`) | `BALANCE.exclusiveItems.longTossRange` |
 | `allyPassThrough` | A line move and a thrown item step past teammates, as Gap Prober's do | `ov29_023230FC` (`asm/overlay_29_02322DDC.s`), `asm/overlay_29_02346834.s` | no number |
 | `absorbTeamPoison` | At the end of the holder's turn the team's poison goes, and 10 HP come back once | `ov10_022C464C`, `ActivateEndOfTurnEffects` (`src/overlay_29_02311010.c`) | the source row's `heal` |
-| `statMovesShareParty` | A move on the user reaches the party on the floor | `GetEntityMoveTargetAndRange` (`src/overlay_29_0231ACAC.c`) | no number |
+| `statMovesShareParty` | A move on the user reaches the party on the floor | `GetEntityMoveTargetAndRange` (`src/overlay_29_0231ACAC.c`) | no number; every such move since EX-6h |
 
 - **The same record.** The hook records the seven kinds' items on the grant
   (`EXCLUSIVE_MECHANIC_KINDS`), so they ride the same carries and a teammate's
@@ -1559,7 +1559,7 @@ and no other item does.
   beside its Long Toss status, and nothing else here would give that status. A
   wall or the first body still stops the throw. A lob (a Gravelerock) flies as
   before, and ammunition still turns only towards a foe within its own range.
-- **Stat moves.** Lunar Veil's holder keeps paying a move's HP price alone.
+- **Shared moves.** Lunar Veil's holder keeps paying a move's HP price alone.
 - **In a party** the floor host works out the explosions, drains, lines, throws
   and shared stat moves from the mirror's grant. Each player's own game rolls
   its PP and cures its own Pokémon. The host takes a drop from as far as a Long
@@ -1592,10 +1592,11 @@ and no other item does.
   Veil.
 
 **For the owner.** No starting value was picked, so there is none to confirm.
-Two items follow the source table's words where EoS's code differs:
+Two items where the source table's words and EoS's code differ:
 
-- **Lunar Veil** shares moves that raise a stat. EoS shares every move on the
-  user, Recover and Substitute included.
+- **Lunar Veil** shared only moves that raise a stat. The owner's answer
+  (2026-12-22) is to **match EoS**, which shares every move on the user. Built
+  as EX-6h.
 - **Slip Scarf and Virtual Bow** pass a line and a throw, as EoS's code does.
   An area move (Earthquake) still hits a teammate, though the wiki says "the
   moves".
@@ -1615,7 +1616,7 @@ one of them.
 
 | Kind | EoS | Where | Here |
 |---|---|---|---|
-| `xpScale` | A share of the plain award, added beside Exp. Elite's | `AddExpSpecial` (`src/dungeon_logic_2.c`), `EXCLUSIVE_ITEM_EXP_BOOST` | the source row's `scalar`, 1.1 |
+| `xpScale` | A share of the plain award, added beside Exp. Elite's | `AddExpSpecial` (`src/dungeon_logic_2.c`), `EXCLUSIVE_ITEM_EXP_BOOST` | `BALANCE.exclusiveItems.expBoost`, 12% since EX-6h (the source row's 1.1 before) |
 | `pokeDropUp` | 10%, for a foe the holder knocks out that left nothing else | `TrySpawnEnemyItemDrop` (`src/overlay_29_0230F8AC.c`), `ov10_022C4650` | `BALANCE.exclusiveItems.pokeDropChance` |
 | `typeShiftResist` | Conversion 2, always on: after a hit, the one type its table gives for the move's | `TryActivateConversion2` (`asm/overlay_29_022F9744.s`), `CONVERSION2_TYPE_TABLE` | `CONVERSION_2_TYPES` (`exclusive-type-shift.ts`) |
 
@@ -1623,8 +1624,8 @@ one of them.
   (`EXCLUSIVE_MECHANIC_KINDS`). None is an ability: Gastro Acid, Mold Breaker
   and Neutralizing Gas leave them working.
 - **`xpScale`** adds its share to the multiplier Exp. Elite or a bright café
-  meal gives (`exclusiveXpScalar`, `TurnEngine.grantPartyExperience`): 1.2 with
-  Exp. Elite, not 1.21. Only the holder earns more. The Exp. of `xpOnDamage`
+  meal gives (`exclusiveXpScalar`, `TurnEngine.grantPartyExperience`): 1.22 with
+  Exp. Elite, not 1.232. Only the holder earns more. The Exp. of `xpOnDamage`
   and the Joy Ribbon stays flat, as Exp. Elite leaves it.
 - **`pokeDropUp`** is rolled after the boxes (`TurnEngine.rollPokeDrop`), by the
   one client that rolls them, on the runs whose foes leave Treasure Boxes. The
@@ -1672,16 +1673,91 @@ one of them.
   against the same floor without it. Growl-Scarf, Spring Bow and AI Brooch. The
   party's half is `exclusive-type-shift.spec.ts`.
 
-**For the owner.** One starting value to confirm, which is not EoS's, and one
-number where the two sources differ:
+**For the owner (answered 2026-12-22).** One starting value, which is not
+EoS's, and one number where the two sources differ:
 
-- **AI Brooch against a Fairy move turns its holder into Steel**
+- **Keep: AI Brooch against a Fairy move turns its holder into Steel**
   (`fairyResistType`). EoS has no Fairy type, so its table has no answer. Fire,
   Poison and Steel resist Fairy, and Steel is what that table gives for two
   other types.
-- **`xpScale` is 1.1, the source table's number.** EoS's code adds 12%
-  (`EXCLUSIVE_ITEM_EXP_BOOST`). The table was kept, as for the Speed Scarf
-  (§11.2).
+- **Match EoS: `xpScale`** was 1.1, the source table's number, and EoS's code
+  adds 12% (`EXCLUSIVE_ITEM_EXP_BOOST`). Built as EX-6h.
+
+### As built (EX-6h, 2026-12-22, parent #7096)
+
+The owner's answer to three of the questions above (2026-12-22): "Update the
+text, wiki and anything else relevant. We need to be as close to EoS as
+possible." No item was added. The code is the decompilation EX-6b used
+(pret/pmd-sky at `0952645`), with its move table (`files/BALANCE/waza_p.bin`).
+
+| Kind | Was | Is now, as in EoS | Here |
+|---|---|---|---|
+| `xpScale` | 10% more Exp. Points | 12% (`EXCLUSIVE_ITEM_EXP_BOOST`, 12) | `BALANCE.exclusiveItems.expBoost` |
+| `berryHeal` | This game's berries and the four apples | Everything eaten or drunk (`APPLES_AND_BERRIES_ITEM_IDS`) | the categories `food`, `berry`, `seed` and `drink` (`eatingHeals`) |
+| `statMovesShareParty` | Moves that raise a stat | Every move used on the user itself (`GetEntityMoveTargetAndRange`) | `isSharedSelfMove` (`move-support.ts`) |
+
+- **`xpScale`.** The source table keeps the wiki's 1.1. The engine, the item's
+  text and the save checks' rate spec read EoS's number.
+- **`berryHeal`: the mapping.** EoS's list has 65 items, and this game has 60
+  of them. The five it does not have are Ginseng and the X-Eye, Hunger, Pure
+  and Vanish Seeds.
+
+  | Family | EoS's list, by this game's names |
+  |---|---|
+  | Berries | Oran, Sitrus, Rawst, Pecha, Cheri, Chesto, Oren |
+  | Seeds | Heal, Eyedrop, Reviver, Blinker, Doom, Life, Quick, Totter, Sleep, Plain, Warp, Blast, Joy, Stun, Golden, Vile, Violent, Dropeye, Reviser, Slip, Via, Dough |
+  | Drinks | Max Elixir, Protein, Calcium, Iron, Zinc, Mix Elixir |
+  | Food | Nectar, Apple, Big Apple, Huge Apple, Golden Apple, Grimy Food, Gravelyrock |
+  | Gummis | White (Normal), Red (Fire), Blue (Water), Grass, Yellow (Electric), Clear (Ice), Orange (Fighting), Pink (Poison), Brown (Ground), Sky (Flying), Gold (Psychic), Green (Bug), Gray (Rock), Purple (Ghost), Royal (Dragon), Black (Dark), Silver (Steel), Wonder |
+
+- **`berryHeal`: this game's own food**, which EoS never had, follows its
+  family: the Lum, Aspear and Leppa Berries; the Max Reviver Seed; Elixir,
+  Dream Juice, and the Power, Guard and Swift Drinks; the Fairy, Rainbow and
+  Wander Gummis; the Meal Box and the Berry Snack. A spec holds both lists to
+  the registry, so a new food has to be placed.
+- **`berryHeal` answers the eating, not the effect.** A Blast Seed eaten at
+  nobody heals, and so does a seed thrown into a teammate's mouth, as in EoS.
+  A Reviver Seed cannot be eaten from the bag here, and one that revives its
+  holder is not a meal. On a party floor the host adds the heal to the seeds
+  whose status it lays, as it did to an Oran Berry.
+- **Lunar Veil: which moves.** EoS widens a move whose range line is its plain
+  "User" and whose target is the user. Every one this game has on the user and
+  performs is shared: Recover, the screens, Protect, Rest, Future Sight,
+  Teleport and the rest. Self moves newer than EoS follow (Shore Up, Quiver
+  Dance, Spiky Shield). Cresselia itself can learn Calm Mind, Double Team,
+  Endure, Future Sight, Light Screen, Mist, Protect, Reflect and Rest, and it
+  can call others.
+- **Behavior (decided).**
+  - **Substitute is not shared**, because EoS does not share it. There it is
+    aimed at the Pokémon in front and not at its user (`waza_p.bin`: target 2,
+    range line 30), so `GetEntityMoveTargetAndRange` never widens it. The task
+    had named it as shared by mistake, and the owner's rule is to match EoS
+    (corrected 2026-12-23). Here Substitute stands a decoy up for its user
+    alone, with Lunar Veil or without. Shed Tail, newer than EoS, stands the
+    same decoy and follows it.
+  - **Five more moves on the user are not shared**, and Cresselia learns none of
+    them. EoS leaves out Curse by name, Synthesis and Swallow (whose "User"
+    line is another one) and Charge (a two-turn move there). It does widen
+    Belly Drum, but the first Pokémon spends the Belly the next would need.
+  - **Vital Throw, Bide, Revenge and Avalanche** are moves on the user in EoS
+    and strikes at the foe in front here, so there is nothing to share.
+  - **Rest puts the whole team to sleep**, and Teleport scatters it, as in EoS.
+  - **One roll and one price.** Protect's odds are rolled once for everybody,
+    and a price in HP is the user's alone. A price not paid shares nothing.
+  - **A teammate that already has the state is passed over.** The move fails
+    only when nobody took it.
+- **In a party** the floor host lays all of it, and each hit carries its half to
+  the other player's game. For a shared Teleport the owner's game picks the
+  tile (`ReplicatedHit.warp`). An older client stays where it is.
+- **Draws.** `xpScale` and `berryHeal` draw nothing. A shared state draws its
+  length once for each teammate, and a shared Teleport its tile, only with
+  Lunar Veil in the bag, so both golden replays are unchanged.
+- **Text.** The three effect lines (`describeExclusiveEffect`) feed the items'
+  Info text, the wiki's table and the audit. They are English only, as every
+  item description is.
+- **Kept, by the same answer:** `pickupUp`'s rule and its 33% (EX-6d), AI
+  Brooch's Steel against a Fairy move (EX-6g), and water only for the two
+  water kinds (EX-6e).
 
 ### Plan (EX-2, #7092, 2026-12-21)
 
@@ -1872,7 +1948,8 @@ built.
   it fits the pattern. EX-6g (2026-12-22) left it out and read the ROM, which
   sides with the wiki: item 768 has the Exp. effect of the other six (79, the
   same bonus as theirs) and no stat boost (`EXCLUSIVE_ITEM_EFFECT_DATA`). With
-  the owner's yes, it is a `scalar` of 1.1 in the source table like the rest.
+  the owner's yes, it is a `scalar` in the source table like the rest, and pays
+  the same 12% (EX-6h).
   Until then nobody can get the Eevee line's eight 3★ items either (Prism Ruff
   and the seven Collars): they are built, but each swap takes an Evolve Charm,
   so Croagunk does not offer it.
@@ -1907,7 +1984,7 @@ built.
 
 ### 11.4 EX-6's later waves
 
-The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6g are built.
+The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6h are built.
 
 - #7096 done: **EX-6b**, `counterStatus` (58 items), with Seal and Shadow
   Veil's immunity (§8, "As built (EX-6b)").
@@ -1919,27 +1996,29 @@ The plan is in §8 ("EX-6: the plan"); EX-6a to EX-6g are built.
   answer.
 - #7096 done: **EX-6d**, `regenScale` and the floor kinds (20 items), with
   EoS's rates (§8, "As built (EX-6d)").
-- #7096 **`pickupUp`'s rule and its 33%** are this game's, for the owner to
-  confirm (§8, "As built (EX-6d)", "For the owner").
+- #7096 done: **`pickupUp`'s rule and its 33%** are this game's, and the owner
+  kept them on 2026-12-22 (§8, "As built (EX-6d)", "For the owner").
 - #7096 **A parked run's floor boosts** are worked out again on the resume
   rather than kept on the row (§8, "As built (EX-6d)"). Keeping them is one
   optional field and a `pmdRunState` bump.
 - #7096 done: **EX-6e**, PP, floor entry, water and eating (23 items), with
   EoS's numbers (§8, "As built (EX-6e)").
-- #7096 **What `berryHeal` and the two water kinds count** follows the source
-  table's words where EoS's code is wider, for the owner to confirm (§8, "As
-  built (EX-6e)", "For the owner").
+- #7096 done: **EX-6h**, the owner's answers of 2026-12-22: `xpScale`,
+  `berryHeal` and Lunar Veil match EoS (§8, "As built (EX-6h)").
+- #7096 done: **What the two water kinds count** stays water only, which the
+  owner kept on 2026-12-22 (§8, "As built (EX-6e)", "For the owner").
 - #7096 done: **EX-6f**, the combat path and Long Toss (34 items), with EoS's
   numbers (§8, "As built (EX-6f)").
-- #7096 **What Lunar Veil, Slip Scarf and Virtual Bow reach** is for the owner
-  to confirm (§8, "As built (EX-6f)", "For the owner").
+- #7096 **What Slip Scarf and Virtual Bow reach** follows EoS's code and not the
+  wiki's words, for the owner to confirm (§8, "As built (EX-6f)", "For the
+  owner").
 - #7096 **PP from recoil, a crash or a Counter's answer.** EoS gives it for any
   damage (§8, "As built (EX-6f)").
 - #7096 done: **EX-6g**, Exp., Poké and a changed type (10 of its 11 items; the
   eleventh is Evolve Charm, §11.2), with the source's numbers (§8, "As built
   (EX-6g)").
-- #7096 **AI Brooch's answer to a Fairy move** and **`xpScale`'s 1.1 or 12%** are
-  for the owner to confirm (§8, "As built (EX-6g)", "For the owner").
+- #7096 done: **AI Brooch's answer to a Fairy move** stays Steel, which the owner
+  kept on 2026-12-22 (§8, "As built (EX-6g)", "For the owner").
 - #7096 **Color Change** can be built now: the damage calc takes a body's changed
   type (`EntityStats.typeShift`). Its row in `pmd-ability-effects.ts` still
   declines it, for the reason EX-6g removed, and so does Forecast's, whose

@@ -253,9 +253,9 @@ keeps legal by being a subset of the pond's species) and no Keep or Let it
 go card: the combat log names it, and Set free in the team dialog releases
 it later. Full storage refuses it with a log line that names the species,
 as the pond does (§5.4); a refusal does not count against the floor's cap.
-A shiny is not refused: it is held at the Guild Register, as at the pond
-(doc 93 §5.3), with a log line of its own (`dungeon.log.fish.held`). It was
-caught, so it counts against the floor's cap, in the Log and for tickets.
+With the whole roster at its cap the line is a wild's,
+`story.register.cap.wild`. A shiny is refused the same way (owner,
+2026-12-22, doc 93 §5.3): it is not held at the Guild Register.
 A catch counts in the Log (`totalCatches`, `bySpecies`, so it moves the
 rod ladder) and earns pond tickets under the same daily cap
 (`fishTicketCapPerDay`). It never pays the daily contest bonus. Collapsing
@@ -639,10 +639,6 @@ provenance — doc 24). Recruitment's netcode comment (`recruitment.ts:5-13`)
 applies verbatim: owner-authoritative, private roster, **no `caught` event
 and none should be added**.
 
-> **A shiny is held since 2026-12-22** (doc 93 §5.3): at the storage cap the
-> pond's shiny catch waits at the Guild Register and counts as caught. Every
-> other catch is refused as below.
-
 **Full storage.** `getStorageUsage()` (`save.service.ts:418`) is checked
 *before* the cast. If storage is at cap, Whiscash says so and the cast still
 happens — junk, records and the contest still count — but a Pokémon bite is
@@ -650,7 +646,9 @@ happens — junk, records and the contest still count — but a Pokémon bite is
 It looked relieved, honestly.") and the fish swims off. The alternative,
 a locked bin like `lockedQty` for items, would let the pond mint roster
 entries past the cap; the cap is the balance, so it holds. Nothing is lost
-silently: the log names the species that got away.
+silently: the log names the species that got away. A shiny is let go like
+any other catch, and never held at the Guild Register (owner, 2026-12-22,
+doc 93 §5.3).
 
 ### 5.5 Shiny
 

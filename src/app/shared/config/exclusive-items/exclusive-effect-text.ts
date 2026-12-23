@@ -66,7 +66,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'regenScale': return `natural HP recovery ×${effect.scalar}`;
         case 'ppOnDamage': return `damage sometimes gives ${BALANCE.exclusiveItems.ppOnDamageAmount} PP back to one move`;
         case 'xpOnDamage': return `${effect.amount} Exp. Points when hit`;
-        case 'xpScale': return effect.scalar === null ? 'extra Exp. Points (amount not given)' : `Exp. Points ×${effect.scalar}`;
+        case 'xpScale': return effect.scalar === null ? 'extra Exp. Points (amount not given)' : `Exp. Points ×${1 + BALANCE.exclusiveItems.expBoost}`;
         case 'explosionGuard': return `explosions do ${effect.mode === 'one' ? '1' : 'half'} damage, its own too`;
         case 'weatherDamageImmunity': return 'no weather damage';
         case 'physicalCounter': return `${effect.fraction === 1 ? 'all' : fraction(effect.fraction)} of physical damage returned`;
@@ -90,12 +90,12 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
         case 'attackerSlow': return 'an attacker that hits is sometimes slowed';
         case 'allyPassThrough': return 'moves that fly in a line, and harmful throws, pass through teammates';
         case 'pickupUp': return 'Pickup sometimes works with full hands, into the bag';
-        case 'berryHeal': return `Berries and Apples also heal ${BALANCE.exclusiveItems.berryHealHp} HP`;
+        case 'berryHeal': return `any Berry, seed, drink, Gummi or other food also heals ${BALANCE.exclusiveItems.berryHealHp} HP`;
         case 'statusReflect': return 'status moves sometimes bounce back at their user';
         case 'invisibleWhenHit': return 'sometimes turns Invisible when hit';
         case 'speedUpWhenHit': return 'sometimes speed +1 when hit';
         case 'damageDealtScale': return `damage dealt ×${effect.scalar}`;
-        case 'statMovesShareParty': return 'stat-raising moves reach the whole party';
+        case 'statMovesShareParty': return 'moves used on itself reach the whole party';
         case 'typeShiftResist': return 'changes to a type that resists the hit';
         case 'moveReflect': return 'sometimes reflects enemy moves';
         case 'absorbTeamPoison': return `takes teammates' poison, heals ${effect.heal}`;
