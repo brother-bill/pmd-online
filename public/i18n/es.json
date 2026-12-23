@@ -11408,7 +11408,6 @@
                 "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
-                "hopBell": "¡Suena la campana! Puedes controlar a un luchador de tu bando.",
                 "endWin": "{{side}} gana el combate.",
                 "endDraw": "El combate termina en empate.",
                 "endLimit": "Se alcanzó el límite de turnos: empate.",
@@ -11433,7 +11432,7 @@
                 "backed": "Tu ejército"
             },
             "hop": {
-                "bell": "¡Entra en acción! Controla a un luchador de {{side}}.",
+                "pickTitle": "Controla a un luchador de {{side}}.",
                 "decline": "Volver; sigo mirando",
                 "title": "Tu turno: {{name}}",
                 "turn": "Turno {{n}} · {{hp}}/{{max}} PS",
@@ -11460,7 +11459,7 @@
                 "arrows": "Flechas",
                 "dpad": "Cruceta",
                 "switchTitle": "Cambiar a otro luchador",
-                "pickLede": "Antes del turno {{n}}. El combate espera tu orden en cada uno de sus turnos. Entradas restantes en esta racha: {{left}}.",
+                "pickLede": "Antes del turno {{n}}. El combate espera tu orden en cada uno de sus turnos.",
                 "keep": "Volver; sigo con este luchador",
                 "release": "Devolver el control a la IA",
                 "switch": "Cambiar de luchador",
@@ -11477,12 +11476,9 @@
             "control": {
                 "take": "Tomar el control ({{key}})",
                 "release": "Devolver ({{key}})",
-                "open": "Entrada abierta",
                 "taking": "Tomas el control el próximo turno",
                 "releasing": "{{name}} vuelve a la IA el próximo turno",
-                "pilot": "Controlas a {{name}}",
-                "bell": "Entrada en el turno {{n}}",
-                "spent": "Sin entradas"
+                "pilot": "Controlas a {{name}}"
             },
             "panel": {
                 "scrollSides": "Luchadores de ambos bandos"

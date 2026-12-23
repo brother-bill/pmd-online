@@ -86,8 +86,6 @@ export type ColosseumHopPrompt =
     | {
           phase: 'pick';
           turn: number;
-          /** Hop-ins left this run (taking the first fighter of a bout spends one). */
-          left: number;
           fighters: HopFighterView[];
           /** The fighter under control now (a switch), or null. */
           current: string | null;
@@ -122,9 +120,7 @@ export type HopOrderChoice =
  * a fighter, who they have, and a request waiting for the next turn.
  */
 export interface ColosseumControl {
-    /** The turn control opens (the bell), or null when it never does this bout. */
-    bell: number | null;
-    /** The bell has rung and the player can take (or has) a fighter. */
+    /** The player can take (or has) a fighter: from turn 1 of every bout. */
     open: boolean;
     /** The fighter under control, or null (the AI has the side). */
     pilot: HopFighterView | null;
@@ -324,8 +320,8 @@ export class ColosseumHudStore {
 
     /**
      * A new bout: an empty log, no samples, and nothing of the last bout's
-     * scoreboard or control status. The scene publishes both again once the
-     * fighters stand on the sand.
+     * scoreboard or control status. The scene publishes control again as the
+     * fighters walk in and the scoreboard once they stand on the sand.
      */
     startBout(): void {
         this._log.set([]);

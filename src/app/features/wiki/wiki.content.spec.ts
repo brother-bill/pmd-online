@@ -1372,7 +1372,8 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).toContain(`${C.dailyNetWinCap.toLocaleString('en')} Poké a game day`);
         expect(text).toContain(`${COLOSSEUM_RUN_CEILING.toLocaleString('en')} P`);
         expect(text).toContain(`${C.itemsPerBout} a bout`);
-        expect(text).toContain(`${C.hopInPerRun} hop-ins a run`);
+        expect(text).toContain('take control of one of your fighters in every bout, from turn 1');
+        expect(text).not.toMatch(/hop-in|bell rings/i);
         expect(text).toContain(`Your kit holds ${C.kitSlots} pieces`);
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
     });
@@ -1401,16 +1402,13 @@ describe('Marowak’s Colosseum manual', () => {
         expect(COLOSSEUM_BREAK_EVEN).toBe(won);
     });
 
-    it('lays the card out bout by bout, with the hop-in bell the run core rings', () => {
+    it('lays the card out bout by bout, and control opens on turn 1 of each, as the manual says', () => {
         expect(COLOSSEUM_CARD_TABLE.rows).toHaveLength(C.bouts);
         expect(COLOSSEUM_CARD_TABLE.rows[FINAL_BOUT]![0]).toBe('The Final');
         const seeds = Array.from({ length: 40 }, (_, i) => i * 7919 + 1);
         COLOSSEUM_CARD_TABLE.rows.forEach((row, bout) => {
-            const bells = seeds.map(seed => hopInBell(seed, ladderRowFor(bout)));
-            const cell = row[6];
-            if (cell === 'never') expect(bells.every(b => b === null)).toBe(true);
-            else if (cell === 'always') expect(bells.every(b => b !== null)).toBe(true);
-            else expect(bells.some(b => b !== null) && bells.some(b => b === null)).toBe(true);
+            expect(seeds.every(seed => hopInBell(seed, ladderRowFor(bout)) === 1)).toBe(true);
+            expect(row).toHaveLength(COLOSSEUM_CARD_TABLE.headings.length);
             expect(row[5]).toBe(`${C.pits[bout]![0]} × ${C.pits[bout]![1]}`);
         });
     });

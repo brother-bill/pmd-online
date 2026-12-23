@@ -6854,15 +6854,18 @@ export const BALANCE = {
             'X-Scissor', 'Rock Slide', 'Iron Head', 'Crunch', 'Body Slam', 'Aerial Ace',
         ],
 
-        // Hop-in (doc 64 §3.6). The bell is drawn from the bout's sealed
-        // seed on a stream of its own (`colosseum-hop-in.ts`), so whether
-        // it rings never moves the battle's draws or the bank's odds.
-        /** Chance the hop-in bell rings, per bout (index = bout; the Finale always). */
-        hopInChance: [0, 0, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 1],
-        /** The turn the bell rings on, inclusive range. */
-        hopInBellTurns: [3, 8],
-        /** Bouts a player may hop into per run. */
-        hopInPerRun: 2,
+        // Hop-in (doc 64 §2.2 C3). The player may take control from turn 1
+        // in every bout (owner, 2026-12-22). The bell that opens control is
+        // drawn from the bout's sealed seed on a stream of its own
+        // (`colosseum-hop-in.ts`), so these never move the battle's draws or
+        // the bank's odds. No player text says "bell" or counts hop-ins: put
+        // the words back before rationing control again.
+        /** Chance control opens at all, per ladder row. */
+        hopInChance: [1, 1, 1, 1, 1, 1, 1, 1, 1],
+        /** The turn control opens before, inclusive range. */
+        hopInBellTurns: [1, 1],
+        /** Bouts a player may take control in per run: every one (`bouts`). */
+        hopInPerRun: 6,
 
         // ─── v2: the army run (doc 64 v2 §1, §5, §6; v2.1 rules, owner 2026-10-29) ───
         // Read by the run core (`colosseum-army*.ts`, `colosseum-opponents.ts`).
