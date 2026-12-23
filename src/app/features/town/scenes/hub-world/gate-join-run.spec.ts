@@ -297,6 +297,7 @@ describe('the gate hands a Join to the square', () => {
             gallery: { open: () => false },
             layoutSeeds: { prepareFresh: vi.fn() },
             seededAttempts: { prepareToday: vi.fn() },
+            pitGate: { cancel: vi.fn() },
             progress: { whenLoaded: vi.fn(async () => undefined) },
             crashReports: { reportRejection: () => () => undefined },
             joinPartyRunFromGate,

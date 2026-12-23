@@ -25,6 +25,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
+    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -42,7 +43,7 @@ import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
-import { MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import { SHARE_CODE_LENGTH, generateShareCode, normalizeShareCode } from '../../shared/lib/net/share-code';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { wildRecruitChance } from '../dungeon/lib/progression/recruitment';
@@ -69,7 +70,11 @@ import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
-import { PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
+import { MAX_MOVES } from '../../shared/types/pokemon';
+import type { PmdRosterEntry } from '../../core/services/database/database.service';
+import { hasPitMoveChoice } from '../dungeon/ui/dialog/pit-moves-dialog/pit-move-sheet';
+import { pickedPitMoves, pitCopyOf } from '../dungeon/lib/progression/run-copy';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem, rescueRewardRp } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -1542,6 +1547,14 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(prose('trading-rescues')).toContain('Persian’s bank');
     });
 
+    it('says the Import stall’s limit on one item and the fee on Poké in a parcel, from the server’s numbers', () => {
+        const rule = (name: string) => POST_TABLE.rows.find(row => row[0] === name)?.[1];
+        expect(rule('Import stall limit')).toContain(`at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day`);
+        expect(rule('Parcel fee')).toContain(`${MARKET_CONFIG.parcelPokeFeeRate * 100}% of the Poké you send`);
+        expect(rule('Parcel fee')).toContain(`a friend sent 1,000 Poké gets ${1000 - parcelPokeFeeFor(1000)}.`);
+        expect(rule('Parcel fee')).toContain('a swap of goods costs nothing');
+    });
+
     it('says what a party code is, and what needs an account', () => {
         expect(SHARE_CODE_LENGTH).toBe(6);
         for (const ch of ['0', 'O', '1', 'I']) expect(normalizeShareCode(`ABCDE${ch}`)).toBeNull();
@@ -1771,6 +1784,63 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
     });
 
+    it("gives the Pit's rest floors their range and the relearner there his limits, while they are on (doc 97)", () => {
+        const { minGapFloors, maxGapFloors, foesAfterRest, relearnCost, movesPerRun, maxMovePower, enabled } = BALANCE.pitRest;
+        expect(PIT_REST_BULLETS).toHaveLength(enabled ? 1 : 0);
+        expect(PIT_TUTOR_PARAGRAPHS).toHaveLength(enabled ? 1 : 0);
+        const [rest = ''] = PIT_REST_BULLETS;
+        const [tutor = ''] = PIT_TUTOR_PARAGRAPHS;
+        expect(rest).toContain(`Every ${minGapFloors} to ${maxGapFloors} floors`);
+        expect(rest).toContain(`${foesAfterRest} times as many`);
+        expect(tutor).toContain(`${relearnCost} Poké`);
+        expect(tutor).toContain(`power ${maxMovePower} or less`);
+        expect(tutor).toContain(`can buy ${movesPerRun} in one run`);
+        expect(tutor).toContain('for that run only');
+        const pages = JSON.stringify(WIKI_SECTIONS);
+        for (const line of [rest, tutor]) expect(pages).toContain(line);
+    });
+
+    const pitTopic = () => section('exploring').topics.find(t => t.title === 'The Pit, the raid and the board')!;
+
+    it("names the relearner in the Pit's own topic, with his price, his limit and how long a move lasts (doc 97 §3)", () => {
+        const { relearnCost, movesPerRun, enabled } = BALANCE.pitRest;
+        expect(PIT_KEEPER_BULLETS).toHaveLength(enabled ? 1 : 0);
+        for (const line of [...PIT_REST_BULLETS, ...PIT_KEEPER_BULLETS]) expect(pitTopic().bullets).toContain(line);
+        if (!enabled) return;
+        const [keeper] = PIT_KEEPER_BULLETS;
+        expect(keeper).toContain(`for ${relearnCost.toLocaleString('en')} Poké from what you carry`);
+        expect(keeper).toContain(`can buy ${movesPerRun} ${movesPerRun === 1 ? 'move' : 'moves'} a run`);
+        expect(keeper).toContain('for that run only');
+        // Which moves he sells is said once, with the other relearning.
+        expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
+        expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {
+        for (const line of PIT_PICKER_BULLETS) expect(pitTopic().bullets).toContain(line);
+        const [picker, kept] = PIT_PICKER_BULLETS;
+        expect(picker).toContain(enText('set_out.pit_moves.open'));
+        expect(picker).toContain(`up to ${MAX_MOVES} moves for each team member, for free`);
+        expect(picker).toContain(`can know by level ${PIT_ENTRY_LEVEL}`);
+        expect(picker).toContain(`knows ${MAX_MOVES} moves or fewer by then has nothing to choose`);
+        const sheet = (count: number) => ({ learnable: Array.from({ length: count }, (_, i) => `Move ${i}`), usual: [], pick: null });
+        expect([MAX_MOVES, MAX_MOVES + 1].map(count => hasPitMoveChoice(sheet(count)))).toEqual([false, true]);
+        expect(kept).toContain('each player picks for their own Pokémon');
+
+        // The rule the run enters by: the pick, else its own moves when it could know them all, else the level's.
+        const learnable = ['Growl', 'Tackle', 'Leer', 'Ember', 'Scratch'];
+        const copyMoves = async (moves: string[], pick: string[] | null) =>
+            (await pitCopyOf(
+                { id: 'mine', species: 'Charmander', level: 40, moves } as PmdRosterEntry, undefined,
+                async () => ['Scratch', 'Growl'], PIT_ENTRY_LEVEL, async () => learnable, () => pick,
+            )).moves;
+        expect(await copyMoves(['Flamethrower'], ['Ember', 'Leer'])).toEqual(['Ember', 'Leer']);
+        expect(await copyMoves(['Ember', 'Tackle'], null)).toEqual(['Ember', 'Tackle']);
+        expect(await copyMoves(['Flamethrower', 'Tackle'], null)).toEqual(['Scratch', 'Growl']);
+        expect(pickedPitMoves(learnable.slice(0, MAX_MOVES), learnable)).toHaveLength(MAX_MOVES);
+        expect(pickedPitMoves(learnable, learnable)).toBeNull();
+    });
+
     it('says what a waiting team cannot do, and that the Pit stays open', () => {
         const text = topicProse(rescues()).join(' ');
         expect(text).toContain('you cannot set out on a new expedition, join the weekly raid, follow your party into a dungeon or spar in the dojo');
@@ -1940,6 +2010,13 @@ describe('Fishing at Whiscash Pond', () => {
         expect(features?.label).toContain('Whiscash Pond');
         expect(allProse()).not.toMatch(/Landing pond/);
         expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
+    });
+
+    it('says a catch is let go when storage is full, except a shiny (doc 93 §5.3)', () => {
+        const bites = section('fishing').topics.find(topic => topic.title === 'What bites')?.paragraphs?.join(' ');
+        expect(bites).toContain(
+            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+        );
     });
 
     it('names rods, tiers, junk and prizes as the game does', () => {

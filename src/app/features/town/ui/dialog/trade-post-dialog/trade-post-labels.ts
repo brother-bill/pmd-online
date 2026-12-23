@@ -1,3 +1,4 @@
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import type { Listing, ParcelSide, Withdrawal } from '@singularity/pmd-contracts';
 import type { TradeSummaryLine } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
@@ -153,6 +154,36 @@ export function sideLines(labels: PostLabelContext, side: ParcelSide): TradeSumm
     }
     if (side.poke > 0) lines.push({ kind: 'poke', amount: side.poke });
     return lines;
+}
+
+/**
+ * A parcel's offer as it arrives: the Post takes its fee out of the plain
+ * Poké (`parcelPokeFeeFor`, doc 100 §4.7), and goods and Pokémon travel free.
+ * Only an OFFER pays it, never an ask.
+ */
+export function offerAsDelivered(offer: ParcelSide): ParcelSide {
+    return { ...offer, poke: offer.poke - parcelPokeFeeFor(offer.poke) };
+}
+
+/** The parcel fee's rate as a player reads it: 5 for 5%. */
+export function parcelFeePercent(): number {
+    return Math.round(MARKET_CONFIG.parcelPokeFeeRate * 1000) / 10;
+}
+
+/**
+ * What the Post's fee takes out of a parcel's offer, in words, or '' when it
+ * takes nothing. `sent` is the sender's own parcel: its line adds that a
+ * parcel that comes back brings its fee back.
+ */
+export function parcelFeeLine(labels: PostLabelContext, offer: ParcelSide, sent: boolean): string {
+    const fee = parcelPokeFeeFor(offer.poke);
+    if (fee <= 0) return '';
+    return labels.t(sent ? 'story.market.parcels.fee.sent' : 'story.market.parcels.fee.received', {
+        poke: offer.poke,
+        percent: parcelFeePercent(),
+        fee,
+        net: offer.poke - fee,
+    });
 }
 
 export function statusLabel(labels: PostLabelContext, status: string): string {

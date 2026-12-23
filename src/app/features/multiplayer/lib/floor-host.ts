@@ -18,6 +18,7 @@ import type {
     StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
+import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
 import type { ScenePhase } from './scene-sync';
 import { fitStrikeMs, fitStrikeOutcome } from './parse';
 import {
@@ -27,7 +28,9 @@ import {
     enemyAt,
     escortAt,
     floorItemAt,
+    decidingPeers,
     isAtStairs,
+    isDeciding,
     isDowned,
     isEnemyDefeated,
     isSparring,
@@ -250,8 +253,61 @@ export class FloorHost {
         this.nextSeq = seq + 1;
     }
 
+    /**
+     * Is `from` near enough to `at` to be given what lies there? A drop's own
+     * rule and tolerance (`dropReach`), so a player whose last steps the host
+     * has not taken yet keeps the pickup. The host's own claims are its own
+     * simulation's (a wild's pickup, a trap or a blast anywhere on the
+     * floor) and are not measured.
+     */
+    private reachesItem(state: FloorSimState, from: string, at: GridPos): boolean {
+        if (from === state.hostId) return true;
+        const claimant = state.peers[from];
+        return claimant !== undefined && chebyshev(claimant.pos, at) <= this.dropReach();
+    }
+
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
+    }
+
+    /**
+     * A move decision opened or closed, or a stairs vote that is over (doc 97
+     * §5.3). Both are stated, never toggled, so a repeat orders nothing. The
+     * vote's end is only recorded here; `releaseLeave` lets the party go.
+     */
+    private orderExitWord(
+        state: FloorSimState,
+        from: string,
+        { deciding, note, leave }: Extract<FloorIntent, { kind: 'stairsWait' }>,
+    ): FloorEvent[] {
+        const events: FloorEvent[] = [];
+        const about = { kind: 'peerAtStairs', peerId: from, waiting: isAtStairs(state, from) } as const;
+        // A note is news each time, but only from somebody the party waits for.
+        const said = deciding && state.partyLeave?.go === false ? note : undefined;
+        if (deciding !== undefined && (deciding !== isDeciding(state, from) || said !== undefined)) {
+            events.push(this.emit({ ...about, deciding, ...(said !== undefined ? { note: said } : {}) }));
+        }
+        if (leave !== undefined && state.partyLeave?.from !== leave.from) {
+            events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
+        }
+        return events;
+    }
+
+    /**
+     * The party's vote is over and nobody has a move decision open: it
+     * leaves. The one place that is decided, asked after every change to
+     * either half, so a decision opened in the vote's last moment holds the
+     * whole party or nobody.
+     */
+    releaseLeave(state: FloorSimState): FloorEvent[] {
+        const leave = state.partyLeave;
+        if (!leave || leave.go || decidingPeers(state).length > 0) return [];
+        return [this.emit({
+            kind: 'peerAtStairs',
+            peerId: state.hostId,
+            waiting: isAtStairs(state, state.hostId),
+            leave: { ...leave, go: true },
+        })];
     }
 
     /** Publish peer-to-host delivery watermarks on the ordered event stream. */
@@ -601,6 +657,20 @@ export class FloorHost {
                 //
                 // Claims ride along a move; they don't spend an action.
                 const existing = floorItemAt(state, intent.at);
+                // Nobody has it yet, and the claimant stands nowhere near it
+                // (doc 100 §4.8). The item stays on every floor, which is
+                // what `outOfReach` tells them: nobody took it.
+                if (existing?.by === undefined && !this.reachesItem(state, from, intent.at)) {
+                    return [
+                        this.emit({
+                            kind: 'itemClaimRejected',
+                            peerId: from,
+                            at: intent.at,
+                            itemKey: intent.itemKey,
+                            outOfReach: true,
+                        }),
+                    ];
+                }
                 const missionClaim = intent.missionId !== undefined || existing?.missionId !== undefined;
                 const validMissionClaim =
                     intent.missionId !== undefined &&
@@ -778,14 +848,15 @@ export class FloorHost {
                 // are owner-idempotent.
                 if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
                 if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
-                // A bodyguard job needs its client standing and its attacker
-                // beaten (the KO is always reported ahead of this). The second
-                // is for a peer that could not place the attacker and reports
-                // the arrival, while everybody else is still fighting it.
+                // An outlaw still on its feet is no finished job (the KO is
+                // always reported ahead of this). A bodyguard job's attacker
+                // is one too, for a peer that could not place it and reports
+                // the arrival while everybody else is still fighting it; and
+                // that job needs its client standing.
                 const guarded = guardedClient(state, intent.missionId);
                 const attackerId = `${OUTLAW_PREFIX}${intent.missionId}`;
                 if (guarded?.down) return [];
-                if (guarded && state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
+                if (state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
                 return [
                     this.emit({
                         kind: 'missionCompleted',
@@ -828,6 +899,10 @@ export class FloorHost {
                 const dropper = state.peers[from];
                 if (!dropper) return [];
                 if (chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
+                // The floor follows the trade table (doc 100 §4.8): what a
+                // trade refuses stays on the dropper's own floor, and only a
+                // drop the floor could have made is anything else.
+                if (!mayCrossFloors(state, intent)) return [];
                 // A caught throw (doc 06 §3.6) names who takes it. A catcher
                 // who is not on this floor — gone, or never was — or is the
                 // thrower is dropped from the event and the item simply lies
@@ -854,6 +929,7 @@ export class FloorHost {
                         // the very tile it just took an item from.
                         instanceId: this.mintInstanceId(),
                         ...(catcherPeerId !== undefined ? { catcherPeerId } : {}),
+                        ...(isFloorsOwnDrop(state, intent) ? { spawned: true as const } : {}),
                     }),
                 ];
             }
@@ -867,6 +943,9 @@ export class FloorHost {
                 // transition is newer than the shared watermark.
                 if (!state.peers[from]) return [];
                 if (intent.floor !== undefined && intent.floor !== state.floor) return [];
+                if (intent.deciding !== undefined || intent.leave !== undefined) {
+                    return this.orderExitWord(state, from, intent);
+                }
                 const seen = stairsTransitionWatermark(state, from);
                 if (
                     (intent.transitionId !== undefined && intent.transitionId <= seen) ||
@@ -1308,6 +1387,7 @@ export class FloorHost {
                 itemKey: drop.itemKey,
                 count: Math.min(Math.max(1, Math.floor(drop.count)), BALANCE.itemStackCap),
                 instanceId: this.mintInstanceId(),
+                spawned: true,
             }),
         );
     }

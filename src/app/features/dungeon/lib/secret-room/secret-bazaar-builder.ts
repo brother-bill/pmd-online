@@ -2,7 +2,7 @@ import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { BAZAAR_STALLS } from '../../config/secret-bazaar.config';
-import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
+import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { floorSeedFrom, seedGameplayRng, randInt } from '../../../../shared/lib/util/rng';
 import type { SecretRoom } from './secret-room-builder';
 
@@ -37,7 +37,7 @@ import type { SecretRoom } from './secret-room-builder';
 
 /** Where one keeper stands, and what they sell. */
 export interface BazaarStallPlacement {
-    kind: BazaarServiceKind;
+    kind: KeeperKind;
     species: string;
     x: number;
     y: number;

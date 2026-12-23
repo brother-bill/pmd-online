@@ -54,6 +54,8 @@ function square(states: PmdRunState[] = []) {
         session: { isActive: () => false, hasCompany: () => false },
         launchFrozenRun: vi.fn(async () => undefined),
         launchFrozenPit: vi.fn(),
+        pitPartyReady: async () => true,
+        pitGate: { cancel: vi.fn() },
         launchStoryRun: vi.fn(async () => { running = true; }),
         claimedRescueSeed: vi.fn(async () => null),
         storyDirector: { bossBeatAt: async () => null },
@@ -121,6 +123,32 @@ describe('a Set Out choice handed to the square', () => {
         expect(said).toEqual([['story.hub.parked.resume.1']]);
         expect(hub['launchFrozenRun']).toHaveBeenCalledExactlyOnceWith(TINY_WOODS, parked);
         expect(hub['run']['startRun']).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a fresh Pit run', [], 'startPitRun'],
+        ['a parked Pit run', [run({ dungeonId: PIT_ID, id: PIT_ID })], 'pitAdvanceTo'],
+    ] as const)('%s waits for a teammate choosing Pit moves, and starts nothing once given up (doc 97 §5.4)', async (_, parked, started) => {
+        const { hub, call } = square([...parked]);
+        delete hub['launchFrozenPit'];
+        delete hub['pitPartyReady'];
+        const start = Object.assign(hub['run'], { pitAdvanceTo: vi.fn(), rerollFloorContents: vi.fn(), setResume: vi.fn() })[started];
+        let answer!: (go: boolean) => void;
+        Object.assign(hub, {
+            settleFloorBoosts: async () => undefined,
+            gatheringLine: { during: async (work: Promise<boolean>) => work },
+            pitGate: { cancel: vi.fn(), whenReady: () => new Promise<boolean>(resolve => (answer = resolve)) },
+        });
+        for (const go of [false, true]) {
+            const launched = call('launchPit');
+            await vi.waitFor(() => expect(answer).toBeDefined());
+            expect(start).not.toHaveBeenCalled();
+            answer(go);
+            await launched;
+            expect(start).toHaveBeenCalledTimes(go ? 1 : 0);
+            expect(hub['changeScene']).toHaveBeenCalledTimes(go ? 1 : 0);
+            answer = undefined as never;
+        }
     });
 
     it('a region visit walks to that region map, as the gate\'s Visit does, and the entry stops', async () => {

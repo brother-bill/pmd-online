@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import type { Listing } from '@singularity/pmd-contracts';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { transStub } from '../../../../../../testing/trade-post-harness';
 import {
     itemName,
     listingLabel,
+    offerAsDelivered,
+    parcelFeeLine,
+    parcelFeePercent,
     parcelStatusLabel,
     pickLabel,
     matchItemId,
@@ -84,6 +88,33 @@ describe('Trade Post labels', () => {
         expect(pickLabel(labels, { key: 'item:1', kind: 'item', itemId: 'oran_berry', qty: 4 })).toBe(
             'Oran Berry ×4',
         );
+    });
+
+    describe('the parcel fee (doc 100 §4.7)', () => {
+        const goods = { items: [{ itemId: 'oran_berry', qty: 2 }], pokemonIds: ['a'] };
+
+        it('comes out of the offer’s Poké alone, by the contract’s own arithmetic', () => {
+            expect(offerAsDelivered({ ...goods, poke: 1000 })).toEqual({ ...goods, poke: 1000 - parcelPokeFeeFor(1000) });
+            expect(offerAsDelivered({ ...goods, poke: 0 })).toEqual({ ...goods, poke: 0 });
+        });
+
+        it('says the rate, what it takes and what arrives, to either side', () => {
+            expect(parcelFeePercent()).toBeCloseTo(MARKET_CONFIG.parcelPokeFeeRate * 100);
+            const fee = parcelPokeFeeFor(1000);
+            const params = { poke: 1000, percent: parcelFeePercent(), fee, net: 1000 - fee };
+            expect(parcelFeeLine(labels, { ...goods, poke: 1000 }, true)).toBe(
+                transStub.instant('story.market.parcels.fee.sent', params),
+            );
+            const received = parcelFeeLine(labels, { ...goods, poke: 1000 }, false);
+            expect(received).toBe(transStub.instant('story.market.parcels.fee.received', params));
+            expect(received).toContain(`${1000 - fee} Poké`);
+        });
+
+        it('says nothing when nothing is taken: no Poké, or too little for the rounding', () => {
+            expect(parcelFeeLine(labels, { ...goods, poke: 0 }, true)).toBe('');
+            expect(parcelPokeFeeFor(1)).toBe(0);
+            expect(parcelFeeLine(labels, { ...goods, poke: 1 }, false)).toBe('');
+        });
     });
 
     it('counts a parcel side’s Pokémon rather than naming them, and says when a side is empty', () => {

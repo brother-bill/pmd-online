@@ -57,6 +57,10 @@ describe('MoveReplaceDialogComponent', () => {
         );
     });
 
+    it('has the waiting party’s line, empty while nobody waits (doc 97 §5.2)', () => {
+        expect(open().root.querySelector('app-move-wait-line [role="status"]')?.textContent).toBe('');
+    });
+
     it('draws each move as its row: type, name, category, power and full PP', () => {
         const ui = open();
         const [ember, , growl] = ui.forgetButtons();

@@ -29,6 +29,7 @@ import {
 } from '../lib/trade-protocol';
 import { ChatService } from './chat.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { injectActivityBusy } from './activity-busy';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService } from './party-session.service';
@@ -110,6 +111,7 @@ export class TradeSessionService {
     private readonly chat = inject(ChatService);
     private readonly eventLog = inject(MpEventLogService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly goods = inject(PartyGoodsService);
     private readonly isBusy = injectActivityBusy();
 
     private readonly secret = loadTradeSecret();
@@ -198,6 +200,7 @@ export class TradeSessionService {
                 id,
                 myKey: await this.keyFor(id),
                 peer: { name: peer.name, species: peer.species },
+                room: await this.room(),
                 now: Date.now(),
             });
             const trade: Trade = { state: step.state, peerId };
@@ -222,8 +225,17 @@ export class TradeSessionService {
         return this.onLive('offer', { e: 'offer', rows });
     }
 
+    /**
+     * Ready, held to today's room for goods from others as it stands now: a
+     * thank-you or a hand-over may have used some since the table opened.
+     */
     ready(): Promise<void> {
-        return this.onLive('ready', { e: 'ready' });
+        return this.enqueue('ready', async () => {
+            const trade = this.liveTrade();
+            if (!trade) return;
+            await this.step(trade, { e: 'room', room: await this.room() }, null);
+            await this.step(trade, { e: 'ready' }, null);
+        });
     }
 
     unready(): Promise<void> {
@@ -263,9 +275,23 @@ export class TradeSessionService {
 
     private onLive(where: string, event: TradeEvent): Promise<void> {
         return this.enqueue(where, async () => {
-            const trade = this.liveId === null ? undefined : this.trades.get(this.liveId);
+            const trade = this.liveTrade();
             if (trade) await this.step(trade, event, null);
         });
+    }
+
+    private liveTrade(): Trade | undefined {
+        return this.liveId === null ? undefined : this.trades.get(this.liveId);
+    }
+
+    /**
+     * How many more items I may take from other players today (doc 100
+     * §4.8), less what an unfinished trade still owes me: those come in
+     * whenever its partner is back, and are counted then.
+     */
+    private async room(): Promise<number> {
+        const owed = this.ledger.pending().reduce((sum, row) => sum + row.in.reduce((copies, [, qty]) => copies + qty, 0), 0);
+        return Math.max(0, (await this.goods.refresh()) - owed);
     }
 
     // ─── the wire ───
@@ -277,7 +303,7 @@ export class TradeSessionService {
             if (this.fromCounterparty(trade, msg, from)) await this.step(trade, { e: 'recv', msg }, from);
             return;
         }
-        if (msg.k === 'ask') await this.asked(msg.id, from);
+        if (msg.k === 'ask') await this.asked(msg, from);
         else if (msg.k === 'give') await this.orphanGive(msg, from);
     }
 
@@ -289,7 +315,7 @@ export class TradeSessionService {
         return true;
     }
 
-    private async asked(id: string, from: string): Promise<void> {
+    private async asked({ id, room }: Extract<TradeMessage, { k: 'ask' }>, from: string): Promise<void> {
         if (this.seen.has(id)) return;
         const peer = this.session.peers().find(p => p.peerId === from);
         if (!peer) return;
@@ -312,8 +338,9 @@ export class TradeSessionService {
             id,
             myKey: await this.keyFor(id),
             peer: { name: peer.name, species: peer.species },
+            room: await this.room(),
             now,
-        });
+        }, room ?? null);
         this.trades.set(id, { state, peerId: from });
         this.makeLive(id);
         this.eventLog.trade('ask', id, { peer: from, outcome: 'prompt' });

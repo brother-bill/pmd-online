@@ -25,6 +25,7 @@ import type { PokemonIconHeld } from './pokemon-icon.component';
             [heldItem]="heldItem()"
             [registered]="registered()"
             [favorite]="favorite()"
+            [copies]="copies()"
             [slot]="slot()"
             [selected]="selected()"
             [anchored]="anchored()" />
@@ -38,6 +39,7 @@ class HostComponent {
     readonly heldItem = signal<string | null>(null);
     readonly registered = signal(false);
     readonly favorite = signal(false);
+    readonly copies = signal<number | null>(null);
     readonly slot = signal('');
     readonly selected = signal(false);
     readonly anchored = signal(false);
@@ -153,6 +155,19 @@ describe('PokemonIconComponent', () => {
         render();
         const corner = face.querySelector('.corner.top-left')!;
         expect([...corner.children].map(el => el.className)).toEqual(['slot', 'shiny', 'favorite']);
+    });
+
+    it('prints ×N for two or more copies, and nothing by default or for the only one', () => {
+        expect(face.querySelector('.copies')).toBeNull();
+        host.copies.set(1);
+        render();
+        expect(face.querySelector('.copies')).toBeNull();
+        host.copies.set(3);
+        render();
+        expect(face.querySelector('.copies')!.textContent!.trim()).toBe('×3');
+        // On an edge of its own, not inside one of the four corners.
+        expect(face.querySelector('.corner')).toBeNull();
+        expect(face.querySelector('.copies')!.closest('[aria-hidden="true"]')).toBe(face);
     });
 
     it('shows a selected Pokémon with a check AND a frame, never colour alone', () => {

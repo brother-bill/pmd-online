@@ -4,6 +4,7 @@ import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
+import { PIT_NAME } from '../../shared/config/pit-config';
 import { ITEM_REGISTRY } from '../../shared/config/item-registry';
 import { FISHING_PRIZES } from '../../shared/config/fishing/fishing.config';
 import { EVOLUTION_STALL_DUNGEONS, floorStallStock } from '../../shared/config/shops/evolution-stall.config';
@@ -267,6 +268,20 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(source('features/dungeon/lib/carried-wallet.provider.ts')).toMatch(/this\.save\.spendMoney\(amount\)/);
             expect(topicText(topic('Who sells what'))).toContain('takes the Poké you found on that run first, then the Poké you brought');
             for (const id of ['floor-shop', 'evolution-stall', 'secret-bazaar']) expect(row(id).pays).toBe('carried');
+        });
+
+        it('lists the Pit’s rest-floor relearner while rest floors are on, at BALANCE.pitRest’s price and limits (doc 97 §3)', () => {
+            const { enabled, minGapFloors, maxGapFloors, relearnCost, maxMovePower, movesPerRun } = BALANCE.pitRest;
+            const tutor = SHOP_ROWS.find(r => r.id === 'pit-tutor');
+            expect(!!tutor).toBe(enabled);
+            if (!tutor) return;
+            expect(tutor.pays).toBe('carried');
+            expect(tutor.where).toBe(`The ${PIT_NAME}, every ${minGapFloors} to ${maxGapFloors} floors`);
+            expect(tutor.what).toContain(`back for that run only, ${poke(relearnCost)}`);
+            expect(tutor.what).toContain(`power ${maxMovePower} or less`);
+            expect(tutor.what).toContain(`can buy ${movesPerRun} ${movesPerRun === 1 ? 'move' : 'moves'} a run`);
+            // Paid as a floor shop is: the run's Poké, then the Poké brought in.
+            expect(source('features/dungeon/lib/progression/pit-tutor.ts')).toMatch(/purse\.spendCarriedMoney\(price\)/);
         });
 
         it('counts the dungeons with an evolution stall, and stocks it with evolution items alone', () => {

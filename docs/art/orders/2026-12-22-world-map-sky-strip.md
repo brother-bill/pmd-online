@@ -2,9 +2,9 @@
 
 _For [doc 41](../../design/41-world-map.md) §4.4, parent ticket #7156. The
 map's painting has ten clouds and none of them moves. **Status: second
-version, approved by the owner on 2026-12-22 as shown (#7475).** It is not on
-the CDN yet, and `WORLD_MAP_STRIPS.sky` stays `shipped: false` until ticket
-`ship-art`._
+version, approved by the owner on 2026-12-22 as shown (#7475), uploaded and
+switched on the same day (`WORLD_MAP_STRIPS.sky`, `shipped: true`).** The steps
+under "Before it ships" are kept as the record of how._
 
 The first version was drawn with PixelLab: four frames a cloud, puffing where
 it stood. The owner turned it down on 2026-12-22: "They should slowly be

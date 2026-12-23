@@ -60,13 +60,19 @@ export const TRADE_ANSWERS: readonly TradeAnswer[] = ['accept', 'decline', 'busy
  * - `void` (partner → sender of `give`): I have not committed and never will.
  * - `fin` (requester → sender of `take`): I credited your side.
  *
+ * `room` on `ask`, `offer` and an accepting `ans` is how many more items the
+ * sender may take from other players today (doc 100 §4.8), so both tables
+ * can say why a trade is too big before anybody presses Ready. It is for
+ * showing only: each side holds its own Ready to its own room. Absent from
+ * a build that does not send it.
+ *
  * Nothing on the wire names a sender: who a message is from is the
  * channel's to say, and the commit replies prove it with `rk` (§3.1).
  */
 export type TradeMessage =
-    | { k: 'ask'; id: string; v: typeof TRADE_VERSION }
-    | { k: 'ans'; id: string; r: TradeAnswer }
-    | { k: 'offer'; id: string; rev: number; rows: TradeRow[] }
+    | { k: 'ask'; id: string; v: typeof TRADE_VERSION; room?: number }
+    | { k: 'ans'; id: string; r: TradeAnswer; room?: number }
+    | { k: 'offer'; id: string; rev: number; rows: TradeRow[]; room?: number }
     | { k: 'ready'; id: string; h: number; rk: string }
     | { k: 'unready'; id: string }
     | { k: 'cancel'; id: string }

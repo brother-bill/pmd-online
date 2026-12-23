@@ -16,7 +16,7 @@ import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/tra
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
 import { canBreakWall } from './wall-break/wall-break';
-import type { BazaarServiceKind } from '../config/secret-bazaar.config';
+import type { KeeperKind } from '../config/secret-bazaar.config';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 /**
@@ -49,6 +49,12 @@ export interface TileState {
          * purchase instead of owning it (tile-interaction-handler).
          */
         shopPrice?: number;
+        /**
+         * It lies on this player's floor alone: they put down an item that
+         * cannot change hands (doc 100 §4.8). The party's ledger has no entry
+         * for it, so nobody's claim and no snapshot may take it away.
+         */
+        own?: true;
     };
     /**
      * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
@@ -90,7 +96,7 @@ export interface TileState {
      */
     hasBazaarStall?: {
         /** Which counter: the input log's stall too (`PlayerInput`'s `bazaar`). */
-        kind: BazaarServiceKind;
+        kind: KeeperKind;
         species: string;
     };
     hasTrap?: {
@@ -188,6 +194,7 @@ interface ItemTypeTest {
     y: number;
     itemKey: string;
     count: number;
+    own?: true;
 }
 /** Share of floor item spawns that are Poké piles instead of items. */
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
@@ -539,6 +546,8 @@ export class DungeonStateManager {
      * teammate took out of the rock. Returns whether anything went.
      */
     retireClaimedItem(x: number, y: number): boolean {
+        // The claim was about something else that lay here: ours alone is in no ledger.
+        if (this.ownItemAt(x, y)) return false;
         if (this.pickUpItem(x, y)) return true;
         return this.takeBuriedItem(x, y) !== null;
     }
@@ -653,6 +662,18 @@ export class DungeonStateManager {
         }
     }
 
+    /** The item on this tile that only this player's floor holds (`TileState.hasItem.own`), or null. */
+    ownItemAt(x: number, y: number): { itemKey: string; count: number } | null {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        return item?.own && !item.pickedUp ? { itemKey: item.itemKey, count: item.count } : null;
+    }
+
+    /** What lies here stays on this player's floor alone. */
+    markOwnItem(x: number, y: number): void {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        if (item && !item.pickedUp) item.own = true;
+    }
+
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
     setItemAt(x: number, y: number, itemKey: string, count = 1, missionId?: string): void {
         const key = `${x},${y}`;
@@ -717,7 +738,7 @@ export class DungeonStateManager {
     }
 
     /** Where this floor's Secret Bazaar keepers stand (doc 30 §1.3.2). */
-    setBazaarStall(x: number, y: number, stall: { kind: BazaarServiceKind; species: string }): void {
+    setBazaarStall(x: number, y: number, stall: { kind: KeeperKind; species: string }): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasBazaarStall = stall;
@@ -1082,6 +1103,7 @@ export class DungeonStateManager {
                     y,
                     itemKey: state.hasItem.itemKey,
                     count: state.hasItem.count,
+                    ...(state.hasItem.own ? { own: true as const } : {}),
                 });
             }
         });
@@ -1134,6 +1156,16 @@ export class DungeonStateManager {
             return true;
         }
         return false;
+    }
+
+    /** Undo `pickUpItem`: the item taken off this tile lies on it again. False when none was. */
+    putItemBack(x: number, y: number): boolean {
+        const key = `${x},${y}`;
+        const item = this.tileStates.get(key)?.hasItem;
+        if (!item?.pickedUp) return false;
+        item.pickedUp = false;
+        this.changes.add(key);
+        return true;
     }
 
     // Stair-related methods

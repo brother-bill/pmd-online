@@ -33,6 +33,16 @@ describe('town item use — which items', () => {
         expect(isTownUsable(tmItemId('Protect'))).toBe(true);
     });
 
+    it('the four vitamins are usable in town, as a Gummi is (owner, 2026-12-22)', () => {
+        for (const id of ['protein', 'iron', 'calcium', 'zinc']) {
+            expect(townUseKind(def(id)), id).toBe('vitamin');
+            expect(isTownUsable(id), id).toBe(true);
+            expect(isTownGiveable(id), id).toBe(false);
+        }
+        // The lasting seeds are not vitamins: the juice bar feeds those.
+        for (const id of ['life_seed', 'joy_seed', 'golden_seed']) expect(townUseKind(def(id)), id).toBeNull();
+    });
+
     it('a held item is given to hold (owner, 2026-12-06), and money is not one', () => {
         expect(townUseKind(def('power_band'))).toBe('give');
         expect(isTownUsable('special_band')).toBe(true);
@@ -57,9 +67,8 @@ describe('town item use — which items', () => {
     });
 
     it('everything a run is about stays a dungeon item', () => {
-        // HP, belly, PP, a seed, an orb, a vitamin: nothing in town to act on
-        // or outside this request.
-        for (const id of ['oran_berry', 'apple_red', 'elixir', 'sleep_seed', 'escape_orb', 'protein']) {
+        // HP, belly, PP, a seed, an orb: nothing in town to act on.
+        for (const id of ['oran_berry', 'apple_red', 'elixir', 'sleep_seed', 'escape_orb']) {
             expect(isTownUsable(id), id).toBe(false);
         }
         expect(isTownUsable('no_such_item')).toBe(false);
@@ -87,6 +96,17 @@ describe('town item use — the picker', () => {
         expect(partner).toMatchObject({ inParty: true, isLeader: false, refused: false });
         expect(partner?.fact).toEqual(logLine('story.town_use.fact.iq', { iq: 30, gain: 5 }));
         expect(rows[0]).toMatchObject({ id: 'l', isLeader: true, inParty: true });
+        expect(rows.every(row => !row.refused)).toBe(true);
+    });
+
+    it('a vitamin row says how far its stat has been raised so far, and is never refused', () => {
+        const team = [entry('l', 'Charmander', 0, { statBoosts: { spDef: 3, atk: 9 } }), entry('p', 'Bulbasaur', 1)];
+        const rows = townUseRows(def('zinc'), team, () => 0, {}, 5);
+        const stat = logLine('dungeon.log.stat.name.spDef');
+        expect(rows.map(row => row.fact)).toEqual([
+            logLine('story.restaurant.juice_bar.fact.stat', { stat, boost: 3 }),
+            logLine('story.restaurant.juice_bar.fact.stat', { stat, boost: 0 }),
+        ]);
         expect(rows.every(row => !row.refused)).toBe(true);
     });
 

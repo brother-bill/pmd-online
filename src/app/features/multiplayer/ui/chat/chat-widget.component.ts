@@ -43,6 +43,7 @@ import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-ico
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService, type ChatFriend } from '../../services/chat.service';
+import { PitGateWaitService } from '../../services/pit-gate-wait.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -421,7 +422,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  themselves, to move and size the panel. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                @if (chat.channelChoice()) {
+                @if (chat.channelChoice() && !logOnly()) {
                 <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
                      there are, and only with two or more. A radio group:
                      each option's word opens its name (2.5.3), which says
@@ -591,8 +592,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  stop in both states (owner 2026-12-09), so Tab reaches the
                  field, and the field's focus opens the composer, as a click
                  does.
-                 A floor before chat unlocks has no footer at all (logOnly):
-                 the log is the whole panel there. -->
+                 The log alone (logOnly) has no chat input: before chat
+                 unlocks a line says so, and alone on a floor on a touch
+                 screen the row holds the one button that opens the log. -->
             @if (!logOnly()) {
             @if (chat.friendsLost() && chat.panelOpen()) {
             <p class="notice undelivered">{{ t('story.chat.friends.lost') }}</p>
@@ -688,6 +690,20 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="status" />
                 </button>
                 }
+            </div>
+            } @else if (soloLog()) {
+            <!-- Where the chat's own button stands: a stray tap here used to
+                 open the composer (player report, owner 2026-12-22), so
+                 alone on a floor it opens the log, as the corner arrow does.
+                 The composer is the dungeon Menu's Chat row. -->
+            <div class="input-row">
+                <button type="button" libGameBtn variant="secondary" class="log-open"
+                    [attr.aria-expanded]="cornerExpanded()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onCornerPress()">
+                    <app-hud-icon name="chat" />
+                    {{ t(cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.open') }}
+                </button>
             </div>
             } @else {
             <!-- Log-only: no footer, but one line saying when there will be
@@ -1072,6 +1088,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 text-align: left;
                 white-space: normal;
+            }
+
+            /* Alone on a floor on a touch screen: only as wide as its words,
+               so a stray thumb finds less of it than it did of the field. */
+            .log-open {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                text-align: left;
             }
 
             /* '.sr-only' is styles.scss's one global rule (every declaration
@@ -1955,6 +1981,7 @@ export class ChatWidgetComponent {
     protected readonly dialogService = inject(DialogService);
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly store = inject(DungeonTurnStore);
+    private readonly pitGate = inject(PitGateWaitService);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
     private readonly clock = inject(GAME_CLOCK);
@@ -2064,11 +2091,39 @@ export class ChatWidgetComponent {
      * Enter or SELECT into a composer, and no chat lines. Town and the
      * districts keep the Charter gate, so the induction still gives chat.
      * A party opens chat whatever the Charter says (`chatEnabled`), so a
-     * party floor is never log-only.
+     * party floor is never locked.
      */
-    protected readonly logOnly = computed(
+    private readonly chatLocked = computed(
         () => this.store.dungeonActive() && !this.chat.chatEnabled(),
     );
+
+    /** On a floor with no party, on a touch layout, with chat unlocked. */
+    private readonly soloTouchFloor = computed(
+        () =>
+            this.touch.isTouchDevice() &&
+            this.store.dungeonActive() &&
+            this.chat.chatEnabled() &&
+            !this.session.isActive(),
+    );
+
+    /**
+     * Alone on a floor, played by touch: the resting panel is the log and
+     * one button that opens it, with no field, Quick Chat or keyboard to
+     * press by accident (player report: "too often misclick"; owner
+     * 2026-12-22). The composer is still there, behind the dungeon Menu's
+     * Chat row (`FLOOR_CHAT`) and a friend's Message button, and once open
+     * it is the whole composer until it is closed, whatever is touched in it.
+     *
+     * A key or a pad button on the same device brings the footer back
+     * (`InputDeviceService`), so those players keep T, Enter and SELECT. A
+     * friend's or the town's line still lands in the log.
+     */
+    protected readonly soloLog = computed(
+        () => this.soloTouchFloor() && this.inputDevice.isTouch() && !this.chat.panelOpen(),
+    );
+
+    /** The panel is the dungeon log and nothing to write with: chat locked, or `soloLog`. */
+    protected readonly logOnly = computed(() => this.chatLocked() || this.soloLog());
 
     /**
      * The panel is the HUD dock's item (#3112) whenever it rests, and on a
@@ -2339,7 +2394,9 @@ export class ChatWidgetComponent {
      * "tap the bubble" wording instead of a keyboard the device lacks.
      */
     protected readonly hintText = computed(() => {
-        if (this.inputDevice.isTouch()) return this.t('story.chat.hintTouch');
+        if (this.inputDevice.isTouch()) {
+            return this.t(this.soloTouchFloor() ? 'story.chat.hintTouchFloor' : 'story.chat.hintTouch');
+        }
         const key = this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT');
         // Only where the key is actually ours — a hub that teaches "or
         // Enter" is teaching the dungeon gate (see enterOpensComposer).
@@ -2476,8 +2533,9 @@ export class ChatWidgetComponent {
 
         effect(() => {
             const lines = this.history.update(
-                this.logOnly() ? [] : this.chat.entries(),
-                this.store.dungeonActive() ? this.store.messages() : [],
+                this.chatLocked() ? [] : this.chat.entries(),
+                // In town, the party's own lines at the Pit's gate (doc 97 §5.4).
+                this.store.dungeonActive() ? this.store.messages() : this.pitGate.lines(),
             );
             this.transcript.set(lines);
             // Ids are monotonic, so "the last id moved" is "a line arrived" —
@@ -2599,7 +2657,18 @@ export class ChatWidgetComponent {
             });
         });
 
-        this.chat.openRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openOnFriend());
+        // The Pit gate's lines are the town chat's to say; a floor's log has
+        // its own reader (Settings → Read log aloud).
+        let heard: TurnMessage | undefined;
+        effect(() => {
+            const latest = this.pitGate.lines().at(-1);
+            untracked(() => {
+                if (latest && latest !== heard && !this.store.dungeonActive()) this.say(this.logView(latest).text);
+                heard = latest;
+            });
+        });
+
+        this.chat.openRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openAsAsked());
         this.chat.directReceived
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(entry => this.say(this.withChannel(entry, this.lineSpeech(entry))));
@@ -2613,13 +2682,13 @@ export class ChatWidgetComponent {
         // Scene handoff (or the feature going away) mid-open: release the
         // input gate + close state. Not focus — the element that had it is
         // already gone, and there is no pill to hand it back to.
-        // So does a floor turning log-only under an open composer (a party
+        // So does a floor locking chat under an open composer (a party
         // ending on a floor before the induction): there is no footer left.
         // Untracked writes: setInputFocused READS the gate, and tracked, a
-        // focus on a log-only floor's log re-ran this and dropped the gate it
+        // focus on a locked floor's log re-ran this and dropped the gate it
         // had just raised.
         effect(() => {
-            if (!this.visible() || this.logOnly()) {
+            if (!this.visible() || this.chatLocked()) {
                 untracked(() => {
                     this.closeHelp(false);
                     this.chat.panelOpen.set(false);
@@ -2662,6 +2731,12 @@ export class ChatWidgetComponent {
             this.chat.selectToggleLive.set(this.visible() && !this.logOnly() && !this.pickerBlocked()),
         );
 
+        // The dungeon Menu's Chat row stands in for the footer `soloLog`
+        // takes away, so it is offered to the same player.
+        effect(() =>
+            this.chat.menuOffered.set(this.visible() && this.soloTouchFloor() && this.inputDevice.isTouch()),
+        );
+
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
         // it doesn't unexpand back to the normal view"). Capture phase, so a
@@ -2676,6 +2751,7 @@ export class ChatWidgetComponent {
             document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
+            this.chat.menuOffered.set(false);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
@@ -2745,7 +2821,7 @@ export class ChatWidgetComponent {
     }
 
     protected openPanel(withKeyboard = false): void {
-        if (this.pickerBlocked() || this.logOnly()) return;
+        if (this.pickerBlocked() || this.chatLocked()) return;
         this.keyboardOpen.set(withKeyboard && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
@@ -3216,13 +3292,17 @@ export class ChatWidgetComponent {
         this.say(this.channelSays('friends'));
     }
 
-    /** Message, pressed on a friend's row or card: the composer on the conversation just picked. */
-    private openOnFriend(): void {
+    /**
+     * Asked for from outside the panel: Message on a friend's row or card
+     * (the conversation just picked), or the dungeon Menu's Chat row (the
+     * channel as it was left).
+     */
+    private openAsAsked(): void {
         if (!this.visible()) return;
         this.actionsFor.set(null);
         this.pickerOpen.set(false);
         this.openPanel(this.inputDevice.device() === 'gamepad');
-        this.say(this.channelSays('friends'));
+        if (this.friendsChannel()) this.say(this.channelSays('friends'));
     }
 
     /** Back to the field, with the on-screen keyboard for a pad, as SELECT opens it. */

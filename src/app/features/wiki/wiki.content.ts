@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -22,7 +22,7 @@ import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
-import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
@@ -44,7 +44,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
-import { MAX_LEVEL } from '../../shared/types/pokemon';
+import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -76,7 +76,7 @@ import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
-import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import { chanceText, commas, countOf, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
     BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID,
@@ -1524,6 +1524,27 @@ export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnab
     ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
     : [];
 
+/** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
+export const PIT_REST_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors the Pit has a rest floor: one small room with no wild Pokémon, items, traps, weather or wind. Which floor it is changes from run to run. The wild Pokémon it would have held wait on the next floor, which has ${BALANCE.pitRest.foesAfterRest} times as many as usual.`]
+    : [];
+
+/** The relearner in the Pit's own topic: his price and his limit, short. `PIT_TUTOR_PARAGRAPHS` says the rest. */
+export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
+    : [];
+
+/** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
+export const PIT_PICKER_BULLETS: readonly string[] = [
+    `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
+    'Your picks are remembered on your device. In a party, each player picks for their own Pokémon, and your pick also counts when you follow a teammate in. A Pit run already under way keeps the moves it has.',
+];
+
+/** The Pit's relearner, or none while the rest floors are off. */
+export const PIT_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`On a rest floor of the ${PIT_NAME}, Electivire also teaches a level-up move back in the middle of a run, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. He sells status moves, and attacks of power ${BALANCE.pitRest.maxMovePower} or less with all their hits added up. Each player can buy ${BALANCE.pitRest.movesPerRun} in one run. The move lasts for that run only: your Pokémon at home does not learn it.`]
+    : [];
+
 /** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
 export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
     'bloom-crown': 'Bloom crown',
@@ -2344,7 +2365,7 @@ export const SHINY_TABLE: WikiTable = {
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
             'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
-            'Yes. One member of the winning team takes it home, once per week each.'],
+            'Yes. Everyone who cleared the raid takes one home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
             'Yes. Beat it and it goes to your storage.'],
         ['A Pokémon caught at Whiscash Pond', oneIn(BALANCE.fishShinyChance),
@@ -2403,6 +2424,9 @@ export const ACCOUNT_TABLE: WikiTable = {
     ],
 };
 
+/** The parcel the fee row works through, in Poké. */
+const PARCEL_FEE_EXAMPLE = 1_000;
+
 /** The Trade Post's rules, each read from `MARKET_CONFIG` (the server's own numbers). */
 export const POST_TABLE: WikiTable = {
     wholeWords: true,
@@ -2418,6 +2442,8 @@ export const POST_TABLE: WikiTable = {
         ['Pokémon prices', `1 to ${commas(MARKET_CONFIG.maxPrice)} Poké`],
         ['New listings', `${MARKET_CONFIG.listingsPerDay} a day, up to ${MARKET_CONFIG.maxListingQty} of one item each`],
         ['Parcels', `Sent to a friend or any Player ID: ${MARKET_CONFIG.parcelsPerDay} a day, ${MARKET_CONFIG.pendingParcelsPerPlayer} waiting at once, back to you after ${MARKET_CONFIG.parcelExpiryDays} days unaccepted`],
+        ['Parcel fee', `${percent(MARKET_CONFIG.parcelPokeFeeRate)} of the Poké you send, rounded down and taken out of what arrives: a friend sent ${commas(PARCEL_FEE_EXAMPLE)} Poké gets ${commas(PARCEL_FEE_EXAMPLE - parcelPokeFeeFor(PARCEL_FEE_EXAMPLE))}. Items and Pokémon travel free, so a swap of goods costs nothing.`],
+        ['Import stall limit', `The stall sells you at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day, whatever your rank`],
     ],
 };
 
@@ -2511,10 +2537,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...PIT_PICKER_BULLETS,
+                ...PIT_REST_BULLETS,
+                ...PIT_KEEPER_BULLETS,
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
-                'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
+                'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
-            ] },
+            ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
@@ -2541,7 +2570,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The weekly raid', bullets: [
                 `A raid is a ${RAID_FLOORS}-floor dungeon dressed as another place, with a shiny legendary waiting at the bottom. It opens once you have cleared Tiny Woods.`,
                 'A raid week runs from Monday 2:00 AM to the next Monday 2:00 AM, New York time. Every player has the same legendary that week, so a party always faces the same boss. Then the next one in the rotation takes over.',
-                'Beat the boss and one member of the winning team who has not claimed this week’s raid takes the legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
+                'Beat the boss and everyone who cleared the raid takes their own legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
                 'Raid bosses are much tougher than story bosses and do not scale down to your team, so bring a strong team or friends.',
             ], table: RAID_ROTATION_TABLE },
             { title: 'Jirachi’s Week', paragraphs: [
@@ -2985,6 +3014,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
                 ...TM_TUTOR_PARAGRAPHS,
+                ...PIT_TUTOR_PARAGRAPHS,
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
@@ -3019,6 +3049,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
                 'A swarm boss never asks to join, on any visit.',
+                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join. A shiny that would have joined, wild or a boss on a later visit, waits at the Guild Register until you make room, as a raid or Pit prize does.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
             links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
@@ -3479,6 +3510,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/fishing/fishing.config.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/features/fishing/services/fishing.service.ts',
+            'src/app/features/fishing/services/catch-landing.service.ts',
             'src/app/features/fishing/lib/reel-sim.ts',
             'src/app/shared/lib/fishing-records/fishing-records.ts',
         ],
@@ -3499,6 +3531,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
@@ -3717,7 +3750,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolving, setting free and the roster cap', bullets: [
                 'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
-                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
+                'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
+                `Chansey thanks you for spare duplicates with Gummis. Every ${BALANCE.duplicateThanks.pointsPerGummi} spares you set free together give 1, and a spare shiny counts as ${BALANCE.duplicateThanks.shinyPoints}. You can get ${BALANCE.duplicateThanks.gummisPerDay} a day, of the type most of the spares have, and what is left over does not carry to the next time. One copy has to stay with you. Starters, partners, raid prizes, gifts, and Pokémon from the Trade Post, Minecraft or Twitch do not count.`,
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',

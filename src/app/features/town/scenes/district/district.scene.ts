@@ -255,6 +255,8 @@ export interface DistrictPromptTarget extends MapPoint {
      * swimmer is walked up to on the shore, out of reach.
      */
     onPlayer?: boolean;
+    /** How far over its point the label hangs (`DistrictInteractable.labelLiftPx`). */
+    labelLiftPx?: number;
     /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
     reachPx?: number;
 }
@@ -429,7 +431,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * plot's "stand up", its interior verbs, a yard stool — and those stay
      * glued to the player, which is the thing they are about.
      */
-    protected promptAnchor: MapPoint | null = null;
+    protected promptAnchor: (MapPoint & { readonly labelLiftPx?: number }) | null = null;
     private promptStack?: OverheadStack;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
@@ -2479,7 +2481,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // is still worked out, so it comes back the frame either goes (and
         // a screen reader hears the way out then, not over the scene).
         if (nearest && !this.playerCard.isOpen() && !this.cutsceneActive) {
-            this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
+            this.promptAnchor = nearest.onPlayer
+                ? null
+                : { x: nearest.x, y: nearest.y, ...(nearest.labelLiftPx !== undefined ? { labelLiftPx: nearest.labelLiftPx } : {}) };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);

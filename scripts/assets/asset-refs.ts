@@ -4,8 +4,9 @@
  *
  * Why. On 2026-11-28 the owner found four CDN keys answering 404 in
  * production (ticket 5066): `feature/world-map/sea.png`, `sky.png` and
- * `marker-party.png` (art never made) and `ui/type-icons.png` (art never
- * uploaded). A sweep then found more: six region paintings, twelve story
+ * `marker-party.png` (art not made then; on the CDN since 2026-12-22) and
+ * `ui/type-icons.png` (art never uploaded then; on the CDN since 2026-11-28).
+ * A sweep then found more: six region paintings, twelve story
  * props, the square's old well and cracked bell, the `BackLanes` tileset and
  * two home-editor icons. Each had a fallback in the app, so nothing but the
  * browser console said so, for weeks. This module is what lets a missing
@@ -32,9 +33,10 @@
  * Two kinds of reference are not held to the CDN key list:
  *
  * - a key in an object literal that also says `shipped: false` (the art
- *   rows of `exit-marker-art.config.ts`, `WORLD_MAP_STRIPS` and `WORLD_MAP_MARKER`): the code
- *   never asks for it until the row is flipped, and flipping it is what
- *   puts the key under the check;
+ *   rows of `exit-marker-art.config.ts`, and any world-map strip or marker
+ *   not uploaded yet; all three are live today): the code never asks for it
+ *   until the row is flipped, and flipping it is what puts the key under
+ *   the check;
  * - a key on `PENDING_UPLOAD`: asked for today, 404 today, and waiting on
  *   the owner's upload. The list only shrinks: a pending key the CDN key
  *   list holds fails this check, and one that answers 200, or that the
@@ -85,61 +87,18 @@ export const CDN_ROOTS: readonly string[] = [
  * 2026-12-19 and left it on 2026-12-22, uploaded; their files stay under
  * `docs/art/lookalikes/cdn/`.
  *
+ * The exclusive items' 46 icons (#7097) left it on 2026-12-22: exported from
+ * the owner's Explorers of Sky, uploaded, listed in
+ * `docs/art/exclusive-items/README.md`. That emptied it.
+ *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload; or it is art the owner is sourcing, named here so the
- * code that asks for it can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
- * "owner procuring, #7097"; the files are listed in
- * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
- * make a red check green. Remove a key once it answers 200 (the audit says
- * which) and `--write` records it.
+ * the file is made and staged, waiting on the upload; or it is art somebody
+ * is sourcing, named here so the code that asks for it can land first. Never
+ * add a key for convenience, to make a red check green. Remove a key once it
+ * answers 200 (the audit says which) and `--write` records it.
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    'item/Belt_Purple.None.png': 'owner procuring, #7097',
-    'item/Belt_Red.None.png': 'owner procuring, #7097',
-    'item/Bottle_Blue.None.png': 'owner procuring, #7097',
-    'item/Brooch_Gold.None.png': 'owner procuring, #7097',
-    'item/Cape_White.None.png': 'owner procuring, #7097',
-    'item/Charm_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Charm_Gray.None.png': 'owner procuring, #7097',
-    'item/Charm_Yellow.None.png': 'owner procuring, #7097',
-    'item/Crystal_Pink.None.png': 'owner procuring, #7097',
-    'item/Fang_Gray.None.png': 'owner procuring, #7097',
-    'item/Hair_Brown.None.png': 'owner procuring, #7097',
-    'item/Hat_Blue.None.png': 'owner procuring, #7097',
-    'item/Hat_Gold.None.png': 'owner procuring, #7097',
-    'item/Hat_Gray.None.png': 'owner procuring, #7097',
-    'item/Hat_Yellow.None.png': 'owner procuring, #7097',
-    'item/Heart_2_Pink.None.png': 'owner procuring, #7097',
-    'item/Horn_DarkBlue.None.png': 'owner procuring, #7097',
-    'item/Horn_Tan.None.png': 'owner procuring, #7097',
-    'item/Key_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Leaf_Green.None.png': 'owner procuring, #7097',
-    'item/Medal_Gray.None.png': 'owner procuring, #7097',
-    'item/Orb_LightPurple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Gold.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Purple.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Red.None.png': 'owner procuring, #7097',
-    'item/Rock_2_White.None.png': 'owner procuring, #7097',
-    'item/Rock_2_Yellow.None.png': 'owner procuring, #7097',
-    'item/Scarf_2_Blue.None.png': 'owner procuring, #7097',
-    'item/Seed_Pink.None.png': 'owner procuring, #7097',
-    'item/Silk_Clear.None.png': 'owner procuring, #7097',
-    'item/Silk_Magenta.None.png': 'owner procuring, #7097',
-    'item/Silk_Violet.None.png': 'owner procuring, #7097',
-    'item/Slab_Yellow.None.png': 'owner procuring, #7097',
-    'item/Song_Blue.None.png': 'owner procuring, #7097',
-    'item/Specs_Gray.None.png': 'owner procuring, #7097',
-    'item/Tail_2_White.None.png': 'owner procuring, #7097',
-    'item/Tail_Brown.None.png': 'owner procuring, #7097',
-    'item/Tooth_White.None.png': 'owner procuring, #7097',
-    'item/Torc_Blue.None.png': 'owner procuring, #7097',
-    'item/Torc_Gold.None.png': 'owner procuring, #7097',
-    'item/Torc_Gray.None.png': 'owner procuring, #7097',
-    'item/Torc_LightBlue.None.png': 'owner procuring, #7097',
-    'item/Torc_Red.None.png': 'owner procuring, #7097',
-    'item/Torc_Silver.None.png': 'owner procuring, #7097',
-    'item/Wing_LightBlue.None.png': 'owner procuring, #7097',
+    'feature/lantern-wall/moon.png': 'staged in docs/reference/lantern-wall, waiting on the owner seeing its previews (doc 92 §2.1)',
 };
 
 /**

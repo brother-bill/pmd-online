@@ -330,6 +330,9 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
             </div>
 
             <div class="footer" pmdDialogFooter>
+                <!-- Always in the DOM: a live region speaks only what changes
+                     inside it. Beside Ready, which it describes. -->
+                <p class="limit" role="status" [id]="limitId">{{ limitText() }}</p>
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {
                     <button
@@ -338,7 +341,7 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                         [class.on]="view().myReady"
                         [attr.aria-pressed]="view().myReady"
                         [attr.aria-disabled]="readyBlocked() ? 'true' : null"
-                        [attr.aria-describedby]="readyDescId"
+                        [attr.aria-describedby]="limitId + ' ' + readyDescId"
                         (click)="toggleReady()">
                         {{ t('story.trade.ready') }}
                     </button>
@@ -582,6 +585,13 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                 cursor: default;
             }
 
+            .limit {
+                margin: 0;
+                color: var(--pmd-warn);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
             .live {
                 margin: 0;
                 min-height: calc(1.3 * 11px * var(--ui-font-scale, 1));
@@ -603,6 +613,7 @@ export class TradeDialogComponent {
     protected readonly bigStep = BALANCE.storageQtyBigStep;
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
     protected readonly readyDescId = `trade-ready-desc-${mintId()}`;
+    protected readonly limitId = `trade-limit-${mintId()}`;
     /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = {
         'data-pmd-arrow-owner': true,
@@ -725,10 +736,30 @@ export class TradeDialogComponent {
         return NEGOTIATING.includes(view.phase) ? 'negotiate' : 'settled';
     });
 
-    /** Ready says no while nothing can be edited or the table is bare. */
+    /** Ready says no while nothing can be edited, the table is bare, or a side would take in too much today. */
     protected readonly readyBlocked = computed(() => {
         const view = this.view();
-        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0);
+        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0) || view.overLimit !== null;
+    });
+
+    /** Why the day's limit on goods from other players holds Ready back (doc 100 §4.8), or ''. */
+    protected readonly limitText = computed(() => {
+        const over = this.view().overLimit;
+        if (over === null) return '';
+        const params = {
+            name: this.view().peer.name,
+            items: over.items,
+            room: over.room,
+            max: BALANCE.partyGoods.itemsPerDay,
+        };
+        if (over.side === 'mine') {
+            return over.room === 0
+                ? this.t('story.trade.limit.mineNone', params)
+                : this.t('story.trade.limit.mine', params);
+        }
+        return over.room === 0
+            ? this.t('story.trade.limit.theirsNone', params)
+            : this.t('story.trade.limit.theirs', params);
     });
 
     // ─── the cursor and the pane ───
