@@ -4460,7 +4460,7 @@
             "vault": {
                 "locked": "Committed: listed or parceled",
                 "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
-                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids can pay Post credit into the wallet. Your bag never goes in.",
                 "wallet": {
                     "tile": "{{amount}} P",
                     "detail": "Post wallet",
@@ -20866,6 +20866,13 @@
                 "peer-gave": "{{name}} passed the {{item}} to {{target}}!",
                 "peer-holds": "{{name}} is now holding the {{item}}.",
                 "onward": "Onward! The party moves to the next floor.",
+                "move-wait": "Waiting for {{name}} to choose a move.",
+                "move-wait-names": "{{a}}, {{b}}",
+                "move-wait-self": "Your party is waiting for you to choose a move.",
+                "move-wait-left": "Still waiting for {{name}} to choose a move. If they stay away, the choice closes in {{seconds}}s.",
+                "move-wait-left-self": "Your party is waiting for you to choose a move. With no input, the choice closes in {{seconds}}s. Press or tap anything to keep it open.",
+                "move-wait-closed": "{{name}} was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.",
+                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same.",
                 "peer-level-up": "{{name}} grew to level {{level}}!",
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
@@ -22212,6 +22219,7 @@
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
         "none": "No art yet: portrait and sprites missing",
+        "shinyUndrawn": "Its shiny sprite has not been drawn yet, so it walks in its usual colors.",
         "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}"
     },
     "save_closed": {

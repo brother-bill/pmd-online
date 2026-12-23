@@ -557,8 +557,8 @@ pays it.
   that was there before never comes back lower than it left. Its PMD level is
   untouched. The travel code already takes such a cap
   (pmd-contracts `travel.ts:574`, `:644`); it is set to 100.
-- **Level, Twitch:** a visit to PMD raises a Pokémon by at most 10 levels for
-  each day it stayed.
+- **Level, Twitch:** no limit. A Pokémon goes back at its PMD level, and brobot
+  keeps the higher of its two levels (owner, 2026-12-22).
 - **How many:** 10 sends a day to each game.
 - **What this does not stop:** a cheater still sends a real species, with
   moves it could have, at level 50. The legendary from an unplayed raid stays
@@ -764,8 +764,7 @@ its tests and what it waits for, is in the private
 
 These are this job's calls within the plan. The owner can overrule any.
 
-- A first visit to Minecraft arrives at level 50 at most; a visit to PMD
-  raises a brobot Pokémon by at most 10 levels a day; 10 sends a day to each
+- A first visit to Minecraft arrives at level 50 at most; 10 sends a day to each
   game (§4.5).
 - At most 3 units of one stall item, 50 items a day from other players, and
   12 registered a day from the repeatable sources (§4.6 to §4.8). Each number

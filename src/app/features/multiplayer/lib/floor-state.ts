@@ -1,4 +1,4 @@
-import type { FloorEvent, GridPos, ReplicatedHit, SharedFloorWeather } from './protocol';
+import type { FloorEvent, GridPos, PartyLeave, ReplicatedHit, SharedFloorWeather } from './protocol';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import { localItemKey } from './floor-item-wire';
 import { isFloorsOwnDrop } from './party-goods';
@@ -356,6 +356,20 @@ export interface FloorSimState {
      * reject a delayed transition that predates the current on/off state.
      */
     stairsTransitions?: Record<string, number>;
+    /**
+     * Peers with a move decision open on a Pit floor (doc 97 §5.3), in the
+     * order they opened: Electivire's counter, or the question of which move
+     * to forget. Host-ordered (`peerAtStairs.deciding`), so a joiner and a
+     * new host get it with the floor. Absent is nobody.
+     *
+     * Not in the state hash, nor is `partyLeave`: a build from before them
+     * keeps neither, and would pull a snapshot on every hash while one
+     * stood. Both move only on ordered, gap-checked events, and a deciding
+     * client says so again to a new host (`FloorSyncService`).
+     */
+    deciding?: string[];
+    /** The party's word on leaving this floor, once a vote here is over (`PartyLeave`). */
+    partyLeave?: PartyLeave;
     reinforcements: EnemyReinforcement[];
     /** Enemy live sync (host-ordered) — snapshots carry it so late joiners
      *  and migrated hosts resume from replicated positions/HP. Missing on
@@ -537,6 +551,27 @@ export function livePeers(state: FloorSimState): FloorPeerState[] {
 /** Is this peer parked on the stairs, waiting out the party's vote? */
 export function isAtStairs(state: FloorSimState, peerId: string): boolean {
     return state.atStairs?.includes(peerId) ?? false;
+}
+
+/** Does this peer have a move decision open (doc 97 §5.1)? */
+export function isDeciding(state: FloorSimState, peerId: string): boolean {
+    return state.deciding?.includes(peerId) ?? false;
+}
+
+/** Peers of this floor with a move decision open: whoever the party waits for. */
+export function decidingPeers(state: FloorSimState): string[] {
+    return (state.deciding ?? []).filter(peerId => state.peers[peerId] !== undefined);
+}
+
+/** `state` with this peer's move decision open or closed; no key at all when nobody has one. */
+function withDeciding(state: FloorSimState, peerId: string, open: boolean): FloorSimState {
+    if (isDeciding(state, peerId) === open) return state;
+    const next = { ...state };
+    const deciding = (state.deciding ?? []).filter(id => id !== peerId);
+    if (open) deciding.push(peerId);
+    if (deciding.length > 0) next.deciding = deciding;
+    else delete next.deciding;
+    return next;
 }
 
 /** Highest host-ordered stairs transition observed for this peer. */
@@ -1661,6 +1696,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         }
 
         case 'peerAtStairs': {
+            if (body.deciding !== undefined || body.leave !== undefined) {
+                // Not about the stairs (`FloorEventBody`). A departure is
+                // final: nothing takes `go` back for the place it left.
+                const flagged = body.deciding === undefined ? next : withDeciding(next, body.peerId, body.deciding);
+                return body.leave === undefined || (flagged.partyLeave?.go && flagged.partyLeave.from === body.leave.from)
+                    ? flagged
+                    : { ...flagged, partyLeave: { ...body.leave } };
+            }
             const seen = stairsTransitionWatermark(next, body.peerId);
             // Once this peer has spoken the numbered protocol, an older or
             // duplicate transition — including an unnumbered legacy echo —
@@ -1765,7 +1808,8 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const intentSeen = { ...(next.intentSeen ?? {}) };
             delete intentSeen[body.peerId];
             return {
-                ...next,
+                // A player who is gone holds nobody (doc 97 §5.3).
+                ...withDeciding(next, body.peerId, false),
                 peers,
                 intentSeen,
                 trapReports,

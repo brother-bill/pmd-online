@@ -21,6 +21,7 @@ import {
 } from '../../../../../shared/components/move-row/move-row-label';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { MAX_MOVES } from '../../../../../shared/types/pokemon';
+import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import type { PitTutorChoice, PitTutorSheet, TutorMove } from '../../../lib/progression/pit-tutor';
 
 /** Where the cursor is. */
@@ -68,12 +69,14 @@ let nextDetailsId = 0;
         LibGameMenuRowDirective,
         MoveDetailsComponent,
         MoveRowComponent,
+        MoveWaitLineComponent,
         PmdDialogFrameComponent,
     ],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="t('story.pit-tutor.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.pit-tutor.title') }}</h2>
+            <app-move-wait-line />
             <p class="hint">{{ hint() }}</p>
             <p class="terms" data-pit-tutor-terms>
                 {{ t('story.pit-tutor.run-only') }}

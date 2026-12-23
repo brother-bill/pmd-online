@@ -89,6 +89,7 @@ describe("the Pit relearner's counter in the scene", () => {
         const saveRunState = vi.fn(async (_row: PmdRunState) => undefined);
         const updateRosterEntry = vi.fn();
         const publishSoon = vi.fn();
+        const setMoveDecision = vi.fn<(open: boolean) => void>();
         const performFloorAdvance = vi.fn(async () => undefined);
         const scene: Record<string, unknown> = Object.assign(Object.create(DungeonScene.prototype) as object, {
             run,
@@ -107,6 +108,17 @@ describe("the Pit relearner's counter in the scene", () => {
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             session: { isActive: () => opts.party === true, updateLocalStatus: vi.fn() },
             scene: { isActive: () => true },
+            // The party has left whatever is open here: a host from before the
+            // wait, or its word given first. The wait is `pit-party-wait.spec.ts`'s.
+            floorSync: {
+                partyLeavesTogether: () => false,
+                partyExit: () => ({ deciding: [], leave: null }),
+                dropsActions: () => false,
+                setMoveDecision,
+                askToLeave: vi.fn(),
+            },
+            inputDevice: { idleMs: () => 0 },
+            moveWaitNotice: { show: vi.fn() },
             snapshotPartyVitals: () => [],
             performFloorAdvance,
             leavingQuestion: null,
@@ -153,7 +165,7 @@ describe("the Pit relearner's counter in the scene", () => {
         };
         return {
             scene, engine, room, leader, ally, tileHandler, counters, counter, walkUp, standing, vote,
-            saveRunState, updateRosterEntry, publishSoon, performFloorAdvance,
+            saveRunState, updateRosterEntry, publishSoon, performFloorAdvance, setMoveDecision,
         };
     }
 
@@ -251,6 +263,15 @@ describe("the Pit relearner's counter in the scene", () => {
         expect(await visit).toBeUndefined();
         expect(floor.standing()).toEqual(before);
         expect(floor.publishSoon).not.toHaveBeenCalled();
+    });
+
+    it('is a move decision for the party from the step beside him to its close (doc 97 §5.1)', async () => {
+        const floor = await restFloor({ party: true });
+        const visit = floor.walkUp();
+        expect(floor.setMoveDecision.mock.calls).toEqual([[true]]);
+        (await floor.counter()).answer(null);
+        await visit;
+        await vi.waitFor(() => expect(floor.setMoveDecision.mock.calls).toEqual([[true], [false]]));
     });
 
     it('a vote resolving while the wallet is still being read opens no counter at all', async () => {

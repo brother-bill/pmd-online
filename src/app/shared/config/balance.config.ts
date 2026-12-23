@@ -485,6 +485,32 @@ export const BALANCE = {
      */
     stairsVoteMs: 10_000,
     /**
+     * A Pit party leaving a floor on its host's word, and waiting for a move
+     * decision (doc 97 §5.1 to §5.3). There is no limit on a player who is
+     * there, only on one who is away (owner 2026-12-22).
+     * - `idleCloseMs`: with the party waiting and NO input at all from the
+     *   player it waits for, their choice closes by itself after this long.
+     *   Any input starts it again.
+     * - `noteEveryMs`: how often everybody is told who the party waits for,
+     *   and how long is left while that count runs.
+     * - `wordTimeoutMs`: with nobody deciding, how long a client waits for
+     *   that word before it leaves by its own clock, as every client did
+     *   before. Only a host that has stopped answering costs this. Above
+     *   `newHostGraceMs`, or a host change would run it out.
+     * - `newHostGraceMs`: how long a NEW host holds the party, so a flag the
+     *   old host took with it can be said again. Above a floor sweep (3s).
+     * - `decisionSettleMs`: a decision counts as closed this long after its
+     *   last question, so two moves learned on one level-up are one decision,
+     *   and the answer is on the Pokémon before the floor goes.
+     */
+    partyLeave: {
+        idleCloseMs: 120_000,
+        noteEveryMs: 30_000,
+        wordTimeoutMs: 8_000,
+        newHostGraceMs: 4_000,
+        decisionSettleMs: 250,
+    },
+    /**
      * How long a DOWNED co-op player waits with no teammate standing in the
      * dungeon before their run ends as a defeat (doc 10 §5, Discord report
      * 2026-12-04: a leader's Escape Orb left the fallen teammate alone on
