@@ -29,6 +29,8 @@ const ONLY = process.argv[5] ? process.argv[5].split(',') : null;
 
 const SIZES = [{ width: 844, height: 390 }, { width: 640, height: 360 }];
 const DUNGEON = 'tiny-woods';
+/** What one ordinary run is stopped for, in order. */
+const USUAL = ['normal-play', 'slots-folded', 'log-open', 'moves-open-with-L', 'items-open-with-R', 'menu', 'bag', 'party-of-4'];
 /** The e2e suite's entry beats (`e2e/helpers/boot.ts`); a first run has not opened chat. */
 const FIRST_RUN_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial'];
 const BEATS = [...FIRST_RUN_BEATS, 'square.chat-intro'];
@@ -199,6 +201,7 @@ async function main() {
         await fillSlots(page);
         await takeTurns(page, 3);
         await shoot(page, 'normal-play');
+        if (ONLY && !USUAL.slice(1).some(name => ONLY.includes(name))) return page.context().close();
         const fold = 'app-dungeon-hud-toolbar button[data-hud-tool="slots"]';
         if (await visible(page, fold)) {
             await page.locator(fold).tap();
@@ -260,15 +263,15 @@ async function main() {
     };
 
     const runs = [
-        [usualRun, ['normal-play', 'slots-folded', 'log-open', 'moves-open-with-L', 'items-open-with-R', 'menu', 'bag', 'party-of-4']],
+        [usualRun, USUAL],
         [firstRun, ['first-run-chat-locked']],
         [rescueRun, ['4-rescues']],
     ].filter(([, names]) => wants(...names));
     try {
-        // Three renderers at once (about 0.7 GB each), the longest runs first.
+        // Two renderers at once (about 0.7 GB each), the longest runs first.
         const queue = runs.flatMap(([run]) => SIZES.map(viewport => () => run(viewport)));
         const failures = [];
-        await Promise.all([1, 2, 3].map(async () => {
+        await Promise.all([1, 2].map(async () => {
             for (let job = queue.shift(); job; job = queue.shift()) await job().catch(error => failures.push(error));
         }));
         for (const failure of failures) console.error(failure);
