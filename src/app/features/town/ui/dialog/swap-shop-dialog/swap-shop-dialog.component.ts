@@ -352,6 +352,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 margin-bottom: 4px;
             }
 
+            /* Here, on .step and on .swap: a bare 32px beat the lib's touch
+               floor, 44 CSS px under a finger (--ui-target-min). */
             .swap-row {
                 display: flex;
                 align-items: center;
@@ -359,7 +361,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 gap: 8px;
                 box-sizing: border-box;
                 width: 100%;
-                min-height: 32px;
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 padding: 6px 8px;
                 text-align: left;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -491,8 +493,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             /* Padding clears the 5px inset focus ring (dialog-focus-indicator.spec.ts). */
             .step {
-                min-width: 32px;
-                min-height: 32px;
+                min-width: max(var(--ui-target-min, 24px), 32px);
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 padding: 6px 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -506,7 +508,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .swap {
                 align-self: flex-start;
-                --lib-game-btn-min-height: 32px;
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }

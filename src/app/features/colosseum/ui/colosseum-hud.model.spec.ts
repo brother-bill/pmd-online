@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makePiece } from '../lib/colosseum-kit';
 import type { ColosseumMatchup } from '../lib/colosseum-types';
-import { kitLineParams, momentum, pct, reinforceNote, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import type { DailyResult } from '../lib/colosseum-daily';
+import { enInstant } from '../../../../testing/en-pack';
+import { dailyLetters, dailyShareLine, dailyWords, kitLineParams, momentum, pct, reinforceNote, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
 
@@ -18,6 +20,25 @@ describe('kit copy params come from BALANCE, never the strings', () => {
     it('prints at most two decimals', () => {
         expect(pct(0.1 + 0.2)).toBe('0.3');
         expect(pct(2)).toBe('2');
+    });
+});
+
+describe('the Daily Card\'s line to copy (doc 64 §16.3)', () => {
+    const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
+    const result = (over: Partial<DailyResult>): DailyResult => ({ dayKey: '2026-12-22', code: 'C661', outcomes: [], end: 'cashOut', paid: 0, ...over });
+
+    it('names the day, the card code, every bout, the end and the Poké', () => {
+        expect(dailyShareLine(t, result({ outcomes: ['W', 'W', 'L', 'W', 'W', 'W'], end: 'champion', paid: 4700 })))
+            .toBe('Daily Card 2026-12-22 · C661 · W W L W W W · Champion · 4,700 Poké');
+        expect(dailyShareLine(t, result({ outcomes: ['W', 'D', 'W'], end: 'cashOut', paid: 150 })))
+            .toBe('Daily Card 2026-12-22 · C661 · W D W · Cashed out · 150 Poké');
+        expect(dailyShareLine(t, result({ outcomes: ['L', 'W', 'L'], end: 'hearts', paid: 25 })))
+            .toBe('Daily Card 2026-12-22 · C661 · L W L · Out of hearts · 25 Poké');
+    });
+
+    it('says so when the run was cashed out before a bout', () => {
+        expect(dailyShareLine(t, result({}))).toBe('Daily Card 2026-12-22 · C661 · No bouts fought · Cashed out · 0 Poké');
+        expect(dailyWords(t, result({}))).toBe(dailyLetters(t, result({})));
     });
 });
 

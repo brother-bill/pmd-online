@@ -80,13 +80,20 @@
    design space. Floored at 1: nothing in a sheet draws under its authored
    px.
 
-   The top edge is the canvas strip's height (100vw over the game's aspect,
-   the chat dock's recipe) plus the deck's L / START / R row, which stays
-   uncovered so START still closes the menu. The rows are 44px tap targets
-   (SC 2.5.5's size, real px because a finger is) and no text is under 14px,
-   the floor the audit asked for (hub UI audit 2026-11-06). The sheet
-   scrolls when a page is taller than the band (a 360x640 phone, the main
-   page with Skip).
+   It stands on the screen's bottom edge and is as tall as its page, and at
+   the least it fills the band: from the canvas's height (100vw over the
+   game's aspect, the chat dock's recipe) plus the deck's L / START / R row
+   down. The band alone was the sheet's box until 2026-12-23, and in the
+   town's portrait-fill scenes (game-aspect.ts) it is too short for the main
+   page with the deck up (282px of 374), and is no band at all with the deck
+   hidden (a controller or a keyboard in use): the canvas takes the deck's
+   place, and the sheet opened below the screen. A page taller than the band
+   now goes up over the L / START / R row and the canvas, and the sheet's own
+   Close stands in for START there. Percentages, not dvh: a fixed box's are
+   of the very viewport its bottom edge is held to. The rows are 44px tap
+   targets (SC 2.5.5's size, real px because a finger is) and no text is
+   under 14px, the floor the audit asked for (hub UI audit 2026-11-06). Only
+   a page taller than the screen scrolls.
 
    The strong focus ring's two tokens (brand.config.json's game block, on
    :root) divide by --ui-scale to stay 2.5 real px through design space's
@@ -105,7 +112,9 @@
     --lib-game-ring-strong-width: 3px;
     --lib-game-ring-strong-frame: 2px;
     position: fixed;
-    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    top: auto;
+    min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
+    max-height: calc(100% - env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
     left: 0;

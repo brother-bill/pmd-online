@@ -190,6 +190,8 @@ export type ColosseumPanel = 'kit' | 'log';
 export interface ColosseumHudActions {
     /** Start a run: pay the entry fee, and see the starter offers. */
     start(): Promise<boolean>;
+    /** Take today's Daily Card (doc 64 §16): the same fee, on the day's seed. */
+    startDaily(): Promise<boolean>;
     /** Take starter offer `index`, before bout 1. */
     starter(index: number): Promise<boolean>;
     /** Take the bout's new Pokémon. */
