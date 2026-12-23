@@ -162,13 +162,111 @@
 }
 
 /* The item box docked at the sheet's foot, at the sheet's 14px floor */
+.ground-menu.sheet {
+    --sheet-item-box-h: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
 .ground-menu.sheet .menu-info.item-box {
-    height: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+    height: var(--sheet-item-box-h);
 }
 
 /* The move box at the sheet's 14px floor, its size's lines */
 .ground-menu.sheet .menu-info.move-box {
     height: calc(var(--move-box-lines, 5) * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* A browse page's window takes what the band leaves after the title and the
+   info slot, and has to be DEFINITE for pageSize auto, which a flex basis of
+   0 in a column of definite height is (.bag-sheet, below, has one). A row
+   and the rail at least, never none. */
+.ground-menu.sheet .pane {
+    flex: 1 1 0;
+    height: auto;
+    min-height: calc(2 * 44px + 8px);
+}
+
+/* The Bag's rows (doc 85 §5): the row's count and markers are no smaller
+   than the sheet's 14px floor. */
+.ground-menu.sheet {
+    --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
+    /* Sort takes the sheet's 44px too, wide as well as tall
+       (ui-scale-probe's portrait phone). */
+    --bag-sort-min-h: 44px;
+    --bag-sort-min-w: 44px;
+}
+
+/* The rail's chevrons are the only way to page a windowed list by touch, so
+   in the sheet they are 44px targets, and its counter is no smaller than the
+   rows' 14px floor. The rail sizes both off two inherited multipliers (its
+   own styles), so the sheet sets those rather than reaching inside it: a font
+   scale 7/6 of the sheet's (12px x 7/6 = 14px) and a chrome factor that
+   brings its 24px chevron box to 44. */
+.ground-menu.sheet app-pmd-cursor-rail {
+    --ui-font-scale: calc(max(1, var(--ui-magnification, 1)) * 7 / 6);
+    --ui-chrome: max(1, calc(44 / (24 * var(--ui-font-scale))));
+}
+
+/* Back / Close, top right of the sheet, over the title row's end: the title
+   reserves its width, and is as tall as it (44px of row under the 8px the
+   header strip covers). */
+.ground-menu.sheet .menu-title {
+    box-sizing: border-box;
+    min-height: 52px;
+    align-items: center;
+    padding-right: calc(24px + 5em);
+}
+
+.sheet-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    min-height: 44px;
+    font-size: calc(14px * var(--ui-font-scale, 1));
+}
+
+/* The Bag on a phone held upright (owner 2026-12-22: "only one list item per
+   page which is odd"). The band alone held one row, so the Bag takes the
+   screen on both sides of the deck's L / START / R row and leaves that row
+   itself clear and live: whatever the sheet does not paint lets a touch
+   through. Two shapes, by where the room is:
+   this one, and the hub's own over a map that fills the screen (.over-map,
+   hub-menu.component.ts).
+
+   Its title is one 52px strip, so the rows get the rest. */
+.ground-menu.sheet.bag-sheet {
+    /* The deck's padding over the L / START / R row (touch-controls); with
+       the deck hidden there is no row, and no gap. */
+    --bag-sheet-gap: max(0px, calc(var(--pmd-touch-shoulder-h, 64px) - 10px));
+    /* A box of its own, both edges held. The sheet is otherwise as tall as
+       its page, and this page's list is as long as its box lets it be. */
+    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    overflow: visible;
+}
+
+.ground-menu.sheet.bag-sheet .menu-title {
+    display: flex;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.ground-menu.sheet.bag-sheet .sheet-dismiss {
+    top: 4px;
+}
+
+/* Anywhere the game is a strip (a dungeon floor, a home): the whole panel is
+   in the band. On a short phone (640 to 700 px) the description stands over
+   the strip instead, so the list keeps its rows. */
+@media (max-height: 700px) {
+    .ground-menu.sheet.bag-sheet:not(.over-map) .menu-info.item-box {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + var(--bag-sheet-gap));
+        left: 0;
+        background: var(--pmd-panel-bg);
+        background: var(--pmd-panel-surface);
+        border: 1px solid var(--pmd-panel-frame);
+        border-radius: 12px;
+    }
 }
 
 /* Base title row; the hub menu adds its flex layout locally. A header

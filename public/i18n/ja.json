@@ -7102,7 +7102,13 @@
             "exclusive": {
                 "marker": "バッグで ききめ",
                 "helps": "ききめがある：{{names}}。",
-                "helps_nobody": "この チームには ききめがない。"
+                "helps_nobody": "この チームには ききめがない。",
+                "who_family": "{{name}}と 進化形が つかえる。",
+                "who_family_except": "{{name}}と 進化形が つかえる（{{except}}は のぞく）。",
+                "who_one": "{{name}}だけが つかえる。",
+                "who_named": "{{names}}が つかえる。",
+                "who_egg": "いっしょに かえった {{name}}だけが つかえる。",
+                "who_type": "{{type}}タイプの ポケモンなら つかえる。"
             },
             "category": {
                 "food": "たべもの",

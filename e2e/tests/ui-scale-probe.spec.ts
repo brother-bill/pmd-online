@@ -146,7 +146,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   In the square it opens the town menu's Bag by a tap, a band sheet on
  *   a phone held upright, over twelve arranged stacks (a TM among them, and
  *   more than a page), and holds each row at least `UI_TOUCH_TARGET_PX`
- *   tall and the sheet to the phone floors at its 14px text floor (doc 85
+ *   tall, five a page at least, the sheet off the town clock and the deck's
+ *   top row, and to the phone floors at its 14px text floor (doc 85
  *   §5, `helpers/phone-floors.ts`'s `BAND_SHEET`). The row's height
  *   arithmetic is the stylesheet's; what only a browser shows is whether
  *   the row's art and markers beat it. Then one key press, and the floors
@@ -1645,6 +1646,22 @@ test.describe('portrait phone, 390x844', () => {
             bagMenu.locator('lib-game-glyph').filter({ hasText: /\S/ }),
             'on touch the Bag draws no key caps',
         ).toHaveCount(0);
+        // The list stands on the map above the deck (owner 2026-12-22: it held
+        // one row a page): under the town clock, over the L / START / R row,
+        // which a finger still reaches.
+        await expect.poll(() => bagRows.count(), { message: 'portrait phone, the Bag: rows on a page' }).toBeGreaterThanOrEqual(5);
+        expect(
+            await page.evaluate(() => {
+                const clock = document.querySelector('.hub-clock')!.getBoundingClientRect();
+                const title = document.querySelector('.ground-menu.bag-sheet .menu-title')!.getBoundingClientRect();
+                const covered = [...document.querySelectorAll('app-touch-controls .top-row button')].filter(button => {
+                    const box = button.getBoundingClientRect();
+                    return !button.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2));
+                });
+                return { onClock: title.top < clock.bottom, covered: covered.map(button => button.textContent!.trim()) };
+            }),
+            'the Bag is off the town clock and off the deck\'s top row',
+        ).toEqual({ onClock: false, covered: [] });
         // Each drawn row's height, short ones named (0.5px of sub-pixel slack,
         // as the floors' own check allows).
         await expect

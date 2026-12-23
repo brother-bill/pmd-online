@@ -1012,6 +1012,7 @@ export class ParcelsCounterComponent {
             sub: parts.join(' '),
             description:
                 pick.kind === 'item' ? describeItem(pick.itemId) : this.t('story.market.parcels.about.pokemon'),
+            itemId: pick.kind === 'item' ? pick.itemId : null,
         };
     });
 
