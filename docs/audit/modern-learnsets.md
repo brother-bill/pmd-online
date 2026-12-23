@@ -213,7 +213,8 @@ when four newer moves push it out of the last four (§1.1).
 
 ### 2.2 The other eleven partner candidates
 
-`PARTNER_CANDIDATES` holds 30 species: the nineteen heroes above and these.
+`PARTNER_CANDIDATES` held 30 species when this was measured: the nineteen
+heroes above and these. Chespin joined on 2026-12-23 and is not in the table.
 For the five generation 5+ partners, "before" is the mixed @pkmn walk.
 
 | species | before | dmg | after (modern list) | dmg | flag |

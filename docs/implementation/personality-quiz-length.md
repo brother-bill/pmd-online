@@ -159,7 +159,8 @@ _Provenance: written by a fleet job (2026-12-23) from the owner's brief and
 the owner's note of 2026-12-22. Only what is under "Decided" is decided._
 
 Built so far: the contract and the client's data (steps 1 and 2 under "What
-the build has to cover"). No player is offered a newcomer yet.
+the build has to cover"), and Chespin as a partner (Decided 4), on 2026-12-23.
+No player is offered a newcomer as a hero yet.
 
 The owner, 2026-12-22: "What about
 starters from the other generations too? gen 7 8 9? they are likely missing
