@@ -176,13 +176,15 @@ let railSeq = 0;
                    and dungeon menus, --ui-chrome 1) the same 72-unit box as
                    ever; in a pane --ui-chrome stops the zoom ballooning it
                    (1440p: 83 CSS px before, 48 now). Never under 44 CSS px
-                   in a dialog (--pmd-rail-target) nor WCAG 2.2 AA's 24
+                   in a dialog (--pmd-rail-target) nor, a second floor and not a
+                   fallback, whatever its surface asks of a target: the 3D
+                   decorating sheet's own 44, WCAG 2.2 AA's 24
                    anywhere else (--ui-target-min is real px in every
                    context; styles.scss "Chrome sizing"). A fixed size rather
                    than a min box: the icon fills whatever room the padding
                    leaves, so nothing inside pushes the button past it. */
-                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, var(--ui-target-min, 24px)));
-                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, var(--ui-target-min, 24px)));
+                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));
+                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));
                 flex: 0 0 auto;
                 display: flex;
                 align-items: center;

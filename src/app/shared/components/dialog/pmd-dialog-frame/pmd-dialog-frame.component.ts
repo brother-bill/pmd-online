@@ -1251,7 +1251,8 @@ export class PmdDialogFrameComponent {
         let footPager: FootPager | null = null;
         afterRenderEffect(() => {
             const windowed = this.scroll() === 'none' || this.size() === 'full';
-            const open = !this.fleetingFooter() && !(this.filled() && windowed && this.fillBody() === 'screen');
+            // A dialog's own frame: one outside a dialog (the home editor's palette) is laid out by its host.
+            const open = !!this.dialogRef && !this.fleetingFooter() && !(this.filled() && windowed && this.fillBody() === 'screen');
             this.lists.multiple();
             for (const rail of this.lists.rails()) rail.shown();
             footPager ??= new FootPager(this.foot().nativeElement, this.lists, () => this.footOpen);

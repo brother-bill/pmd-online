@@ -39,6 +39,8 @@ function layoutParent(element: Element | null): Element | null {
  * It moves only while all of these hold, and goes home when one stops:
  *
  * - the dialog has exactly one rail, and that rail has something to turn;
+ * - the frame is a dialog's. The home editor's palette is laid out, and its
+ *   rail sized for a finger, by the panel the rail would have left;
  * - the footer is drawn, with something of the dialog's own in it. A footer
  *   that comes and goes with a notice (`quietFooter`) never takes it: the
  *   pager would jump at every notice;

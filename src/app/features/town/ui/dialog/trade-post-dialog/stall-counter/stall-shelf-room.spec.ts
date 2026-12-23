@@ -336,7 +336,7 @@ function barCost(chrome: number, shared: boolean): number {
 function railHeight(magnification: number, chrome: number): number {
     expect(RAIL).toMatch(/margin-top:\s*2px;/);
     expect(RAIL).toContain(
-        'height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, var(--ui-target-min, 24px)));',
+        'height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));',
     );
     return 2 + Math.max(24 * chrome, 44 / magnification);
 }

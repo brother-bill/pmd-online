@@ -63,7 +63,7 @@ adding any need to scroll)". So:
   gets shorter and nothing new scrolls. When one of those stops holding it goes
   back under its list. It stays with its list in a footer that comes and goes
   with a notice (`quietFooter`: the Trade Post, Kangaskhan Storage held
-  sideways) and on a phone's filled screen when the footer is a scroll below
+  sideways), in a frame that is not a dialog's (the home editor's palette), and on a phone's filled screen when the footer is a scroll below
   the list. `inPlace` keeps a rail where it is written.
 - **A list that pages itself** hands the rail a `PmdCursorRailHost` (the Trade
   Post Market, the Guild Roll, the run log), and `appPmdPager` gives it LT/RT
