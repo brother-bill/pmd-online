@@ -1,0 +1,57 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it, vi } from 'vitest';
+
+import { homeSave } from '../../../../testing/fakes/home-save';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { PackHomeService } from './pack-home.service';
+
+const OTHER = { id: 'someone-else', x: 1 };
+const HOME = { id: 'pack-home', rooms: {}, owned: { '1/Chair': 2 }, tracked: ['1/Lamp'], designs: [] };
+
+function setup(save = homeSave({ money: 500, placed: [OTHER, HOME] })) {
+    const markDirty = vi.fn();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+        ],
+    });
+    return { save, markDirty, homes: TestBed.inject(PackHomeService) };
+}
+
+describe('PackHomeService', () => {
+    it('keeps what is saved when it is changed before it was ever loaded', async () => {
+        const { save, homes, markDirty } = setup();
+        await homes.update(home => ({ ...home, tracked: [...home.tracked, '2/Sofa'] }));
+        expect(save.state.placed).toEqual([OTHER, { ...HOME, tracked: ['1/Lamp', '2/Sofa'] }]);
+        expect(homes.count('1/Chair')).toBe(2);
+        expect(markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('loses none of several changes made at once', async () => {
+        const { save, homes } = setup();
+        await homes.load();
+        await Promise.all([homes.buy('1/Chair', 10), homes.buy('3/Bed', 10), homes.buy('1/Chair', 10)]);
+        expect(homes.owned()).toEqual({ '1/Chair': 4, '3/Bed': 1 });
+        expect(save.state.placed[1]).toMatchObject({ owned: { '1/Chair': 4, '3/Bed': 1 } });
+        expect(save.state.money).toBe(470);
+    });
+
+    it('sells nothing to a player who is short', async () => {
+        const { save, homes } = setup();
+        expect(await homes.buy('3/Bed', 501)).toBe(false);
+        expect(save.state.money).toBe(500);
+        expect(save.state.placed).toEqual([OTHER, HOME]);
+    });
+
+    it('gives the money back when the piece could not be kept', async () => {
+        const save = homeSave({ money: 500, placed: [HOME] });
+        const { homes } = setup({ ...save, changeHomeIfOwned: async () => { throw new Error('disk full'); } });
+        await expect(homes.buy('3/Bed', 100)).rejects.toThrow('disk full');
+        expect(save.state.money).toBe(500);
+        expect(homes.owned()).toEqual({ '1/Chair': 2 });
+    });
+});

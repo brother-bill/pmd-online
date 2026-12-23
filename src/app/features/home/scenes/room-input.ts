@@ -72,18 +72,6 @@ export function boundDoorStep<T>(step: string, promise: Promise<T>, ms: number):
 }
 
 /**
- * Is this key the focused control's own? A text field keeps every key; a
- * button only Enter and Space, which press it. A button clicked with the
- * mouse keeps the focus, so without that E at the door went nowhere after a
- * click on the camera's buttons (owner 2026-12-21).
- */
-export function controlOwnsKey(event: KeyboardEvent): boolean {
-    if (!(event.target instanceof Element)) return false;
-    if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return true;
-    return (event.key === 'Enter' || event.key === ' ') && event.target.closest('button, a[href]') !== null;
-}
-
-/**
  * What can refuse a press of the interact key on the front door, in the
  * order it is asked: the first that holds is the one recorded.
  */

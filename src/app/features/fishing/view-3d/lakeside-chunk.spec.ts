@@ -48,8 +48,8 @@ const LAZY_3D_DIRS = [
     // The Dev tools model viewer's stage: only ever the dialog's dynamic
     // import, made when a row is chosen (`model-viewer-chunk.spec.ts`).
     join(APP_ROOT, 'src/app/features/dev-tools/lib/model-viewer'),
-    // Dev tools → Furnished rooms, the same way (`pack-room-chunk.spec.ts`).
-    join(APP_ROOT, 'src/app/features/dev-tools/lib/pack-room'),
+    // The furnished rooms, the same way (`pack-room-chunk.spec.ts`).
+    join(APP_ROOT, 'src/app/features/home/view-3d/rooms'),
 ];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
@@ -182,7 +182,8 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
             .filter(path => !MAIN_CHUNK_GATES.includes(path))
-            .filter(path => importsLib.test(appSourceText(path)))
+            // The names of the three lights: a list of words, checked below.
+            .filter(path => importsLib.test(appSourceText(path).replaceAll(/^import .*\/lib\/three\/stage-time';$/gm, '')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
@@ -193,6 +194,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         // and anything it imported would land there with it.
         const gate = readFileSync(join(THREE_LIB_DIR, 'three-view-capability.ts'), 'utf-8');
         expect(gate).not.toMatch(/^\s*import\b/m);
+        expect(readFileSync(join(THREE_LIB_DIR, 'stage-time.ts'), 'utf-8')).not.toMatch(/^\s*import\b/m);
         const lakeGate = readFileSync(join(FEATURE_DIR, 'lakeside-capability.ts'), 'utf-8');
         const libImports = [...lakeGate.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
         expect(libImports).toEqual(['../../../shared/lib/three/three-view-capability']);

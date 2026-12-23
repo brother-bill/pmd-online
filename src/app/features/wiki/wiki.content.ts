@@ -1513,7 +1513,7 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
  */
 const TM_MATERIAL_SOURCES = tmShortfall(Object.values(BALANCE.tmSupply.tutorCost), new Map());
 export const TM_MATERIAL_ROUTE: readonly string[] = TM_MATERIAL_SOURCES.map(source =>
-    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))} at the ${CRAFT_STATION_NAMES[source.station]}`);
+    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))}`);
 /** The materials whose recipe a scroll teaches first. */
 export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
     .filter(source => source.learn === 'scroll')
@@ -1521,7 +1521,7 @@ export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
 
 /** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
 export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
-    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the Crafting Table: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
     : [];
 
 /** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */

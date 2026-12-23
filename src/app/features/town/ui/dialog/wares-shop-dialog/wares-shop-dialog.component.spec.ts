@@ -12,6 +12,13 @@ import { DECOR_IDLE, type CatalogPiece } from '../../../../home/view-3d/rooms/pa
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
 import { SHOP_FLOORS, WARES_ROOMS, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { planOf, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
+import { homeSave } from '../../../../../../testing/fakes/home-save';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { WaresTodayService } from '../../../../home/services/wares-today.service';
+import { warePrice } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
@@ -32,7 +39,7 @@ const BUOY: CatalogPiece = { ...COUCH, name: 'R1001_Couch_1', file: 1001, pictur
 
 const attach = vi.fn((_stage: unknown) => () => undefined);
 
-async function mount(allowed = true) {
+async function mount(allowed = true, save = homeSave()) {
     usePacks(allowed);
     const stage = { show: vi.fn(async () => ({ kind: 'shown' })), resize: vi.fn(), dispose: vi.fn(), setBrowsing: vi.fn(), showPiece: vi.fn(() => true), setPrices: vi.fn(), setFollow: vi.fn(), setTime: vi.fn(), actionOf: vi.fn(() => null), usePiece: vi.fn(), choosePiece: vi.fn(), reshape: vi.fn(async (_set: PackRoomSet) => true) };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
@@ -44,6 +51,9 @@ async function mount(allowed = true) {
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => [SOFA, COUCH, BUOY] },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: 4, kind: 'paint' }], floors: [{ file: 7, kind: 'wood' }], windows: [] }) },
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn() } },
@@ -52,7 +62,8 @@ async function mount(allowed = true) {
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });
-    const root = TestBed.createComponent(WaresShopDialogComponent).nativeElement as HTMLElement;
+    const { componentInstance: shop, nativeElement } = TestBed.createComponent(WaresShopDialogComponent);
+    const root = nativeElement as HTMLElement;
     document.body.appendChild(root);
     const settle = async (): Promise<void> => {
         for (let i = 0; i < 4; i++) {
@@ -70,7 +81,7 @@ async function mount(allowed = true) {
         [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!.click();
         await settle();
     };
-    return { tab, open, root, stage, create, load, settle, click, text };
+    return { shop, tab, open, root, stage, create, load, settle, click, text };
 }
 
 describe('the Sudowoodo Wares preview', () => {
@@ -135,8 +146,54 @@ describe('the Sudowoodo Wares preview', () => {
         expect(root.querySelector(back)).toBeNull();
     });
 
+    const choose = (create: Awaited<ReturnType<typeof mount>>['create']) =>
+        create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
+
+    it('sells what is for sale today: paid once however often it is pressed, and then it is owned', async () => {
+        const save = homeSave({ money: warePrice(SOFA) * 2 });
+        const { root, create, settle, text } = await mount(true, save);
+        vi.spyOn(TestBed.inject(WaresTodayService), 'whyNot').mockReturnValue(null);
+        choose(create);
+        await settle();
+        const buy = root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!;
+        expect(buy.getAttribute('aria-disabled')).toBeNull();
+        buy.click();
+        buy.click();
+        await settle();
+        expect(save.state.money).toBe(warePrice(SOFA));
+        expect(save.state.placed).toEqual([expect.objectContaining({ owned: { [`${SOFA.file}/${SOFA.picture}`]: 1 } })]);
+        expect(text('wares-notice')).toContain('Sofa 1 is yours');
+        expect(text('wares-card')).toContain('You own 1');
+    });
+
+    it('sells nothing to a player who is short, and says by how much', async () => {
+        const save = homeSave({ money: warePrice(SOFA) - 1 });
+        const { root, create, settle } = await mount(true, save);
+        vi.spyOn(TestBed.inject(WaresTodayService), 'whyNot').mockReturnValue(null);
+        choose(create);
+        await settle();
+        root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!.click();
+        await settle();
+        expect(root.querySelector('[data-testid="wares-buy"]')!.getAttribute('aria-disabled')).toBe('true');
+        expect(save.state).toEqual({ money: warePrice(SOFA) - 1, placed: [] });
+    });
+
+    it('sells a wall once, for every room', async () => {
+        const save = homeSave({ money: BALANCE.wallpaperPrice * 3 });
+        const { shop, root, settle } = await mount(true, save);
+        (shop as unknown as { tried: { set(tried: object): void } }).tried.set({ kind: 'Wall', id: 4 });
+        await settle();
+        for (let i = 0; i < 2; i++) {
+            root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!.click();
+            await settle();
+        }
+        expect(save.state.money).toBe(BALANCE.wallpaperPrice * 2);
+        expect(save.state.placed).toEqual([expect.objectContaining({ owned: { 'Wall/4': 1 } })]);
+    });
+
     it('says why a piece cannot be bought', async () => {
         const { root, create, settle } = await mount();
+        vi.spyOn(TestBed.inject(WaresTodayService), 'whyNot').mockReturnValue('Not for sale today. Back tomorrow.');
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, chosen: 'Sofa', piece: { id: 'x', file: SOFA.file, name: SOFA.name } });
         await settle();
         const buy = root.querySelector<HTMLElement>('[data-testid="wares-buy"]')!;
@@ -144,7 +201,7 @@ describe('the Sudowoodo Wares preview', () => {
         buy.dispatchEvent(new Event('focusin'));
         buy.dispatchEvent(new Event('focus'));
         await settle();
-        expect(document.querySelector('lib-tooltip-content')?.textContent).toMatch(/bought|sale/);
+        expect(document.querySelector('lib-tooltip-content')?.textContent).toBe('Not for sale today. Back tomorrow.');
     });
 
     it('tries a wall and a floor on the room the buyer is in', async () => {

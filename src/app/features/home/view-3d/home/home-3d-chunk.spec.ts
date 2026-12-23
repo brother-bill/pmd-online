@@ -54,12 +54,12 @@ const WALK_HOST = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-
  * dialog's dynamic import (`model-viewer-chunk.spec.ts`), and mounts no view.
  */
 const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
-/** The Dev tools furnished rooms draw in the room's own scene, in a lazy chunk of their own (`pack-room-chunk.spec.ts`). */
-const PACK_ROOM_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-stage.ts');
+/** The furnished rooms draw in the room's own scene, in a lazy chunk of their own (`pack-room-chunk.spec.ts`). */
+const PACK_ROOM_STAGE = join('src', 'app', 'features', 'home', 'view-3d', 'rooms', 'pack-room-stage.ts');
 /** The furnished rooms' set, loaded by that stage: a type of the room's scene only. */
-const PACK_ROOM_SET = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-set.ts');
+const PACK_ROOM_SET = join('src', 'app', 'features', 'home', 'view-3d', 'rooms', 'pack-room-set.ts');
 /** And how that set is lit: a type of the room's scene only, too. */
-const PACK_ROOM_LOOK = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-look.ts');
+const PACK_ROOM_LOOK = join('src', 'app', 'features', 'home', 'view-3d', 'rooms', 'pack-room-look.ts');
 /**
  * Whiscash Pond's lake reads one pure helper of the room's input
  * (`home3dTriggersFree`, no three.js). The lake is a lazy chunk of its own,

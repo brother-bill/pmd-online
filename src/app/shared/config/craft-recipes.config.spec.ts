@@ -15,7 +15,6 @@ import {
     NEVER_CRAFTABLE_ITEMS,
     starterCraftRecipeIds,
     type CraftRecipeDef,
-    type CraftStationId,
     type CraftTeachingGate,
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';

@@ -29,7 +29,7 @@ describe('WaresTodayService', () => {
         expect(sold.length).toBeGreaterThan(0);
         expect(sold.length).toBeLessThan(CATALOG.length / 5);
         expect(CATALOG.filter(({ file }) => file === today.featured()).every(piece => sold.includes(piece))).toBe(true);
-        expect(today.whyNot(sold[0])).toBe('packRooms.wares.whyNot.preview');
+        expect(today.whyNot(sold[0])).toBeNull();
         expect(today.whyNot(CATALOG.find(piece => !sold.includes(piece))!)).toMatch(/whyNot\.(tomorrow|later)/);
         // 02:00 New York is 07:00 UTC in winter.
         expect(today.secondsLeft()).toBe(30);

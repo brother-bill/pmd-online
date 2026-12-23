@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     DOOR_PRESS_GUARDS, DoorStepTimeout, boundDoorStep, doorPressRefusal, doorRefusalBreadcrumb,
-    controlOwnsKey,
 } from './room-input';
+import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 
 describe('boundDoorStep: a step of a door walk that may not wait for good (#6016)', () => {
     afterEach(() => vi.useRealTimers());
@@ -68,13 +68,13 @@ describe('a key pressed with a control focused', () => {
     afterEach(() => { document.body.innerHTML = ''; });
 
     it('leaves a clicked button only the keys that press it, so the door still opens', () => {
-        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', 'e'))).toBe(false);
-        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', 'Enter'))).toBe(true);
-        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', ' '))).toBe(true);
+        expect(domOwnsKey(press('<button type="button">Zoom in</button>', 'e'))).toBe(false);
+        expect(domOwnsKey(press('<button type="button">Zoom in</button>', 'Enter'))).toBe(true);
+        expect(domOwnsKey(press('<button type="button">Zoom in</button>', ' '))).toBe(true);
     });
 
     it('leaves a text field every key, and the game its own canvas', () => {
-        expect(controlOwnsKey(press('<input>', 'e'))).toBe(true);
-        expect(controlOwnsKey(press('<canvas></canvas>', 'e'))).toBe(false);
+        expect(domOwnsKey(press('<input>', 'e'))).toBe(true);
+        expect(domOwnsKey(press('<canvas></canvas>', 'e'))).toBe(false);
     });
 });

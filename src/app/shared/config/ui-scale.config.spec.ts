@@ -2140,13 +2140,7 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         'src/app/features/restaurant/ui/planning',
         'src/app/features/restaurant/ui/spinda-shop',
         'src/app/features/restaurant/ui/title',
-        'src/app/features/dev-tools/ui/piece-grid',
-        'src/app/features/dev-tools/ui/home-plan',
-        'src/app/features/dev-tools/ui/home-wall',
-        'src/app/features/dev-tools/ui/look-picker',
-        'src/app/features/dev-tools/ui/room-switcher',
-        'src/app/features/dev-tools/ui/room-view',
-        'src/app/features/dev-tools/ui/view-buttons',
+        'src/app/features/home/ui/rooms',
     ];
 
     /** A font size that draws under the floor at a phone's pane zoom unless floored. */

@@ -19,7 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import {
-    DoorHandoffRefused, boundDoorStep, controlOwnsKey, doorPressRefusal, doorRefusalBreadcrumb, handoffRoom, interactInRoom, roomInteractionCell,
+    DoorHandoffRefused, boundDoorStep, doorPressRefusal, doorRefusalBreadcrumb, handoffRoom, interactInRoom, roomInteractionCell,
     type DoorPressGuard,
 } from './room-input';
 import { groundMove, visitGround } from './visit-ground';

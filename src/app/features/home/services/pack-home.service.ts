@@ -17,24 +17,42 @@ export class PackHomeService {
     private readonly sync = inject(SyncService);
     private readonly crashes = inject(CrashReportService);
     private readonly record = signal<PackHome>(emptyPackHome());
-    /** What else is in the save's list, not ours to lose. */
-    private others: readonly Record<string, unknown>[] = [];
+    /** Changes still on their way to the save: what they wrote is shown already. */
+    private writing = 0;
 
     readonly home = this.record.asReadonly();
     readonly owned = computed(() => this.record().owned);
 
     async load(): Promise<PackHome> {
-        const { placed = [] } = await this.save.getHome();
+        const { placed } = await this.save.getHome();
         const home = readPackHome(placed);
-        this.others = placed.filter(each => each['id'] !== home.id);
-        this.record.set(home);
+        if (!this.writing) this.record.set(home);
         return home;
     }
 
-    /** Change it, here at once and in the save behind every write before it. */
+    /**
+     * Change it, here at once and in the save behind every write before it.
+     * The save's own copy is what changes, never the one shown here: a change
+     * made before `load`, or after another tab's, loses nothing.
+     */
     async update(change: (home: PackHome) => PackHome): Promise<void> {
         this.record.update(change);
-        await this.save.updateHomeIfOwned({ placed: [...this.others, { ...this.record() }] }, () => true);
+        this.writing++;
+        let kept: PackHome | null = null;
+        try {
+            const saved = await this.save.changeHomeIfOwned(({ placed = [] }) => {
+                kept = change(readPackHome(placed));
+                const { id } = kept;
+                return { placed: [...placed.filter(each => each['id'] !== id), { ...kept }] };
+            });
+            if (!saved) throw new Error('the save was replaced while its home was changed');
+        } finally {
+            this.writing--;
+            if (this.writing === 0) {
+                if (kept) this.record.set(kept);
+                else await this.load().catch(() => undefined);
+            }
+        }
         this.sync.markDirty();
     }
 
@@ -60,7 +78,13 @@ export class PackHomeService {
     /** Pay for one and take it home; false, and nothing changed, for a player who is short. */
     async buy(ware: string, price: number): Promise<boolean> {
         if (!(await this.save.spendMoney(price))) return false;
-        await this.update(home => ({ ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 } }));
+        try {
+            await this.update(home => ({ ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 } }));
+        } catch (error) {
+            // Not taken home, so not paid for.
+            await this.save.earnMoney(price);
+            throw error;
+        }
         return true;
     }
 }

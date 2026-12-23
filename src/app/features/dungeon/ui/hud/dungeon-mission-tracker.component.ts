@@ -88,7 +88,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().up"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_up')"
-                    [title]="t('dungeon.hud.requests.scroll_up')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_up')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-up')">
                     <span aria-hidden="true">▲</span>
@@ -102,7 +102,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().down"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_down')"
-                    [title]="t('dungeon.hud.requests.scroll_down')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_down')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-down')">
                     <span aria-hidden="true">▼</span>

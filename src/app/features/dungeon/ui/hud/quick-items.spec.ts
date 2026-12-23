@@ -252,14 +252,12 @@ describe('the quick item slots', () => {
         const pack = switchablePack('es');
         const view = render([stack('oran_berry', 3)], slotsOf('oran_berry', 'reviver_seed'), 'desktop', pack.providers);
         expect(view.slot(1).getAttribute('aria-label')).toMatch(/^Baya Aranja, 3, /);
-        expect(view.slot(1).getAttribute('title')).toMatch(/^Baya Aranja, 3, /);
         view.comp.press(1);
         expect(view.announced()).toBe('No te queda: Semilla Revivir.');
 
         pack.language.set('en');
         view.flush();
         expect(view.slot(1).getAttribute('aria-label')).toBe('Oran Berry, 3, Shift + 1');
-        expect(view.slot(1).getAttribute('title')).toBe('Oran Berry, 3, Shift + 1');
     });
 
     it('a slot whose key is unbound leaves the key out of its name', () => {

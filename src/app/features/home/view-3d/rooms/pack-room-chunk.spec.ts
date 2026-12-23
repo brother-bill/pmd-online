@@ -7,7 +7,7 @@ import { appSourceFiles } from '../../../../../testing/app-sources';
 /**
  * The furnished rooms cost a player nothing: the stage is three.js and only
  * ever a dynamic import made by the dialog, and the dialog only ever one made
- * by its opener. And the bought files stay on the developer's computer.
+ * by its opener. And a build's `packsUrl` alone says where the bought files are.
  */
 const APP = join(process.cwd(), 'src/app');
 
@@ -31,12 +31,12 @@ describe('the furnished rooms chunk', () => {
         expect(importers('pack-room-editor')).toEqual([{ file: 'pack-room-stage.ts', dynamic: false }]);
         expect(importers('pack-room-pieces').map(({ file }) => file).sort()).toEqual(['pack-room-set.ts', 'pack-room-stage.ts']);
         expect(importers('pack-room-set').map(({ file }) => file).sort()).toEqual(['pack-room-editor.ts', 'pack-room-stage.ts']);
-        expect(importers('wares-shop-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }]);
+        expect(importers('wares-shop-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }, { file: 'provide-wares-shop.ts', dynamic: true }]);
         expect(importers('pack-room-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }]);
     });
 
-    it('reads the files from this computer only', () => {
-        const source = readFileSync(join(APP, 'features/dev-tools/lib/pack-room/pack-room.ts'), 'utf-8');
-        expect(source).toContain("PACK_ROOM_URL = 'http://localhost:8098/rooms/'");
+    it('reads the files from where the build says the packs are', () => {
+        const source = readFileSync(join(APP, 'features/home/view-3d/rooms/pack-room.ts'), 'utf-8');
+        expect(source).toContain("PACK_ROOM_URL = `${PACKS_URL}rooms/`");
     });
 });

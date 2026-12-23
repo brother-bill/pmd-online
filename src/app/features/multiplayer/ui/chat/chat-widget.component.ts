@@ -439,7 +439,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (mousedown)="$event.preventDefault()"
                     (valueChange)="pickChannel($event)">
                     @for (channel of chat.channels(); track channel) {
-                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [attr.title]="channelSays(channel)">
+                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [libTooltip]="channelSays(channel)" libTooltipPosition="above" libTooltipPassEscape>
                         <span aria-hidden="true">{{ t(channelKeys[channel]) }}</span>
                         <span class="sr-only">{{ channelSays(channel) }}</span>
                     </lib-button-toggle>

@@ -15,6 +15,11 @@ import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { DECOR_IDLE, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { homeSave } from '../../../../../../testing/fakes/home-save';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { PackHomeService } from '../../../services/pack-home.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../rooms/room-view/room-view.component';
@@ -61,6 +66,9 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' })
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => CATALOG },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ ...NO_LOOKS, walls: [{ file: 4, kind: 'paint' }, { file: 9, kind: 'paint' }] }) },
+            { provide: SaveService, useValue: homeSave() },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn() } },
@@ -270,7 +278,7 @@ describe('the furnished rooms dialog', () => {
         expect(mark()).toBe('false');
         await click('[data-testid="pack-room-track"]');
         expect(mark()).toBe('true');
-        expect(localStorage.getItem('pmd:wares-tracked')).toBe('["2/R2_Lamp_1"]');
+        expect(TestBed.inject(PackHomeService).home().tracked).toEqual(['2/R2_Lamp_1']);
     });
 
     it('says in words, not by the red outline alone, that a piece does not fit', async () => {

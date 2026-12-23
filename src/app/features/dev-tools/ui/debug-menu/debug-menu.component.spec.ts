@@ -564,7 +564,8 @@ describe('the Dev tools hub: the exclusive items grant (doc 88 EX-1g, #7091)', (
             }),
             addToBag: vi.fn(async () => true),
         };
-        const { fixture, el, buttons } = await openMenu(true, undefined, save);
+        const { go, fixture, el, buttons } = await openMenu(true, undefined, save);
+        await go('home');
         const home = [...el.querySelectorAll<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] button')];
         const grant = el.querySelector<HTMLButtonElement>('[data-testid="grant-exclusive-items"]');
         expect(grant?.hasAttribute('libgamebtn')).toBe(true);

@@ -23026,7 +23026,7 @@
         "wares": {
             "open": "Open Sudowoodo Wares (preview)",
             "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
-            "title": "Sudowoodo Wares (preview)",
+            "title": "Sudowoodo Wares",
             "next": "Next piece",
             "keys": "Click the floor to walk, or a piece to see it. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
             "details": "The chosen piece",
@@ -23048,9 +23048,10 @@
             "floorMixed": "More rooms",
             "floor": "Shop: {{name}}",
             "whyNot": {
-                "preview": "Nothing can be bought in this preview yet.",
                 "tomorrow": "Not for sale today. Back tomorrow.",
-                "later": "Not for sale today. Back in {{days}} days."
+                "later": "Not for sale today. Back in {{days}} days.",
+                "owned": "You own this one already. It works in every room.",
+                "money": "You need {{short}} more Poké."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "back": "Back to the shop",
@@ -23066,7 +23067,11 @@
             "trackRoomInfo": "Everything in this room is marked in Sudowoodo's shop, and the shop tells you how much of it is for sale each day.",
             "trackedRooms": "Tracked rooms",
             "designToday": "{{room}}: {{today}} of {{total}} for sale today",
-            "forDesign": "For your room: {{room}}"
+            "forDesign": "For your room: {{room}}",
+            "money": "You have {{money}} Poké",
+            "have": "You own {{count}}",
+            "bought": "{{name}} is yours. It is waiting at home.",
+            "failed": "{{name}} could not be bought. Nothing was paid."
         },
         "panel": {
             "label": "The side panel",

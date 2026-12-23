@@ -8,8 +8,12 @@ import {
     LibToolTipDirective,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -23,7 +27,9 @@ import { DECOR_IDLE, catalogEntry, type CatalogPiece, type DecorState } from '..
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
 import { SHOP_FLOORS, WARES_ROOMS, alike, sameRoom, wareId, warePrice, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { packsOn } from '../../../../../shared/config/pack-assets';
+import { PackHomeService } from '../../../../home/services/pack-home.service';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
+import { lookWare } from '../../../../home/view-3d/rooms/pack-home';
 import { LeftOffService } from '../../../../home/services/left-off.service';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { WaresTrackedService } from '../../../../home/services/wares-tracked.service';
@@ -61,7 +67,7 @@ const TURNS: readonly { readonly act: 'turnLeft' | 'turnRight'; readonly icon: H
 const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => undefined };
 
 /**
- * Dev tools → Previews → Rooms → Sudowoodo's Wares (owner ask 2026-12-21):
+ * Sudowoodo's Wares to walk round (owner ask 2026-12-21):
  * how the furniture pack would be sold. A buyer walks round the furnished
  * rooms and chooses anything in one to see its name, its size, the set it is
  * of and its price, to turn it and to use it; any piece found another way,
@@ -155,17 +161,18 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                             <div role="group" [attr.aria-label]="t('details')" data-testid="wares-card">
                                 @if (piece(); as chosen) {
                                     <app-piece-card [piece]="chosen" [name]="chosen.label" [price]="price(chosen)" [details]="detailsOf(chosen)">
-                                        <button type="button" libGameBtn data-testid="wares-buy" aria-disabled="true" [libTooltip]="today.whyNot(chosen) ?? ''"><app-room-icon name="buy" />{{ t('buy') }}</button>
+                                        <button type="button" libGameBtn data-testid="wares-buy" [attr.aria-disabled]="refusal() !== null || null" [libTooltip]="refusal() ?? ''" (click)="buy()"><app-room-icon name="buy" />{{ t('buy') }}</button>
                                         <button type="button" libGameBtn variant="secondary" data-testid="wares-closer" [attr.aria-label]="t('closer')" [libTooltip]="t('closer')" (click)="show(chosen)"><app-room-icon name="view" /></button>
                                         <button type="button" libGameBtn variant="secondary" data-testid="wares-alike" (click)="likeIt(chosen)">{{ t('alike') }}</button>
                                     </app-piece-card>
                                 } @else if (tried(); as look) {
                                     <app-piece-card [name]="lookName(look)" [price]="lookPrice" [details]="[t('looksInfo')]">
-                                        <button type="button" libGameBtn data-testid="wares-buy" aria-disabled="true" [libTooltip]="text('packRooms.wares.whyNot.preview')"><app-room-icon name="buy" />{{ t('buy') }}</button>
+                                        <button type="button" libGameBtn data-testid="wares-buy" [attr.aria-disabled]="refusal() !== null || null" [libTooltip]="refusal() ?? ''" (click)="buy()"><app-room-icon name="buy" />{{ t('buy') }}</button>
                                     </app-piece-card>
                                 } @else {
                                     <app-piece-card [name]="''" [hint]="note()" />
                                 }
+                                <p class="note purse" data-testid="wares-money"><span>{{ purse() }}</span> <span role="status" data-testid="wares-notice">{{ notice() }}</span></p>
                             </div>
                             <app-pmd-tab-strip [tabs]="tabs()" [selected]="shelf()" [ariaLabel]="t('shelves')" (selectedChange)="open($event)" />
                             <div class="tab">
@@ -256,6 +263,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             .float { display: flex; flex-direction: column; align-items: center; gap: 3px; }
             .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             .turns { display: flex; gap: 3px; }
+            .purse { display: flex; flex-wrap: wrap; gap: 0 var(--ui-space-3); margin-top: 3px; }
             .price { color: var(--pmd-gold); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; }
             @media (max-aspect-ratio: 1/1) {
                 .layout { flex-direction: column; }
@@ -287,6 +295,10 @@ export class WaresShopDialogComponent {
     private readonly leaving = inject(DestroyRef);
 
     private readonly dialogs = inject(DialogService);
+
+    private readonly homes = inject(PackHomeService);
+    private readonly crashes = inject(CrashReportService);
+    private readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
 
     protected readonly allowed = packsOn();
     protected readonly kept = UNTOUCHED;
@@ -372,10 +384,36 @@ export class WaresShopDialogComponent {
     protected readonly view = viewChild(RoomViewComponent);
     private destroyed = false;
     protected readonly lookPrice = this.cost(BALANCE.wallpaperPrice);
+    /** What Buy would buy: the chosen piece, or the wall or floor tried on. */
+    private readonly ware = computed(() => {
+        const piece = this.piece();
+        if (piece) return { id: wareId(piece), name: piece.label, price: warePrice(piece), closed: this.today.whyNot(piece) };
+        const look = this.tried();
+        if (!look) return null;
+        const id = lookWare(look.kind, look.id);
+        // One roll papers every room.
+        const closed = this.homes.owned()[id] ? this.text('packRooms.wares.whyNot.owned') : null;
+        return { id, name: this.lookName(look), price: BALANCE.wallpaperPrice, closed };
+    });
+    private readonly buying = signal(false);
+    protected readonly notice = signal('');
+    protected readonly purse = computed(() => {
+        const money = this.money();
+        return money === undefined ? '' : this.text('packRooms.wares.money', { money: money.toLocaleString(documentLocale()) });
+    });
+    /** Why Buy buys nothing now, in words; null when it does. */
+    protected readonly refusal = computed(() => {
+        const ware = this.ware();
+        const money = this.money();
+        if (!ware || money === undefined || this.buying()) return '';
+        if (ware.closed) return ware.closed;
+        return money < ware.price ? this.text('packRooms.wares.whyNot.money', { short: (ware.price - money).toLocaleString(documentLocale()) }) : null;
+    });
 
     constructor() {
         inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
         if (!this.allowed) return;
+        this.homes.load().catch(this.crashes.reportRejection('WaresShop.home'));
         afterNextRender(() => {
             void this.enter(this.room());
             void this.loadPieces().catch(() => []).then(pieces => this.destroyed || this.stock(pieces.filter(({ file }) => waresRoom(file))));
@@ -412,7 +450,24 @@ export class WaresShopDialogComponent {
     protected detailsOf(piece: CatalogPiece): string[] {
         const design = this.tracked.designOf(piece);
         const set = design === null ? undefined : [...WARES_ROOMS, ...DESIGN_ROOMS, BIG_HOME].find(({ id }) => id === design);
-        return [`${this.roomOf(piece)} · ${this.sizeOf(piece)}`, ...(set ? [this.text('packRooms.wares.forDesign', { room: this.label(set) })] : [])];
+        const have = this.homes.owned()[wareId(piece)] ?? 0;
+        return [`${this.roomOf(piece)} · ${this.sizeOf(piece)}`, ...(have ? [this.text('packRooms.wares.have', { count: have })] : []), ...(set ? [this.text('packRooms.wares.forDesign', { room: this.label(set) })] : [])];
+    }
+
+    protected async buy(): Promise<void> {
+        const ware = this.ware();
+        if (!ware || this.refusal() !== null) return;
+        this.buying.set(true);
+        this.notice.set('');
+        try {
+            const bought = await this.homes.buy(ware.id, ware.price);
+            this.notice.set(this.text(bought ? 'packRooms.wares.bought' : 'packRooms.wares.failed', { name: ware.name }));
+        } catch (error) {
+            this.crashes.reportRejection('WaresShop.buy')(error);
+            this.notice.set(this.text('packRooms.wares.failed', { name: ware.name }));
+        } finally {
+            this.buying.set(false);
+        }
     }
 
     /** The tracked rooms, and how much of each is for sale today. */

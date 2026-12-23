@@ -22657,7 +22657,7 @@
         "wares": {
             "open": "Abrir el Bazar de Sudowoodo (vista previa)",
             "hint": "Cómo podría venderse el paquete de muebles: recorre sus salas, elige cualquier cosa para ver su precio y mira cada pieza en la sala a la que pertenece. Aquí no se puede comprar nada.",
-            "title": "Bazar de Sudowoodo (vista previa)",
+            "title": "Bazar de Sudowoodo",
             "next": "Siguiente pieza",
             "keys": "Haz clic en el suelo para andar o en una pieza para verla. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
             "details": "La pieza elegida",
@@ -22679,9 +22679,10 @@
             "floorMixed": "Más salas",
             "floor": "Tienda: {{name}}",
             "whyNot": {
-                "preview": "En esta vista previa aún no se puede comprar nada.",
                 "tomorrow": "Hoy no está a la venta. Vuelve mañana.",
-                "later": "Hoy no está a la venta. Vuelve en {{days}} días."
+                "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
+                "owned": "Ya lo tienes. Sirve para todas las salas.",
+                "money": "Te faltan {{short}} Poké."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
             "back": "Volver a la tienda",
@@ -22697,7 +22698,11 @@
             "trackRoomInfo": "Todo lo de esta sala queda marcado en la tienda de Sudowoodo, y la tienda te dice cuánto está a la venta cada día.",
             "trackedRooms": "Salas seguidas",
             "designToday": "{{room}}: {{today}} de {{total}} a la venta hoy",
-            "forDesign": "Para tu sala: {{room}}"
+            "forDesign": "Para tu sala: {{room}}",
+            "money": "Tienes {{money}} Poké",
+            "have": "Tienes {{count}}",
+            "bought": "{{name}}: comprado. Te espera en casa.",
+            "failed": "No se pudo comprar {{name}}. No se ha cobrado nada."
         },
         "panel": {
             "label": "El panel lateral",

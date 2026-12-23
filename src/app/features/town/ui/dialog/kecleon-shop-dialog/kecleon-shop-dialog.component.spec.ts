@@ -1320,9 +1320,9 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
      * `WARES_CONFIG.scrollsPerDay` is 8 (doc 53 §15, raised from 5): eight
      * once overflowed the Workshop's first page of twelve cells, which is
      * why the count waited on the shelf paging. A new player owns nothing,
-     * so every station, tool and bundle row is up (twelve cells on their
-     * own) and all eight scrolls land past them: the rail has to count a
-     * second page, and the cursor has to reach every scroll on it.
+     * so the table, every tool and every bundle is up beside them: the rail
+     * has to count a second page, and the cursor has to reach every scroll,
+     * on either page.
      */
     it('pages a new player\'s shelf of eight scrolls, and every scroll can be reached', async () => {
         const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll')
@@ -1349,9 +1349,8 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
 
         const counter = () => el.querySelector('app-pmd-cursor-rail .counter')!.textContent!.trim();
         expect(counter()).toBe('list_nav.page {"page":1,"pages":2}');
-        // The first page is drawn whole, and no scroll is on it.
+        // The first page is drawn whole.
         expect(labels(el)).toHaveLength(page);
-        expect(labels(el).some(label => label.startsWith('story.shop.workshop.scroll.name'))).toBe(false);
 
         for (const row of scrollRows) {
             const at = shop.rows().findIndex(shelfRow => shelfRow.key === row.itemKey);
@@ -1360,7 +1359,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             await fixture.whenStable();
             fixture.detectChanges();
             const name = shop.rows()[at].name;
-            expect(counter(), row.itemKey).toBe('list_nav.page {"page":2,"pages":2}');
+            expect(counter(), row.itemKey).toBe(`list_nav.page {"page":${Math.floor(at / page) + 1},"pages":2}`);
             expect(labels(el).some(label => label.startsWith(`${name}, `)), `${row.itemKey} is not drawn`).toBe(true);
             expect(el.querySelector('.panel .panel-title')!.textContent!.trim(), row.itemKey).toBe(name);
         }
