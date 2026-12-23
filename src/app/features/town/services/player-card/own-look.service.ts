@@ -24,6 +24,11 @@ interface PendingLook {
  * waits, and if the player changes again before it starts, only the newest
  * look is written: three quick taps are at most two writes, and the last
  * one written is always the last one chosen.
+ *
+ * The Wardrobe dialog writes the whole look, pieces and nudges, from what it
+ * read as it opened. So whatever opens it on a Pokémon this queue may still
+ * be writing waits for `settled()` first, or its Save would put back the
+ * look from before the last piece chosen here.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnLookService {
@@ -33,7 +38,8 @@ export class OwnLookService {
 
     /** The newest look waiting for each roster member, in the order they were first asked for. */
     private readonly pending = new Map<string, PendingLook>();
-    private writing = false;
+    /** The run writing the queue, until it is empty; null with nothing to write. */
+    private draining: Promise<void> | null = null;
 
     /** The earned pieces this player owns, read fresh from the save (free pieces are everyone's). */
     owned(): Promise<ReadonlySet<string>> {
@@ -49,12 +55,16 @@ export class OwnLookService {
         return new Promise<boolean>(settle => {
             const waiting = this.pending.get(rosterId)?.settle ?? [];
             this.pending.set(rosterId, { rosterId, ids: [...ids], settle: [...waiting, settle] });
-            if (!this.writing) void this.drain();
+            this.draining ??= this.drain();
         });
     }
 
+    /** Resolves once every look asked for so far, and any asked for meanwhile, is written or has failed. */
+    settled(): Promise<void> {
+        return this.draining ?? Promise.resolve();
+    }
+
     private async drain(): Promise<void> {
-        this.writing = true;
         try {
             for (let look = this.next(); look; look = this.next()) {
                 let saved = true;
@@ -67,7 +77,7 @@ export class OwnLookService {
                 for (const settle of look.settle) settle(saved);
             }
         } finally {
-            this.writing = false;
+            this.draining = null;
         }
     }
 

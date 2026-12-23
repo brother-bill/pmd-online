@@ -15,7 +15,13 @@ import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
  * (`district-peer-card.spec.ts`), the Tab menu row
  * (`hub-menu.component.spec.ts`).
  *
- * The journey is a player's: the menu, Friends, Your card, Edit look, a hat. The
+ * Adjust (owner 2026-12-23) adds a fourth: the Wardrobe dialog over the card,
+ * whose save has to reach the card's figure, and whose close has to land focus
+ * back on Adjust; then the same dialog from the menu's Team page, over the
+ * menu. The save order between the two is unit specs.
+ *
+ * The journey is a player's: the menu, Friends, Your card, Edit look, a hat,
+ * Adjust, then the menu, Team, Wardrobe. The
  * Straw hat is free (in every wardrobe), the Top hat is earned at the café
  * and a fresh save does not own it, so it must not be listed at all. The
  * fixture's next reset wipes the look.
@@ -71,10 +77,53 @@ test('Edit look puts a hat on the card\'s figure and on the walker in the square
         .poll(worn, { message: 'the walker in the square did not put the hat on' })
         .toEqual({ walker: ['straw-hat'], presence: ['straw-hat'] });
 
+    // Adjust: the wardrobe on its Adjust tab, for this Pokémon, over the card.
+    const inHat = await figure.getAttribute('src');
+    const adjust = card.getByRole('button', { name: 'Adjust' });
+    await adjust.focus();
+    await page.keyboard.press('Enter');
+    const wardrobe = page.getByRole('dialog', { name: 'Wardrobe' });
+    await expect(wardrobe.getByRole('tab', { name: 'Adjust' })).toHaveAttribute('aria-selected', 'true');
+    await expect(wardrobe.getByText('Hat: on its usual spot')).toBeVisible();
+    await wardrobe.getByRole('button', { name: 'Nudge up one pixel' }).click();
+    await wardrobe.getByRole('button', { name: 'Nudge up one pixel' }).click();
+    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
+    await wardrobe.getByRole('button', { name: 'Save appearance' }).press('Enter');
+    await expect(wardrobe).toHaveCount(0);
+
+    // The card is still in Edit look, focus back on Adjust, its figure redrawn with the hat moved.
+    await expect(adjust).toBeFocused();
+    await expect.poll(() => figure.getAttribute('src'), { message: 'the figure did not take the nudge' }).not.toBe(inHat);
+    await expect(figure).toHaveAttribute('src', /^data:image\/png/);
+    expect(await worn()).toEqual({ walker: ['straw-hat'], presence: ['straw-hat'] });
+
+    // A canceled one changes nothing, and its Escape is not the card's.
+    await page.keyboard.press('Enter');
+    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wardrobe).toHaveCount(0);
+    await expect(adjust).toBeFocused();
+
     // Escape leaves Edit look first (focus back on its toggle), then closes the card.
     await page.keyboard.press('Escape');
     await expect(editLook).toBeFocused();
     await expect(editLook).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Escape');
     await expect(card).toHaveCount(0);
+
+    // Team → Wardrobe, as Sudowoodo's Wares says. The reset leader is alone,
+    // so it opens theirs at once, with the look the card saved.
+    const menu = await openHubMenu(page);
+    await hubMenuRow(page, 'Team').click();
+    await page.getByTestId('hub-menu-wardrobe').click();
+    await expect(wardrobe.getByRole('tab', { name: 'Pieces' })).toHaveAttribute('aria-selected', 'true');
+    await wardrobe.getByRole('tab', { name: 'Adjust' }).click();
+    await expect(wardrobe.getByText('Hat: 2 px up')).toBeVisible();
+    // Its Escape closes it alone: the menu is still up, on the row it came from.
+    await page.keyboard.press('Escape');
+    await expect(wardrobe).toHaveCount(0);
+    await expect(menu).toBeVisible();
+    await expect(page.getByTestId('hub-menu-wardrobe')).toHaveClass(/\bselected\b/);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
 });

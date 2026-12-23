@@ -1,4 +1,4 @@
-import { WardrobeDialogComponent } from '../../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { openWardrobe } from '../../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
 import { openNicknameDialog } from '../nickname-dialog/nickname-dialog.component';
 import { pokemonName, validNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
@@ -3149,9 +3149,7 @@ export class TeamManagementDialogComponent {
     protected openWardrobe(): void {
         const member = this.panelMember();
         if (!member) return;
-        this.dialogs.open(WardrobeDialogComponent, {
-            data: { rosterId: member.id, species: this.nameOf(member) },
-        });
+        openWardrobe(this.dialogs, { rosterId: member.id, species: this.nameOf(member) });
     }
 
     /**

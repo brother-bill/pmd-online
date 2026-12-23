@@ -7,12 +7,14 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
+import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import {
     ACCESSORIES,
     canWearAccessory,
     selectAccessories,
+    type AccessoryLook,
 } from '../../../config/accessories.config';
 import { craftRecipeForEarnedBy } from '../../../config/craft-recipes.config';
 import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
@@ -33,9 +35,29 @@ import { WardrobePreviewComponent, type WardrobeFigure } from './wardrobe-previe
  * title shows it, and the preview reads the species and coat off the roster
  * entry by `rosterId` instead.
  */
-export interface WardrobeData { rosterId: string; species: string; }
+export interface WardrobeData {
+    rosterId: string;
+    species: string;
+    /** The tab it opens on; Pieces when absent. */
+    tab?: WardrobeTab;
+}
 
-type WardrobeTab = 'pieces' | 'adjust';
+export type WardrobeTab = 'pieces' | 'adjust';
+
+/**
+ * Open the wardrobe: from the Team Register's Info panel, the own player
+ * card's Edit look (its Adjust button) and the town menu's Team page. It
+ * closes with the look as it was saved, or nothing when it was canceled, so
+ * an opener that draws the look needs no second read. It does not close
+ * while a save is being written: an opener told "canceled" would go on
+ * from the old look, and save it over the one still landing.
+ */
+export function openWardrobe(dialogs: DialogService, data: WardrobeData): DialogRef<AccessoryLook, WardrobeDialogComponent> {
+    return dialogs.open<WardrobeDialogComponent, WardrobeData, AccessoryLook>(WardrobeDialogComponent, {
+        data,
+        closePredicate: (_result, _config, instance) => !(instance instanceof WardrobeDialogComponent) || instance.mayClose(),
+    });
+}
 
 interface WardrobeChoice {
     slot: string;
@@ -134,7 +156,7 @@ interface WardrobeChoice {
 })
 export class WardrobeDialogComponent {
     protected readonly data = inject<WardrobeData>(DIALOG_DATA);
-    protected readonly dialogRef = inject(DialogRef);
+    protected readonly dialogRef = inject<DialogRef<AccessoryLook>>(DialogRef);
     private readonly appearance = inject(AppearanceService);
     private readonly ownership = inject(WardrobeOwnershipService);
     private readonly sync = inject(SyncService);
@@ -145,7 +167,7 @@ export class WardrobeDialogComponent {
     protected readonly fit = signal<AccessoryFit>({});
     /** Whom the preview draws, off the roster entry; null until read, or when it is not found. */
     protected readonly figure = signal<WardrobeFigure | null>(null);
-    protected readonly tab = signal<WardrobeTab>('pieces');
+    protected readonly tab = signal<WardrobeTab>(this.data.tab ?? 'pieces');
     protected readonly tabs: readonly PmdTab<WardrobeTab>[] = [
         { key: 'pieces', label: this.t('tab.pieces') },
         { key: 'adjust', label: this.t('tab.adjust') },
@@ -153,6 +175,8 @@ export class WardrobeDialogComponent {
     /** The slots the Adjust tab lists: worn ones only. */
     protected readonly wornSlots = computed(() => wornFitSlots(this.ids()));
     protected readonly busy = signal(true);
+    /** A save is being written (`mayClose`). */
+    private saving = false;
     protected readonly loaded = signal(false);
     protected readonly notice = signal('');
     /** Earned pieces this player owns (doc 45 §16.7); anything else earned lists as a locked silhouette. */
@@ -168,6 +192,9 @@ export class WardrobeDialogComponent {
         void this.load();
         void this.loadFigure();
     }
+
+    /** Not while a save is being written (`openWardrobe`); it closes itself once that lands. */
+    mayClose(): boolean { return !this.saving; }
 
     protected t(key: string): string { return this.trans.instant(`story.wardrobe.${key}`) as string; }
 
@@ -234,12 +261,17 @@ export class WardrobeDialogComponent {
     protected async save(): Promise<void> {
         if (this.busy() || !this.loaded()) return;
         this.busy.set(true);
+        this.saving = true;
         this.notice.set('');
         try {
-            await this.appearance.setLook(this.data.rosterId, this.ids(), this.fit());
+            const look = await this.appearance.setLook(this.data.rosterId, this.ids(), this.fit());
             this.sync.markDirty();
-            this.dialogRef.close(true);
+            this.saving = false;
+            this.dialogRef.close(look);
         } catch { this.notice.set(this.t('error')); }
-        finally { this.busy.set(false); }
+        finally {
+            this.saving = false;
+            this.busy.set(false);
+        }
     }
 }

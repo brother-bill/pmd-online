@@ -35,6 +35,8 @@ import { HudDockItemDirective } from '../../../../shared/components/overlays/hud
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
+import { openWardrobe } from '../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { OwnLookService } from '../../services/player-card/own-look.service';
 import { openTeamNameDialog } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { openTownItemUse } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
 import { isTownGiveable, isTownUsable } from '../../services/item-use/town-item-use';
@@ -125,10 +127,11 @@ interface MenuEntry {
 
 /**
  * Which page is up. `items` and `moves` are the windowed browse pages (one
- * cursor list); `main`, `team`, `online` and `friends` are short fixed pages
- * of buttons driven by `selectedIndex`, which wrap.
+ * cursor list); `main`, `team`, `wardrobe` (whose wardrobe: the party),
+ * `online` and `friends` are short fixed pages of buttons driven by
+ * `selectedIndex`, which wrap.
  */
-type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'travel' | 'online' | 'friends';
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'wardrobe' | 'travel' | 'online' | 'friends';
 
 /** Each menu's item box id, so two menus on one page never share one. */
 let nextItemBoxId = 0;
@@ -156,13 +159,14 @@ type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
  * The Team page's rows after the party, in order (owner 2026-12-06): the
- * leader's Moves (a browse page whose Back lands here) and the rename. The
+ * leader's Moves (a browse page whose Back lands here), the Wardrobe (owner
+ * 2026-12-23: Sudowoodo's Wares says "Team → Wardrobe") and the rename. The
  * Team Log is not one of them since 2026-12-10 (owner: "remove the team log
  * from the settings menu and just make it the guild"): it is the Guild's,
  * the left notice board in the Guild Hall, and its footer is where the last
  * expedition's log opens.
  */
-const TEAM_ROWS = ['moves', 'rename'] as const;
+const TEAM_ROWS = ['moves', 'wardrobe', 'rename'] as const;
 type TeamRow = (typeof TEAM_ROWS)[number];
 
 /**
@@ -191,8 +195,8 @@ type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /**
  * The main-page row each sub-page was opened from — where Back lands. Moves
- * is not here: it opens from the Team page, and Back lands on its row there
- * (`goBack`).
+ * and Wardrobe are not here: they open from the Team page, and Back lands on
+ * their row there (`goBack`).
  */
 const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     items: 'bag',
@@ -217,10 +221,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * a move in the square three (Team, Moves, the move).
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
- * shows, then the leader's Moves and a last row that renames the team. The
- * Team Log is not here: it is the Guild's (the Guild Hall's notice board,
- * owner 2026-12-10), and the last expedition's log opens from its footer.
- * The Team page is a READ page. Editing the party happens only at the team desk (doc 08 §5),
+ * shows, then the leader's Moves, the Wardrobe and a last row that renames
+ * the team. The Team Log is not here: it is the Guild's (the Guild Hall's
+ * notice board, owner 2026-12-10), and the last expedition's log opens from its footer.
+ * The Wardrobe asks which party member first (any of them can wear a
+ * piece) unless there is only one, and opens the same dialog as Chansey's
+ * Info panel. The menu stays up under it, so closing it is back on the row
+ * that opened it. It dresses a Pokémon and edits nothing else about it.
+ * The Team page is otherwise a READ page. Editing the party happens only
+ * at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
  * Zosma & Reports (keyed `online`; Multiplayer until 2026-12-02, then
@@ -325,8 +334,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus two, Online up to three and Friends two,
- * and all four are left alone: there is nothing to window. Moves use the same cursor but show the
+ * Skip), Team is the party plus three, its Wardrobe page the party, Online
+ * up to three and Friends two, and all of them are left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
  * **This overlay keeps its own keyboard and pad handling, and that is not a
@@ -556,9 +565,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
-            <!-- Under the party: the leader's moves, then the rename, on the
-                 page titled by what they belong to. The Team Log is the
-                 Guild's (the Guild Hall's notice board), not a row here. -->
+            <!-- Under the party: the leader's moves, the wardrobe, then the
+                 rename, on the page titled by what they belong to. The Team
+                 Log is the Guild's (the Guild Hall's notice board), not a row here. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 data-testid="hub-menu-moves"
@@ -570,12 +579,34 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
+                data-testid="hub-menu-wardrobe"
+                [class.selected]="selectedIndex() === teamRow('wardrobe')"
+                (mouseenter)="selectIndex(teamRow('wardrobe'))"
+                (click)="openWardrobePage()"
+                [disabled]="party().length === 0">
+                {{ t('story.wardrobe.title') }}
+            </button>
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
                 [class.selected]="selectedIndex() === teamRow('rename')"
                 (mouseenter)="selectIndex(teamRow('rename'))"
                 (click)="openTeamName()">
                 {{ t('story.hub_menu.rename') }}
             </button>
             <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
+            } @case ('wardrobe') {
+            <!-- Whose wardrobe: the party, the leader first. -->
+            <div class="menu-title">{{ t('story.wardrobe.title') }}</div>
+            @for (member of party(); track member.id; let i = $index) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="openMemberWardrobe(member)">
+                <span class="item-name">{{ nameOf(member) }}</span>
+                <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
+            </button>
+            }
             } @case ('travel') {
             <div class="menu-title">{{ t('story.hub_menu.travel') }}</div>
             <!-- Every open stop, in the table's order. The one the player is
@@ -1017,6 +1048,7 @@ export class HubMenuComponent {
     private readonly worldConfig = inject(WorldConfigService);
     private readonly partySession = inject(PartySessionService);
     private readonly friends = inject(FriendsService);
+    private readonly ownLook = inject(OwnLookService);
     protected readonly signedIn = inject(PmdAuthService).isSignedIn;
     /** A build with a server: the Report a bug row (a report goes to api-time). */
     protected readonly online = inject(ONLINE_FEATURES);
@@ -1510,6 +1542,9 @@ export class HubMenuComponent {
             .subscribe(event => {
                 if (event.type !== 'down') return;
                 if (this.dialogService.hasOpenDialogs()) return;
+                // The wardrobe opens over this menu: the B (or the A on its
+                // Cancel) that just closed it is spent.
+                if (this.dialogService.handledPadPress(event)) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -1618,6 +1653,9 @@ export class HubMenuComponent {
         }
         switch (event.key) {
             case 'Escape':
+                // The Escape that just closed the wardrobe over this menu
+                // (the CDK prevents the one it answers) is spent.
+                if (event.defaultPrevented) break;
                 event.preventDefault();
                 this.closeMenu();
                 break;
@@ -1773,11 +1811,36 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    /** The Team page: the party, Moves, Rename. */
+    /** The Team page: the party, Moves, Wardrobe, Rename. */
     protected openTeamPage(): void {
         this.menuState.set('team');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
+    }
+
+    /** The Team page's Wardrobe: whose, or straight in when the leader is alone. */
+    protected openWardrobePage(): void {
+        const party = this.party();
+        if (party.length === 0) return;
+        if (party.length === 1) return this.openMemberWardrobe(party[0]);
+        this.menuState.set('wardrobe');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
+    /**
+     * The Wardrobe dialog for `member`, over the menu: the menu takes no
+     * input while a dialog is up, so closing it leaves the cursor on the row
+     * it was opened from. A look Edit look is still writing lands first
+     * (`OwnLookService.settled`), so the dialog never starts from an older one.
+     */
+    protected openMemberWardrobe(member: PmdRosterEntry): void {
+        const page = this.menuState();
+        this.playSound('menuConfirm');
+        void this.ownLook.settled().then(() => {
+            if (this.menuState() !== page || this.dialogService.hasOpenDialogs()) return;
+            openWardrobe(this.dialogService, { rosterId: member.id, species: this.nameOf(member) });
+        });
     }
 
     /**
@@ -1989,15 +2052,20 @@ export class HubMenuComponent {
             this.list()?.moveCursor(delta < 0 ? -1 : 1);
             return;
         }
+        // A clicked row the wardrobe gave its focus back to: the cursor is
+        // leaving it, and a ring left behind would be a second "you are here".
+        const focused = this.doc.activeElement;
+        if (focused instanceof HTMLElement && focused.matches('.menu-item')) focused.blur();
         const max = this.pageRowCount();
         this.selectedIndex.set((this.selectedIndex() + delta + max) % max);
         this.playSound('menuSelect');
     }
 
-    /** How many rows the fixed page on screen has (main, Team, Online, Friends). */
+    /** How many rows the fixed page on screen has (main, Team, Wardrobe, Online, Friends). */
     private pageRowCount(): number {
         switch (this.menuState()) {
             case 'team': return this.party().length + TEAM_ROWS.length;
+            case 'wardrobe': return Math.max(1, this.party().length);
             case 'travel': return Math.max(1, this.travelRows().length);
             case 'online': return this.onlineRows().length;
             case 'friends': return this.friendsRows().length;
@@ -2063,8 +2131,14 @@ export class HubMenuComponent {
             if (member) return this.openMemberStatus(member);
             switch (TEAM_ROWS[this.selectedIndex() - this.party().length]) {
                 case 'moves': return this.openMoves();
+                case 'wardrobe': return this.openWardrobePage();
                 case 'rename': return this.openTeamName();
             }
+            return;
+        }
+        if (this.menuState() === 'wardrobe') {
+            const member = this.party()[this.selectedIndex()];
+            if (member) this.openMemberWardrobe(member);
             return;
         }
         if (this.menuState() === 'travel') return this.travelTo(this.travelRows()[this.selectedIndex()]);
@@ -2091,9 +2165,10 @@ export class HubMenuComponent {
 
     /** Back from a sub-page lands on the row that opened it. */
     private goBack(): void {
-        if (this.menuState() === 'moves') {
+        const page = this.menuState();
+        if (page === 'moves' || page === 'wardrobe') {
             this.menuState.set('team');
-            this.selectedIndex.set(this.teamRow('moves'));
+            this.selectedIndex.set(this.teamRow(page));
             this.playSound('menuCancel');
             return;
         }

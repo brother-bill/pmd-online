@@ -8,9 +8,13 @@ choices; it does not introduce an inventory, ownership checks, unlocks or prices
 
 ## Wardrobe
 
-Open **Team / Guild Register → a Pokémon's Info → Wardrobe**. Choose a hat and
+Three places open it (`openWardrobe`): the **town menu's Team → Wardrobe**
+(which asks whose, unless the leader is alone), **Adjust** in the own player
+card's Edit look (and so at Smeargle's studio), which opens it on the Adjust
+tab, and **Team / Guild Register → a Pokémon's Info → Wardrobe**. Choose a hat and
 a necklace (or “No hat” / “No necklace”), then Save appearance. Cancel leaves
-the saved look untouched. Choices have named toggle buttons and pressed states;
+the saved look untouched; while a save is being written, neither Cancel nor
+Escape closes it. Choices have named toggle buttons and pressed states;
 the shared cursor list supports arrows, Enter/Space, d-pad/A and touch. Left/right
 leaves the list for Save/Cancel; B/Escape cancels. The list windows its rows with
 the standard page rail on smaller screens. CDK supplies the modal focus trap and

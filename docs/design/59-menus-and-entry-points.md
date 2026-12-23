@@ -232,6 +232,16 @@ most two steps from the main page:
 - Tutorial skip stays a context row after Settings, shown only while
   eligible.
 
+*Wardrobe on the Team page* (owner, 2026-12-23, after #7316: "make it so its
+available in other menus"). Between Moves and Rename team. It asks which
+party member, unless there is only one, and opens the same dialog as
+Chansey's Info panel over the menu; closing it is back on that row. It
+dresses a Pokémon and edits nothing else, so §3.1 stands. The own card's
+Edit look (and so Smeargle's studio) has an Adjust button that opens the
+dialog on its Adjust tab. Both wait for Edit look's own saves to land
+first, and the dialog cannot be closed while its save is being written, so
+neither can put an older look over the other's.
+
 *The Team Log is the Guild's* (owner, 2026-12-10, Discord: "Should remove
 the team log from the settings menu and just make it the guild"). The Team
 page's Team Log row goes, so the page is the party, Moves and Rename team.
