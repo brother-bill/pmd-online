@@ -128,6 +128,13 @@ export interface TileState {
     };
     // Add other tile features as needed
 }
+/**
+ * The one entry of a parked run's looted tiles that is no "x,y" tile: how
+ * many wares Kecleon's shelf still had (`getLootedTiles`). A build that does
+ * not know it finds no such tile and passes it over.
+ */
+const SHELF_LEFT_PREFIX = 'shelf:';
+
 /** What lies buried in a wall tile: an item id (or Poké) and how many. */
 export interface BuriedItem {
     itemKey: string;
@@ -238,6 +245,16 @@ export class DungeonStateManager {
      */
     private itemPools = new Map<string, FloorItemPool>();
 
+    /**
+     * "x,y" tiles whose item was taken on this floor: off the ground, out of
+     * the wall, or off Kecleon's shelf. Apart from `hasItem.pickedUp`, because
+     * it has to outlive what lies there now: an item put down on the tile
+     * replaces that record, and one taken out of a wall never had one.
+     */
+    private readonly takenTiles = new Set<string>();
+    /** A ware was taken off this floor's shelf, so a resume must not restock it (`SHELF_LEFT_PREFIX`). */
+    private shelfTouched = false;
+
     /** The loot key the current floor was built (or last rerolled) with. */
     lootKey(): FloorLootKey {
         return this.floorLootKey;
@@ -270,6 +287,8 @@ export class DungeonStateManager {
         this.shopTiles.clear();
         this.shopDoorTiles = [];
         this.itemPools.clear();
+        this.takenTiles.clear();
+        this.shelfTouched = false;
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -535,6 +554,7 @@ export class DungeonStateManager {
         const buried = state?.hasBuriedItem;
         if (!state || !buried) return null;
         delete state.hasBuriedItem;
+        this.takenTiles.add(key);
         this.changes.add(key);
         return { ...buried };
     }
@@ -569,6 +589,7 @@ export class DungeonStateManager {
             delete state.hasItem;
         }
         state.hasBuriedItem = { itemKey: item.itemKey, count: item.count };
+        this.takenTiles.delete(key);
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -655,6 +676,7 @@ export class DungeonStateManager {
 
     /** Remove generated loot before an authored floor places its exact recipe. */
     clearFloorItems(): void {
+        this.takenTiles.clear();
         for (const [key, state] of this.tileStates) {
             if (!state.hasItem) continue;
             delete state.hasItem;
@@ -850,6 +872,8 @@ export class DungeonStateManager {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasItem = { itemKey, count, pickedUp: false, shopPrice };
+        // Put back on the shelf: it is no longer taken
+        this.takenTiles.delete(key);
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -1059,25 +1083,61 @@ export class DungeonStateManager {
         }
     }
 
-    /** "x,y" tiles whose item was already taken — the quicksave carries
-     *  them so a resumed floor can't respawn looted items from the seed. */
+    /**
+     * "x,y" tiles whose item was already taken. Every park carries them (a
+     * Rest, the entry save, an SOS), so a resumed floor can't respawn looted
+     * items from the seed. A shelf something was taken off adds one entry
+     * that is no tile: how many wares it still has (`SHELF_LEFT_PREFIX`).
+     */
     getLootedTiles(): string[] {
-        const looted: string[] = [];
-        this.tileStates.forEach((state, key) => {
-            if (state.hasItem?.pickedUp) looted.push(key);
-        });
+        const looted = [...this.takenTiles];
+        if (this.shelfTouched) looted.push(`${SHELF_LEFT_PREFIX}${this.waresLeft().length}`);
         return looted;
     }
 
-    /** Resume: re-mark the quicksaved looted tiles on the rebuilt floor. */
+    /**
+     * Resume: take the parked run's looted tiles off the rebuilt floor, the
+     * item in a wall as well as the one on the ground.
+     *
+     * Kecleon's wares go by COUNT: a resume rolls the shelf again, onto other
+     * carpet tiles, so the tiles sold from say nothing about the new one. It
+     * keeps at most as many wares as were left. Where the shelf was not
+     * rolled again (a rejoined party's floor) the tiles sold from go first,
+     * which leaves exactly the wares that were left. A row with no count (one
+     * parked before it was recorded) goes by tile.
+     */
     markLooted(keys: string[]): void {
+        const wares = keys.find(key => key.startsWith(SHELF_LEFT_PREFIX));
+        const left = wares === undefined ? NaN : Number(wares.slice(SHELF_LEFT_PREFIX.length));
+        const byCount = Number.isInteger(left) && left >= 0;
         for (const key of keys) {
-            const state = this.tileStates.get(key);
-            if (state?.hasItem) {
-                state.hasItem.pickedUp = true;
-                this.changes.add(key);
-            }
+            if (key.startsWith(SHELF_LEFT_PREFIX) || (byCount && this.shopTiles.has(key))) continue;
+            this.markTaken(key);
         }
+        if (!byCount) return;
+        this.shelfTouched = true;
+        const soldFrom = new Set(keys);
+        const shelf = this.waresLeft();
+        [...shelf.filter(key => soldFrom.has(key)), ...shelf.filter(key => !soldFrom.has(key))]
+            .slice(0, Math.max(0, shelf.length - left))
+            .forEach(key => this.markTaken(key));
+    }
+
+    private markTaken(key: string): void {
+        this.takenTiles.add(key);
+        const state = this.tileStates.get(key);
+        if (!state?.hasItem && !state?.hasBuriedItem) return;
+        if (state.hasItem) state.hasItem.pickedUp = true;
+        delete state.hasBuriedItem;
+        this.changes.add(key);
+    }
+
+    /** Carpet tiles with a ware still for sale, sorted. */
+    private waresLeft(): string[] {
+        return [...this.shopTiles].sort().filter(key => {
+            const item = this.tileStates.get(key)?.hasItem;
+            return !!item && !item.pickedUp && item.shopPrice !== undefined;
+        });
     }
 
     /** Where each mission client stands (a test probe's read, doc 05). */
@@ -1152,6 +1212,8 @@ export class DungeonStateManager {
         const state = this.tileStates.get(key);
         if (state?.hasItem && !state.hasItem.pickedUp) {
             state.hasItem.pickedUp = true;
+            this.takenTiles.add(key);
+            if (state.hasItem.shopPrice !== undefined) this.shelfTouched = true;
             this.changes.add(key);
             return true;
         }
@@ -1164,6 +1226,7 @@ export class DungeonStateManager {
         const item = this.tileStates.get(key)?.hasItem;
         if (!item?.pickedUp) return false;
         item.pickedUp = false;
+        this.takenTiles.delete(key);
         this.changes.add(key);
         return true;
     }

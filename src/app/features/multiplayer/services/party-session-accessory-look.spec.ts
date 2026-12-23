@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
-import { isWorldPresenceValue } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_FACINGS, isWorldPresenceValue } from '@singularity/pmd-contracts';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { parseAccessoryLook } from '../../../shared/config/accessories.config';
+import { formatAccessoryLook, parseAccessoryLook } from '../../../shared/config/accessories.config';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldRoom } from '../lib/world-room';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
@@ -41,6 +42,18 @@ const MATE = {
 
 /** A straw hat nudged right, up, behind and turned; a pendant nudged down. */
 const NUDGED = 'straw-hat,gold-pendant,hat_2_-1_b_r15,neck_0_3';
+
+/** Every slot with a different nudge of its own for each of the 8 facings (owner 2026-12-23). */
+const FACED_IDS = ['straw-hat', 'gold-pendant', 'sunglasses'];
+const eightFacings = (slot: number) => Object.fromEntries(ACCESSORY_FIT_FACINGS.map((facing, i) => [
+    facing,
+    { x: i - 3, y: slot - i, rotation: 5 * (i - 3), layer: (['auto', 'front', 'behind'] as const)[(i + slot) % 3] },
+]));
+const FACED_FIT: AccessoryFit = {
+    hat: { x: 1, y: -2, rotation: 0, layer: 'auto', facings: eightFacings(0) },
+    face: { x: 0, y: 0, rotation: 0, layer: 'auto', facings: eightFacings(1) },
+    neck: { x: -1, y: 3, rotation: -5, layer: 'front', facings: eightFacings(2) },
+};
 
 function harness() {
     const sockets: FakeWorldSocket[] = [];
@@ -215,5 +228,38 @@ describe('PartySessionService — presence carries the accessory nudges (parent 
         // The first face token wins; it reaches the ghost as sent.
         const eve = h.session.townPeersIn('hub').find(p => p.name === 'Calm Oddish #0007');
         expect(eve?.accessories).toBe('sunglasses,face_-2_1_f');
+    });
+
+    it('round-trips all 8 facings of every slot: party send and receive, and Zosma both ways', async () => {
+        const wire = formatAccessoryLook(FACED_IDS, FACED_FIT);
+        const look = { ids: FACED_IDS, fit: FACED_FIT };
+        const h = harness();
+        await h.session.joinParty('ABCDEF');
+        gapLater();
+        h.session.updateLocalStatus({ accessories: wire });
+        expect(parseAccessoryLook(h.sentLook())).toEqual(look);
+        // What this client sent, arriving as a mate's heartbeat.
+        h.deliver({ ...MATE, accessories: h.sentLook() });
+        expect(parseAccessoryLook(h.bobLook())).toEqual(look);
+        // One facing of a peer's changes: the next beat carries it.
+        const edited: AccessoryFit = {
+            ...FACED_FIT,
+            hat: { ...FACED_FIT.hat!, facings: { ...FACED_FIT.hat!.facings, 'down-left': { x: 6, y: -8, rotation: 30, layer: 'behind' } } },
+        };
+        h.deliver({ ...MATE, accessories: formatAccessoryLook(FACED_IDS, edited) });
+        expect(parseAccessoryLook(h.bobLook())).toEqual({ ids: FACED_IDS, fit: edited });
+
+        await h.enterWorld([{
+            id: 'w-eve',
+            d: {
+                name: 'Calm Oddish #0007', species: 'Oddish', badge: '⚪', location: 'hub',
+                x: 10, y: 20, dir: 'down', mv: 0, accessories: wire,
+            },
+        }]);
+        await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+        expect(isWorldPresenceValue('accessories', h.worldLook())).toBe(true);
+        expect(parseAccessoryLook(h.worldLook())).toEqual(look);
+        const eve = h.session.townPeersIn('hub').find(p => p.name === 'Calm Oddish #0007');
+        expect(parseAccessoryLook(eve?.accessories)).toEqual(look);
     });
 });

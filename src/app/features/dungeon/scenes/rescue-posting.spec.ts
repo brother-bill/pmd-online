@@ -47,6 +47,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },
             trans: { instant: (key: string) => key },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             turnEngine: { getTurnsOnFloor: () => 0 },
             snapshotPartyVitals: () => [],
         }) as DungeonScene;
@@ -176,7 +177,7 @@ describe('posting an SOS with a thank-you offer (owner 2026-12-02)', () => {
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },
             trans: { instant: (key: string) => key },
-            dungeonState: { getLootedTiles: () => [] },
+            dungeonState: { getLootedTiles: () => [], getTrapUses: () => ({}) },
             turnEngine: { getTurnsOnFloor: () => 0 },
             snapshotPartyVitals: () => [],
         }) as DungeonScene;
