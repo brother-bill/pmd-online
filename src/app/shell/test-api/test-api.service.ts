@@ -52,7 +52,6 @@ import type { AppEvents as AppEventsType } from '../../shared/events/event-types
 import { isAllyTactic } from '../../features/dungeon/lib/turn-system/ally-tactics';
 import { leaderSwitchRefusal } from '../../features/dungeon/lib/turn-system/leader-switch';
 import type { TurnEngine } from '../../features/dungeon/lib/turn-system/turn-engine';
-import { CraftingService } from '../../core/services/craft-bench/crafting.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
