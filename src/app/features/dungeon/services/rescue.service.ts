@@ -65,10 +65,11 @@ export const RESCUE_COMPLETION_REFUSALS = ['rescue-withdrawn', 'claim-expired', 
 export type RescueCompletionRefusal = (typeof RESCUE_COMPLETION_REFUSALS)[number];
 
 /**
- * Which reward a completed rescue won (shared SOS, parent #6019). Several
- * rescuers can complete one SOS, and only the first completion wins the
- * reward: the job's own item and the poster's offer. A later one still
- * earns the rescue points (`rescueRewardRp` at its floor) and nothing else.
+ * Which reward a completed rescue won (shared SOS, parent #6019): the job's
+ * own item and the poster's offer. Several completions of one SOS can win
+ * it, the first rescue and everyone who set out before it landed, each
+ * within their own caps. One that did not still earns the rescue points
+ * (`rescueRewardRp` at its floor) and nothing else.
  */
 export type RescueReward = 'full' | 'points-only';
 
@@ -79,6 +80,17 @@ export type RescueReward = 'full' | 'points-only';
  */
 export function rescueRewardWon(job: Pick<RescueJob, 'rewardWon'>): RescueReward {
     return job.rewardWon === false ? 'points-only' : 'full';
+}
+
+/**
+ * Whether a completion that won no reward left it on offer: the rescuer was
+ * past one of their own caps, so nobody else has it. With the rescue points
+ * paid (`rescuePointsWithheld` false) that cap is the rescuer's daily one.
+ * False once a paid completion has taken the reward, which is what a rescuer
+ * who set out too late reads.
+ */
+export function rescueRewardLeft(job: Pick<RescueJob, 'rewardWon' | 'rewardClaimed'>): boolean {
+    return job.rewardWon === false && job.rewardClaimed === false;
 }
 
 /**

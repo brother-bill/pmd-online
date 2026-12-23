@@ -11780,8 +11780,8 @@
                 "open-codes": "救助コードを開く",
                 "review-expedition": "{{name}}の探検を確認",
                 "claim-rescue-points-only": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ",
-                "claim-rescue-on-the-way-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ",
-                "claim-rescue-on-the-way-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ",
+                "claim-rescue-in-time-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
+                "claim-rescue-in-time-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
                 "claim-rescue-points-only-on-the-way-one": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊1組が向かっている",
                 "claim-rescue-points-only-on-the-way-many": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊{{count}}組が向かっている"
             },
@@ -11850,6 +11850,7 @@
                 "rescue-revived": "チームは無事です。「探検」タブから、{{dungeon}}の探検を再開できます。",
                 "rescue-taken": "救助を引き受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。",
                 "claimed-points-only": "{{rp}} RPを受け取りました！ ほかの救助隊が先にたどり着いたので、お礼はそちらに渡りました。",
+                "claimed-past-daily-limit": "{{rp}} RPを受け取りました！ 今日の救助のお礼の上限をこえているので、どうぐは受け取られずに残っています。",
                 "claimed-items-only": "{{items}}を受け取りました！",
                 "rescue-confirmed": "救助を確認しました！",
                 "rp-withheld": "同じ2人のあいだの救助でRPがもらえるのは1日2回、1週間で6回までなので、今回はRPなしです。",
@@ -11870,7 +11871,7 @@
                 "reward-claimed": "お礼は受け取り済み：救助ポイントのみ",
                 "on-the-way-one": "すでに救助隊1組が向かっている",
                 "on-the-way-many": "すでに救助隊{{count}}組が向かっている",
-                "first-finisher-wins": "どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ"
+                "set-out-in-time": "最初の救助が終わる前に出発すれば、きみもどうぐをもらえる"
             },
             "tab": {
                 "accepted": "受注中",
