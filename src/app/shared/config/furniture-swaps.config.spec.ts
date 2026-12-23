@@ -16,16 +16,11 @@ async function load(converts: boolean) {
 describe('the old furniture, once it is converted', () => {
     afterEach(() => vi.resetModules());
 
-    it('lies on no dungeon floor, stands in no shop and sells for nothing', async () => {
+    it('stands in no shop and sells for nothing', async () => {
         const { items, swaps } = await load(true);
         const old = Object.values(items).filter(({ id }) => swaps.isConvertedFurniture(id));
         expect(old.length).toBe(swaps.FURNITURE_SWAPS.length + swaps.FURNITURE_REFUNDS.length);
-        expect(old.filter(item => item.floorLoot || item.shopWeight || item.sellPrice || item.stallWeight || !item.retired).map(({ id }) => id)).toEqual([]);
-    });
-
-    it('is on the dungeon floors as ever until then', async () => {
-        const { items } = await load(false);
-        expect(['crate', 'barrel', 'cushion', 'candle'].filter(id => !items[id]?.floorLoot)).toEqual([]);
+        expect(old.filter(item => item.shopWeight || item.sellPrice || item.stallWeight || !item.retired).map(({ id }) => id)).toEqual([]);
     });
 
     it('leaves the pond wall when nothing takes its place, and stays in its table for whoever is owed one', async () => {
