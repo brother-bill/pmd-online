@@ -53,6 +53,8 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
     'features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts':
         "a friend's leader (species only from api-time) or avatar (a picked species); goods are `portraitOf`",
     'features/wiki/wiki-art/wiki-art.component.ts': 'a dex page: the species',
+    'shared/components/exclusive-who/exclusive-who.component.ts':
+        "an exclusive item's list of who can use it: the species it names, nobody's Pokémon",
     'shared/components/dialog/sign-in-dialog/sign-in-dialog.component.ts': "the pseudonym's avatar: a picked species",
 };
 

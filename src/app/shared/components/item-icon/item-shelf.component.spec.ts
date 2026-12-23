@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
 import { PmdItemShelfComponent } from './item-shelf.component';
 import type { ItemShelfDetail } from './item-shelf.component';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
@@ -45,6 +47,8 @@ describe('PmdItemShelfComponent', () => {
             providers: [
                 media.provider(),
                 { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             ],
         });
         const fixture = TestBed.createComponent(HostComponent);
@@ -67,6 +71,27 @@ describe('PmdItemShelfComponent', () => {
         expect(desc.textContent!.trim()).toBe('Restores HP. Una línea en español.');
         expect(desc.querySelector('[lang="en"]')!.textContent).toBe('Restores HP.');
         expect(desc.hasAttribute('lang')).toBe(false);
+    });
+
+    it('lists who can use an exclusive item, and says where it works and what it does instead of whom twice (owner 2026-12-22)', () => {
+        const { fixture, el } = render();
+        const detail = { label: 'What to do with it', title: 'Cruel Ring', sub: '×1', description: 'The whole sentence.' };
+        fixture.componentInstance.detail.set({ ...detail, itemId: 'cruel_ring' });
+        fixture.detectChanges();
+        const desc = el.querySelector('.panel-desc')!;
+        expect(desc.textContent).toContain('story.bag.exclusive.marker · ');
+        expect(desc.textContent).not.toContain('The whole sentence.');
+        expect(desc.querySelector('[lang="en"]')!.textContent).toMatch(/^[A-Z].*\.$/);
+        const names = [...el.querySelectorAll('.panel-who [role="listitem"]')].map(item => item.textContent!.trim());
+        expect(names).toEqual(['Sneasel', 'Weavile']);
+
+        // Any other item, and anything that is no item at all, keeps its own words and has no list.
+        for (const itemId of ['oran_berry', null, undefined]) {
+            fixture.componentInstance.detail.set({ ...detail, itemId });
+            fixture.detectChanges();
+            expect(el.querySelector('.panel-desc')!.textContent!.trim()).toBe('The whole sentence.');
+            expect(el.querySelector('app-exclusive-who')).toBeNull();
+        }
     });
 
     it('puts the shelf first and the pane beside it, with the projected art and moves', () => {

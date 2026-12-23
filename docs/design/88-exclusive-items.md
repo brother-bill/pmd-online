@@ -401,6 +401,19 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 - **The bag row** (doc 85's `app-bag-row`) gets a "works from the bag"
   marker, in glyph and word. The item box names who it helps on the current
   team.
+- **Who can use it** (owner, 2026-12-22, on marks for the icons: "we don't
+  need a sprite/portrait on the item. We could have it in the description
+  though"). No mark on the icon or by the name. The description lists every
+  Pokémon of the item's `appliesTo`, a small portrait and the name each, or
+  the type's icon and name, after one sentence: "Every evolution can use
+  it:", "Only this Pokémon can use it:", "Only the one it hatched with can
+  use it:" or "Any Pokémon of this type can use it:" (`app-exclusive-who`,
+  `exclusiveItemWho`). It is in the bags' item box, the shared detail pane
+  (`app-pmd-item-shelf`: storage, the shops, the Trade Post, trades) and
+  Croagunk's Swap Shop. The list says whom, so the item box's description
+  is the effect alone, and the pane's is "Works from bag" and the effect.
+  Pictures:
+  [`previews/exclusive-who/`](previews/exclusive-who/).
 
 ## §7 Tracking (built)
 

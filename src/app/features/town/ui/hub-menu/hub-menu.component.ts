@@ -836,7 +836,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                /* Two fifths of the box, less on a short one (a phone held
+                   upright draws the menu in a strip under 600 design px):
+                   the title and the item box, 384px together, come first,
+                   and one row and the rail are the least it can be. */
+                height: max(140px, min(calc(var(--ui-box-h, 1080px) * 0.4), calc(var(--ui-box-h, 1080px) - 384px)));
             }
 
             /* Moves are a bounded set of four, not a viewport-sized bag.
@@ -863,6 +867,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 box-sizing: border-box;
                 min-height: calc(26px * var(--ui-font-scale, 1));
                 line-height: 1;
+                /* The Bag's rows have the height for two lines: 2 x 0.78 of
+                   the text is under the 22/14 the row's padding leaves, and
+                   so are two of a marker's 0.8em lines. A long name wraps
+                   rather than losing its end, and so do the column's words
+                   where they would take half the row (Japanese). */
+                --bag-row-lines: 2;
+                --bag-row-line-height: 0.78;
+                --bag-row-count-min: 1.5em;
+                --bag-row-column-max: 45%;
+                --bag-row-column-wrap: normal;
+                --bag-row-column-line-height: 0.95;
             }
 
             /* A touch screen outside the sheet (a phone on its side, a
@@ -914,12 +929,14 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                pmd-menu-panel.scss). The Bag's window takes what the band
                leaves after the title and the info slot, and still has to be
                DEFINITE for pageSize auto, which a flex basis of 0 in a
-               column of definite height is. Three rows at least: under that
-               the sheet scrolls rather than the window shrinking to one. */
+               column of definite height is. A 44px row and the 44px rail at
+               least (a 390x844 phone showed one row in the three rows'
+               height this was, and the sheet scrolled for the rest): under
+               that the sheet scrolls. */
             .ground-menu.sheet .pane {
                 flex: 1 1 0;
                 height: auto;
-                min-height: calc(3 * 44px);
+                min-height: calc(2 * 44px + 8px);
             }
 
             .ground-menu.sheet .pane.short {

@@ -48,7 +48,7 @@ export function gameSpeciesName(eosName: string): string {
 }
 
 /** The dex's base species of a game species name, or the name itself when the dex does not know it. */
-function baseSpecies(species: string): string {
+export function baseSpecies(species: string): string {
     return pmdGenerations.get(9).species.get(species)?.baseSpecies ?? species;
 }
 

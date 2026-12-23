@@ -16,6 +16,7 @@ import { AutoScrollOverflowDirective } from '../../../../../shared/directives/au
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import { ExclusiveWhoComponent } from '../../../../../shared/components/exclusive-who/exclusive-who.component';
 import { exclusiveHelpsLine } from '../../../../../shared/lib/items/exclusive-team-helps';
 import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-item-helps';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -109,6 +110,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         ItemIconComponent,
+        ExclusiveWhoComponent,
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
@@ -235,6 +237,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                         }
                         <!-- What it needs first, then whom it helps and what it does. -->
                         <p class="helps">{{ helpsLine(row) }}</p>
+                        <app-exclusive-who class="who" [itemId]="row.outputId" />
                         <p class="effect">{{ effectLine(row.outputId) }}</p>
                         }
                         </div>
@@ -419,6 +422,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .stars,
             .helps,
+            .who,
             .effect,
             .chosen,
             .why,
@@ -434,6 +438,10 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .helps {
                 color: var(--pmd-info);
+            }
+
+            .who {
+                --exclusive-who-face: 1.6em;
             }
 
             .why {

@@ -7,6 +7,7 @@ import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { switchablePack } from '../../../../testing/switchable-pack';
+import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
 
@@ -37,6 +38,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
                 { provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
                 { provide: TypeIconSheetService, useValue: { ready: () => false, url: '' } },
+                { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
                 ...extra,
             ],
         });
@@ -119,9 +121,29 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(text('.helps')).toBe('Helps: Bulbasaur.');
         // Before the description, so a long one never pushes it out of the box.
         const order = [...box.querySelector('.body')!.children].map(child => child.classList[1] ?? child.classList[0]);
-        expect(order.slice(0, 3)).toEqual(['head', 'helps', 'desc']);
+        expect(order.slice(0, 3)).toEqual(['head', 'helps', 'who']);
         // Any other item has no such line.
         expect(render({ itemId: 'oran_berry', name: 'Oran Berry' }).box.querySelector('.helps')).toBeNull();
+    });
+
+    it('lists who can use an exclusive item, then only what it does: the list already says whom (owner 2026-12-22)', () => {
+        const { box, text } = render({ itemId: 'cruel_ring', name: 'Cruel Ring', helps: 'Helps nobody on this team.' });
+        const names = [...box.querySelectorAll('app-exclusive-who [role="listitem"]')].map(item => item.textContent!.trim());
+        expect(names).toEqual(['Sneasel', 'Weavile']);
+        const does = text('.desc')!;
+        expect(does).toMatch(/^[A-Z].*\.$/);
+        expect(does).not.toContain('Sneasel');
+        expect(describeItem('cruel_ring').toLowerCase()).toContain(does.slice(0, -1).toLowerCase());
+        expect(box.classList).not.toContain('wide-who');
+        // No mark on the sprite and none by the name.
+        expect(box.querySelector('.art')!.children.length).toBe(1);
+        expect(text('.head')).toBe('Cruel Ringstory.bag.category.exclusive');
+        // Eevee's eight take the sprite's column too.
+        expect(render({ itemId: 'eevee_card', name: 'Eevee Card' }).box.classList).toContain('wide-who');
+        // Any other item keeps its whole description and has no list.
+        const berry = render({ itemId: 'oran_berry', name: 'Oran Berry' });
+        expect(berry.box.querySelector('app-exclusive-who')).toBeNull();
+        expect(berry.text('.desc')).toBe(describeItem('oran_berry'));
     });
 
     it('says the town cue on its own line, last', () => {
@@ -137,8 +159,8 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
             { itemId: TM, name: 'TM Flamethrower' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', townHint: 'cue' },
-            { itemId: 'grass_silk', name: 'Grass Silk', helps: 'Helps: Bulbasaur.' },
         ];
+        // An exclusive item's lines depend on its list: exclusive-who.fit.spec.ts.
         for (const inputs of cases) {
             const { box, lines } = render(inputs);
             expect(lines(), JSON.stringify(inputs)).toBe(ITEM_BOX_LINES);

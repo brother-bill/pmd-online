@@ -265,7 +265,7 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
             /\.ground-menu\.sheet \.menu-info\.move-box\s*\{[^}]*height:\s*calc\(var\(--move-box-lines, 5\) \* 1\.35 \* 14px \* var\(--ui-font-scale, 1\) \+ 8px\);/,
         );
         expect(MOVE_BOX_LINES.compact).toBe(5);
-        expect(MOVE_BOX_LINES.compact).toBe(ITEM_BOX_LINES);
+        expect(MOVE_BOX_LINES.compact).toBe(5);
         expect(MOVE_BOX_LINES.full).toBeGreaterThan(MOVE_BOX_LINES.compact);
         expect(MOVE_BOX).toMatch(/'\[style\.--move-box-lines\]':\s*'lines\(\)'/);
         // Both menus give it the info line's place and class, and neither

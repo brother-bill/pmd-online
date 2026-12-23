@@ -2780,7 +2780,8 @@ describe('hub menu — exclusive items in the Bag', () => {
         // line used to say, in that order (doc 85 §4 put the box in its place).
         const boxLine = (part: string) => root.querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
         const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
-        return { fixture, root, key, rows, info };
+        const who = () => root.querySelector('app-item-box app-exclusive-who')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        return { fixture, root, key, rows, info, who };
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -2805,7 +2806,9 @@ describe('hub menu — exclusive items in the Bag', () => {
             { itemId: 'red_silk', qty: 1 },
             { itemId: 'blue_silk', qty: 1 },
         ]);
-        expect(view.info().startsWith('Helps: Bulbasaur. An exclusive item.')).toBe(true);
+        expect(view.info().startsWith('Helps: Bulbasaur. ')).toBe(true);
+        // Then everyone who can use it (owner 2026-12-22).
+        expect(view.who()).toBe('Any Pokémon of this type can use it:Grass');
         view.key('ArrowDown');
         expect(view.info().startsWith('Helps: Charmander. ')).toBe(true);
         view.key('ArrowDown');

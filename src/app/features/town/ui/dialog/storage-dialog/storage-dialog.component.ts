@@ -1633,6 +1633,7 @@ export class StorageDialogComponent {
             sub: this.cellDetail(cell),
             description: describeItem(cell.itemId),
             descriptionLang: 'en',
+            itemId: cell.itemId,
         };
     });
 

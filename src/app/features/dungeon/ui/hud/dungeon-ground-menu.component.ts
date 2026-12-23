@@ -661,7 +661,11 @@ function groundRow(
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                /* Two fifths of the box, less on a short one (a phone held
+                   upright draws the menu in a strip under 600 design px):
+                   the title and the item box, 384px together, come first,
+                   and one row and the rail are the least it can be. */
+                height: max(140px, min(calc(var(--ui-box-h, 1080px) * 0.4), calc(var(--ui-box-h, 1080px) - 384px)));
             }
 
             .menu-scroll {

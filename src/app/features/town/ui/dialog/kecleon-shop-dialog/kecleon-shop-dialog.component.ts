@@ -1663,6 +1663,7 @@ export class KecleonShopDialogComponent {
             title: row.name,
             sub: this.cellDetail(row),
             ...this.describe(row.key),
+            itemId: row.key,
             kind: this.t(wareKindKey(row.key)),
             note: this.learnerNote(row.key),
         };

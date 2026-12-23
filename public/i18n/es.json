@@ -7025,7 +7025,11 @@
             "exclusive": {
                 "marker": "Funciona en la bolsa",
                 "helps": "Ayuda a: {{names}}.",
-                "helps_nobody": "No ayuda a nadie de este equipo."
+                "helps_nobody": "No ayuda a nadie de este equipo.",
+                "who_line": "Toda evolución puede usarlo:",
+                "who_one": "Solo puede usarlo este Pokémon:",
+                "who_egg": "Solo puede usarlo quien nació con él:",
+                "who_type": "Puede usarlo todo Pokémon de este tipo:"
             },
             "target": {
                 "title": "Usar {{item}} en…",

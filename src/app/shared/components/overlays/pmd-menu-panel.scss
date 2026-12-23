@@ -154,7 +154,7 @@
 
 /* The item box docked at the sheet's foot, at the sheet's 14px floor */
 .ground-menu.sheet .menu-info.item-box {
-    height: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+    height: calc(6 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
 }
 
 /* The move box at the sheet's 14px floor, its size's lines */
@@ -259,18 +259,18 @@
 }
 
 /* The item box (doc 85 §4, app-item-box) in the info line's place on the
-   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (5)
-   lines tall, one more than the info line, so a TM's move and learners and
-   the town cue each have their line. Fixed, like the info line: the cursor
+   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (6)
+   lines tall, two more than the info line, so a TM's move and learners and
+   the town cue, or everyone who can use an exclusive item, have their lines. Fixed, like the info line: the cursor
    swaps what is in it, never its size. */
 .menu-info.item-box {
-    height: calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+    height: calc(6 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
 }
 
 /* The move box (doc 85 §3, app-move-box) in the info line's place on every
    move page: the info line's inset, rule and colors, and the lines of its
    size (MOVE_BOX_LINES, which the box sets as --move-box-lines: 5 for the
-   compact box, the item box's height, one more than the info line). Fixed,
+   compact box, one more than the info line). Fixed,
    like the info line: the cursor swaps the move, never the box's size. */
 .menu-info.move-box {
     height: calc(var(--move-box-lines, 5) * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);

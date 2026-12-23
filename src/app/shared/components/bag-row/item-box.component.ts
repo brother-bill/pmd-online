@@ -5,6 +5,10 @@ import { moveRowPower } from '../move-row/move-row-label';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
+import { getItemDef } from '../../config/item-registry';
+import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
+import { exclusiveItemWho } from '../../lib/items/exclusive-item-who';
+import { ExclusiveWhoComponent } from '../exclusive-who/exclusive-who.component';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
 
@@ -18,19 +22,30 @@ export const ITEM_BOX_ART_PX = 48;
 /**
  * The box's height in lines of its own text (the panel's `.item-box` rule
  * in `pmd-menu-panel.scss`, which `item-box.component.spec.ts` holds to
- * this). One line more than the four-line info line it replaces, so a TM
- * in town has room for its name, a line of description, its move, who can
- * learn it and the town cue. Every item gets the same box: hover and the
- * cursor swap what is in it, never its size.
+ * this). Two lines more than the four-line info line it replaces: a TM in
+ * town needs its name, a line of description, its move, who can learn it
+ * and the town cue, and an exclusive item its name, who on the team it
+ * helps, up to three lines of who can use it and what it does
+ * (`exclusive-who.fit.spec.ts` holds every item to that). Every item gets
+ * the same box: hover and the cursor swap what is in it, never its size.
  */
-export const ITEM_BOX_LINES = 5;
+export const ITEM_BOX_LINES = 6;
+
+/**
+ * More Pokémon than this on an exclusive item's list, and the box gives the
+ * sprite's column to the list: Eevee's eight need the width, and the row
+ * under the cursor shows the same sprite.
+ */
+export const ITEM_BOX_WIDE_WHO = 3;
 
 /**
  * The item under the cursor, in detail (doc 85 §4), display only: the
  * sprite at `ITEM_BOX_ART_PX`, then, in order, the name, the category as a
  * word (`ITEM_CATEGORY_WORD_KEYS`), who an exclusive item helps (doc 88
- * §6), what the item does (`describeItem`'s
- * registry English, `lang="en"`), and for a TM its move's type chip,
+ * §6), every Pokémon that can use it (`app-exclusive-who`, owner
+ * 2026-12-22), what the item does (`describeItem`'s
+ * registry English, `lang="en"`; an exclusive item's effect alone, since
+ * the lines above it already say the rest), and for a TM its move's type chip,
  * category and power and the host's line about who in the party can learn
  * it, then the host's town cue.
  *
@@ -55,10 +70,11 @@ export const ITEM_BOX_LINES = 5;
     selector: 'app-item-box',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, TypeChipComponent],
+    imports: [ItemIconComponent, ExclusiveWhoComponent, TypeChipComponent],
     host: {
         '[attr.data-item]': 'itemId()',
         '[style.--item-box-art]': 'artSize',
+        '[class.wide-who]': 'wideWho()',
     },
     template: `
         <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
@@ -72,7 +88,10 @@ export const ITEM_BOX_LINES = 5;
             @if (helps()) {
             <span class="line helps">{{ helps() }}</span>
             }
-            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ description() }}</span>
+            @if (exclusive()) {
+            <app-exclusive-who class="who" [itemId]="itemId()" />
+            }
+            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ whatItDoes() }}</span>
             @if (tm(); as tm) {
             <span class="line tm"
                 ><app-type-chip [type]="tm.type" />
@@ -125,6 +144,14 @@ export const ITEM_BOX_LINES = 5;
                 flex: 1 1 auto;
                 min-width: 0;
                 overflow: hidden;
+            }
+
+            :host(.wide-who) .art {
+                display: none;
+            }
+
+            .who {
+                flex: none;
             }
 
             .line {
@@ -206,8 +233,24 @@ export class ItemBoxComponent {
     });
     protected readonly categoryWord = moveCategoryKey;
 
-    /** The description's share: whatever lines the name, the TM facts, the learners and the cue leave. */
+    /** An exclusive item's facts, or undefined: it lists who can use it. */
+    protected readonly exclusive = computed(() => getItemDef(this.itemId())?.exclusive);
+    protected readonly wideWho = computed(() => {
+        const who = this.exclusive() ? exclusiveItemWho(this.itemId()) : null;
+        return who !== null && who.kind !== 'type' && who.species.length > ITEM_BOX_WIDE_WHO;
+    });
+    protected readonly whatItDoes = computed(() => {
+        const facts = this.exclusive();
+        return facts ? describeExclusiveEffectOnly(facts) : this.description();
+    });
+
+    /**
+     * The description's share: whatever lines the name, the TM facts, the
+     * learners and the cue leave, and for an exclusive item what its list
+     * leaves: one line under a long list, two under any other.
+     */
     protected readonly descLines = computed(() => {
+        if (this.exclusive()) return this.wideWho() ? 1 : 2;
         let used = 1;
         if (this.helps()) used += 1;
         if (this.tm()) used += this.learners() ? 2 : 1;

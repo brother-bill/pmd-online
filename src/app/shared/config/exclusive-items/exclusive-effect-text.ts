@@ -126,6 +126,19 @@ export function describeExclusiveItem(facts: ExclusiveFacts): string {
     const parts = [
         `An exclusive item. It works from your bag and is never held: it helps ${whoItHelps(facts)} (${describeExclusiveEffect(facts.effect)}).`,
     ];
-    if (!EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) parts.push('Its effect is not in the game yet.');
+    if (!EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) parts.push(NOT_BUILT);
     return parts.join(' ');
+}
+
+const NOT_BUILT = 'Its effect is not in the game yet.';
+
+/**
+ * What the item does and nothing else ("Water damage heals instead."), for
+ * a small box that already lists who can use it (`app-item-box`, beside
+ * `app-exclusive-who`) and has no room to say it twice.
+ */
+export function describeExclusiveEffectOnly(facts: Pick<ExclusiveFacts, 'effect'>): string {
+    const effect = describeExclusiveEffect(facts.effect);
+    const sentence = `${effect.charAt(0).toUpperCase()}${effect.slice(1)}.`;
+    return EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind) ? sentence : `${sentence} ${NOT_BUILT}`;
 }

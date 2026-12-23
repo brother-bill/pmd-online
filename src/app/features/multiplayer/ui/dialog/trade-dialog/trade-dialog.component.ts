@@ -819,6 +819,7 @@ export class TradeDialogComponent {
             title: cell.name,
             sub: this.paneFacts(cell),
             description: describeItem(cell.itemId),
+            itemId: cell.itemId,
         };
     });
 
