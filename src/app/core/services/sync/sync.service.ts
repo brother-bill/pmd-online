@@ -937,8 +937,9 @@ export class SyncService {
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
-                this.save.getBag(),
-                this.save.getStorage(),
+                // All of it: what the upload leaves out is gone at the next restore.
+                this.save.getBag({ converted: true }),
+                this.save.getStorage({ converted: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),

@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { isConvertedPiece } from '../../../shared/config/furniture-swaps.config';
 import { MODEL_HOMES } from '../config/model-homes';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { rankForRp } from '../../dungeon/lib/progression';
@@ -422,7 +423,7 @@ function roomFrom(
         wallpaper: raw?.['wallpaper'] as RoomLayout['wallpaper'],
         floor: raw?.['floor'] as RoomLayout['floor'],
         placed: (Array.isArray(raw?.['placed'])
-            ? (raw['placed'] as RoomLayout['placed'])
+            ? (raw['placed'] as Record<string, unknown>[]).filter(piece => !isConvertedPiece(piece)) as unknown as RoomLayout['placed']
             : []) as RoomLayout['placed'],
     };
 }

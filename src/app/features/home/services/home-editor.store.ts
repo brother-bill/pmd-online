@@ -24,6 +24,7 @@ import {
     nextRotation,
 } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { isConvertedPiece } from '../../../shared/config/furniture-swaps.config';
 import {
     getSwatchDef,
     sanitizeSwatchRef,
@@ -2301,7 +2302,7 @@ export class HomeEditorStore {
                 h: r.h,
                 ...(r.wallpaper ? { wallpaper: r.wallpaper } : {}),
                 ...(r.floor ? { floor: r.floor } : {}),
-                placed: r.placed.map(p => ({ ...p })),
+                placed: [...r.placed.map(p => ({ ...p })), ...(this.converted.get(r.id) ?? [])],
             })),
         };
     }
@@ -2314,6 +2315,9 @@ export class HomeEditorStore {
 
     // ─── internals ───
 
+    /** Each room's converted furniture, as it is saved: neither drawn nor counted, and written back untouched. */
+    private converted: ReadonlyMap<string, readonly Record<string, unknown>[]> = new Map();
+
     private hydrateRooms(
         home: { rooms?: Record<string, unknown>[] },
         shapes: { w: number; h: number }[],
@@ -2322,6 +2326,15 @@ export class HomeEditorStore {
         for (const raw of growHomeRooms(this._tier(), home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
+        const converted = new Map<string, Record<string, unknown>[]>();
+        for (const [id, raw] of saved) {
+            const placed = Array.isArray(raw['placed']) ? (raw['placed'] as Record<string, unknown>[]) : [];
+            const old = placed.filter(isConvertedPiece);
+            if (!old.length) continue;
+            converted.set(id, old);
+            saved.set(id, { ...raw, placed: placed.filter(item => !isConvertedPiece(item)) });
+        }
+        this.converted = converted;
         const rooms: RoomLayout[] = shapes.map((shape, index) => {
             const id = index === 0 ? 'main' : 'ext';
             return this.roomFrom(saved.get(id), id, shape.w, shape.h);
@@ -2414,11 +2427,10 @@ export class HomeEditorStore {
 
     private highestCounter(): number {
         let highest = 0;
-        for (const room of this._rooms()) {
-            for (const item of room.placed) {
-                const tail = Number(item.instanceId.slice(item.instanceId.lastIndexOf('-') + 1));
-                if (Number.isFinite(tail)) highest = Math.max(highest, tail);
-            }
+        const placed = [...this._rooms().flatMap(room => room.placed.map(item => item.instanceId)), ...[...this.converted.values()].flat().map(item => String(item['instanceId']))];
+        for (const id of placed) {
+            const tail = Number(id.slice(id.lastIndexOf('-') + 1));
+            if (Number.isFinite(tail)) highest = Math.max(highest, tail);
         }
         return highest;
     }

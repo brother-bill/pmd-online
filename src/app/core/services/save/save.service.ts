@@ -88,6 +88,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { isConvertedFurniture } from '../../../shared/config/furniture-swaps.config';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
@@ -1106,7 +1107,7 @@ export class SaveService {
 
     /** Copies of one item the player holds, bag + storeroom, locked included. */
     async ownedFurnitureCopies(itemId: string): Promise<number> {
-        const [bag, storage] = await Promise.all([this.getBag(), this.getStorage()]);
+        const [bag, storage] = await Promise.all([this.getBag({ converted: true }), this.getStorage({ converted: true })]);
         return ownedCopies(itemId, [...bag, ...storage]);
     }
 
@@ -2517,10 +2518,16 @@ export class SaveService {
 
     // ─── bag ───
 
-    async getBag(): Promise<BagRow[]> {
+    /**
+     * What is in the bag. An old piece of furniture whose place the art
+     * packs' took (`isConvertedFurniture`) stays in the save, but is listed
+     * nowhere, fills no slot and goes into no dungeon: only the upload, the
+     * conversion and what a retired station was worth ask for it (`converted`).
+     */
+    async getBag({ converted = false } = {}): Promise<BagRow[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
-        return docs.filter(d => d.qty > 0).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
+        return docs.filter(d => d.qty > 0 && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
     }
 
     /** Distinct-stack cap from the current rank tier (doc 04). */
@@ -2684,14 +2691,15 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
+    /** What is in storage, without the converted furniture as `getBag`. */
+    async getStorage({ converted = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
     }
 
@@ -2753,10 +2761,11 @@ export class SaveService {
 
     private async normalizeStorageOverflowOwned(): Promise<void> {
         const collections = await this.db.collections();
-        const [docs, caps] = await Promise.all([
+        const [all, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
             this.getStorageCaps(),
         ]);
+        const docs = all.filter(d => !isConvertedFurniture(d.itemId));
         const balanced = balanceStorage(
             docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 })),
             caps,

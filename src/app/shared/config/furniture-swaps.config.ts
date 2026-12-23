@@ -370,3 +370,8 @@ const OLD: ReadonlySet<string> = new Set([...FURNITURE_SWAPS, ...FURNITURE_REFUN
 export function isConvertedFurniture(id: string): boolean {
     return furnitureConverts() && OLD.has(id);
 }
+
+/** The same, of a piece standing in a saved room. */
+export function isConvertedPiece(piece: Readonly<Record<string, unknown>> | null | undefined): boolean {
+    return isConvertedFurniture(String(piece?.['furnitureId']));
+}

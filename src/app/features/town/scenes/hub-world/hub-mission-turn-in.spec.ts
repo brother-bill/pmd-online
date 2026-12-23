@@ -102,6 +102,7 @@ describe('the square entry: where the turn-in step sits', () => {
             gifts: { takeArrivals: async () => { order.push('gifts'); return []; }, dismissArrivalNotice: () => {} },
             arrivalTurnIn: { turnInFinished },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
+            furnitureConversion: { run: async () => undefined },
             eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
             rosterCapNotice: { noticeIfNear },
             taughtRecipesNotice: { noticeIfTaught },

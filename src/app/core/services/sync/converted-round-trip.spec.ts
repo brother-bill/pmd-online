@@ -7,6 +7,8 @@ import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
 import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
 import { HomeService } from '../../../features/home/services/home.service';
 import { HomeVisitStore } from '../../../features/home/services/home-visit.store';
+import { CraftingService } from '../craft-bench/crafting.service';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { recordYardResult } from '../../../shared/lib/minigames/yard-tickets';
 
 /**
@@ -91,5 +93,50 @@ describe('a converted save, played on', () => {
         await save.importBlob(older, { keepKnownRecipes: true, keepPlaytime: true, keepSuspendedRuns: true });
         const now = await wire();
         for (const part of ['profile', 'home', 'townRecords', 'bag', 'storage'] as const) expect(now[part]).toEqual(older[part]);
+    });
+
+    describe('once the old pieces are hidden', () => {
+        beforeEach(async () => {
+            await place(3, 3);
+            await db.store['pmdBag'].insert({ itemId: 'bed', qty: 1 });
+            await db.store['pmdStorage'].insert({ itemId: 'loom', qty: 0, lockedQty: 1 });
+            await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 2, lockedQty: 0 });
+            usePacks();
+            convertFurniture();
+            expect(await editor.loadForView()).toBe(true);
+        });
+        afterEach(() => {
+            usePacks(false);
+            convertFurniture(false);
+        });
+        const placed = async () => (await save.getHome()).rooms!.flatMap(room => (room['placed'] as Record<string, unknown>[]).map(piece => piece['furnitureId']));
+
+        it('lists them nowhere and lets them fill nothing', async () => {
+            expect(await save.getBag()).toEqual([]);
+            expect((await save.getStorage()).map(({ itemId }) => itemId)).toEqual(['oran_berry']);
+            expect(editor.rooms().flatMap(room => room.placed)).toEqual([]);
+            expect((await save.getStorageUsage()).home.used).toBe(0);
+        });
+
+        it('keeps every one of them in the save, the home and the upload', async () => {
+            const before = await wire();
+            expect(before.bag).toEqual([expect.objectContaining({ itemId: 'bed', qty: 1 })]);
+            expect(before.storage).toEqual(expect.arrayContaining([expect.objectContaining({ itemId: 'barrel', qty: 2 }), expect.objectContaining({ itemId: 'loom', lockedQty: 1 })]));
+            await editor.applyRooms(editor.rooms());
+            await save.normalizeStorageOverflow();
+            await save.depositBagToStorage();
+            const after = await wire();
+            expect(after.bag).toEqual(before.bag);
+            expect(after.storage).toEqual(before.storage);
+            expect(await placed()).toEqual(['barrel']);
+            await save.importBlob(after);
+            expect((await wire()).storage).toEqual(before.storage);
+        });
+
+        it('still gives the Crafting Table level a hidden station was worth', async () => {
+            const crafting = TestBed.inject(CraftingService);
+            await crafting.load();
+            expect(crafting.level()).toBe(2);
+        });
     });
 });

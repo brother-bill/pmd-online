@@ -45,7 +45,7 @@ export class FurnitureConversionService {
         // A piece on its way between storage and a room is in both for a moment: next time, then.
         const { rooms } = await this.save.getHome();
         if ((await this.journal.pending()).length) return;
-        const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
+        const [bag, storage] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true })]);
         if ((await this.journal.pending()).length) return;
         const rows = [...bag, ...storage];
         const home = await this.homes.load();

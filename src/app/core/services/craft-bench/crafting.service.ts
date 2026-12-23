@@ -137,7 +137,7 @@ export class CraftingService {
      */
     private async creditRetiredStations(): Promise<void> {
         if (this.level() === 3) return;
-        const [bag, storage, home] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getHome()]);
+        const [bag, storage, home] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true }), this.save.getHome()]);
         const stock = [...bag, ...storage];
         const owned = Object.keys(RETIRED_STATION_LEVEL).filter(
             id => ownedCopies(id, stock) > 0 || isFurniturePlaced(home.rooms, id),
