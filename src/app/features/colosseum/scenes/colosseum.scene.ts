@@ -41,6 +41,7 @@ import {
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { LogWriter, logRoster, type LogFighter } from '../ui/colosseum-log.model';
 import { LogPacer } from '../ui/colosseum-log-pacer';
+import { topDamage } from '../ui/colosseum-top-damage';
 import {
     hopAimHits,
     hopFrontier,
@@ -1195,10 +1196,13 @@ export class ColosseumScene extends BaseScene {
             }
         }
         else await this.playBout(plan, planSource(plan), title, false);
+        // The bout as it was fought, with the orders and uses saved while it
+        // played: the plan the settle reads, and gone once it has.
+        const fought = this.runService.openBoutPlan();
         const settled = await this.runService.settle(record.seed);
         if (settled) {
             const last = this.runService.receipt()?.last ?? null;
-            this.hud.setSettled(last);
+            this.hud.setSettled(last, fought && topDamage(fought, ARMY));
             this.hud.setStage('settled');
         } else {
             this.hud.setStage('ready');

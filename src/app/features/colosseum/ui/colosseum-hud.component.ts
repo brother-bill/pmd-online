@@ -216,6 +216,9 @@ const DEFEATED_ID = 'f:';
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
                                 <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (topDamage(); as top) {
+                                    <p data-testid="colosseum-result-top-damage">{{ t('story.colosseum.result.topDamage', { species: top.label, amount: fmt(top.amount) }) }}</p>
+                                }
                                 @if (s.prize > 0) {
                                     <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
                                 }
@@ -1117,6 +1120,12 @@ export class ColosseumHudComponent {
     protected resultLine(s: ArmySettled): string {
         return this.t(`story.colosseum.result.${s.outcome}`, { hearts: this.receipt()?.run.hearts ?? 0, max: this.rules.hearts });
     }
+
+    /** Who did the most damage, after bouts 1 to 5 (the Final has its own ending). */
+    protected readonly topDamage = computed(() => {
+        const s = this.store.settled();
+        return s && s.bout < FINAL_BOUT ? this.store.topDamage() : null;
+    });
 
     /** How the run ended and what it paid (set once it has). */
     protected endLine(): string {

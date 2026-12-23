@@ -11373,7 +11373,8 @@
                     "lose": "敗北",
                     "draw": "引き分け！"
                 },
-                "prize": "財布に　+{{amount}} P"
+                "prize": "財布に　+{{amount}} P",
+                "topDamage": "いちばん　ダメージを　与えたのは　{{species}}：{{amount}}。"
             },
             "refusal": {
                 "liveRun": "すでに　ランが　進行中だ。",
