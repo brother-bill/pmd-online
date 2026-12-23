@@ -1,5 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
 import { LINK_BOX_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { parseTradeMessage } from './parse';
 import { TRADE_LIMITS, type TradeMessage } from './trade-protocol';
@@ -122,6 +123,13 @@ describe('parseTradeMessage', () => {
             const rows = NINE.map(itemId => [itemId, 1]);
             expect(parseTradeMessage(offer(rows.slice(0, MAX_ROWS)))).not.toBeNull();
             expect(parseTradeMessage(offer(rows.slice(0, MAX_ROWS + 1)))).toBeNull();
+        });
+
+        it('refuses every old piece of furniture the art packs\' replaced, from a build that still offers it', () => {
+            for (const [itemId] of [...FURNITURE_SWAPS, ...FURNITURE_REFUNDS]) {
+                expect(parseTradeMessage(offer([['oran_berry', 1], [itemId, 1]])), itemId).toBeNull();
+            }
+            expect(parseTradeMessage(offer([['crafting_table', 1]]))).not.toBeNull();
         });
 
         it('refuses a repeated item id', () => {
