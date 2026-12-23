@@ -184,11 +184,11 @@
         },
         "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
             "count": 8,
-            "reason": "TODO: classify"
+            "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
             "count": 6,
-            "reason": "TODO: classify"
+            "reason": "data-known: generated registry data, never shipped"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
             "count": 4,
