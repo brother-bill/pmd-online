@@ -99,6 +99,11 @@
                                 }
                             </ul>
                         }
+                        @if (topic.keyedBullets; as lines) {
+                            <ul [attr.lang]="journalLanguage()">
+                                @for (line of lines; track line.key) { <li>{{ words(line) }}</li> }
+                            </ul>
+                        }
                         @if (topic.difference) {
                             <p class="note difference">
                                 <strong>Different from the main Pokémon games:</strong> {{ topic.difference }}

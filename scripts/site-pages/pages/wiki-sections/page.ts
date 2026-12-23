@@ -404,6 +404,9 @@ ${paragraphs.map(paragraph => html`<p>${paragraph}</p>
 `)}${topic.bullets && html`<ul>
 ${topic.bullets.map(bullet => html`<li>${bullet}</li>
 `)}</ul>
+`}${topic.keyedBullets && html`<ul>
+${topic.keyedBullets.map(line => html`<li>${englishWords(line)}</li>
+`)}</ul>
 `}${topic.difference && html`<p><strong>${DIFFERENCE_LABEL}</strong> ${topic.difference}</p>
 `}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
 `}${topic.diagram && renderDiagram(topic.diagram)}${topic.figure && renderFigure(topic.figure)}${

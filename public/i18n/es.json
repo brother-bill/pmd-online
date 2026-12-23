@@ -8660,6 +8660,11 @@
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
+            "boardDepth": {
+                "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
+                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
+                "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
+            },
             "floorGeneration": {
                 "intro": "Cada piso se crea de nuevo a partir de su semilla al llegar. Esta tabla se lee del propio generador de pisos del juego, así que cambia cuando cambia el juego. El nivel de una mazmorra es su nivel recomendado.",
                 "caption": "Ajustes de los pisos por nivel de mazmorra (cada cantidad es por piso)",

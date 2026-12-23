@@ -32,7 +32,7 @@ numbers (P1 to P31)._
 |---|---|
 | Can a player load in money and buy on the market? | **No.** The Post Vault has its own wallet, and only the server puts Poké in it. No route takes Poké, items or Pokémon from a save (§1.2). |
 | Can they sell edited items or Pokémon there? | **No.** Only goods the server made can be listed. Today **no Pokémon can be listed at all**, registered or not. |
-| Can they still hurt the market? | **Yes, more slowly.** The server pays vault Poké for board, rescue and raid claims it cannot check. About 31 accounts claiming the most every day could buy out the whole Kecleon Import stall, every day (§1.9). |
+| Can they still hurt the market? | **Yes, more slowly.** The server pays vault Poké for board, rescue and raid claims it cannot check. About 17 accounts claiming the most every day could buy out the whole Kecleon Import stall, every day (§1.9). |
 | Can they drop items for other players? | **Yes, today, with nothing but an edited save.** The goods end up in the other player's real save. They cannot reach the market from there. They can spoil that player's game and make an honest save look edited (§1.3, §1.4). |
 | What can a registered fake do? | **It can go to the Minecraft server**, where other players meet it. A seal vouches for the species and the coat. The level and the moves come from the save. This is the worst path found, and **easier registering would widen it directly** (§1.1). |
 
@@ -111,7 +111,7 @@ files it with the player: `pmd.service.ts:3309`,
 |---|---|---|---|---|---|---|
 | **P8** | **Buy with edited money** | – | **Closed.** Save money is not vault money | – | – | Keep it closed |
 | **P9** | **Sell edited items** | – | **Closed.** A bag item has no way in | – | – | Keep it closed |
-| **P10** | **Unearned vault Poké** | M | Claim board notices, rescues and the raid without playing them, up to about 6,550 vault Poké a day for each account, and buy real goods with it | **Everybody who shops:** prices and stock | Partly: every payment is stored, and none says whether a run stood behind it | Match each paid claim to a run (§4.3) |
+| **P10** | **Unearned vault Poké** | M | Claim board notices, rescues and the raid without playing them, up to about 11,700 vault Poké a day for each account (about 6,550 before 2026-12-28), and buy real goods with it | **Everybody who shops:** prices and stock | Partly: every payment is stored, and none says whether a run stood behind it | Match each paid claim to a run (§4.3) |
 | **P11** | **Empty the Kecleon stall** | nothing | One account with enough vault Poké can buy every unit of every item: the limit counts purchases, not units (doc 24 §5 item 8), and the stock is one pool for everybody | **Everybody who shops that day** | Yes | A limit on units of one item an account can buy in a day (§4.7) |
 | **P12** | **Pool many accounts into one** | A | Send plain vault Poké by parcel, 10 a day, with no fee and no price limit | Whoever then competes with that account | Yes: every parcel is in the ledger | The sale's 5% fee on plain Poké, and count it in the audit |
 | **P13** | **Bigger limits from a false rank** | S | A forged rank raises your stall slots and your stall purchases a day (`market/import-stall.service.ts:238-244`) | Slightly, whoever shops | Partly | P11's limit removes most of the point |
@@ -192,17 +192,20 @@ on average, against what the shared stall holds:
 | | Vault Poké a day |
 |---|---|
 | Rescues, 5 at 750 | 3,750 |
-| The whole daily board (average of 730 days) | 2,366 |
+| The whole daily board, from 2026-12-28 (average of 730 days; 2,366 before) | 7,519 |
 | The raid, spread over a week | 286 |
 | The coin flip, on average | 150 |
-| **One account, everything** | **about 6,550** |
+| **One account, everything** | **about 11,700** |
 | **The Kecleon stall's whole stock** (average of 730 days from 2026-12-22; 12,210 to 603,825) | **202,145** |
 | Its dearest item, on the middle day | 9,750 |
 
 So one account that claims everything can buy the stall's dearest item every
-second day. About 31 of them could empty the stall every day, and one that
-saved for a month could empty it once. An honest player who does all of it is
-paid the same: what differs is the number of accounts and the time it takes.
+day. About 17 of them could empty the stall every day, and one that saved for
+18 days could empty it once. Before 2026-12-28 it was every second day, about
+31 accounts and a month: from that day the board's jobs reach as deep as their
+dungeons and pay by depth (doc 05 §2). An honest player who does all of it is
+paid the same, but the whole board is now about 195 floors of walking a day,
+where it was 35: what differs is the number of accounts and the time it takes.
 
 **It would arrive in this order:**
 
