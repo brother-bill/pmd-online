@@ -145,7 +145,14 @@ async function fillSlots(page, items = ITEMS) {
     for (const [index, [key, , name]] of items.entries()) {
         await onPlayerPhase(page);
         await page.keyboard.press(`Shift+Digit${index + 1}`);
-        await page.locator('app-dungeon-ground-menu .item-entry', { hasText: name }).first().tap();
+        const row = page.locator('app-dungeon-ground-menu .item-entry', { hasText: name }).first();
+        await page.locator('app-dungeon-ground-menu .item-entry').first().waitFor();
+        // A fuller bag has pages.
+        for (let turned = 0; turned < 4 && !(await row.isVisible()); turned++) {
+            await page.keyboard.press('PageDown');
+            await frames(page, 3);
+        }
+        await row.tap();
         // The picker shuts on a pick. A slot the row draws shows its item; the slim row may draw only the first few.
         await page.locator('app-dungeon-ground-menu .ground-menu').waitFor({ state: 'detached' });
         const drawn = page.locator(`app-dungeon-quick-items button[data-quick-slot="${index + 1}"]`);

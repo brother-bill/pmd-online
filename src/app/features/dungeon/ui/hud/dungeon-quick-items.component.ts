@@ -580,7 +580,7 @@ import {
                 .more-slots {
                     position: absolute;
                     right: calc(-2 * var(--ui-real-px, 1px));
-                    top: calc(-11 * var(--ui-real-px, 1px));
+                    top: calc(-14 * var(--ui-real-px, 1px));
                     padding: calc(2 * var(--ui-real-px, 1px)) calc(4 * var(--ui-real-px, 1px));
                     border: 1px solid var(--dhud-frame);
                     border-radius: 999px;

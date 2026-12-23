@@ -19,6 +19,7 @@ import type { InventoryItem } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { tooltipText } from '../../../../../testing/tooltip-text';
@@ -512,7 +513,9 @@ describe('the Bag and Menu buttons', () => {
 
 describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-23)', () => {
     it('draws as many quick slots as fit beside four moves', () => {
-        expect(slimSlotCount(318), '640x360').toBe(2);
+        // The moves keep room for a long name on two lines before a slot is drawn
+        expect(slimSlotCount(318), '640x360').toBe(1);
+        expect(slimSlotCount(396), 'a 812 px phone with a notch').toBe(2);
         expect(slimSlotCount(522), '844x390').toBe(4);
         expect(slimSlotCount(200), 'no room').toBe(0);
         expect(slimSlotCount(2000), 'never past the first four').toBe(4);
@@ -533,5 +536,27 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         view.fixture.componentRef.setInput('slimSlots', 0);
         view.flush();
         expect(row.hidden).toBe(true);
+    });
+
+    it('marks how many filled slots it leaves out on the last cell, and says R opens them; no button (owner 2026-12-23)', () => {
+        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, null, null, null, null, null, ORB), 'phone-landscape');
+        TestBed.inject(InputDeviceService).use('touch');
+        view.fixture.componentRef.setInput('slimSlots', 1);
+        view.flush();
+        const mark = () => view.host.querySelector('.more-slots');
+        expect(mark()?.textContent).toBe('R +2');
+        expect(mark()?.closest('button')).toBeNull();
+        expect(view.host.querySelectorAll('.strip button')).toHaveLength(1);
+        const described = view.host.querySelector('.slots')!.getAttribute('aria-describedby')!;
+        expect(view.host.querySelector(`#${described}`)?.textContent).toBe(logText('dungeon.hud.items.more_slots', { count: 2 }));
+        // Every filled slot drawn: nothing left to point at
+        view.assigned.set(slotsOf(BERRY));
+        view.flush();
+        expect(mark()).toBeNull();
+        // Nor anywhere but the slim row
+        view.assigned.set(slotsOf(BERRY, SEED));
+        view.fixture.componentRef.setInput('slimSlots', null);
+        view.flush();
+        expect(mark()).toBeNull();
     });
 });

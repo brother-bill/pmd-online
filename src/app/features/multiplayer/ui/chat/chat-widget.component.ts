@@ -791,7 +791,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 tabindex="0"
                 aria-expanded="false"
                 [attr.aria-label]="t('dungeon.hud.log.open')"
-                [libTooltip]="cornerHint()" libTooltipPassEscape
+                [libTooltip]="restHint()" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="onCornerPress()">
                 <app-hud-icon name="chat" />
@@ -3949,6 +3949,11 @@ export class ChatWidgetComponent {
     protected cornerLabel(): string {
         if (this.chat.panelOpen()) return this.t('story.chat.collapse');
         return this.t(this.cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.expand');
+    }
+
+    /** The put-away log's hint: none by touch, where "(L)" would name the deck's L, which opens the moves. */
+    protected restHint(): string {
+        return this.inputDevice.isTouch() ? '' : this.cornerHint();
     }
 
     /**
