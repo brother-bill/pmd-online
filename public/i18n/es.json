@@ -11280,6 +11280,7 @@
                 "price": "{{amount}} P",
                 "done": "Volver a las gradas",
                 "bought": "Comprado",
+                "missing": "Te faltan {{amount}} P.",
                 "stack": "{{item}} ×{{n}}"
             },
             "speed": {

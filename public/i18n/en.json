@@ -13148,6 +13148,7 @@
                 "price": "{{amount}} P",
                 "done": "Back to the stands",
                 "bought": "Bought",
+                "missing": "You need {{amount}} P more.",
                 "stack": "{{item}} ×{{n}}"
             },
             "speed": {

@@ -11280,6 +11280,7 @@
                 "price": "{{amount}} P",
                 "done": "観客席へ　戻る",
                 "bought": "購入済み",
+                "missing": "あと　{{amount}} P　必要だ。",
                 "stack": "{{item}}×{{n}}"
             },
             "speed": {
