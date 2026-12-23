@@ -166,10 +166,10 @@ describe('the e2e seed\'s tier-1 house', () => {
         expect(homeStructureFor('house', 0, theme).id).toBe('tent_charmander');
     });
 
-    it('draws h1s02 on a CDN carrying its sheets, and the plain house only on one without them', async () => {
+    it('draws the plain house in 2D, whether or not the CDN still carries h1s02\'s sheets', async () => {
         const standing = homeStructureFor('house', 1, await heroStarterTheme(reader()));
         const plain = ['House_Normal_V2.None', 'House_Normal_V2.Night'];
-        expect(onCdn(standing, [...plain, 'House_Hero_Charmander_V1.None', 'House_Hero_Charmander_V1.Night'])).toBe('h1s02');
+        expect(onCdn(standing, [...plain, 'House_Hero_Charmander_V1.None', 'House_Hero_Charmander_V1.Night'])).toBe('house');
         expect(onCdn(standing, plain)).toBe('house');
     });
 });

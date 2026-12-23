@@ -15,7 +15,7 @@ function fakeStore(mode: GraphicsMode = 'auto', wanted = true) {
     const state = { wanted };
     const store = {
         mode: signal<GraphicsMode>(mode),
-        limits: signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS),
+        campLimits: signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS),
         autoWanted: vi.fn(() => state.wanted),
         device: vi.fn((gpu: string) => ({ gpu, mobile: false })),
         noteSoftwareRenderer: vi.fn(),
@@ -88,7 +88,7 @@ describe('GraphicsAutoRun', () => {
 
     it('leaves the watch asleep under a 30 fps cap', () => {
         const { store } = fakeStore('auto', false);
-        store.limits.set({ ...DEFAULT_GRAPHICS_LIMITS, fpsCap: 30 });
+        store.campLimits.set({ ...DEFAULT_GRAPHICS_LIMITS, fpsCap: 30 });
         const run = new GraphicsAutoRun(store, vi.fn());
         run.begin('');
         frames(run, 0, 30 * 40, 1000 / 30);

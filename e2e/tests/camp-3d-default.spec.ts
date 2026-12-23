@@ -7,7 +7,7 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  * The camp in 3D by default (owner 2026-11-05: "If specs detected are
  * enough, we should always default to the 3d view"), and what came with it:
  *
- * - a capable device with nothing chosen arrives in 3D, the curtain lifting
+ * - a capable device arrives in 3D, the curtain lifting
  *   onto the camp's first 3D frame with its house already standing (never
  *   the 2D house first), and a device without WebGL2 keeps the 2D camp;
  * - the road sign takes the camp's light, so it darkens with the night;
@@ -23,8 +23,8 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   also logged on every write, which no dropped frame can hide.
  *
  * Snow throughout: it is the camp the owner saw the bright sign on. The
- * shared fixture stores 2D for every test (`resetGame`), so a test that is
- * about the default clears that choice first, as a fresh device has none.
+ * shared fixture pins 2D for every test (`resetGame`), so a test that is
+ * about the default clears the pin first.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -119,7 +119,7 @@ async function firstArrival(page: Page): Promise<void> {
 // home ~10s and the arrival under test ~25s, every wait answering on its
 // state and the curtain lifting onto the house, and the test still ran
 // out of time on its last read.
-test('a capable device with nothing chosen arrives on the camp in 3D, and the default is not stored as a choice', async ({ game }) => {
+test('a capable device arrives on the camp in 3D, and nothing about it is stored', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     await firstArrival(page);
@@ -127,7 +127,7 @@ test('a capable device with nothing chosen arrives on the camp in 3D, and the de
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
 });
 
-test('a capable device with nothing chosen arrives on the camp in 3D, its house standing when the curtain lifts', async ({ game }, testInfo) => {
+test('a capable device arrives on the camp in 3D, its house standing when the curtain lifts', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
     // The curtain holds for the house's model with no limit of its own
@@ -178,7 +178,7 @@ test('a capable device with nothing chosen arrives on the camp in 3D, its house 
     expect(lifted, 'what the curtain lifted onto').toEqual({ canvas3d: true, frames: expect.any(Number), house: true, houseHeld: false });
     expect(lifted.frames).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '3d', open: true });
-    // Nothing stored: the default is not a choice, so it can move with the device.
+    // Nothing stored: 3D is what the camp is, not a choice (owner 2026-12-21).
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
     await page.screenshot({ path: testInfo.outputPath('arrival-snow-3d.png') });
 });
@@ -204,7 +204,7 @@ test('a device without WebGL2 keeps the 2D camp, with no 3D view offered', async
         expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state()))
             .toMatchObject({ renderer: '3d', offered: false, open: false });
         await expect(page.locator('app-camp-3d-walk-host canvas')).toHaveCount(0);
-        await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true })).toHaveCount(0);
+        await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view', exact: true })).toHaveCount(0);
     } finally {
         await page.evaluate(() => {
             const w = window as any;
@@ -413,7 +413,7 @@ test.describe('the road home holds black from the fade to the square (owner play
     test('in 2D: no frame shows the camp after the fade reached black', async ({ game }, testInfo) => {
         const { page } = game;
         await game.skipWithoutAssets();
-        // The reset stores 2D, which is this test's renderer.
+        // The reset pins 2D, which is this test's renderer.
         await arriveOnSnow(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ open: false });
         await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn, undefined, { timeout: 30_000 });

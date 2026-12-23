@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
@@ -13,6 +13,25 @@ import { searchWiki } from './lib/wiki-search';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { PlantingGuideService } from '../home/services/planting-guide.service';
+
+/**
+ * Draw only these sections, for a test whose subject is not the whole page.
+ * Call it before the first `detectChanges()`.
+ *
+ * A rendered wiki is ~95 MB of heap, and it outlives its fixture: jsdom's
+ * selector engine keeps, for each selector string `querySelectorAll` was ever
+ * given, the last node it searched and what it found, for as long as the
+ * document lives. With a whole page per test this file ended at ~1,970 MB
+ * of Node's 2 GB default heap and failed at random (2026-12-23). So a new
+ * test here reads the shared `page`, or draws the sections it needs; it
+ * renders the whole wiki itself only when it asserts something about all of it.
+ */
+function drawOnly(fixture: ComponentFixture<WikiComponent>, ...ids: string[]): void {
+    const sections = WIKI_SECTIONS.filter(section => ids.includes(section.id));
+    expect(sections.map(section => section.id)).toEqual(ids);
+    // `sections` is the template's own (protected) list.
+    Object.assign(fixture.componentInstance, { sections });
+}
 
 describe('WikiComponent', () => {
     /**
@@ -38,11 +57,12 @@ describe('WikiComponent', () => {
     ];
 
     /**
-     * Every test here renders the WHOLE wiki — every section, every generated
-     * table — and the first also pays the TestBed compile. On an idle box
-     * that is under a second for the file; on a busy runner sharing a worker
-     * it has been seen at 5.7s, which is over vitest's 5s default, and the
-     * result is a red build that says nothing about the wiki.
+     * Drawing the WHOLE wiki (every section, every generated table) takes
+     * under a second on an idle box, plus the TestBed compile the first time.
+     * On a busy runner sharing a worker it has been seen at 5.7s, which is
+     * over vitest's 5s default, and the result is a red build that says
+     * nothing about the wiki. Reading all of it is slow there too: looking up
+     * every link's target in the first test takes seconds.
      *
      * This is the unit-test cousin of the rule in CLAUDE.md about e2e specs
      * and wall-clock: the timeout is not an assertion about how fast the
@@ -51,12 +71,25 @@ describe('WikiComponent', () => {
      */
     const RENDER_TIMEOUT_MS = 30_000;
 
-    it('renders readable content without a game, account, or asset service', async () => {
+    /**
+     * The whole /wiki page, drawn once for the tests that only READ it (see
+     * `drawOnly` for why not once each). Its fixture is destroyed as soon as
+     * the page is stable, so nothing can change it between tests; its DOM
+     * stays. A test that clicks, focuses, scrolls or stubs renders its own.
+     */
+    let page: HTMLElement;
+    beforeAll(async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+        page = fixture.nativeElement;
+        fixture.destroy();
+        TestBed.resetTestingModule();
+    }, RENDER_TIMEOUT_MS);
+
+    it('renders readable content without a game, account, or asset service', () => {
+        const root = page;
         expect(root.querySelectorAll('h1')).toHaveLength(1);
         expect(root.querySelector('h1')?.textContent).toBe('How PMD Online works');
         expect(root.querySelector('main')).not.toBeNull();
@@ -72,15 +105,10 @@ describe('WikiComponent', () => {
             expect(table.querySelectorAll('thead th[scope="col"]').length).toBeGreaterThan(0);
             expect(table.querySelectorAll('tbody th[scope="row"]').length).toBeGreaterThan(0);
         }
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('draws the planting time-lapse on the flowers page, with no game button on /wiki (#4607)', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('draws the planting time-lapse on the flowers page, with no game button on /wiki (#4607)', () => {
+        const root = page;
         const flowers = root.querySelector('#flowers')!.closest('section')!;
         const figure = flowers.querySelector('.figure')!;
         expect(figure).not.toBeNull();
@@ -90,15 +118,10 @@ describe('WikiComponent', () => {
         expect(root.querySelectorAll('app-planting-timelapse')).toHaveLength(1);
         expect(root.querySelector('app-wiki-planting-guide-button')).toBeNull();
         expect(root.textContent).not.toContain('Open the planting guide');
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('shows each game capture as a lazy still, its loop only where motion is welcome', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('shows each game capture as a lazy still, its loop only where motion is welcome', () => {
+        const root = page;
         const pictures = [...root.querySelectorAll('.figure picture')];
         expect(pictures).toHaveLength(Object.keys(WIKI_MEDIA).length);
         for (const picture of pictures) {
@@ -117,15 +140,10 @@ describe('WikiComponent', () => {
         expect(source.getAttribute('type')).toBe('image/webp');
         // A still has no loop to offer.
         expect(root.querySelector('img[src="/wiki-media/town-shop.webp"]')!.closest('picture')!.querySelector('source')).toBeNull();
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('opens a first-read page with its two lines, draws diagrams as steps and folds the long text', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('opens a first-read page with its two lines, draws diagrams as steps and folds the long text', () => {
+        const root = page;
         const battle = root.querySelector('#battle')!.closest('section')!;
         const lines = [...battle.querySelectorAll('.in-short li')].map(li => li.textContent!.trim());
         expect(lines).toEqual([...WIKI_SECTIONS.find(s => s.id === 'battle')!.inShort!]);
@@ -138,15 +156,10 @@ describe('WikiComponent', () => {
         expect(more.length).toBeGreaterThan(0);
         expect(more.every(details => !details.hasAttribute('open'))).toBe(true);
         expect(more[0].querySelector('summary')?.textContent).toMatch(/^More about /);
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('gives every section a heading, a nav entry and its sources disclosure', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('gives every section a heading, a nav entry and its sources disclosure', () => {
+        const root = page;
 
         // `main > section`, not `main section`: the discussion is a
         // component inside the same landmark and is not one of the generated
@@ -176,15 +189,10 @@ describe('WikiComponent', () => {
                 throw new Error(`unexpected ${heading.tagName} inside a wiki section`);
             }
         }
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('keeps the header short and shows the difference and limitation boxes in topics', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('keeps the header short and shows the difference and limitation boxes in topics', () => {
+        const root = page;
         const text = root.textContent ?? '';
         // The "Three things a sentence here can mean" block is gone
         // (owner, 2026-11-18): the boxes explain themselves where they are.
@@ -204,7 +212,6 @@ describe('WikiComponent', () => {
         expect(text).toContain('Wonder Tile');
         expect(text).toContain('Team-wide field effect');
         expect(root.querySelectorAll('.note.difference').length).toBeGreaterThan(3);
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
     it('never gives the section nav a scroll box of its own', () => {
@@ -233,6 +240,7 @@ describe('WikiComponent', () => {
         onTestFinished(() => { vi.unstubAllGlobals(); });
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'gaps');
         const root: HTMLElement = fixture.nativeElement;
         document.body.append(root);
         onTestFinished(() => root.remove());
@@ -260,12 +268,8 @@ describe('WikiComponent', () => {
         expect(observers).toHaveLength(0);
     }, RENDER_TIMEOUT_MS);
 
-    it('ends with Discuss on Discord and the patch notes, inside the content landmark', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('ends with Discuss on Discord and the patch notes, inside the content landmark', () => {
+        const root = page;
 
         const discussion = root.querySelector('app-wiki-discussion')!;
         expect(discussion).not.toBeNull();
@@ -280,15 +284,10 @@ describe('WikiComponent', () => {
         expect(last.compareDocumentPosition(discussion) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('reaches Discuss on Discord and Patch notes from the header and the top of the nav (#4263)', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('reaches Discuss on Discord and Patch notes from the header and the top of the nav (#4263)', () => {
+        const root = page;
         const expected = [
             { href: '/wiki#comments', text: 'story.wiki.discord.title' },
             { href: '/wiki#patch-notes', text: 'story.wiki.patchNotes.title' },
@@ -319,7 +318,6 @@ describe('WikiComponent', () => {
             expect(key(list.getAttribute('aria-label'))).toBe('story.wiki.discussion.title');
             expect(list.getAttribute('lang')).toBe('en');
         }
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
     it('focuses the named heading when a header or nav discussion link is clicked', async () => {
@@ -327,6 +325,7 @@ describe('WikiComponent', () => {
         history.replaceState(null, '', '/wiki');
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'gaps');
         fixture.detectChanges(); await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         const comments = root.querySelector<HTMLElement>('#comments')!;
@@ -355,12 +354,8 @@ describe('WikiComponent', () => {
         }
     }, RENDER_TIMEOUT_MS);
 
-    it('keeps wide tables in a named, focusable scroll region', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('keeps wide tables in a named, focusable scroll region', () => {
+        const root = page;
         const regions = [...root.querySelectorAll<HTMLElement>('.table-scroll')];
         expect(regions.length).toBe(root.querySelectorAll('table').length);
         for (const region of regions) {
@@ -368,14 +363,9 @@ describe('WikiComponent', () => {
             expect(region.getAttribute('tabindex')).toBe('0');
             expect(region.getAttribute('aria-label')?.trim()).toBeTruthy();
         }
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
-    it('draws how floors are generated and how deep the board goes in the game\'s words: the table in the page\'s scroll region, the links, their own lang', async () => {
-        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
-        const fixture = TestBed.createComponent(WikiComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        const root: HTMLElement = fixture.nativeElement;
+    it('draws how floors are generated and how deep the board goes in the game\'s words: the table in the page\'s scroll region, the links, their own lang', () => {
+        const root = page;
         const section = [...root.querySelectorAll('main > section')].find(s => s.querySelector('h2')?.id === FLOOR_GENERATION_SECTION_ID)!;
         const block = section.querySelector<HTMLElement>('.floor-generation')!;
         expect(block.getAttribute('lang')).toBe('en');
@@ -388,21 +378,20 @@ describe('WikiComponent', () => {
         expect([...table.querySelectorAll('tbody tr')]).toHaveLength(FLOOR_GENERATION_ROWS.length);
         for (const row of table.querySelectorAll('tbody tr')) expect(row.children[0].getAttribute('scope')).toBe('row');
         expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
-        // The board's depth rule, the page's other text in the player's language, in this
-        // render too: each one here fills more of the worker's 2 GB heap.
+        // The board's depth rule, the page's other text in the player's language.
         const lists = [...root.querySelectorAll<HTMLElement>('main > section > ul[lang]')];
         expect(lists).toHaveLength(1);
         expect(lists[0].getAttribute('lang')).toBe('en');
         expect(lists[0].previousElementSibling?.tagName).toBe('UL');
         // An echoed key is followed by its params.
         expect([...lists[0].children].map(li => li.textContent?.split(' ')[0])).toEqual(boardDepthLines().map(line => line.key));
-        fixture.destroy();
     }, RENDER_TIMEOUT_MS);
     it('owns same-page hash scrolling through its own hash listener', async () => {
         const originalUrl = location.href;
         history.replaceState(null, '', '/wiki');
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'gaps');
         fixture.detectChanges(); await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         const target = root.querySelector<HTMLElement>('#patch-notes')!;
@@ -435,6 +424,7 @@ describe('WikiComponent', () => {
     it('leaves modified and external links to their normal browser action', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'gaps');
         fixture.detectChanges(); await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         try {
@@ -468,6 +458,7 @@ describe('WikiComponent', () => {
         history.replaceState(null, '', '/wiki');
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'gaps');
         const root: HTMLElement = fixture.nativeElement;
         const owner = document.createElement('div');
         owner.setAttribute('data-pmd-scroll-region', '');
@@ -587,6 +578,7 @@ describe('embedded Journal wiki', () => {
             { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
+        drawOnly(fixture, 'recruitment');
         fixture.componentRef.setInput('embedded', true);
         fixture.componentRef.setInput('section', 'recruitment');
         const dialog = document.createElement('div');

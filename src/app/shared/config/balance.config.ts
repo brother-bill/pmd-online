@@ -728,6 +728,8 @@ export const BALANCE = {
      *   it is the tightest row there is; `spHave` is one answer a guest an
      *   offer; `spPhase` is the host's stream, a message at each scene and
      *   choice and a resend every `partyPhaseResendMs`, modest.
+     * - `roomSync` (a furnished room together): a walking pose each
+     *   `roomSync.poseGapMs`, and what a hand can open or turn meanwhile.
      * - `default`: every other channel (votes, spar, trade, tables' hello,
      *   answers like `snap` and `homeSnap`), all of them a few a second at
      *   most.
@@ -757,8 +759,16 @@ export const BALANCE = {
         spPack: { rate: 0.05, burst: 2 },
         spHave: { rate: 0.5, burst: 4 },
         spPhase: { rate: 4, burst: 20 },
+        roomSync: { rate: 15, burst: 60 },
     } satisfies ReceiveBudgetTable,
     partyReceiveStrikeLimit: 20,
+    /**
+     * Being in one furnished room together (`RoomSyncService`): a pose goes
+     * out at most this often, only while it changes and only to whoever is
+     * in the same room; and one peer is told the whole room no more often
+     * than `answerGapMs`, however often it asks.
+     */
+    roomSync: { poseGapMs: 125, answerGapMs: 1000 },
     partyReceiveStrikeWindowMs: 60_000,
 
     /**
@@ -7499,12 +7509,11 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
-     * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
+     * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
-     * inside it). Off removes the toggle entirely; on still needs the device
+     * inside it). Off leaves 2D alone; on still needs the device
      * to pass the capability gate (`features/home/services/home-3d-capability.ts`),
-     * and 3D is the default until a player picks 2D (owner playtest
-     * 2026-10-07). The view's own
+     * and a player has no 2D to choose (owner 2026-12-21). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
      * forces it on for one page regardless.
      */
@@ -7860,6 +7869,8 @@ export const BALANCE = {
     terrainSeedFlowerCap: 2,
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
+    /** Rooms the home built of the furniture packs may have, per deed; it starts with as many as there are, four at most. */
+    packHomeRoomsByTier: [1, 2, 4, 6, 8],
     /**
      * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
@@ -8054,6 +8065,15 @@ export const BALANCE = {
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
     },
+    /**
+     * How much of the furniture packs is for sale on a day (`waresToday`,
+     * owner 2026-12-21: "we can't just offer all furniture items on sale").
+     * Every department offers everything it sells once in `cycleDays`, a
+     * day's share of it at a time and never fewer than `minPerDepartment`,
+     * so nothing is away for more than two cycles. The featured room's set
+     * is on top.
+     */
+    waresFurniture: { cycleDays: 45, minPerDepartment: 4 },
 
     // ─── Crafting (doc 53) ───
     /**
@@ -8380,6 +8400,18 @@ export const BALANCE = {
          * a radiant seed with this chance. Clones of a radiant stay radiant.
          */
         radiantChance: 0.2,
+        /**
+         * Two blooms of a species' `specialCross` parent colour (two black
+         * roses) that breed give its child colour (a gold rose) with this
+         * chance. The rest of their seeds are the parents' own colour.
+         */
+        specialCrossChance: 0.25,
+        /**
+         * Breeds on the garden shelf a day, both stock beds of each
+         * (`flowerSeedShelf`). Nine breeds rotate, so three a day bring every
+         * one round again every third day.
+         */
+        seedBreedsPerDay: 3,
         /** Yard tickets for a species' first radiant bloom, once ever. */
         radiantTickets: 10,
         /**

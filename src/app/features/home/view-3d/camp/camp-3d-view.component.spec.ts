@@ -12,7 +12,7 @@ import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } fr
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
-import { PANEL_DECORATE, PANEL_TO_2D } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { PANEL_DECORATE } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 
 /**
@@ -192,8 +192,6 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The point (95) is below the leader's head (136 - 87.5): the
             // chip's foot goes over the head instead, never on the walker.
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld, expect.any(Number), expect.any(Number));
-            // The head's height is asked of the scene, which knows the size it draws its actors at (`actorLift`).
-            expect(rig.scene().actorLift).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld);
             expect(prompt.style.top).toBe(`${Math.round(136 - CAMP_3D.chatHeadWorld * 100 - 4)}px`);
             const chips = [...rig.el.querySelectorAll<HTMLElement>('.chat-chip')];
             // A speaker the frame does not carry is skipped.
@@ -332,7 +330,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip, Recenter with its words: no fold toggle, no pinch hint, and Decorate and "2D view" stay the dock\'s', async () => {
+        it('a desktop keeps the whole strip, Recenter with its words: no fold toggle, no pinch hint, and Decorate stays the dock\'s', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
@@ -380,28 +378,27 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             return event;
         };
 
-        it('walking, draws one row of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
+        it('walking, draws one row of icons: the camera\'s five and Decorate, no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const panel = rig.el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
             expect(panel.classList).toContain('touch-panel');
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
             const buttons = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')];
-            expect(buttons.map(button => button.dataset['command'])).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE, PANEL_TO_2D]);
-            // Every one an icon alone, named; no words and no "[F]" or "[J]" drawn.
+            expect(buttons.map(button => button.dataset['command'])).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE]);
+            // Every one an icon alone, named; no words and no "[F]" drawn.
             for (const button of buttons) {
                 expect(button.getAttribute('aria-label')).toBeTruthy();
                 expect(button.textContent?.trim()).toBe('');
             }
             expect(buttons.map(button => button.getAttribute('aria-label')).slice(4)).toEqual([
-                'story.home.view3d.recentre', 'story.home.editor.action.decorate', 'story.home.view3d.to-2d',
+                'story.home.view3d.recentre', 'story.home.editor.action.decorate',
             ]);
             // The keys are still the buttons' own, for a keyboard on a tablet.
             expect(buttons[5].getAttribute('aria-keyshortcuts')).toBe('F');
-            expect(buttons[6].getAttribute('aria-keyshortcuts')).toBe('J');
             expect(rig.el.querySelector('app-view-3d-pinch-hint .hint')).not.toBeNull();
             expect(rig.el.querySelector('.stage-corner')?.classList.contains('touch')).toBe(true);
-            // The dock leaves its own two out while the panel holds them.
+            // The dock leaves its own out while the panel holds them.
             expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(true);
             // A keyboard on a tablet keeps every camera key.
             const camera = rig.scene().stageCamera;
@@ -411,7 +408,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it('the row\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
+        it('the row\'s buttons do what they say: zoom and Decorate', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const press = (command: string) => rig!.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${command}"]`)!.click();
@@ -421,8 +418,6 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.goal.dist).toBeLessThan(before);
             press(PANEL_DECORATE);
             expect(rig.editor.pressDecorate).toHaveBeenCalledOnce();
-            press(PANEL_TO_2D);
-            expect(rig.to2d).toHaveBeenCalledOnce();
         });
 
         it('a Decorate that cannot open stays in the panel, refused and described by why; none at all where there is no entry', async () => {
@@ -442,10 +437,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.fixture.detectChanges();
             const commands = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')].map(button => button.dataset['command']);
             expect(commands).not.toContain(PANEL_DECORATE);
-            expect(commands.at(-1)).toBe(PANEL_TO_2D);
+            expect(commands.at(-1)).toBe('recentre');
         });
 
-        it('gives Decorate and "2D view" back to the dock on its way out', async () => {
+        it('gives Decorate back to the dock on its way out', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const panel = TestBed.inject(View3dHudPanelService);

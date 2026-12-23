@@ -53,7 +53,7 @@ import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-dec
 import { campDecalRelief } from './camp-3d-decal-relief';
 import { CampFire, campFireCrowd, CampLazyFireVfx, type CampChimneySmokeLayer, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
-import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
+import { dressFlowerModel, flowerFootprints, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
 import { asCampTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
@@ -1023,7 +1023,11 @@ export class Camp3dProps {
         const take = (footprint: ContactBlob | null): void => {
             if (footprint) out.push(footprint);
         };
-        for (const stand of this.stands.values()) take(this.standFootprint(stand));
+        for (const stand of this.stands.values()) {
+            const plants = stand.blob && stand.model?.parent ? flowerFootprints(stand.model) : null;
+            if (plants) out.push(...plants);
+            else take(this.standFootprint(stand));
+        }
         const house = this.house?.parent ? this.house : null;
         if (house && this.models.has(house)) take(contactFootprintOf(house));
         else if (house && this.houseAt) take(contactFootprintFlat(this.houseAt.x, this.houseAt.y, this.houseAt.z, this.houseAt.w, true));

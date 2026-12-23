@@ -14,20 +14,21 @@ import { ROOM_ORIGIN } from '../../src/app/features/home/scenes/room-map';
 import { cellToWorld } from '../../src/app/shared/lib/home-draw/furniture-draw';
 
 /**
- * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
- * real editor button, the lazy three.js chunk on a real WebGL context,
- * Phaser's loop parked under it and running again after the way back
- * (step 2), and since step 3 EDITING in 3D — a piece placed by keyboard
+ * The home in 3D (ticket #1583) — its browser seams: the 2D editor's "3D
+ * view" button, the lazy three.js chunk on a real WebGL context, Phaser's
+ * loop running under it and after it (step 2), and since step 3 EDITING in 3D — a piece placed by keyboard
  * and one placed by a real pointer on the canvas (the raycaster, on a real
- * camera and a real layout), both drawn by the 2D room once Escape has
- * taken the player back to it. Since #4474 Enter over a placed piece
+ * camera and a real layout), both drawn by the 2D room too. A player has no
+ * way to 2D (owner 2026-12-21): the last Escape closes the editor, and a
+ * test that needs the 2D room pins it (`homeRendererPreference.pin2d`), as
+ * a failure of the 3D would leave it. Since #4474 Enter over a placed piece
  * SELECTS it: its toolbar opens with focus on Move, and the real button's
  * Enter lifts it (jsdom sends no such click, so this is that seam).
  *
  * Everything else is a unit spec's: where each piece stands in 3D
  * (`home-3d-layout.spec.ts`), what the room is made of
- * (`home-3d-scene.spec.ts`), the toggle's key, pad, disabled reason and
- * remembered choice (`home-editor.component.spec.ts`), the surface's chrome
+ * (`home-3d-scene.spec.ts`), the button's key, pad and disabled
+ * reason (`home-editor.component.spec.ts`), the surface's chrome
  * (`home-3d-overlay.component.spec.ts`), the chunk's size and one door
  * (`home-3d-chunk.spec.ts`), the pick mapping (`home-3d-pick.spec.ts`), the
  * keyboard / pad / touch / mouse matrix (`home-3d-input.matrix.spec.ts`)
@@ -36,7 +37,7 @@ import { cellToWorld } from '../../src/app/shared/lib/home-draw/furniture-draw';
  * Since B3D-10 (ticket #3303) the last test walks the Forest CAMP in 3D:
  * the camp's own view, mounted in place over a simulating Phaser. Its unit
  * twins are `features/home/view-3d/camp/` (the view, its input, its names, its chunk)
- * and `overlays/camp-3d/` (the host and the dock's toggle). Since #3531 it
+ * and `overlays/camp-3d/` (the host and the dock's "3D view"). Since #3531 it
  * also switches Settings → Video from High to Low through the real menu
  * and watches the open camp swap its model tier (on a software rasteriser,
  * Auto's own `software` row comes back on the reset); the presets, Auto and the
@@ -109,11 +110,11 @@ async function canvasShot(page: Page, canvas: Locator): Promise<Buffer> {
     return page.screenshot({ clip: box });
 }
 
-test('a fresh renderer preference survives reload and opens a real 3D canvas on house entry', async ({ game }) => {
+test('a reload opens the house on a real 3D canvas, and drops a 2D choice an older version stored', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
-    // The shared fixture deliberately chose 2D. Only this fresh-device test
-    // clears that choice; removing storage alone would leave its live signal.
+    // The shared fixture pins 2D for this page. Only this fresh-device test
+    // clears the pin.
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
         .toEqual({ choice: '2d', renderer: '2d' });
     await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.clear());
@@ -121,8 +122,10 @@ test('a fresh renderer preference survives reload and opens a real 3D canvas on 
         .toEqual({ choice: null, renderer: '3d' });
     expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
 
-    // A real reload must reconstruct the default, without the fixture's reset
-    // writing 2D again. openApp owns the boot and waits for the debug API.
+    // A device that chose 2D while there was a button for it (owner
+    // 2026-12-21): a real reload drops the old choice and is in 3D, without
+    // the fixture's reset pinning 2D again. openApp owns the boot and waits for the debug API.
+    await page.evaluate(() => localStorage.setItem('pmd:home-renderer', '2d'));
     await openApp(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.state()))
         .toEqual({ choice: null, renderer: '3d' });
@@ -155,7 +158,7 @@ test('a fresh renderer preference survives reload and opens a real 3D canvas on 
     expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
 });
 
-test('the editor shows the room in 3D and comes back to 2D with Phaser awake', async ({ game }) => {
+test('the editor shows the room in 3D, Done walks it in 3D, and Phaser is awake throughout', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets(['objects/Chair_Wood.None.png', 'objects/Table_Wood.None.png', 'objects/Clock_Wall.None.png']);
 
@@ -185,19 +188,18 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     const placed = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().placed.length);
     expect(placed).toBe(3);
 
-    // The editor's own button: native, named, not pressed in 2D.
-    const toggle = page.getByRole('button', { name: '3D view', exact: true });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(toggle).toBeEnabled();
-    await toggle.click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBe('3d');
+    // The 2D editor's own way back to 3D: native, named, and no toggle.
+    const to3d = page.getByRole('button', { name: '3D view', exact: true });
+    await expect(to3d).toBeVisible();
+    await expect(to3d).toBeEnabled();
+    await to3d.click();
 
     const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
     await expect(dialog).toBeVisible();
     const canvas = dialog.getByRole('img', { name: /in three dimensions/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    await expect(page.getByRole('button', { name: '2D view' }), 'nothing leads to 2D').toHaveCount(0);
 
     // The room keeps simulating live actors while the editor draws.
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
@@ -222,31 +224,40 @@ test('the editor shows the room in 3D and comes back to 2D with Phaser awake', a
     expect(bench.frames).toBeGreaterThan(0);
     expect(bench.drawCalls).toBeGreaterThan(0);
 
-    // Back to 2D through the 3D chrome's mirror, remembered on the device.
-    const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
-    await dialog.getByRole('button', { name: '2D view' }).click();
+    // Done: the editor closes and the room is walked in 3D, nothing stored.
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.isOpen())).toBe(false);
-    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBe('2d');
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.home3d ?? null)).toBeNull();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+    const walkCanvas = page.locator('app-home-3d-walk-host canvas');
+    await expect(walkCanvas).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:home-renderer'))).toBeNull();
 
-    // …and Phaser is awake: running, and its frame counter moving again.
+    // The view gone (pinned, as a failure would take it): Phaser is awake,
+    // running with its frame counter moving, and the dock offers 3D again.
+    const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
+    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.pin2d());
+    await expect(walkCanvas).toBeHidden();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d ?? null)).toBeNull();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HomeRoomScene');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view', exact: true })).toBeVisible();
 });
 
-/** Start the existing editor checks in 2D even on a device whose default is 3D. */
+/**
+ * The open editor in 2D, whatever opened it. A player has no such way
+ * (owner 2026-12-21): the pin is the suite's, and closing the 3D surface
+ * leaves the 2D editor standing, as a failure of the 3D does.
+ */
 async function editorTo2d(page: Page): Promise<void> {
-    // Reading the toggle after rendering lets the editor's automatic preference
-    // effect run before choosing its corresponding visible control.
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        api.homeRendererPreference.pin2d();
+        await api.home3dOverlay.close();
+    });
+    await expect(page.locator('app-home-3d-overlay')).toBeHidden();
     await expect(page.getByRole('button', { name: '3D view', exact: true }).first()).toBeAttached();
-    if (await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.isOpen())) {
-        await page.locator('app-home-3d-overlay').getByRole('button', { name: '2D view', exact: true }).click();
-        await expect(page.locator('app-home-3d-overlay')).toBeHidden();
-    }
 }
 
 /** Stand in the tier-1 cabin (8 x 6) with the editor open, nothing placed yet. */
@@ -371,11 +382,11 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     const table = (await placedPiece(page, 'table'))!;
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().instanceIds)).toContain(table.instanceId);
 
-    // ── Escape: back to 2D, the editor still open, and the 2D room draws
-    // both pieces where they were put down in 3D. Hands are empty (the
-    // last table went down) and the Bag shut, so the first Escape opens
-    // the Bag and the second is the way out (#4474: back puts a piece in
-    // hand back first, then opens the Bag).
+    // ── Escape: out of the editor, both pieces where they were put down.
+    // Hands are empty (the last table went down) and the Bag shut, so the
+    // first Escape opens the Bag and the second is the way out (#4474: back
+    // puts a piece in hand back first, then opens the Bag). It closes the
+    // editor, never onto a 2D one (owner 2026-12-21).
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await canvas.focus();
     await page.keyboard.press('Escape');
@@ -384,11 +395,14 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     await canvas.focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    const after = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state());
-    expect(after.open).toBe(true);
-    expect(after.placed.map((p: any) => [p.furnitureId, p.x, p.y])).toEqual(
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+    const placed = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().placed);
+    expect(placed.map((p: any) => [p.furnitureId, p.x, p.y])).toEqual(
         expect.arrayContaining([['chair_wood', 3, 2], ['table', 1, 3]]),
     );
+    // The 2D room under it draws the same placement.
+    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.pin2d());
+    await expect(page.locator('app-home-3d-walk-host canvas')).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
     await expect(async () => {
         for (const id of ['chair_wood', 'table']) {
@@ -402,13 +416,12 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 
 
 /**
- * The decorating HUD's two buttons (owner playtest 2026-11-21: "the done
- * button should be bigger when decorating. The 2D view button should be
- * moved/tinier"), at the four shapes the ticket names. With a piece in
+ * The decorating HUD's Done (owner playtest 2026-11-21: "the done button
+ * should be bigger when decorating"), at the four shapes the ticket names. With a piece in
  * hand at the room's top-right cell, the piece toolbar is as near Done's
  * corner as it gets: Done is the surface bar's large filled button, at
- * least 48 px tall and never under the toolbar; "2D view" is a small icon
- * in the docked editor's header row with ngx-ui's tooltip, away from Done.
+ * least 48 px tall and never under the toolbar. Nothing here leads to 2D
+ * (owner 2026-12-21).
  * On a phone's screen there is no bar (owner 2026-12-01): Done is the filled
  * 44 px button at the end of that header row, still clear of the toolbar.
  * Then the real Done closes the editor. Its sizes in CSS are pinned by
@@ -420,7 +433,7 @@ const DECORATING_VIEWPORTS = [
     { width: 390, height: 844 },
     { width: 844, height: 390 },
 ] as const;
-test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone), clear of the piece toolbar, and "2D view" a small icon with a tooltip away from it', async ({ game }, testInfo) => {
+test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone), clear of the piece toolbar, and nothing leads to 2D', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
     await standInTheCabin(page);
@@ -438,16 +451,14 @@ test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone
     await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(7, 0));
     const placing = dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true });
     const done = dialog.getByRole('button', { name: 'Done', exact: true });
-    const to2d = dialog.getByRole('button', { name: '2D view', exact: true });
     await expect(done).toHaveCount(1);
-    await expect(to2d).toHaveCount(1);
+    await expect(dialog.getByRole('button', { name: '2D view' })).toHaveCount(0);
 
     for (const viewport of DECORATING_VIEWPORTS) {
         const shape = `${viewport.width}x${viewport.height}`;
         await page.setViewportSize(viewport);
         await expect(placing, shape).toBeVisible();
         await expect(done, shape).toBeInViewport({ ratio: 1 });
-        await expect(to2d, shape).toBeInViewport({ ratio: 1 });
         // Settled: two equal reads of the bar's box, which a moving bar cannot give.
         let last = '';
         await expect.poll(async () => {
@@ -456,8 +467,8 @@ test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone
             last = box;
             return same;
         }, { message: `the piece toolbar settles at ${shape}` }).toBe(true);
-        const [doneBox, to2dBox, barBox] = await Promise.all([done.boundingBox(), to2d.boundingBox(), placing.boundingBox()]);
-        const d = doneBox!, t = to2dBox!, b = barBox!;
+        const [doneBox, barBox] = await Promise.all([done.boundingBox(), placing.boundingBox()]);
+        const d = doneBox!, b = barBox!;
         const overlaps = (p: typeof d, q: typeof d) =>
             p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
         // A phone's screen (either sheet) has no bar (owner 2026-12-01): Done
@@ -466,7 +477,6 @@ test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone
         if (phone) await expect(dialog.locator('.bar'), `no bar at ${shape}`).toBeHidden();
         else await expect(dialog.locator('.bar'), `the bar at ${shape}`).toBeVisible();
         await expect(done).toHaveAttribute('data-variant', 'primary');
-        await expect(to2d).toHaveAttribute('data-variant', 'secondary');
         await expect(done).toHaveAttribute('aria-keyshortcuts', 'F');
         expect(overlaps(d, b), `Done and the piece toolbar overlap at ${shape}`).toBe(false);
         if (phone) {
@@ -476,32 +486,14 @@ test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone
         } else {
             // Done: the big one, the ticket's 48 px phone target, and filled.
             expect(d.height, `Done's height at ${shape}`).toBeGreaterThanOrEqual(48 - 0.5);
-            expect(d.height, `Done is taller than "2D view" at ${shape}`).toBeGreaterThan(t.height);
-            expect(d.width * d.height, `Done is the bigger target at ${shape}`).toBeGreaterThan(2 * t.width * t.height);
             // Its keycap is the editor's own key, and it is a hint, not the name.
             await expect(done.locator('.glyph')).toHaveText('F');
             // Never under the piece toolbar: the toolbar is clamped in the room,
             // and Done is on the bar above it.
             expect(b.y, `the piece toolbar stays below the bar at ${shape}`).toBeGreaterThanOrEqual(d.y + d.height - 0.5);
         }
-        // "2D view": an icon (no words drawn), at least the 24 px target,
-        // and not beside Done.
-        await expect(to2d).toHaveText('');
-        await expect(to2d.locator('lib-icon[name="2d"] svg')).toBeVisible();
-        expect(Math.min(t.width, t.height), `"2D view"'s target at ${shape}`).toBeGreaterThanOrEqual(24 - 0.5);
-        const gap = Math.hypot((d.x + d.width / 2) - (t.x + t.width / 2), (d.y + d.height / 2) - (t.y + t.height / 2));
-        expect(gap, `"2D view" is away from Done at ${shape}`).toBeGreaterThan(Math.min(viewport.width, viewport.height) / 4);
         await testInfo.attach(`decorating-${shape}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
-
-    // The tooltip: ngx-ui's, on hover, with the key in front of the words.
-    await page.setViewportSize(DECORATING_VIEWPORTS[0]);
-    await to2d.hover();
-    await expect(page.locator('.cdk-overlay-container lib-tooltip-content')).toHaveText('[J] 2D view');
-    // …at the HUD's magnified size, not the lib's flat 12 px (2560x1440 here).
-    expect(await page.locator('.cdk-overlay-container lib-tooltip-content').evaluate(el => parseFloat(getComputedStyle(el).fontSize)))
-        .toBeGreaterThanOrEqual(24);
-    await testInfo.attach('decorating-tooltip', { body: await page.screenshot(), contentType: 'image/png' });
 
     // The real Done: the editor closes and the 3D surface goes with it.
     await done.click();
@@ -518,8 +510,8 @@ test('decorating in 3D: Done is the bar\'s large button (the sheet\'s on a phone
  * browser is the bottom sheet: full width, 45 to 55% of the screen's height,
  * under the room, its tiles a finger's (64 px) and the one under a tap the
  * one it hits; a taken piece folds it to its peek and the Bag button brings
- * it back. Walking the house after Done, the row holds Residents, Decorate
- * and "2D view" too, and the HUD dock leaves its own out. The arithmetic
+ * it back. Walking the house after Done, the row holds Residents and Decorate
+ * too, and the HUD dock leaves its own out. The arithmetic
  * (320/390/430 widths, 44 px boxes, the sheet's rules) is
  * `view-3d-camera-tools.component.spec.ts` and `home-3d-overlay.component.spec.ts`;
  * this is the layout a real browser draws. Two pictures: decorating, then
@@ -605,7 +597,7 @@ test('a phone held upright: the 3D toolbar is one row of icons and the decorate 
         await expect.poll(async () => (await sheet.boundingBox())!.height / phone.height).toBeGreaterThanOrEqual(0.45);
         await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.putAway());
 
-        // ── Done: the house walked in 3D, its row holding the dock's three.
+        // ── Done: the house walked in 3D, its row holding the dock's two.
         await dialog.getByRole('button', { name: 'Done', exact: true }).click();
         await expect(dialog).toBeHidden();
         const walkRow = page.locator('app-home-3d-walk-host app-view-3d-camera-tools');
@@ -613,9 +605,9 @@ test('a phone held upright: the 3D toolbar is one row of icons and the decorate 
         await expect(walkRow.getByRole('button', { name: 'Residents', exact: true })).toBeVisible();
         const walking = await toolbar('app-home-3d-walk-host');
         oneRow(walking, 'walking');
-        expect(walking.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre', 'residents', 'decorate', 'to2d']);
+        expect(walking.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre', 'residents', 'decorate']);
         const dock = page.locator('app-hud-dock');
-        for (const name of [/Residents/, /Decorate/, /2D view/]) await expect(dock.getByRole('button', { name })).toHaveCount(0);
+        for (const name of [/Residents/, /Decorate/]) await expect(dock.getByRole('button', { name })).toHaveCount(0);
         await testInfo.attach('phone-portrait-walking', { body: await page.screenshot(), contentType: 'image/png' });
         // The row's Residents opens the dialog over everything, as the dock's did.
         await walkRow.getByRole('button', { name: 'Residents', exact: true }).click();
@@ -762,7 +754,6 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
         const shot = await canvasShot(page, canvas);
         expect(await distinctColours(page, shot)).toBeGreaterThan(32);
         await testInfo.attach(`${viewport.width}-camp-yard`, { body: shot, contentType: 'image/png' });
-        await expect(dialog.getByRole('button', { name: '2D view', exact: true })).toBeInViewport();
         // Done: the docked editor's on a phone's screen, where the surface has no bar (owner 2026-12-01).
         await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
         if (viewport.width >= 600) {
@@ -827,14 +818,13 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     await page.mouse.click(point.x, point.y);
     await expect.poll(() => placedPiece(page, 'fence')).toMatchObject({ x: 4, y: 5 });
 
-    // ── Escape: back to the 2D editor, still open on the Yard, which draws
-    // both pieces where they were put down over the camp; the camp is gone.
-    // Hands are empty and the Bag back by itself (a phone's sheet), so one
-    // Escape from the open Bag is the way out (#4474).
+    // ── The 2D editor under it, still open on the Yard (what a failure of
+    // the 3D lands on), draws both pieces where they were put down over the
+    // camp; the camp is gone. Hands are empty and the Bag back by itself (a
+    // phone's sheet). The way out by Escape is the room's test, above.
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().bag)).toBe(true);
-    await canvas.focus();
-    await page.keyboard.press('Escape');
+    await editorTo2d(page);
     await expect(dialog).toBeHidden();
     const after = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state());
     expect(after.open).toBe(true);
@@ -1000,12 +990,12 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(typeof table === 'string' ? table : null, 'the Crafting Table found a yard cell').toBeNull();
     const tableCell = table as { x: number; y: number };
 
-    // ── In 2D the camp is OFFERED in 3D: the dock's preview button, and
-    // nothing stored yet (the reset chose 2D for this device).
+    // ── In 2D (the reset's pin, where a player lands only if their 3D
+    // failed) the dock offers the way back.
     const prefs = () => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state());
     await expect.poll(prefs).toMatchObject({ renderer: '2d', offered: true, open: false });
     const dock = page.locator('app-hud-dock');
-    await expect(dock.getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+    await expect(dock.getByRole('button', { name: '3D view', exact: true })).toBeVisible();
 
     // ── J: the configured binding, through the plot scene's real keyboard.
     const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
@@ -1040,7 +1030,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         expect(drawn?.graphics, `Auto on ${drawn?.gpu}`).toMatchObject({ mode: 'auto', preset: 'software' });
     }
     expect(opened.prefs).toMatchObject({ renderer: '3d', open: true });
-    expect(opened.stored).toBe('3d');
+    expect(opened.stored, 'nothing about the view is stored').toBeNull();
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
     expect(opened.phaserRunning).toBe(true);
     const shotFrom = { at: Date.now(), frames: drawn?.frames ?? 0 };
@@ -1054,7 +1044,8 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         const now = await camp3dState();
         throw new Error(`the camp drew ${(now?.frames ?? 0) - shotFrom.frames} frames in ${Date.now() - shotFrom.at}ms of screenshots: ${JSON.stringify(now)}\n${String(error)}`);
     });
-    await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
+    // In 3D the dock has no button for the view: nothing leads to 2D.
+    await expect(dock.getByRole('button', { name: /[23]D view/ })).toHaveCount(0);
 
     // ── Drawing is proven: from here the camp is paced (`CAMP_PACE_FPS`),
     // so the walk's frames and round trips are not the rasteriser's.
@@ -1188,17 +1179,18 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(bench.drawCalls).toBeGreaterThan(0);
     testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
 
-    // ── "2D view": back to the painted camp, remembered, Phaser awake.
+    // ── Back to the painted camp by the suite's pin: Phaser awake, nothing
+    // stored, and the dock's way back to 3D there again.
     const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
-    await dock.getByRole('button', { name: '2D view', exact: true }).click();
+    await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.pin2d());
     await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
     expect(await prefs()).toMatchObject({ renderer: '2d', open: false, offered: true });
-    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBe('2d');
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game-container > canvas')?.style.visibility ?? '')).not.toBe('hidden');
-    await expect(dock.getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+    await expect(dock.getByRole('button', { name: '3D view', exact: true })).toBeVisible();
 });
 
 /**
@@ -1231,7 +1223,7 @@ async function openCamp3d(page: Page, terrain = 'forest', name = /Forest Clearin
 async function openCampView(page: Page, name = /Forest Clearing in three dimensions/): Promise<{ gpu: string | null }> {
     // J is taken once the camp OFFERS 3D, as the journey checks first.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state().offered)).toBe(true);
-    await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+    await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view', exact: true })).toBeVisible();
     const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
     await page.keyboard.press(viewKey);
     const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name });
@@ -1243,30 +1235,23 @@ async function openCampView(page: Page, name = /Forest Clearing in three dimensi
 }
 
 /**
- * J again, after a pickup's line: back to the painted camp, stored, the
- * view closed. The six camp walks end here.
+ * Back to the painted camp, the view closed: the camp walks end here. The
+ * suite's pin, since a player has no way to 2D (owner 2026-12-21).
  *
  * `advanceReadyLine` returns once the last line is acknowledged, which is
  * when the managed story box goes idle, not when it closes:
  * `StorySayService` schedules that close (`setTimeout(0)`, then the CDK's
- * detach). Until it lands the box is an open dialog, and two things follow.
- * J does nothing (`PlotScene.toggle3dView` gives way to `isUiCaptured`), and
- * the CDK hides the dialog's siblings from the accessibility tree, the 3D
- * canvas with them, so `getByRole('img')` finds nothing and `toBeHidden()`
- * passes at once. A J pressed in that window was lost while the assertion
- * after it passed. Whether the press landed there was the runner's load:
- * e2e nightly 43611612381 read `{ renderer: '3d', open: true }` after the
- * Spring's J, and two deploy runs passed the same commit.
- *
- * So the key waits for the walker's input to be the player's, and the
- * canvas is proved visible to the role query just before it, so the
- * `toBeHidden()` after the press is the view closing and nothing else.
+ * detach). Until it lands the box is an open dialog, and the CDK hides the
+ * dialog's siblings from the accessibility tree, the 3D canvas with them, so
+ * `getByRole('img')` finds nothing and `toBeHidden()` passes at once. So
+ * this waits for the walker's input to be the player's, and the canvas is
+ * proved visible to the role query just before the pin, so the
+ * `toBeHidden()` after it is the view closing and nothing else.
  */
-async function campTo2dByKey(page: Page, canvas: Locator): Promise<void> {
+async function campTo2d(page: Page, canvas: Locator): Promise<void> {
     await waitForPlayerControl(page);
     await expect(canvas).toBeVisible();
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
+    await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.pin2d());
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 }
@@ -1508,7 +1493,7 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     const spots = (yard: any) => new Map((yard.layout.placed as any[]).map(p => [p.instanceId as string, { x: yard.origin.x + p.x * 16, y: yard.origin.y + p.y * 16 }]));
     const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await captureCamp(page, canvas, 'before');
-    await campTo2dByKey(page, canvas);
+    await campTo2d(page, canvas);
 
     // ── The road home, then Persian's counter on the square: the station's
     // real handler (`openDistrictStation`), the walk-up skipped.
@@ -1565,7 +1550,7 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     expect(standing(after)).toEqual(pieces.map(p => [p.instanceId, p.x + 1, p.y + 1]).sort());
     expect(spots(after), 'every piece stands on the spot it stood on').toEqual(spots(before));
     await captureCamp(page, canvas, 'after');
-    await campTo2dByKey(page, canvas);
+    await campTo2d(page, canvas);
 });
 
 test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow keys, a pickup, and back to 2D', async ({ game }) => {
@@ -1612,8 +1597,8 @@ test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow k
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
 test('walks the Spring in 3D: its pool drawn past the north wall, the walker stopped short of the water, a pickup, and back to 2D', async ({ game }) => {
@@ -1659,15 +1644,15 @@ test('walks the Spring in 3D: its pool drawn past the north wall, the walker sto
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
-test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, and back to 2D', async ({ game }) => {
+test('walks the Snow in 3D: the walker steps over a low snow lump, a pickup, and back to 2D', async ({ game }) => {
     // The fourth camp in the pilot (doc 67 §14.5): a snowfield whose seven
     // painted snow lumps are the 2D map's own boxes, each with a rock drawn
-    // on it in 3D, so the real arrow keys walking north into one stop at
-    // its foot in both views, never on an invisible wall.
+    // on it in 3D. The lumps are low, so the real arrow keys walk over one
+    // (owner 2026-12-21, `CAMP_WALK`), never into an invisible wall.
     const { page } = game;
     await game.skipWithoutAssets();
     await openCamp3d(page, 'snow', /Snowfield in three dimensions/);
@@ -1691,11 +1676,10 @@ test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, 
     });
     expect(placed).toBe(true);
     const start = at ?? await requirePlayerPos(page, 'below the west snow lump');
-    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north into the west snow lump');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north over the west snow lump');
     expect(stopped.y).toBeLessThan(start.y);
-    // Stopped by the lump's box, at its foot: not short of it, not through it.
-    expect(stopped.y).toBeGreaterThanOrEqual(256);
-    expect(stopped.y).toBeLessThan(280);
+    // Clean over the lump's box, to whatever stands north of it.
+    expect(stopped.y).toBeLessThan(240);
 
     // ── One of its own ground pickups, through the scene's real press.
     const { pickups, taken } = await page.evaluate(async () => {
@@ -1707,15 +1691,15 @@ test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, 
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
-test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pickup, and back to 2D', async ({ game }) => {
+test('walks the Garden in 3D: the walker brushes through the path\'s hedge, a pickup, and back to 2D', async ({ game }) => {
     // The fifth camp in the pilot (doc 67 §14.6): one path between two
     // hedges. The hedge rows are the 2D map's own wall boxes drawn as bushes
-    // on every setting, so the real arrow keys walking west off the path
-    // stop at the hedge in both views, never on an invisible wall.
+    // on every setting, and plants are walked through (owner 2026-12-21,
+    // `CAMP_WALK`), so the real arrow keys walk west off the path.
     const { page } = game;
     await game.skipWithoutAssets();
     await openCamp3d(page, 'garden', /Gracidea Garden in three dimensions/);
@@ -1739,11 +1723,10 @@ test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pic
     });
     expect(placed).toBe(true);
     const start = at ?? await requirePlayerPos(page, 'on the Garden path');
-    const stopped = await holdUntilBlocked(page, 'ArrowLeft', 'walk west into the path\'s hedge');
+    const stopped = await holdUntilBlocked(page, 'ArrowLeft', 'walk west through the path\'s hedge');
     expect(stopped.x).toBeLessThan(start.x);
-    // Stopped by the hedge's box, at its foot: not short of it, not through it.
-    expect(stopped.x).toBeGreaterThanOrEqual(160);
-    expect(stopped.x).toBeLessThan(184);
+    // Out the hedge's far side, to whatever stands west of it.
+    expect(stopped.x).toBeLessThan(144);
 
     // ── One of its own ground pickups, through the scene's real press.
     const { pickups, taken } = await page.evaluate(async () => {
@@ -1755,8 +1738,8 @@ test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pic
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
 test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, and back to 2D', async ({ game }) => {
@@ -1803,8 +1786,8 @@ test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, a
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
 test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a pickup, and back to 2D', async ({ game }) => {
@@ -1851,8 +1834,8 @@ test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 
-    // ── J again: the painted camp, Phaser awake.
-    await campTo2dByKey(page, canvas);
+    // ── Back to the painted camp, Phaser awake.
+    await campTo2d(page, canvas);
 });
 
 /*
@@ -2026,5 +2009,5 @@ test('walks the 3D camp by real mouse clicks and faces a held right button', asy
     await holdRightToFace(page, await groundOnScreen(far), 'down');
     expect(await page.evaluate(() => (window as any).__pmdTestApi.playerPos())).toEqual(back);
 
-    await campTo2dByKey(page, canvas);
+    await campTo2d(page, canvas);
 });

@@ -215,6 +215,7 @@ describe('economy claims — Haggler (kecleon-shop-dialog, HAGGLER_DISCOUNT)', (
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
                         getLeader: async () => leader,
+                        getTownLook: async () => ({ leader }),
                         getBag: async () => BAG,
                         canAddToBag: async () => true,
                         spendMoney: async () => true,

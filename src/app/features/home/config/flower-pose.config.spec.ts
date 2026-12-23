@@ -12,7 +12,11 @@ import {
     type FlowerModelBounds,
 } from '../lib/flower-pose-fit';
 import { FLOWER_MODEL_BOUNDS } from './flower-model-bounds.generated';
-import { FLOWER_POSE_ROWS, flowerPoseFor } from './flower-pose.config';
+import { FLOWER_POSE_ROWS, PACK_POSE_ROWS, flowerPoseFor } from './flower-pose.config';
+import { PACK_FLOWER_MODEL_BOUNDS, PACK_FLOWER_SPROUT_BOUNDS } from './pack-flower-bounds.generated';
+import { FLOWER_LEAN_DEFAULT, PACK_LEAN_ROWS, flowerLeanRange } from './flower-sway.config';
+import { flowerSwayFaults, sproutSwayFaults, widestLeanRange } from '../lib/flower-sway';
+import { PACK_BUD_SPECIES, packFlowerModelId, packFlowerRow } from '../../../shared/config/pack-flowers.config';
 
 /**
  * Every species' bud and wilt stay in the bed, over the numbers measured
@@ -42,6 +46,48 @@ describe('a flower\'s pose stays in its bed (FLOWER_POSE_ROWS over the measured 
             const names = FLOWER_MODEL_BOUNDS[species as keyof typeof FLOWER_MODEL_BOUNDS].heads.map(head => head.name);
             for (const head of Object.keys(row?.budLiftByHead ?? {})) expect(names, species).toContain(head);
         }
+    });
+});
+
+describe('the pack flowers hold the same rules (pack-flowers.config.ts)', () => {
+    const species = FLOWER_SPECIES.filter(id => id !== 'gracidea');
+
+    for (const id of species) {
+        it(`${id}: its wilt, its posed bud and its swing stay in the bed`, () => {
+            const bounds = PACK_FLOWER_MODEL_BOUNDS[id];
+            const pose = flowerPoseFor(id, true);
+            // A bud with a file of its own is never posed. The hyacinth is a clump: a head's nearest tip is another's leaf.
+            const posedBud = !PACK_BUD_SPECIES.has(id) && id !== 'hyacinth';
+            expect(flowerPoseFaults(bounds, pose).filter(fault => posedBud || !fault.includes(': a bud '))).toEqual([]);
+            for (const head of bounds.heads) {
+                expect(flowerLeanRange(id, head.name, true), head.name).toEqual(widestLeanRange(bounds, pose, head.name));
+            }
+            const swing = flowerSwayFaults(bounds, pose, head => flowerLeanRange(id, head, true));
+            expect(swing.filter(fault => posedBud || !fault.includes(': a bud '))).toEqual([]);
+        });
+    }
+
+    it('measured the file each species blooms as, and names only heads it has', () => {
+        for (const id of species) {
+            const slot = packFlowerModelId(id, 'bloom');
+            expect(slot).toBe(`plant_${id}_bloom`);
+            expect(PACK_FLOWER_MODEL_BOUNDS[id].file).toBe(`${slot}.phone.glb`);
+            const names = PACK_FLOWER_MODEL_BOUNDS[id].heads.map(head => head.name);
+            for (const head of [...Object.keys(PACK_POSE_ROWS[id]?.budLiftByHead ?? {}), ...Object.keys(PACK_LEAN_ROWS[id] ?? {})]) {
+                expect(names, id).toContain(head);
+            }
+        }
+        expect(sproutSwayFaults(PACK_FLOWER_SPROUT_BOUNDS, FLOWER_LEAN_DEFAULT)).toEqual([]);
+    });
+
+    it('gives an open flower its own bud, the lotus its own seed and sprout, and the retired Gracidea nothing', () => {
+        expect(packFlowerModelId('daisy', 'bud')).toBe('plant_daisy_bud');
+        expect(packFlowerModelId('tulip', 'bud')).toBe('plant_tulip_bloom');
+        expect(packFlowerModelId('rose', 'wilted')).toBe('plant_rose_bloom');
+        expect(packFlowerModelId('rose', 'seed')).toBe('plant_seed');
+        expect(packFlowerModelId('lotus', 'sprout')).toBe('plant_lotus_sprout');
+        expect(packFlowerModelId('gracidea', 'bloom')).toBeNull();
+        expect(packFlowerRow('plant_seed')).toMatchObject({ tiered: true, scale: 0.5, status: 'shipped' });
     });
 });
 

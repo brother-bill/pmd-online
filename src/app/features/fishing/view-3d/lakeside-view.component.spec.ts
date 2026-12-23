@@ -31,6 +31,9 @@ import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../
 import { LakesideViewComponent } from './lakeside-view.component';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import type { FestivalId } from '../../story/lib/festival-afterglow';
+import type { CampSeason } from '../../../shared/config/pack-seasons.config';
+import type { LakesideGrass } from './lakeside-grass';
+import type { LakeTextures } from './lakeside-textures';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -64,6 +67,7 @@ function fakeClock(iso: string) {
     const listeners = new Set<() => void>();
     return {
         now: () => now,
+        gameDay: () => iso.slice(0, 10),
         ensureSynced: async () => true,
         onSync: (listener: () => void) => {
             listeners.add(listener);
@@ -1247,6 +1251,23 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         lake.dispose();
         expect(gpu.dispose).toHaveBeenCalledOnce();
         expect(gpu.forceContextLoss).toHaveBeenCalledOnce();
+    });
+
+    it('paints the bank in the season the pond wears, and stands no grass in the snow', () => {
+        stubFrames();
+        const bank = (season?: CampSeason) => {
+            const { lake } = build({ season });
+            const { textures, grass } = lake as unknown as { textures: LakeTextures; grass: LakesideGrass };
+            const seen = { ground: textures.grass.mean.getHex(), sand: textures.sand.mean.getHex(), tufts: grass.scattered };
+            lake.dispose();
+            return seen;
+        };
+        const plain = bank();
+        expect(bank('summer')).toEqual(plain);
+        const seasons = (['spring', 'autumn', 'winter'] as const).map(bank);
+        expect(new Set([plain, ...seasons].map(({ ground }) => ground)).size).toBe(4);
+        expect(seasons.map(({ sand }) => sand)).toEqual([plain.sand, plain.sand, plain.sand]);
+        expect(seasons.map(({ tufts }) => tufts)).toEqual([plain.tufts, plain.tufts, 0]);
     });
 
     it('builds at the row Auto guessed from the context’s GPU, and moves with the store live', () => {

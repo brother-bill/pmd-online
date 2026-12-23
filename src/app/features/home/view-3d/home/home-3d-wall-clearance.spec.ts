@@ -11,7 +11,7 @@ import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../../shared/lib/t
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { ROOM_ORIGIN, roomWalkBounds } from '../../scenes/room-map';
-import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, home3dScaleWithin, home3dUpdateWithin } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth } from './home-3d-actors';
 import { home3dShell } from './home-3d-layout';
 
 /**
@@ -96,10 +96,7 @@ interface Drawn {
 /**
  * `Home3dScene.drawActor`, a second of frames on: anchor at last frame's x,
  * update, clamp inside the walls, anchor again. The clamp reads the reach at
- * LAST frame's x, and the reach grows a little as the anchor moves away from
- * a close camera, so the first frames after a stop can sit a few hundredths
- * of a world unit off; a resting body (what the e2e probe reads, after
- * `leanInto` has settled) is at the fixed point.
+ * LAST frame's x.
  */
 function draw(billboard: PmdBillboard, camera: THREE.PerspectiveCamera, viewportPx: THREE.Vector2, shell: ReturnType<typeof home3dShell>, feet: { x: number; z: number }, capped: boolean): Drawn {
     const width = capped ? home3dRoomBodyWidth(shell) : null;
@@ -109,13 +106,14 @@ function draw(billboard: PmdBillboard, camera: THREE.PerspectiveCamera, viewport
         tint: new THREE.Color(1, 1, 1),
         worldPerTexel: HOME_3D.worldPerTexel,
         upright: PMD_BILLBOARD_SET_FRONT,
+        maxWidth: width,
     };
     let x = feet.x;
     for (let frame = 0; frame < 60; frame++) {
         const anchor = new THREE.Vector3(x, 0, feet.z);
         billboard.setAnchor(anchor);
-        home3dUpdateWithin(billboard, 0, view, width, anchor);
-        x = home3dActorInsideWalls(feet.x, billboard.drawnHalfWidths(camera), shell);
+        billboard.update(0, view);
+        x = home3dActorInsideWalls(feet.x, billboard.drawnHalfWidths(), shell);
         billboard.setAnchor(new THREE.Vector3(x, 0, feet.z));
     }
     return { x, ...billboard.reach(camera), pxPerTexel: billboard.pxPerTexel };
@@ -135,7 +133,6 @@ const ROOMS = BALANCE.homeRoomsByTier.flatMap((rooms, tier) => rooms.map(([w, h]
 
 describe('the walker in the 3D room stays wholly inside its walls, every tier, every size (owner playtest 2026-11-21)', () => {
     /** Where even 1 px a texel was wider than the floor, filled by the room tests above, read by the one after them. */
-    const floored: string[] = [];
 
     it('reads a room for every tier from 1 up, and the tent (tier 0) has none', () => {
         expect(BALANCE.homeRoomsByTier[0]).toEqual([]);
@@ -175,15 +172,6 @@ describe('the walker in the 3D room stays wholly inside its walls, every tier, e
                                     expect(drawn.upright, where).toBe(true);
                                     expect(drawn.depthZ, where).toBeGreaterThan(shell.wallZ);
                                     // The side walls: its widest texels inside both faces…
-                                    expect(drawn.pxPerTexel, where).toBeGreaterThanOrEqual(1);
-                                    if (drawn.pxPerTexel === 1 && drawn.left + drawn.right > shell.floor.w) {
-                                        // …unless even 1 px a texel is wider than the floor (the floor of the
-                                        // integer scale, D7): then it stands in the middle, as little in
-                                        // either wall as can be drawn.
-                                        floored.push(`tier ${room.tier} ${room.id} w=${room.w}: ${body.frame.join('×')} ${where}`);
-                                        expect(drawn.x, where).toBeCloseTo(shell.floor.x, 6);
-                                        continue;
-                                    }
                                     expect(drawn.x - drawn.left, where).toBeGreaterThanOrEqual(faceL - TOUCH);
                                     expect(drawn.x + drawn.right, where).toBeLessThanOrEqual(faceR + TOUCH);
                                 }
@@ -194,14 +182,6 @@ describe('the walker in the 3D room stays wholly inside its walls, every tier, e
             }
         });
     }
-
-    it('reaches the 1 px a texel floor only with a whole attack frame, in the 8-wide rooms, on the small pane zoomed all the way out', () => {
-        // Whole frames over-state a body (the room measures its opaque texels): 0384's widest frame is 176 texels with its padding.
-        for (const line of floored) {
-            expect(line).toMatch(new RegExp(`^tier \\d (main|back) w=8: ${BODIES[2].frame.join('×')} .* buffer=480 `));
-            expect(line).toMatch(new RegExp(`dist=(${HOME_3D_STAGE.maxDistance}|13\\.2|12\\.35)`));
-        }
-    });
 
     it('without the width cap, the widest frame reaches into the cabin\'s walls: the cap is what holds it', () => {
         const room = ROOMS.find(candidate => candidate.tier === 1)!;
@@ -219,40 +199,5 @@ describe('the walker in the 3D room stays wholly inside its walls, every tier, e
             }
         }
         expect(through).toBeGreaterThan(0);
-    });
-});
-
-describe('home3dScaleWithin (the whole scale a body may be drawn at to fit the floor)', () => {
-    it('keeps a scale that fits or has no cap, and steps down whole scales until it fits, never below 1', () => {
-        // 1 world a scale step: 3 world across at scale 3.
-        expect(home3dScaleWithin(3, 3, null)).toBe(3);
-        expect(home3dScaleWithin(3, 3, 3)).toBe(3);
-        expect(home3dScaleWithin(3, 3, 2.5)).toBe(2);
-        expect(home3dScaleWithin(3, 3, 1.9)).toBe(1);
-        expect(home3dScaleWithin(3, 3, 0.4)).toBe(1);
-    });
-
-    it('draws the billboard at exactly that scale, pixel-exact, and lets it be when it fits', () => {
-        const shell = home3dShell({ id: 'main', w: 8, h: 6 });
-        const camera = stageCamera(shell, 0, HOME_3D_STAGE.startDistance);
-        const viewportPx = new THREE.Vector2(1920, 1080);
-        const anchor = new THREE.Vector3(0, 0, shell.wallZ);
-        const billboard = new PmdBillboard(sheetOf([64, 64]), { facing: { x: 0, z: -1 } });
-        billboard.setAnchor(anchor);
-        const view: BillboardView = { camera, viewportPx, tint: new THREE.Color(1, 1, 1), worldPerTexel: HOME_3D.worldPerTexel };
-        home3dUpdateWithin(billboard, 0, view, null, anchor);
-        const free = billboard.pxPerTexel;
-        const reach = billboard.drawnHalfWidths(camera);
-        const across = reach.left + reach.right;
-        expect(free).toBeGreaterThan(2);
-        home3dUpdateWithin(billboard, 0, view, across + 1e-6, anchor);
-        expect(billboard.pxPerTexel).toBe(free);
-        home3dUpdateWithin(billboard, 0, view, across - 1e-6, anchor);
-        expect(billboard.pxPerTexel).toBe(free - 1);
-        const smaller = billboard.drawnHalfWidths(camera);
-        expect(smaller.left + smaller.right).toBeCloseTo((across * (free - 1)) / free, 9);
-        home3dUpdateWithin(billboard, 0, view, across / free / 2, anchor);
-        expect(billboard.pxPerTexel).toBe(1);
-        billboard.dispose();
     });
 });

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
+import type { CampSeasonSet } from './camp-3d-season';
 import { campBiome, type CampBiomeDrop, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -15,6 +16,9 @@ import {
     GraphicsFrameCap,
     graphicsPixelRatio,
     graphicsPreset,
+    LIVE_RENDERERS,
+    releaseRenderer,
+    webglGpuRenderer,
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
@@ -25,14 +29,13 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, readPixelsOnCpu, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { particleSheetPath } from '../../../../shared/lib/three/particle-sheet-path';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
-import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
+import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
@@ -117,6 +120,8 @@ export interface Camp3dSceneOptions {
     readonly limits?: GraphicsLimits;
     /** A row or the town clock's blend of the three (`campTimeAtTime`); absent, `CAMP_3D.look.defaultTime` (golden hour). */
     readonly timeOfDay?: CampTimeOfDay | CampTimeBlend;
+    /** The season the camp wears (`camp-3d-season.ts`, its own chunk); absent, the camp's own look. */
+    readonly season?: CampSeasonSet | null;
     /** Today's garden day, for the flowers' looks. */
     readonly gardenDay?: string;
     /** The furniture rows; absent, the registry. A spec hands in its own. */
@@ -285,6 +290,8 @@ function heapBytes(): number | null {
 export class Camp3dScene {
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
+    /** The sun's shadow map, drawn again only when a caster or the sun moved. */
+    private readonly shadows: StaticShadows;
     private readonly camera = new THREE.PerspectiveCamera(
         CAMP_3D.view.cameraFovDeg, 1, CAMP_3D.view.cameraNear, CAMP_3D.view.cameraFar,
     );
@@ -292,7 +299,7 @@ export class Camp3dScene {
     private readonly pivot = new THREE.Vector3();
     /** The arm's share in use (`clearArm`): eased back out, snapped in. */
     private arm = 1;
-    /** What the lens keeps clear of: the forest drawn now and the scenery standing (`refreshLensBounds`). */
+    /** What the lens keeps clear of: the scenery standing (`refreshLensBounds`). */
     private lensBounds: readonly FoliageBound[] = [];
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
@@ -320,6 +327,8 @@ export class Camp3dScene {
     private readonly waters: readonly CampPond[];
     /** The pieces with falls painted on (`CAMP_FALLS_KIND`, the Spring's ledge): none, no falls chunk. */
     private readonly ledges: readonly SceneryPlacement[];
+    /** The ground with its low rocks on it, which the actors' feet stand on (`campStepField`). */
+    private readonly stepField: CampHeightfield;
     /** Their falls, moving, once the chunk lands (`updateFalls`). */
     private falls: Camp3dFallsChunk.CampFalls | null = null;
     private fallsLoading: Promise<void> | null = null;
@@ -334,6 +343,8 @@ export class Camp3dScene {
     private clouds: Camp3dCloudsChunk.CampCloudSea | null = null;
     private cloudsLoading: Promise<void> | null = null;
     private readonly foliage: CampFoliage;
+    /** The forest dressed for its season (`Camp3dSceneOptions.season`), or none to wait for. */
+    private seasonWorn: Promise<void> | null = null;
     /** The flower models growing wild, where the biome lists them (`cover.wildFlowers`): their own chunk. */
     private readonly wildFlowers: CampLazyWildFlowers | null;
     /** What `PmdModelLibrary.load` hands back for a model it has no file for: the wild flowers' "none". */
@@ -404,8 +415,6 @@ export class Camp3dScene {
     }>();
     /** Scratch for `plotToCanvas`. */
     private readonly projected = new THREE.Vector3();
-    /** The one size every actor's sprite is drawn at this draw, whatever its depth (`HOME_3D.actorSteadySize`). */
-    private readonly steady = new ActorSteadyScale(HOME_3D.actorSteadySize);
     /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the props. */
     private readonly rocks = new Map<string, number>();
     /**
@@ -482,11 +491,6 @@ export class Camp3dScene {
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
     private readonly yardSquare: Camp3dPlotRect | null;
 
-    /** How a change of the actors' whole scale eases in: `HOME_3D.actorScaleEase`, none (a snap) under reduced motion. */
-    private get scaleEase(): ActorScaleEaseConfig | undefined {
-        return this.reducedMotion ? undefined : HOME_3D.actorScaleEase;
-    }
-
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
         // The docked editor's source draws no walker: nobody to wait for.
@@ -524,9 +528,10 @@ export class Camp3dScene {
             this.renderer.toneMapping = THREE.CustomToneMapping;
             this.renderer.shadowMap.type = THREE.PCFShadowMap;
             this.renderer.shadowMap.enabled = false;
+            this.shadows = new StaticShadows(this.renderer.shadowMap);
 
             // The camp's biome (doc 67 §14): what grows, lies and shines round it.
-            const biome = campBiome(this.facts.terrainId);
+            const biome = options.season?.biome ?? campBiome(this.facts.terrainId);
             this.world = campWorld(this.field, this.facts, biome.world);
             this.look = new CampLook(this.scene, this.uniforms, biome.look, this.facts.terrainId);
             built.push(this.look);
@@ -556,6 +561,7 @@ export class Camp3dScene {
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
             this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
+            this.stepField = options.crowns.stepField(sceneryPlacements, this.world);
             // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
             // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
             const keepOut = [
@@ -579,7 +585,7 @@ export class Camp3dScene {
             // Staged, the chunk is fetched now but the lawn built only after the reveal, compiled, then grown in.
             this.grass = new CampLazyLawn(blades
                 ? () => Promise.all([this.loadBladeGrass(), this.staging.opened]).then(([chunk]) => chunk.campLawn(this.world, this.uniforms, {
-                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades, cover: biome.grass.cover,
                 })).then(lawn => this.compiles.arrive(lawn.group, () => !this.disposed).then(() => {
                     this.growLawn();
                     return lawn;
@@ -643,15 +649,19 @@ export class Camp3dScene {
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
+            // Hidden until it wears its season, so no wood of another is ever shown.
+            this.seasonWorn = options.season?.dress(this.foliage, this.models, this.uniforms, () => {
+                this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
+                this.shadows.invalidate();
+            }) ?? null;
+            LIVE_RENDERERS.add(this.renderer);
         } catch (error) {
             this.disposed = true;
             for (const part of built.reverse()) part.dispose();
             this.models.dispose();
             this.sprites.dispose();
             this.textures.dispose();
-            this.renderer.dispose();
-            this.renderer.renderLists.dispose();
-            this.renderer.forceContextLoss();
+            releaseRenderer(this.renderer);
             this.scene.clear();
             throw error;
         }
@@ -713,6 +723,7 @@ export class Camp3dScene {
             settledWithin(Promise.all([this.props.settled(), this.leaderShown]), limitMs),
             this.props.houseSettled(),
             this.cloudsLoading,
+            this.seasonWorn && settledWithin(this.seasonWorn, limitMs),
         ]).then(() => this.precompile(this.drawnObjects(this.camera)));
         return this.reveal;
     }
@@ -968,6 +979,7 @@ export class Camp3dScene {
     redraw(dt = 0): void {
         // The grade is one uniform per page: this view's, for this draw.
         this.look.rig.applyGrade(this.renderer);
+        if (this.renderer.shadowMap.enabled) this.shadows.step(this.scene, this.look.sun);
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
     }
@@ -1012,18 +1024,6 @@ export class Camp3dScene {
         const at = this.projected.set(ground.x, ground.y + lift, ground.z).project(this.camera);
         if (!(at.z > -1 && at.z < 1)) return null;
         return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
-    }
-
-    /**
-     * A height over an actor's feet at a plot-world px (a chat line's, a
-     * story glyph's: `CAMP_3D.chatHeadWorld`), as high as the body is DRAWN
-     * there: the actors hold one size whatever their depth
-     * (`ActorSteadyScale`), so a head far behind the pivot is higher over
-     * its feet than perspective puts it, and one in front lower.
-     */
-    actorLift(px: number, py: number, lift: number): number {
-        const feet = this.field.toWorld(px, py);
-        return lift * this.steady.worldScaleAt(this.camera.position.distanceTo(this.projected.set(feet.x, feet.y, feet.z)));
     }
 
     /**
@@ -1291,9 +1291,7 @@ export class Camp3dScene {
         this.compileTarget?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
-        this.renderer.dispose();
-        this.renderer.renderLists.dispose();
-        this.renderer.forceContextLoss();
+        releaseRenderer(this.renderer);
         this.scene.clear();
     }
 
@@ -1377,6 +1375,7 @@ export class Camp3dScene {
         // too, and so does the furniture pool's share of the light count.
         const fireLight = this.props.applyFireGraphics(settings);
         const lampLights = this.lamps.applyGraphics(settings);
+        if (resized) this.shadows.invalidate();
         if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight || lampLights) {
             this.renderer.shadowMap.enabled = shadows;
             // Turning the shadow map on or off changes every lit program.
@@ -1577,9 +1576,7 @@ export class Camp3dScene {
         const texture = (art: ParticleFlipbookSheet) => this.textures.image(particleSheetPath(art));
         const dig = new chunk.Camp3dDigOutline(this.field);
         const water = new chunk.Camp3dWater(this.field, { sheet, texture });
-        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y),
-            liftScale: feet => this.steady.worldScaleAt(this.camera.position.distanceTo(this.projected.set(feet.x, feet.y, feet.z))),
-        });
+        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y) });
         this.scene.add(dig.mesh, water.group, emotes.group);
         this.walkEffects = { dig, water, emotes };
         return this.walkEffects;
@@ -1622,7 +1619,7 @@ export class Camp3dScene {
             this.fallsLoading = this.loadFalls().then(
                 chunk => {
                     if (this.disposed) return;
-                    this.falls = new chunk.CampFalls(this.ledges, this.world, campBiome(this.facts.terrainId).water);
+                    this.falls = new chunk.CampFalls(this.ledges, this.world, this.foliage.biome.water);
                     this.falls.setLook(this.look);
                     this.scene.add(this.falls.group);
                     this.updateFalls();
@@ -1761,7 +1758,7 @@ export class Camp3dScene {
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
     private startPivot(): StageSetPoint {
-        const leader = camp3dActors(this.field, this.options.source.frame())[0];
+        const leader = camp3dActors(this.stepField, this.options.source.frame())[0];
         if (leader) return leader.anchor;
         const { yardOrigin, yard } = this.facts;
         const half = yard ? { x: (yard.w * CELL_PX) / 2, y: (yard.h * CELL_PX) / 2 } : { x: 0, y: 0 };
@@ -1821,11 +1818,6 @@ export class Camp3dScene {
             lights: this.lights,
             // Sorted upright, so the house behind the doorstep never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
-            // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
-            scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
-            scaleHysteresisPx: this.steady.hysteresisPx,
-            // …and a change of that size (a zoom) eased in, not jumped (owner 2026-11-29).
-            scaleEase: this.scaleEase,
         });
     };
 
@@ -1869,7 +1861,7 @@ export class Camp3dScene {
         // A source with no walker (the docked editor's) hands its garden on its own.
         const restage = this.garden.sync(frame ? frame.garden : this.options.source.garden?.() ?? undefined);
         if (restage) this.restageYard(restage);
-        const actors = camp3dActors(this.field, frame);
+        const actors = camp3dActors(this.stepField, frame);
         const leader = actors[0];
         // The first frame with a leader stands the camera on it, unless the editor or a story already has the camera.
         if (leader && !this.cameraOnLeader) {
@@ -1885,8 +1877,6 @@ export class Camp3dScene {
         this.keepLensClear(dt);
         // A zoom or a turn: what its goal will draw, asked for before the ease brings it in.
         if (this.frames > 0) this.aboutToDraw(pose);
-        // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
-        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.viewport.y, nowMs, this.scaleEase);
         this.look.follow(this.pivot, this.camera);
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);
@@ -1928,7 +1918,7 @@ export class Camp3dScene {
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
-        this.actors.drawShadows(this.camera);
+        this.actors.drawShadows();
         this.redraw(dt);
         this.compiles.step(performance.now() - nowMs);
         this.frames += 1;
@@ -1956,19 +1946,19 @@ export class Camp3dScene {
         return this.hover;
     }
 
-    /**
-     * Shorten the camera's arm until the lens stands clear of every tree and
-     * bush (`clearArm`, owner playtest 2026-11-04), and point the foliage's
-     * fade at the leader. In at once, so no frame is drawn from inside a
-     * plant; back out eased, unless motion is reduced.
-     */
     private refreshLensBounds(): void {
-        const scenery = this.scenery.bounds();
-        this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
+        this.lensBounds = this.scenery.bounds();
     }
 
+    /**
+     * Shorten the camera's arm until the lens stands clear of every standing
+     * model (`clearArm`, owner playtest 2026-11-04): in at once, so no frame
+     * is drawn from inside one; back out eased, unless motion is reduced.
+     * Point the foliage's fade at the leader, and have it take away the
+     * trees the lens stands in, eased the same.
+     */
     private keepLensClear(dt: number): void {
-        const { arm } = CAMP_3D.cameraClear;
+        const { arm, fade } = CAMP_3D.cameraClear;
         const bounds = this.lensBounds;
         const clear = clearArm(this.pivot, this.camera.position, bounds, arm);
         if (clear <= this.arm || this.reducedMotion) {
@@ -1985,7 +1975,9 @@ export class Camp3dScene {
             this.camera.updateMatrixWorld();
         }
         this.uniforms.uFocus.value.copy(this.pivot);
-        this.uniforms.uFadeOn.value = 1;
+        const { uFadeOn } = this.uniforms;
+        const inside = insideAnyBound(this.camera.position, this.foliage.solidBounds, fade.beside) ? 2 : 1;
+        uFadeOn.value = this.reducedMotion || !uFadeOn.value ? inside : uFadeOn.value + (inside - uFadeOn.value) * (1 - Math.exp(-2 * arm.easeOut * dt));
     }
 
     private readonly contextLost = (event: Event): void => {

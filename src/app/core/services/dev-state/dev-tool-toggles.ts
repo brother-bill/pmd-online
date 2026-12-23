@@ -18,6 +18,7 @@ export const DEV_TOOL_TOGGLES = [
     'bossPhaseScenes',
     'colliderMarkers',
     'netcodeLog',
+    'classicCamp',
 ] as const;
 
 export type DevToolToggle = (typeof DEV_TOOL_TOGGLES)[number];

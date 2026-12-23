@@ -41,9 +41,9 @@ import type { GalleryRow } from './asset-gallery';
  *     its live manifest carries, so these never 404 — they silently fall back
  *     (the swatch draws its static atlas twin, the prop gets the ellipse).
  *     The structures' default interior sheets (`home-style.config.ts`,
- *     ticket #1583) are the third family, and fall back the swatch way;
- *     the starter tents (`house-registry.ts`, part 4) the fourth, which
- *     draw the plain tent.
+ *     ticket #1583) are the third family, and fall back the swatch way.
+ *     A starter's tent or house is none of them: 2D draws the plain ones
+ *     for every hero (owner 2026-12-21), so no starter needs a sheet.
  *     Silent is exactly why they belong in a ledger, and a key that LANDS
  *     leaves it with no code change: `Shadow_Blob.None` did on 2026-09-15,
  *     the day after this was written, which is the ledger working.
@@ -262,47 +262,6 @@ export function homeStyleSheetRows(sheets: readonly string[]): SheetLedgerInput[
             category: isWall ? 'wallpaper' : 'floor',
             sheet,
             fallback: 'draws its style still atlas tile',
-        };
-    });
-}
-
-/**
- * Ledger inputs for the starter tents (ticket #1583, part 4) —
- * `Tent_<Species>.None`, one per starter line, named in `house-registry.ts`.
- *
- * Built from the KEY alone, like `homeStyleSheetRows`, so the audit's scan
- * and the app's own `starterTentSheets()` produce identical rows. Scene
- * chrome: the tent is a structure on the plot, and no shop sells one.
- */
-export function starterTentSheetRows(sheets: readonly string[]): SheetLedgerInput[] {
-    return sheets.map(sheet => {
-        const species = /^Tent_([A-Za-z]+)\.None$/.exec(sheet)?.[1] ?? sheet;
-        return {
-            id: `tent_${species.toLowerCase()}`,
-            label: `${species} starter tent`,
-            category: 'chrome',
-            sheet,
-            fallback: 'draws the plain tent',
-        };
-    });
-}
-
-/**
- * Ledger inputs for the hero houses (#2474) — `House_Hero_<Species>_V1.None`,
- * one per starter line, named in `house-registry.ts`. Built from the key
- * alone, like `starterTentSheetRows`, so the audit's scan and the app's own
- * `heroHouseSheets()` produce identical rows. The night twin is not a row: a
- * day sheet without one is a drawable daytime house, never a placeholder.
- */
-export function heroHouseSheetRows(sheets: readonly string[]): SheetLedgerInput[] {
-    return sheets.map(sheet => {
-        const species = /^House_Hero_([A-Za-z]+)_V1\.None$/.exec(sheet)?.[1] ?? sheet;
-        return {
-            id: `house_hero_${species.toLowerCase()}`,
-            label: `${species} hero house`,
-            category: 'chrome',
-            sheet,
-            fallback: 'draws the plain house',
         };
     });
 }

@@ -51,6 +51,12 @@ export function atRoomDoor(room: RoomLayout, cell: Cell): boolean {
     return cell.x === door.x && cell.y === door.y;
 }
 
+/** One step off the front door's cell: to either side of it, or in front. */
+export function besideRoomDoor(room: RoomLayout, cell: Cell): boolean {
+    const door = roomDoor(room);
+    return Math.abs(cell.x - door.x) + Math.abs(cell.y - door.y) === 1;
+}
+
 /**
  * A door from one room of the house to another (owner playtest 2026-11-21:
  * the back room is a door you walk into, and the front door only ever

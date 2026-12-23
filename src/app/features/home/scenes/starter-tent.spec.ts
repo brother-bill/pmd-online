@@ -8,7 +8,8 @@ import { PlotScene } from './plot.scene';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**
- * The starter tent on the plot (ticket #1583, part 4), through the scene's
+ * The tent on the plot: the regular one for every starter (owner
+ * 2026-12-21), while the 3D camp still hears whose it is; through the scene's
  * own `viewStructure` / `createStructure` with stand-ins for its services —
  * the `plot-lighting.spec.ts` way, without constructing Angular.
  */
@@ -59,32 +60,30 @@ function scene(opts: {
     return { subject, drawn };
 }
 
-describe('PlotScene — the starter tent', () => {
-    it('draws the hero\'s tent at tier 0 once its sheet is live', async () => {
+describe('PlotScene — one tent for every starter', () => {
+    it('draws the regular tent for a hero on a starter line, though that line\'s sheet is live', async () => {
         const { subject, drawn } = scene({ live: ['Tent.Flip', 'Tent_Charmander.None'], heroTent: 'tent_charmander' });
-        await methods.createStructure.call(subject);
-        expect(subject.structure?.id).toBe('tent_charmander');
-        expect(drawn).toEqual(['Tent_Charmander.None']);
-    });
-
-    it('draws the plain tent while the themed sheet is missing', async () => {
-        const { subject, drawn } = scene({ live: ['Tent.Flip'], heroTent: 'tent_charmander' });
         await methods.createStructure.call(subject);
         expect(subject.structure).toBe(getHouse('tent'));
         expect(drawn).toEqual(['Tent.Flip']);
+        // The 3D camp asks for this one's model (`intended`).
+        expect(subject.standingStructure().id).toBe('tent_charmander');
     });
 
-    it('a visitor sees the host\'s themed tent at tier 0, and the plain house from tier 1', () => {
+    it('draws the same tent for a hero on no line', async () => {
+        const { subject, drawn } = scene({ live: ['Tent.Flip'] });
+        await methods.createStructure.call(subject);
+        expect(subject.structure).toBe(getHouse('tent'));
+        expect(drawn).toEqual(['Tent.Flip']);
+        expect(subject.standingStructure().id).toBe('tent');
+    });
+
+    it('a visitor sees the regular tent at tier 0 and the plain house from tier 1, whatever the host\'s starter', () => {
         const live = ['Tent.Flip', 'Tent_Pikachu.None', 'House_Normal.None'];
-        expect(scene({ live, snapshot: { house: 'tent_pikachu', tier: 0 } }).subject.viewStructure().id)
-            .toBe('tent_pikachu');
-        expect(scene({ live, snapshot: { house: 'tent_pikachu', tier: 1 } }).subject.viewStructure().id)
-            .toBe('house');
+        const at = (tier: number) => scene({ live, snapshot: { house: 'tent_pikachu', tier } }).subject;
+        expect(at(0).viewStructure()).toBe(getHouse('tent'));
+        expect(at(0).standingStructure().id).toBe('tent_pikachu');
         // Without the accepted V2 sheet that plain house is its legacy painting.
-        expect(scene({ live, snapshot: { house: 'tent_pikachu', tier: 1 } }).subject.viewStructure())
-            .toBe(getHouse('house')!.visual!.legacy);
-        // The visitor's own manifest decides: no art here, the plain tent.
-        expect(scene({ live: ['Tent.Flip'], snapshot: { house: 'tent_pikachu', tier: 0 } }).subject.viewStructure().id)
-            .toBe('tent');
+        expect(at(1).viewStructure()).toBe(getHouse('house')!.visual!.legacy);
     });
 });

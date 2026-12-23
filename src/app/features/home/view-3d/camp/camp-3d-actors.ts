@@ -13,7 +13,7 @@ import type { CampHeightfield } from './camp-heightfield';
  * plot-world px; `anchor` and `feetY` are world units.
  */
 export interface Camp3dActor extends Home3dActor {
-    /** The ground's height under the feet: `field.heightAt` at the frame's px. */
+    /** The ground's height under the feet: `field.toWorld` at the frame's px. */
     readonly feetY: number;
     /** Drawn this frame? False only for a story's cast member faded out or hidden. */
     readonly visible: boolean;
@@ -25,7 +25,8 @@ export interface Camp3dActor extends Home3dActor {
  * it), then the ghosts, the residents and the stage's actors in the frame's
  * order. Ids are the room's (`leader`, `peer:<id>`, `roster:<id>`), so a
  * billboard means the same actor in either view, and a cast member is
- * `stage:<id>` (B3D-12).
+ * `stage:<id>` (B3D-12). The scene hands in the ground with
+ * its low rocks on it (`campStepField`), so the feet step up on one.
  */
 export function camp3dActors(field: CampHeightfield, frame: PlotFrame | null): Camp3dActor[] {
     if (!frame) return [];

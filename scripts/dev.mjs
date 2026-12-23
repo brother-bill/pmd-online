@@ -3,9 +3,14 @@
 //
 // The dev build's `assetBaseUrl` is `/assets-local` (environment.ts), the same
 // same-origin path the community build uses. This script serves the asset
-// folder on a free local port and starts `ng serve` with a proxy for that one
+// folder on a free local port and starts `ng serve` with a proxy for that
 // path, so the folder never enters Angular's asset pipeline or its file
 // watcher (a full tree is ~460,000 files).
+//
+// `/api` goes to an api-time on this machine (`PMD_API_URL`, by default
+// http://127.0.0.1:3000), as nginx does for local1.pmd-online.com. With none
+// running those requests fail and the game plays as it does offline. Without
+// the proxy, `ng serve` would answer them with index.html.
 //
 // The folder is `PMD_ASSETS_DIR` when set, otherwise `assets-local/` in this
 // app (gitignored; a symlink is fine). README.md, "Assets", says where a copy
@@ -26,6 +31,11 @@ const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The path the dev build loads assets from (`environment.ts`'s `assetBaseUrl`). */
 export const ASSET_PATH = '/assets-local';
+/** The path the dev build calls the backend on (`environment.ts`'s `apiBaseUrl`). */
+export const API_PATH = '/api';
+/** Points the dev server at an api-time somewhere else than `API_DEFAULT`. */
+export const API_URL_ENV = 'PMD_API_URL';
+export const API_DEFAULT = 'http://127.0.0.1:3000';
 /** Points the dev server at an asset folder somewhere else on the machine. */
 export const ASSET_DIR_ENV = 'PMD_ASSETS_DIR';
 /**
@@ -75,9 +85,12 @@ export function describeAssetDir(dir) {
     return { level: 'ok', lines: [`Serving game assets from ${dir}.`] };
 }
 
-/** The `ng serve` proxy config: the one asset path, to the local server. */
-export function proxyConfig(port) {
-    return { [ASSET_PATH]: { target: `http://127.0.0.1:${port}`, secure: false, changeOrigin: false } };
+/** The `ng serve` proxy config: the asset path to the local asset server, the API to api-time. */
+export function proxyConfig(port, env = process.env) {
+    return {
+        [ASSET_PATH]: { target: `http://127.0.0.1:${port}`, secure: false, changeOrigin: false },
+        [API_PATH]: { target: env[API_URL_ENV]?.trim() || API_DEFAULT, secure: false, changeOrigin: false },
+    };
 }
 
 /**

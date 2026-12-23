@@ -94,6 +94,7 @@ describe('balance.config', () => {
                 'homeRoomsByTier',
                 'homeSlotsByTier',
                 'homeStorageStacksByTier',
+                'packHomeRoomsByTier',
                 'yardRadiusByTier',
             ].sort(),
         );

@@ -32,13 +32,11 @@ export type CampFurnitureLookup = (furnitureId: string) => FurnitureDef | undefi
  * that comes standing (owner 2026-11-10: the 3D camp stands a themed house
  * as a model, not its sheet on a plane):
  *
- * 1. the structure the plot stands for the owner (`intended`), even while
- *    the CDN lacks its sheets and the plot draws a stand-in, since a model
- *    needs no sheet: a hero house's `house_h1sNN`, a starter tent's
- *    `house_tent_<starter>`;
- * 2. the structure the plot draws (`structure`): the plain house's model
- *    while the hero house's sheets are not up, or that same hero slot when
- *    they are.
+ * 1. the structure the plot stands for the owner (`intended`): a hero
+ *    house's `house_h1sNN`, a starter tent's `house_tent_<starter>`. In 2D
+ *    these are drawn as the plain house and tent (owner 2026-12-21);
+ * 2. the structure the plot draws (`structure`): the plain house's or
+ *    tent's model, and the only one for a hero on no starter line.
  *
  * Every slot a placeholder or a miss, the camp stands the drawn sheet on
  * its plane. Host and visitor read the same facts (a visitor's

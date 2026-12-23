@@ -9,7 +9,7 @@ import {
     LibGameButtonDirective,
     LibGamepadService,
     LibRovingToolbarDirective,
-    LibRovingToolbarItemDirective,
+    LibRovingToolbarItemDirective, LibToolTipDirective,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -85,6 +85,7 @@ async function setup({ bag = [{ itemKey: 'oran_berry', count: 2 } as InventoryIt
                 LibGameButtonDirective,
                 LibRovingToolbarDirective,
                 LibRovingToolbarItemDirective,
+                LibToolTipDirective,
                 PartySidebarComponent,
                 DungeonStatusPanelComponent,
                 DungeonQuickItemsComponent,

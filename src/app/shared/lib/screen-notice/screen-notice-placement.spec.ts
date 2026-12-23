@@ -159,4 +159,14 @@ describe('noticeRectsIntersect', () => {
         expect(noticeRectsIntersect(box(0, 0, 10, 10), box(10, 0, 10, 10))).toBe(false);
         expect(noticeRectsIntersect(box(0, 0, 10, 10), box(0, 10, 10, 10))).toBe(false);
     });
+
+    it('stands at another anchor when the caller names one, and as near to it as is clear', () => {
+        const input = {
+            viewport: { width: 1000, height: 600 }, insets: { top: 20, right: 0, bottom: 0, left: 30 }, margin: 10,
+            size: { width: 100, height: 50 }, anchor: { x: 0, y: 0 },
+        };
+        expect(placeScreenNotice({ ...input, obstacles: [] })).toEqual({ left: 40, top: 30, clear: true });
+        const corner = { left: 0, top: 0, right: 400, bottom: 90 };
+        expect(placeScreenNotice({ ...input, obstacles: [corner] })).toEqual({ left: 40, top: 100, clear: true });
+    });
 });

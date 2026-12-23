@@ -5,10 +5,9 @@ import { Subject, type Observable } from 'rxjs';
  * Whether the mounted walking 3D view's phone row draws the house's HUD
  * buttons itself (owner 2026-11-23 for the camp: on a phone they "should
  * also just be icon buttons in the same panel" as the camera's; 2026-11-30
- * for the house: Residents, Decorate and "2D view" consolidated with the
- * camera's buttons), so the HUD dock does not draw them a second time: the
- * walk hosts leave their "2D view" out, and the house editor its Decorate
- * and Residents.
+ * for the house: Residents and Decorate consolidated with the camera's
+ * buttons), so the HUD dock does not draw them a second time: the house
+ * editor leaves its Decorate and Residents out.
  *
  * Only a WALKING view sets it (`Camp3dViewComponent`, `Home3dViewComponent`
  * in walk mode; the two are never up at once), and it sets it back to false

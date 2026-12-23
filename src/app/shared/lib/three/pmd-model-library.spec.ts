@@ -5,7 +5,8 @@ import { BALANCE } from '../../config/balance.config';
 import { FURNITURE_MATERIAL_GRADES, type FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import type { ModelRow } from '../../config/model-registry';
 import { MATERIAL_GRADE_KEY, materialGradeOf } from './material-grade';
-import { createGltfParser, matteModel, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { matteModel, smoothModel } from './model-finish';
+import { MODEL_FILE, type ModelParser, PmdModelLibrary } from './pmd-model-library';
 import { STAGE_MODEL_MATERIAL } from './stage-look';
 
 const CDN = 'https://cdn.test/';
@@ -382,6 +383,16 @@ describe('PmdModelLibrary', () => {
         expect(lambert.flatShading).toBe(false);
     });
 
+    it('smoothModel never asks for mipmaps of a compressed texture, and samples the ones it brought', () => {
+        const level = { data: new Uint8Array(16), width: 4, height: 4 };
+        const [chain, single] = [[level, level], [level]].map(mipmaps => new THREE.CompressedTexture(mipmaps, 4, 4));
+        const root = new THREE.Group();
+        root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ map: chain, normalMap: single })));
+        smoothModel(root);
+        expect([chain.generateMipmaps, single.generateMipmaps]).toEqual([false, false]);
+        expect([chain.minFilter, single.minFilter]).toEqual([THREE.LinearMipmapLinearFilter, THREE.LinearFilter]);
+    });
+
     it('fetches a tiered row as its tier\'s file, and an untiered one as its own, whatever the tier', async () => {
         const registry: Record<string, ModelRow> = { ...REGISTRY, tree: { ...REGISTRY['tree'], tiered: true } };
         const fetch = cdn({ [`${CDN}models/tree.phone.glb`]: 200, [`${CDN}models/rock.glb`]: 200 });
@@ -541,25 +552,5 @@ describe('PmdModelLibrary', () => {
         release();
         expect(await loading).toBe(placeholder);
         expect(freed).toHaveBeenCalledTimes(1);
-    });
-});
-
-describe('createGltfParser', () => {
-    it('loads GLTFLoader with a Draco decoder and reads a glTF scene', async () => {
-        const parser = await createGltfParser('/draco/');
-        const gltf = JSON.stringify({
-            asset: { version: '2.0' },
-            scene: 0,
-            scenes: [{ nodes: [0] }],
-            nodes: [{ name: 'stand-in' }],
-        });
-        // Copied into this realm's ArrayBuffer: jsdom's TextEncoder hands back
-        // Node's, which GLTFLoader's instanceof check does not recognise.
-        const bytes = new TextEncoder().encode(gltf);
-        const data = new ArrayBuffer(bytes.length);
-        new Uint8Array(data).set(bytes);
-        const scene = await parser.parse(data, '');
-        expect(scene.getObjectByName('stand-in')).toBeDefined();
-        parser.dispose();
     });
 });

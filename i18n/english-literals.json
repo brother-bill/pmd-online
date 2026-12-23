@@ -354,10 +354,6 @@
             "count": 1,
             "reason": "internal 1: GLSL shader source"
         },
-        "src/app/features/home/view-3d/camp/camp-3d-ground-cover.ts": {
-            "count": 1,
-            "reason": "internal 1: GLSL shader source"
-        },
         "src/app/features/home/view-3d/camp/camp-3d-materials.ts": {
             "count": 2,
             "reason": "internal 2: GLSL shader source"
@@ -365,6 +361,14 @@
         "src/app/features/home/view-3d/camp/camp-3d-piece-flames.ts": {
             "count": 1,
             "reason": "internal 1: GLSL shader source"
+        },
+        "src/app/features/home/view-3d/rooms/pack-room-guests.ts": {
+            "count": 1,
+            "reason": "dev-only: names in the Dev tools room preview"
+        },
+        "src/app/features/home/view-3d/rooms/pack-room-tags.ts": {
+            "count": 1,
+            "reason": "dev-only: set names in the Dev tools room preview"
         },
         "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
             "count": 2,
@@ -631,7 +635,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1544,
+            "count": 1552,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -771,7 +775,7 @@
             "reason": "internal 1: CutsceneCancelledError message, never rendered"
         },
         "src/app/shared/lib/gallery/placeholder-art.ts": {
-            "count": 14,
+            "count": 12,
             "reason": "dev-only 14: placeholder gallery / audit:placeholders ledger generator"
         },
         "src/app/shared/lib/http/online-features.ts": {

@@ -202,7 +202,7 @@ the **tutorial plot grant puts it on the PARTNER's own friend area**:
 partner's own Rescue Team row, then its own primary type's fallback zone,
 with no ancestor walk, and `HomeDeedsService.grantPlot()` writes it in the
 same patch as tier 0, onto a save with no ground yet. A Charmander hero with
-a Pikachu partner pitches the Charmander tent in Energetic Forest. A ground
+a Pikachu partner pitches their tent in Energetic Forest. A ground
 already chosen is never rewritten. Ice, Poison, Flying, Psychic/Fairy, Rock and
 Steel fallbacks now have native homes at Frigid Cavern, Poison Swamp, Flyaway
 Forest, Sky Blue Plains, Boulder Cave and Magnetic Quarry respectively.

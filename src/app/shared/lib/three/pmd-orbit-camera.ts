@@ -77,6 +77,13 @@ export interface PmdOrbitCameraOptions {
     readonly orbit: OrbitConfig;
     /** Told each time a two-finger pinch zooms (a view's pinch hint fades on the first). */
     readonly onPinch?: () => void;
+    /**
+     * A view whose lens may be slid about says how far it was pushed, CSS px
+     * (right and down positive): two fingers moving together, and whatever
+     * the view's input hands `pan`. With it, two fingers also twist the view
+     * round. Absent, two fingers only zoom.
+     */
+    readonly onPan?: (dx: number, dy: number) => void;
 }
 
 const TAU = Math.PI * 2;
@@ -149,6 +156,7 @@ export class PmdOrbitCamera {
 
     private reducedMotion: boolean;
     private readonly onPinch: () => void;
+    private readonly onPan: ((dx: number, dy: number) => void) | null;
 
     private readonly held = new Set<OrbitKey>();
     private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -159,6 +167,7 @@ export class PmdOrbitCamera {
         this.reducedMotion = options.reducedMotion;
         this.orbit = options.orbit;
         this.onPinch = options.onPinch ?? (() => undefined);
+        this.onPan = options.onPan ?? null;
         const O = this.orbit;
         this.goal = { az: O.startAzimuth, polar: O.startPolar, dist: O.startDistance };
         this.pose = { ...this.goal };
@@ -211,6 +220,16 @@ export class PmdOrbitCamera {
         this.zoomBy(delta);
     }
 
+    /** Can this view be slid about? Its input then takes the right button, the middle one and Shift for it. */
+    get pans(): boolean {
+        return this.onPan !== null;
+    }
+
+    /** Slide the view by a hand's travel, CSS px. */
+    pan(dx: number, dy: number): void {
+        if (dx || dy) this.onPan?.(dx, dy);
+    }
+
     // ─── worlds 1 and 3: pointers (mouse drag, one-finger drag, pinch) ───
 
     pointerDown(id: number, x: number, y: number): void {
@@ -223,6 +242,7 @@ export class PmdOrbitCamera {
         if (!was) return;
         const dx = x - was.x;
         const dy = y - was.y;
+        const angle = this.twist();
         this.pointers.set(id, { x, y });
         if (this.pointers.size === 1) {
             const { dragRadPerPx } = this.orbit;
@@ -237,6 +257,12 @@ export class PmdOrbitCamera {
             this.onPinch();
         }
         this.pinchSpan = span;
+        if (!this.onPan) return;
+        // The middle of two fingers goes half as far as the one that moved.
+        this.pan(dx / this.pointers.size, dy / this.pointers.size);
+        const turned = this.twist() - angle;
+        // Fingers going round clockwise take the scene with them, the short way.
+        this.orbitBy(-Math.atan2(Math.sin(turned), Math.cos(turned)), 0);
     }
 
     pointerUp(id: number): void {
@@ -329,6 +355,13 @@ export class PmdOrbitCamera {
 
     private zoomBy(delta: number): void {
         this.goal.dist = clamp(this.goal.dist + delta, this.orbit.minDistance, this.orbit.maxDistance);
+    }
+
+    /** The way from the first finger to the second, radians. */
+    private twist(): number {
+        if (this.pointers.size < 2) return 0;
+        const [a, b] = [...this.pointers.values()];
+        return Math.atan2(b.y - a.y, b.x - a.x);
     }
 
     private span(): number {

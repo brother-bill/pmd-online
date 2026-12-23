@@ -61,52 +61,6 @@ export const HOME_3D = {
      */
     actorLight: { knee: 0.55, cap: 0.8 },
     /**
-     * An actor's sprite holds its size while it walks (`ActorSteadyScale`,
-     * `shared/lib/three/pmd-actor-scale.ts`; owner film 2026-11-27: "his
-     * sprite gets smaller slightly which is jarring"). The room AND the
-     * camp read this one object, for every billboard they draw: the leader,
-     * the party's ghosts, the residents, a story's cast.
-     *
-     *  - `depthShare`: how much of an actor's own depth its size still
-     *    follows. 0: every actor is drawn at the view's one whole scale,
-     *    the perspective size of a texel at the camera's pivot, so walking
-     *    never changes it and only the zoom does. 1: each at its own
-     *    perspective size, the old rule, under which the whole scale flipped
-     *    every time a walker's distance crossed a rounding boundary (at
-     *    1080p a camp walker went 6 px a texel to 7, a sixth bigger in one
-     *    frame, inside the follow's own dead zone and ease; zoomed out, 3 to
-     *    4, a third). The price of 0 is that a body far behind the pivot is
-     *    drawn bigger than perspective says and one in front of it smaller;
-     *    raise this toward 1 to give some of that back, in whole steps.
-     *  - `hysteresisPx`: the whole scale changes only once the unrounded
-     *    size is this far past the boundary (screen px a texel), so a zoom
-     *    resting on a boundary never dithers between two sizes.
-     */
-    actorSteadySize: { depthShare: 0, hysteresisPx: 0.1 },
-    /**
-     * How a change of an actor's whole scale eases onto the screen
-     * (`TexelScaleEase`, `shared/lib/three/pmd-actor-scale.ts`; owner
-     * playtest 2026-11-29: the sprites' size steps on a zoom were "very
-     * abrupt/jarring/not smooth"). Every 3D view that draws PMD billboards
-     * reads this one object (the room, the camp, the lake), and the view's
-     * own steady scale eases with the same numbers, so a shadow, a chat line
-     * or an emote over a head moves with the body.
-     *
-     *  - `settleMs`: a critically damped spring that takes a step from rest
-     *    to within 2% of the new size in this long (half of it in ~58 ms,
-     *    90% in ~134 ms at 200). No overshoot from rest, and a step that
-     *    comes in mid-ease keeps the motion's speed (a zoom across two
-     *    boundaries reads as one movement). Its own clock, so the same at
-     *    30 or 144 fps.
-     *  - `snapPx`: within this much of the whole scale (screen px a texel),
-     *    and slowing, the drawn size lands on it exactly, so the art is
-     *    pixel-exact again at rest. At 0.01 that last step is under a pixel
-     *    even across a 64-texel frame.
-     *
-     * Reduced motion snaps (the views hand the billboards no ease).
-     */
-    actorScaleEase: { settleMs: 200, snapPx: 0.01 },
-    /**
      * How high over an actor's feet a chat line hangs in walk mode (doc 23
      * §2): about a standing Pokémon's head, 28 texels. The 2D room's bubble
      * reads the drawn head; a billboard's is this, near enough.

@@ -26,6 +26,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ModelPrefetchService } from '../../../../../core/services/graphics/model-prefetch.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { STAGE_TIMES, type StageTime } from '../../../../../shared/lib/three/stage-time';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -34,7 +35,6 @@ import { MODEL_TIER_ORDER, type ModelManifest } from '../../../../../shared/lib/
 import {
     MODEL_VIEWER_KINDS,
     MODEL_VIEWER_KIND_KEYS,
-    MODEL_VIEWER_TIMES,
     checkingTierProbes,
     filterModelViewerEntries,
     formatBytes,
@@ -51,8 +51,8 @@ import {
     type ModelViewerShown,
     type ModelViewerStage,
     type ModelViewerStageFactory,
-    type ModelViewerTime,
 } from '../../../lib/model-viewer/model-viewer';
+import { ViewButtonsComponent } from '../../../../home/ui/rooms/view-buttons/view-buttons.component';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 
 /**
@@ -89,7 +89,7 @@ const TIER_KEYS: Readonly<Record<ModelTier, string>> = {
     high: 'devTools.modelViewer.tier.high',
 };
 
-const TIME_KEYS: Readonly<Record<ModelViewerTime, string>> = {
+const TIME_KEYS: Readonly<Record<StageTime, string>> = {
     day: 'devTools.modelViewer.time.day',
     golden: 'devTools.modelViewer.time.golden',
     night: 'devTools.modelViewer.time.night',
@@ -142,6 +142,7 @@ type ViewerStatus =
         LibGameMenuComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
+        ViewButtonsComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t('devTools.modelViewer.title')" scroll="child">
@@ -198,6 +199,7 @@ type ViewerStatus =
                         <div class="stage-row">
                             <div class="stage" #stageHost data-testid="model-viewer-stage" (wheel)="onWheel($event)">
                                 <canvas #canvas class="canvas" [attr.aria-label]="stageAria()" role="img"></canvas>
+                                <app-view-buttons prefix="model-viewer" (turned)="stage?.turn($event)" (zoomed)="stage?.zoom($event)" (wasReset)="stage?.reset()" />
                             </div>
                             @if (sprite(); as s) {
                                 <figure class="sprite" data-testid="model-viewer-sprite">
@@ -210,24 +212,6 @@ type ViewerStatus =
                         @if (placed() && placedShown()) {
                             <p class="hint">{{ t('devTools.modelViewer.placedLegend') }}</p>
                         }
-
-                        <div class="controls" role="group" [attr.aria-label]="t('devTools.modelViewer.view')">
-                            <button type="button" libGameBtn variant="secondary" data-testid="model-viewer-turn-left" (click)="stage?.turn(-1)">
-                                {{ t('devTools.modelViewer.turnLeft') }}
-                            </button>
-                            <button type="button" libGameBtn variant="secondary" data-testid="model-viewer-turn-right" (click)="stage?.turn(1)">
-                                {{ t('devTools.modelViewer.turnRight') }}
-                            </button>
-                            <button type="button" libGameBtn variant="secondary" (click)="stage?.zoom(-1)">
-                                {{ t('devTools.modelViewer.zoomIn') }}
-                            </button>
-                            <button type="button" libGameBtn variant="secondary" (click)="stage?.zoom(1)">
-                                {{ t('devTools.modelViewer.zoomOut') }}
-                            </button>
-                            <button type="button" libGameBtn variant="secondary" (click)="stage?.reset()">
-                                {{ t('devTools.modelViewer.reset') }}
-                            </button>
-                        </div>
 
                         <div class="controls" role="group" [attr.aria-label]="t('devTools.modelViewer.tier.group')">
                             @for (row of tierRows(); track row.tier) {
@@ -300,7 +284,7 @@ type ViewerStatus =
             .kinds button, .controls button { font-size: 0.75rem; line-height: 1.2; }
             .list { --lib-game-menu-font-family: var(--model-viewer-id-face); max-height: 420px; overflow-y: auto; font-size: 0.8125rem; line-height: 1.3; }
             .stage-row { display: flex; gap: 8px; align-items: stretch; }
-            .stage { flex: 1 1 auto; height: 360px; min-width: 0; background: #10141c; }
+            .stage { position: relative; flex: 1 1 auto; height: 360px; min-width: 0; background: #10141c; }
             .canvas { display: block; width: 100%; height: 100%; }
             .sprite { flex: 0 0 160px; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #10141c; }
             .sprite img { max-width: 150px; max-height: 300px; image-rendering: pixelated; }
@@ -333,7 +317,7 @@ export class ModelViewerDialogComponent {
     private readonly registry = modelViewerRegistry(!!this.assets.getBaseOverride());
     /** Pure and fixed for the build: the registries do not change while the game runs. */
     protected readonly entries = modelViewerEntries(this.registry);
-    protected readonly times = MODEL_VIEWER_TIMES;
+    protected readonly times = STAGE_TIMES;
     protected readonly timeKeys = TIME_KEYS;
 
     protected readonly query = signal('');
@@ -357,7 +341,7 @@ export class ModelViewerDialogComponent {
     protected readonly selectedId = signal<string | null>(null);
     protected readonly selectedEntry = computed(() => this.entries.find(entry => entry.id === this.selectedId()) ?? null);
     protected readonly tier = signal<ModelTier>('desktop');
-    protected readonly lightTime = signal<ModelViewerTime>('day');
+    protected readonly lightTime = signal<StageTime>('day');
     protected readonly placed = signal(false);
     protected readonly status = signal<ViewerStatus>({ kind: 'idle' });
     /** The CDN's tier manifest, once a row has been chosen (nothing is asked before). */
@@ -534,7 +518,7 @@ export class ModelViewerDialogComponent {
         this.reshow();
     }
 
-    protected setTime(time: ModelViewerTime): void {
+    protected setTime(time: StageTime): void {
         this.lightTime.set(time);
         this.stage?.setTime(time);
     }

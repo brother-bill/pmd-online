@@ -7,8 +7,8 @@
  * and a dish is never an item. These rows are named `CRAFT_RECIPES` so the
  * two can never be imported for each other.
  *
- * The rows are the refining steps, the sixteen tools, the five crafted
- * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
+ * The rows are the refining steps, the sixteen tools, the Tool Rack, the
+ * craft-only furniture and
  * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, v2's
  * power-ups, statues, decorations and Wardrobe pieces (doc 53 §15), the
  * garden's two better watering cans and Compost (doc 31 v2), and the flower
@@ -20,8 +20,7 @@
  * A recipe GATES its piece (the owner, 2026-10-05, reversing doc 53 §13 Q2):
  * a furniture or wardrobe piece any row here makes is crafted, not bought,
  * so the Wares roll skips it (`isCraftGated` in `shop.config.ts`, the one
- * rule) while the counter still buys an owned one back. The stations are
- * the exception and stay on the workshop shelf. A Wares piece given a recipe
+ * rule) while the counter still buys an owned one back. A Wares piece given a recipe
  * keeps its `shopWeight` row untouched — the gate is this table, not the
  * weight. Prize and pond pieces get no recipe: a prize wall's piece is
  * earned, the way the café's wardrobe pieces are, and a recipe would be a
@@ -39,11 +38,35 @@ import { BALANCE } from './balance.config';
 import type { ThemeTag } from './dungeon-registry';
 import type { Gate } from '../lib/progression-gate/gate';
 
-/** A crafting station (doc 53 §4.2). The Crafting Table is `table`. */
+/**
+ * A trade of the Crafting Table: the tab a recipe sits under (doc 53 §4.2).
+ * Each was a station of its own until the table took them all over (the
+ * owner, 2026-12-22): one table, and its level says which trades are open.
+ * The ids are the old stations', so saves and scrolls keep their meaning.
+ */
 export type CraftStationId = 'table' | 'anvil' | 'sewing' | 'loom' | 'spinning' | 'potter';
 
-/** Every station, in the order the dialog's tabs will show them. */
+/** Every trade, in the order the dialog's tabs show them. */
 export const CRAFT_STATIONS: readonly CraftStationId[] = ['table', 'anvil', 'spinning', 'loom', 'sewing', 'potter'];
+
+/** How far the player has upgraded their Crafting Table. One level for every table they own. */
+export type CraftTableLevel = 1 | 2 | 3;
+
+const CRAFT_TABLE_MAX_LEVEL = 3;
+
+/** The level that opens each trade. A recipe may ask for more (`CraftRecipeDef.level`). */
+export const CRAFT_STATION_LEVEL: Readonly<Record<CraftStationId, CraftTableLevel>> = {
+    table: 1, anvil: 2, spinning: 2, loom: 2, potter: 2, sewing: 3,
+};
+
+/**
+ * The level each retired station is worth to a player who owns one, so
+ * nobody loses a recipe they could make. The Potter's Wheel made orbs, which
+ * now ask for level 3.
+ */
+export const RETIRED_STATION_LEVEL: Readonly<Record<string, CraftTableLevel>> = {
+    anvil: 2, spinning_wheel: 2, loom: 2, sewing_machine: 3, potters_wheel: 3,
+};
 
 export interface CraftIngredient {
     /** An `ITEM_REGISTRY` id of any category except `tool`. */
@@ -52,8 +75,11 @@ export interface CraftIngredient {
 }
 
 export interface CraftOutput {
-    /** `item` and `furniture` name an `ITEM_REGISTRY` row, `accessory` an `ACCESSORIES` one. */
-    kind: 'item' | 'furniture' | 'accessory';
+    /**
+     * `item` and `furniture` name an `ITEM_REGISTRY` row, `accessory` an
+     * `ACCESSORIES` one. `level` is a Crafting Table upgrade, never in `CRAFT_RECIPES`.
+     */
+    kind: 'item' | 'furniture' | 'accessory' | 'level';
     id: string;
     qty: number;
 }
@@ -65,6 +91,8 @@ export interface CraftRecipeDef {
     /** Snake_case like item ids; the output's own id unless two recipes make it. */
     id: string;
     station: CraftStationId;
+    /** The table level this recipe needs, when it is more than its trade's own. */
+    level?: CraftTableLevel;
     /** Spent. Listed once per item id. */
     inputs: readonly CraftIngredient[];
     /** `tool` ids that must be owned. Never spent (doc 53 §1.1). */
@@ -118,19 +146,6 @@ function learnedFrom(
 
 function item(id: string, qty = 1): CraftOutput {
     return { kind: 'item', id, qty };
-}
-
-/**
- * A station (or the Tool Rack), made at the Crafting Table and learned from a
- * scroll (doc 53 §4.2). A station never needs anything only it, or a station
- * made after it, can make: the Anvil is raw ore and wood, never ingots, so
- * the first anvil is reachable from the table alone.
- */
-function station(id: string, inputs: readonly CraftIngredient[], tools: readonly string[]): CraftRecipeDef {
-    return {
-        id, station: 'table', inputs, tools, output: { kind: 'furniture', id, qty: 1 },
-        learn: 'scroll', themeTags: recipeThemes(inputs),
-    };
 }
 
 /**
@@ -264,22 +279,9 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('bloom-crown', 'table', [{ itemId: 'bloom_red', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], []),
     tool('lucky_charm', [{ itemId: 'lucky_clover', qty: 1 }, { itemId: 'string', qty: 1 }], []),
 
-    // ─── stations (doc 53 §4.2) ───
-    // Wheel → loom → machine is the textile chain: each needs what the one
-    // before it makes. The Crafting Table itself is not here — it is bought
-    // (doc 53 §2.3), because nothing can be crafted before there is one. The
-    // five below are sold beside it too, so a recipe learned for one is never
-    // stuck waiting on this chain (doc 53 §13 Q2, 2026-10-05).
-    station('anvil', [{ itemId: 'iron_ore', qty: 4 }, { itemId: 'wood', qty: 4 }], ['hammer']),
-    station('spinning_wheel', [{ itemId: 'plank', qty: 3 }, { itemId: 'twigs', qty: 4 }], ['saw', 'hammer']),
-    station('loom', [{ itemId: 'plank', qty: 4 }, { itemId: 'string', qty: 4 }], ['saw', 'hammer']),
-    station(
-        'sewing_machine',
-        [{ itemId: 'iron_ingot', qty: 2 }, { itemId: 'nails', qty: 5 }, { itemId: 'cloth', qty: 1 }],
-        ['hammer', 'needle'],
-    ),
-    station('potters_wheel', [{ itemId: 'clay', qty: 6 }, { itemId: 'plank', qty: 2 }], ['saw']),
-    station('tool_rack', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
+    // The Crafting Table is bought, never made: nothing can be crafted before
+    // there is one. Its upgrades are `CRAFT_TABLE_UPGRADES`.
+    piece('tool_rack', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
 
     // ─── craft-only furniture (doc 53 §10) ───
     // The four starters are what a first table makes from one forest clear
@@ -831,6 +833,8 @@ function powerUp(
     return {
         id, station, inputs, ...(tools.length ? { tools } : {}), output: item(id, qty), learn: 'scroll',
         themeTags: recipeThemes(inputs),
+        // The orbs and the stat drinks: the strongest things a table makes.
+        ...(station === 'potter' ? { level: CRAFT_TABLE_MAX_LEVEL } : {}),
     };
 }
 
@@ -908,6 +912,62 @@ export const NEVER_CRAFTABLE_ITEMS: readonly string[] = [
     'nectar', 'wonder_gummi', 'rainbow_gummi',
     'link_box', 'key', 'golden_thorn', 'poke_money',
 ];
+
+/**
+ * The two upgrades of the Crafting Table, in order. Known from the start and
+ * made of raw finds and shop goods only, so no level ever waits on a scroll.
+ * Not in `CRAFT_RECIPES`: no scroll teaches one, and nothing is handed over.
+ * Having made one is stored as its id among the known recipes
+ * (`PmdCraftingRecord.known`), which every build keeps, older ones included.
+ */
+export const CRAFT_TABLE_UPGRADES: readonly CraftRecipeDef[] = [
+    upgrade(2, [{ itemId: 'wood', qty: 8 }, { itemId: 'iron_ore', qty: 4 }, { itemId: 'clay', qty: 6 }]),
+    upgrade(3, [
+        { itemId: 'iron_ore', qty: 10 }, { itemId: 'copper_ore', qty: 4 },
+        { itemId: 'leather', qty: 4 }, { itemId: 'crystal_shard', qty: 1 },
+    ]),
+];
+
+function upgrade(level: CraftTableLevel, inputs: readonly CraftIngredient[]): CraftRecipeDef {
+    const id = craftTableUpgradeId(level);
+    return { id, station: 'table', inputs, tools: ['hammer', 'saw'], output: { kind: 'level', id, qty: 1 }, learn: 'starter' };
+}
+
+export function craftTableUpgradeId(level: CraftTableLevel): string {
+    return `crafting_table_level_${level}`;
+}
+
+/** The level the known ids say the table has reached. */
+export function craftTableLevelOf(known: ReadonlySet<string>): CraftTableLevel {
+    if (known.has(craftTableUpgradeId(3))) return 3;
+    return known.has(craftTableUpgradeId(2)) ? 2 : 1;
+}
+
+/** The level an upgrade row leads to; undefined for every other recipe. */
+export function upgradeLevelOf(recipe: CraftRecipeDef): CraftTableLevel | undefined {
+    if (recipe.output.kind !== 'level') return undefined;
+    return recipe.id === craftTableUpgradeId(3) ? 3 : 2;
+}
+
+/** The upgrade a table of this level can have next; undefined at the top. */
+export function nextCraftTableUpgrade(level: CraftTableLevel): CraftRecipeDef | undefined {
+    return CRAFT_TABLE_UPGRADES[level - 1];
+}
+
+/** The table level a recipe needs. */
+export function craftLevelOf(recipe: CraftRecipeDef): CraftTableLevel {
+    return recipe.level ?? CRAFT_STATION_LEVEL[recipe.station];
+}
+
+/** The level a player's retired stations are worth; 1 for none. */
+export function levelFromStations(ownedFurnitureIds: Iterable<string>): CraftTableLevel {
+    let level: CraftTableLevel = 1;
+    for (const id of ownedFurnitureIds) {
+        const worth = RETIRED_STATION_LEVEL[id];
+        if (worth && worth > level) level = worth;
+    }
+    return level;
+}
 
 const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(recipe => [recipe.id, recipe]));
 

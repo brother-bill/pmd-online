@@ -14,8 +14,7 @@
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
  *      list — checked against the animated swatch strips the registry offers
  *      (`SHEET_SWATCH_ROWS`; the retired walls and the still floors wait on no art), the
- *      structures' default interior sheets (`home-style.config.ts`), the
- *      starter tents (`starter-home.config.ts`)
+ *      structures' default interior sheets (`home-style.config.ts`)
  *      and `SHADOW_SHEET`, the drop shadow every
  *      standing prop sits on. These never 404: `SheetLoaderService` only requests keys
  *      its manifest carries, so they fall back in silence;
@@ -60,8 +59,6 @@ import {
     missingSheetRows,
     renderArtLedger,
     sortLedger,
-    starterTentSheetRows,
-    heroHouseSheetRows,
 } from '../src/app/shared/lib/gallery/placeholder-art.ts';
 import type {
     FurnitureLedgerInput,
@@ -82,7 +79,6 @@ const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
 const DRAW_SRC = 'src/app/shared/lib/home-draw/furniture-draw.ts';
 const HOME_STYLE_SRC = 'src/app/shared/config/home/home-style.config.ts';
-const STARTER_HOME_SRC = 'src/app/shared/config/home/starter-home.config.ts';
 const MANIFEST_FIXTURE = 'src/testing/fixtures/objects-manifest.json';
 const DOC = 'docs/design/31-decoration-objects.md';
 
@@ -226,37 +222,6 @@ function scanHomeStyleSheets(source: string): SheetLedgerInput[] {
     return homeStyleSheetRows(sheets);
 }
 
-/**
- * The starter tents (ticket #1583, part 4). `house-registry.ts` builds their
- * keys from the themes rather than writing sixteen literals, so the scan
- * reads the themes out of `STARTER_HOME_FAMILIES` and spells the key the
- * registry's way — `placeholder-art.spec.ts` holds the two spellings equal.
- */
-function scanStarterTentSheets(source: string): SheetLedgerInput[] {
-    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
-    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
-    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
-    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
-    return starterTentSheetRows(
-        themes.map(theme => `Tent_${theme[0].toUpperCase()}${theme.slice(1)}.None`),
-    );
-}
-
-/**
- * The hero houses (#2474), keyed off the same themes as the tents: the
- * registry builds `House_Hero_<Species>_V1.None` from each, so the scan does
- * too, and `placeholder-art.spec.ts` holds the two spellings equal.
- */
-function scanHeroHouseSheets(source: string): SheetLedgerInput[] {
-    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
-    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
-    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
-    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
-    return heroHouseSheetRows(
-        themes.map(theme => `House_Hero_${theme[0].toUpperCase()}${theme.slice(1)}_V1.None`),
-    );
-}
-
 /** Keys the frozen `objects/` manifest lists. */
 function liveSheetKeys(): Set<string> {
     const manifest = JSON.parse(read(MANIFEST_FIXTURE)) as { sheets?: { key: string }[] };
@@ -322,8 +287,6 @@ const furniture = scanFurniture(furnitureSource);
 const sheets = [
     ...scanSwatchSheets(read(SWATCH_SRC)),
     ...scanHomeStyleSheets(read(HOME_STYLE_SRC)),
-    ...scanStarterTentSheets(read(STARTER_HOME_SRC)),
-    ...scanHeroHouseSheets(read(STARTER_HOME_SRC)),
     scanShadowSheet(read(DRAW_SRC)),
 ];
 
