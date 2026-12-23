@@ -46,6 +46,7 @@ import { HomePieceToolbarComponent } from './piece-toolbar/home-piece-toolbar.co
 import { HomeEditorBagComponent } from './bag/home-editor-bag.component';
 import type { BagTab } from './bag/home-editor-bag.component';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
+import { furnitureSetsOffered } from '../../lib/furniture-sets';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -1079,6 +1080,7 @@ export class HomeEditorComponent {
     protected readonly tabs = computed<readonly PmdTab<BagTab>[]>(() => this.bagTabs
         // A friend plot is a yard: no wall, no floor, nothing to re-skin.
         .filter(key => key !== 'swatches' || !this.store.plotMode())
+        .filter(key => key !== 'sets' || furnitureSetsOffered().length)
         .map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
     );
     protected readonly DONE_ICON = DONE_ICON;

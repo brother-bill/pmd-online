@@ -172,7 +172,7 @@ export const PACK_YARD_PRIZES: readonly YardPrize[] = [
 
 /** The old pieces on the wall once they are converted: what each is then (`FURNITURE_SWAPS`), and its words where it is another thing. */
 export const CONVERTED_ROWS: Readonly<Record<string, Pick<YardPrize, 'ware'> & Partial<Pick<YardPrize, 'nameKey' | 'blurbKey'>>>> = {
-    lantern_stone: { ware: '418/R418_Lantern_2' },
+    lantern_stone: { ware: '418/R418_Lantern_2', nameKey: 'story.yard.prize.red-lanterns.name', blurbKey: 'story.yard.prize.red-lanterns.blurb' },
     fish_mount: { ware: '6/R6_Painting_11', nameKey: 'story.yard.prize.sea-painting.name', blurbKey: 'story.yard.prize.sea-painting.blurb' },
     punching_bag: { ware: 'nature/adventure-training-dummy', nameKey: 'story.yard.prize.training-dummy.name', blurbKey: 'story.yard.prize.training-dummy.blurb' },
 };

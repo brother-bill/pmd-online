@@ -1,4 +1,5 @@
 import { FURNITURE_SETS, type FurnitureSetDef } from '../config/furniture-sets.config';
+import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 
@@ -22,6 +23,11 @@ export interface FurnitureSetProgress {
     complete: boolean;
 }
 
+/** The sets there are: once the old furniture is converted, one needs enough pieces that were not. */
+export function furnitureSetsOffered(): readonly FurnitureSetDef[] {
+    return FURNITURE_SETS.filter(set => set.members.filter(id => !isConvertedFurniture(id)).length >= set.minPieces);
+}
+
 /**
  * Every set, in table order, with the room's progress on it. A set the room
  * has none of is still listed (0 placed), so a Sets panel can show the
@@ -29,7 +35,7 @@ export interface FurnitureSetProgress {
  */
 export function furnitureSetsIn(room: RoomLayout | undefined): FurnitureSetProgress[] {
     const ids = new Set(room?.placed.map(item => item.furnitureId) ?? []);
-    return FURNITURE_SETS.map(set => {
+    return furnitureSetsOffered().map(set => {
         const placed = set.members.filter(id => ids.has(id));
         return {
             set,

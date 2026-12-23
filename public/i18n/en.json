@@ -5710,6 +5710,10 @@
                     "name": "Arcade sign",
                     "blurb": "For the wall. Nobody will ask which room to go to."
                 },
+                "red-lanterns": {
+                    "name": "Red lanterns",
+                    "blurb": "For the ceiling. Three lanterns on one string."
+                },
                 "sea-painting": {
                     "name": "Painting of the sea",
                     "blurb": "For the wall. Munchlax swears the big one is in there somewhere."

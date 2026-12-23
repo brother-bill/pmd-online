@@ -3878,6 +3878,10 @@
                     "name": "Letrero de recreativos",
                     "blurb": "Para la pared. Nadie preguntará a qué sala ir."
                 },
+                "red-lanterns": {
+                    "name": "Farolillos rojos",
+                    "blurb": "Para el techo. Tres farolillos en una sola cuerda."
+                },
                 "sea-painting": {
                     "name": "Cuadro del mar",
                     "blurb": "Para la pared. Munchlax jura que el grande está ahí, en alguna parte."

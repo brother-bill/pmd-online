@@ -10,6 +10,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { FurnitureConversionService } from './furniture-conversion.service';
+import { HomeService } from './home.service';
 import { PackHomeService } from './pack-home.service';
 
 interface Town { yard?: { tickets: number; refunds?: string[] }; fishing?: { tickets: number } }
@@ -40,6 +41,7 @@ function setup({ pending = [] as unknown[] } = {}) {
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: FurnitureTransferJournal, useValue: { pending: async () => pending } },
             { provide: DialogService, useValue: { open } },
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
         ],
     });
     return { base, town, rows, open, service: TestBed.inject(FurnitureConversionService), homes: TestBed.inject(PackHomeService) };

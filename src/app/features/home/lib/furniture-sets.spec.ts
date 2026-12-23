@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { FURNITURE_SETS, getFurnitureSet } from '../config/furniture-sets.config';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { compareBySet, furnitureSetOf, furnitureSetsIn, setEffects } from './furniture-sets';
+import { compareBySet, furnitureSetOf, furnitureSetsIn, furnitureSetsOffered, setEffects } from './furniture-sets';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
@@ -97,6 +98,20 @@ describe('furnitureSetOf (#4820 part 5)', () => {
         expect(getFurnitureDef('chair_wood')).toBeDefined();
         expect(furnitureSetOf('chair_wood')).toBeUndefined();
         expect(furnitureSetOf('not-a-piece')).toBeUndefined();
+    });
+});
+
+describe('once the old furniture is converted', () => {
+    afterEach(() => { usePacks(false); convertFurniture(false); });
+
+    it('no old set is listed or finished: the furnished rooms are the sets then', () => {
+        const full = { placed: cottage.members.map(piece) } as unknown as RoomLayout;
+        expect(setEffects(full)).toHaveLength(1);
+        usePacks();
+        convertFurniture();
+        expect(furnitureSetsOffered()).toEqual([]);
+        expect(furnitureSetsIn(full)).toEqual([]);
+        expect(setEffects(full)).toEqual([]);
     });
 });
 
