@@ -74,6 +74,8 @@ export interface PlayerCardTarget {
 export interface PlayerCardOwn {
     /** The leader's roster id: what `AppearanceService` keys a look on, never the species. */
     rosterId: string;
+    /** Its nickname, when the player gave it one (the title of the Wardrobe that Adjust opens). */
+    nickname?: string;
     /**
      * Where that Pokémon came from, off the player's own roster entry
      * (`'minecraft'` for one caught in Cobblemon): the own card's origin
@@ -120,7 +122,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
  */
 export function ownCardTargetOf(
     self: PeerPresence,
-    leader: { rosterId: string; species: string; shiny: boolean; origin?: RosterOrigin },
+    leader: { rosterId: string; nickname?: string; species: string; shiny: boolean; origin?: RosterOrigin },
 ): PlayerCardTarget {
     return {
         peerId: self.peerId,
@@ -137,7 +139,7 @@ export function ownCardTargetOf(
             helper: self.helper === 1,
         },
         figure: null,
-        own: { rosterId: leader.rosterId, origin: leader.origin ?? null },
+        own: { rosterId: leader.rosterId, origin: leader.origin ?? null, ...(leader.nickname ? { nickname: leader.nickname } : {}) },
     };
 }
 

@@ -282,7 +282,7 @@ import { isTreasureHunt, missionForPickup } from '../../../shared/lib/mission-le
 import { TreasureHunts } from '../lib/missions/treasure-hunts';
 import { JobEvidence } from '../lib/missions/job-evidence';
 import { partyFoeWorth, wildFoes, type FloorFoe, type FoeWorth } from '../lib/party-foe-worth';
-import type { PmdMissionDoc, PmdRunPartyMember, PmdRunStoryGuest } from '../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRunPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
@@ -623,6 +623,8 @@ interface OwnStrike {
     request: HostStrikeRequest;
     /** Our predicted swing on the attack timeline; absent when deferred. */
     swing?: ScheduledStrike;
+    /** Where the host swung us, off its answer (`HostStrikeTicket.swungTo`). */
+    swungTo?: Direction8;
     /** Ends the attack turn: true once the outcome is drawn, false if lost. */
     settle(landed: boolean): void;
 }
@@ -647,6 +649,9 @@ interface StagedRosterTeach {
     moves: string[];
     forgot: string | null;
 }
+
+/** What was taken on one floor, as a parked run's row holds it. */
+type FloorLedger = Pick<PmdRunState, 'floorNumber' | 'lootedTiles' | 'trapUses'>;
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -1223,6 +1228,14 @@ export class DungeonScene extends BaseScene {
      * number of its own (`onRestFloor`).
      */
     private secretRoom?: SecretRoom;
+    /**
+     * What was taken on the last built floor, kept while the team stands in
+     * a room no resume builds: a detour, or the boss arena. A run parked in
+     * either comes back on the floor before it, so that floor's ledger is
+     * the one to park (`parkedRow`). Absent on every other floor. Static,
+     * and off the instance, as `treasures` is.
+     */
+    private static readonly floorBehind = new WeakMap<DungeonScene, FloorLedger>();
     /** The camera bounds `frameBoundedRoom` last set; absent while unbounded. */
     private detourRoomBounds?: WorldRect;
     /**
@@ -1557,6 +1570,7 @@ export class DungeonScene extends BaseScene {
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
+            noteBossTaken: taken => scene.noteBossTaken(taken),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
@@ -5112,6 +5126,7 @@ export class DungeonScene extends BaseScene {
                     enemy.stats.level,
                     { ...enemy.position },
                     enemy.isShiny === true,
+                    (enemy as EnemyEntity).coatDraw,
                 );
             // A teammate's kill: bank our share BEFORE the body leaves the
             // sim — the award reads the species and level off our own copy
@@ -5896,6 +5911,10 @@ export class DungeonScene extends BaseScene {
             !this.run.onBossFloor() &&
             this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
         ) {
+            // Read before the arena replaces the floor's state. A Pit resumes
+            // on the arena's own number, so it has no floor behind.
+            if (this.run.isPit()) DungeonScene.floorBehind.delete(this);
+            else DungeonScene.floorBehind.set(this, DungeonScene.floorLedger(this));
             await this.bossFloor.enterBossFloor();
         } else {
             await this.advanceFloor();
@@ -6850,8 +6869,8 @@ export class DungeonScene extends BaseScene {
             this.drawTrap(data.x, data.y, data.trapType);
         });
 
-        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater)
-        // draws exactly like a sprung one. Until 2026-09-14 only the sprung
+        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater, the
+        // leader's regular attack) draws exactly like a sprung one. Until 2026-09-14 only the sprung
         // ones drew, so the skill revealed an invisible, inert tile.
         //
         // The fail-to-trigger outcome travels in a party (doc 30 §1.2): a
@@ -8919,6 +8938,7 @@ export class DungeonScene extends BaseScene {
         // expedition's turn system (which reads `dojoArena?.tiles` first).
         this.dojoArena = undefined;
         this.secretRoom = undefined;
+        DungeonScene.floorBehind.delete(this);
         this.exitPlace = 0;
         this.clearBazaarStalls();
 
@@ -8936,6 +8956,8 @@ export class DungeonScene extends BaseScene {
             const detour = this.detourPending;
             this.detourPending = undefined;
             this.exitPlace = DETOUR_WIRE_CODE[detour];
+            // Read before the room replaces the floor's state
+            DungeonScene.floorBehind.set(this, DungeonScene.floorLedger(this));
             await this.buildDetourFloor(mapName, floorNumber, detour);
             return;
         }
@@ -9746,6 +9768,8 @@ export class DungeonScene extends BaseScene {
             // this client has no trap there at all — nothing to draw then.
             if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
             this.adoptTrapUses(x, y, trap.ledger?.uses);
+            // On the map now, not at our next step.
+            this.turnEngine?.refreshMinimap();
             // A teammate's spring plays here too, as a cosmetic: nothing on
             // this screen waits for it. Its report leaves after the beat on
             // the stepper's screen, so it lands here as the effect does there.
@@ -10342,27 +10366,11 @@ export class DungeonScene extends BaseScene {
     }): Promise<'party' | 'storage' | null> {
         // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
         // roster never turns into a Pokémon that agreed to join and then
-        // vanished, and before the slot, so it never spends one. A shiny is
-        // not lost to it: it waits at the register like a raid prize (doc 93
-        // §5.3). A plain one stays wild, and the line names the remedy.
+        // vanished, and before the slot, so it never spends one. The
+        // refusal names the remedy — Set free at the team desk — and the
+        // wild Pokémon simply stays wild, a shiny too (owner, 2026-12-22,
+        // doc 93 §5.3).
         if (!(await this.saveService.canAddToRoster())) {
-            if (recruit.shiny === true) {
-                await this.guildRegistry.holdPrize({
-                    species: recruit.species,
-                    level: recruit.level,
-                    moves: recruit.moves,
-                    shiny: true,
-                    isBossRecruit: false,
-                    ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
-                    origin: 'wild',
-                    prizeSource: null,
-                });
-                this.dungeonTurnStore.addMessage(
-                    'story.register.cap.prize_held',
-                    { species: recruit.species, cap: BALANCE.rosterCap },
-                );
-                return null;
-            }
             this.dungeonTurnStore.addMessage(
                 'story.register.cap.wild',
                 { species: recruit.species, cap: BALANCE.rosterCap },
@@ -10932,6 +10940,8 @@ export class DungeonScene extends BaseScene {
             this.partySaysJobDone(missionId, undefined, false);
         }
         for (const enemyId of state.defeatedEnemies) {
+            // Before the body goes, and for one that never stood here at all
+            this.noteShinyKnockedOut(enemyId);
             // At any HP: a body zeroed by its KO's HP waits here for a
             // defeat report this snapshot is standing in for
             const enemy = this.turnEngine?.findEnemyBody(enemyId);
@@ -10959,6 +10969,7 @@ export class DungeonScene extends BaseScene {
                 level: spawn.level,
                 at: { ...spawn.at },
                 shiny: spawn.shiny === true,
+                coatDraw: spawn.coatDraw,
             });
         }
         void this.reconcileReplicatedEscorts(state.escorts ?? {});
@@ -11882,11 +11893,13 @@ export class DungeonScene extends BaseScene {
                   { swing: () => undefined, hit: () => undefined, idle: () => undefined },
                   { vfx: request.vfx },
               );
+        let own: OwnStrike | undefined;
         const settled = new Promise<boolean>(settle => {
-            this.ownStrikes.set(seq, { request, swing, settle });
+            own = { request, swing, settle };
+            this.ownStrikes.set(seq, own);
         });
         this.time.delayedCall(BALANCE.strikeOutcomeTimeoutMs, () => this.loseOwnStrike(seq, 'timeout'));
-        return { settled };
+        return { settled, swungTo: () => own?.swungTo };
     }
 
     /**
@@ -11903,6 +11916,8 @@ export class DungeonScene extends BaseScene {
             void this.renderResolvedStrike(strike, false);
             return;
         }
+        // No swing at all is Nontraitor holding a confused attack.
+        if (strike.strikes.length > 0) pending.swungTo = strike.direction as Direction8;
         const drawn = this.renderResolvedStrike(strike, false, pending);
         void Promise.resolve(drawn).then(() => pending.settle(true));
     }
@@ -12147,6 +12162,9 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
+        // Whoever landed it, the shiny is gone from this run's floor too: our
+        // own parked row must not stand it up again (owner 2026-12-23).
+        this.noteShinyKnockedOut(enemyId);
         const ownKill = this.ownOrderedKill(enemyId, byPeerId, participants);
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
@@ -12736,6 +12754,7 @@ export class DungeonScene extends BaseScene {
                     species: e.speciesName,
                     level: e.stats.level,
                     shiny: e.isShiny === true,
+                    ...(e.coatDraw !== undefined ? { coatDraw: e.coatDraw } : {}),
                 })),
         );
     }
@@ -12994,6 +13013,7 @@ export class DungeonScene extends BaseScene {
         level: number;
         at: { x: number; y: number };
         shiny?: boolean;
+        coatDraw?: number;
     }): Promise<void> {
         const enemy = await this.placeSharedEnemy({ ...spawn, shiny: spawn.shiny === true });
         if (!enemy) return;
@@ -13053,6 +13073,7 @@ export class DungeonScene extends BaseScene {
                         species: live.species,
                         level: live.level,
                         shiny: live.shiny,
+                        coatDraw: live.coatDraw,
                         at: { ...live.pos },
                         dir: live.dir,
                         hp: live.hp,
@@ -13097,6 +13118,8 @@ export class DungeonScene extends BaseScene {
         level: number;
         at: { x: number; y: number };
         shiny: boolean;
+        /** The host's coat draw for a shiny (`EnemyEntity.coatDraw`), so its knockout is recorded here too. */
+        coatDraw?: number;
         dir?: string;
         /** Shared HP; -1 (or absent) keeps the fresh body's full HP. */
         hp?: number;
@@ -13189,6 +13212,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (spawn.coatDraw !== undefined) enemy.coatDraw = spawn.coatDraw;
             if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {
                 enemy.isPassive = !this.dungeonTurnStore.shopHostile();
@@ -13243,19 +13267,127 @@ export class DungeonScene extends BaseScene {
      * the parked row this floor's entry save wrote, which is what a reload
      * resumes from. A body with no draw (a boss, a plain wild, an authored
      * floor) records nothing.
+     *
+     * On a party floor every member records it, whoever landed the kill
+     * (owner 2026-12-23): our own through `ENTITY_DEFEATED`, any other
+     * through the ordered kill (`takeTeammateKill`) or the snapshot that
+     * stood in for it (`adoptSharedFloor`).
      */
     private noteShinyKnockedOut(entityId: string): void {
-        // The engine's list holds a reinforcement or a Monster House wave
-        // too; the body is still on it while its faint plays.
-        const foe = ((this.turnEngine?.getAllEnemies() ?? this.enemies) as EnemyEntity[]).find(enemy => enemy.id === entityId);
-        if (!foe?.isShiny || foe.coatDraw === undefined) return;
+        const draw = this.shinyCoatDraw(entityId);
+        if (draw === undefined) return;
         const floor = this.dungeonTurnStore.floorNumber();
-        this.run.noteCoatTaken(floor, foe.coatDraw);
-        const def = this.run.dungeon();
-        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return;
+        this.run.noteCoatTaken(floor, draw);
+        const id = this.parkedRowId();
+        if (id === null) return;
         this.db
-            .noteRunCoatTaken(savedRunIdFor(this.run, def), this.run.runSeed(), floor, foe.coatDraw)
+            .noteRunCoatTaken(id, this.run.runSeed(), floor, draw)
             .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
+    }
+
+    /**
+     * The coat draw of a shiny on this floor, or undefined. Read off the
+     * body at ANY HP (`findEnemyBody`): a knockout is reported once its HP is
+     * zero, and `getAllEnemies` lists only the living. One the host announced
+     * and this screen never placed (killed while its sprite loaded, or before
+     * we joined) is read off that announcement.
+     */
+    private shinyCoatDraw(enemyId: string): number | undefined {
+        const foe = this.turnEngine?.findEnemyBody(enemyId) as EnemyEntity | undefined;
+        if (foe) return foe.isShiny ? foe.coatDraw : undefined;
+        if (!this.session.isActive()) return undefined;
+        const announced = this.floorSync.announcedReinforcement(enemyId);
+        return announced?.shiny ? announced.coatDraw : undefined;
+    }
+
+    /** The id this run is parked under, or null for a run that never parks (`quicksaveRun`). */
+    private parkedRowId(): string | null {
+        const def = this.run.dungeon();
+        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
+        return savedRunIdFor(this.run, def);
+    }
+
+    /**
+     * This floor's boss is joining this save, or its Pit trial is paying it
+     * (`BossFloor.payBossOnce`): on the run, for the next park, and on the
+     * parked row, which a reload resumes from. Rejects when the row could
+     * not be written, so nothing is handed over unrecorded.
+     */
+    private async noteBossTaken(taken: boolean): Promise<void> {
+        const floor = this.dungeonTurnStore.floorNumber();
+        this.run.noteBossTaken(floor, taken);
+        const id = this.parkedRowId();
+        if (id !== null) await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
+    }
+
+    /**
+     * What was taken on the floor a run parked here comes back on: this
+     * floor, or the one behind a detour or the boss arena (`floorBehind`).
+     */
+    private static floorLedger(scene: DungeonScene): FloorLedger {
+        return DungeonScene.floorBehind.get(scene) ?? {
+            floorNumber: scene.dungeonTurnStore.floorNumber(),
+            lootedTiles: scene.dungeonState.getLootedTiles(),
+            trapUses: scene.dungeonState.getTrapUses(),
+        };
+    }
+
+    /**
+     * What every park of a run saves alike: a Rest, the entry save, and both
+     * SOS freezes. One builder, because a park replaces the whole row: a
+     * field one of them left out was gone for that run. An SOS wrote no
+     * looted tiles, trap uses or money until 2026-12-23, so a rescued team
+     * found the items it had taken laid out again and its Poké gone. What
+     * differs stays with the caller: the bag, the status and the rescue's own
+     * fields.
+     *
+     * `entry`: the entry save (`carryBagIn`) runs before the floor's leader
+     * and engine exist, so it brings the resume's own values. Static, and off
+     * the instance: the scene specs park runs on stand-ins.
+     */
+    private static parkedRow(
+        scene: DungeonScene,
+        def: DungeonDef,
+        entry?: { party: PmdRunPartyMember[]; turnsOnFloor: number; storyGuest: PmdRunStoryGuest | null },
+    ) {
+        const { run, dungeonTurnStore: store } = scene;
+        const { floorNumber: resumesOn, ...taken } = DungeonScene.floorLedger(scene);
+        const floorNumber = store.floorNumber();
+        return {
+            dungeonId: def.id,
+            runSeed: run.runSeed(),
+            // Its public seed and how the layout seed came from it (doc 87
+            // §9.2.3), so a resume never asks the server again.
+            ...run.seedRecord?.(),
+            floorNumber,
+            belly: store.belly(),
+            party: entry ? entry.party : scene.snapshotPartyVitals(),
+            turnCount: store.turnNumber(),
+            // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
+            // without this the wind would be resettable from the hub
+            turnsOnFloor: entry ? entry.turnsOnFloor : (scene.turnEngine?.getTurnsOnFloor() ?? 0),
+            shopHostile: store.shopHostile(),
+            shopTheftValue: store.shopTheftValue(),
+            restedBellyBonus: run.restedBellyBonus(),
+            maxBellyRaise: store.maxBellyRaise(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(run.cafeMealOn(floorNumber)),
+            // The descent this run is (doc 68 §3.9), so a resume replays it
+            // rather than asking the director again (`parkedDescentBeat`).
+            storyDescentBeat: run.descent?.()?.beat ?? null,
+            // The story guest standing with the team (bug #7010): a resume
+            // spawns it again from this. The entry save's is the resume's.
+            storyGuest: entry ? entry.storyGuest : DungeonScene.storyGuestAtPark(scene, def.id),
+            // The floors' shiny coats and the ones knocked out here (owner
+            // 2026-12-19), so the resume stands the same shinies up.
+            ...run.coatRecord?.(resumesOn),
+            // Resume rebuilds this floor from the seed: without the looted
+            // ledger every park and resume respawned the items already taken,
+            // and without the trap uses a spent Summon Trap was armed again.
+            ...taken,
+            // Mid-run money stays run-locked while parked (no bank runs)
+            money: store.runMoney(),
+        };
     }
 
     /**
@@ -13281,13 +13413,8 @@ export class DungeonScene extends BaseScene {
         const isPit = this.run.isPit();
         const raidWeek = this.run.raidWeekKey();
         await this.db.saveRunState({
+            ...DungeonScene.parkedRow(this, def, entry),
             dungeonId: savedRunIdFor(this.run, def),
-            runSeed: this.run.runSeed(),
-            // Its public seed and how the layout seed came from it (doc 87
-            // §9.2.3), so a resume never asks the server again.
-            ...this.run.seedRecord?.(),
-            floorNumber: this.dungeonTurnStore.floorNumber(),
-            belly: this.dungeonTurnStore.belly(),
             // Without this floor's gains (`floor-gains.ts`): a reload resumes
             // the floor rerolled, just as a Save & leave does, so a save
             // written mid-floor (a move learned, a TM) must not park them
@@ -13298,41 +13425,11 @@ export class DungeonScene extends BaseScene {
                 DungeonScene.treasures(this).bagWithout(this.dungeonTurnStore.inventory()),
                 DungeonScene.teamItemHolders(this),
             ).inventory.map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
-            // The entry save (`carryBagIn`) runs before the floor's leader
-            // and engine exist, so it brings the resume's own values
-            party: entry ? entry.party : this.snapshotPartyVitals(),
-            turnCount: this.dungeonTurnStore.turnNumber(),
-            // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
-            // without this the wind would be resettable from the hub
-            turnsOnFloor: entry ? entry.turnsOnFloor : (this.turnEngine?.getTurnsOnFloor() ?? 0),
-            shopHostile: this.dungeonTurnStore.shopHostile(),
-            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
-            restedBellyBonus: this.run.restedBellyBonus(),
-            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
-            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
-            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
-            // The descent this run is (doc 68 §3.9), so a resume replays it
-            // rather than asking the director again (`parkedDescentBeat`).
-            storyDescentBeat: this.run.descent?.()?.beat ?? null,
-            // The story guest standing with the team (bug #7010): a resume
-            // spawns it again from this. The entry save's is the resume's.
-            storyGuest: entry ? entry.storyGuest : DungeonScene.storyGuestAtPark(this, def.id),
-            // The floors' shiny coats and the ones knocked out here (owner
-            // 2026-12-19), so the resume stands the same shinies up.
-            ...this.run.coatRecord?.(this.dungeonTurnStore.floorNumber()),
             // Rank points earned since the last bank (doc 87 §5), so a reload
             // loses none. An SOS freeze carries none: the run's end banked them.
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
             status: 'active',
             rescueJobId: null,
-            // Resume rebuilds this floor from the seed — without the looted
-            // ledger, every park/resume respawned the items already taken
-            lootedTiles: this.dungeonState.getLootedTiles(),
-            // …and every trap with all its uses: a Summon Trap spent before
-            // the park would be armed again after it
-            trapUses: this.dungeonState.getTrapUses(),
-            // Mid-run money stays run-locked while parked (no bank runs)
-            money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, ...this.pitPartyToSave(entry !== undefined) } : {}),
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
@@ -13539,28 +13636,8 @@ export class DungeonScene extends BaseScene {
 
         // Freeze the run: loot intact, no penalty, continue offered on rescue
         await this.db.saveRunState({
-            dungeonId: def.id,
-            runSeed: this.run.runSeed(),
-            ...this.run.seedRecord?.(),
-            floorNumber: floor,
-            // The floors' coats, as a Rest parks them (owner 2026-12-19)
-            ...this.run.coatRecord?.(floor),
-            belly: this.dungeonTurnStore.belly(),
+            ...DungeonScene.parkedRow(this, def),
             inventory: fromBag ?? inventory,
-            party: this.snapshotPartyVitals(),
-            turnCount: this.dungeonTurnStore.turnNumber(),
-            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
-            shopHostile: this.dungeonTurnStore.shopHostile(),
-            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
-            restedBellyBonus: this.run.restedBellyBonus(),
-            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
-            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
-            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
-            // The descent this run is (doc 68 §3.9), so a resume replays it
-            // rather than asking the director again (`parkedDescentBeat`).
-            storyDescentBeat: this.run.descent?.()?.beat ?? null,
-            // …and the story guest standing with the team (bug #7010)
-            storyGuest: DungeonScene.storyGuestAtPark(this, def.id),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: fromBag && offer ? offer.itemId : null,
@@ -13651,30 +13728,10 @@ export class DungeonScene extends BaseScene {
         }
 
         await this.db.saveRunState({
-            dungeonId: def.id,
-            runSeed: this.run.runSeed(),
-            ...this.run.seedRecord?.(),
-            floorNumber: floor,
-            // The floors' coats, as a Rest parks them (owner 2026-12-19)
-            ...this.run.coatRecord?.(floor),
-            belly: this.dungeonTurnStore.belly(),
+            ...DungeonScene.parkedRow(this, def),
             inventory: this.dungeonTurnStore
                 .inventory()
                 .map(i => ({ itemKey: i.itemKey, count: i.count })),
-            party: this.snapshotPartyVitals(),
-            turnCount: this.dungeonTurnStore.turnNumber(),
-            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
-            shopHostile: this.dungeonTurnStore.shopHostile(),
-            shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
-            restedBellyBonus: this.run.restedBellyBonus(),
-            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
-            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
-            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
-            // The descent this run is (doc 68 §3.9), so a resume replays it
-            // rather than asking the director again (`parkedDescentBeat`).
-            storyDescentBeat: this.run.descent?.()?.beat ?? null,
-            // …and the story guest standing with the team (bug #7010)
-            storyGuest: DungeonScene.storyGuestAtPark(this, def.id),
             status: 'awaiting-rescue',
             rescueJobId: null,
             rescueRewardItem: null,

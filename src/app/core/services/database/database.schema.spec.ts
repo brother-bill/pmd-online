@@ -65,6 +65,12 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('coatsTaken');
     });
 
+    it('records the boss already taken on this run at v21, required of no row (owner 2026-12-23)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(21);
+        expect(pmdRunStateSchema.properties.bossTakenFloor).toEqual({ type: 'integer', minimum: 1, maximum: 100000 });
+        expect(pmdRunStateSchema.required).not.toContain('bossTakenFloor');
+    });
+
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(19);
         const guest = pmdRunStateSchema.properties.storyGuest;

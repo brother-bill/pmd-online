@@ -4,6 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { COLOSSEUM_3D } from '../config/colosseum-3d.config';
 import { drawnBoxAboutCentre, drawnFrameBoxes, type MeasurableTexture } from '../../multiplayer/lib/chat/bubble-anchor';
 import { PMD_DIRECTIONS } from '../../../shared/lib/grid/grid-util';
+import { LIVE_RENDERERS } from '../../../shared/lib/graphics/graphics-settings';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import type { FormationEdit } from '../lib/colosseum-formation';
 import { frameRect as sheetFrameRect, PmdSpriteSheets } from '../../../shared/lib/three/pmd-sprite-sheets';
@@ -235,6 +236,7 @@ export class Colosseum3dScene {
         this.lines = new DecalBatch(lineTex, 8, { renderOrder: 1 });
         this.shadows.mesh.name = 'contact-cards';
         for (const b of [this.shadows, this.glows, this.rings, this.lines]) this.scene.add(b.mesh);
+        LIVE_RENDERERS.add(this.renderer);
     }
 
     start(): void {
@@ -1067,6 +1069,7 @@ export class Colosseum3dScene {
         this.textures.dispose();
         this.sheets.dispose();
         this.tinted.clear();
+        LIVE_RENDERERS.delete(this.renderer);
         this.renderer.dispose();
     }
 }

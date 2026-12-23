@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mulberry32 } from '@singularity/pmd-contracts';
+import { NATURE_NEWCOMERS, NATURE_STARTERS, mulberry32 } from '@singularity/pmd-contracts';
 import EN from '../../../../../../public/i18n/en.json';
 import ES from '../../../../../../public/i18n/es.json';
 import JA from '../../../../../../public/i18n/ja.json';
@@ -10,6 +10,7 @@ import {
     QUIZ_LENGTHS,
     QUIZ_LENGTH_RESUME_KEY,
     QUIZ_NATURES,
+    QUIZ_NEWCOMERS,
     QUIZ_SCORING,
     QUIZ_STARTERS,
     QUIZ_STARTER_SPECIES,
@@ -21,6 +22,7 @@ import {
     leadingNature,
     offeredPoints,
     pickQuizQuestions,
+    quizNewcomer,
     quizQuestionCount,
     quizStarterPair,
     rememberQuizLength,
@@ -354,6 +356,35 @@ describe('each nature offers two starters, and the player chooses (owner 2026-12
         expect(isQuizStarterFor('Nonsense', 'Eevee')).toBe(false);
         expect(quizStarterPair('constructor')).toBeNull();
         expect(quizStarterPair(undefined)).toBeNull();
+    });
+});
+
+describe('each nature has a newcomer beside its pair (owner 2026-12-22)', () => {
+    const species = [...new Set(Object.values(QUIZ_NEWCOMERS).map(newcomer => newcomer.species))];
+
+    it('the table is the register\'s, row for row, and so are the pairs', () => {
+        expect(QUIZ_NEWCOMERS).toEqual(NATURE_NEWCOMERS);
+        expect(Object.keys(QUIZ_NEWCOMERS)).toEqual([...QUIZ_NATURES]);
+        expect(QUIZ_STARTERS).toEqual(NATURE_STARTERS);
+    });
+
+    it('is fifteen species, Grookey twice, and none of them in a pair', () => {
+        expect(species).toHaveLength(15);
+        expect(QUIZ_NATURES.filter(nature => quizNewcomer(nature)?.species === 'Grookey')).toEqual(['Jolly', 'Naive']);
+        for (const name of species) expect(QUIZ_STARTER_SPECIES, name).not.toContain(name);
+    });
+
+    it('is not offered to a player yet: no choice accepts one', () => {
+        for (const name of species) {
+            expect(CHOOSABLE_STARTER_SPECIES, name).not.toContain(name);
+            expect(isQuizStarter(name), name).toBe(false);
+        }
+    });
+
+    it('answers null for a name the quiz never gives', () => {
+        expect(quizNewcomer('Bold')).toEqual({ species: 'Chespin', gender: 'M' });
+        expect(quizNewcomer('constructor')).toBeNull();
+        expect(quizNewcomer(undefined)).toBeNull();
     });
 });
 

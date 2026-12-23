@@ -1,5 +1,6 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { cameraShade } from '../../features/home/scenes/camera-shade';
+import { CraftingService } from '../../core/services/craft-bench/crafting.service';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
@@ -378,6 +379,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly trans = inject(TranslationService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly save = inject(SaveService);
+    private readonly crafting = inject(CraftingService);
     private readonly appearance = inject(AppearanceService);
     private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
@@ -701,6 +703,9 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        // Learn what those beats teach now: the hub's "Learned: …" notice would
+        // otherwise cover the next test's view and take its first Escape.
+        await this.crafting.learnTaught();
         if (opts?.starter) {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
         }
@@ -2314,24 +2319,31 @@ export class TestApiService implements TestApiHookSink {
                     stored: localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY),
                 }),
             },
-            /** Fresh-device coverage only; ordinary resetGame still chooses 2D. */
+            /**
+             * The room's renderer. A player's is always 3D (2D is the last
+             * resort after a failure, and nothing is stored); every reset
+             * pins 2D for this page, `clear()` takes the pin off and
+             * `pin2d()` puts it back.
+             */
             homeRendererPreference: {
                 clear: () => this.homeRenderer.clearChoice(),
+                pin2d: () => this.homeRenderer.setRenderer('2d'),
                 state: () => ({
                     choice: this.homeRenderer.choice(),
                     renderer: this.homeRenderer.renderer(),
                 }),
             },
             /**
-             * The camp's 3D view (ticket #3303, B3D-10): this device's stored
-             * camp renderer and whether the view is offered, up or
-             * interrupted. Every reset chooses 2D, as it does for the room;
+             * The camp's 3D view (ticket #3303, B3D-10): this page's camp
+             * renderer and whether the view is offered, up or
+             * interrupted. Every reset pins 2D, as it does for the room;
              * a test opens 3D through the real J or the dock's button. The
              * live renderer's probe is `camp3d` (state, bench), installed
              * by the view once the camp is drawing.
              */
             campRendererPreference: {
                 clear: () => this.campRenderer.clearChoice(),
+                pin2d: () => this.campRenderer.setRenderer('2d'),
                 state: () => ({
                     choice: this.campRenderer.choice(),
                     renderer: this.campRenderer.renderer(),
@@ -2343,9 +2355,9 @@ export class TestApiService implements TestApiHookSink {
             /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
-             * and the suite has to see the toggle without a build of its
-             * own; `resetGame` turns it off again. The toggle itself is
-             * driven through the editor's real button. `close()` resolves
+             * and the suite has to see the "3D view" button without a build
+             * of its own; `resetGame` turns it off again. The button is
+             * the editor's real one. `close()` resolves
              * once the view has gone and Phaser is awake. The live
              * renderer's probe is `home3d` (state, bench), installed by the
              * view once the room is drawn.
@@ -5362,6 +5374,8 @@ export class TestApiService implements TestApiHookSink {
                 if (next !== undefined) this.uiSettings.setScale(next);
                 return this.uiSettings.scale();
             },
+            /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
+            setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 
             spriteLoadStats: (scope?: string) =>
                 scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),

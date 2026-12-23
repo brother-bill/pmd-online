@@ -64,6 +64,7 @@ import { megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DungeonFishingSpotService } from '../../services/dungeon-fishing-spot.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -114,6 +115,8 @@ import type {
     MoveRowPp,
 } from '../../../../shared/components/move-row/move-row-label';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
@@ -342,6 +345,11 @@ function groundRow(
     return { label, disabled, refused, ariaLabel, description, value: { run, ...row } };
 }
 
+/** The Items and Throw pages, and what opens from an item on them. */
+const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
+    'items', 'throw', 'item-action', 'quick-slot', 'give-target', 'use-target',
+]);
+
 @Component({
     selector: 'app-dungeon-ground-menu',
     standalone: true,
@@ -365,12 +373,24 @@ function groundRow(
         BagRowComponent,
         ItemBoxComponent,
         MoveBoxComponent,
+        PmdBandSheetDirective,
     ],
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle>
+        <!-- In place over the canvas, or the bag's pages on a phone held
+             upright: a sheet in the free screen under the strip
+             (PmdBandSheetDirective), as the town Bag is. In place it showed
+             one item a page (owner 2026-12-22). -->
+        <ng-template [appPmdBandSheet]="bagSheet()">
+        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [class.sheet]="bagSheet()" [class.bag-sheet]="bagSheet()">
+            @if (bagSheet()) {
+            <!-- The deck's B is under the sheet, so it carries its own way back. -->
+            <button type="button" libGameBtn variant="secondary" class="sheet-dismiss" (click)="goBack()">
+                {{ t('story.hub_menu.back') }}
+            </button>
+            }
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ bagTitle() }}
@@ -585,6 +605,7 @@ function groundRow(
             <div class="menu-info run-info">{{ runInfo() }}</div>
             }
         </div>
+        </ng-template>
         }
     `,
     styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss'],
@@ -635,8 +656,30 @@ function groundRow(
                 --lib-game-menu-cursor-content: '';
             }
 
+            /* A phone on its side: centered in what START and ! leave, not
+               in the screen (the bag's foot ran under START at 640x360). */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+                .ground-menu {
+                    top: calc(50% - var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) / 2);
+                }
+            }
+
             .ground-rows {
                 display: block;
+            }
+
+            /* The sheet's rows are a finger's 44 real px, at its 16px type. */
+            .ground-menu.sheet {
+                --pmd-ground-row-h: 44px;
+                --lib-game-menu-font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            /* A long page (the eight quick slots) scrolls its rows, never
+               the description out of sight. */
+            .ground-menu.sheet .ground-rows {
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow-y: auto;
             }
 
             /* The bag's title strip: the slot count and Sort together at the
@@ -746,6 +789,7 @@ export class DungeonGroundMenuComponent {
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
     protected readonly store = inject(DungeonTurnStore);
+    private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly crashReports = inject(CrashReportService);
@@ -829,6 +873,9 @@ export class DungeonGroundMenuComponent {
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
+    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
+    /** The bag's pages, the item's own submenus with them, are a sheet on a phone held upright. */
+    protected readonly bagSheet = computed(() => this.portraitTouch() && BAG_PAGES.has(this.menuState()));
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
     /**
@@ -1563,6 +1610,10 @@ export class DungeonGroundMenuComponent {
         }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
         if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
+        // Face in place, stay-on (doc 69 §7): on a touch phone on its side
+        // the bar that holds the toggle is put away, and holding Y is the
+        // only other way to turn on the spot.
+        if (this.phoneLayout.sideways()) rows.push(this.faceOption());
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
         // on a floor, behind the developer gate (F3 is the keyboard's).
         if (this.debugTools.canUseDevTools()) {
@@ -1582,6 +1633,21 @@ export class DungeonGroundMenuComponent {
         }
         return rows;
     });
+
+    /** The Face in place row: On or Off in sight and in its name. A pick flips it and hands the floor back. */
+    private faceOption(): GroundOption {
+        const label = this.t('dungeon.hud.toolbar.face');
+        const on = this.store.faceInPlaceToggled();
+        const fact = this.t(on ? 'story.settings.interface.motionOn' : 'story.settings.interface.motionOff');
+        return groundRow(
+            label,
+            () => {
+                this.store.setFaceInPlaceToggled(!on);
+                this.closeMenu();
+            },
+            { fact, ariaLabel: `${label}, ${fact}` },
+        );
+    }
 
     /** The Chat row, with the unread count in sight and in its name. */
     private chatOption(): GroundOption {

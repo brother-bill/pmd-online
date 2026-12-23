@@ -11,6 +11,7 @@ import {
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
+import type { FoliageKeepOut, FoliageStandIn } from './camp-3d-foliage-ground';
 import type { CampWorld, WorldRect } from './camp-world';
 
 /**
@@ -49,10 +50,11 @@ interface PlacedTree {
     /** Distance from the camp's centre: the draw and impostor distances read it. */
     readonly r: number;
     readonly tint: number;
+    /** Never thinned: one the painting draws (`forest.anchors`), or one on the bank inside the camp. */
+    readonly kept: boolean;
 }
 
-interface TreeMeshes {
-    readonly geometry: TreeGeometry;
+export interface TreeMeshes {
     readonly bark: THREE.InstancedMesh;
     readonly leaves: THREE.InstancedMesh;
     readonly far: THREE.InstancedMesh;
@@ -62,20 +64,29 @@ interface TreeMeshes {
     impostorH: number;
 }
 
+/** A shape and what it is drawn with, for one of the forest's draws. */
+export interface FoliagePart {
+    readonly geometry: THREE.BufferGeometry;
+    /** An array draws the geometry's groups. */
+    readonly material: THREE.Material | THREE.Material[];
+}
+
+/** The forest's draws and their measured shapes, for another look to be put on them (`CampFoliage.dress`). */
+export interface FoliageDraws {
+    readonly biome: CampBiome;
+    readonly trees: readonly Pick<TreeMeshes, 'bark' | 'leaves'>[];
+    readonly treeShapes: Shape[][];
+    /** The palette bushes, then the shrubs from `bushKinds` on. */
+    readonly bushes: readonly THREE.InstancedMesh[];
+    readonly bushKinds: number;
+    readonly bushShapes: Shape[];
+    readonly ferns: THREE.InstancedMesh;
+    readonly rocks: readonly THREE.InstancedMesh[];
+}
+
 /** What `bakeImpostors` needs of a renderer. */
 export type ImpostorRenderer = Pick<THREE.WebGLRenderer,
     'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'getClearAlpha' | 'setClearColor' | 'clear' | 'render'>;
-
-/**
- * Ground a standing scenery model has taken (`CampScenery.keepOut`, #3519):
- * no tree, bush, rock, fern or flower of the forest is drawn with its foot
- * inside the circle, so an authored piece never stands in a procedural one.
- */
-export interface FoliageKeepOut {
-    readonly x: number;
-    readonly z: number;
-    readonly r: number;
-}
 
 /** A fern as scattered: its matrix and its colour, written by `writeCover`. */
 interface PlacedCover {
@@ -178,13 +189,6 @@ export function spendRetiredFlowerDraws(
     for (let i = 0; i < taken * 2; i++) rng();
 }
 
-/** A rock standing in for a solid scenery piece's model: its centre and the half of its box's narrow side, world units. */
-export interface FoliageStandIn {
-    readonly x: number;
-    readonly z: number;
-    readonly r: number;
-}
-
 /** A rock's reach from its centre across its narrow way, in its scales (its long way reaches ~1.85). */
 const STAND_IN_REACH = 1.3;
 
@@ -195,14 +199,14 @@ interface PlacedRock {
 }
 
 /** A model's solid for the camera, about its own up axis: radius, bottom and top, unscaled. */
-interface Shape {
+export interface Shape {
     readonly r: number;
     readonly y0: number;
     readonly y1: number;
 }
 
 /** The upright cylinder round every vertex of `geometry` under `below`, about its up axis. */
-function shapeOf(geometry: THREE.BufferGeometry, below = Infinity): Shape {
+export function shapeOf(geometry: THREE.BufferGeometry, below = Infinity): Shape {
     let r = 0;
     let y0 = Infinity;
     let y1 = -Infinity;
@@ -217,8 +221,9 @@ function shapeOf(geometry: THREE.BufferGeometry, below = Infinity): Shape {
     return { r, y0, y1 };
 }
 
-/** A tree as two cylinders: the trunk up to the canopy's underside, and the canopy. */
-function treeShapes(geometry: TreeGeometry): Shape[] {
+/** A tree as two cylinders: the trunk up to the canopy's underside, and the canopy (none on a bare tree). */
+export function treeShapes(geometry: Pick<TreeGeometry, 'bark' | 'leaves'>): Shape[] {
+    if (geometry.leaves.getAttribute('position').count === 0) return [shapeOf(geometry.bark)];
     const canopy = shapeOf(geometry.leaves);
     const trunk = shapeOf(geometry.bark, canopy.y0);
     return trunk.y1 > trunk.y0 ? [trunk, canopy] : [canopy];
@@ -282,7 +287,7 @@ function impostorMaterial(texture: THREE.Texture, uniforms: FoliageUniforms, car
             vec3 impostorWorld = impostorAt + impostorRight * position.x * impostorScale + vec3(0.0, position.y * impostorScale, 0.0);
             vec4 mvPosition = viewMatrix * vec4(impostorWorld, 1.0);
             gl_Position = projectionMatrix * mvPosition;
-            vFadeWorld = impostorWorld;`);
+            vFadeWorld = vec4(impostorWorld, distance(impostorAt.xz, cameraPosition.xz));`);
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>\n${CARD_FADE.fragmentPars}uniform float uCardFade;\n`)
             .replace('#include <clipping_planes_fragment>', CARD_FADE.fragment('uCardFade'));
@@ -330,13 +335,13 @@ export class CampFoliage {
     private fernShape: Shape = { r: 0, y0: 0, y1: 0 };
     /** The soft dark contact under each bush, shrub and fern drawn: one draw, from `grass.fromDensity` up. */
     private readonly contacts: ContactShadows;
-    private readonly trees: TreeMeshes[] = [];
+    readonly trees: TreeMeshes[] = [];
     private readonly placed: PlacedTree[][] = [];
-    private readonly ferns: THREE.InstancedMesh;
-    private readonly bushes: THREE.InstancedMesh[] = [];
+    readonly ferns: THREE.InstancedMesh;
+    readonly bushes: THREE.InstancedMesh[] = [];
     private readonly bushMax: number[] = [];
     /** Each bush variant's shape and every placed bush's matrix, for the camera's bounds. */
-    private readonly bushShapes: Shape[] = [];
+    readonly bushShapes: Shape[] = [];
     private readonly bushMatrices: THREE.Matrix4[][] = [];
     /** The hedge rows' bushes per variant (`cover.hedges`): drawn on every setting, ahead of the scattered share. */
     private readonly hedgeMatrices: THREE.Matrix4[][] = [];
@@ -346,9 +351,9 @@ export class CampFoliage {
      * the leaf cards' cut-out overdraw would cost most of the frame.
      */
     private hedgeSolid: THREE.InstancedMesh | null = null;
-    private readonly treeShapes: Shape[][] = [];
+    readonly treeShapes: Shape[][] = [];
     private solid: FoliageBound[] = [];
-    private readonly rocks: THREE.InstancedMesh[] = [];
+    readonly rocks: THREE.InstancedMesh[] = [];
     /** Each rock variant's rocks, in the order they were placed. */
     private readonly rockPlaced: PlacedRock[][] = [];
     private readonly coverMax = { ferns: 0 };
@@ -365,7 +370,8 @@ export class CampFoliage {
     private nearTrees = 0;
     private farTrees = 0;
     /** How many of `bushes` are the palette bushes; the shrubs follow them. */
-    private bushKinds = 0;
+    bushKinds = 0;
+    private worn: { dispose(): void } | null = null;
 
     /**
      * `biome`: the camp's trees, cover and rocks (`camp-biome.config.ts`);
@@ -379,7 +385,7 @@ export class CampFoliage {
         private readonly world: CampWorld,
         private readonly uniforms: FoliageUniforms,
         detail: FoliageDetail = FULL_FOLIAGE,
-        private readonly biome: CampBiome = campBiome('forest'),
+        readonly biome: CampBiome = campBiome('forest'),
         standIns: readonly FoliageStandIn[] = [],
         scatterOf: CampFoliageScatter,
     ) {
@@ -557,6 +563,24 @@ export class CampFoliage {
         this.hiddenFromAo.push(this.contacts.mesh);
         this.showRocks(1);
         this.writeCover();
+        // Only now: the clumps above grow at the feet of every tree rolled (`forest.grown`).
+        const { within, share } = biome.forest.grown;
+        this.placed.forEach((list, v) => {
+            this.placed[v] = list.filter((tree, i) => tree.kept || (tree.r <= within && keptAtShare(i, share)));
+        });
+    }
+
+    /**
+     * Wear another look (a season's, `camp-3d-season.ts`): `wear` puts its own
+     * shapes and materials on the same draws, at the same counts and places,
+     * and hands back what it made, freed with the forest. The caller bakes
+     * the billboards again.
+     */
+    dress(wear: (draws: FoliageDraws) => { dispose(): void }): void {
+        this.worn?.dispose();
+        this.worn = wear(this);
+        this.fernShape = shapeOf(this.ferns.geometry);
+        if (this.settings) this.applyGraphics(this.settings);
     }
 
     /**
@@ -708,8 +732,10 @@ export class CampFoliage {
         const camera = this.impostorCamera;
         for (const tree of this.trees) {
             const model = new THREE.Group();
-            const leaves = tree.geometry.kind === 'oak' ? this.materials.leaves : this.materials.conifer;
-            model.add(new THREE.Mesh(tree.geometry.bark, this.materials.bark), new THREE.Mesh(tree.geometry.leaves, leaves));
+            // A bare tree has no canopy, and an empty box would spoil the frame's.
+            for (const part of [tree.bark, tree.leaves]) {
+                if (part.geometry.getAttribute('position').count > 0) model.add(new THREE.Mesh(part.geometry, part.material));
+            }
             this.impostorScene.add(model);
             const box = new THREE.Box3().setFromObject(model);
             const halfW = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.56;
@@ -773,8 +799,6 @@ export class CampFoliage {
             if (child instanceof THREE.Mesh) geometries.add(child.geometry as THREE.BufferGeometry);
         });
         for (const tree of this.trees) {
-            geometries.add(tree.geometry.bark);
-            geometries.add(tree.geometry.leaves);
             (tree.far.material as THREE.Material).dispose();
             tree.target.dispose();
         }
@@ -784,6 +808,7 @@ export class CampFoliage {
         }
         this.contacts.dispose();
         this.materials.dispose();
+        this.worn?.dispose();
         this.leafTexture.dispose();
         this.bushTexture.dispose();
         this.impostorScene.clear();
@@ -939,7 +964,7 @@ export class CampFoliage {
                 const s = forest.scale.min + rng() * forest.scale.spread;
                 const y = world.heightAt(x, z) - forest.sink;
                 const tint = forest.tint.min + rng() * forest.tint.spread;
-                this.placed[variant].push({ matrix: compose(x, y, z, rng() * Math.PI * 2, s), r, tint });
+                this.placed[variant].push({ matrix: compose(x, y, z, rng() * Math.PI * 2, s), r, tint, kept: edge === 0 });
             }
         }
         // The painting's own trees (`forest.anchors`), each on its trunk's map box.
@@ -950,7 +975,7 @@ export class CampFoliage {
             if (!this.placed[variant]) return;
             const r = Math.hypot(x - world.centre.x, z - world.centre.z);
             const matrix = compose(x, world.heightAt(x, z) - forest.sink, z, rng() * Math.PI * 2, anchor.scale);
-            this.placed[variant].push({ matrix, r, tint: forest.tint.min + forest.tint.spread / 2 });
+            this.placed[variant].push({ matrix, r, tint: forest.tint.min + forest.tint.spread / 2, kept: true });
         });
         for (const list of this.placed) list.sort((a, b) => a.r - b.r);
 
@@ -961,7 +986,6 @@ export class CampFoliage {
             const target = new THREE.WebGLRenderTarget(impostor.w, impostor.h, { samples: impostor.samples });
             const far = this.add(`tree-far:${v}`, instanced(new THREE.PlaneGeometry(1, 1), impostorMaterial(target.texture, this.uniforms, this.cardFade), max, false, false), true);
             this.trees.push({
-                geometry,
                 bark: this.add(`tree-bark:${v}`, instanced(geometry.bark, this.materials.bark, max, true, true), false),
                 leaves: this.add(`tree-leaves:${v}`, instanced(geometry.leaves, leaves, max, true, false), true),
                 far,

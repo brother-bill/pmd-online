@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -7,13 +7,15 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { By } from '@angular/platform-browser';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
+import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 
@@ -29,7 +31,7 @@ const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: stri
 describe('DungeonHudOverlayComponent', () => {
     function setup(phone = false) {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: phone });
         TestBed.configureTestingModule({ providers: [media.provider(), TRANSLATE] });
@@ -51,6 +53,34 @@ describe('DungeonHudOverlayComponent', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         localStorage.removeItem('pmd:ui-settings');
+    });
+
+    it('puts the bar away on a touch phone on its side until the player asks for the slim row (owner 2026-12-23)', () => {
+        const touch = signal(true);
+        TestBed.overrideProvider(TouchDeviceService, { useValue: { isTouchDevice: touch, isPortraitTouch: signal(false) } });
+        const { media, store, host, render } = setup(true);
+        store.startDungeon();
+        render();
+        const bar = () => host.querySelector<HTMLElement>('.bottom-bar')!;
+        expect(host.querySelector('.hud-frame')!.classList).toContain('sideways');
+        expect(bar().hidden).toBe(true);
+        // What keeps a player alive stays: HP, Belly and the floor, the map, the party, the warnings
+        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-vitals', 'app-dungeon-floor-pill']);
+        for (const region of ['.party-region', '.map-slot', '.banner-slot', '.requests-slot']) {
+            expect(host.querySelector(region)!.classList.contains('folded'), region).toBe(false);
+        }
+        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'expanded');
+        render();
+        expect(bar().hidden).toBe(false);
+        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'collapsed');
+        // Upright, on a tablet or in a small window the bar is as it was
+        media.set(PORTRAIT_QUERY, true);
+        render();
+        expect(bar().hidden).toBe(false);
+        media.set(PORTRAIT_QUERY, false);
+        touch.set(false);
+        render();
+        expect(bar().hidden).toBe(false);
     });
 
     it('puts each piece in its region while a floor is up (doc 69 §3)', () => {
@@ -235,7 +265,7 @@ describe('the HUD keys (doc 69 §6.2)', () => {
 
     it('P, J and L fold the team cards, the requests and the log (H8)', () => {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
@@ -273,7 +303,7 @@ describe('the HUD actions on a bound pad button (#6105)', () => {
 
     function setup() {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
-            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+            set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
@@ -360,7 +390,7 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
 
     /** The overlay with its pieces stubbed, and real buttons put in two groups. */
     function setup() {
-        TestBed.overrideComponent(Overlay, { set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+        TestBed.overrideComponent(Overlay, { set: { imports: [LibToolTipDirective], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
         TestBed.configureTestingModule({
             providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
         });

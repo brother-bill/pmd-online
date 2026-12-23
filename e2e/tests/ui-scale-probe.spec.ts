@@ -33,7 +33,7 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { BOX_TOLERANCE_PX, SCALE_TOLERANCE, settledLayout, type Layout } from '../helpers/settled-layout';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
-import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
+import { cutOffParts, overlapFaults, unreachableControls } from '../helpers/dialog-reach';
 import { keepTouchDeckUp } from '../helpers/touch-deck';
 
 /**
@@ -77,6 +77,11 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   placement rule are unit specs (`chat-panel-geometry`,
  *   `floating-panel-placement`, `chat-widget-layout`); what only a browser
  *   shows is real pointer capture, real HUD boxes and real storage.
+ * - **The Swap Shop in a 1280x720 window**, on the shared page: on both
+ *   tabs the Swap button and the line saying why it is refused are wholly
+ *   drawn, with nothing scrolled to them, and every control of the pane over
+ *   them is reachable. The dialog's body is shorter there than the box the
+ *   counter asks for, and a `scroll="none"` body clips what does not fit.
  * - **The front door's two films, one box** (owner 2026-11-23), on the
  *   shared page: at 16:10 and at 21:9 the intro's `<video>` (raised over
  *   the square by `__pmdTestApi.showIntroFilm`) and the title screen's
@@ -141,7 +146,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   In the square it opens the town menu's Bag by a tap, a band sheet on
  *   a phone held upright, over twelve arranged stacks (a TM among them, and
  *   more than a page), and holds each row at least `UI_TOUCH_TARGET_PX`
- *   tall and the sheet to the phone floors at its 14px text floor (doc 85
+ *   tall, five a page at least, the sheet off the town clock and the deck's
+ *   top row, and to the phone floors at its 14px text floor (doc 85
  *   §5, `helpers/phone-floors.ts`'s `BAND_SHEET`). The row's height
  *   arithmetic is the stylesheet's; what only a browser shows is whether
  *   the row's art and markers beat it. Then one key press, and the floors
@@ -151,7 +157,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
- *   arrow's turns end), still folded behind the Bag's count.
+ *   arrow's turns end, then at 640x360), the bar put away, then asked for:
+ *   one slim row between the deck's corners above START.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -174,7 +181,9 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   both ways, every visible text run at least `UI_TEXT_FLOOR_PX` and every
  *   text field's font at least `UI_FIELD_FONT_MIN_PX` (iOS zooms the page
  *   onto a smaller one), then the issue report opened from Settings' Help. No
- *   CDN: the dialogs need none.
+ *   CDN: the dialogs need none. The save holds exclusive items and a Partner
+ *   an any-five swap helps, so Croagunk's Swap Shop is measured with its
+ *   rows and, on the Any five tab, its - and + buttons drawn, not empty.
  *   First, in the same touch context turned on its side (844x390, a live
  *   resize, polish pass 2026-11-22): the Trade Post as a guest with no
  *   listings, where the empty Market's line and its two buttons are on
@@ -555,10 +564,13 @@ async function expectChatFloatingClear(page: Page, where: string, viewport: { wi
     await expect
         .poll(
             async () => {
+                const before = last?.rect;
                 last = await readChatPlacement(page);
                 if (last.where !== 'floating') return `the chat is ${last.where === 'dock' ? 'still in the dock' : 'not drawn'}`;
                 if (!last.minimap) return 'the minimap is not laid out';
                 if (last.hits.length > 0) return `over ${last.hits.join(', ')}`;
+                // A new size is saved before it is drawn: on a busy box a single reading had the old height beside it.
+                if (JSON.stringify(before) !== JSON.stringify(last.rect)) return 'still moving';
                 return 'clear';
             },
             { message: `${where}: the floating chat against the HUD`, timeout: 15_000 },
@@ -638,6 +650,37 @@ test.describe('desktop, 2560x1440', () => {
         await expectPartyChoiceFits(page, 'desktop 2560x1440');
         await page.setViewportSize({ width: 1280, height: 720 });
         await expectPartyChoiceFits(page, 'desktop 1280x720');
+    });
+
+    test('in a 1280x720 window the Swap Shop shows the whole Swap button and its reason on both tabs', async ({ game }) => {
+        const { page } = game;
+        await page.setViewportSize({ width: 1280, height: 720 });
+        // Two 1★ items of different pairs, so every named swap is refused, and
+        // a Partner whose family has any-five items.
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const api = (window as any).__pmdTestApi;
+                await api.recruitPartner('Wurmple');
+                await api.addToBag('red_silk', 1);
+                await api.addToBag('blue_silk', 1);
+            }),
+        );
+        await openDialogRect(page, 'swapshop');
+        const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+        const tabs = [
+            ['named', /^Missing: /],
+            ['any five', /^Choose 5 items to pay with/],
+        ] as const;
+        for (const [index, [name, reason]] of tabs.entries()) {
+            const where = `swapshop, ${name}, 1280x720`;
+            await frame.getByRole('tab').nth(index).click();
+            await expect(frame.locator('.swap-row').first(), where).toBeVisible({ timeout: 15_000 });
+            await expect(frame.locator('.why'), where).toHaveText(reason);
+            await expect(frame, `${where}: the frame is at rest`).not.toHaveAttribute('data-settling', '');
+            // The parts first: the other sweep scrolls the pane over them.
+            expect(await cutOffParts(page, where, ['.swap', '.why'])).toEqual([]);
+            expect(await unreachableControls(page, where)).toEqual([]);
+        }
     });
 
     // Not @smoke: the tier's desktop probe above stays one boot and no floor.
@@ -794,7 +837,7 @@ test.describe('desktop, 2560x1440', () => {
         const { page } = game;
 
         // The house, where the dock holds the most in 2D (the shared page
-        // chose 2D): the chat's resting form, Decorate and Residents. A
+        // pins 2D): the chat's resting form, Decorate and Residents. A
         // cabin (tier 0 is a tent), with Phaser's loop asleep for the write.
         // The square's chat stands up first: leave before it does and the
         // house's dock has no chat item (measured against the e2e build,
@@ -1290,29 +1333,51 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
     await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
 }
 
+/** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
+const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items button[data-quick-slot]';
+
 /**
- * A phone on its side keeps its quick slots folded behind the Bag's count
- * (doc 69 §7): the deck's face diamond and START stand over the bar's row,
- * and with the row drawn its flip came out under B (2026-12-09). No slot and
- * no page arrow has a box, the Bag is drawn, and the bar still clears the chat
- * button. The bar and the deck are printed, the numbers the landscape row
- * waits on.
+ * A phone on its side (doc 69 §7, owner 2026-12-23). The bar is put away
+ * until the player asks for it, and HP, Belly and the floor stay up. Asked
+ * for, it is one slim row between the touch deck's corners, above START: no
+ * button of it is under a touch control or off the screen, and each is a
+ * finger's 44 CSS px. Put away again at the end.
  */
-async function expectLandscapeQuickSlotsFolded(page: Page, where: string): Promise<void> {
+async function expectSlimRow(page: Page, where: string): Promise<void> {
+    const bar = page.locator('app-dungeon-hud-overlay .bottom-bar');
+    const setRow = (value: 'expanded' | 'collapsed') =>
+        page.evaluate(to => (window as any).__pmdTestApi.setDungeonHud('slimBar', to), value);
+    await expect(bar, `${where}: the bar is put away`).toBeHidden();
+    await expect(page.locator('app-dungeon-vitals'), `${where}: HP and Belly`).toBeVisible();
+    await expect(page.locator('app-dungeon-floor-pill'), `${where}: the floor`).toBeVisible();
+    await setRow('expanded');
+    await expect(bar, `${where}: the slim row`).toBeVisible();
     await expect
         .poll(
-            async () => {
-                const state = await readQuickSlots(page);
-                return { slots: state.slots.length, pager: state.pager.length, bag: state.system.length > 0 && state.system[0].w > 0 };
-            },
-            { message: `${where}: the quick slots fold behind the Bag`, timeout: 15_000 },
+            () =>
+                page.evaluate((targets: string) => {
+                    const out: string[] = [];
+                    const boxes = (sel: string) =>
+                        Array.from(document.querySelectorAll(sel), el => ({ name: el.className, r: el.getBoundingClientRect() }))
+                            .filter(b => b.r.width > 0 && b.r.height > 0);
+                    const over = (a: DOMRect, b: DOMRect) =>
+                        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+                    const controls = boxes('app-touch-controls button, app-touch-controls .stick-base:not(.planted)');
+                    const row = boxes(targets);
+                    if (controls.length === 0) out.push('no touch control drawn');
+                    if (row.length === 0) out.push('no button in the row');
+                    for (const { name, r } of row) {
+                        for (const c of controls) if (over(c.r, r)) out.push(`${name} is under ${c.name}`);
+                        if (r.width < 43.5 || r.height < 43.5) out.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)} CSS px, under 44`);
+                        if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} is off the screen`);
+                    }
+                    return out;
+                }, SLIM_ROW_TARGETS),
+            { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
-        .toEqual({ slots: 0, pager: 0, bag: true });
-    await expectHudClearOfChat(page, where, DUNGEON_HUD_PIECES);
-    const state = await readQuickSlots(page);
-    const deck = state.controls.map(c => `${c.name.replace(/^\S+\./, '')} ${c.left.toFixed(0)}-${c.right.toFixed(0)}x${c.top.toFixed(0)}-${c.bottom.toFixed(0)}`);
-    const bar = state.bar ? `${state.bar.left.toFixed(0)}-${state.bar.right.toFixed(0)}x${state.bar.top.toFixed(0)}-${state.bar.bottom.toFixed(0)}` : 'none';
-    console.log(`[ui-scale-probe] ${where}: bar ${bar}; deck ${deck.join('; ')}`);
+        .toEqual([]);
+    await setRow('collapsed');
+    await expect(bar, `${where}: put away again`).toBeHidden();
 }
 
 /** A phone on its side, then upright, as many turns as a player makes. */
@@ -1329,8 +1394,8 @@ const LOG_ARROW_TURNS = [
  * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
  * not collapse the log" in landscape). The chevron flipped and the panel
  * kept its height, because on its side the deck's room capped the panel at
- * about the two lines the fold kept. Folded on its side it is the chat bar
- * alone now: the transcript gone and the panel shorter, every time, however
+ * about the two lines the fold kept. Folded on its side it is one icon now
+ * (owner 2026-12-23): the transcript and its panel gone, every time, however
  * often the phone turns. Upright the fold still draws the newest two lines,
  * so there the panel is only held to never grow on a collapse (the floor's
  * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
@@ -1338,12 +1403,14 @@ const LOG_ARROW_TURNS = [
  * is `chat-widget.component.spec.ts`'s.
  */
 async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
-    const panel = page.locator('app-hud-dock .chat-panel.resting');
-    const arrow = panel.locator('.log-fold');
+    // On its side the log put away is one icon in the panel's place.
+    const panel = page.locator('app-hud-dock :is(.chat-panel.resting, .log-rest)');
+    const arrow = page.locator('app-hud-dock :is(.log-head .log-fold:not(.compact-chat), .log-rest)');
     const read = () =>
         panel.evaluate(el => ({
             h: el.getBoundingClientRect().height,
-            expanded: el.querySelector('.log-fold')?.getAttribute('aria-expanded') === 'true',
+            w: el.getBoundingClientRect().width,
+            expanded: (el.querySelector('.log-fold') ?? el).getAttribute('aria-expanded') === 'true',
         }));
     const press = async (where: string, expanded: boolean) => {
         await arrow.tap();
@@ -1370,9 +1437,14 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
         await press(where, false);
         if (sideways) {
             await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
+            // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
+            // open log of one line is 58px tall, and gives back its width.
             await expect
-                .poll(async () => (await read()).h, { message: `${where}: the collapsed panel is shorter than ${expandedH.toFixed(0)} px` })
-                .toBeLessThan(expandedH - 20);
+                .poll(async () => {
+                    const { w, h } = await read();
+                    return Math.max(w, h);
+                }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
+                .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
         } else {
             expect((await read()).h, `${where}: a collapse never grows the panel`).toBeLessThanOrEqual(expandedH + 1);
         }
@@ -1607,6 +1679,22 @@ test.describe('portrait phone, 390x844', () => {
             bagMenu.locator('lib-game-glyph').filter({ hasText: /\S/ }),
             'on touch the Bag draws no key caps',
         ).toHaveCount(0);
+        // The list stands on the map above the deck (owner 2026-12-22: it held
+        // one row a page): under the town clock, over the L / START / R row,
+        // which a finger still reaches.
+        await expect.poll(() => bagRows.count(), { message: 'portrait phone, the Bag: rows on a page' }).toBeGreaterThanOrEqual(5);
+        expect(
+            await page.evaluate(() => {
+                const clock = document.querySelector('.hub-clock')!.getBoundingClientRect();
+                const title = document.querySelector('.ground-menu.bag-sheet .menu-title')!.getBoundingClientRect();
+                const covered = [...document.querySelectorAll('app-touch-controls .top-row button')].filter(button => {
+                    const box = button.getBoundingClientRect();
+                    return !button.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2));
+                });
+                return { onClock: title.top < clock.bottom, covered: covered.map(button => button.textContent!.trim()) };
+            }),
+            'the Bag is off the town clock and off the deck\'s top row',
+        ).toEqual({ onClock: false, covered: [] });
         // Each drawn row's height, short ones named (0.5px of sub-pixel slack,
         // as the floors' own check allows).
         await expect
@@ -1737,9 +1825,11 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the log's corner arrow, by touch, the phone turned both ways ───
         await expectLogArrowFoldsByTouch(page);
         // ─── the quick slots on its side (the arrow ends at 844x390) ───
-        // Still folded behind the Bag's count, and the bar clear of the chat
-        // button (#6105, doc 69 §7).
-        await expectLandscapeQuickSlotsFolded(page, 'landscape phone, 844x390');
+        // Put away, then asked for: one slim row between the deck's corners
+        // (doc 69 §7); then the smallest phone on its side, 640x360.
+        await expectSlimRow(page, 'landscape phone, 844x390');
+        await page.setViewportSize({ width: 640, height: 360 });
+        await expectSlimRow(page, 'landscape phone, 640x360');
         await page.setViewportSize(VIEWPORT);
 
         // ─── the move wheel, by touch, on the same floor ───
@@ -1768,6 +1858,17 @@ test.describe('small phone, 360x640, every station', () => {
         await page.evaluate(
             ([nature, species]) => (window as any).__pmdTestApi.completeQuiz(nature, species),
             [DEFAULT_STARTER.nature, DEFAULT_STARTER.species] as const,
+        );
+
+        // Something for Croagunk to swap: a 1★ pair (two named swaps) and a
+        // Partner whose family has any-five items (Charmander's has none).
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const api = (window as any).__pmdTestApi;
+                await api.recruitPartner('Wurmple');
+                await api.addToBag('red_silk', 1);
+                await api.addToBag('fire_dust', 1);
+            }),
         );
 
         const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
@@ -1850,7 +1951,16 @@ test.describe('small phone, 360x640, every station', () => {
         for (const station of stations) {
             await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);
             await expect(frame, station).toBeVisible({ timeout: 15_000 });
+            // Its rows are read from the save after it opens.
+            const swapRows = frame.locator('.swap-row');
+            if (station === 'swapshop') await expect(swapRows.first(), 'the named swaps').toBeVisible({ timeout: 15_000 });
             faults.push(...(await phoneFloorFaultLines(page, station)));
+            if (station === 'swapshop') {
+                await frame.getByRole('tab').nth(1).click();
+                await expect(swapRows.first(), 'the any-five swaps').toBeVisible();
+                await expect(frame.locator('.pay-line .step'), 'a - and a + for each item held').toHaveCount(4);
+                faults.push(...(await phoneFloorFaultLines(page, 'swapshop, any five')));
+            }
             await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
             await expect(frame, `${station} closed`).toHaveCount(0);
         }

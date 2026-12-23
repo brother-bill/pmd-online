@@ -1,25 +1,47 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, input, signal } from '@angular/core';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { gateThumbSource, type GateThumbSource } from '../../../lib/gate/gate-thumb';
+import { gateThumbSource, gateThumbWanted, type GateThumbSource } from '../../../lib/gate/gate-thumb';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../../../shared/components/region-icon/region-icon.types';
 
 /**
- * The gate's boss portraits, one cache for every row of every open of the
- * gate this session (a cleared place's thumbnail falls back to its boss).
+ * The gate's art, one cache for every row of every open of the gate this
+ * session: the boss portraits, and which thumbnails have loaded.
  */
 @Injectable({ providedIn: 'root' })
 export class GateThumbArtService {
     readonly bosses = new SpeciesArtCache(inject(PortraitLoaderService));
+
+    private readonly asked = new Set<string>();
+    private readonly ready = signal<ReadonlySet<string>>(new Set());
+
+    /** Whether this thumbnail's file has loaded, so a row can draw it at once. */
+    isReady(url: string): boolean {
+        return this.ready().has(url);
+    }
+
+    /**
+     * Ask for a thumbnail, once a session. A file that is missing or fails is
+     * never ready and never asked for again, so its rows keep the icon they
+     * already show and a list redrawn on every page does not repeat a 404.
+     */
+    load(url: string): void {
+        if (this.asked.has(url)) return;
+        this.asked.add(url);
+        const image = new Image();
+        image.onload = () => this.ready.update(urls => new Set(urls).add(url));
+        image.src = url;
+    }
 }
 
 /**
  * A place's 64x48 thumbnail in the gate's list (doc 69 §4 [O], ticket G7),
- * down the fallback chain `gateThumbSource` decides: the tileset thumbnail
- * once published, the boss once cleared, the region's icon, the row glyph.
+ * down the fallback chain `gateThumbSource` decides: the boss once cleared,
+ * the tileset thumbnail before that, the region's icon, the row glyph. The
+ * thumbnail takes the icon's place only when its file has loaded.
  *
  * Always decorative (`aria-hidden`): the row's name says the place, and the
  * thumbnail never carries a fact the row's words do not.
@@ -36,7 +58,7 @@ export class GateThumbArtService {
     template: `
         @switch (source().kind) {
             @case ('thumb') {
-                <img class="art" [src]="thumbUrl()" alt="" width="64" height="48" (error)="thumbFailed.set(true)" />
+                <img class="art" [src]="thumbUrl()" alt="" width="64" height="48" />
             }
             @case ('boss') {
                 @if (bossUrl(); as url) {
@@ -104,7 +126,11 @@ export class GateThumbComponent {
     readonly regionId = input<string | null>(null);
     readonly glyph = input('');
 
-    protected readonly thumbFailed = signal(false);
+    /** The thumbnail this row wants, loaded or not; null when it wants none. */
+    private readonly wantedUrl = computed(() => {
+        const path = gateThumbWanted({ tileset: this.tileset(), cleared: this.cleared(), unlocked: this.unlocked() });
+        return path ? this.assets.getAssetUrl(path) : null;
+    });
 
     protected readonly source = computed<GateThumbSource>(() =>
         gateThumbSource({
@@ -114,15 +140,17 @@ export class GateThumbComponent {
             unlocked: this.unlocked(),
             regionId: this.regionIcon(),
             glyph: this.glyph(),
-            thumbFailed: this.thumbFailed(),
+            thumbReady: this.thumbReady(),
             bossMissing: this.bossMissing(),
         }),
     );
 
-    protected readonly thumbUrl = computed(() => {
-        const source = this.source();
-        return source.kind === 'thumb' ? this.assets.getAssetUrl(source.path) : '';
+    private readonly thumbReady = computed(() => {
+        const url = this.wantedUrl();
+        return !!url && this.art.isReady(url);
     });
+
+    protected readonly thumbUrl = computed(() => (this.source().kind === 'thumb' ? this.wantedUrl() : null));
 
     protected readonly bossUrl = computed(() => {
         // A gate's boss is a species in the dungeon's data, never one the player has.
@@ -143,6 +171,10 @@ export class GateThumbComponent {
     });
 
     constructor() {
+        effect(() => {
+            const url = this.wantedUrl();
+            if (url) this.art.load(url);
+        });
         // The boss face is asked for only when the chain would show it.
         effect(() => {
             const species = this.bossSpecies();

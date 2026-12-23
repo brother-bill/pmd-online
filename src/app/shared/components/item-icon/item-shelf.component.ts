@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
@@ -6,6 +6,11 @@ import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component
 import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
 import { PmdPointerMediaService } from '../hover-detail/pmd-pointer-media.service';
+import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
+import { getItemDef } from '../../config/item-registry';
+import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
+import { exclusiveWhoLine } from '../../lib/items/exclusive-item-who';
+import { EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
 import { mintId } from '../../lib/util/mint-id';
 
 /** The words of the detail pane: the cursor's pile, as the shelf shows it. */
@@ -20,6 +25,13 @@ export interface ItemShelfDetail {
     readonly description: string;
     /** `'en'` for a registry description (`describeItem`), which is English on every page (WCAG 3.1.2). */
     readonly descriptionLang?: 'en';
+    /**
+     * The registry item the pane describes, when it is one. For an
+     * exclusive item the pane says that it works from the bag and what it
+     * does, in place of `description`, and who can use it, one line
+     * (`exclusiveWhoLine`, owner 2026-12-22). Absent changes nothing.
+     */
+    readonly itemId?: string | null;
     /** A sentence in the page's own language that ends the description. Absent draws nothing. */
     readonly descriptionEnd?: string;
     /**
@@ -28,6 +40,8 @@ export interface ItemShelfDetail {
      * which one the cursor is on. Absent draws nothing.
      */
     readonly kind?: string;
+    /** The description is only for a screen reader: a sighted player sees it in the preview. */
+    readonly quiet?: boolean;
     /**
      * One more line under the description, for a fact about the player
      * rather than the item (a TM: which of your Pokémon can learn it).
@@ -56,7 +70,8 @@ export interface ItemShelfDetail {
  * - the pane beside it (UNDER it on a tall, narrow screen,
  *   `PmdPointerMediaService.portraitDetail`) shows the CURSOR's pile: a large
  *   icon (`[pmdShelfArt]`), the kind and the name, the facts, an optional
- *   larger preview (`[pmdShelfPreview]`, the Wares counter's emote stage),
+ *   larger preview in the icon's place (`[pmdShelfPreview]`, the Wares
+ *   counter's emote stage and its wardrobe piece on your Pokémon),
  *   the description, and the consumer's buttons (`[pmdShelfActions]`) with
  *   the key hint on its own line after them, never in their row (it comes
  *   and goes with the device, and must not move a button as it does);
@@ -120,9 +135,12 @@ export interface ItemShelfDetail {
                 appPmdDialogScroll>
                 <span class="sr-only" [id]="panelLabelId">{{ row.label }}</span>
                 <div class="panel-head">
+                    <!-- A larger preview below is the picture: no thumb then. -->
+                    @if (!preview()) {
                     <span class="thumb large" aria-hidden="true">
                         <ng-content select="[pmdShelfArt]" />
                     </span>
+                    }
                     <div class="panel-lines">
                         @if (row.kind) {
                         <p class="panel-kind">{{ row.kind }}</p>
@@ -134,10 +152,19 @@ export interface ItemShelfDetail {
                 @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 }
-                <p class="panel-desc">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
+                @if (exclusiveEffect(); as effect) {
+                <!-- The line under it says whom it helps, so the text here is
+                     where it works and what it does: said twice, the pane
+                     scrolled its buttons away at 1280x720. -->
+                <p class="panel-desc">{{ worksFromBag() }} · <span lang="en">{{ effect }}</span></p>
+                <p class="panel-who">{{ whoCanUse(row.itemId!) }}</p>
+                } @else if (row.description) {
+                <p class="panel-desc" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
+                }
                 @if (row.note) {
                 <p class="panel-note">{{ row.note }}</p>
                 }
+                <div class="panel-foot">
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
                 </div>
@@ -157,6 +184,7 @@ export interface ItemShelfDetail {
                     }
                 </p>
                 }
+                </div>
             </div>
         </app-pmd-scroll-shell>
         }
@@ -264,11 +292,11 @@ export interface ItemShelfDetail {
             .panel.compact .panel-actions {
                 flex: 0 1 auto;
                 min-width: 0;
-                margin-top: 0;
                 order: 1;
             }
 
             .panel.compact .panel-desc,
+            .panel.compact .panel-who,
             .panel.compact .panel-note {
                 flex: 1 0 100%;
                 order: 3;
@@ -364,6 +392,14 @@ export interface ItemShelfDetail {
                 opacity: 0.85;
             }
 
+            /* Who can use an exclusive item. */
+            .panel-who {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-info);
+            }
+
             /* A fact about the player, not the item: the good-news color,
                which the words carry on their own as well. */
             .panel-note {
@@ -373,13 +409,30 @@ export interface ItemShelfDetail {
                 color: var(--pmd-ok);
             }
 
-            /* At the pane's foot when there is room for it. */
+            /* The buttons, always in sight at the pane's foot: what is over
+               them scrolls under (owner 2026-12-22: Buy had to be scrolled
+               to when the picture was tall). */
+            .panel-foot {
+                position: sticky;
+                bottom: 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                margin-top: auto;
+                padding-top: var(--ui-space-2);
+                background: rgb(12, 18, 38);
+            }
+
+            /* The compact pane places the two rows itself. */
+            .panel.compact .panel-foot {
+                display: contents;
+            }
+
             .panel-actions {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-3);
-                margin-top: auto;
             }
 
             /* Under the buttons, one line high whether or not there is a
@@ -399,6 +452,7 @@ export class PmdItemShelfComponent {
     private readonly media = inject(PmdPointerMediaService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslateService);
+    private readonly language = inject(PAGE_LANGUAGE);
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -419,6 +473,12 @@ export class PmdItemShelfComponent {
     /** Escape or B inside the pane: put focus back on the cursor's cell. */
     readonly back = output<void>();
 
+    /** What the cursor's exclusive item does, or null for anything else. */
+    protected readonly exclusiveEffect = computed(() => {
+        const facts = getItemDef(this.detail()?.itemId ?? '')?.exclusive;
+        return facts ? describeExclusiveEffectOnly(facts) : null;
+    });
+
     /** Tall and narrow: the pane goes under the shelf. */
     protected readonly stacked = this.media.portraitDetail;
     /** A phone held sideways: the pane's compact row. */
@@ -438,6 +498,15 @@ export class PmdItemShelfComponent {
         if (!action) return '';
         const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
         return key ? (this.trans.instant('story.shop.grid.shortcut', { key, action }) as string) : '';
+    }
+
+    /** A method, as `hint` is: the words follow the active language pack. */
+    protected worksFromBag(): string {
+        return this.trans.instant(EXCLUSIVE_BAG_KEYS.marker) as string;
+    }
+
+    protected whoCanUse(itemId: string): string {
+        return exclusiveWhoLine(itemId, (key, params) => this.trans.instant(key, params) as string, this.language());
     }
 
     /**

@@ -33,6 +33,16 @@
  * - Publishing the staged tiers is the operator's step, in the private
  *   asset-publishing runbook. Nothing here writes the CDN.
  *
+ *   pnpm run models:tiers compress <tiers-dir> --out <dir>
+ *
+ * - `compress` re-encodes tiers already derived (the CDN's own files, say),
+ *   leaving them as they are: every `<id>.<tier>.glb` in `<tiers-dir>` is
+ *   written to `<dir>` with its vertices quantized and meshopt-compressed
+ *   (about half the download; textures untouched), with a `manifest.json` of
+ *   the new sizes. **Publish compressed tiers only once the live client
+ *   carries the decoder** (`model-parser.ts`, 2026-12-20): an older one
+ *   cannot read them and shows placeholders.
+ *
  * The tools are NOT workspace dependencies (sharp is native, and only this
  * operator script needs any of them). Install them once into their own
  * prefix, which `PMD_MODEL_TOOLS` overrides:
@@ -44,7 +54,7 @@
  * KTX2 also needs KTX-Software's command line tools on PATH (gltf-transform
  * shells out to them); `--textures webp` needs nothing more.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -55,6 +65,13 @@ import { MODEL_TIER_ORDER, parseModelManifest, type ModelManifest } from '../src
 import { assetBase } from './assets/asset-base.ts';
 
 export type TextureFormat = 'ktx2' | 'webp';
+
+export interface CompressArgs {
+    readonly command: 'compress';
+    /** The folder of derived tiers to read. */
+    readonly from: string;
+    readonly out: string;
+}
 
 export interface DeriveArgs {
     readonly command: 'derive';
@@ -105,6 +122,7 @@ const treeManifestUrl = (): string => `${assetBase({ script: 'derive-model-tiers
 
 const USAGE = [
     'usage: derive-model-tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only phone|desktop|high] [--out <dir>]',
+    '       derive-model-tiers compress <tiers-dir> --out <another-dir>',
     '  --out defaults to $PMD_ASSETS_HOME/staging/models, the asset pipeline\'s staging',
     '  (PMD_ASSETS_HOME unset: ~/pokemon-assets/pipeline/staging/models)',
 ].join('\n');
@@ -114,13 +132,13 @@ function isTier(value: string | undefined): value is ModelTier {
 }
 
 /** The command line, read strictly: anything it does not know is an error naming the usage. */
-export function parseArgs(argv: readonly string[]): DeriveArgs {
+export function parseArgs(argv: readonly string[]): DeriveArgs | CompressArgs {
     const [command, ...rest] = argv;
     const positional: string[] = [];
     let small = false;
     let textures: TextureFormat = 'ktx2';
     let only: ModelTier | null = null;
-    let out = DEFAULT_OUT;
+    let out: string | null = null;
     for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--small') small = true;
@@ -146,7 +164,13 @@ export function parseArgs(argv: readonly string[]): DeriveArgs {
         if (positional.length !== 2) throw new Error(USAGE);
         const [master, id] = positional;
         if (!/^[a-z0-9_-]+$/.test(id)) throw new Error(`a model id is lower case, digits, _ and -: ${id}`);
-        return { command, master: resolve(master), id, small, textures, only, out };
+        return { command, master: resolve(master), id, small, textures, only, out: out ?? DEFAULT_OUT };
+    }
+    if (command === 'compress') {
+        const from = resolve(positional[0] ?? '.');
+        // Its own folder, named: the files it reads are the only copy of the uncompressed tiers.
+        if (positional.length !== 1 || !out || out === from || small || only) throw new Error(USAGE);
+        return { command, from, out };
     }
     throw new Error(USAGE);
 }
@@ -175,6 +199,12 @@ export function withinTarget(triangles: number, target: number): boolean {
 /** `models/<id>.<tier>.glb`'s file name, as `modelFilePath` names it on the CDN. */
 export function tierFileName(id: string, tier: ModelTier): string {
     return `${id}.${tier}.glb`;
+}
+
+/** The id and tier a derived file's name says; null for anything else in the folder. */
+export function parseTierFile(name: string): { id: string; tier: ModelTier } | null {
+    const match = /^([a-z0-9_-]+)\.([a-z]+)\.glb$/.exec(name);
+    return match && isTier(match[2]) ? { id: match[1], tier: match[2] } : null;
 }
 
 /** The manifest with one model's new sizes in, every other model as it was. */
@@ -216,6 +246,13 @@ interface Tools {
     readonly simplifier: unknown;
     readonly sharp: ((input: Buffer) => SharpPipeline) & object;
     readonly cli: { toktx(options: object): unknown; Mode: Record<string, unknown> } | null;
+}
+
+interface CompressIo {
+    registerExtensions(ext: unknown): CompressIo;
+    registerDependencies(dependencies: object): CompressIo;
+    read(path: string): Promise<GltfDocument>;
+    write(path: string, doc: GltfDocument): Promise<void>;
 }
 
 async function tool<T>(name: string): Promise<T> {
@@ -302,8 +339,37 @@ async function baseManifest(out: string): Promise<ModelManifest | null> {
     }
 }
 
+/** Every tier in `args.from`, its vertices meshopt-compressed, into `args.out`, and a manifest of what is there. */
+async function compress(args: CompressArgs): Promise<void> {
+    const files = readdirSync(args.from).filter(parseTierFile).sort();
+    if (!files.length) throw new Error(`no <id>.<tier>.glb in ${args.from}`);
+    mkdirSync(args.out, { recursive: true });
+    const core = await tool<{ NodeIO: new () => CompressIo }>('@gltf-transform/core');
+    const { ALL_EXTENSIONS } = await tool<{ ALL_EXTENSIONS: unknown }>('@gltf-transform/extensions');
+    const { meshopt } = await tool<{ meshopt(options: object): unknown }>('@gltf-transform/functions');
+    const { MeshoptDecoder, MeshoptEncoder } = await tool<Record<string, { ready: Promise<void> }>>('meshoptimizer');
+    await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
+    const io = new core.NodeIO().registerExtensions(ALL_EXTENSIONS)
+        .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+    let manifest: ModelManifest | null = null;
+    const total = { before: 0, after: 0 };
+    for (const file of files) {
+        const { id, tier } = parseTierFile(file)!;
+        const doc = await io.read(join(args.from, file));
+        await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+        await io.write(join(args.out, file), doc);
+        const bytes = statSync(join(args.out, file)).size;
+        total.before += statSync(join(args.from, file)).size;
+        total.after += bytes;
+        manifest = mergeManifest(manifest, id, { [tier]: bytes });
+    }
+    writeFileSync(join(args.out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    console.log(`${files.length} files: ${(total.before / 1048576).toFixed(1)} → ${(total.after / 1048576).toFixed(1)} MB`);
+}
+
 export async function run(argv: readonly string[]): Promise<void> {
     const args = parseArgs(argv);
+    if (args.command === 'compress') return compress(args);
     if (!existsSync(args.master)) throw new Error(`no master at ${args.master}`);
     mkdirSync(args.out, { recursive: true });
     const tools = await loadTools(args.textures);

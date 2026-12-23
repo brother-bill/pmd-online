@@ -75,6 +75,29 @@ export const HUD_ICON_PATHS = {
         'M1 3h10v1.6H1V3Zm12 0h1.6v1.6H13V3ZM4 7.2h11v1.6H4V7.2ZM1 7.2h1.6v1.6H1V7.2Zm1 4.2h9V13H2v-1.6Zm11 0h1.6V13H13v-1.6Z',
     // Fog: three level bands.
     'weather-fog': 'M2 3.5h12v1.6H2V3.5Zm-1 3.7h14v1.6H1V7.2Zm1 3.7h12v1.6H2v-1.6Z',
+    // The 3D views' buttons: turn it either way, nearer, farther, the whole of it again.
+    'turn-left': 'M8 2.5a5.5 5.5 0 1 1-5.3 4h1.9A3.7 3.7 0 1 0 8 4.3V7L4 3.7 8 .4v2.1Z',
+    'turn-right': 'M8 2.5a5.5 5.5 0 1 0 5.3 4h-1.9A3.7 3.7 0 1 1 8 4.3V7l4-3.3L8 .4v2.1Z',
+    // The camera taken round, where 'turn-left' turns a thing: a camera under the way it goes.
+    'camera-left': 'M1 4.2 4.6.8v2.4h9.6v2H4.6v2.4L1 4.2ZM2 9h2.6l1-1.4h4.8l1 1.4H14v6H2V9Zm6 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+    'camera-right': 'M15 4.2 11.4.8v2.4H1.8v2h9.6v2.4L15 4.2ZM2 9h2.6l1-1.4h4.8l1 1.4H14v6H2V9Zm6 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+    'zoom-in':
+        'M6.8 1.5a5.3 5.3 0 0 1 4.2 8.5l3.7 3.7-1.2 1.2-3.7-3.7A5.3 5.3 0 1 1 6.8 1.5Zm0 1.7a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2ZM6 4.7h1.6V6h1.3v1.6H7.6v1.3H6V7.6H4.7V6H6V4.7Z',
+    'zoom-out':
+        'M6.8 1.5a5.3 5.3 0 0 1 4.2 8.5l3.7 3.7-1.2 1.2-3.7-3.7A5.3 5.3 0 1 1 6.8 1.5Zm0 1.7a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2ZM4.7 6h4.2v1.6H4.7V6Z',
+    whole: 'M2 2h4.5v1.7H3.7v2.8H2V2Zm7.5 0H14v4.5h-1.7V3.7H9.5V2ZM2 9.5h1.7v2.8h2.8V14H2V9.5Zm10.3 0H14V14H9.5v-1.7h2.8V9.5Z',
+    // Moving a piece of furniture: across the view, up and down off the floor, and back.
+    bookmark: 'M3.5 1.5h9v13L8 11.2l-4.5 3.3v-13Z',
+    'arrow-left': 'M1.5 8 7 2.5l1.3 1.3L5 7.1h9.5v1.8H5l3.3 3.3L7 13.5 1.5 8Z',
+    'arrow-right': 'M14.5 8 9 2.5 7.7 3.8 11 7.1H1.5v1.8H11l-3.3 3.3L9 13.5 14.5 8Z',
+    'arrow-up': 'M8 1.5 13.5 7l-1.3 1.3L8.9 5v9.5H7.1V5L3.8 8.3 2.5 7 8 1.5Z',
+    'arrow-down': 'M8 14.5 2.5 9l1.3-1.3L7.1 11V1.5h1.8V11l3.3-3.3L13.5 9 8 14.5Z',
+    raise: 'M8 .8 12.5 5.3l-1.2 1.2L8.9 4.1v6.7H7.1V4.1L4.7 6.5 3.5 5.3 8 .8ZM2.5 13h11v1.8h-11V13Z',
+    lower: 'M8 11.5 3.5 7 4.7 5.8l2.4 2.4V1.5h1.8v6.7l2.4-2.4L12.5 7 8 11.5ZM2.5 13h11v1.8h-11V13Z',
+    undo: 'M6 2 1.5 6 6 10V7.2h3.5a2.4 2.4 0 0 1 0 4.8H5v1.8h4.5a4.2 4.2 0 0 0 0-8.4H6V2Z',
+    // Small steps: a ruler's marks.
+    fine: 'M1 4.5h14v7H1v-7Zm1.6 1.6v3.8h10.8V6.1h-1.2v2.1h-1.3V6.1h-1.6v1.3H9V6.1H7.4v2.1H6.1V6.1H4.5v1.3H3.2V6.1h-.6Z',
+    check: 'M6.3 12.8 1.7 8.2l1.4-1.4 3.2 3.2 6.6-6.6 1.4 1.4-8 8Z',
 } as const;
 
 export type HudIconName = keyof typeof HUD_ICON_PATHS;

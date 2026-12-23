@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
@@ -62,7 +62,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
     selector: 'app-dungeon-mission-tracker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdPagerDirective],
+    imports: [LibToolTipDirective, LibGameButtonDirective, PmdPagerDirective],
     template: `
         <aside
             class="tracker"
@@ -70,6 +70,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
             [class.collapsed]="collapsed()"
+            [hidden]="layout.sideways() && store.missionObjectives().length === 0"
             [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
                 <span class="count" aria-hidden="true">{{
@@ -88,7 +89,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().up"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_up')"
-                    [title]="t('dungeon.hud.requests.scroll_up')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_up')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-up')">
                     <span aria-hidden="true">▲</span>
@@ -102,7 +103,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [disabled]="!more().down"
                     [attr.aria-label]="t('dungeon.hud.requests.scroll_down')"
-                    [title]="t('dungeon.hud.requests.scroll_down')"
+                    [libTooltip]="t('dungeon.hud.requests.scroll_down')" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="scroll('row-down')">
                     <span aria-hidden="true">▼</span>
@@ -117,11 +118,13 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     [attr.aria-expanded]="!collapsed()"
                     [attr.aria-label]="t('dungeon.hud.requests.fold')"
                     [attr.aria-describedby]="scrolls() ? 'dhud-requests-scroll-hint' : null"
-                    [title]="foldKey()"
+                    [libTooltip]="foldKey()" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
+                    @if (!layout.sideways()) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
+                    }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
                 </button>
                 @if (scrolls()) {
@@ -174,6 +177,12 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow: hidden;
+            }
+
+            /* A touch phone on its side has no room to say there is nothing
+               to do: the card is there from the first request on. */
+            .tracker[hidden] {
+                display: none;
             }
 
             /* The list takes the pointer so a wheel or a finger scrolls it */
@@ -313,7 +322,7 @@ export class DungeonMissionTrackerComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
-    private readonly layout = inject(PhoneLayoutService);
+    protected readonly layout = inject(PhoneLayoutService);
     private readonly bindings = inject(InputBindingsService);
     protected readonly mark = OBJECTIVE_MARK;
 

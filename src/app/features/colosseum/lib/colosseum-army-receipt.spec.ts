@@ -31,6 +31,7 @@ import {
     sealArmyBout,
     settleArmyBout,
     startArmyRunReceipt,
+    startDailyRunReceipt,
     takeArmySpoils,
     takeArmySpoilsPouch,
     useArmyConsumable,
@@ -44,7 +45,10 @@ import {
 } from './colosseum-army-receipt';
 import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
-import { stackPrice } from './colosseum-consumables';
+import { EMPTY_DAILY_RECORD, dailyBoutSeed, dailyRunSeed, finishDaily, type DailyRecord } from './colosseum-daily';
+import { armyStallOpen, stallPrice } from './colosseum-army-run';
+import { CONSUMABLE_IDS, stackPrice } from './colosseum-consumables';
+import { makePiece } from './colosseum-kit';
 import type { ColosseumEvent, ColosseumSide, ConsumableUse } from './colosseum-types';
 
 const C = BALANCE.colosseum;
@@ -360,6 +364,73 @@ describe('the army grows by one a bout (§1.3)', () => {
         expect(buyArmyStallPiece(poor, expectOf(poor), cheap, room, TODAY)).toEqual({ ok: false, reason: 'price' });
         const shut = ok(closeArmyStall(r, expectOf(r), TODAY)).receipt;
         expect(armyPhase(shut)).toBe('place');
+    });
+
+    describe('a stall the purse cannot shop at (owner 2026-12-22)', () => {
+        /** Bout 1 won, bout 2 lost, the recruit still to take: the pick right before the stall. */
+        const beforeStall = (seed: number, purse?: number): ArmyReceipt => {
+            const r = fight(toPlacement(fight(toPlacement(started(seed)), 'red').receipt), 'blue').receipt;
+            expect(armyPhase(r)).toBe('recruit');
+            return purse === undefined ? r : { ...r, run: { ...r.run, purse } };
+        };
+        const cheapest = (r: ArmyReceipt) =>
+            Math.min(...armyStallOffer(r).map(p => stallPrice(p.rarity)!), ...armyStallStacks(r).map(s => stackPrice(s.item)));
+        /** The first run seed whose stall before bout 3 starts at `price`. */
+        const seedFrom = (price: number): number => {
+            for (let seed = 1; seed < 400; seed++) if (cheapest(beforeStall(seed)) === price) return seed;
+            throw new Error(`no stall starts at ${price} P`);
+        };
+        const { seed: SEED_PRICE, orb: ORB_PRICE } = C.stallStackPrices;
+
+        it('is skipped at 50 P, where every item costs more', () => {
+            const r = beforeStall(RUN_SEED);
+            expect(r.run.purse).toBe(50);
+            expect(armyStallOpen(r.run)).toBe(true);
+            expect(cheapest(r)).toBeGreaterThan(50);
+            const next = pickOnce(r);
+            expect(armyPhase(next)).toBe('place');
+            expect(next.stallBought).toEqual([]);
+            expect(reload(next)).toEqual(next);
+        });
+
+        it('opens at 80 P when a seed is on offer, not at 79 P, and not at 80 P with only dearer things', () => {
+            const withSeed = seedFrom(SEED_PRICE);
+            expect(armyPhase(pickOnce(beforeStall(withSeed, SEED_PRICE)))).toBe('stall');
+            expect(armyPhase(pickOnce(beforeStall(withSeed, SEED_PRICE - 1)))).toBe('place');
+            const orbsOnly = seedFrom(ORB_PRICE);
+            expect(armyPhase(pickOnce(beforeStall(orbsOnly, SEED_PRICE)))).toBe('place');
+            expect(armyPhase(pickOnce(beforeStall(orbsOnly, ORB_PRICE)))).toBe('stall');
+        });
+
+        it('is skipped after the Spoils too, a piece, the pouch or a pass', () => {
+            const won = fight(toPlacement(fight(toPlacement(started()), 'red').receipt), 'red').receipt;
+            const at = pickOnce({ ...won, run: { ...won.run, purse: 50 } });
+            expect(armyPhase(at)).toBe('spoils');
+            const e = expectOf(at);
+            for (const step of [takeArmySpoils(at, e, 0, undefined, TODAY), takeArmySpoils(at, e, -1, undefined, TODAY), takeArmySpoilsPouch(at, e, undefined, TODAY)]) {
+                expect(armyPhase(ok(step).receipt)).toBe('place');
+            }
+        });
+
+        it('still opens when the run was saved at it, sells nothing, and says the purse is why', () => {
+            const saved = reload({ ...pickOnce(beforeStall(RUN_SEED)), pick: 'stall' })!;
+            expect(armyPhase(saved)).toBe('stall');
+            // A full kit and a full pouch are not the reason either.
+            const kit = [
+                makePiece('a', 'muscleBand', 'common', { value: 8 })!,
+                makePiece('b', 'muscleBand', 'common', { value: 8 })!,
+                makePiece('c', 'muscleBand', 'common', { value: 8 })!,
+            ];
+            expect(kit).toHaveLength(C.kitSlots);
+            const items = CONSUMABLE_IDS.filter(id => !armyStallStacks(saved).some(s => s.item === id))
+                .slice(0, C.pouchSlots)
+                .map(item => ({ item, count: 1 }));
+            for (const r of [saved, { ...saved, run: { ...saved.run, kit, items } }]) {
+                expect(buyArmyStallPiece(r, expectOf(r), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+                expect(buyArmyStallStack(r, expectOf(r), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+            }
+            expect(armyPhase(ok(closeArmyStall(saved, expectOf(saved), TODAY)).receipt)).toBe('place');
+        });
     });
 });
 
@@ -811,5 +882,131 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
         for (const [what, r] of forged) {
             expect(() => reload(r), what).toThrow();
         }
+    });
+});
+
+describe('the Daily Card through the receipt (doc 64 §16.3)', () => {
+    const DAY = TODAY.dayKey;
+    const NEW_BANK = { ...bank, simVersion: 'f00dfeed' };
+
+    /** The day's run at bout 1's screen, and the record its start wrote. */
+    function dailyStarted(record: DailyRecord = EMPTY_DAILY_RECORD): { r: ArmyReceipt; record: DailyRecord } {
+        const step = ok(startDailyRunReceipt(null, TODAY, record, bank, MONEY));
+        return { r: toPlacement(step.receipt), record: step.daily! };
+    }
+
+    /** Play a daily run on `winners`, one per bout, the seal always given a seed of the caller's. */
+    function playDaily(winners: readonly (ColosseumSide | null)[]): { r: ArmyReceipt; record: DailyRecord; sealed: ArmyReceipt[] } {
+        let { r, record } = dailyStarted();
+        const sealed: ArmyReceipt[] = [];
+        for (const w of winners) {
+            r = toPlacement(r);
+            const open = ok(sealArmyBout(r, expectOf(r), { seed: 77 }, bank, TODAY)).receipt;
+            sealed.push(open);
+            const step = ok(settleArmyBout(open, open.boutRecord!.seed, w, bank, TODAY, record));
+            r = step.receipt;
+            record = step.daily!;
+        }
+        return { r, record, sealed };
+    }
+
+    it('starts on the day\'s seed for the usual fee, and spends the attempt in the same step', () => {
+        const step = ok(startDailyRunReceipt(null, TODAY, EMPTY_DAILY_RECORD, bank, MONEY));
+        expect(step.moneyDelta).toBe(-C.entryFee);
+        expect(step.day.net).toBe(-C.entryFee);
+        expect(step.receipt).toEqual({ ...entered(dailyRunSeed(DAY)), daily: { dayKey: DAY, outcomes: [] } });
+        expect(step.daily).toEqual({ day: { dayKey: DAY, code: bank.simVersion.slice(0, 4).toUpperCase(), outcomes: [] }, best: null });
+        expect(reload(step.receipt)).toEqual(step.receipt);
+    });
+
+    it('is taken once a day, and a refused start says why', () => {
+        const { r, record } = dailyStarted();
+        expect(startDailyRunReceipt(r, TODAY, record, bank, MONEY)).toEqual({ ok: false, reason: 'liveRun' });
+        expect(startDailyRunReceipt(started(), TODAY, EMPTY_DAILY_RECORD, bank, MONEY)).toEqual({ ok: false, reason: 'liveRun' });
+        const over = ok(cashOutArmyRun(r, expectOf(r), TODAY, record));
+        expect(startDailyRunReceipt(over.receipt, TODAY, over.daily!, bank, MONEY)).toEqual({ ok: false, reason: 'dailySpent' });
+        // A normal run in between overwrites the receipt, not the record.
+        const normal = ok(startArmyRunReceipt(over.receipt, TODAY, 5, bank, MONEY)).receipt;
+        expect(normal.daily).toBeUndefined();
+        const after = ok(cashOutArmyRun(normal, expectOf(normal), TODAY));
+        expect(after.daily).toBeUndefined();
+        expect(startDailyRunReceipt(after.receipt, TODAY, over.daily!, bank, MONEY)).toEqual({ ok: false, reason: 'dailySpent' });
+        const tomorrow = { dayKey: '2026-10-30', net: 0 };
+        expect(ok(startDailyRunReceipt(after.receipt, tomorrow, over.daily!, bank, MONEY)).receipt.runSeed).toBe(dailyRunSeed('2026-10-30'));
+        // The checks it shares with a normal run.
+        expect(startDailyRunReceipt(null, { ...TODAY, net: C.dailyNetWinCap }, EMPTY_DAILY_RECORD, bank, MONEY)).toEqual({ ok: false, reason: 'gateClosed' });
+        expect(startDailyRunReceipt(null, TODAY, EMPTY_DAILY_RECORD, bank, C.entryFee - 1)).toEqual({ ok: false, reason: 'fee' });
+        expect(startDailyRunReceipt(null, TODAY, EMPTY_DAILY_RECORD, { ...bank, rows: [] }, MONEY)).toEqual({ ok: false, reason: 'card' });
+    });
+
+    it('seals the day\'s own bout seeds, whatever seed the caller brings, and records every outcome', () => {
+        const { r, record, sealed } = playDaily(['red', null, 'red', 'blue', 'red', 'red']);
+        expect(sealed.map(s => s.boutRecord!.seed)).toEqual(sealed.map((_, b) => dailyBoutSeed(dailyRunSeed(DAY), b)));
+        for (const s of sealed) expect(reload(s)).toEqual(s);
+        expect(reload(r)).toEqual(r);
+        expect(r.daily!.outcomes).toEqual(['W', 'D', 'W', 'L', 'W', 'W']);
+        expect(record.day).toMatchObject({ dayKey: DAY, outcomes: ['W', 'D', 'W', 'L', 'W', 'W'], end: 'champion', paid: r.run.payout });
+        expect(record.best).toEqual(record.day);
+        const first = dailyStarted().r;
+        expect(sealArmyBout(first, expectOf(first), { seed: Number.NaN }, bank, TODAY).ok).toBe(true);
+    });
+
+    it('shows the attempt in play after each bout', () => {
+        const { record } = playDaily(['blue', 'red']);
+        expect(record.day).toMatchObject({ outcomes: ['L', 'W'] });
+        expect(record.day!.end).toBeUndefined();
+        expect(record.best).toBeNull();
+    });
+
+    it('gives the attempt back with the fee when the card is called off, the best day kept', () => {
+        const best = { dayKey: '2026-10-01', code: 'AAAA', outcomes: ['W' as const], end: 'cashOut' as const, paid: 50 };
+        const before = finishDaily(EMPTY_DAILY_RECORD, best);
+        const { r, record } = dailyStarted(before);
+        const off = ok(callOffArmyRun(r, NEW_BANK, TODAY, record));
+        expect(off.moneyDelta).toBe(C.entryFee);
+        expect(off.daily).toEqual({ day: null, best });
+        expect(reload(off.receipt)).toEqual(off.receipt);
+        expect(startDailyRunReceipt(off.receipt, off.day, off.daily!, NEW_BANK, MONEY).ok).toBe(true);
+    });
+
+    it('never settles or ends without the save\'s record: the best day would be lost', () => {
+        const { r } = dailyStarted();
+        expect(() => cashOutArmyRun(r, expectOf(r), TODAY)).toThrow();
+        expect(() => callOffArmyRun(r, NEW_BANK, TODAY)).toThrow();
+    });
+
+    it('rejects a forged marker or seed', () => {
+        const { r: won } = playDaily(['red']);
+        const { r: lost, sealed } = playDaily(['red', 'blue']);
+        const open = sealed[1]!;
+        const daily = (outcomes: unknown, dayKey: unknown = DAY) => ({ dayKey, outcomes }) as never;
+        const forged: [string, ArmyReceipt][] = [
+            ['another day\'s marker', { ...won, daily: daily(['W'], '2026-10-30') }],
+            ['a day that is not one', { ...won, daily: daily(['W'], 'today') }],
+            ['a run seed of the player\'s choosing', { ...won, runSeed: RUN_SEED }],
+            ['a normal run dressed as the day\'s', { ...started(), daily: daily([]) }],
+            ['a bout seed of the player\'s choosing', { ...open, boutRecord: { ...open.boutRecord!, seed: 77 } }],
+            ['a bout seed of another bout', { ...open, boutRecord: { ...open.boutRecord!, seed: dailyBoutSeed(open.runSeed, 0) } }],
+            ['fewer outcomes than bouts', { ...won, daily: daily([]) }],
+            ['more outcomes than bouts', { ...won, daily: daily(['W', 'W']) }],
+            ['a loss with every heart left', { ...won, daily: daily(['L']) }],
+            ['a loss written as a win', { ...lost, daily: daily(['W', 'W']) }],
+            ['a loss moved to another bout', { ...lost, daily: daily(['L', 'W']) }],
+            ['a draw written as a win', { ...won, last: { ...won.last!, outcome: 'draw', winner: null } }],
+            ['outcomes with no last bout', { ...won, pick: null, last: null }],
+            ['an outcome that does not exist', { ...won, daily: daily(['X']) }],
+            ['outcomes that are no list', { ...won, daily: daily('W') }],
+            ['a marker with more on it', { ...won, daily: { ...won.daily!, paid: 1 } as never }],
+            ['no marker where one is claimed', { ...won, daily: null as never }],
+        ];
+        for (const honest of [won, lost, open]) expect(reload(honest)).toEqual(honest);
+        for (const [what, r] of forged) expect(() => reload(r), what).toThrow();
+    });
+
+    it('leaves a normal run\'s steps without a marker or a record', () => {
+        const { r, steps } = playRun(W(6));
+        expect(r.daily).toBeUndefined();
+        for (const step of steps) expect(Object.keys(step).sort()).toEqual(['day', 'moneyDelta', 'receipt']);
+        expect(writeArmyReceipt(r)).not.toContain('daily');
     });
 });

@@ -7,8 +7,8 @@ import { waitForPlayerControl, walkerRested } from '../helpers/walk';
  * 2026-11-20: "sometimes there was no Decorate menu at all", and the
  * operator could not make it happen by hand). One journey, real keys only:
  * the yard, through the house's door by the walk-up and E, J into walk mode
- * and the editor's 3D with F, Escape down to the 2D editor, F to finish,
- * J back to 2D, out of the door with E, back in, and the yard's own
+ * and the editor's 3D with F, Escape out of it, F in and F to finish, then
+ * back in 2D (the suite's pin) out of the door with E, back in, and the yard's own
  * Decorate walking in and opening the editor on the Yard, where Done puts
  * the player back on the camp spot they pressed it on, facing as they were
  * (owner playtest 2026-11-21), even after a switch to the room's tab. After each step
@@ -124,32 +124,43 @@ test('Decorate is reachable after every way through the base: yard, door, J, F, 
     await expect(walkCanvas).toBeVisible({ timeout: 30_000 });
     await expectDecorate(page, 'open', 'in the room, walking in 3D');
 
-    // ── F opens the editor, in 3D now that J chose it; Escape drops the 3D
-    // view to the 2D editor, still open; F again is Done.
+    // ── F opens the editor, in 3D as the room is; Escape leaves it, back to
+    // the walk in 3D and never a 2D editor (owner 2026-12-21); F opens it
+    // again and F is Done.
     // F from the room itself, not from a focused dock button.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press(editorKey);
     await expect.poll(async () => (await editorState(page)).open).toBe(true);
     const docked = page.getByRole('dialog', { name: 'Your home in 3D' });
-    await expect(docked, 'J stored 3D, so the editor opens in 3D').toBeVisible({ timeout: 30_000 });
+    await expect(docked, 'the room is in 3D, so the editor opens in 3D').toBeVisible({ timeout: 30_000 });
     // Walk mode's picture is held over the editor's view until that view has
     // drawn, and keys are ignored while it holds (owner playtest 2026-11-29):
     // Escape waits for the hold to go, on state, never a timer.
     await page.waitForFunction(() => (window as any).__pmdTestApi.view3dLayers().hold !== 'holding', undefined, { timeout: 60_000 });
-    // The Bag is open on an empty-handed open, so one Escape is the way
-    // down to the 2D editor (`back`), which stays open.
+    // The Bag is open on an empty-handed open, so one Escape is the way out
+    // (`back`).
     await page.keyboard.press('Escape');
     await expect(docked).toBeHidden();
-    expect((await editorState(page)).open).toBe(true);
+    await expect.poll(async () => (await editorState(page)).open).toBe(false);
+    await wait3dStanding(page, 'walk');
+    await expectDecorate(page, 'open', 'in the room, after Escape left the editor');
+    await waitForPlayerControl(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press(editorKey);
+    await expect.poll(async () => (await editorState(page)).open).toBe(true);
+    await expect(docked).toBeVisible({ timeout: 30_000 });
+    await wait3dStanding(page, 'editor');
     await page.keyboard.press(editorKey);
     await expect.poll(async () => (await editorState(page)).open).toBe(false);
-    await expectDecorate(page, 'open', 'in the room, after Escape took the editor down to 2D and F closed it');
+    await wait3dStanding(page, 'walk');
+    await expectDecorate(page, 'open', 'in the room, after F opened the editor and closed it');
 
-    // ── J again: back to the 2D room.
+    // ── The room in 2D again, for the doors below: the suite's pin, where a
+    // failure of the 3D would leave a player.
     await waitForPlayerControl(page);
-    await page.keyboard.press(viewKey);
+    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.pin2d());
     await expect(walkCanvas).toBeHidden({ timeout: 30_000 });
-    await expectDecorate(page, 'open', 'in the room, after J twice');
+    await expectDecorate(page, 'open', 'in the room, back in 2D');
 
     // ── Out of the door with E (one room: straight out), and the yard's Decorate again.
     await interactLive(page);
@@ -288,7 +299,7 @@ async function stopLayersOn3d(page: Page, surface: 'walk' | 'camp' | 'editor'): 
  * which is the 2D frame nightly 47631827293 blamed on the yard's Decorate.
  * Read on the page's own frames, as `stopLayersOn3d` reads.
  */
-async function wait3dStanding(page: Page, surface: 'walk' | 'camp'): Promise<void> {
+async function wait3dStanding(page: Page, surface: 'walk' | 'camp' | 'editor'): Promise<void> {
     await page.waitForFunction(name => {
         const probe = (window as any).__pmdTestApi.view3dLayers();
         return probe.layer === '3d' && !probe.hold && !probe.curtainUp && probe[name];
@@ -325,7 +336,7 @@ test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a hel
         const api = (window as any).__pmdTestApi;
         api.pickTerrain('forest');
         await api.setHomeTier(1);
-        // A fresh device's own choice: the camp and the room in 3D (the reset chose 2D).
+        // The camp and the room in 3D, as a player has them (the reset pins 2D).
         api.campRendererPreference.clear();
         api.homeRendererPreference.clear();
         await api.openPlot();

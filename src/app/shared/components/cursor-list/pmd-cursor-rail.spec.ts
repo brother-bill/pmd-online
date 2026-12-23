@@ -49,13 +49,13 @@ function rule(selector: string): Record<string, string> {
 
 /**
  * N in `max(calc(Npx * var(--ui-font-scale, 1) * var(--ui-chrome, 1)),
- * var(--ui-target-min, 24px))` — or a loud miss. The chrome factor is 1 in
+ * var(--pmd-rail-target, 0px), var(--ui-target-min, 24px))` — or a loud miss. The chrome factor is 1 in
  * design space and shrinks only a zoomed pane's box (styles.scss "Chrome
  * sizing"); the floor keeps WCAG 2.5.8's 24 CSS px in every context.
  */
 function scaledPx(value: string | undefined, what: string): number {
     const match =
-        /^max\(calc\(\s*([\d.]+)px\s*\*\s*var\(--ui-font-scale, 1\)\s*\*\s*var\(--ui-chrome, 1\)\s*\),\s*var\(--ui-target-min, 24px\)\)$/.exec(
+        /^max\(calc\(\s*([\d.]+)px\s*\*\s*var\(--ui-font-scale, 1\)\s*\*\s*var\(--ui-chrome, 1\)\s*\),\s*var\(--pmd-rail-target, 0px\),\s*var\(--ui-target-min, 24px\)\)$/.exec(
             value ?? '',
         );
     if (!match) throw new Error(`${what} is not Npx x --ui-font-scale x --ui-chrome, floored: ${value}`);
@@ -68,21 +68,33 @@ const RING_CLEARANCE = Number(
 );
 const chev = rule('.chev');
 const glyph = rule('.glyph');
-const box = scaledPx(chev['width'], '.chev width');
+const box = scaledPx(rule('.rail')['--pmd-rail-box'], 'the arrows’ side');
 
 /** The icon's side at a font scale: the box less the ring's room each side. */
-const icon = (fontScale: number) => box * fontScale - 2 * RING_CLEARANCE;
+const icon = (fontScale: number) => Math.min(box * fontScale - 2 * RING_CLEARANCE, 20 * fontScale);
 
 describe('the cursor rail’s page arrows', () => {
     it('are a square box of exactly 24px x the font scale (WCAG 2.5.8), no bigger', () => {
         expect(box, 'below the 24px minimum target').toBeGreaterThanOrEqual(24);
         expect(box, 'bigger than the target needs').toBeLessThanOrEqual(24);
-        expect(scaledPx(chev['height'], '.chev height')).toBe(box);
+        expect(chev['width']).toBe('var(--pmd-rail-box)');
+        expect(chev['height']).toBe('var(--pmd-rail-box)');
         expect(chev['box-sizing']).toBe('border-box');
         // A floor would let the content push the box past the target again.
         expect(chev).not.toHaveProperty('min-width');
         expect(chev).not.toHaveProperty('min-height');
         expect(chev['flex']).toBe('0 0 auto');
+    });
+
+    it('are a finger’s 44 CSS px in every dialog, whatever points at them (owner, 2026-12-22)', () => {
+        const pane = /\.pmd-dialog-pane,\napp-full-view \{([^}]*)\}/.exec(GLOBAL_STYLES)![1]!;
+        expect(pane).toContain('--pmd-rail-target: calc(44 * var(--ui-real-px));');
+    });
+
+    it('stand on one line that cannot wrap, so they never stack', () => {
+        expect(rule('.rail')['display']).toBe('flex');
+        expect(rule('.rail')['justify-content']).toBe('center');
+        expect(rule('.rail')).not.toHaveProperty('flex-wrap');
     });
 
     it('leave only the focus ring’s room between the edge and the icon', () => {
@@ -247,5 +259,48 @@ describe('the cursor rail’s page count', () => {
         expect(rail.counter()).toBe(say('list_nav.page', { page: 1, pages: 2 }));
         expect(rail.description().startsWith('list_nav.description')).toBe(true);
         expect(rail.description().startsWith('list_nav.description_open')).toBe(false);
+    });
+});
+
+describe('a pager with names and a middle of its own', () => {
+    const atEnd = signal(false);
+
+    @Component({
+        standalone: true,
+        imports: [PmdCursorRailComponent],
+        template: `<app-pmd-cursor-rail [list]="list" prevLabel="Older" nextLabel="Newer"><b class="mine">2 of 3</b></app-pmd-cursor-rail>`,
+    })
+    class NamedHostComponent {
+        readonly list: PmdCursorRailHost = {
+            total: signal(3),
+            pageIndex: signal(1),
+            pageCount: signal(3),
+            atStart: signal(false),
+            atEnd,
+            describedBy: signal(''),
+            pageBy: () => atEnd.set(true),
+        };
+    }
+
+    it('calls its arrows that, shows that in place of the count, and hands focus on at the end', async () => {
+        atEnd.set(false);
+        TestBed.configureTestingModule({
+            imports: [NamedHostComponent],
+            providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+        });
+        const fixture = TestBed.createComponent(NamedHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const host = fixture.nativeElement as HTMLElement;
+        const [older, newer] = host.querySelectorAll<HTMLButtonElement>('.chev');
+        expect([older, newer].map(arrow => arrow!.getAttribute('aria-label'))).toEqual(['Older', 'Newer']);
+        expect(host.querySelector('.rail .mine')).not.toBeNull();
+        expect(host.querySelector('.counter')).toBeNull();
+        newer!.focus();
+        newer!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(newer!.disabled).toBe(true);
+        expect(document.activeElement).toBe(older);
     });
 });

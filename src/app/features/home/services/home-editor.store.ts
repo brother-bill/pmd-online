@@ -12,10 +12,11 @@ import { HomeVisitStore } from './home-visit.store';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { FriendPlotsService } from './friend-plots.service';
 import { PlotLoansService } from './plot-loans.service';
+import { View2dOnlyService } from './view-2d-only.service';
 import { friendLotRoom } from '../config/friend-plots';
 import { addCounts, availableFurniture, loanedCounts, placedCounts } from '../lib/plot-loans';
 import { plotEditTarget, sameDeed } from '../lib/plot-edit-gate';
-import { DECORATE_BLOCK_KEYS, decorateEntry, sameHouseDoor, type HouseDoor } from '../lib/decorate-entry';
+import { DECORATE_BLOCK_KEYS, decorateEntry, sameHouseDoor, type DecorateEntry, type HouseDoor } from '../lib/decorate-entry';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import {
     FURNITURE_REGISTRY,
@@ -188,6 +189,8 @@ export class HomeEditorStore {
     private readonly visits = inject(HomeVisitStore);
     private readonly recovery = inject(FurnitureTransferRecovery);
     private readonly loans = inject(PlotLoansService);
+    /** 2D-only mode (owner 2026-12-21): nothing is customizable while the camp or the room is drawn in 2D only. */
+    private readonly view2d = inject(View2dOnlyService);
     /** The network half of plot mode: only a plot editor talks to the plot routes. */
     private readonly plots = inject(FriendPlotsService);
     /** What the editor offers of the owned swatches (#4727). */
@@ -532,6 +535,8 @@ export class HomeEditorStore {
      * editor with nowhere to put a chair.
      */
     async openEditor(): Promise<boolean> {
+        // 2D-only mode offers no Decorate (`entry`), and no other way in opens it either.
+        if (this.view2d.locked()) return false;
         if (this.refuseWhileSaving()) return false;
         // The one door through MP-1 (doc 22 §6.4): standing in your OWN
         // slot's view on a friend's road. The scene hands the target over
@@ -748,8 +753,13 @@ export class HomeEditorStore {
         const door = this._door();
         return door?.place === 'room' && door.access === 'open';
     });
-    /** What the Decorate entry is (`decorateEntry`): the dock's button and the key both read it. */
-    readonly entry = computed(() => decorateEntry(this._door(), this._open()));
+    /**
+     * What the Decorate entry is (`decorateEntry`): the dock's button and the
+     * key both read it. Hidden in 2D-only mode (`View2dOnlyService.locked`):
+     * the 3D furniture has no 2D art, so there is nothing to decorate with.
+     */
+    readonly entry = computed<DecorateEntry>(() =>
+        this.view2d.locked() ? { kind: 'hidden' } : decorateEntry(this._door(), this._open()));
     /**
      * Which scene last set the door (`setHouseDoor`'s `owner`), so a scene
      * leaving late takes down only its own (`leaveHouse`). Null when nobody

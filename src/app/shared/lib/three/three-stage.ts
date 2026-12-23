@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { readGpuRenderer } from '../graphics/graphics-settings';
+import { LIVE_RENDERERS, releaseRenderer, webglGpuRenderer } from '../graphics/graphics-settings';
 import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
 
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
@@ -21,18 +21,9 @@ export interface ThreeStageSize {
     readonly cssHeight: number;
 }
 
-/** The stage's renderer: antialias off, no alpha, the fast GPU asked for. A headless spec replaces it. */
-export function createStageRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-    return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
-}
-
-/** The GPU a renderer's context runs on (`readGpuRenderer`), for Auto's first guess; '' where hidden or the context is gone. */
-export function webglGpuRenderer(renderer: Pick<THREE.WebGLRenderer, 'getContext'>): string {
-    try {
-        return readGpuRenderer(renderer.getContext());
-    } catch {
-        return '';
-    }
+/** The stage's renderer: antialias off unless the owner asks, no alpha, the fast GPU asked for. A headless spec replaces it. */
+export function createStageRenderer(canvas: HTMLCanvasElement, antialias = false): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({ canvas, antialias, alpha: false, powerPreference: 'high-performance' });
 }
 
 export interface ThreeStageOptions<Q extends string = ThreeQuality> {
@@ -129,6 +120,7 @@ export class ThreeStage<Q extends string = ThreeQuality> {
             throw error;
         }
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
+        LIVE_RENDERERS.add(this.renderer);
     }
 
     /** The GPU boundary; headless specs keep the real frame loop, bench and sizing. */
@@ -242,10 +234,7 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         }
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
-        this.renderer.dispose();
-        // An owner's headless renderer may carry no render lists.
-        (this.renderer as { renderLists?: Pick<THREE.WebGLRenderer['renderLists'], 'dispose'> }).renderLists?.dispose();
-        this.renderer.forceContextLoss();
+        releaseRenderer(this.renderer);
         this.scene.clear();
     }
 

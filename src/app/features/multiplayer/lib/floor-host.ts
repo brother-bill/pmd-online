@@ -1722,8 +1722,12 @@ export class FloorHost {
         level: number,
         at: { x: number; y: number },
         shiny = false,
+        coatDraw?: number,
     ): FloorEvent {
-        return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at, shiny });
+        return this.emit({
+            kind: 'enemyReinforced', enemyId, species, level, at, shiny,
+            ...(coatDraw !== undefined ? { coatDraw } : {}),
+        });
     }
 
     /**

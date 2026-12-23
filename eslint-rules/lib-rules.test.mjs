@@ -11,9 +11,11 @@ import { existsSync } from 'node:fs';
 import { RuleTester } from 'eslint';
 import angular from 'angular-eslint';
 import tseslint from 'typescript-eslint';
+import noNativeTitle from './no-native-title.mjs';
 import noRawInteractive from './no-raw-interactive.mjs';
 import noHardcodedText, { firstWord } from './no-hardcoded-text.mjs';
 import interactionStyles, { plainTextParser } from './no-component-interaction-styles.mjs';
+import noPrivateScale from './no-private-scale.mjs';
 import focusableHasRing, { INTERACTIVE_ROLES } from './focusable-has-ring.mjs';
 import { LIB_ALLOWLIST } from './lib-allowlist.mjs';
 import { LIB_DIRS } from './lib-scope.mjs';
@@ -27,6 +29,20 @@ const cwd = process.cwd();
 const feature = `${cwd}/src/app/features/x/x.component.html`;
 const lib = `${cwd}/src/app/shared/components/cursor-list/x.component.html`;
 const templates = new RuleTester({ languageOptions: { parser: angular.templateParser } });
+
+templates.run('no-native-title', noNativeTitle, {
+    valid: [
+        { code: '<button type="button" [libTooltip]="hint()">Go</button>', filename: feature },
+        // A component's own input is no tooltip, and a frame's title is its name.
+        { code: '<app-frame [title]="name()" /><app-frame title="Shop" />', filename: feature },
+        { code: '<iframe title="Trailer"></iframe>', filename: feature },
+    ],
+    invalid: [
+        { code: '<button type="button" title="Go">Go</button>', filename: feature, errors: [{ messageId: 'nativeTitle' }] },
+        { code: '<li [title]="hint()">x</li>', filename: feature, errors: [{ messageId: 'nativeTitle' }] },
+        { code: '<app-seal [attr.title]="hint()" />', filename: feature, errors: [{ messageId: 'nativeTitle' }] },
+    ],
+});
 
 templates.run('no-raw-interactive', noRawInteractive, {
     valid: [
@@ -122,6 +138,25 @@ scss.run('no-component-interaction-styles (scss)', interactionStyles, {
 
 const ts = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 const featureTs = `${cwd}/src/app/features/x/x.component.ts`;
+ts.run('no-private-scale (inline styles)', noPrivateScale, {
+    valid: [
+        { code: "@Component({ styles: [`.note { font-size: calc(11px * var(--ui-font-scale, 1)); min-height: var(--ui-target-min); }`] }) class A {}", filename: featureTs },
+        { code: "@Component({ styles: [`.a { zoom: 1; --lib-game-btn-min-height: var(--ui-target-min); }`] }) class A {}", filename: featureTs },
+        { code: 'const camera = { zoom: 3 };', filename: featureTs },
+        { code: "@Component({ styles: [`:host { --ui-font-scale: 1; }`] }) class A {}", filename: featureTs, options: [{ allow: { 'src/app/features/x/x.component.ts': 1 } }] },
+    ],
+    invalid: [
+        // The Furnished rooms dialog, as the owner could not read it on a 1440p monitor.
+        { code: "@Component({ styles: [`.layout { zoom: 0.55; --ui-dialog-zoom-inv: 0.6; }`] }) class A {}", filename: featureTs, errors: [{ messageId: 'ownZoom' }, { messageId: 'ownScale' }] },
+        { code: "@Component({ styles: [`@media (min-width: 1px) { .a { zoom: calc(1 / var(--ui-magnification)); } }`] }) class A {}", filename: featureTs, errors: [{ messageId: 'ownZoom' }] },
+        { code: 'const none = 1;', filename: featureTs, options: [{ allow: { 'src/app/features/x/x.component.ts': 1 } }], errors: [{ messageId: 'staleAllowance' }] },
+    ],
+});
+scss.run('no-private-scale (scss)', noPrivateScale, {
+    valid: [{ code: '.a { height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333)); }', filename: featureScss }],
+    invalid: [{ code: '.a { .b { --ui-font-scale: 2; } }', filename: featureScss, errors: [{ messageId: 'ownScale' }] }],
+});
+
 ts.run('no-component-interaction-styles (inline styles)', interactionStyles, {
     valid: [{ code: '@Component({ styles: [`.a { color: red; }`] }) class A {}', filename: featureTs }],
     invalid: [

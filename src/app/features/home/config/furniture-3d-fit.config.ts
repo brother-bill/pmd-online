@@ -1,3 +1,4 @@
+import { isArtPreview } from '../../../shared/lib/graphics/art-preview';
 /**
  * The per-model exceptions to the one fit rule (`furniture3dFit`,
  * `furniture-3d-fit.ts`), keyed by model id (`MODEL_REGISTRY`): the room
@@ -242,5 +243,6 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
 
 /** A model's row (`FURNITURE_3D_FIT_ROWS`), empty for one with none. */
 export function furniture3dFitRow(modelId: string): Furniture3dFitRow {
+    if (isArtPreview(modelId)) return {};
     return FURNITURE_3D_FIT_ROWS[modelId] ?? {};
 }

@@ -12,6 +12,10 @@ import type {
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import type { GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { planGummiFeed } from '../../../../dungeon/lib/gummi-feed';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { MAX_IQ } from '../../../../../shared/lib/pokemon-data';
+import { berryCount, planBerryJuice, type BerryPile } from '../../../lib/berry-juice/berry-juice';
+import type { BerryJuiceOutcome, BerryJuiceRefusal } from '../../../services/berry-juice/berry-juice.service';
 
 /**
  * Spinda's Café juice bar (owner 2026-12-09, #6030), the dialog's pure half:
@@ -24,6 +28,10 @@ import { planGummiFeed } from '../../../../dungeon/lib/gummi-feed';
  * register's "Feed a Gummi" panel is gone and the bar blends them too. Their
  * rules and writes are `GummiFeedService`'s and `gummi-feed.ts`'s, the same
  * ones the register used, so a Gummi gives the IQ it always gave.
+ *
+ * Berry juice (owner 2026-12-23, doc 45 §21) is one tile whatever berries it
+ * is mixed from. Its rules are `berry-juice.ts`'s and its writes
+ * `BerryJuiceService`'s.
  */
 
 /** Is this a Gummi, an item whose effect raises IQ (`iq-gain`)? */
@@ -40,11 +48,23 @@ export const JUICE_BAR_ITEMS: readonly string[] = Object.keys(ITEM_REGISTRY).fil
 );
 
 /** One pile the bar can blend from: an item, where it is kept, and how many can be fed. */
-export interface JuiceBarPile {
+export interface JuiceBarItemPile {
     itemId: string;
     source: StatItemSource;
     count: number;
 }
+
+/**
+ * The berry juice: every loose berry on the item shelf, and the mix itself
+ * once the player has made one. `itemId` is the berry whose picture it wears.
+ */
+export interface JuiceBarBerryPile {
+    itemId: string;
+    source: 'mixed';
+    count: number;
+}
+
+export type JuiceBarPile = JuiceBarItemPile | JuiceBarBerryPile;
 
 /** Storage as `SaveService.getStorage` returns it. */
 export interface JuiceBarStorageRow {
@@ -57,17 +77,19 @@ export interface JuiceBarStorageRow {
 const SOURCE_ORDER: readonly StatItemSource[] = ['bag', 'storage', 'storageLocked'];
 
 /** A source in words, for a pile's second line and the "left" line. */
-export const SOURCE_KEYS: Readonly<Record<StatItemSource, string>> = {
+export const SOURCE_KEYS: Readonly<Record<JuiceBarPile['source'], string>> = {
     bag: 'story.restaurant.juice_bar.source.bag',
     storage: 'story.restaurant.juice_bar.source.storage',
     storageLocked: 'story.restaurant.juice_bar.source.storageLocked',
+    mixed: 'story.restaurant.juice_bar.berry.source',
 };
 
 /** A source as the item pane's heading line ("In your bag"), above the item's name. */
-export const SOURCE_WHERE_KEYS: Readonly<Record<StatItemSource, string>> = {
+export const SOURCE_WHERE_KEYS: Readonly<Record<JuiceBarPile['source'], string>> = {
     bag: 'story.restaurant.juice_bar.pane.where.bag',
     storage: 'story.restaurant.juice_bar.pane.where.storage',
     storageLocked: 'story.restaurant.juice_bar.pane.where.storageLocked',
+    mixed: 'story.restaurant.juice_bar.berry.where',
 };
 
 /**
@@ -75,10 +97,11 @@ export const SOURCE_WHERE_KEYS: Readonly<Record<StatItemSource, string>> = {
  * so two piles of one item tell apart at a glance. The words are the
  * tile's label and the pane's, never the glyph alone (WCAG 1.4.1).
  */
-export const SOURCE_MARKS: Readonly<Record<StatItemSource, string>> = {
+export const SOURCE_MARKS: Readonly<Record<JuiceBarPile['source'], string>> = {
     bag: '🎒',
     storage: '📦',
     storageLocked: '🔒',
+    mixed: '',
 };
 
 /** A boosted stat's name: the dungeon log's own words for it. */
@@ -97,8 +120,8 @@ export const STAT_KEYS: Readonly<Record<PermanentStat, string>> = {
  * is left off: a bag's stuck copies cannot be fed (the service refuses
  * them), so a bag pile counts only the loose ones.
  */
-export function juiceBarPiles(bag: readonly BagRow[], storage: readonly JuiceBarStorageRow[]): JuiceBarPile[] {
-    const piles: JuiceBarPile[] = [];
+export function juiceBarPiles(bag: readonly BagRow[], storage: readonly JuiceBarStorageRow[]): JuiceBarItemPile[] {
+    const piles: JuiceBarItemPile[] = [];
     for (const itemId of JUICE_BAR_ITEMS) {
         const bagRow = bag.find(row => row.itemId === itemId);
         const storageRow = storage.find(row => row.itemId === itemId);
@@ -113,6 +136,15 @@ export function juiceBarPiles(bag: readonly BagRow[], storage: readonly JuiceBar
     }
     return piles;
 }
+
+/** The item shelf's one berry tile, over every loose berry; null with none. */
+export function berryJuicePile(berries: readonly BerryPile[]): JuiceBarBerryPile | null {
+    return berries.length > 0 ? { itemId: berries[0].itemId, source: 'mixed', count: berryCount(berries) } : null;
+}
+
+/** What every `berriesPerIq` berries do, in words and as a tile's chip. */
+export const BERRY_EFFECT: LogLine = logLine('story.restaurant.juice_bar.berry.effect', { need: BALANCE.berryJuice.berriesPerIq });
+export const BERRY_CHIP: LogLine = logLine('story.restaurant.juice_bar.berry.chip', { need: BALANCE.berryJuice.berriesPerIq });
 
 /**
  * A Gummi's fixed IQ (Wonder Gummi, Nectar), or null when it depends on
@@ -269,6 +301,62 @@ export function juiceBarRows(
 }
 
 /**
+ * Every roster member as a row for a juice of `berries` berries: the IQ now
+ * and where the juice takes it. At the IQ cap the row is refused, because it
+ * would do nothing.
+ */
+export function berryJuiceRows(berries: number, roster: readonly PmdRosterEntry[]): JuiceBarRow[] {
+    return rosterPickerOrder(roster).map(entry => {
+        const iq = entry.iq ?? 0;
+        const { gain } = planBerryJuice(iq, berries);
+        const refused = iq >= MAX_IQ;
+        const max = logLine('story.restaurant.juice_bar.berry.member.max', { max: MAX_IQ });
+        return {
+            id: entry.id,
+            entry,
+            name: pokemonName(entry),
+            level: entry.level,
+            isLeader: entry.partySlot === 0,
+            inParty: entry.partySlot >= 0,
+            fact: refused ? max : logLine('story.restaurant.juice_bar.berry.member.fact', { iq, after: iq + gain }),
+            chip: refused ? max : logLine('story.restaurant.juice_bar.chip.iq', { iq, gain }),
+            refused,
+        };
+    });
+}
+
+/** The live-region line a berry juice leaves, or why it was not drunk. */
+export function berryJuiceLines(outcome: BerryJuiceOutcome, who: string): LogLine[] {
+    if (outcome.kind === 'refused') {
+        const { berriesPerIq: need, berriesPerDay: max } = BALANCE.berryJuice;
+        return [logLine(BERRY_REFUSAL_KEYS[outcome.reason], { name: who, need, max })];
+    }
+    const { name, used, gain, iq, skills } = outcome;
+    return [
+        logLine('story.restaurant.juice_bar.berry.drank', { name }),
+        logLine('story.restaurant.juice_bar.done.iq', { gain, iq }),
+        ...skillLine(skills),
+        logLine('story.restaurant.juice_bar.berry.used', { count: used }),
+    ];
+}
+
+const BERRY_REFUSAL_KEYS: Readonly<Record<BerryJuiceRefusal, string>> = {
+    'too-few': 'story.restaurant.juice_bar.berry.refused.few',
+    'no-member': 'story.restaurant.juice_bar.refused.noMember',
+    'iq-max': 'story.restaurant.juice_bar.berry.refused.iqMax',
+    'day-limit': 'story.restaurant.juice_bar.berry.refused.day',
+    missing: 'story.restaurant.juice_bar.berry.refused.missing',
+    stale: 'story.restaurant.juice_bar.berry.refused.stale',
+};
+
+/** The IQ skills a feed unlocked, when it did. */
+function skillLine(skills: readonly string[]): LogLine[] {
+    if (skills.length === 0) return [];
+    const key = skills.length === 1 ? 'story.gummi_feed.skill_one' : 'story.gummi_feed.skill_many';
+    return [logLine(key, { skills: skills.join(', ') })];
+}
+
+/**
  * The live-region line a feed leaves: what rose and by how much, and every
  * move a seed's levels taught (into a free slot, through the keep-4 prompt,
  * or turned down). A refusal says why; nothing was spent for one. `who` is
@@ -316,14 +404,8 @@ export function gummiFeedLines(outcome: GummiFeedOutcome, item: string, who: str
             ? logLine('story.restaurant.juice_bar.done.drankMany', { name, item, count: eaten })
             : logLine('story.restaurant.juice_bar.done.drank', { name, item }),
         logLine('story.restaurant.juice_bar.done.iq', { gain, iq }),
+        ...skillLine(skills),
     ];
-    if (skills.length > 0) {
-        lines.push(
-            logLine(skills.length === 1 ? 'story.gummi_feed.skill_one' : 'story.gummi_feed.skill_many', {
-                skills: skills.join(', '),
-            }),
-        );
-    }
     if (eaten < outcome.asked) lines.push(logLine('story.gummi_feed.stopped', { count: eaten }));
     else if (outcome.atCap) lines.push(logLine('story.gummi_feed.at_cap'));
     return lines;

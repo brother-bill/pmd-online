@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
-import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, type LibIconName, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 let nextToolsId = 0;
@@ -130,7 +130,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
  *   the view, the row scrolls sideways: it is ngx-ui's `lib-game-scroll-strip`,
  *   so a swipe scrolls it, Tab or a pad's focus walk scrolls the focused
  *   button into view, and a paging arrow stands at each clipped end. The host
- *   may add its own buttons (Residents, Decorate, "2D view"); a refused one is
+ *   may add its own buttons (Residents, Decorate); a refused one is
  *   `aria-disabled` and described by its reason. No key text is drawn: the
  *   key is the button's `aria-keyshortcuts` and its title.
  *
@@ -152,7 +152,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
 @Component({
     selector: 'app-view-3d-camera-tools',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent],
+    imports: [LibToolTipDirective, NgTemplateOutlet, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent],
     host: {
         class: 'pmd-hud-panel',
         role: 'group',
@@ -170,7 +170,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                 [class.labelled]="tool.labelled && !panel()"
                 [attr.data-command]="tool.command"
                 [attr.aria-label]="tool.labelled && !panel() ? null : tool.name"
-                [attr.title]="tool.name"
+                [libTooltip]="tool.name" libTooltipPassEscape
                 [attr.aria-keyshortcuts]="tool.shortcut || null"
                 [attr.aria-disabled]="tool.refused ? 'true' : null"
                 [attr.aria-describedby]="tool.refused ? (tool.reason ? reasonId(tool) : (tool.describedBy || null)) : null"
@@ -203,7 +203,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                     type="button"
                     libGameBtn variant="secondary" class="tool toggle pmd-hud-btn"
                     [attr.aria-label]="toggleLabel()"
-                    [attr.title]="toggleLabel()"
+                    [libTooltip]="toggleLabel()" libTooltipPassEscape
                     [attr.aria-expanded]="!collapsed()"
                     [attr.aria-controls]="toolsId"
                     (click)="collapsed.set(!collapsed())">

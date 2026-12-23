@@ -57,6 +57,8 @@ export interface RunResume {
     coatSalt?: number;
     /** Coat draws on the resumed floor whose shiny was knocked out: they come back plain. */
     coatsTaken?: number[];
+    /** The boss floor whose boss already joined, or whose Pit trial already paid: neither happens again. Absent = none. */
+    bossTakenFloor?: number;
 }
 
 /**
@@ -92,5 +94,6 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         // rerolled them was a shiny farm.
         ...(state.coatSalt !== undefined ? { coatSalt: state.coatSalt } : {}),
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
+        ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
     };
 }

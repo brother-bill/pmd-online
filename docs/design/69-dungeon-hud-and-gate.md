@@ -16,7 +16,7 @@ are in §13. File:line references were read on 2026-11-03 at pmd-online
 (F1-F6), the HUD (H1-H10), the gate (G1-G9) and Phase 3 (R1-R4) were built
 on 2026-11-03, and the owner's second playtest round (H11-H19, G10, G11,
 U1) on 2026-11-04 (each marked in §11, deviations noted there). G7's
-thumbnail art is not uploaded yet (§14).
+thumbnail art is staged, not uploaded yet (§14).
 
 **2026-12-12: the gate's approved concept** (owner, #6365) is written into
 §4 [K]–[Q] and §6.2's gate keys: no armed state, Enter! on the cursor's
@@ -526,7 +526,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side it still folds behind the Bag's count (§7 has the measurements).
+side (2026-12-23) the whole bar is put away unless the player asks
+for its slim row, which has the first one to four slots (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1269,23 +1270,65 @@ reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.t
 short side ≤ 500px):
 
 - **Desktop / tablet**: as §3.
-- **Phone, landscape (e.g. 844×390)**: the bar keeps the portrait block and
-  **2 move cards visible + a "More" card** that opens the wheel; item slots
-  collapse into the Bag button with a count. Party cards and log default
-  collapsed. Minimap defaults small. The touch deck keeps its corners; the
-  bar sits between them.
-  **2026-12-09 (#6105): the quick slots stay folded here.** The bar is
-  right-aligned along the bottom edge, and the deck's face diamond and
-  START stand over that row: measured at 844×390 with the slots folded, the
-  bar is x 520-841, y 316-387 CSS px, B is x 722-770, y 318-366 (already
-  over Bag), START x 380-464 and ! x 328-372, both y 338-382, the stick
-  x 24-134, y 256-366. One row of four slots and the flip adds about 234
-  CSS px, so the bar runs from about x 290 and the flip came out under B
-  (x ≈ 700-744); right-aligned, the flip and Bag are under B on any width,
-  and below about 790 px START covers slot 1. The middle column clear of
-  the stick and the diamond above START is x 142-664 at 844×390 (522 px),
-  against about 480 px for the bar with the row at its narrowest move
-  cards. Where the landscape bar goes relative to the deck is a follow-up.
+- **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is put away
+  unless the player asks for its slim row (below). A desktop window this
+  small keeps **2 move cards + a "More" card** that opens the wheel, and its
+  item slots collapse into the Bag button with a count. Party cards and log
+  default collapsed. Minimap defaults small.
+  - **Decided (owner's yes, 2026-12-22, on the four-move pictures): the bar
+    is hidden by default.** The owner: "It just feels like it should
+    be opt in, otherwise hidden because all the functionality can be reached
+    through the joypad/gamepad buttons right?" The pictures:
+    [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
+    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png),
+    [turned on, with four long-named moves](previews/landscape-4/1-four-moves-844x390.png),
+    [the same on the smallest phone](previews/landscape-4/2-four-moves-smallest-phone-640x360.png)
+    and [R with all eight slots](previews/landscape-4/3-R-opens-all-eight-844x390.png).
+    It is for a touch phone on its side alone
+    (`PhoneLayoutService.sideways`). Upright phones, tablets, desktops and
+    small desktop windows keep the bar they had.
+    - **What reaches each action with the bar hidden.**
+      `scripts/capture-phone-landscape.cjs` presses these on the on-screen
+      buttons of the real game, and fails if one does nothing:
+
+      | On the bar | By the on-screen buttons |
+      |---|---|
+      | Moves 1-4, and Restore on a move out of PP | L, then the move |
+      | Quick slots 1-8, and choosing an item for an empty one | R, then the slot |
+      | More | L |
+      | Menu | START, or X |
+      | Bag, and the later pages of the strip | START, then Items |
+      | Skip tutorial | its own button stays, on a tutorial floor; also START |
+      | Face in place, while held | hold Y and push the stick |
+      | Face in place, staying on | START, then Face in place; the Face button then shows, and a tap turns it off |
+
+    - **One thing only the row can do:** a tapped move is kept for your next
+      turn while the others are still acting. L, R and START open on your
+      turn only.
+    - **Turned on** in Settings, Controls, "Moves and items on screen"
+      (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
+      everybody until then.
+    - **The slim row:** one row 44 CSS px high, above START, with no panel.
+      First each known move, with its name, type and PP (or the word for why
+      it is shut), then the first quick slots. They are the bar's own
+      buttons drawn small, with the same names for a screen reader.
+      - **The moves come first.** A long name takes two lines at the HUD's
+        text floor ("Dynamic / Punch"), and a slot is left out before a name
+        is squeezed (`slimSlotCount`). Four moves are 66 CSS px each beside
+        one slot at 640×360, and 81 beside four at 844×390.
+      - **It never pages** and has no arrows. A mark on the last cell's edge,
+        "R +4", counts the slots it leaves out that hold an item and names
+        the button that opens all eight. It is not a control: a tap goes to
+        the cell. A screen reader hears it in words on the row. The whole bag
+        is START, then Items, a list that pages.
+    - **Always on screen:** HP, Belly, the floor and turn, the map, the party
+      column with its faces and HP, the wind warning, and the requests once
+      one is taken (left of the map).
+    - **L and R** stand level, 12 px over the face buttons, each centered
+      over its thumb's cluster.
+    - **The log** put away is one 44 px icon. Open, it scrolls, stops over L,
+      and on a first run starts open with the "Chat unlocks…" line last.
+    - **The menu and the bag** are centered over START.
 - **Phone, portrait**: the bar is the quick items: **one row of four
   cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
   cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
@@ -1306,8 +1349,8 @@ short side ≤ 500px):
     `vw` / `vh`. Measured at 390×844 on 2026-12-09 with the flip: slots
     44×44 CSS px from x 69 to 252, the flip 255-299, Bag and Menu to 384,
     in a bar 325 px wide (x 62-387); ‹ adds one more 44 px cell at the
-    row's left. `ui-scale-probe.spec.ts` holds the boxes, taps › to slots
-    5-8 and ‹ back, and holds the landscape strip folded.
+    row's left. `ui-scale-probe.spec.ts` holds the boxes and taps › to
+    slots 5-8 and ‹ back, upright and on its side (above).
   - The bar's cover (`hudBarCover`) and the camera framing measure the
     taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.
@@ -1519,7 +1562,7 @@ where.
 | G4 | **Built 2026-11-03.** `placeRequests()` / `requestCounts()` (`detail/place-requests.ts`, spec'd): a place's taken requests first (by doc id, the board's Accepted row id), then today's untaken notices, each a button whose name says title, floor, difficulty, state in words and that it opens the board; pressing it opens the bulletin board on that tab with the cursor on that posting (new optional `BulletinBoardDialogData`; the board's one-shot cursor move is an `afterRenderEffect`). Rows carry a "N on the board" chip. The rail's "Places with notices" filter (Story and Free Exploration) is an `aria-pressed` toggle remembered per device (`gate-prefs.ts`, guarded storage). Deviations: the board is the day's seeded `generateDailyBoard(serverClock.gameDay())`, the board's own offline source, rather than a new board-service read; a toggle button stands in for a checkbox (ngx-ui has no checkbox primitive) | `set-out-dialog/**`, `bulletin-board-dialog.component.ts` (`DIALOG_DATA`) | G2 |
 | G5 | **Built 2026-11-03.** `CAMPAIGN_ROUTE` derived from the campaign modules for the approved acts, 1-4 (a spec holds it to exactly those; Acts 1-3 since 2026-11-03, Act 4 since 2026-12-14, doc 71 §15 items 3 and 20): Act 1 is dungeons 1-10 with seven required (its beats' dungeons plus the Frosty Forest and Buried Relic boss scenes), Acts 2-4 from `movements`, Acts 3 and 4's required groups from `completionRequires` (Wyvern Hill OR Far Amp Plains is one group; Act 4's six clears are six). No epilogue is an act of the route (`act4-epilogue` has no dungeons). On the map's story layer (R3), Act 4's segment, once the act is open, is the road in Alakazam's hand: the cutscene map's dotted red line, one shared style (`alakazam-hand.styles.ts`), whose dash and weight differ from the other acts' trail as well as its color (WCAG 1.4.1). Featured is now the gate's first tab: continue the story (the current act's first open place with an unplayed scene, else its first needed one), events on now, places with a request taken ("Ongoing"), the weekly raid while unclaimed; at most six, each place once, every kicker a word. Story lists each act as a fold (state word, required met/needed; a locked act says which act opens it, an unreleased one "Coming soon"), its places marked Required/Side trip (the second word read "Optional" until 2026-11-10, when the owner took it to grade the quest taken there: a side-trip place's detail now adds "A side trip: Act N can finish without it") with the "Story waits" beacon chip, and a **Show on the map** button that opens the world map with the story layer (R3). Deviations: one module `features/story/lib/campaigns/campaign-route.ts` for every act rather than `act1.route.ts`; Act 1's two boss-scene dungeons are listed by hand (no beat names them) | `set-out-dialog/**` (`set-out-rows.ts`, `detail/route-detail.ts` new), `features/story/lib/campaigns/campaign-route.ts` (new) | G1, D2 |
 | G6 | **Built 2026-11-03.** Raids lists the Pit under a "Trials" kicker and the weekly raid under "Weekly raid"; Events lists `GATE_EVENTS` that are on (`activeGateEvents`: dated events by game day, inclusive; Jirachi's Week from day 1 until its last day is played, "Day 3 of 7" in the row), else a status line; the rail's line counts what is on. No Base Camps tab. Deviation: Jirachi's Week is per save (it follows the save's Jirachi day beats), not a server event | `set-out-dialog/**`, `features/dungeon/config/gate-events.ts` (new) | G1 |
-| G7 | **Built 2026-11-03** (art not uploaded). `pnpm run gate:thumbs [--from dir] [--out dir] [Tileset...]` cuts a 128x96 room (wall band, floor, a strip of the secondary terrain) from each tileset's dungeon atlas (`composeGateThumb`, pure and spec'd) and prints the upload list; tested on TinyWoods and MtBlaze. `app-gate-thumb` (decorative) follows `gateThumbSource`: the thumbnail once `GATE_THUMBS_PUBLISHED`, else the boss portrait once cleared, else the region icon, else the row glyph; a failed image falls on down the chain. **Operator step:** run the script, then a maintainer uploads `dist/gate-thumbs/` to the CDN under `feature/gate/thumb/` (PNG, cached as immutable), then set `GATE_THUMBS_PUBLISHED = true` in `features/dungeon/lib/gate/gate-thumb.ts` | `scripts/gate-thumbs.ts` (new), `features/dungeon/lib/gate/gate-thumb.ts` (new), `set-out-dialog/gate-thumb.component.ts` (new), `package.json` | G1 (art upload by operator) |
+| G7 | **Built 2026-11-03** (art not uploaded). `pnpm run gate:thumbs [--from dir] [--out dir] [Tileset...]` cuts a 128x96 room (wall band, floor, a strip of the secondary terrain) from each tileset's dungeon atlas (`composeGateThumb`, pure and spec'd) and prints the upload list; tested on TinyWoods and MtBlaze. `app-gate-thumb` (decorative) follows `gateThumbSource`. **Owner, 2026-12-22:** pictures on uncleared places only, a cleared one keeps its boss's portrait. So: the boss portrait once cleared, the thumbnail on an open uncleared place once its file has loaded, else the region icon, else the row glyph; a locked row never asks. There is no publish flag: a missing file is asked for once a session and leaves the icon. The cut takes the first wall variant with something drawn on it (variant 0 was one flat color in 37 tilesets). The set is staged in `docs/reference/gate-thumbs/`, not uploaded (§14) | `scripts/gate-thumbs.ts` (new), `features/dungeon/lib/gate/gate-thumb.ts` (new), `set-out-dialog/gate-thumb.component.ts` (new), `package.json` | G1 (art upload by operator) |
 | G8 | **Built 2026-11-03.** `settingOutMembers()` (pure, spec'd) + `app-set-out-footer`: solo, the local team in slot order (leader, ally); online, you plus every connected player with a state in words (ready, in a dungeon, in a scene: only ready ones go), and partners stay home; invites from `PartyInviteService.outcomes()` named from the Zosma roster (pending, declined, busy, full, no answer; a joiner folds into their presence card). Each card is one spoken label (species, level or capped level, state). Bag summary and a rule line beside the heading; Invite (only inside a world room) opens `openWorldRoster(…, { invitableOnly: true })`; Play Together (pad X, `pmdSetOutPlayTogether`) opens the party dialog; Enter names its place, is `aria-disabled` with nothing chosen and guarded by `claimInput({ guardConfirm: true })`; under the recommended level focus opens on Back and the warning describes both. Deviations: the rule line is the place's first rule or its party-cap note, since §4 [Q]'s "defeat empties the bag" rule could not be confirmed in code; the Invite filter is a new optional `WorldRosterDialogData`. Since #6463 (doc 50 §7a.5) a secondary Join per party run in progress (`joinablePartyRuns`, "Join Ana in Tiny Woods B3F") sits beside Play Together while a member is in a run, with no pad binding of its own, and closes the gate with `{ kind: 'join-run', dungeonId }` for the square to follow. | `set-out-dialog/footer/**`, `world-roster/world-roster-dialog.component.ts` | G1 |
 | G9 | **Done 2026-11-03** with §4.0: `DungeonSelectDialogComponent` and its two specs deleted (its only opener was the map overlay's region panel); `dungeon-entry-info`'s helper tests moved to `dungeon-entry-info.spec.ts`; `gate-rows.ts`/`gate-info.ts` stay. Doc 29's sweep now lists `set-out-dialog` | `dungeon-select-dialog/**` | G1-G8 |
 
@@ -1614,12 +1657,13 @@ R1 any time.
 
 - #6365 done: the gate's approved concept (§4 [K]–[Q], §6.2), built on
   2026-12-12 as #6440 to #6443.
-- none (proposed as a fleet ticket by job 10667) G7's operator step (§11
-  G7, §12 risk 9): run `pnpm run gate:thumbs`, have a maintainer upload
-  `dist/gate-thumbs/` to the CDN under `feature/gate/thumb/`, then set
-  `GATE_THUMBS_PUBLISHED = true` in `features/dungeon/lib/gate/gate-thumb.ts`
-  (still `false` on 2026-12-20). Until then the gate's rows fall back to the
-  boss portrait, the region icon or the row glyph.
+- none (the owner's upload, `cdn.plan` with `dir=feature/gate/thumb`) G7's
+  104 thumbnails are staged in `docs/reference/gate-thumbs/`, whose README
+  has the commands. Nothing in the code waits on it: until a file answers,
+  its row keeps the region's icon. Known and left alone: five have a black
+  square for the secondary terrain, which is what their tilesets draw
+  (Spacial Rift, The Nightmare, Chasm Cave, Chasm Cave Depths, Mystery Jungle
+  Depths).
 - none (proposed as a fleet ticket by job 10667) D12's recruit half (§10.2):
   a per-dungeon `recruit?: 'yes' | 'boss' | 'no'` on `DungeonDef`, read by
   the gate's flag chips, which still show the global recruit rule. The

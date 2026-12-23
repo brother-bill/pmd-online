@@ -13,12 +13,13 @@ import { TerrainPickerDialogComponent } from '../ui/dialog/terrain-picker-dialog
  * picker's free "moved" intro, and spends the offer however the picker
  * closes. `base-ground-migration.spec.ts` is the e2e for the whole visit.
  */
-function setup(opts: { stale?: boolean; readOnly?: boolean; preview?: boolean; roomScene?: boolean } = {}) {
+function setup(opts: { stale?: boolean; readOnly?: boolean; preview?: boolean; roomScene?: boolean; only2d?: boolean } = {}) {
     let stale = opts.stale ?? true;
     const closed = new Subject<string | undefined>();
     const open = vi.fn(() => ({ closed }));
     const settleStale = vi.fn(async () => { stale = false; });
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+        view2d: { camp: () => opts.only2d ?? false, room: () => false },
         stagingGeneration: 1,
         scene: { isActive: () => true },
         roomScene: opts.roomScene ?? false,
@@ -66,6 +67,7 @@ describe('PlotScene: the free re-pick an old ground is owed', () => {
         ['a visit to someone else\'s base', { readOnly: true }],
         ['a developer map preview', { preview: true }],
         ['the room inside the house', { roomScene: true }],
+        ['a camp in 2D-only mode, where nothing is customizable (owner 2026-12-21)', { only2d: true }],
     ] as const)('asks nothing on %s', async (_, opts) => {
         const { offer, open, settleStale } = setup(opts);
         await offer();

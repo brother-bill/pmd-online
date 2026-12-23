@@ -494,7 +494,10 @@ describe('the stairs and a strike', () => {
                 battleSfx: { play: async () => undefined },
                 advanceFloor: go,
                 bossFloorController: { enterBossFloor: go },
-                run: { isActive: () => true, onBossFloor: () => false, stairsLeadToBoss: () => boss },
+                run: { isActive: () => true, isPit: () => false, onBossFloor: () => false, stairsLeadToBoss: () => boss },
+            });
+            Object.assign((h.scene as unknown as { dungeonState: object }).dungeonState, {
+                getLootedTiles: () => [], getTrapUses: () => ({}),
             });
             Object.defineProperty(h.scene, 'bossFloor', { value: { enterBossFloor: go } });
             await call(h.scene, 'performFloorAdvance');

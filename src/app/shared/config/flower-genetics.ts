@@ -21,7 +21,8 @@ import type { FlowerColour, FlowerSpeciesRow, FlowerStage } from './flower-speci
  * `` `${r}${y}${w}` `` in that order, always three characters, always ASCII
  * digits: it is a save value and a ledger key, so it has to survive JSON and
  * an i18n lookup without a separator anyone could get wrong. A RADIANT flower
- * (v2) carries one more character, `RADIANT_MARK`, after the three digits.
+ * (v2) carries one more character, `RADIANT_MARK`, after the three digits,
+ * and a special cross (the gold rose) carries `SPECIAL_MARK`.
  *
  * Reading the loci, which is what makes the tables legible:
  *
@@ -226,14 +227,22 @@ export function bloomItemId(colour: FlowerColour): string {
  */
 export const RADIANT_MARK = '+';
 
-/** The three loci of a genotype, without the radiant mark. */
+/**
+ * The genotype suffix a SPECIAL CROSS carries: `'202*'` is the gold rose.
+ *
+ * On `genes` for the reason `RADIANT_MARK` is: the wire already carries it,
+ * and a build from before it draws that one bed as plain furniture.
+ */
+export const SPECIAL_MARK = '*';
+
+/** The three loci of a genotype, without a trailing mark. */
 export function lociOf(genes: string): string {
-    return genes.endsWith(RADIANT_MARK) ? genes.slice(0, -RADIANT_MARK.length) : genes;
+    return genes.endsWith(RADIANT_MARK) || genes.endsWith(SPECIAL_MARK) ? genes.slice(0, -1) : genes;
 }
 
 /**
- * Is this a genotype a flower may carry: three loci 0–2, then the radiant
- * mark or nothing. The one shape check every reader of a stored or received
+ * Is this a genotype a flower may carry: three loci 0–2, then one mark
+ * (radiant or special) or nothing. The one shape check every reader of a stored or received
  * genotype goes through.
  */
 export function isGenotype(genes: unknown): genes is string {
@@ -273,7 +282,10 @@ export function isFlowerRow(furnitureId: string): boolean {
  * flower that has to be drawn.
  */
 export function flowerColour(species: FlowerSpecies, genes: string): FlowerColour {
-    return FLOWER_SPECIES_DEFS[species].table[lociOf(genes)] ?? 'white';
+    const def = FLOWER_SPECIES_DEFS[species];
+    const colour = def.table[lociOf(genes)] ?? 'white';
+    const special = def.specialCross;
+    return special && colour === special.parents && genes.endsWith(SPECIAL_MARK) ? special.child : colour;
 }
 
 /** Does this species pay tickets for a first bloom of this colour? */

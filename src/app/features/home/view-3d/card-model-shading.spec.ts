@@ -14,7 +14,7 @@ import {
 } from '../../../shared/lib/three/card-lighting';
 import { placeOrbitCamera } from '../../../shared/lib/three/orbit-placement';
 import { PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
-import { matteModel } from '../../../shared/lib/three/pmd-model-library';
+import { matteModel } from '../../../shared/lib/three/model-finish';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import { stageGradeValue, type StageGradeValue } from '../../../shared/lib/three/stage-grade';
 import { stageGradeOf } from '../../../shared/lib/three/stage-look';

@@ -17,7 +17,10 @@ import { InputDeviceService } from '../../../core/services/input/input-device.se
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { COLOSSEUM_ARMY_RUN_KEY, readArmyReceipt, writeArmyReceipt, type ArmyReceipt } from '../lib/colosseum-army-receipt';
+import { purseCeiling, stallPrice } from '../lib/colosseum-army-run';
 import { bankFileName } from '../lib/colosseum-bank';
+import { stackPrice } from '../lib/colosseum-consumables';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
@@ -29,9 +32,11 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
  * shut on a player who cannot pay it), the army picker offers the starters
  * (1 of 3, each card's species, types, level and moves, the first opponent
  * beside them) and is walked by the arrow keys and the pad, the next bout's
- * panel scouts both sides and offers To the sand or Cash out, and after a
+ * panel scouts both sides and offers To the sand, and Cash out once the
+ * purse holds something (it asks first; a no changes nothing), and after a
  * bout the army picker takes the new Pokémon (and hides the column), with no
- * skip. The scene's part (the
+ * skip. The Daily Card beside the normal start (§16) goes the same way, and
+ * leaves the first focus where it was. The scene's part (the
  * sand, the placement) is stubbed: `toSand` only records.
  */
 
@@ -107,10 +112,12 @@ async function mount(money = 777, keep = false, extra: unknown[] = []): Promise<
     const sand: number[] = [];
     store.bind({
         start: () => run.start(),
+        startDaily: () => run.startDaily(),
         starter: index => run.chooseStarter(index),
         recruit: choice => run.recruit(choice),
         spoils: (pick, replace) => run.spoils(pick, replace),
         buyStall: (pick, replace) => run.buyStall(pick, replace),
+        buyStallStack: (pick, replace) => run.buyStallStack(pick, replace),
         leaveStall: () => run.leaveStall(),
         toSand: async () => {
             sand.push(run.receipt()!.run.bout);
@@ -174,6 +181,23 @@ async function fightOffScreen(m: Mounted): Promise<void> {
     expect(await m.run.settle(m.run.receipt()!.boutRecord!.seed)).toBe(true);
     await m.settle();
 }
+
+/** Win the next bout, whatever the sim says of it, and take every pick up to the next bout's panel. */
+async function winBout(m: Mounted): Promise<void> {
+    expect(await m.run.startBout()).toBe(true);
+    const plan = m.run.openBoutPlan()!;
+    const won = vi.spyOn(m.run, 'openBoutPlan').mockReturnValue({ ...plan, result: { ...plan.result, winner: 'red' } });
+    expect(await m.run.settle(m.run.receipt()!.boutRecord!.seed)).toBe(true);
+    won.mockRestore();
+    expect(await m.run.recruit({ kind: 'offer', index: 0 })).toBe(true);
+    expect(await m.run.spoils(-1)).toBe(true);
+    expect(m.run.phase()).toBe('place');
+    await m.settle();
+}
+
+/** The Cash out question, while it is up, and its two buttons in reading order. */
+const question = () => document.querySelector<HTMLElement>('app-confirm-dialog');
+const answers = () => [...question()!.querySelectorAll<HTMLButtonElement>('.actions button')];
 
 describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
     afterEach(() => {
@@ -403,14 +427,210 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(m.run.phase()).not.toBe('recruit');
     });
 
-    it('Cash out on the next bout\'s panel pays the purse and returns to the start', async () => {
+    /** A run saved at Kecleon's stall before bout 3 with `purse` P in hand, opened again. */
+    async function savedAtStall(purse: number): Promise<Mounted> {
+        await start(await mount());
+        const r = readArmyReceipt(profile.settings)!;
+        const at: ArmyReceipt = { ...r, pick: 'stall', run: { ...r.run, bout: 2, purse } };
+        profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt(at) } };
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        return mount(777, true);
+    }
+
+    /** Every card on the stall, with its price. */
+    const stallCards = (m: Mounted) => [
+        ...m.run.stallOffer().map((p, i) => ({ id: `colosseum-stall-${i}`, price: stallPrice(p.rarity)! })),
+        ...m.run.stallStacks().map((s, i) => ({ id: `colosseum-stall-stack-${i}`, price: stackPrice(s.item) })),
+    ];
+
+    it('grays out what the purse cannot cover at a saved stall, and says how much is missing', async () => {
+        const m = await savedAtStall(50);
+        expect(panelPhase(m.root)).toBe('stall');
+        const cards = stallCards(m);
+        expect(cards).toHaveLength(BALANCE.colosseum.stallPieces + BALANCE.colosseum.stallTokens);
+        for (const { id, price } of cards) {
+            const card = q<HTMLButtonElement>(m.root, id)!;
+            expect(card.getAttribute('aria-disabled'), id).toBe('true');
+            expect(card.classList, id).toContain('unaffordable');
+            expect(card.querySelector('[data-testid="colosseum-stall-missing"]')!.textContent, id).toBe(`You need ${price - 50} P more.`);
+            // Out of reach, not out of the focus order.
+            expect(card.disabled, id).toBe(false);
+            card.focus();
+            expect(active(), id).toBe(card);
+        }
+    });
+
+    it('says why beside the bottom button, outside the scroll, when a card out of reach is pressed', async () => {
+        const m = await savedAtStall(50);
+        for (const { id } of stallCards(m)) {
+            q<HTMLButtonElement>(m.root, id)!.click();
+            await m.settle();
+            const refusal = q(m.root, 'colosseum-refusal')!;
+            expect(refusal.textContent, id).toBe('The purse can\'t cover that piece.');
+            expect(refusal.closest('[data-testid="colosseum-panel-body"]'), id).toBeNull();
+            expect(refusal.nextElementSibling, id).toBe(q(m.root, 'colosseum-stall-done'));
+        }
+        // ...and is spoken.
+        expect([...m.root.querySelectorAll('.sr-only[aria-live]')].map(e => e.textContent)).toContain('The purse can\'t cover that piece.');
+        expect(m.run.receipt()!.run.purse).toBe(50);
+        q<HTMLButtonElement>(m.root, 'colosseum-stall-done')!.click();
+        await m.settle();
+        expect(panelPhase(m.root)).toBe('place');
+        expect(q(m.root, 'colosseum-refusal')).toBeNull();
+    });
+
+    it('leaves what the purse covers as it was, and re-reads the rest after a purchase', async () => {
+        const m = await savedAtStall(purseCeiling(2));
+        const cards = stallCards(m);
+        const missing = (id: string) => q(m.root, id)!.querySelector('[data-testid="colosseum-stall-missing"]')?.textContent ?? null;
+        const expected = (price: number) => (price > m.run.receipt()!.run.purse ? `You need ${price - m.run.receipt()!.run.purse} P more.` : null);
+        for (const { id, price } of cards) expect(missing(id), id).toBe(expected(price));
+        const buy = cards.find(c => c.price <= purseCeiling(2))!;
+        expect(q(m.root, buy.id)!.getAttribute('aria-disabled')).toBeNull();
+        q<HTMLButtonElement>(m.root, buy.id)!.click();
+        await m.settle();
+        expect(m.run.receipt()!.run.purse).toBe(purseCeiling(2) - buy.price);
+        // The bought card says Bought, never that it is out of reach.
+        expect(missing(buy.id)).toBeNull();
+        expect(q(m.root, buy.id)!.textContent).toContain('Bought');
+        for (const { id, price } of cards.filter(c => c !== buy)) expect(missing(id), id).toBe(expected(price));
+    });
+
+    it('offers no Cash out while the purse is empty; Leave keeps the run', async () => {
         const m = await mount();
         await start(m);
+        expect(panelPhase(m.root)).toBe('place');
+        expect(m.run.receipt()!.run.purse).toBe(0);
+        expect(q(m.root, 'colosseum-to-sand')).not.toBeNull();
+        expect(q(m.root, 'colosseum-cashout')).toBeNull();
+        expect(q(m.root, 'colosseum-leave')).not.toBeNull();
+    });
+
+    it('Cash out asks first, on the safe answer, and a no keeps the run with focus back on the button', async () => {
+        onTestFinished(makeElementsVisible());
+        // The CDK focuses only what has geometry, and jsdom gives nothing any.
+        vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList);
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        const before = m.run.receipt()!;
+        const purse = BALANCE.colosseum.prizes[0];
+        expect(before.run.purse).toBe(purse);
+        const button = q<HTMLButtonElement>(m.root, 'colosseum-cashout')!;
+        expect(button.textContent!.trim()).toBe(`Cash out ${purse} P`);
+        expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+
+        // A click that never focuses the button, as in Safari: focus is on To the sand.
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-to-sand');
+        button.click();
+        await m.settle();
+        const ask = question()!;
+        expect(ask.querySelector('h2')!.textContent).toBe('Cash out?');
+        expect(ask.querySelector('.body')!.textContent).toBe(`Take your ${purse} P and end this run. Your army, kit and pouch go with it.`);
+        expect(answers().map(b => b.textContent!.trim())).toEqual(['Cash out', 'Keep fighting']);
+        expect(active()).toBe(answers()[1]);
+        expect(m.run.receipt()).toBe(before);
+
+        answers()[1]!.click();
+        await m.settle();
+        expect(question()).toBeNull();
+        expect(m.run.receipt()).toBe(before);
+        expect(m.run.money()).toBe(777 - FEE);
+        expect(panelPhase(m.root)).toBe('place');
+        expect(active()).toBe(button);
+    });
+
+    it('Cash out ends the run only after a yes: it pays the purse and returns to the start', async () => {
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        const purse = BALANCE.colosseum.prizes[0];
         q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
         await m.settle();
-        expect(m.run.receipt()).toMatchObject({ paid: true, run: { endReason: 'cashOut', payout: 0 } });
-        expect(m.run.money()).toBe(777 - FEE);
+        expect(m.run.receipt()).toMatchObject({ paid: false, run: { over: false } });
+        answers()[0]!.click();
+        await m.settle();
+        expect(question()).toBeNull();
+        expect(m.run.receipt()).toMatchObject({ paid: true, run: { endReason: 'cashOut', payout: purse } });
+        expect(m.run.money()).toBe(777 - FEE + purse);
         expect(panelPhase(m.root)).toBe('start');
-        expect(q(m.root, 'colosseum-last-run')!.textContent).toContain('Cashed out: 0 P paid out.');
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        expect(q(m.root, 'colosseum-last-run')!.textContent).toContain(`Cashed out: ${purse} P paid out.`);
+        // A normal run spends nothing of the day's card.
+        expect(q(m.root, 'colosseum-daily-start')).not.toBeNull();
+    });
+
+    it('a yes to a run that has moved on since the question ends nothing', async () => {
+        const m = await mount();
+        await start(m);
+        await winBout(m);
+        q<HTMLButtonElement>(m.root, 'colosseum-cashout')!.click();
+        await m.settle();
+        expect(await m.run.startBout()).toBe(true);
+        const sealed = m.run.receipt();
+        answers()[0]!.click();
+        await m.settle();
+        expect(m.run.receipt()).toBe(sealed);
+        expect(m.run.refusal()).toBeNull();
+    });
+
+    it('takes the Daily Card from the start panel, names it on the top bar, and shows its result after', async () => {
+        const m = await mount();
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        q<HTMLButtonElement>(m.root, 'colosseum-daily-start')!.click();
+        await m.settle();
+        expect(m.run.receipt()!.daily).toEqual({ dayKey: '2026-10-29', outcomes: [] });
+        expect(m.run.money()).toBe(777 - FEE);
+        expect(q(m.root, 'colosseum-picker')!.getAttribute('data-phase')).toBe('starter');
+        expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Daily Card 2026-10-29 · Bout 1 of ${BALANCE.colosseum.bouts}`);
+
+        await pickStarter(m);
+        // An empty purse has no Cash out button; the run is ended through the service.
+        await m.run.cashOut();
+        await m.settle();
+        expect(q(m.root, 'colosseum-daily')!.getAttribute('data-state')).toBe('done');
+        expect(q(m.root, 'colosseum-daily-start')).toBeNull();
+        expect(q<HTMLTextAreaElement>(m.root, 'colosseum-daily-line')!.value).toMatch(
+            /^Daily Card 2026-10-29 · [0-9A-F]{4} · No bouts fought · Cashed out · 0 Poké$/,
+        );
+        expect(q(m.root, 'colosseum-daily-outcomes')!.textContent!.trim()).toBe('No bouts fought');
+        // The normal start is still open, with its place and the focus.
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-start');
+        await enter(m);
+        expect(m.run.receipt()!.daily).toBeUndefined();
+        expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Bout 1 of ${BALANCE.colosseum.bouts}`);
+    });
+
+    it.each(['arrows', 'pad'] as const)('walks the start panel by the %s: the line, Copy result, the manual, Start, and back', async by => {
+        onTestFinished(makeElementsVisible());
+        const m = await mount();
+        await m.run.startDaily();
+        await m.run.cashOut();
+        await m.settle();
+        const id = () => active()?.getAttribute('data-testid');
+        const step = async (down: boolean) => {
+            if (by === 'arrows') press(down ? 'ArrowDown' : 'ArrowUp');
+            else m.pad.next({ type: 'down', action: down ? 'pmdDialogDown' : 'pmdDialogUp' });
+            await m.settle();
+            return id();
+        };
+        expect(id()).toBe('colosseum-start');
+        const up = ['colosseum-marowak-how-to', 'colosseum-daily-copy', 'colosseum-daily-line'];
+        for (const stop of up) expect(await step(false)).toBe(stop);
+        // The text box is not a trap: Up leaves it too.
+        expect(await step(false)).not.toBe('colosseum-daily-line');
+        expect(await step(true)).toBe('colosseum-daily-line');
+        for (const stop of ['colosseum-daily-copy', 'colosseum-marowak-how-to', 'colosseum-start']) expect(await step(true)).toBe(stop);
+    });
+
+    it('the pad\'s A takes the Daily Card, one stop up from the manual', async () => {
+        onTestFinished(makeElementsVisible());
+        const m = await mount();
+        const onDaily = () => active()?.getAttribute('data-testid') === 'colosseum-daily-start';
+        expect(await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogUp' }), onDaily)).toBe(2);
+        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await m.settle();
+        expect(m.run.receipt()!.daily).toBeDefined();
     });
 });

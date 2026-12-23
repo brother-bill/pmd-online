@@ -34,6 +34,8 @@ import { RegisterOriginBadgeComponent } from '../../../../shared/components/regi
 import { SpeciesArtNoteComponent } from '../../../../shared/components/species-art-note/species-art-note.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { wornAccessoryFit } from '../../../../shared/config/accessories.config';
+import { openWardrobe } from '../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
@@ -154,6 +156,14 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * in Edit look (`PlayerCardService.opensInLook`: Smeargle's look studio in
  * the square) starts with it open, exactly as if the toggle had been
  * pressed, and leaves it the same way.
+ *
+ * Adjust, beside Done once the pieces are in, opens the Wardrobe dialog on
+ * its Adjust tab for the same Pokémon (`openWardrobe`), over the card. It
+ * waits for Edit look's own saves first (`OwnLookService.settled`), so the
+ * dialog starts from the look on the card, and what the dialog saves becomes
+ * the card's look and its last saved one: neither can write an older look
+ * over the other's. The walker and the room hear the dialog's save as they
+ * hear Edit look's. Focus comes back to Adjust.
  *
  * ## Report player (#5820)
  *
@@ -425,6 +435,17 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     [attr.aria-label]="t('story.friends.block.name', { team: card.target.presence.name })"
                     (click)="block()">
                     {{ t('story.friends.block.label') }}
+                </button>
+                }
+                @if (editing() && lookSlots()) {
+                <!-- Not before the pieces are in: until then the toggle is
+                     the card's first control, and a wardrobe that cannot be
+                     read shuts Edit look under whatever has focus. -->
+                <button type="button" libGameBtn variant="secondary" class="adjust-look pmd-hud-btn"
+                    [id]="adjustId"
+                    aria-haspopup="dialog"
+                    (click)="adjust()">
+                    {{ t('story.wardrobe.tab.adjust') }}
                 </button>
                 }
                 @if (card.target.own) {
@@ -893,6 +914,7 @@ export class PlayerCardComponent {
     protected readonly headingId = `pmd-player-card-name-${this.instance}`;
     protected readonly lookId = `pmd-player-card-look-${this.instance}`;
     protected readonly editLookId = `pmd-player-card-edit-look-${this.instance}`;
+    protected readonly adjustId = `pmd-player-card-adjust-${this.instance}`;
     protected readonly reportId = `pmd-player-card-report-${this.instance}`;
     protected readonly reportToggleId = `pmd-player-card-report-toggle-${this.instance}`;
     /** Report player's one radio group, unique to this card. */
@@ -1082,6 +1104,8 @@ export class PlayerCardComponent {
     });
     /** The last look that saved (or the one worn when Edit look opened), to put back if a save fails. */
     private savedLook: { opening: number; ids: readonly string[]; fit: AccessoryFit } | null = null;
+    /** Adjust was pressed and its wardrobe is not closed yet: a second press opens no second one. */
+    private adjusting = false;
 
     /** The opening whose loads were started, so a new figure on the same opening starts none. */
     private loadedOpening = -1;
@@ -1355,6 +1379,37 @@ export class PlayerCardComponent {
         });
     }
 
+    /**
+     * Adjust: the Wardrobe dialog on its Adjust tab, for the Pokémon this
+     * card edits. See the class doc for why it waits, and for what a save in
+     * it does to the card.
+     */
+    protected adjust(): void {
+        const opening = this.cardService.opening();
+        if (this.adjusting || !this.editing()) return;
+        this.adjusting = true;
+        this.notice.set('');
+        // Safari focuses no clicked button, and the dialog gives focus back to what had it.
+        this.document.getElementById(this.adjustId)?.focus();
+        void this.looks.settled().then(() => {
+            const target = this.cardService.target();
+            if (this.cardService.opening() !== opening || !target?.own || !this.editing()) {
+                this.adjusting = false;
+                return;
+            }
+            openWardrobe(this.dialogs, {
+                rosterId: target.own.rosterId,
+                species: pokemonName({ species: target.presence.species, nickname: target.own.nickname }),
+                tab: 'adjust',
+            }).closed.subscribe(look => {
+                this.adjusting = false;
+                if (!look || this.cardService.opening() !== opening) return;
+                this.savedLook = { opening, ids: look.ids, fit: look.fit };
+                this.cardService.previewLook(opening, look.ids, look.fit);
+            });
+        });
+    }
+
     /** The stage's picture loaded: size it to the largest whole scale its stage fits. */
     protected sizeFigure(event: Event): void {
         const image = event.target;
@@ -1387,7 +1442,7 @@ export class PlayerCardComponent {
     /** Shut Edit look; focus inside it moves to the toggle first, so it is never dropped with the pieces. */
     private leaveLook(): void {
         const active = this.document.activeElement;
-        if (active instanceof HTMLElement && active.closest('.look')) {
+        if (active instanceof HTMLElement && active.closest('.look, .adjust-look')) {
             this.document.getElementById(this.editLookId)?.focus();
         }
         this.lookOpening.set(null);

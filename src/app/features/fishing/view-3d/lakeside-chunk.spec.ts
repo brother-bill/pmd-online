@@ -48,6 +48,8 @@ const LAZY_3D_DIRS = [
     // The Dev tools model viewer's stage: only ever the dialog's dynamic
     // import, made when a row is chosen (`model-viewer-chunk.spec.ts`).
     join(APP_ROOT, 'src/app/features/dev-tools/lib/model-viewer'),
+    // The furnished rooms, the same way (`pack-room-chunk.spec.ts`).
+    join(APP_ROOT, 'src/app/features/home/view-3d/rooms'),
 ];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
@@ -56,12 +58,14 @@ const LAZY_3D_DIRS = [
  * chunk's `@defer` is the only import of `features/home/view-3d/home` (ticket #1583).
  * The Colosseum's is its view service (`colosseum-3d-chunk.spec.ts`). The
  * video settings store reads `prefersReducedData` from it, so Auto stands at
- * Low while the browser asks to save data (owner, 2026-11-19).
+ * Low while the browser asks to save data (owner, 2026-11-19). The item
+ * icons' picture service reads it before it `import()`s its drawing studio.
  */
 const MAIN_CHUNK_GATES = [
     join(APP_ROOT, 'src/app/features/home/services/home-3d-capability.ts'),
     join(APP_ROOT, 'src/app/features/colosseum/services/colosseum-3d-view.service.ts'),
     join(APP_ROOT, 'src/app/core/services/graphics/graphics-settings.service.ts'),
+    join(APP_ROOT, 'src/app/shared/components/item-icon/model-picture.service.ts'),
 ];
 /**
  * Spec-only helpers (`src/testing`): bundled into no chunk, so a fixture there
@@ -178,7 +182,8 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
             .filter(path => !MAIN_CHUNK_GATES.includes(path))
-            .filter(path => importsLib.test(appSourceText(path)))
+            // The names of the three lights: a list of words, checked below.
+            .filter(path => importsLib.test(appSourceText(path).replaceAll(/^import .*\/lib\/three\/stage-time';$/gm, '')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
@@ -189,13 +194,15 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         // and anything it imported would land there with it.
         const gate = readFileSync(join(THREE_LIB_DIR, 'three-view-capability.ts'), 'utf-8');
         expect(gate).not.toMatch(/^\s*import\b/m);
+        expect(readFileSync(join(THREE_LIB_DIR, 'stage-time.ts'), 'utf-8')).not.toMatch(/^\s*import\b/m);
         const lakeGate = readFileSync(join(FEATURE_DIR, 'lakeside-capability.ts'), 'utf-8');
         const libImports = [...lakeGate.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
         expect(libImports).toEqual(['../../../shared/lib/three/three-view-capability']);
         for (const gate of MAIN_CHUNK_GATES) {
             const source = readFileSync(gate, 'utf-8');
-            const imports = [...source.matchAll(/from\s+['"]([^'"]*\/lib\/three\/[^'"]*)['"]/g)].map(m => m[1]);
-            expect(imports, relative(APP_ROOT, gate)).toEqual(['../../../shared/lib/three/three-view-capability']);
+            // A type is erased, and an `import()` is its own chunk: what is left loads with the gate.
+            const imports = [...source.matchAll(/^import (?!type )[^;]*from\s+['"][^'"]*\/lib\/three\/([^'"]*)['"]/gm)].map(m => m[1]);
+            expect(imports, relative(APP_ROOT, gate)).toEqual(['three-view-capability']);
         }
     });
 

@@ -285,8 +285,10 @@ describe("the attacker's own strike on a host-combat floor (doc 55 §4.4)", () =
 
     it('a confused leader swings only when the event says where', async () => {
         const { clock, seen, playerAdapter, scene, send } = screen({ confused: true });
-        const settled = watch(send({ vfx: [] }), clock);
+        const ticket = send({ vfx: [] });
+        const settled = watch(ticket, clock);
         clock.advanceTo(500);
+        expect(ticket?.swungTo()).toBeUndefined();
         expect(playerAdapter.playResolvedSwing).not.toHaveBeenCalled();
         call(scene, 'landOwnStrike', resolved(SELF, [[{ targetEnemyId: 'enemy-1', damage: 6, hpAfter: 17 }]], {
             direction: 'left',
@@ -295,6 +297,17 @@ describe("the attacker's own strike on a host-combat floor (doc 55 §4.4)", () =
         await run(clock, 5000);
         expect(seen.labels).toEqual([`${500 + HIT_MS} 6`]);
         expect(settled).toEqual({ landed: true, at: 500 + ANIM_MS });
+        // Where the engine looks for a trap the attack found.
+        expect(ticket?.swungTo()).toBe('left');
+    });
+
+    it('a confused attack the host held (Nontraitor) swung nowhere', async () => {
+        const { clock, scene, send } = screen({ confused: true });
+        const ticket = send({ vfx: [] });
+        call(scene, 'landOwnStrike', resolved(SELF, []));
+        await run(clock, 2000);
+        await expect(ticket?.settled).resolves.toBe(true);
+        expect(ticket?.swungTo()).toBeUndefined();
     });
 
     it('remembers the charge a two-turn move left us holding', () => {

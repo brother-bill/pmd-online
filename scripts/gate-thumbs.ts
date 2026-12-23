@@ -1,8 +1,7 @@
 /**
  * Cut the Dungeon Gate's thumbnails (doc 69 §10.2 D3, ticket G7): one
  * 128x96 PNG per tileset, from that tileset's own atlas, into
- * `feature/gate/thumb/<tileset>.png` for the operator to upload. Nothing is
- * uploaded from here.
+ * `feature/gate/thumb/<tileset>.png`. Nothing is uploaded from here.
  *
  * The cut is `composeGateThumb` (`src/app/features/dungeon/lib/gate/gate-thumb.ts`),
  * which the unit spec checks; this file is only the I/O around it.
@@ -13,10 +12,11 @@
  *   pnpm run gate:thumbs -- --out <dir>        # default: dist/gate-thumbs
  *   pnpm run gate:thumbs -- TinyWoods MtBlaze  # only these tilesets
  *
- * Then publish `dist/gate-thumbs/feature/gate/thumb/` under the CDN's
- * `feature/gate/thumb/`. Publishing is the operator's step, in the private
- * asset-publishing runbook. After it, set `GATE_THUMBS_PUBLISHED = true` in
- * gate-thumb.ts.
+ * The set the CDN gets is the committed one:
+ *   pnpm run gate:thumbs -- --out docs/reference/gate-thumbs/staging
+ * Uploading it is the operator's step (docs/reference/gate-thumbs/README.md).
+ * No code changes with it: a row asks for its picture and keeps its icon
+ * until the file answers.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -11,6 +11,7 @@ import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-regis
 import { EXTERIOR_ID, yardShape } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
+import { campWalls } from './camp-walls';
 import { plotPropColliders } from './plot-prop-colliders';
 
 /*
@@ -135,9 +136,10 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
  * yields, one that would cut a route goes), from the map's own collision,
  * spawn, walk-up points and road home.
  *
- * One difference, said here: the map's RAW colliders, since the room scene
- * mounts no ground supports (`activeGroundSurfaces`). A support only ever
- * opens ground, so this can only keep fewer pieces than the camp does.
+ * One difference, said here: off the seven camps (`campWalls`), the map's RAW
+ * colliders, since the room scene mounts no ground supports
+ * (`activeGroundSurfaces`). A support only ever opens ground, so this can
+ * only keep fewer pieces than the camp does.
  */
 export function standingCampDressing(input: {
     readonly terrain: Pick<TerrainDef, 'id' | 'descriptor' | 'water'>;
@@ -159,12 +161,14 @@ export function standingCampDressing(input: {
     // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
     const wares = waresStallFor(terrain.id);
     if (wares) stations.push({ ...wares });
+    // The walls the walker meets on the camp (`campWalls`), as the outdoor plot guards its routes with.
+    const walls = campWalls(terrain.id) ?? map.colliders;
     const props = plotPropColliders({
         door: input.door,
         house: input.house,
         placed: input.placed,
         origin: input.origin,
-        map: { colliders: wares ? [...map.colliders, waresStallCollider(wares)] : map.colliders, widthPx: map.widthPx, heightPx: map.heightPx },
+        map: { colliders: wares ? [...walls, waresStallCollider(wares)] : walls, widthPx: map.widthPx, heightPx: map.heightPx },
         spawn: map.anchors.get('spawn') ?? arrivalPoint(terrain.descriptor, map).spawn,
         stations,
         exit: districtExitRects(terrain.descriptor, map).get('hub'),

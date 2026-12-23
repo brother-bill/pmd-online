@@ -196,8 +196,9 @@ export class HomeService {
             //
             // The structure is the one STANDING, resolved for the tier, not the
             // raw pick — so a tent-family id (ticket #1583, part 4) is what a
-            // visitor's `houseForTier` reads back as a themed tent at tier 0,
-            // and a hero house's id (#2474) as that design from tier 1. It is
+            // visitor's `houseForTier` reads back at tier 0, and a hero
+            // house's id (#2474) from tier 1. It picks the 3D model; 2D draws
+            // the plain tent and house for everyone (`drawableHouse`). It is
             // the HOST's hero that picks it; the visitor's client only ever
             // reads this id back, and an older one clamps it to the house.
             terrain: sanitizeBaseTerrain(home.terrain),

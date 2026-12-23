@@ -270,3 +270,32 @@ describe('PersianBankDialogComponent — the yard (#4606)', () => {
         }
     });
 });
+
+describe('PersianBankDialogComponent — the cabin deed\'s ground question', () => {
+    interface Ask { maybeAskForGround(): Promise<void> }
+
+    function counter(only2d: boolean) {
+        const open = vi.fn(() => ({ closed: { subscribe: () => undefined } }));
+        const load = vi.fn(async () => undefined);
+        const subject = Object.assign(Object.create(PersianBankDialogComponent.prototype) as object, {
+            view2d: { camp: () => only2d },
+            terrains: { load, chosen: () => true },
+            dialogs: { open },
+            crashReports: { reportRejection: () => vi.fn() },
+        });
+        return { ask: () => (PersianBankDialogComponent.prototype as unknown as Ask).maybeAskForGround.call(subject), open, load };
+    }
+
+    it('asks nothing in 2D-only mode, and reads and writes nothing for it (owner 2026-12-21)', async () => {
+        const { ask, open, load } = counter(true);
+        await ask();
+        expect(load).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('reads the ground as before otherwise', async () => {
+        const { ask, load } = counter(false);
+        await ask();
+        expect(load).toHaveBeenCalledOnce();
+    });
+});

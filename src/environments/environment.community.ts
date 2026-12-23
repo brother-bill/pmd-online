@@ -34,6 +34,13 @@ export const environment = {
     worldUrl: '',
     repositoryUrl: '',
     serviceWorker: false,
+    /**
+     * Where the purchased art packs' files are, with a slash at the end
+     * (`shared/config/pack-assets.ts`); empty = the packs are off. Dev reads
+     * them from this computer's own pack server. Production stays empty until
+     * the owner has put the files on the CDN (`environment.spec.ts`).
+     */
+    packsUrl: '',
     // A production build: always the published key (environment.ts says more).
     registryPublicKey: '',
 };

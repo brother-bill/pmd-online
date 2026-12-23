@@ -295,12 +295,14 @@ describe('TeamLogDialogComponent', () => {
         (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
         fixture.detectChanges();
 
-        // A heading a species and a row a species-colour (17 and 66 since
-        // the art order's twelve new breeds, 2026-11-18) — the whole catalogue,
+        // A heading a species and a row a species-colour (the art
+        // order's twelve new breeds since 2026-11-18) — the whole catalogue,
         // not just what has been grown. A collection page that hid its gaps
         // could not tell a player what is left (the fish record's rule).
-        const species = Object.values(FLOWER_SPECIES_DEFS);
+        // The Gracidea is retired, and this save never grew one.
+        const species = Object.values(FLOWER_SPECIES_DEFS).filter(def => !def.retired);
         expect(el.querySelectorAll('.garden-species').length).toBe(species.length);
+        expect(el.querySelectorAll('.garden-row app-flower-picture').length).toBe(el.querySelectorAll('.garden-row').length);
         expect(el.querySelectorAll('.garden-row').length).toBe(species.reduce((sum, def) => sum + def.colours.length, 0));
 
         const found = [...el.querySelectorAll('.garden-row')].filter(row =>

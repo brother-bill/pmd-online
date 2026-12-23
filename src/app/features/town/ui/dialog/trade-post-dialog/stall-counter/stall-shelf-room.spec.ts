@@ -332,13 +332,14 @@ function barCost(chrome: number, shared: boolean): number {
     return Math.max(METER_LINE, toggleHeight(chrome)) + 4 * chrome;
 }
 
-/** The pager under the grid: 2 px over a chevron of 24 px of chrome, never under 24 real px. */
+/** The pager under the grid: 2 px over a chevron of 24 px of chrome, never under 44 real px in a pane. */
 function railHeight(magnification: number, chrome: number): number {
     expect(RAIL).toMatch(/margin-top:\s*2px;/);
+    expect(RAIL).toContain('height: var(--pmd-rail-box);');
     expect(RAIL).toContain(
-        'height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--ui-target-min, 24px));',
+        '--pmd-rail-box: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));',
     );
-    return 2 + Math.max(24 * chrome, 24 / magnification);
+    return 2 + Math.max(24 * chrome, 44 / magnification);
 }
 
 /** The shelf row's width, and the grid's share of it beside the pane (`clamp(180px, 36%, 280px)`). */

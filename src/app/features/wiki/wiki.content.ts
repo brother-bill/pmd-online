@@ -1,13 +1,13 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
-    CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
+    CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, starterCraftRecipeIds, upgradeLevelOf, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
@@ -56,6 +56,7 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { itemSources } from '../../shared/lib/items/treasure-rates';
+import { JUICE_BERRY_IDS, berryJuiceIq } from '../restaurant/lib/berry-juice/berry-juice';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
 import {
@@ -71,6 +72,7 @@ import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-s
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
+import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -1233,22 +1235,15 @@ const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
 /**
- * The deepest floor a daily board notice can point at: the board's own roll
- * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
- * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
- * a floor-99 pay the board never rolls into every star's range.
- */
-const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
-
-/**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
- * itself, asked for every target floor and every jitter step (one draw
+ * itself, asked for every floor a notice of that star can point at (the
+ * longest of its dungeons, `boardMaxTargetFloor`) and every jitter step (one draw
  * picks the step, so a stream that always answers the step's middle reaches it).
  */
 export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
     const steps = BOARD_REWARD_TUNING.jitterSteps;
     const paid: number[] = [];
-    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+    for (let floor = MIN_BOARD_TARGET_FLOOR; floor <= boardMaxTargetFloor(star); floor++) {
         steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
     }
     return [Math.min(...paid), Math.max(...paid)];
@@ -1497,12 +1492,12 @@ export const TRADE_NEVER = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[
 
 /** The stations as en.json names them; the spec checks it. */
 export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
-    table: 'Crafting Table',
-    anvil: 'Anvil',
-    spinning: 'Spinning Wheel',
-    loom: 'Loom',
-    sewing: 'Sewing Machine',
-    potter: 'Potter’s Wheel',
+    table: 'Woodwork',
+    anvil: 'Metal',
+    spinning: 'Yarn',
+    loom: 'Weaving',
+    sewing: 'Sewing',
+    potter: 'Clay and glass',
 };
 
 /**
@@ -1513,7 +1508,7 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
  */
 const TM_MATERIAL_SOURCES = tmShortfall(Object.values(BALANCE.tmSupply.tutorCost), new Map());
 export const TM_MATERIAL_ROUTE: readonly string[] = TM_MATERIAL_SOURCES.map(source =>
-    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))} at the ${CRAFT_STATION_NAMES[source.station]}`);
+    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))}`);
 /** The materials whose recipe a scroll teaches first. */
 export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
     .filter(source => source.learn === 'scroll')
@@ -1521,7 +1516,7 @@ export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
 
 /** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
 export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
-    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the Crafting Table: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
     : [];
 
 /** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
@@ -1587,6 +1582,10 @@ export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
     .map(recipeOutputName);
 
+/** "Level 2 takes 8 Wood, 4 Iron Ore and 6 Clay." */
+const upgradeSentence = (upgrade: (typeof CRAFT_TABLE_UPGRADES)[number]): string =>
+    `Level ${upgradeLevelOf(upgrade)} takes ${listAnd(upgrade.inputs.map(input => `${input.qty} ${getItemDef(input.itemId)?.name ?? input.itemId}`))}.`;
+
 /** What the story's recipes make, in the order the recipe table lists them (doc 53 §15). */
 export const STORY_RECIPES: readonly string[] = CRAFT_RECIPES
     .filter(recipe => recipe.learn === 'story')
@@ -1600,14 +1599,13 @@ export const RANK_RECIPES: readonly string[] = CRAFT_RECIPES.flatMap(recipe => {
 });
 
 export const CRAFT_STATION_TABLE: WikiTable = {
-    caption: 'Crafting stations',
-    headings: ['Station', 'Where it can stand', 'Recipes', 'Known from the start'],
+    caption: 'What the Crafting Table makes',
+    headings: ['Kind of work', 'Table level', 'Recipes', 'Known from the start'],
     rows: CRAFT_STATIONS.map(station => {
-        const piece = Object.values(FURNITURE_REGISTRY).find(def => def.station === station);
         const recipes = CRAFT_RECIPES.filter(recipe => recipe.station === station);
         return [
             CRAFT_STATION_NAMES[station],
-            piece?.outdoors ? 'House or yard' : 'House',
+            [...new Set(recipes.map(craftLevelOf))].sort().join(' or '),
             String(recipes.length),
             String(recipes.filter(recipe => recipe.learn === 'starter').length),
         ];
@@ -2659,7 +2657,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/config/trap-table.ts', 'src/app/features/dungeon/lib/turn-system/trap-effect-handler.ts'],
         topics: [
             { title: 'How traps work', bullets: [
-                'A trap is hidden until something steps on it or a skill reveals it. A found trap stays marked on the floor and the minimap.',
+                'A trap is hidden until something steps on it, a skill reveals it, or a player’s regular attack finds it on the tile in front. A found trap stays marked on the floor and the minimap.',
                 'Every player in a party finds the same trap on the same tile, and reloading does not change it.',
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
@@ -3049,7 +3047,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
                 'A swarm boss never asks to join, on any visit.',
-                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join. A shiny that would have joined, wild or a boss on a later visit, waits at the Guild Register until you make room, as a raid or Pit prize does.`,
+                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
             links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
@@ -3068,7 +3066,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
-                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
+                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like. Berries that cure one condition go in too, a few a day (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
@@ -3234,7 +3232,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
-            ] },
+            ], keyedBullets: boardDepthLines() },
             { title: 'Rescues', paragraphs: [
                 'When your team collapses in a dungeon, another player can come and get you. Until somebody does, the run is kept as it was, and the collapse penalty waits.',
             ], diagram: SOS_STEPS, table: RESCUE_SIDES_TABLE, bullets: [
@@ -3394,11 +3392,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/material-haul/material-haul.ts',
         ],
         topics: [
-            { title: 'Stations', paragraphs: [
-                'Place a station in your house or yard, walk up and choose Craft. The Crafting window has a tab for every station on your plot.',
-                `Sudowoodo’s Workshop shelf sells each station, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}. Start with the Crafting Table.`,
+            { title: 'The Crafting Table', paragraphs: [
+                'Place a Crafting Table in your house or yard, walk up and choose Craft. The Crafting window has a tab for each kind of work.',
+                `A new table is level 1. Upgrade it in the Crafting window: ${CRAFT_TABLE_UPGRADES.map(upgradeSentence).join(' ')} The level is yours, so every table you use has it. Players who owned an Anvil, Spinning Wheel or Loom start at level 2, and owners of a Sewing Machine or Potter’s Wheel at level 3.`,
+                `Sudowoodo’s Workshop shelf sells the Crafting Table, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}.`,
                 'Crafting is instant and never fails. Materials come from your bag, then home storage. Tools are needed but never spent. Clothes go to your wardrobe.',
-                'At a friend’s home you can craft with your own materials.',
+                'At a friend’s home you can craft with your own materials, at your own table level.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
@@ -3477,11 +3476,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only blooms that have been open since that day began can breed, so a flower that opens during the day first breeds a night later.',
                 `A watered bloom with no partner can copy itself instead, with a ${percent(BALANCE.flowerCloneChance)} chance. A room gets at most ${BALANCE.flowerSpreadLimit} new seedlings a day, and only where there is room for them.`,
                 'Color comes from hidden genes. Two flowers of the same color can carry different genes.',
+                `A gold rose comes only from two black roses. When they breed, ${percent(GARDEN.specialCrossChance)} of their seeds are gold.`,
                 'Reloading does not reroll a breeding attempt.',
             ], table: {
                 caption: 'Flowers',
                 headings: ['Species', 'Colors', 'Hybrid'],
-                rows: Object.values(FLOWER_SPECIES_DEFS).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
+                rows: Object.values(FLOWER_SPECIES_DEFS).filter(def => !def.retired).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
             } },
             { title: 'Watering cans', paragraphs: [
                 'The plain can waters one flower. A Copper can also waters the flowers around it and helps breeding a little.',
@@ -3531,7 +3531,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
-                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
@@ -3567,6 +3567,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: `The army run: one Pokémon in, ${COLOSSEUM.bouts} bouts, and the army you build to win the Final.`,
         sources: [
             'src/app/features/colosseum/lib/colosseum-army-run.ts',
+            'src/app/features/colosseum/lib/colosseum-daily.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
         ],
@@ -3575,7 +3576,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Colosseum is on the Guild Grounds. The dojo must be open to you first.',
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
                 `You have ${COLOSSEUM.hearts} hearts. A loss costs one; a draw costs none. The Final is played whatever your hearts.`,
-                'Each win adds a prize to the purse. Before any bout you may cash out. Leaving between bouts keeps the run open, and reloading replays the same bout.',
+                'Each win adds a prize to the purse. Before any bout you may cash out, once the purse holds something. Leaving between bouts keeps the run open, and reloading replays the same bout.',
             ], difference: 'Your own team stays home. The army belongs to the run, levels with the card, and never joins your roster.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena is not open to players yet, and its numbers may change.' }) },
             { title: 'The card', paragraphs: [
@@ -3609,6 +3610,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            { title: 'The Daily Card', paragraphs: [
+                'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
+                `You get one attempt a day. It is a normal run in every other way: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
+                'Only one run can be open at a time. Finish it or cash it out before you start the Daily Card, or a normal run after it.',
+                'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
+                'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',
+                'You can copy your result as one line to share. It includes a short card code. A game update during the day can change the card, so compare results only when the date and the code both match.',
+                'If an update changes the card during your run, Marowak calls it off. You get the purse, the fee and your attempt back, and can play the new card until the day turns.',
+            ] },
         ],
     },
     {
@@ -3638,6 +3648,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
             'src/app/features/restaurant/scenes/restaurant.scene.ts',
             'src/app/features/restaurant/ui/dialog/juice-bar/juice-bar.model.ts',
+            'src/app/features/restaurant/lib/berry-juice/berry-juice.ts',
             'src/app/features/dungeon/lib/gummi-feed.ts',
         ],
         topics: [
@@ -3676,6 +3687,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The juice bar', paragraphs: [
                 'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
                 `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+                `Berry juice takes ${listAnd(JUICE_BERRY_IDS.map(id => getItemDef(id)?.name ?? id))}, mixed as you like. Every ${BALANCE.berryJuice.berriesPerIq} berries raise IQ by 1, whatever the Pokémon’s type. You choose how many of each go in. You can blend ${BALANCE.berryJuice.berriesPerDay} berries a game day (+${berryJuiceIq(BALANCE.berryJuice.berriesPerDay)} IQ), and the window says how many are left today. Fewer than ${BALANCE.berryJuice.berriesPerIq} do nothing and are not used. Berries stuck in your bag, locked in storage or held by a Pokémon can’t go in.`,
             ] },
         ],
     },
@@ -3752,7 +3764,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
                 'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
                 `Chansey thanks you for spare duplicates with Gummis. Every ${BALANCE.duplicateThanks.pointsPerGummi} spares you set free together give 1, and a spare shiny counts as ${BALANCE.duplicateThanks.shinyPoints}. You can get ${BALANCE.duplicateThanks.gummisPerDay} a day, of the type most of the spares have, and what is left over does not carry to the next time. One copy has to stay with you. Starters, partners, raid prizes, gifts, and Pokémon from the Trade Post, Minecraft or Twitch do not count.`,
-                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',

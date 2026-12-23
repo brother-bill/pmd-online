@@ -62,6 +62,7 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
+import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
@@ -683,6 +684,31 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
                         </p>
+                        <!-- The dungeon's slim row on a touch phone on its side
+                             (doc 69 §7, owner 2026-12-23): off until asked for.
+                             Only a phone is offered it, held either way up. -->
+                        @if (touchDevice.isTouchDevice() && phoneLayout.phone()) {
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="slim-bar-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="slim-bar-hint"
+                                [checked]="slimBarOn()"
+                                (change)="onSlimBarToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.slimBar.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    slimBarOn()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="slim-bar-hint" class="chat-hint">
+                            {{ t('story.settings.controls.slimBar.hint') }}
+                        </p>
+                        }
                         <!-- A move that would catch a teammate asks first, once a
                              dungeon run; off, it never asks (owner request
                              2026-12-09). -->
@@ -1173,6 +1199,7 @@ export class SettingsDialogComponent {
     protected readonly chatLayoutResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
+    protected readonly phoneLayout = inject(PhoneLayoutService);
     /**
      * What the full-screen row is (`FullscreenService`): the toggle, the
      * "add it to your Home Screen" note where a page cannot go full screen,
@@ -1501,6 +1528,13 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
+    protected readonly slimBarOn = computed(() => this.uiSettings.dungeonHudPrefs(true).slimBar === 'expanded');
+
+    protected onSlimBarToggle(event: Event): void {
+        this.uiSettings.setDungeonHud('slimBar', (event.target as HTMLInputElement).checked ? 'expanded' : 'collapsed');
+        this.blip();
+    }
+
     protected onWarnFriendlyFireToggle(event: Event): void {
         this.uiSettings.setWarnFriendlyFire((event.target as HTMLInputElement).checked);
         this.blip();
@@ -1705,5 +1739,12 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         keyboard: 'story.settings.controls.ref.mute.keyboard',
         gamepad: 'story.settings.controls.ref.mute.gamepad',
         touch: 'story.settings.controls.ref.mute.touch',
+    },
+    // The performance overlay (owner 2026-12-21, `PerformanceOverlayComponent`).
+    {
+        label: 'story.settings.controls.ref.performance.label',
+        keyboard: 'story.settings.controls.ref.performance.keyboard',
+        gamepad: 'story.settings.controls.ref.performance.gamepad',
+        touch: 'story.settings.controls.ref.performance.touch',
     },
 ];

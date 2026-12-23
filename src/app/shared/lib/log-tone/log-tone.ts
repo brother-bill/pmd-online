@@ -160,6 +160,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'mp.desync': 'danger',
     'trap.sensed': 'info',
     'trap.floated-over': 'info',
+    'trap.found': 'info',
     'trap.smashed': 'info',
     'trap.nothing-happened': 'info',
     'trap.nothing-appeared': 'info',

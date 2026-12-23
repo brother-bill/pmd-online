@@ -728,6 +728,8 @@ export const BALANCE = {
      *   it is the tightest row there is; `spHave` is one answer a guest an
      *   offer; `spPhase` is the host's stream, a message at each scene and
      *   choice and a resend every `partyPhaseResendMs`, modest.
+     * - `roomSync` (a furnished room together): a walking pose each
+     *   `roomSync.poseGapMs`, and what a hand can open or turn meanwhile.
      * - `default`: every other channel (votes, spar, trade, tables' hello,
      *   answers like `snap` and `homeSnap`), all of them a few a second at
      *   most.
@@ -757,8 +759,16 @@ export const BALANCE = {
         spPack: { rate: 0.05, burst: 2 },
         spHave: { rate: 0.5, burst: 4 },
         spPhase: { rate: 4, burst: 20 },
+        roomSync: { rate: 15, burst: 60 },
     } satisfies ReceiveBudgetTable,
     partyReceiveStrikeLimit: 20,
+    /**
+     * Being in one furnished room together (`RoomSyncService`): a pose goes
+     * out at most this often, only while it changes and only to whoever is
+     * in the same room; and one peer is told the whole room no more often
+     * than `answerGapMs`, however often it asks.
+     */
+    roomSync: { poseGapMs: 125, answerGapMs: 1000 },
     partyReceiveStrikeWindowMs: 60_000,
 
     /**
@@ -1054,7 +1064,11 @@ export const BALANCE = {
      * nobody waits on, and an end the result screen waits on once; one that
      * gets no answer is sent again later.
      * A timeout is reported to `ConnectionHealthService.record`.
+     * `Save`: how long a Daily Descent's open waits for the save to be pushed
+     * first (doc 87 §5.3.1, SR-8). Past it the attempt opens without naming a
+     * save: it records, but never goes on the public daily board.
      */
+    seededSaveTimeoutMs: 6_000,
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
@@ -5491,7 +5505,7 @@ export const BALANCE = {
          */
         hiddenStairsChanceScale: 0x133 / 0x100,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6d).
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6d).
          * With a `pickupUp` item, the chance that Pickup also works for a
          * holder whose hands are full, sending its find to the Treasure Bag.
          * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
@@ -5501,13 +5515,21 @@ export const BALANCE = {
          */
         pickupFullHandsChance: 0.33,
         /**
-         * The HP a `berryHeal` item gives back when its holder eats a Berry
-         * or an Apple (§8 EX-6e), flat, on top of what the food does. The
+         * The HP a `berryHeal` item gives back when its holder eats or
+         * drinks anything (§8 EX-6h), flat, on top of what the food does. The
          * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
          * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
          * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
          */
         berryHealHp: 10,
+        /**
+         * The share of the plain Exp. award an `xpScale` item adds (§8
+         * EX-6h): EoS's `EXCLUSIVE_ITEM_EXP_BOOST`, 12 (percent,
+         * `asm/overlay_10_rodata_022C4584.s`), added in `AddExpSpecial`
+         * (`src/dungeon_logic_2.c`). The wiki the source table was read from
+         * rounds it to 1.1; the owner chose EoS's (2026-12-22).
+         */
+        expBoost: 0.12,
         /**
          * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
          * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
@@ -5532,7 +5554,7 @@ export const BALANCE = {
          */
         pokeDropChance: 0.1,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6g). The
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6g). The
          * type AI Brooch turns its holder into when a Fairy move hits it. EoS
          * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
          * Fire, Poison and Steel resist Fairy; Steel is the one that table
@@ -7119,6 +7141,14 @@ export const BALANCE = {
      */
     duplicateThanks: { pointsPerGummi: 5, shinyPoints: 5, gummisPerDay: 3 },
     /**
+     * The berry juice at Spinda's Juice Bar (owner 2026-12-23, doc 45 §21):
+     * every `berriesPerIq` of the five berries that cure one condition raise
+     * IQ by 1, at most `berriesPerDay` berries a game day for one save, so a
+     * saved-up pile takes days to drink. `berriesPerDay` is a multiple of
+     * `berriesPerIq`. Read through `berry-juice.ts`.
+     */
+    berryJuice: { berriesPerIq: 3, berriesPerDay: 30 },
+    /**
      * Rows per roster page. A thousand entries cannot be one list: the
      * register, the team desk and the storage list all page through
      * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not
@@ -7460,12 +7490,11 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
-     * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
+     * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
-     * inside it). Off removes the toggle entirely; on still needs the device
+     * inside it). Off leaves 2D alone; on still needs the device
      * to pass the capability gate (`features/home/services/home-3d-capability.ts`),
-     * and 3D is the default until a player picks 2D (owner playtest
-     * 2026-10-07). The view's own
+     * and a player has no 2D to choose (owner 2026-12-21). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
      * forces it on for one page regardless.
      */
@@ -7821,6 +7850,8 @@ export const BALANCE = {
     terrainSeedFlowerCap: 2,
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
+    /** Rooms the home built of the furniture packs may have, per deed; it starts with as many as there are, four at most. */
+    packHomeRoomsByTier: [1, 2, 4, 6, 8],
     /**
      * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
@@ -8341,6 +8372,18 @@ export const BALANCE = {
          * a radiant seed with this chance. Clones of a radiant stay radiant.
          */
         radiantChance: 0.2,
+        /**
+         * Two blooms of a species' `specialCross` parent colour (two black
+         * roses) that breed give its child colour (a gold rose) with this
+         * chance. The rest of their seeds are the parents' own colour.
+         */
+        specialCrossChance: 0.25,
+        /**
+         * Breeds on the garden shelf a day, both stock beds of each
+         * (`flowerSeedShelf`). Nine breeds rotate, so three a day bring every
+         * one round again every third day.
+         */
+        seedBreedsPerDay: 3,
         /** Yard tickets for a species' first radiant bloom, once ever. */
         radiantTickets: 10,
         /**

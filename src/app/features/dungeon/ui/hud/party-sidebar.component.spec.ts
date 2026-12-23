@@ -22,6 +22,7 @@ import { WEATHER_ICONS } from './leader-panel/weather-name';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { enText } from '../../../../../testing/en-pack';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The party rail holds still while a turn clock comes, ticks and goes (owner
@@ -532,7 +533,7 @@ describe('party sidebar teammate card (#3114)', () => {
         const seal = bo.querySelector<HTMLElement>('.peer-name app-registered-seal')!;
         expect(seal).not.toBeNull();
         expect(seal.querySelector('.label')).toBeNull();
-        expect(seal.getAttribute('title')).toBe(enText('story.register.seal.registered'));
+        expect(tooltipText(seal)).toBe(enText('story.register.seal.registered'));
         expect(bo.querySelector('.peer-name .sr-only')!.textContent).toContain(enText('story.register.seal.registered'));
         expect(cy.querySelector('.peer-name .sr-only')!.textContent).toContain(enText('story.register.seal.unregistered'));
         expect(bo.querySelector('.peer-detail app-registered-seal')).toBeNull();

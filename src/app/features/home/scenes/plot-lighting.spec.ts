@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
 import HERO_HOUSE_ENTRIES from '../../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
-import { HOUSES, getHouse, houseForTier } from '../../../shared/config/home/house-registry';
+import { HOUSES, drawableHouse, getHouse, houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
@@ -124,6 +124,7 @@ describe('plot lighting profiles', () => {
     it('resolves successive visits using the host terrain without changing loader keys', async () => {
         let visiting: { terrain: TerrainId } | undefined;
         const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+            view2d: { camp: () => false, room: () => false },
             roomScene: false, terrains: { load: vi.fn(), def: () => terrainFor('forest') },
             visits: { snapshot: () => visiting, operation: () => 0 },
             stagingGeneration: 0, stagingOwner: 0, scene: { isActive: () => true },
@@ -158,7 +159,7 @@ describe('plot lighting profiles', () => {
             terrain: terrainFor('forest'), viewTerrain: () => terrainFor('canyon'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
         expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });
@@ -169,7 +170,8 @@ describe('plot lighting profiles', () => {
     it('uses the selected tier/host house and bounds every structure-local seed', () => {
         expect(Object.keys(HOUSE_LIGHTING).sort()).toEqual(HOUSES.map(h => h.id).sort());
         for (const house of HOUSES) for (const tier of [0, 1, 2, 3, 4]) {
-            const selected = houseForTier(house.id, tier);
+            // What the plot draws: a starter's tent or house is the plain one (`drawableHouse`).
+            const selected = drawableHouse(houseForTier(house.id, tier), () => true);
             const subject = {
                 ...WALK_HELPERS,
                 visits: { snapshot: () => ({ house: house.id, tier }) },
@@ -320,6 +322,7 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
             terrains: { house: vi.fn(), heroTheme: vi.fn(), def: vi.fn() },
+            view2d: { camp: vi.fn(() => false) },
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
             restageForTerrain: () => false,
             structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),
@@ -337,6 +340,8 @@ describe('plot lighting lifecycle', () => {
         refresh();
         expect(subject.createStructure).toHaveBeenCalledOnce(); expect(redraw).toHaveBeenCalledTimes(2);
         expect(subject.visits.snapshot).toHaveBeenCalledTimes(2);
+        // 2D-only mode coming or going moves the ground and the pieces (owner 2026-12-21).
+        expect(subject.view2d.camp).toHaveBeenCalledTimes(2);
         // A visit begun or ended on the same ground re-syncs the ground pickups too.
         expect(subject.syncPickups).toHaveBeenCalledTimes(2);
         // The pilot camp's solid props follow the yard on every change (#3303 step 3).
@@ -485,7 +490,7 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             suspendOutdoorLighting: suspend, structureLoad: 0, restaging: true,
             editor: { leaveHouse: vi.fn() },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
             teardownInterior: () => { throw new Error('destroyed room'); },
         };
         expect(() => methods.onShutdown.call(subject)).toThrow('destroyed room');

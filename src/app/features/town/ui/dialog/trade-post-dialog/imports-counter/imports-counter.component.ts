@@ -504,7 +504,8 @@ export class ImportsCounterComponent {
      */
     protected readonly sellable = computed<ImportGood[]>(() => {
         const stocked = new Map(this.offers().map(offer => [offer.itemId, offer]));
-        return this.store.vaultItems().map(item => {
+        // The Post refuses a sale of what it no longer trades: withdrawing it is what is left.
+        return this.store.vaultItems().filter(({ itemId }) => tradeRuleFor(itemId)?.vaultEligible !== false).map(item => {
             const offer = stocked.get(item.itemId);
             const rule = tradeRuleFor(item.itemId);
             return {
@@ -631,6 +632,7 @@ export class ImportsCounterComponent {
             title: name,
             sub: parts.filter(Boolean).join(' '),
             description: describeItem(good.itemId),
+            itemId: good.itemId,
         };
     });
 

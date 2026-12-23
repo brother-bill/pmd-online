@@ -60,6 +60,7 @@ function paid(mission: Mission, extra: Partial<TurnInPaid> = {}, itemIds: string
         quest: null,
         recruit: null,
         pointsOnly: false,
+        rewardLeft: false,
         rpWithheld: false,
         ...extra,
     };

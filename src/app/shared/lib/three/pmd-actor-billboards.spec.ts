@@ -180,7 +180,6 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
     const standers = (): Stander[] => walkers().map((actor, n) => ({ ...actor, feetY: 0.25 * n, anchor: { x: n, z: -n } }));
     /** A billboard whose drawn shadow is `width` world units wide, shown or not. */
     const sized = (width: number, visible = true) => ({ dispose: vi.fn(), mesh: { visible }, shadowWidth: vi.fn(() => width) }) as unknown as PmdBillboard;
-    const camera = new THREE.PerspectiveCamera();
 
     it('lays one blob a shown actor, all of them one instanced mesh, on the ground the view supplies', async () => {
         const registry = new PmdActorBillboards<Stander>(undefined, {
@@ -190,7 +189,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         let n = 0;
         registry.sync(standers(), async actor => sized(widths[n++], actor.id !== 'peer:peer'));
         await Promise.resolve();
-        registry.drawShadows(camera);
+        registry.drawShadows();
         const mesh = registry.shadowMesh!;
         expect(registry.shadowGroup!.children).toEqual([mesh]);
         expect(mesh.name).toBe('spec-actor-shadows');
@@ -210,7 +209,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         expect((mesh.material as THREE.MeshBasicMaterial).opacity).toBe(HOME_3D.contactShadow.actor.alpha);
         // A departed actor's blob goes with it on the next draw.
         registry.sync(standers().slice(2), async () => sized(1));
-        registry.drawShadows(camera);
+        registry.drawShadows();
         expect(mesh.count).toBe(1);
         registry.dispose();
         expect(registry.shadowGroup!.parent).toBeNull();
@@ -222,7 +221,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         });
         registry.sync(standers().slice(0, 1), async () => sized(0.01));
         await Promise.resolve();
-        registry.drawShadows(camera);
+        registry.drawShadows();
         const scale = new THREE.Vector3();
         const matrix = new THREE.Matrix4();
         registry.shadowMesh!.getMatrixAt(0, matrix);
@@ -231,7 +230,7 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         registry.dispose();
         const plain = new PmdActorBillboards<Walker>();
         expect([plain.shadowGroup, plain.shadowMesh]).toEqual([null, null]);
-        plain.drawShadows(camera);
+        plain.drawShadows();
         plain.dispose();
     });
 });

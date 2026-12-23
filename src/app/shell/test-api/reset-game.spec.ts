@@ -31,6 +31,7 @@ const testWindow = window as unknown as {
         resetLifecycleState(): { key: string; active: boolean; loading: boolean; pending: readonly string[] }[];
         homeRendererPreference: {
             clear(): void;
+            pin2d(): void;
             state(): { choice: '2d' | '3d' | null; renderer: '2d' | '3d' };
         };
     };
@@ -104,6 +105,7 @@ function setup() {
         storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
+        crafting: { learnTaught: vi.fn(async () => []) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
         gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn(), forgetWhenClosed: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
@@ -137,22 +139,22 @@ function setup() {
 async function drain() { await vi.runAllTimersAsync(); }
 
 describe('installed resetGame lifecycle', () => {
-    it('keeps ordinary resets in explicit 2D and clears preference only through the fresh-device hook', async () => {
+    it('pins 2D on every reset, stores nothing, and takes the pin off and on through its hooks', async () => {
         const h = setup();
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
 
         h.api.homeRendererPreference.clear();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: null, renderer: '3d' });
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-        const reloaded = new HomeRendererPreferenceService();
-        expect(reloaded.choice()).toBeNull();
-        expect(reloaded.renderer()).toBe('3d');
+        h.api.homeRendererPreference.pin2d();
+        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
+        h.api.homeRendererPreference.clear();
 
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
     it("turns off a probe's intent loss, so one test's lossy wire is never the next one's (doc 39 §4 step 9)", async () => {
@@ -171,11 +173,10 @@ describe('installed resetGame lifecycle', () => {
         const h = setup();
         await h.reset();
         expect(h.campRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
         expect(h.camp3dWalk.close).toHaveBeenCalledOnce();
         expect(h.camp3dWalk.dismissInterruption).toHaveBeenCalledOnce();
         expect(h.order.indexOf('camp 3d closed')).toBeLessThan(h.order.indexOf('wipe'));
-        localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
     });
 
     it('settles real story batches and staging before wiping, restoring input', async () => {
@@ -267,12 +268,6 @@ describe('installed resetGame lifecycle', () => {
 
     it('reports owned entry failure without wiping and removes the dialog drain timer', async () => {
         const h = setup();
-        // Seed the fixture before its failure path: jsdom dispatches a storage
-        // event on a zero-delay task when real renderer storage changes.
-        // Its task must not be mistaken for a leaked reset dialog timer.
-        h.homeRenderer.setRenderer('2d');
-        h.campRenderer.setRenderer('2d');
-        await vi.advanceTimersByTimeAsync(0);
         const failure = new Error('entry staging failed');
         Object.assign(h.scene, { maybePlayStoryCutscenes: async () => { throw failure; } });
         const entry = (h.hub as unknown as { runHubEntryFlow(): Promise<void> }).runHubEntryFlow();

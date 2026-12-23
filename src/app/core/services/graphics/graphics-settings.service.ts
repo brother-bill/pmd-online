@@ -132,6 +132,9 @@ export class GraphicsSettingsService {
     /** What the player chose: Auto, a preset, or Custom. */
     readonly mode = this._mode.asReadonly();
     readonly limits = this._limits.asReadonly();
+    private readonly covers = signal(0);
+    /** The caps of a view that may stand behind another: next to no frames while one covers the whole screen (`cover`). */
+    readonly campLimits = computed<GraphicsLimits>(() => (this.covers() ? { ...this._limits(), fpsCap: 1 } : this._limits()));
     /** Auto's verdict on this device, or null before its first 3D camp. */
     readonly autoVerdict = this._auto.asReadonly();
 
@@ -173,6 +176,16 @@ export class GraphicsSettingsService {
     setLimit<K extends keyof GraphicsLimits>(limit: K, value: GraphicsLimits[K]): void {
         this._limits.set(parseGraphicsLimits({ ...this._limits(), [limit]: value }));
         this.save();
+    }
+
+    /** A 3D view takes the whole screen: what is behind it rests until the answer is called. */
+    cover(): () => void {
+        this.covers.update(count => count + 1);
+        let done = false;
+        return () => {
+            if (!done) this.covers.update(count => count - 1);
+            done = true;
+        };
     }
 
     /** "Reset to Auto": Auto, its verdict forgotten, and both caps at their defaults. */

@@ -14,10 +14,10 @@ export interface Home3dYardHouse {
     /** Which structure this is (`HouseDef.id`): the camp's 3D view keys its model slot on it. */
     readonly structure: HouseId;
     /**
-     * The structure the plot stands for this owner, when the CDN lacks its
-     * sheets and `structure` is the stand-in drawn instead (a hero house
-     * drawn as the plain house, a starter tent as the plain tent). The
-     * camp asks its model first: a model needs no sheet (`camp3dHouseModelIds`).
+     * The structure the plot stands for this owner, when 2D draws another
+     * (`drawableHouse`: a hero house drawn as the plain house, a starter's
+     * tent as the plain tent). The camp asks its model first: 3D keeps the
+     * starter lines' own models (`camp3dHouseModelIds`).
      */
     readonly intended?: HouseId;
     readonly sheet: string;
@@ -50,7 +50,7 @@ export interface Home3dYardHouse {
 /**
  * The yard's structure for the 3D view: sheet, display size, door, and the
  * resolved authored sheets — copied, with no clock and no pose in them.
- * `intended` is the structure before the CDN's stand-in (`drawableHouse`),
+ * `intended` is the structure before 2D's stand-in (`drawableHouse`),
  * carried only when it differs from `house`; `modelScale` only when it is
  * not 1.
  */

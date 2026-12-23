@@ -8,6 +8,7 @@ import {
     asFlower,
     bloomKey,
     breedingCells,
+    crossFlowers,
     crossGenes,
     dayKeyAdd,
     daysBetweenKeys,
@@ -149,6 +150,42 @@ describe('flower genetics — Mendel over 10k seeded draws (doc 31 §2.1)', () =
             return 0.4;
         };
         crossGenes('000', '222', counting);
+        expect(draws).toBe(6);
+    });
+
+    it('gives a gold rose from two black roses, and from nothing else', () => {
+        const rng = stream('gold-rose');
+        const share = (a: string, b: string): number => {
+            let gold = 0;
+            for (let i = 0; i < 4000; i++) {
+                const child = crossFlowers('rose', a, b, rng);
+                if (flowerColour('rose', child) === 'gold') gold++;
+            }
+            return gold / 4000;
+        };
+        expect(flowerColour('rose', '202')).toBe('black');
+        expect(share('202', '202')).toBeCloseTo(BALANCE.gardenV2.specialCrossChance, 1);
+        // A gold one carries the same genes, so it is as good a parent.
+        expect(share('202*', '202')).toBeCloseTo(BALANCE.gardenV2.specialCrossChance, 1);
+        for (const other of ['201', '212', '221', '222', '111']) expect(share('202', other), other).toBe(0);
+        // The mark means nothing on another species or on another rose.
+        expect(flowerColour('daisy', '202*')).toBe(flowerColour('daisy', '202'));
+        expect(flowerColour('rose', '222*')).toBe('blue');
+    });
+
+    it('breeds a black rose from the shop bed that carries red', () => {
+        const rng = stream('black-rose');
+        const bed = FLOWER_SPECIES_DEFS.rose.beds['flowers_rose_2'].genes;
+        const seen = new Set(Array.from({ length: 500 }, () => flowerColour('rose', crossFlowers('rose', bed, bed, rng))));
+        expect(seen.has('black')).toBe(true);
+        expect(seen.has('gold')).toBe(false);
+    });
+
+    it('keeps a gold rose through a save, and takes no extra draw for other pairs', () => {
+        const kept = sanitizeFlowerState({ genes: '202*', stage: 'bloom' }, 'flowers_rose_1');
+        expect(kept?.genes).toBe('202*');
+        let draws = 0;
+        crossFlowers('rose', '201', '202', () => { draws++; return 0.4; });
         expect(draws).toBe(6);
     });
 
@@ -743,16 +780,27 @@ describe('the Garden Ledger (doc 31 §2.1)', () => {
 
     it('lists every species-colour, found or not', () => {
         const rows = ledgerRows(emptyGardenRecord());
-        const total = Object.values(FLOWER_SPECIES_DEFS).reduce(
-            (sum, def) => sum + def.colours.length,
-            0,
-        );
+        const total = Object.values(FLOWER_SPECIES_DEFS)
+            .filter(def => !def.retired)
+            .reduce((sum, def) => sum + def.colours.length, 0);
         expect(rows).toHaveLength(total);
+        expect(rows.some(row => row.species === 'gracidea')).toBe(false);
         expect(rows.every(row => row.day === undefined)).toBe(true);
         // One hybrid a species, bar the hibiscus and the gracidea.
         const hybrids = Object.values(FLOWER_SPECIES_DEFS).filter(def => def.hybrids.length > 0);
         expect(hybrids).toHaveLength(15);
-        expect(rows.filter(row => row.hybrid)).toHaveLength(hybrids.length);
+        // …and the rose's gold, which two black roses give.
+        expect(rows.filter(row => row.hybrid)).toHaveLength(hybrids.length + 1);
+    });
+
+    it('keeps a retired species for the garden that grew one, and never sells its Wild bed', () => {
+        const grown = recordBlooms(
+            emptyGardenRecord(),
+            FLOWER_SPECIES_DEFS.gracidea.colours.map(colour => ({ species: 'gracidea' as const, colour })),
+            '2026-12-01',
+        );
+        expect(ledgerRows(grown.rec).filter(row => row.species === 'gracidea').every(row => row.day === '2026-12-01')).toBe(true);
+        expect(unlockedWildRows(grown.rec)).toEqual([]);
     });
 
     it('ignores a species it does not know when listing Wild rows', () => {

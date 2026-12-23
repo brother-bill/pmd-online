@@ -7,6 +7,7 @@ import {
     type SeededGeneratorPin,
     type SeededRun,
     type SeededRunMode,
+    type SeededTeamVerdict,
 } from '@singularity/pmd-contracts';
 import {
     seededStatus,
@@ -233,6 +234,29 @@ export function seededRecordingLine(t: SeededTranslate, result: SeededResult): s
     if (recording.state === 'pending') return t('dungeon.seeded.record.pending');
     if (recording.state === 'refused') return t('dungeon.seeded.record.refused');
     return t('dungeon.seeded.record.recorded', { floor: result.floor, time: formatSeededTime(recording.timeMs) });
+}
+
+/**
+ * What each team verdict says to its own player (doc 87 §5.3.1, SR-8): the
+ * result can go on the public daily board, or why it cannot.
+ */
+export const SEEDED_TEAM_KEYS: Readonly<Record<SeededTeamVerdict, string>> = {
+    held: 'dungeon.seeded.team.held',
+    unnamed: 'dungeon.seeded.team.unnamed',
+    'out-of-sync': 'dungeon.seeded.team.out_of_sync',
+    unscanned: 'dungeon.seeded.team.unscanned',
+    lineage: 'dungeon.seeded.team.lineage',
+    'team-flag': 'dungeon.seeded.team.team_flag',
+};
+
+/**
+ * The result screen's line on the public daily board: the server's verdict on
+ * the team a recorded daily brought. Empty for a weekly, an attempt not
+ * recorded, or one recorded by an api-time that sent no verdict.
+ */
+export function seededTeamLine(t: SeededTranslate, result: SeededResult): string {
+    const team = result.recording?.state === 'recorded' ? result.recording.team : undefined;
+    return team ? t(SEEDED_TEAM_KEYS[team]) : '';
 }
 
 /**

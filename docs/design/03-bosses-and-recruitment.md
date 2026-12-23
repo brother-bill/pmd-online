@@ -134,6 +134,13 @@ bossRecruitChance = 20%                        // base, per user spec
     confirm come after it.
 - A recruited boss joins at `bossLevel`, usable like any roster member, and
   is marked `isBossRecruit`. The boss floor still runs on every revisit.
+- **Once per run** (owner, 2026-12-23). The parked run is kept until its
+  settlement ends, because it holds the bag, so a reload while the "joined"
+  box is up resumes the same boss in the same coat. The parked row therefore
+  names the boss as taken (`PmdRunState.bossTakenFloor`) before the roster
+  does (`BossFloor.payBossOnce`), and the resumed fight offers nothing. A
+  Pit trial's prize follows the same rule, held at the register or not. A
+  declined offer is not a recruit and may come again on the resume.
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 
@@ -200,8 +207,8 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   becomes an ally for the rest of the run) or is **sent to storage**
   ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
 - With a full roster nothing asks to join (doc 93 §5.3): the draw is spent as
-  usual, the log says the roster is full, and a shiny, wild or guardian, is
-  held at the Guild Register instead of being lost.
+  usual and the log says the roster is full. A shiny is no exception (owner,
+  2026-12-22): it is not held at the Guild Register.
 - Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
   hostile entities, and take their turns in the turn engine's Ally phase
   (`setPhase('ally')` in `turn-engine.ts`). (Corrected 2026-10-12: there is

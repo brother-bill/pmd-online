@@ -12,6 +12,8 @@ import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
 import { CombatResolver } from '../turn-system/combat-resolver';
+import { isSharedSelfMove, UNSHARED_SELF_MOVES } from '../turn-system/move-support';
+import { replicatedHitsFromResults } from '../turn-system/replicated-hits';
 import { throwerFlight, itemThrowPath } from '../turn-system/item-throw-path';
 import type { PPTracker } from '../turn-system/pp-tracker';
 import type { DungeonEntity, EntityAction, EntityStatus } from '../turn-system/entity-types';
@@ -22,6 +24,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
+import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 
 /**
  * EX-6f's seven kinds in play (doc 88 §8 EX-6): the combat path and Long
@@ -404,8 +407,8 @@ describe('absorbTeamPoison: Purify Veil', () => {
 });
 
 describe('statMovesShareParty: Lunar Veil', () => {
-    const cast = (move: string, items: string[]) => {
-        const at = floor({ ally: 'Cresselia', items });
+    const cast = (move: string, items: string[], roll?: number) => {
+        const at = floor({ ally: 'Cresselia', items, roll });
         const results = at.use(at.partner, move);
         const { hero, partner, enemy } = at;
         return { hero, partner, enemy, results, draws: at.stream.draws };
@@ -427,10 +430,107 @@ describe('statMovesShareParty: Lunar Veil', () => {
         }
     });
 
-    it('shares no self move that raises nothing', () => {
-        const at = cast('Recover', ['Lunar Veil']);
-        expect(at.results.map(result => result.targetId)).toEqual(['partner']);
-        expect(cast('Reflect', ['Lunar Veil']).hero.statuses).toEqual(cast('Reflect', []).hero.statuses);
+    it('shares Recover: every teammate is healed by its own half, and no foe', () => {
+        const hurt = (items: string[]) => {
+            const at = floor({ ally: 'Cresselia', items });
+            for (const body of [at.hero, at.partner, at.enemy]) body.stats.hp = 20;
+            const results = at.use(at.partner, 'Recover');
+            return { ...at, results };
+        };
+        const bare = hurt([]);
+        expect([bare.hero.stats.hp, bare.partner.stats.hp > 20]).toEqual([20, true]);
+        const veil = hurt(['Lunar Veil']);
+        expect(veil.hero.stats.hp).toBe(20 + Math.floor(veil.hero.stats.maxHp / 2));
+        expect(veil.partner.stats.hp).toBe(bare.partner.stats.hp);
+        expect(veil.enemy.stats.hp).toBe(20);
+        expect(veil.results.map(result => [result.targetId, (result.healed ?? 0) > 0])).toEqual([['partner', true], ['hero', true]]);
+        expect(veil.stream.draws).toBe(bare.stream.draws);
+    });
+
+    it('shares the states a move lays on its user: screens, guards, Rest', () => {
+        for (const [move, state] of [['Reflect', 'reflect'], ['Light Screen', 'lightScreen'], ['Protect', 'protect'], ['Rest', 'napping']] as const) {
+            // A roll of 0: a guard goes up on one roll, for everybody.
+            const bare = cast(move, [], 0);
+            const veil = cast(move, ['Lunar Veil'], 0);
+            expect(has(bare.partner, state) && !has(bare.hero, state), move).toBe(true);
+            expect(has(veil.partner, state) && has(veil.hero, state) && !has(veil.enemy, state), move).toBe(true);
+            expect(veil.results.map(result => [result.targetId, result.statusApplied]), move)
+                .toEqual([['partner', [state]], ['hero', [state]]]);
+        }
+    });
+
+    it('says a screen failed only when nobody took it', () => {
+        const at = floor({ ally: 'Cresselia', items: ['Lunar Veil'] });
+        const failed = () => at.said.filter(key => key === 'dungeon.log.combat.failed').length;
+        lay(at.partner, 'reflect');
+        at.use(at.partner, 'Reflect');
+        expect([has(at.hero, 'reflect'), failed()]).toEqual([true, 0]);
+        at.use(at.partner, 'Reflect');
+        expect(failed()).toBe(1);
+    });
+
+    it('shares Teleport: a warp for each Pokémon', () => {
+        for (const [items, reached] of [[[], ['partner']], [['Lunar Veil'], ['partner', 'hero']]] as const) {
+            const at = floor({ ally: 'Cresselia', items: [...items] });
+            const calls = vi.spyOn(at.engine, 'warpEntity').mockReturnValue(true);
+            const results = at.use(at.partner, 'Teleport');
+            expect(calls.mock.calls.map(([body]) => body.id)).toEqual(reached);
+            expect(results.map(result => result.targetId)).toEqual(reached);
+        }
+    });
+
+    it('does not share Substitute, which Explorers of Sky aims at the Pokémon in front, nor Shed Tail', () => {
+        for (const move of ['Substitute', 'Shed Tail']) {
+            const at = floor({ ally: 'Cresselia', items: ['Lunar Veil'] });
+            const decoys = vi.spyOn(at.engine, 'spawnDecoy');
+            const results = at.use(at.partner, move);
+            expect(decoys.mock.calls.map(([body]) => body.id), move).toEqual(['partner']);
+            expect(results.map(result => result.targetId), move).toEqual(['partner']);
+        }
+    });
+
+    it('leaves another player\'s Pokémon to its owner on a shared Teleport', () => {
+        const at = floor({ ally: 'Cresselia', items: ['Lunar Veil'] });
+        Object.assign(at.hero, { isRemotePeer: true, isPlayer: false, isAlly: true, peerId: 'friend' });
+        const warp = vi.spyOn(at.engine, 'warpEntity').mockReturnValue(true);
+        const results = at.use(at.partner, 'Teleport');
+        expect(warp.mock.calls.map(([body]) => body.id)).toEqual(['partner']);
+        const [hit] = replicatedHitsFromResults(results, { entityById: id => (id === 'hero' ? at.hero : at.partner) });
+        expect(hit).toMatchObject({ targetPeerId: 'friend', warp: true });
+        // Its owner's own game picks the tile.
+        warp.mockClear();
+        Object.assign(at.hero, { isRemotePeer: false, isPlayer: true });
+        CombatResolver.applyReplicatedHit(at.partner, at.hero, 'Teleport', hit, true, at.engine);
+        expect(warp.mock.calls.map(([body]) => body.id)).toEqual(['hero']);
+    });
+
+    it('shares every move on Explorers of Sky\'s list, and not the ones its code leaves out', () => {
+        // waza_p.bin's moves with the plain "User" range line (19) and target,
+        // those this game has on the user and performs.
+        for (const move of [
+            'Acid Armor', 'Amnesia', 'Aqua Ring', 'Barrier', 'Bulk Up', 'Calm Mind', 'Cosmic Power', 'Counter',
+            'Defend Order', 'Defense Curl', 'Detect', 'Doom Desire', 'Double Team', 'Dragon Dance', 'Endure', 'Focus Energy',
+            'Follow Me', 'Future Sight', 'Growth', 'Grudge', 'Harden', 'Heal Order', 'Howl', 'Ingrain', 'Iron Defense',
+            'Light Screen', 'Lock-On', 'Magnet Rise', 'Meditate', 'Metal Burst', 'Mind Reader', 'Minimize', 'Mirror Coat',
+            'Mist', 'Nasty Plot', 'Payback', 'Power Trick', 'Protect', 'Pursuit', 'Rage', 'Recover', 'Reflect', 'Rest',
+            'Rock Polish', 'Roost', 'Sharpen', 'Slack Off', 'Stockpile', 'Swords Dance', 'Tail Glow', 'Teleport', 'Wish',
+            'Withdraw',
+        ]) expect(isSharedSelfMove(move), move).toBe(true);
+        for (const move of ['Shore Up', 'Quiver Dance', 'Shell Smash', 'Spiky Shield']) {
+            expect(isSharedSelfMove(move), move).toBe(true);
+        }
+        for (const move of [...UNSHARED_SELF_MOVES, 'Splash', 'Safeguard', 'Moonlight', 'Rain Dance', 'Metronome', 'Tackle', 'Avalanche']) {
+            expect(isSharedSelfMove(move), move).toBe(false);
+        }
+    });
+
+    it('lands every shared move on the teammate without a foe or an error', () => {
+        const shared = [...pmdGenerations.get(9).moves].map(move => move.name).filter(isSharedSelfMove);
+        expect(shared.length).toBeGreaterThan(75);
+        for (const move of shared) {
+            const at = cast(move, ['Lunar Veil'], 0);
+            expect(at.results.map(result => result.targetId), move).toEqual(['partner', 'hero']);
+        }
     });
 });
 

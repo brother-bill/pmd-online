@@ -45,6 +45,7 @@ import {
     sealArmyBout,
     settleArmyBout,
     startArmyRunReceipt,
+    startDailyRunReceipt,
     takeArmySpoils,
     takeArmySpoilsPouch,
     useArmyConsumable,
@@ -55,9 +56,21 @@ import {
     type ArmyRecruitChoice,
     type ArmyRefusal,
     type ArmySeal,
+    type ArmyStep,
     type ArmyStepResult,
     type ColosseumDay,
 } from '../lib/colosseum-army-receipt';
+import {
+    COLOSSEUM_DAILY_KEY,
+    EMPTY_DAILY_RECORD,
+    dailyStatus,
+    isDailyResult,
+    readDailyRecord,
+    writeDailyRecord,
+    type DailyRecord,
+    type DailyResult,
+    type DailyStatus,
+} from '../lib/colosseum-daily';
 import type { ArmyOpponent } from '../lib/colosseum-opponents';
 import type { ConsumableStack } from '../lib/colosseum-consumables';
 import { ColosseumSim } from '../lib/colosseum-sim';
@@ -79,8 +92,8 @@ import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
  * Marowak's army run, solo (doc 64 v2). The one door to the Colosseum's
  * Poké: every step is ONE `SaveService.mutateProfile` over the pure v2
  * receipt (`colosseum-army-receipt.ts`), so the entry fee, the payout,
- * `paid` and the day's counter commit together, followed by
- * `SyncService.markDirty()`.
+ * `paid`, the day's counter and the Daily Card's record commit together,
+ * followed by `SyncService.markDirty()`.
  *
  * The bank is fetched once a session, by this build's sim fingerprint: a
  * bank file for another fingerprint is not this build's, and the arena stays
@@ -217,6 +230,7 @@ export class ColosseumRunService {
     private readonly _receipt = signal<ArmyReceipt | null>(null);
     private readonly _money = signal(0);
     private readonly _day = signal<ColosseumDay>({ dayKey: '', net: 0 });
+    private readonly _daily = signal<DailyRecord>(EMPTY_DAILY_RECORD);
     private readonly _book = signal<ColosseumBookState>('loading');
     private readonly _refusal = signal<ArmyRefusal | 'corrupt' | null>(null);
     private readonly _bank = signal<ColosseumBank | null>(null);
@@ -234,8 +248,32 @@ export class ColosseumRunService {
         const r = this._receipt();
         return r && !r.paid ? armyPhase(r) : r ? 'over' : null;
     });
-    /** Today's net winnings are under the daily cap: a new run may start. */
-    readonly gateOpen = computed(() => armyGateOpen(this._day().net));
+    /**
+     * Today's net winnings are under the daily cap: a new run may start. The
+     * counter was read at the last step, so one from before the rollover is
+     * another day's: the gate opens with the new day's card (doc 64 §16.3).
+     */
+    readonly gateOpen = computed(() => {
+        const { dayKey, net } = this._day();
+        return dayKey !== this.clock.gameDay() || armyGateOpen(net);
+    });
+
+    /**
+     * Today's Daily Card (doc 64 §16.3): still to be taken, being played, or
+     * played. It follows the game day, so it opens again at the rollover. A
+     * run still open then (a normal one, or yesterday's card) refuses the
+     * start all the same (`liveRun`).
+     */
+    readonly dailyStatus = computed<DailyStatus>(() => dailyStatus(this._daily(), this.clock.gameDay()));
+
+    /** Today's Daily Card once it is played, else null. */
+    readonly dailyToday = computed<DailyResult | null>(() => {
+        const { day } = this._daily();
+        return isDailyResult(day) && day.dayKey === this.clock.gameDay() ? day : null;
+    });
+
+    /** The best Daily Card finished: more bouts won, then more Poké. */
+    readonly dailyBest = computed<DailyResult | null>(() => this._daily().best);
 
     /** The live run's card against the bank in hand (null: no run, no bank, or a card it cannot replay). */
     private readonly card = computed<ArmyOpponent[] | null>(() => {
@@ -341,9 +379,10 @@ export class ColosseumRunService {
             const result = await this.save.mutateProfile(profile => {
                 const receipt = readArmyReceipt(profile.settings);
                 const day = readColosseumDay(profile.settings, dayKey);
-                const calledOff = receipt && bank && !receipt.paid && !armyCard(receipt, bank) ? callOffArmyRun(receipt, bank, day) : null;
-                if (calledOff?.ok) return this.commit(profile, calledOff.step.receipt, calledOff.step.moneyDelta, calledOff.step.day);
-                return { patch: {}, result: { receipt, money: profile.money, day, wrote: false } };
+                const daily = readDailyRecord(profile.settings);
+                const calledOff = receipt && bank && !receipt.paid && !armyCard(receipt, bank) ? callOffArmyRun(receipt, bank, day, daily) : null;
+                if (calledOff?.ok) return this.commit(profile, calledOff.step);
+                return { patch: {}, result: { receipt, money: profile.money, day, daily, wrote: false } };
             });
             this.publish(result);
             if (result.wrote) this.sync.markDirty();
@@ -506,6 +545,18 @@ export class ColosseumRunService {
         return this.step((profile, day) => startArmyRunReceipt(readArmyReceipt(profile.settings), day, runSeed, bank, profile.money));
     }
 
+    /**
+     * Take today's Daily Card: a run on the day's seed, once a game day, for
+     * the same fee. The attempt is spent in the same save.
+     */
+    async startDaily(): Promise<boolean> {
+        const bank = this._bank();
+        if (!bank) return this.refuse('card');
+        return this.step((profile, day) =>
+            startDailyRunReceipt(readArmyReceipt(profile.settings), day, readDailyRecord(profile.settings), bank, profile.money),
+        );
+    }
+
     /** Take starter offer `index`: the army's first Pokémon. */
     async chooseStarter(index: number): Promise<boolean> {
         return this.bankStep((r, expect, day, bank) => chooseArmyStarter(r, expect, index, bank, day));
@@ -542,6 +593,7 @@ export class ColosseumRunService {
     /**
      * Start the bout: seal a fresh seed, the formation (unpriced, §2.1 C1;
      * omitted is the default line-up) and, on the Final, the bet, in one save.
+     * A Daily Card seals its day's seed for the bout instead of the fresh one.
      */
     async startBout(seal: Omit<ArmySeal, 'seed'> = {}): Promise<boolean> {
         const seed = sealedSeed();
@@ -564,13 +616,15 @@ export class ColosseumRunService {
         const bank = this._bank();
         if (!plan || !bank) return this.refuse('card');
         const winner = plan.result.winner;
-        const ok = await this.step((profile, day) => settleArmyBout(this.mustRead(profile), seed, winner, bank, day));
+        const ok = await this.step((profile, day) =>
+            settleArmyBout(this.mustRead(profile), seed, winner, bank, day, readDailyRecord(profile.settings)),
+        );
         if (ok) this.planCache = null;
         return ok;
     }
 
     async cashOut(): Promise<boolean> {
-        return this.expectStep((r, expect, day) => cashOutArmyRun(r, expect, day));
+        return this.expectStep((r, expect, day, daily) => cashOutArmyRun(r, expect, day, daily));
     }
 
     /**
@@ -580,16 +634,18 @@ export class ColosseumRunService {
     async callOff(): Promise<boolean> {
         const bank = this._bank();
         if (!bank) return this.refuse('card');
-        return this.step((profile, day) => callOffArmyRun(this.mustRead(profile), bank, day));
+        return this.step((profile, day) => callOffArmyRun(this.mustRead(profile), bank, day, readDailyRecord(profile.settings)));
     }
 
     // ─── Plumbing ──────────────────────────────────────────────────────────
 
-    private expectStep(fn: (r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay) => ArmyStepResult): Promise<boolean> {
+    private expectStep(
+        fn: (r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay, daily: DailyRecord) => ArmyStepResult,
+    ): Promise<boolean> {
         const r = this._receipt();
         if (!r) return Promise.resolve(this.refuse('phase'));
         const expect = { id: r.id, rev: r.rev };
-        return this.step((profile, day) => fn(this.mustRead(profile), expect, day));
+        return this.step((profile, day) => fn(this.mustRead(profile), expect, day, readDailyRecord(profile.settings)));
     }
 
     private bankStep(fn: (r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay, bank: ColosseumBank) => ArmyStepResult): Promise<boolean> {
@@ -609,7 +665,7 @@ export class ColosseumRunService {
         return false;
     }
 
-    private commit(profile: PmdProfile, receipt: ArmyReceipt, moneyDelta: number, day: ColosseumDay) {
+    private commit(profile: PmdProfile, { receipt, moneyDelta, day, daily }: ArmyStep) {
         const money = profile.money + moneyDelta;
         if (!Number.isSafeInteger(money) || money < 0) throw new Error('Colosseum money out of range');
         const settings = { ...profile.settings };
@@ -622,16 +678,18 @@ export class ColosseumRunService {
                     ...settings,
                     [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt(receipt),
                     [COLOSSEUM_DAY_KEY]: JSON.stringify(day),
+                    ...(daily ? { [COLOSSEUM_DAILY_KEY]: writeDailyRecord(daily) } : {}),
                 },
             },
-            result: { receipt, money, day, wrote: true },
+            result: { receipt, money, day, daily: daily ?? readDailyRecord(profile.settings), wrote: true },
         };
     }
 
-    private publish(result: { receipt: ArmyReceipt | null; money: number; day: ColosseumDay }): void {
+    private publish(result: { receipt: ArmyReceipt | null; money: number; day: ColosseumDay; daily: DailyRecord }): void {
         this._receipt.set(result.receipt);
         this._money.set(result.money);
         this._day.set(result.day);
+        this._daily.set(result.daily);
     }
 
     private async step(fn: (profile: PmdProfile, day: ColosseumDay) => ArmyStepResult): Promise<boolean> {
@@ -645,10 +703,16 @@ export class ColosseumRunService {
                     refusal = outcome.reason;
                     return {
                         patch: {},
-                        result: { receipt: readArmyReceipt(profile.settings), money: profile.money, day, wrote: false },
+                        result: {
+                            receipt: readArmyReceipt(profile.settings),
+                            money: profile.money,
+                            day,
+                            daily: readDailyRecord(profile.settings),
+                            wrote: false,
+                        },
                     };
                 }
-                return this.commit(profile, outcome.step.receipt, outcome.step.moneyDelta, outcome.step.day);
+                return this.commit(profile, outcome.step);
             });
             this.publish(result);
             this._refusal.set(refusal);

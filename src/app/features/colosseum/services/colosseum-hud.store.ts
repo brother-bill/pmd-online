@@ -190,6 +190,8 @@ export type ColosseumPanel = 'kit' | 'log';
 export interface ColosseumHudActions {
     /** Start a run: pay the entry fee, and see the starter offers. */
     start(): Promise<boolean>;
+    /** Take today's Daily Card (doc 64 §16): the same fee, on the day's seed. */
+    startDaily(): Promise<boolean>;
     /** Take starter offer `index`, before bout 1. */
     starter(index: number): Promise<boolean>;
     /** Take the bout's new Pokémon. */
@@ -320,10 +322,16 @@ export class ColosseumHudStore {
         };
     }
 
-    /** A new bout: an empty log and no samples. */
+    /**
+     * A new bout: an empty log, no samples, and nothing of the last bout's
+     * scoreboard or control status. The scene publishes both again once the
+     * fighters stand on the sand.
+     */
     startBout(): void {
         this._log.set([]);
         this._samples.set([]);
+        this._watch.set(null);
+        this._control.set(null);
     }
 
     appendLog(lines: readonly ColosseumLogLine[]): void {

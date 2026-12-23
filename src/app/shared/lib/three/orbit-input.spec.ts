@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { bindOrbitInput, type OrbitInputTarget } from './orbit-input';
 
-type FakeCamera = { [K in keyof OrbitInputTarget]: Mock<OrbitInputTarget[K]> };
+type Heard = Omit<OrbitInputTarget, 'pans' | 'pan'>;
+type FakeCamera = { [K in keyof Heard]: Mock<Heard[K]> };
 
 function fakeCamera(): FakeCamera {
     return {
@@ -76,6 +77,88 @@ describe('bindOrbitInput', () => {
         wheel(canvas, 3, 1);
         wheel(canvas, 40, 0);
         expect(camera.wheel.mock.calls).toEqual([[48], [40]]);
+    });
+
+    it('takes a trackpad\'s pinch, a wheel with Ctrl held, in bigger steps', () => {
+        const canvas = mount();
+        const camera = fakeCamera();
+        unbind = bindOrbitInput(canvas, camera);
+        const pinch = new WheelEvent('wheel', { deltaY: 4, ctrlKey: true, cancelable: true });
+        // jsdom drops a WheelEvent's modifiers on some builds; the browser's own event carries it.
+        Object.defineProperty(pinch, 'ctrlKey', { value: true });
+        canvas.dispatchEvent(pinch);
+        expect(camera.wheel).toHaveBeenCalledExactlyOnceWith(24);
+        expect(pinch.defaultPrevented, 'not the page\'s zoom').toBe(true);
+    });
+
+    describe('sliding the view', () => {
+        function drag(canvas: HTMLElement, init: MouseEventInit, kind = 'mouse'): MouseEvent {
+            const send = (type: string, x: number, y: number): MouseEvent => {
+                const event = new MouseEvent(type, { ...init, clientX: x, clientY: y, cancelable: true });
+                Object.defineProperty(event, 'pointerId', { value: 7 });
+                Object.defineProperty(event, 'pointerType', { value: kind });
+                canvas.dispatchEvent(event);
+                return event;
+            };
+            const down = send('pointerdown', 10, 10);
+            send('pointermove', 14, 9);
+            send('pointermove', 20, 12);
+            send('pointerup', 20, 12);
+            // Let go: the next move is a hover, the camera's to ignore.
+            send('pointermove', 90, 90);
+            return down;
+        }
+
+        it.each([
+            ['the right button', { button: 2 }],
+            ['the middle button', { button: 1 }],
+            ['the primary button with Shift', { button: 0, shiftKey: true }],
+        ])('%s slides a camera that pans, by each step of the drag, and never orbits it', (_name, init) => {
+            const canvas = mount();
+            const pan = vi.fn();
+            const camera = { ...fakeCamera(), pans: true, pan };
+            unbind = bindOrbitInput(canvas, camera);
+            const down = drag(canvas, init);
+            expect(pan.mock.calls).toEqual([[4, -1], [6, 3]]);
+            expect(camera.pointerDown).not.toHaveBeenCalled();
+            expect(down.defaultPrevented, 'no browser autoscroll').toBe(true);
+        });
+
+        it('leaves the plain primary drag and a finger to the orbit', () => {
+            const canvas = mount();
+            const pan = vi.fn();
+            const camera = { ...fakeCamera(), pans: true, pan };
+            unbind = bindOrbitInput(canvas, camera);
+            drag(canvas, { button: 0 });
+            drag(canvas, { button: 0, shiftKey: true }, 'touch');
+            expect(camera.pointerDown).toHaveBeenCalledTimes(2);
+            expect(pan).not.toHaveBeenCalled();
+        });
+
+        it('a camera that does not pan orbits on Shift and ignores the other buttons', () => {
+            const canvas = mount();
+            const camera = fakeCamera();
+            unbind = bindOrbitInput(canvas, camera);
+            drag(canvas, { button: 2 });
+            drag(canvas, { button: 1 });
+            expect(camera.pointerDown).not.toHaveBeenCalled();
+            drag(canvas, { button: 0, shiftKey: true });
+            expect(camera.pointerDown).toHaveBeenCalledOnce();
+        });
+
+        it('keeps the browser menu off a view the right button slides, and off no other', () => {
+            const canvas = mount();
+            const menu = (): boolean => {
+                const event = new MouseEvent('contextmenu', { cancelable: true });
+                canvas.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            unbind = bindOrbitInput(canvas, { ...fakeCamera(), pans: true, pan: vi.fn() });
+            expect(menu()).toBe(true);
+            unbind();
+            unbind = bindOrbitInput(canvas, fakeCamera());
+            expect(menu()).toBe(false);
+        });
     });
 
     it('orbits on a primary-button or touch drag, and lets go however the pointer leaves', () => {

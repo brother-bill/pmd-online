@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
@@ -8,6 +8,7 @@ import { keyName } from '../../../../shared/lib/controls-labels/controls-labels'
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 
 /**
@@ -62,7 +63,7 @@ function ariaKeyName(token: string): string {
     selector: 'app-dungeon-hud-toolbar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibGameGlyphComponent, HudIconComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibGameGlyphComponent, HudIconComponent],
     // The glyph follows InputDeviceService (touch draws none), in a spec too.
     providers: [provideInputGlyphDevice()],
     template: `
@@ -81,30 +82,33 @@ function ariaKeyName(token: string): string {
                 [disabled]="skip.busy()"
                 [attr.aria-busy]="skip.busy() || null"
                 [attr.aria-keyshortcuts]="skipKeys()"
-                [title]="skipHint()"
+                [libTooltip]="skipHint()" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="press('skip')">
                 <span class="label">{{ t('story.tutorial.skip.label') }}</span>
                 <lib-game-glyph class="key" decorative [keys]="skipGlyphKeys()" [buttons]="skipGlyphButtons()" />
             </button>
             }
+            @if (faceShown()) {
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
                 class="tool"
+                [class.pmd-hud-btn]="layout.sideways()"
                 data-hud-tool="face"
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
                 [attr.aria-label]="t('dungeon.hud.toolbar.face')"
                 [attr.aria-keyshortcuts]="faceKeys"
-                [title]="faceHint()"
+                [libTooltip]="faceHint()" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="press('face')">
                 <app-hud-icon class="glyph" name="face" />
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.toolbar.face_short') }}</span>
                 <lib-game-glyph class="key" decorative [keys]="glyphKeys" [buttons]="glyphButtons" />
             </button>
+            }
         </div>
     `,
     styles: [
@@ -161,6 +165,11 @@ function ariaKeyName(token: string): string {
                 --hud-icon-size: 1.3em;
             }
 
+            /* A touch phone on its side: a finger's 44 CSS px */
+            :host-context(.sideways) .tool {
+                min-height: chrome.$touch-floor;
+            }
+
             .key {
                 /* 0.85 of 12px, the toolbar's word size (styles.scss's 0.85em). */
                 --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
@@ -174,6 +183,15 @@ export class DungeonHudToolbarComponent {
     protected readonly skip = inject(TutorialSkipState);
     private readonly trans = inject(TranslationService);
     private readonly bindings = inject(InputBindingsService);
+
+    protected readonly layout = inject(PhoneLayoutService);
+
+    /**
+     * A touch phone on its side holds Y to face in place, and turns the
+     * stay-on toggle on from the START menu (doc 69 §7). Face is here only
+     * while it is on: it says so, and a tap turns it off.
+     */
+    protected readonly faceShown = computed(() => !this.layout.sideways() || this.store.faceInPlaceToggled());
 
     protected readonly glyphKeys = FACE_GLYPH_KEYS;
     protected readonly glyphButtons = FACE_GLYPH_BUTTONS;

@@ -1196,6 +1196,12 @@ export type FloorEventBody =
           level: number;
           at: GridPos;
           shiny?: boolean;
+          /**
+           * The floor's coat draw that made it shiny (`EnemyEntity.coatDraw`),
+           * so every member records the shiny as taken once it is knocked out
+           * (owner 2026-12-23). Absent: a plain one, or an older host.
+           */
+          coatDraw?: number;
       }
     /**
      * Host-authoritative enemy turn (doc 10 §2 upgrade): the host's sim is
@@ -1702,7 +1708,8 @@ export interface ReplicatedHit {
      * The target's own bag item sends it away (doc 88 §8 EX-6c, the lake
      * trio's Robes): the host rolled it, and the target's owner picks the
      * tile on its own board, as `PeerSelfEffect.warp` has the attacker do.
-     * Only on a hit on a teammate. An older client ignores it and stays.
+     * Only on a hit on a teammate. A Teleport that Lunar Veil shares (EX-6h)
+     * sets it too. An older client ignores it and stays.
      */
     warp?: boolean;
     /**

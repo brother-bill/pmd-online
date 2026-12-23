@@ -1,0 +1,1755 @@
+import * as THREE from 'three';
+
+import type { RoomAmbience } from '../../../../shared/config/room-effects.config';
+import type { StageTime } from '../../../../shared/lib/three/stage-time';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import type { GraphicsLimits, GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import { bindOrbitInput } from '../../../../shared/lib/three/orbit-input';
+import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
+import { createGltfParser, type ModelParser } from '../../../../shared/lib/three/model-parser';
+import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
+import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
+import type { Direction8 } from '../../../../shared/types/grid';
+import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import { home3dShell } from '../home/home-3d-layout';
+import type { Home3dRoomArt } from '../home/home-3d-room';
+import { Home3dScene } from '../home/home-3d-scene';
+import {
+    ROOM_KIND_OF_FILE,
+    PACK_ROOM_SPECIES,
+    PACK_ROOM_URL,
+    filesOfKind,
+    planOf,
+    type FloorPoint,
+    type PackRoomAction,
+    type PackRoomDecorAct,
+    type PackRoomPart,
+    type PackRoomResult,
+    type PackRoomSet,
+    type PackRoomSpecies,
+    type PackRoomStage,
+    type RoomBody,
+    type RoomSpot,
+    type RoomStock,
+} from './pack-room';
+import { boundsOf, floorOf, roomById, type HomePlan } from './home-plan';
+import { HOME_KIT_URL, readLooks } from './home-looks';
+import { HomeKit } from './home-shell';
+import { arrangeRoom, boxOf, type ArrangedPiece, type FloorRect } from './pack-room-arrange';
+import { carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
+import { PackRoomEditor } from './pack-room-editor';
+import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
+import { RoomGuests } from './pack-room-guests';
+import { PackPieces } from './pack-room-pieces';
+import { PackSet, type PackUse } from './pack-room-set';
+import type { RoomEffect } from './pack-set-effect';
+import { PriceTags, tagShare } from './pack-room-tags';
+import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
+import { besideView, clearestView, type ViewAngle } from './pack-room-view';
+
+/**
+ * The furnished rooms' stage: `Home3dScene`, the game's own 3D room, with a
+ * pack room standing in the place of the game's shell (`dress`). The lights,
+ * the shadow map, the post chain, the lens and the Pokémon are the game's;
+ * only the camera (all the way round), the walk and what a press does are
+ * this file's; the set and what can be used in it are `pack-room-set.ts`.
+ */
+
+export interface PackRoomStageDeps {
+    readonly canvas: HTMLCanvasElement;
+    /** The control whose focus gives the walk and the camera their keys: a shared button, so its ring shows it. */
+    readonly keys: HTMLElement;
+    readonly resolveUrl: (relative: string) => string;
+    readonly graphics: (gpu: string) => GraphicsSettings;
+    readonly limits: GraphicsLimits;
+    readonly reducedMotion: boolean;
+    readonly onFrameError: (error: unknown) => void;
+    readonly onContextLost: () => void;
+    /** What a press would do now, on what the pointer or the Pokémon is at; null with nothing there. */
+    readonly onHint: (action: PackRoomAction | null) => void;
+    /** What the Use key would do, on what the Pokémon is at. */
+    readonly onNear?: (action: PackRoomAction | null) => void;
+    readonly onDecor: (state: DecorState) => void;
+    /** Something of the room was pressed: `menu` when what can be done with it was asked for (right button, long press, the menu key). */
+    readonly onSpot: (spot: RoomSpot | null, at: { readonly x: number; readonly y: number }, menu: boolean) => void;
+    /** Where the chosen piece is in the view, 0 to 1 across and down, or null: its buttons go over it. */
+    readonly onAnchor: (anchor: PieceAnchor | null) => void;
+    /** Which room of a home the Pokémon is in now. */
+    readonly onRoom?: (room: number | null) => void;
+    /** A room's kept arrangement, read back, and written (null forgets it). */
+    readonly kept: { read(id: string): unknown; write(id: string, pieces: readonly DecorPiece[] | null): void };
+    /** The pad, while this view's dialog is the one it drives. */
+    readonly pad?: () => Gamepad | null;
+    /** The game's own particle sheets, for what a finished set brings. */
+    readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
+    readonly fetch?: typeof fetch;
+}
+
+export interface PieceAnchor {
+    readonly x: number;
+    readonly top: number;
+    readonly bottom: number;
+}
+
+export type PackRoomStageFactory = (deps: PackRoomStageDeps) => PackRoomStage;
+
+export const createPackRoomStage: PackRoomStageFactory = deps => new LivePackRoomStage(deps);
+
+/** The hour each light choice stands for, on the town's own clock. */
+const HOURS: Readonly<Record<StageTime, number>> = { day: 13, golden: 19, night: 23 };
+const WALK_SPEED = 3;
+/** The Pokémon start at least this far from each other. */
+const APART = 2.2;
+/** How near a thing must be to be used without walking to it, and by the Use key. */
+const AT_HAND = 0.95;
+/** The buyer this near the counter can talk to who keeps it. */
+const TALK = 4;
+/** A piece on show turns this much with a drag across it, degrees a CSS px. */
+const SPIN = 0.7;
+/** The ring of a piece that does not fit where it is held. */
+const BLOCKED = '#ff3b30';
+/** A press that moves less than this is a click, CSS px. */
+const CLICK = 6;
+/** A finger held still this long asks what can be done, ms. */
+const LONG_PRESS = 500;
+/** Furnishing a room after another: this much of the other must find a place, and this many are tried for it. */
+const IDEA = { share: 0.6, tries: 3, ownFiles: 6 } as const;
+/** As near as a pointer must come to a handle to be on it, CSS px. */
+const REACH = { mouse: 9, touch: 24 } as const;
+/** A stick at full tilt slides the chosen piece, and the view, this many meters a second. */
+const STICK = { piece: 1.4, dead: 0.2 } as const;
+const R3 = 11;
+const TURN_STEP = Math.PI / 6;
+/** Who keeps the shop. */
+const KEEPER: RoomBody = { species: 'Sudowoodo', variant: {} };
+/** Shares of the room, from its middle, that whoever lives there stands near. */
+const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.35], [0.1, 0.1], [-0.4, 0.05], [0.4, 0.05]] as const;
+/** Where a finished set's petals or sparkles hang in its room, shares of its floor. */
+const DRIFTS = [[0.2, 0.25], [0.75, 0.2], [0.5, 0.5], [0.25, 0.8], [0.8, 0.75]] as const;
+/** How a shop's room is looked at. */
+const SHOP_VIEW = { polar: 0.72, dist: 10.5 } as const;
+/** The corner view that shows both walls, as the pack's own pictures are taken. */
+const START = { az: Math.PI / 4, polar: 0.98 } as const;
+/** Where the lens is, looking at a place of the floor from `dist` meters. */
+const eyeOf = ({ x, z }: FloorPoint, { az, polar }: ViewAngle, dist: number): THREE.Vector3 =>
+    new THREE.Vector3(x + Math.sin(polar) * Math.sin(az) * dist, HOME_3D.pivotRise + Math.cos(polar) * dist, z + Math.sin(polar) * Math.cos(az) * dist);
+const FLAT_ART: Home3dRoomArt = {
+    floor: { art: null, repeatY: 1 },
+    wall: { art: null, repeatY: 1 },
+    trim: 0xffffff,
+    furniture: () => null,
+};
+
+/** A handle taken hold of: where the piece was, and where on the handle. */
+interface HandleGrip {
+    readonly handle: GizmoHandle;
+    readonly at: THREE.Vector3;
+    from: THREE.Vector3 | null;
+}
+
+/** A body on a seat: where, and where it stood before. */
+interface Rest {
+    readonly on: PackUse;
+    readonly from: FloorPoint;
+    readonly lying: boolean;
+}
+
+class LivePackRoomStage implements PackRoomStage {
+    private scene: Home3dScene | null = null;
+    private parser: Promise<ModelParser> | null = null;
+    private set: PackSet | null = null;
+    private pack: PackPieces | null = null;
+    private shown = '';
+    private decorating = false;
+    private browsing = false;
+    /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
+    private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; moved: boolean } | null = null;
+    private readonly gizmo = new PackRoomGizmo();
+    private kit: Promise<HomeKit> | null = null;
+    /** The rooms each room was furnished after lately, so the next idea is another; and whether one is being fetched. */
+    private readonly tried = new Map<string, Set<number>>();
+    private suggesting = false;
+    private readonly tags = new PriceTags(HOME_3D.cameraFovDeg);
+    private priceOf: ((file: number, name: string) => string | null) | null = null;
+    private tagged = '';
+    /** Whoever keeps the shop on show, and where. */
+    private keeper: FloorPoint | null = null;
+    private keeperTag = '';
+    private wall: string | null = null;
+    private lit: GizmoHandle | null = null;
+    private anchor = '';
+    /** What the lens was brought to, in place of the room. */
+    private lookedAt: { readonly x: number; readonly z: number } | null = null;
+    /** How far the view was slid off that, meters. */
+    private readonly panned = { x: 0, z: 0 };
+    private r3Was = false;
+    /** How high each body stands for the floor underfoot, eased, and where that was read. */
+    private readonly footing = new Map<string, { x: number; z: number; high: number; now: number }>();
+    private readonly editor: PackRoomEditor;
+    /** The other players here, whoever is told what is done here, and what they turned while a piece was in hand. */
+    private readonly guests = new RoomGuests(HOME_3D.cameraFovDeg);
+    private sharing: RoomShareHooks | null = null;
+    private readonly turns = new Map<string, number>();
+    private taking = false;
+    /** The pieces as the set on show was built from them. */
+    private built: readonly DecorPiece[] = [];
+    /** A replaced set, freed once the next one has been drawn, so its shaders are not built twice. */
+    private spent: { readonly set: PackSet; frames: number }[] = [];
+    private layout: RoomLayout = { id: 'preview', w: 1, h: 2, placed: [] };
+    private readonly orbit: PmdOrbitCamera;
+    private readonly unbind: () => void;
+    private readonly held = new Set<'left' | 'right' | 'up' | 'down' | 'turnLeft' | 'turnRight'>();
+    private readonly ray = new THREE.Raycaster();
+    private readonly lens = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1);
+    private readonly target = new THREE.Vector3();
+    private light: LightingFrame = lightAt('day');
+    private body: RoomBody = { species: PACK_ROOM_SPECIES[0], variant: {} };
+    private housemates: readonly RoomBody[] | null = null;
+    private stock: RoomStock | null = null;
+    private effects: readonly RoomEffect[] = [];
+    private home: HomePlan | null = null;
+    /** Everyone's places are the set's own: its middle is 0, 0. */
+    private leader: FloorPoint = { x: 0, z: 0 };
+    private origin: FloorPoint = { x: 0, z: 0 };
+    private rest: Rest | null = null;
+    /** What the walk is on its way to use. */
+    private errand: { readonly use: PackUse; readonly at: FloorPoint } | null = null;
+    /** The pointer over the view, CSS px, until it is read; and what it was last on. */
+    private pointer: { x: number; y: number } | null = null;
+    private pointed: PackUse | null = null;
+    private hint: PackRoomAction | null = null;
+    /** What a press of the pointer would do, while decorating. */
+    private pointHint: PackRoomAction | null = null;
+    private face: FloorPoint = { x: 0, z: 1 };
+    private dir: Direction8 = 'down';
+    private moving = false;
+    private way: FloorPoint[] = [];
+    private others: readonly FloorPoint[] = [];
+    private follow = false;
+    private stick = { x: 0, y: 0 };
+    private pick = 0;
+    private size: { w: number; h: number; dpr: number } | null = null;
+    private press: { x: number; y: number } | null = null;
+    private disposed = false;
+
+    constructor(private readonly deps: PackRoomStageDeps) {
+        this.orbit = new PmdOrbitCamera({
+            reducedMotion: deps.reducedMotion,
+            onPan: (dx, dy) => this.pan(dx, dy),
+            orbit: {
+                startAzimuth: START.az, startPolar: START.polar, startDistance: 13,
+                minDistance: 2.5, maxDistance: 45, minPolar: 0.12, maxPolar: 1.45,
+                dragRadPerPx: 0.006, stickRadPerSec: 1.6, keyRadPerSec: 1.6, stickDeadzone: 0.2,
+                zoomPerWheelPx: 0.0012, zoomPerSec: 6, damping: 10, leftStickOrbits: false, triggersZoom: false, r3Recentres: false,
+            },
+        });
+        this.editor = new PackRoomEditor({
+            set: () => this.set!,
+            pieces: () => this.pack!,
+            rebuild: pieces => this.rebuild(pieces),
+            azimuth: () => this.orbit.goal.az,
+            onState: state => deps.onDecor(state),
+            onKeep: pieces => deps.kept.write(this.shown, pieces),
+        });
+        const { canvas, keys } = deps;
+        // Heard before the camera: a drag that begins on the chosen piece moves it, and does not turn the view.
+        const grab = (event: PointerEvent): void => {
+            if (event.type === 'pointerdown') {
+                // One hand at a time: a second finger does not turn the view under a piece being moved.
+                if (this.drag) event.stopImmediatePropagation();
+                const taken = this.takesDrag(event);
+                if (!taken) return;
+                event.stopImmediatePropagation();
+                this.press = null;
+                this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, grip: taken.grip, spins: this.browsing, moved: false };
+                canvas.setPointerCapture?.(event.pointerId);
+                return;
+            }
+            if (this.drag?.id !== event.pointerId) return;
+            event.stopImmediatePropagation();
+            if (event.type === 'pointermove') this.dragTo(event);
+            else this.endDrag(event);
+        };
+        const grabs = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+        for (const type of grabs) canvas.addEventListener(type, grab, true);
+        const orbitInput = bindOrbitInput(canvas, this.orbit, {
+            keydown: event => this.onKey(event),
+            keyup: event => {
+                const meaning = keyMeaning(event);
+                if (meaning) this.held.delete(meaning);
+            },
+            release: () => this.held.clear(),
+        });
+        const fingers = new Set<number>();
+        let asked: { readonly x: number; readonly y: number } | null = null;
+        let holding = 0;
+        const letGo = (): void => {
+            clearTimeout(holding);
+            asked = null;
+        };
+        // Only a plain press of one finger, or of the main button, is a click.
+        const down = (event: PointerEvent): void => {
+            fingers.add(event.pointerId);
+            const plain = fingers.size === 1 && event.button === 0 && !event.shiftKey;
+            this.press = plain ? { x: event.clientX, y: event.clientY } : null;
+            letGo();
+            const at = { x: event.clientX, y: event.clientY };
+            if (event.button === 2) asked = at;
+            else if (plain && event.pointerType !== 'mouse') {
+                holding = window.setTimeout(() => {
+                    if (!this.press) return;
+                    this.press = null;
+                    this.ask(at);
+                }, LONG_PRESS);
+            }
+        };
+        const up = (event: PointerEvent): void => {
+            fingers.delete(event.pointerId);
+            const press = this.press;
+            const menu = asked;
+            this.press = null;
+            letGo();
+            if (menu && event.button === 2 && Math.hypot(event.clientX - menu.x, event.clientY - menu.y) < CLICK) this.ask(menu);
+            if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK) this.pressOn(event);
+        };
+        const move = (event: PointerEvent): void => {
+            this.pointer = { x: event.clientX, y: event.clientY };
+            const { press } = this;
+            if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK) clearTimeout(holding);
+        };
+        const lost = (event: PointerEvent): void => {
+            fingers.delete(event.pointerId);
+            this.press = null;
+            letGo();
+        };
+        const leave = (): void => {
+            this.pointer = null;
+            this.pointHint = null;
+            this.pointed = null;
+        };
+        const blur = (): void => {
+            this.held.clear();
+            this.orbit.releaseKeys();
+        };
+        keys.addEventListener('blur', blur);
+        canvas.addEventListener('pointerdown', down);
+        canvas.addEventListener('pointerup', up);
+        canvas.addEventListener('pointercancel', lost);
+        canvas.addEventListener('pointermove', move);
+        canvas.addEventListener('pointerleave', leave);
+        this.unbind = () => {
+            letGo();
+            for (const type of grabs) canvas.removeEventListener(type, grab, true);
+            orbitInput();
+            keys.removeEventListener('blur', blur);
+            canvas.removeEventListener('pointerdown', down);
+            canvas.removeEventListener('pointerup', up);
+            canvas.removeEventListener('pointercancel', lost);
+            canvas.removeEventListener('pointermove', move);
+            canvas.removeEventListener('pointerleave', leave);
+        };
+    }
+
+    async show(set: PackRoomSet): Promise<PackRoomResult> {
+        if (this.set) this.editor.close();
+        const pick = ++this.pick;
+        const stale = (): boolean => this.disposed || pick !== this.pick;
+        const loaded: { part: PackRoomPart; root: THREE.Object3D }[] = [];
+        const free = (): void => loaded.forEach(entry => freeTree(entry.root));
+        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : await this.load(part.file) })));
+        if (stale()) {
+            free();
+            return { kind: 'stale' };
+        }
+        const failed = results.findIndex(result => result.status === 'rejected');
+        if (failed >= 0) {
+            free();
+            const { reason } = results[failed] as PromiseRejectedResult;
+            return reason instanceof TypeError ? { kind: 'unreachable' } : { kind: 'failed', file: set.parts[failed].file };
+        }
+        const pack = new PackPieces(loaded);
+        const kept = parseDecor(this.deps.kept.read(set.id));
+        const [{ home, stock, keeper, placed }] = set.parts;
+        const files = new Set([...((kept ?? placed)?.map(({ file }) => file) ?? []), ...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].filter(file => !pack.hasFile(file)));
+        // A piece whose file does not answer is left out below.
+        await Promise.allSettled([...files].map(async file => pack.addFile(file, await this.load(file))));
+        if (stale()) {
+            pack.roots().forEach(freeTree);
+            return { kind: 'stale' };
+        }
+        const counter = home && keeper ? counterOf(pack, home, keeper) : null;
+        const pieces = (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
+        const next = new PackSet(pack.build(pieces));
+        this.settle(next, set.id, set.parts[0].home ?? null);
+        // In at the front of the shop's hall, or in the middle of a home's room nearest the camera: the home's own middle may be a wall.
+        const first = home && floorOf(home, keeper ? roomById(home, keeper.room)! : home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a)));
+        this.leader = (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
+        this.keeper = counter?.keeper ?? null;
+        this.tagged = '';
+        this.stop();
+        this.rest = null;
+        this.footing.clear();
+        this.pointed = null;
+        this.drag = null;
+        // A buyer looks at the furniture: nobody else stands in front of it.
+        this.others = this.keeper ? [this.keeper] : this.browsing || placed ? [] : this.places(next);
+        try {
+            this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
+        } catch (error) {
+            next.dispose();
+            pack.roots().forEach(freeTree);
+            throw error;
+        }
+        this.scene?.dress(next);
+        this.set?.dispose();
+        this.pack?.roots().forEach(freeTree);
+        this.set = next;
+        this.pack = pack;
+        this.shown = set.id;
+        this.wall = null;
+        this.tried.clear();
+        next.setHour(this.light);
+        this.turns.clear();
+        this.built = pieces;
+        this.hear(next);
+        this.editor.open(pieces);
+        this.reset();
+        this.scene?.start();
+        this.sharing?.room(set.id);
+        return { kind: 'shown' };
+    }
+
+    share(hooks: RoomShareHooks | null): void {
+        this.sharing = hooks;
+        if (this.set) hooks?.room(this.shown);
+    }
+
+    pose(): RoomPose | null {
+        const { set, leader, rest } = this;
+        if (!set) return null;
+        const seat = rest && set.pieceOf(rest.on);
+        return { x: leader.x, z: leader.z, dir: this.dir, moving: this.moving, seat, lying: !!seat && !!rest?.lying };
+    }
+
+    takeSwitches(states: ReadonlyMap<string, boolean>): void {
+        this.set?.setSwitches(states);
+    }
+
+    takeTurns(turns: ReadonlyMap<string, number>): void {
+        // Decorating, the room is this player's to arrange and to keep.
+        if (this.browsing) for (const [id, turn] of turns) this.turns.set(id, turn);
+    }
+
+    showGuests(guests: readonly RoomGuest[]): void {
+        if (!this.disposed) this.guests.show(guests);
+    }
+
+    /** Tell of what is used in a set that has come on show. */
+    private hear(set: PackSet): void {
+        set.switched = (key, on) => this.sharing?.switched(key, on);
+        set.showNames(this.guests.names);
+    }
+
+    /** Turn what the others turned, once nothing is in hand here. Whoever sits or walks goes on with it. */
+    private turnTaken(): void {
+        const { turns, editor } = this;
+        if (!turns.size || editor.holding || this.drag) return;
+        const news = editor.arranged.filter(({ id, turn }) => turns.has(id) && turns.get(id) !== wholeTurn(turn)).map(({ id }) => [id, turns.get(id)!] as const);
+        turns.clear();
+        if (!news.length || !this.browsing || !this.set) return;
+        const { rest, leader, errand, way, set } = this;
+        const seat = rest && set.pieceOf(rest.on);
+        const bound = errand && set.pieceOf(errand.use);
+        this.taking = true;
+        editor.adopt(pieces => news.reduce((all, [id, turn]) => {
+            const piece = all.find(each => each.id === id);
+            return piece ? carry(all, id, { x: piece.x, y: piece.y, z: piece.z, turn }, piece.on) : all;
+        }, pieces));
+        this.taking = false;
+        const again = seat && this.set.seatOf(seat);
+        if (again) {
+            this.leader = rest!.from;
+            this.arrive({ use: again, at: leader });
+        } else if (way.length) {
+            this.head(way.at(-1)!);
+            const use = bound && (this.set.seatOf(bound) ?? this.set.useOf(bound));
+            this.errand = use ? { use, at: errand!.at } : null;
+        }
+    }
+
+    setTime(time: StageTime): void {
+        this.light = lightAt(time);
+        this.set?.setHour(this.light);
+        this.scene?.relight();
+    }
+
+    setSpecies(species: PackRoomSpecies): void {
+        this.body = { species, variant: {} };
+    }
+
+    setBodies(leader: RoomBody, others: readonly RoomBody[]): void {
+        this.body = leader;
+        this.housemates = others;
+        if (this.set) this.others = this.places(this.set).slice(0, others.length);
+    }
+
+    setEffects(effects: readonly RoomEffect[]): void {
+        this.effects = effects;
+        this.playEffects();
+    }
+
+    private playEffects(): void {
+        const wanted = new Map<RoomAmbience, ParticleFlipbookSpot[]>();
+        const { home } = this;
+        for (const { room, ambience } of this.effects) {
+            const at = home && ambience && roomById(home, room);
+            if (!at) continue;
+            const { minX, maxX, minZ, maxZ } = floorOf(home, at);
+            wanted.set(ambience, [...(wanted.get(ambience) ?? []), ...DRIFTS.map(([x, z], i) => ({
+                x: this.origin.x + minX + (maxX - minX) * x, z: this.origin.z + minZ + (maxZ - minZ) * z, y: HOME_3D.effects.ambienceRise, startedMs: -270 * i,
+            }))]);
+        }
+        this.scene?.playAt(wanted);
+    }
+
+    /** Whether a finished set lets whoever stands here sleep. */
+    private dozes({ x, z }: FloorPoint): boolean {
+        const { home } = this;
+        return !!home && this.effects.some(({ room, sleep }) => {
+            const at = sleep && roomById(home, room);
+            return !!at && within({ x, z }, floorOf(home, at));
+        });
+    }
+
+    setStock(stock: RoomStock | null): void {
+        this.stock = stock;
+    }
+
+    /** Where whoever else is here stands: apart from each other and from the player. */
+    private places(set: PackSet): FloorPoint[] {
+        const standing = [this.leader];
+        const count = this.housemates?.length ?? 2;
+        for (let i = 0; i < count; i++) {
+            const [x, z] = PLACES[i % PLACES.length];
+            const spot = set.floor.nearest(set.width * x, set.depth * z, standing, APART, 1);
+            if (spot) standing.push(spot);
+        }
+        return standing.slice(1);
+    }
+
+    setFollow(on: boolean): void {
+        this.follow = on;
+        this.reset();
+    }
+
+    setDecorating(on: boolean): void {
+        if (on === this.decorating) return;
+        this.stop();
+        this.getUp();
+        if (this.set) this.editor.close();
+        this.decorating = on;
+        this.drag = null;
+        this.pointed = null;
+        this.tellHint(null);
+        this.deps.canvas.style.cursor = '';
+        if (this.set) this.set.ringed = null;
+    }
+
+    setBrowsing(on: boolean): void {
+        this.setDecorating(on);
+        this.browsing = on;
+        this.editor.loose = on;
+    }
+
+    showPiece(file: number, name: string): boolean {
+        const { set, pack } = this;
+        const known = pack?.nameIn(file, name);
+        const piece = known && this.editor.arranged.find(each => each.file === file && each.name === known);
+        if (!set || !piece) return false;
+        this.editor.choose(piece.id);
+        const box = set.boxOf(piece.id);
+        const middle = box.getCenter(new THREE.Vector3());
+        this.lookedAt = { x: middle.x, z: middle.z };
+        this.unpan();
+        const size = box.getSize(new THREE.Vector3());
+        const { goal } = this.orbit;
+        // Far enough for the room round it to be seen, and for a high one to be in the picture.
+        const dist = Math.min(this.fitDistance(), 4.2 + size.length() * 1.3 + middle.y * 1.2);
+        const { az, polar } = clearestView({ az: goal.az, polar: goal.polar }, [START.polar, SHOP_VIEW.polar], (view, most) => set.hiddenFrom(eyeOf(middle, view, dist), piece.id, box, most));
+        goal.az = az;
+        goal.polar = polar;
+        goal.dist = dist;
+        // In the shop the buyer goes along to look at it, and stands out of the way.
+        if (this.keeper) this.standBy(set, middle, Math.hypot(size.x, size.z) / 2 + 0.6, az);
+        return true;
+    }
+
+    /** Take the buyer to a piece of the shop: beside it as the view has it, in its own room. */
+    private standBy(set: PackSet, at: FloorPoint, off: number, az: number): void {
+        const room = set.homeRoomAt(at.x, at.z);
+        const spots = besideView(at, off, az).flatMap(want => {
+            const spot = set.floor.nearest(want.x, want.z);
+            return spot && set.homeRoomAt(spot.x, spot.z) === room ? [{ spot, off: Math.hypot(spot.x - want.x, spot.z - want.z) }] : [];
+        });
+        const near = spots.find(({ off: by }) => by < 0.4) ?? spots.sort((a, b) => a.off - b.off)[0];
+        const spot = near?.spot ?? set.floor.nearest(at.x, at.z);
+        if (!spot) return;
+        this.getUp();
+        this.way = [];
+        this.errand = null;
+        this.leader = spot;
+        this.turnTo(at.x - spot.x, at.z - spot.z);
+    }
+
+    async suggest(only?: number): Promise<boolean> {
+        const { pack, set } = this;
+        if (!pack || !set || this.browsing || !this.decorating || this.suggesting) return false;
+        this.suggesting = true;
+        try {
+            const rooms = this.roomsToFurnish(pack, set, only);
+            // The rooms a home is not asked about stay as they are.
+            const base = this.editor.settled();
+            const kept = set.home && only !== undefined ? base.filter(piece => set.homeRoomAt(piece.x, piece.z) !== only) : [];
+            const pieces: DecorPiece[] = [...kept];
+            let found = false;
+            for (const { id, kind, but, room, own, openings } of rooms) {
+                const best = this.stock ? await this.ideaOfOwn(pack, this.stock, { id, kind, room, openings }, pieces) : await this.ideaFor(pack, id, filesOfKind(kind, but), after => arrangeRoom({ id: `${id}.${this.ideas++}`, room, own, openings, after }));
+                if (this.disposed || this.pack !== pack || !this.decorating) return false;
+                if (best) found = true;
+                pieces.push(...(best ?? base.filter(piece => within(piece, room))));
+            }
+            if (!found) return false;
+            this.editor.tryOut(pieces);
+            this.letGo(pack);
+            return true;
+        } finally {
+            this.suggesting = false;
+        }
+    }
+
+    private ideas = 0;
+
+    private roomsToFurnish(pack: PackPieces, set: PackSet, only?: number): { id: string; kind: string | undefined; but: number; room: FloorRect; own: readonly ArrangedPiece[]; openings: readonly THREE.Box3[] }[] {
+        const { home } = set;
+        if (!home) {
+            return pack.parts.flatMap(part => {
+                const its = pack.roomOf(part);
+                return its ? [{ id: `${part.col}.${part.row}`, kind: ROOM_KIND_OF_FILE.get(part.file), but: part.file, ...its }] : [];
+            });
+        }
+        const openings = pack.openings(pack.parts[0]);
+        return home.rooms.filter(({ id }) => only === undefined || id === only).map(room => ({
+            id: `room${room.id}`, kind: room.kind, but: 0, own: [], openings,
+            room: floorOf(home, room),
+        }));
+    }
+
+    /** A room of the kind that was not shown lately, and of which enough fits; the best of those tried when none does. */
+    private async ideaFor(pack: PackPieces, id: string, { same, like }: { readonly same: readonly number[]; readonly like: readonly number[] }, arrange: (after: NonNullable<ReturnType<PackPieces['furnished']>>) => ReturnType<typeof arrangeRoom>): Promise<readonly DecorPiece[] | null> {
+        const files = same.length > 1 ? same : [...same, ...like];
+        const shown = this.tried.get(id) ?? new Set<number>();
+        this.tried.set(id, shown);
+        if (files.every(file => shown.has(file))) shown.clear();
+        const left = files.filter(file => !shown.has(file)).sort(() => Math.random() - 0.5);
+        let best: ReturnType<typeof arrangeRoom> | null = null;
+        for (const file of left.slice(0, IDEA.tries)) {
+            shown.add(file);
+            if (!pack.hasFile(file)) {
+                const root = await this.load(file).catch(() => null);
+                if (!root) continue;
+                if (this.disposed || this.pack !== pack) {
+                    freeTree(root);
+                    return null;
+                }
+                pack.addFile(file, root);
+            }
+            const after = pack.furnished(file);
+            if (!after) continue;
+            const idea = arrange(after);
+            if (idea.pieces.length && (!best || idea.share > best.share)) best = idea;
+            if (best && best.share >= IDEA.share) break;
+        }
+        return best?.pieces ?? null;
+    }
+
+    /** A room furnished with what the player has that stands nowhere else: what suits the room first, each room file's pieces as they stood together there. */
+    private async ideaOfOwn(pack: PackPieces, stock: RoomStock, { id, kind, room, openings }: { readonly id: string; readonly kind: string | undefined; readonly room: FloorRect; readonly openings: readonly THREE.Box3[] }, elsewhere: readonly DecorPiece[]): Promise<readonly DecorPiece[] | null> {
+        const left = new Map<string, number>();
+        const spare = (ware: string): number => left.get(ware) ?? stock.count(ware);
+        for (const piece of elsewhere) {
+            const ware = stock.wareOf(piece);
+            if (ware) left.set(ware, spare(ware) - 1);
+        }
+        const { same, like } = filesOfKind(kind);
+        const rank = (file: number): number => (same.includes(file) ? 0 : like.includes(file) ? 1 : 2);
+        const files = [...stock.files].map(file => ({ file, by: rank(file) + Math.random() })).sort((a, b) => a.by - b.by).map(({ file }) => file);
+        const out: DecorPiece[] = [];
+        const taken: ReturnType<typeof boxOf>[] = [];
+        for (const file of files.slice(0, IDEA.ownFiles)) {
+            if (!pack.hasFile(file)) {
+                const root = await this.load(file).catch(() => null);
+                if (!root) continue;
+                if (this.disposed || this.pack !== pack) {
+                    freeTree(root);
+                    return null;
+                }
+                pack.addFile(file, root);
+            }
+            const after = pack.furnished(file);
+            if (!after) continue;
+            const mine = after.pieces.filter(piece => {
+                const ware = stock.wareOf(piece);
+                if (!ware || spare(ware) < 1) return false;
+                left.set(ware, spare(ware) - 1);
+                return true;
+            });
+            const has = new Set(mine.map(piece => piece.id));
+            // What stood on a piece the player has not got would hang in the air.
+            const whole = mine.filter(piece => piece.on === null || has.has(piece.on));
+            const sizes = new Map(whole.map(piece => [piece.name, piece]));
+            const { pieces } = arrangeRoom({ id: `${id}.${this.ideas++}`, room, own: [], openings: [...openings, ...taken], after: { room: after.room, pieces: whole } });
+            out.push(...pieces);
+            for (const piece of pieces) {
+                const like = sizes.get(piece.name);
+                if (like && piece.on === null) taken.push(boxOf({ ...like, ...piece }));
+            }
+        }
+        return out.length ? out : null;
+    }
+
+    /** Free the room files nothing here is from any more, nor would be after an undo. */
+    private letGo(pack: PackPieces): void {
+        for (const node of pack.letGo(this.editor.filesInUse())) {
+            // Their paint is the other rooms' too.
+            node.traverse(object => (object as THREE.Mesh).geometry?.dispose());
+        }
+    }
+
+    keepIdea(): void {
+        this.editor.accept();
+    }
+
+    dropIdea(): void {
+        this.editor.reject();
+        if (this.pack) this.letGo(this.pack);
+    }
+
+    async reshape(set: PackRoomSet, refit: (pieces: readonly DecorPiece[]) => readonly DecorPiece[], exactly?: readonly DecorPiece[]): Promise<boolean> {
+        const plan = planOf(set);
+        const kit = plan && await this.homeKit().catch(() => null);
+        const { pack, set: before } = this;
+        if (!kit || !plan || !pack || !before?.home || this.disposed || this.shown !== set.id) return false;
+        const pieces = this.editor.refit(refit, exactly);
+        const [part] = set.parts;
+        const spent = pack.reshape({ part, root: kit.build(plan) });
+        const same = before.width === part.size![0] && before.depth === part.size![1];
+        const next = new PackSet(pack.build(pieces), same ? before : null);
+        next.keep(before);
+        const [was, now] = [boundsOf(before.home), boundsOf(plan)];
+        // The set's middle has moved: everyone and the view stay where they are in the home.
+        const [dx, dz] = [was.x + was.w / 2 - now.x - now.w / 2, was.z + was.d / 2 - now.z - now.d / 2];
+        const origin = this.origin;
+        this.settle(next, set.id, set.parts[0].home ?? null);
+        const shift = (point: FloorPoint): FloorPoint => ({ x: point.x + dx, z: point.z + dz });
+        this.target.x += this.origin.x - origin.x + dx;
+        this.target.z += this.origin.z - origin.z + dz;
+        if (this.lookedAt) this.lookedAt = shift(this.lookedAt);
+        else if (!this.follow) {
+            this.panned.x += dx;
+            this.panned.z += dz;
+        }
+        if (!same) this.scene?.showRoom(this.layout, FLAT_ART, set.id);
+        this.put(next, before, point => {
+            const at = shift(point);
+            return next.isIndoors(at.x, at.z) ? at : { x: 0, z: 0 };
+        });
+        for (const node of spent) node.traverse(object => (object as THREE.Mesh).geometry?.dispose());
+        next.marked = this.wall ? next.wallShape(this.wall) : this.editor.current ? next.shapeOf(this.editor.current) : null;
+        return true;
+    }
+
+    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keeper = ''): void {
+        this.keeperTag = keeper;
+        this.priceOf = priceOf;
+        this.tagged = '';
+    }
+
+    /** Tags on what stands in the room the buyer is in. */
+    private showPrices(set: PackSet): void {
+        const { priceOf } = this;
+        if (!priceOf) {
+            set.showTags(null);
+            return;
+        }
+        const room = set.homeRoomAt(this.leader.x, this.leader.z);
+        const key = `${this.shown} ${room} ${set.group.id}`;
+        if (key !== this.tagged) {
+            this.tagged = key;
+            this.deps.onRoom?.(room);
+            const { keeper } = this;
+            const kept = keeper && this.keeperTag && set.homeRoomAt(keeper.x, keeper.z) === room
+                ? [{ id: 'keeper', price: this.keeperTag, always: true, box: new THREE.Box3(new THREE.Vector3(keeper.x, 0, keeper.z), new THREE.Vector3(keeper.x, 1.9, keeper.z)) }] : [];
+            this.tags.show([...kept, ...this.editor.arranged.flatMap(({ id, file, name, x, z, on }) => {
+                if (on !== null || (room !== null && set.homeRoomAt(x, z) !== room)) return [];
+                const price = priceOf(file, name);
+                return price ? [{ id, price, box: set.boxOf(id) }] : [];
+            })]);
+        }
+        set.showTags(this.tags.group);
+        this.tags.part(this.lens, this.editor.current);
+    }
+
+    pieces(): readonly DecorPiece[] {
+        return this.editor.settled();
+    }
+
+    standing(): readonly DecorPiece[] {
+        return this.editor.arranged;
+    }
+
+    spotAt(clientX: number, clientY: number): RoomSpot | null {
+        const { set } = this;
+        if (!set || !this.aim(clientX, clientY)) return null;
+        const [hit] = set.struck(this.ray);
+        if (this.keeper) {
+            const { x, z } = this.keeper;
+            const body = new THREE.Box3(new THREE.Vector3(x - 0.5, 0, z - 0.5), new THREE.Vector3(x + 0.5, 1.9, z + 0.5)).translate(set.group.position);
+            const met = this.ray.ray.intersectBox(body, new THREE.Vector3());
+            if (met && (!hit || met.distanceTo(this.ray.ray.origin) < hit.point.clone().add(set.group.position).distanceTo(this.ray.ray.origin) + 0.9)) return { kind: 'keeper' };
+        }
+        if (!hit) return null;
+        const piece = hit.id && this.editor.arranged.find(({ id }) => id === hit.id);
+        if (piece) return { kind: 'piece', id: piece.id, file: piece.file, name: piece.name, action: set.useOf(piece.id)?.action() ?? null };
+        const { direction } = this.ray.ray;
+        // The side of a window's frame looks along the wall: then the way it was looked at tells the wall.
+        const faces = [hit.normal, new THREE.Vector3(-Math.sign(direction.x), 0, 0), new THREE.Vector3(0, 0, -Math.sign(direction.z))];
+        if (hit.point.y > 0.05) for (const normal of Math.abs(hit.normal.y) > 0.7 ? faces.slice(1) : faces) {
+            const face = set.wallFaceAt({ point: hit.point, normal });
+            if (face) return { kind: 'wall', ...face };
+        }
+        const room = set.homeRoomAt(hit.point.x, hit.point.z);
+        return room === null ? null : { kind: 'floor', room };
+    }
+
+    markWall(key: string | null): void {
+        const { set } = this;
+        if (!set || (key === null && this.wall === null)) return;
+        this.wall = key;
+        set.marked = key ? set.wallShape(key) : this.editor.current ? set.shapeOf(this.editor.current) : null;
+    }
+
+    choosePiece(id: string | null): void {
+        this.editor.choose(id);
+    }
+
+    actionOf(id: string): PackRoomAction | null {
+        return this.set?.useOf(id)?.action() ?? null;
+    }
+
+    usePiece(id: string): void {
+        if (this.set?.useOf(id)?.seat) this.editor.choose(null);
+        const use = this.set?.useOf(id);
+        if (!use) return;
+        const at = use.box.getCenter(new THREE.Vector3());
+        if (use.seat) {
+            this.getUp();
+            this.head({ x: at.x, z: at.z });
+            this.errand = { use, at: { x: at.x, z: at.z } };
+        } else if (!use.seat) use.act({ x: at.x, z: at.z });
+    }
+
+    /** What can be done with what is under a spot of the page. */
+    private ask(at: { readonly x: number; readonly y: number }): void {
+        if (this.editor.holding || !this.set) return;
+        const spot = this.spotAt(at.x, at.y);
+        if (this.decorating) this.editor.choose(spot?.kind === 'piece' ? spot.id : null);
+        this.deps.onSpot(spot, at, true);
+    }
+
+    /** The same without a pointer: the chosen piece, else what is before the Pokémon, else the floor it stands on. */
+    private askHere(): void {
+        const { set, editor } = this;
+        if (!set || editor.holding) return;
+        const rect = this.deps.canvas.getBoundingClientRect();
+        const chosen = editor.current ?? (this.decorating ? null : nearest(editor.arranged, set, this.leader));
+        const piece = editor.arranged.find(({ id }) => id === chosen);
+        const at = piece ? set.boxOf(piece.id).getCenter(new THREE.Vector3()) : new THREE.Vector3(this.leader.x, 0.7, this.leader.z);
+        this.aim(0, 0);
+        at.add(set.group.position).project(this.lens);
+        const on = { x: rect.left + THREE.MathUtils.clamp((at.x + 1) / 2, 0, 1) * rect.width, y: rect.top + THREE.MathUtils.clamp((1 - at.y) / 2, 0, 1) * rect.height };
+        const room = set.homeRoomAt(this.leader.x, this.leader.z);
+        this.deps.onSpot(piece ? { kind: 'piece', id: piece.id, file: piece.file, name: piece.name, action: set.useOf(piece.id)?.action() ?? null } : room === null ? null : { kind: 'floor', room }, on, true);
+    }
+
+    setFine(on: boolean): void {
+        this.editor.fine = on;
+    }
+
+    decorate(act: PackRoomDecorAct): void {
+        if (!this.set) return;
+        const { editor } = this;
+        if (this.browsing && !BROWSING_ACTS.has(act)) return;
+        if (act !== 'next' && act !== 'save') this.getUp();
+        // A button takes the piece out of the pointer's hand: it stays where the button leaves it.
+        this.pointer = null;
+        switch (act) {
+            case 'take': return editor.holding ? void editor.putDown() : editor.current ? editor.take(editor.current) : undefined;
+            case 'next': return editor.next(this.leader);
+            case 'turnLeft': return editor.turn(1);
+            case 'turnRight': return editor.turn(-1);
+            case 'moveLeft': return editor.nudge(-1, 0);
+            case 'moveRight': return editor.nudge(1, 0);
+            case 'moveAway': return editor.nudge(0, 1);
+            case 'moveNear': return editor.nudge(0, -1);
+            case 'raise': return editor.raiseBy(1);
+            case 'lower': return editor.raiseBy(-1);
+            case 'putAway': return editor.putAway();
+            case 'undo': return editor.undo();
+            case 'startOver': return editor.startOver();
+            case 'save': return editor.save();
+            case 'discard': return editor.discard();
+        }
+    }
+
+    async addPiece(file: number, name: string): Promise<boolean> {
+        const { pack, set } = this;
+        if (!pack || !set) return false;
+        if (!pack.has(file, name)) {
+            try {
+                pack.addFile(file, await this.load(file));
+            } catch {
+                return false;
+            }
+        }
+        if (this.disposed || this.pack !== pack || !pack.has(file, name)) return false;
+        this.pointer = null;
+        this.editor.add(file, name, { x: this.leader.x + this.face.x, z: this.leader.z + this.face.z });
+        return true;
+    }
+
+    turn(direction: -1 | 1): void {
+        this.orbit.turn(direction * TURN_STEP, 0);
+    }
+
+    zoom(direction: -1 | 1): void {
+        this.orbit.zoom(direction * this.orbit.goal.dist * 0.2);
+    }
+
+    reset(): void {
+        const { goal } = this.orbit;
+        this.lookedAt = null;
+        this.unpan();
+        // The nearest whole turn, so a camera that went round several times does not unwind.
+        goal.az = START.az + Math.round((goal.az - START.az) / (Math.PI * 2)) * Math.PI * 2;
+        // A shop's room is seen whole and from higher up, over the walls between.
+        const shop = this.follow && this.keeper;
+        goal.polar = shop ? SHOP_VIEW.polar : START.polar;
+        goal.dist = shop ? SHOP_VIEW.dist : this.follow ? 6.5 : this.fitDistance();
+    }
+
+    /** Slide the view along the floor by a hand's travel, CSS px: what was under it stays under it. */
+    private pan(dx: number, dy: number): void {
+        const { goal } = this.orbit;
+        const perPx = (2 * goal.dist * Math.tan(THREE.MathUtils.degToRad(HOME_3D.cameraFovDeg) / 2)) / Math.max(1, this.deps.canvas.getBoundingClientRect().height);
+        // The floor is seen at a slant: further along it for as far up the screen.
+        this.slide(-dx * perPx, (dy * perPx) / Math.max(0.35, Math.cos(goal.polar)));
+    }
+
+    /** Slide the view, meters to its right and away from the lens, no further than the room's edge. */
+    private slide(right: number, away: number): void {
+        const { set, panned } = this;
+        if (!set) return;
+        const { az } = this.orbit.goal;
+        const about = this.about();
+        const to = (value: number, most: number): number => THREE.MathUtils.clamp(value, -most, most);
+        const x = to(about.x + right * Math.cos(az) - away * Math.sin(az), set.width / 2) - about.x;
+        const z = to(about.z - right * Math.sin(az) - away * Math.cos(az), set.depth / 2) - about.z;
+        // At once, and not eased after: a hand holds the floor.
+        this.target.x += x;
+        this.target.z += z;
+        panned.x += x;
+        panned.z += z;
+    }
+
+    private unpan(): void {
+        this.panned.x = this.panned.z = 0;
+    }
+
+    /** The middle of the shop's room the buyer is in, a little toward them; null in no shop. */
+    private inShop(): FloorPoint | null {
+        const { set, leader } = this;
+        const home = set?.home;
+        const id = this.keeper && set?.homeRoomAt(leader.x, leader.z);
+        const room = home && typeof id === 'number' ? roomById(home, id) : undefined;
+        if (!home || !room) return null;
+        const { minX, maxX, minZ, maxZ } = floorOf(home, room);
+        return { x: THREE.MathUtils.lerp((minX + maxX) / 2, leader.x, 0.3), z: THREE.MathUtils.lerp((minZ + maxZ) / 2, leader.z, 0.3) };
+    }
+
+    /** What the view is brought to, the set's space. */
+    private about(): FloorPoint {
+        const on = this.lookedAt ?? (this.follow ? this.inShop() ?? this.leader : { x: 0, z: 0 });
+        return { x: on.x + this.panned.x, z: on.z + this.panned.z };
+    }
+
+    resize(width: number, height: number, dpr: number): void {
+        this.size = { w: width, h: height, dpr };
+        this.lens.aspect = width / Math.max(1, height);
+        this.lens.updateProjectionMatrix();
+        this.scene?.resize(width, height, dpr);
+        const share = tagShare(height / dpr, Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-magnification')) || 1);
+        this.tags.size(share);
+        this.guests.size(share);
+    }
+
+    dispose(): void {
+        if (this.disposed) return;
+        if (this.set) this.editor.close();
+        this.disposed = true;
+        this.unbind();
+        this.scene?.dress(null);
+        this.scene?.dispose();
+        this.scene = null;
+        this.set?.dispose();
+        this.set = null;
+        this.spent.forEach(({ set }) => set.dispose());
+        this.spent = [];
+        this.pack?.roots().forEach(freeTree);
+        this.pack = null;
+        this.gizmo.dispose();
+        this.tags.dispose();
+        this.sharing = null;
+        this.guests.dispose();
+        void this.kit?.then(kit => kit.dispose(), () => undefined);
+        void this.parser?.then(parser => parser.dispose(), () => undefined);
+    }
+
+    /** Give a set its place in the game's room, which is as large as the set. */
+    private settle(next: PackSet, id: string, home: HomePlan | null): void {
+        this.home = home;
+        this.layout = {
+            id: `preview-${id}`,
+            w: Math.ceil(next.width / HOME_3D.cellWorld),
+            h: Math.ceil(next.depth / HOME_3D.cellWorld) + 1,
+            placed: [],
+        };
+        const { centre } = home3dShell(this.layout);
+        this.origin = centre;
+        next.stand(centre.x, centre.z);
+        this.playEffects();
+    }
+
+    private homeKit(): Promise<HomeKit> {
+        return this.kit ??= (async () => {
+            const request = this.deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+            const [list, root] = await Promise.all([request(`${HOME_KIT_URL}shell.json`).then(response => response.json() as Promise<unknown>), this.load(0, `${HOME_KIT_URL}shell.glb`)]);
+            return new HomeKit(root, new Map(readLooks(list).windows.map(window => [window.id, window])));
+        })().catch((error: unknown) => {
+            this.kit = null;
+            throw error;
+        });
+    }
+
+    /** The room again, from its pieces as they are now. Doors, lamps and the camera stay as they were. */
+    private rebuild(pieces: readonly DecorPiece[]): void {
+        const { pack, set } = this;
+        if (!pack || !set) return;
+        if (this.browsing && !this.taking && this.sharing) this.tellTurned(pieces);
+        this.built = pieces;
+        const next = new PackSet(pack.build(pieces), set);
+        next.keep(set);
+        next.stand(this.origin.x, this.origin.z);
+        this.put(next, set, point => point);
+    }
+
+    /** Tell of every piece turned since the room was built; what stands on one goes with it untold. */
+    private tellTurned(pieces: readonly DecorPiece[]): void {
+        const before = new Map(this.built.map(piece => [piece.id, piece.turn]));
+        const turned = new Set(pieces.filter(({ id, turn }) => before.has(id) && before.get(id) !== turn).map(({ id }) => id));
+        for (const { id, turn, on } of pieces) if (turned.has(id) && !(on !== null && turned.has(on))) this.sharing?.turned(id, wholeTurn(turn));
+    }
+
+    /** Show a set in place of the one before it, everyone in it where `where` has them, or the nearest open floor. */
+    private put(next: PackSet, before: PackSet, where: (point: FloorPoint) => FloorPoint): void {
+        next.setHour(this.light);
+        this.stop();
+        this.rest = null;
+        this.footing.clear();
+        this.pointed = null;
+        this.set = next;
+        this.hear(next);
+        this.scene?.dress(next);
+        this.spent.push({ set: before, frames: 3 });
+        const clear = (point: FloorPoint): FloorPoint => (next.floor.isOpen(point.x, point.z) ? point : next.floor.nearest(point.x, point.z) ?? point);
+        this.leader = clear(where(this.leader));
+        this.others = this.others.map(point => clear(where(point)));
+    }
+
+    /** Far enough back that the set's floor fits the lens, whichever way it is turned. */
+    private fitDistance(): number {
+        const set = this.set;
+        if (!set) return 13;
+        const half = THREE.MathUtils.degToRad(HOME_3D.cameraFovDeg) / 2;
+        const across = Math.atan(Math.tan(half) * this.lens.aspect);
+        const radius = Math.hypot(set.width, set.depth) / 2;
+        // Seen at a slant the floor is as wide as ever and only half as tall; a small room is as tall as it is wide.
+        return Math.max(radius / Math.sin(across), Math.max(radius * 0.88, radius * 0.35 + 3.15) / Math.sin(half)) * 0.96;
+    }
+
+    private async load(file: number, url = `${PACK_ROOM_URL}Room_${file}.glb`): Promise<THREE.Object3D> {
+        const request = this.deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+        const response = await request(url);
+        if (!response.ok) throw new Error(`Room_${file}.glb: ${response.status}`);
+        const body = await response.arrayBuffer();
+        this.parser ??= createGltfParser();
+        const parser = await this.parser;
+        // A file that will not parse is a failed file, whatever the parser threw.
+        return parser.parse(body, PACK_ROOM_URL).catch((error: unknown) => {
+            throw new Error(`Room_${file}.glb`, { cause: error });
+        });
+    }
+
+    private ensureScene(): Home3dScene {
+        if (this.scene) return this.scene;
+        const { deps } = this;
+        const scene = new Home3dScene(deps.canvas, this.layout, {
+            resolveAssetUrl: deps.resolveUrl,
+            camera: {
+                step: dt => {
+                    this.walk(Math.min(dt, 0.1));
+                    this.set?.step(dt, this.deps.reducedMotion);
+                    if (this.decorating) this.editor.step(dt);
+                    this.turnTaken();
+                    if (this.set) this.guests.step(dt, this.set, this.deps.reducedMotion);
+                    for (const old of this.spent) if (--old.frames <= 0) old.set.dispose();
+                    this.spent = this.spent.filter(({ frames }) => frames > 0);
+                    const pad = this.deps.pad?.() ?? null;
+                    this.readPad(pad, Math.min(dt, 0.1));
+                    this.look(dt);
+                    return this.orbit.step(dt, pad);
+                },
+                targetX: () => this.target.x,
+                targetZ: () => this.target.z,
+            },
+            frame: () => this.frame(),
+            art: FLAT_ART,
+            outdoorLight: () => this.light,
+            graphics: deps.graphics,
+            limits: deps.limits,
+            particleSheet: deps.particleSheet,
+            reducedMotion: deps.reducedMotion,
+            onFrameError: deps.onFrameError,
+            onContextLost: deps.onContextLost,
+            smoothEdges: true,
+            loadOutline: () => import('../../../../shared/lib/three/object-outline-rings'),
+            loadPost: () => import('../../../../shared/lib/three/stage-post'),
+        });
+        this.scene = scene;
+        if (this.size) scene.resize(this.size.w, this.size.h, this.size.dpr);
+        return scene;
+    }
+
+    /** The keys the walk and the turn take; `-`, `+` go on to the camera, and the rest stay the dialog's. */
+    private onKey(event: KeyboardEvent): 'done' | 'camera' {
+        if (event.target !== this.deps.keys || event.isComposing || event.metaKey || event.altKey) return 'done';
+        if (event.ctrlKey && !(this.decorating && event.key.toLowerCase() === 'z')) return 'done';
+        if (this.decorating && this.decorKey(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return 'done';
+        }
+        if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+            this.askHere();
+            event.preventDefault();
+            event.stopPropagation();
+            return 'done';
+        }
+        const meaning = keyMeaning(event);
+        if (meaning) {
+            this.held.add(meaning);
+            this.stop();
+            // On a chair the arrows look round; a sleeper gets up.
+            if (meaning !== 'turnLeft' && meaning !== 'turnRight' && this.rest?.lying) this.getUp();
+        } else if (event.key.toLowerCase() === 'r') {
+            this.reset();
+        } else {
+            return /^[-_+=]$/.test(event.key) ? 'camera' : 'done';
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        return 'done';
+    }
+
+    /** The keys decorating takes over the walk; the arrows only while a piece is chosen. */
+    private decorKey(event: KeyboardEvent): boolean {
+        const key = event.key.toLowerCase();
+        if (event.ctrlKey) {
+            this.decorate('undo');
+            return true;
+        }
+        if (key === 'escape' && this.editor.current) {
+            if (this.editor.holding) this.editor.cancel();
+            else this.editor.choose(null);
+            return true;
+        }
+        const act = DECOR_KEYS[key];
+        if (this.browsing && !(act && BROWSING_ACTS.has(act))) return false;
+        if (!act || (!this.editor.current && act !== 'next')) return false;
+        this.decorate(act);
+        return true;
+    }
+
+    private walk(dt: number): void {
+        const { held } = this;
+        this.orbit.turn(((held.has('turnRight') ? 1 : 0) - (held.has('turnLeft') ? 1 : 0)) * 1.8 * dt, 0);
+        const floor = this.set?.floor;
+        const { x: fromX, z: fromZ } = this.leader;
+        if (floor) {
+            const across = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0) || this.stick.x;
+            const along = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0) || -this.stick.y;
+            if (across || along) {
+                const { az } = this.orbit.goal;
+                const x = across * Math.cos(az) - along * Math.sin(az);
+                const z = -across * Math.sin(az) - along * Math.cos(az);
+                const step = (WALK_SPEED * dt) / Math.max(1, Math.hypot(across, along));
+                if (this.rest) this.turnTo(x, z);
+                else this.leader = floor.slide(this.leader, x * step, z * step);
+            } else {
+                this.leader = this.followWay(WALK_SPEED * dt);
+                if (this.errand && !this.way.length) this.arrive(this.errand);
+            }
+        }
+        const dx = this.leader.x - fromX;
+        const dz = this.leader.z - fromZ;
+        // Getting onto a seat is no step: it keeps the way the seat faces.
+        this.moving = !this.rest && Math.hypot(dx, dz) > 1e-4;
+        if (this.moving) this.turnTo(dx, dz);
+        // Walking up close brings the view back to whoever walks.
+        if (this.moving && this.follow) this.unpan();
+        this.standOnFloor(dt);
+        const about = this.about();
+        const to = { x: this.origin.x + about.x, z: this.origin.z + about.z };
+        const ease = this.deps.reducedMotion ? 1 : 1 - Math.exp(-6 * dt);
+        this.target.x += (to.x - this.target.x) * ease;
+        this.target.z += (to.z - this.target.z) * ease;
+    }
+
+    /** The walk's and the camera's sticks. Decorating, the left one slides the chosen piece, or else the view. */
+    private readPad(pad: Gamepad | null, dt: number): void {
+        const left = padStick(pad, 'left', STICK.dead);
+        const tilted = left.x !== 0 || left.y !== 0;
+        const walks = !this.decorating || this.browsing || !this.editor.current;
+        this.stick = walks ? left : { x: 0, y: 0 };
+        if (tilted && !walks) {
+            const { editor } = this;
+            if (editor.current) {
+                const { az } = this.orbit.goal;
+                const by = STICK.piece * dt * (editor.fine ? 0.25 : 1);
+                this.pointer = null;
+                editor.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, 0, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
+            }
+        } else if (tilted) {
+            this.way = [];
+            this.errand = null;
+        }
+        const r3 = padButtonPressed(pad, R3);
+        if (r3 && !this.r3Was) this.reset();
+        this.r3Was = r3;
+    }
+
+    /** Stand everyone on the carpet or the step under them, not in it. */
+    private standOnFloor(dt: number): void {
+        const { set } = this;
+        if (!set) return;
+        const bodies: [string, FloorPoint][] = [...(this.rest ? [] : [['leader', this.leader] as [string, FloorPoint]]), ...this.others.map((at, i): [string, FloorPoint] => [this.residentId(i), at])];
+        for (const [id, at] of bodies) {
+            let foot = this.footing.get(id);
+            if (!foot || Math.hypot(at.x - foot.x, at.z - foot.z) > 0.03) {
+                const high = set.underfoot(at.x, at.z);
+                foot = { x: at.x, z: at.z, high, now: foot?.now ?? high };
+                this.footing.set(id, foot);
+            }
+            foot.now += (foot.high - foot.now) * (1 - Math.exp(-18 * dt));
+            set.raised.set(id, foot.now);
+        }
+    }
+
+    private residentId(i: number): string {
+        return `roster:${this.company()[i].species}-${i}`;
+    }
+
+    /** Who else is here. */
+    private company(): readonly RoomBody[] {
+        return this.keeper ? [KEEPER] : this.housemates ?? PACK_ROOM_SPECIES.filter(species => species !== this.body.species).map(species => ({ species, variant: {} }));
+    }
+
+    private followWay(distance: number): FloorPoint {
+        let at = this.leader;
+        let left = distance;
+        while (left > 0 && this.way.length) {
+            const next = this.way[0];
+            const gap = Math.hypot(next.x - at.x, next.z - at.z);
+            if (gap > left) return { x: at.x + ((next.x - at.x) * left) / gap, z: at.z + ((next.z - at.z) * left) / gap };
+            at = next;
+            left -= gap;
+            this.way.shift();
+        }
+        return at;
+    }
+
+    use(): void {
+        const { editor, set } = this;
+        if (!set) return;
+        // A piece chosen comes first; then what the Pokémon stands at.
+        if (this.decorating && !this.browsing && editor.current) {
+            if (editor.holding) editor.putDown();
+            else editor.take(editor.current);
+            return;
+        }
+        if (this.rest) {
+            this.getUp();
+            return;
+        }
+        if (this.atCounter()) {
+            this.talk();
+            return;
+        }
+        const use = set.inReach(this.leader, this.face, AT_HAND);
+        if (use) this.arrive({ use, at: this.leader });
+        else if (this.decorating) editor.next(this.leader);
+    }
+
+    private atCounter(): boolean {
+        const { keeper, leader } = this;
+        return !!keeper && Math.hypot(keeper.x - leader.x, keeper.z - leader.z) < TALK;
+    }
+
+    /** As a press on the keeper, from the keys. */
+    private talk(): void {
+        const { keeper, set } = this;
+        if (!keeper || !set || !this.aim(0, 0)) return;
+        const rect = this.deps.canvas.getBoundingClientRect();
+        const at = new THREE.Vector3(keeper.x, 1.2, keeper.z).add(set.group.position).project(this.lens);
+        this.deps.onSpot({ kind: 'keeper' }, { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }, false);
+    }
+
+    /** Does a pointer going down take hold of the chosen piece, or of a handle on it? */
+    private takesDrag(event: PointerEvent): { readonly grip: HandleGrip | null } | null {
+        if (!this.decorating || this.drag || !this.set) return null;
+        if (event.pointerType === 'mouse' && (event.button !== 0 || event.shiftKey)) return null;
+        if (!this.aim(event.clientX, event.clientY)) return null;
+        const handle = this.editor.holding || this.browsing ? null : this.handleAt(event, event.pointerType === 'mouse' ? REACH.mouse : REACH.touch);
+        if (handle) {
+            const at = this.middle();
+            return at && { grip: { handle, at, from: handleSpot(handle, at, this.ray.ray) } };
+        }
+        return this.editor.isOnChosen(this.ray) ? { grip: null } : null;
+    }
+
+    private handleAt({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }, reach: number): GizmoHandle | null {
+        const rect = this.deps.canvas.getBoundingClientRect();
+        const spot = new THREE.Vector3();
+        const onScreen = (at: THREE.Vector3): GizmoPoint => {
+            spot.copy(at).project(this.lens);
+            return { x: rect.left + ((spot.x + 1) / 2) * rect.width, y: rect.top + ((1 - spot.y) / 2) * rect.height };
+        };
+        return this.gizmo.hit({ x: clientX, y: clientY }, reach, onScreen);
+    }
+
+    /** The chosen piece's middle, world space. */
+    private middle(): THREE.Vector3 | null {
+        const box = this.editor.chosenBox();
+        return box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()).add(this.set!.group.position) : null;
+    }
+
+    private dragTo({ clientX, clientY }: PointerEvent): void {
+        const { drag, editor } = this;
+        if (!drag) return;
+        if (!drag.moved) {
+            if (Math.hypot(clientX - drag.x, clientY - drag.y) < CLICK || !this.aim(drag.x, drag.y)) return;
+            drag.moved = true;
+            this.getUp();
+            if (drag.grip || drag.spins) editor.hold();
+            else editor.grab(this.ray);
+        }
+        if (drag.spins) {
+            editor.turnBy((clientX - drag.x) * SPIN);
+            return;
+        }
+        if (!drag.grip) {
+            this.pointer = { x: clientX, y: clientY };
+            return;
+        }
+        const { handle, at, from } = drag.grip;
+        if (!this.aim(clientX, clientY)) return;
+        const to = handleSpot(handle, at, this.ray.ray);
+        if (from && to) editor.slide(handleDrag(handle, from, to));
+        else if (to) drag.grip.from = to;
+    }
+
+    private endDrag({ type, clientX, clientY }: PointerEvent): void {
+        const { drag, editor } = this;
+        this.drag = null;
+        this.pointer = null;
+        if (!drag) return;
+        if (!drag.moved) {
+            if (drag.grip && type === 'pointerup') this.tapHandle(drag.grip.handle);
+            return;
+        }
+        if (type === 'pointercancel') {
+            editor.cancel();
+            return;
+        }
+        if (!drag.grip && !drag.spins && this.aim(clientX, clientY)) editor.place(this.ray);
+        editor.drop();
+    }
+
+    /** A handle clicked and not dragged: one step the way it points. */
+    private tapHandle(handle: GizmoHandle): void {
+        const { editor, gizmo } = this;
+        if (handle === 'turn') editor.turn(1);
+        else if (isAxis(handle)) {
+            const by = new THREE.Vector3();
+            by[handle] = gizmo.signOf(handle) * editor.stride;
+            editor.push(by.x, by.y, by.z);
+        }
+    }
+
+    /** Stand the handles on the chosen piece, or put them away. */
+    private showHandles(set: PackSet): void {
+        const { editor, gizmo, drag } = this;
+        // On show, a piece is turned by a drag across it: only its outline says it is chosen.
+        const at = this.decorating && !this.browsing && (!editor.holding || drag?.grip) ? this.middle() : null;
+        if (!at || !this.aim(0, 0)) {
+            set.showTools(null);
+            return;
+        }
+        const { width, height } = this.deps.canvas.getBoundingClientRect();
+        gizmo.place(at.sub(set.group.position), set.group.position, 'free', this.lens, gizmoSize(width, height), height, drag?.grip?.handle ?? this.lit);
+        set.showTools(gizmo.group);
+    }
+
+    /** A click on something to use walks there and uses it; anywhere else walks to the floor there. */
+    private pressOn(event: PointerEvent): void {
+        const { set } = this;
+        if (!set || !this.aim(event.clientX, event.clientY)) return;
+        if (this.decorating) {
+            this.pointer = null;
+            const held = this.editor.holding;
+            const spot = this.spotAt(event.clientX, event.clientY);
+            if (spot?.kind === 'keeper') this.editor.choose(null);
+            else if (this.aim(event.clientX, event.clientY)) this.editor.press(this.ray);
+            if (!held) this.deps.onSpot(spot, { x: event.clientX, y: event.clientY }, false);
+            // The floor is walked on, by whoever decorates too.
+            if (held || spot?.kind === 'piece' || spot?.kind === 'keeper' || (spot?.kind === 'wall' && !this.browsing) || !this.aim(event.clientX, event.clientY)) return;
+            this.stop();
+            this.getUp();
+            this.headToFloor();
+            return;
+        }
+        const on = set.pointedAt(this.ray);
+        this.stop();
+        if (on && this.rest && !this.rest.lying && on.use === this.rest.on) {
+            const { x, z } = this.face;
+            this.turnTo((x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2);
+            return;
+        }
+        this.getUp();
+        this.deps.onSpot(this.spotAt(event.clientX, event.clientY), { x: event.clientX, y: event.clientY }, false);
+        if (on) {
+            this.head(on.at);
+            this.errand = on;
+            return;
+        }
+        this.headToFloor();
+    }
+
+    /** Walk to the floor the ray is on. */
+    private headToFloor(): void {
+        const hit = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+        if (hit) this.head({ x: hit.x - this.origin.x, z: hit.z - this.origin.z });
+    }
+
+    /** Set off for a place. Where the furniture leaves no way there, be there at once. */
+    private head(to: FloorPoint): void {
+        const { way, cut } = this.set?.floor.path(this.leader, to) ?? { way: [], cut: false };
+        if (cut) [this.leader] = way;
+        this.way = cut ? [] : way;
+    }
+
+    /** Point the ray through a spot of the page, as the scene's lens stands now. */
+    private aim(clientX: number, clientY: number): boolean {
+        if (!this.scene) return false;
+        const rect = this.deps.canvas.getBoundingClientRect();
+        const { x, y, z } = this.scene.cameraState();
+        this.lens.position.set(x, y, z);
+        this.lens.lookAt(this.target.x, HOME_3D.pivotRise, this.target.z);
+        this.lens.updateMatrixWorld();
+        this.ray.setFromCamera(
+            new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2),
+            this.lens,
+        );
+        return true;
+    }
+
+    /** Ring and name what the pointer is on, else what the Pokémon stands at. */
+    private look(dt: number): void {
+        const { set } = this;
+        if (!set) return;
+        const seat = set.raised.get('leader') ?? 0;
+        this.aim(0, 0);
+        set.keepInSight(this.follow && (!this.decorating || this.browsing || !this.editor.current) ? { ...this.leader, y: seat } : null, this.lens.position, dt, this.deps.reducedMotion);
+        if (this.decorating) this.lookToDecorate(set);
+        this.showHandles(set);
+        this.showPrices(set);
+        this.tellAnchor(set);
+        if (this.decorating) {
+            this.tellHint(this.pointHint);
+            this.tellNear(this.editor.holding || (this.editor.current && !this.browsing) ? null : this.nearHint(set));
+            return;
+        }
+        if (this.orbit.dragging) this.pointer = null;
+        else if (this.pointer && this.aim(this.pointer.x, this.pointer.y)) {
+            this.pointed = set.pointedAt(this.ray)?.use ?? null;
+            this.pointer = null;
+            this.deps.canvas.style.cursor = this.pointed ? 'pointer' : '';
+        }
+        const near = this.rest || this.moving ? null : set.inReach(this.leader, this.face, AT_HAND);
+        const use = this.pointed ?? near;
+        set.ringed = use?.ringed() ?? null;
+        const { rest } = this;
+        const hint = this.pointed && this.pointed !== rest?.on ? this.pointed.action()
+            : rest ? (rest.lying ? 'rise' : this.pointed ? 'face' : 'seated')
+                : near?.action() ?? null;
+        this.tellHint(hint);
+    }
+
+    /** What the keys would do here. */
+    private nearHint(set: PackSet): PackRoomAction | null {
+        if (this.rest) return this.rest.lying ? 'rise' : 'seated';
+        if (this.moving) return null;
+        return this.atCounter() ? 'talk' : set.inReach(this.leader, this.face, AT_HAND)?.action() ?? null;
+    }
+
+    private lookToDecorate(set: PackSet): void {
+        const { editor, pointer } = this;
+        this.pointer = null;
+        if (pointer && !this.orbit.dragging && this.aim(pointer.x, pointer.y)) {
+            this.lit = editor.holding || this.browsing ? null : this.handleAt({ clientX: pointer.x, clientY: pointer.y }, REACH.mouse);
+            if (editor.holding) editor.place(this.ray);
+            else if (this.lit) {
+                set.ringed = null;
+                this.deps.canvas.style.cursor = 'grab';
+                this.pointHint = this.lit === 'turn' ? 'spin' : 'slide';
+            } else {
+                const id = editor.at(this.ray);
+                const drags = editor.isOnChosen(this.ray);
+                set.ringed = id && id !== editor.current && !drags ? set.shapeOf(id) : null;
+                this.deps.canvas.style.cursor = drags ? (this.browsing ? 'ew-resize' : 'move') : id ? 'pointer' : '';
+                this.pointHint = drags ? (this.browsing ? 'spin' : 'drag') : id ? (this.browsing ? 'look' : 'pick') : null;
+            }
+        }
+        set.outlineColor = editor.holding && !editor.fitting ? BLOCKED : null;
+        if (!editor.holding) {
+            if (this.pointHint === 'place' || this.pointHint === 'blocked') this.pointHint = null;
+            if (this.deps.canvas.style.cursor === 'grabbing' || this.deps.canvas.style.cursor === 'not-allowed') this.deps.canvas.style.cursor = '';
+            return;
+        }
+        this.deps.canvas.style.cursor = editor.fitting ? 'grabbing' : 'not-allowed';
+        this.pointHint = this.browsing ? 'spin' : editor.fitting ? 'place' : 'blocked';
+    }
+
+    /** Where the chosen piece is on screen, told when that changes. */
+    private tellAnchor(set: PackSet): void {
+        const box = this.decorating ? this.editor.chosenBox() : null;
+        let anchor: PieceAnchor | null = null;
+        if (box && !box.isEmpty() && this.aim(0, 0)) {
+            const at = new THREE.Vector3();
+            const seen = new THREE.Box2();
+            for (let i = 0; i < 8; i++) {
+                at.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).add(set.group.position).project(this.lens);
+                if (at.z < 1) seen.expandByPoint(new THREE.Vector2(at.x, at.y));
+            }
+            const round = (value: number): number => Math.round(value * 1000) / 1000;
+            const { up, round: wide } = this.gizmo.reach();
+            const middle = box.getCenter(new THREE.Vector3()).add(set.group.position);
+            const tips = [[0, up, 0], [wide, 0, 0], [-wide, 0, 0], [0, 0, wide], [0, 0, -wide]];
+            for (const [x, y, z] of tips) {
+                at.set(x, y, z).add(middle).project(this.lens);
+                if (at.z < 1) seen.expandByPoint(new THREE.Vector2(at.x, at.y));
+            }
+            if (!seen.isEmpty()) anchor = { x: round((seen.min.x + seen.max.x + 2) / 4), top: round((1 - seen.max.y) / 2), bottom: round((1 - seen.min.y) / 2) };
+        }
+        const told = JSON.stringify(anchor);
+        if (told === this.anchor) return;
+        this.anchor = told;
+        this.deps.onAnchor(anchor);
+    }
+
+    private tellHint(hint: PackRoomAction | null): void {
+        if (hint === this.hint) return;
+        this.hint = hint;
+        this.deps.onHint(hint);
+    }
+
+    private near: PackRoomAction | null = null;
+    private tellNear(near: PackRoomAction | null): void {
+        if (near === this.near) return;
+        this.near = near;
+        this.deps.onNear?.(near);
+    }
+
+    private arrive({ use, at }: { readonly use: PackUse; readonly at: FloorPoint }): void {
+        this.errand = null;
+        const spot = use.seat ? this.guests.roomOn(use, at) : use.act(at);
+        const { x, z } = use.box.getCenter(new THREE.Vector3());
+        if (!spot) {
+            this.turnTo(x - this.leader.x, z - this.leader.z);
+            return;
+        }
+        this.rest = { on: use, from: this.leader, lying: use.seat === 'lie' };
+        this.leader = spot;
+        this.set?.raised.set('leader', spot.y);
+        if (spot.faceX || spot.faceZ) this.set?.seated.set('leader', { x: spot.faceX, z: spot.faceZ });
+        // A stool has no back: whoever sits on it looks back at the room.
+        if (spot.faceX || spot.faceZ) this.turnTo(spot.faceX, spot.faceZ);
+        else this.turnTo(this.rest.from.x - spot.x, this.rest.from.z - spot.z);
+    }
+
+    private getUp(): void {
+        if (!this.rest) return;
+        this.leader = this.rest.from;
+        this.rest = null;
+        this.set?.raised.delete('leader');
+        this.set?.seated.delete('leader');
+        this.footing.delete('leader');
+    }
+
+    private stop(): void {
+        this.way = [];
+        this.errand = null;
+    }
+
+    private turnTo(x: number, z: number): void {
+        const far = Math.hypot(x, z);
+        if (far < 1e-6) return;
+        this.face = { x: x / far, z: z / far };
+        this.dir = eightWay(x, z);
+    }
+
+    private frame(): Home3dRoomFrame | null {
+        if (!this.set) return null;
+        const place = (point: FloorPoint): { x: number; y: number } => ({
+            x: ((point.x + this.origin.x) / HOME_3D.cellWorld + this.layout.w / 2) * CELL_PX,
+            y: ((point.z + this.origin.z) / HOME_3D.cellWorld + this.layout.h / 2) * CELL_PX,
+        });
+        const rest = this.company();
+        return {
+            roomId: this.layout.id,
+            leader: { ...this.body, ...place(this.leader), dir: this.dir, moving: this.moving, running: false, sitting: false, anim: this.rest?.lying ? 'Sleep' : undefined },
+            ghosts: this.guests.frames(place),
+            residents: this.others.map((point, i) => ({
+                id: `${rest[i].species}-${i}`, ...rest[i], ...place(point), dir: 'down' as const, moving: false, ...(this.dozes(point) && { anim: 'Sleep' }),
+            })),
+            prompt: null,
+        };
+    }
+}
+
+/** As a turn is told to the others. */
+function wholeTurn(turn: number): number {
+    return Math.round(normalTurn(turn)) % 360;
+}
+
+type Held = 'left' | 'right' | 'up' | 'down' | 'turnLeft' | 'turnRight';
+const KEYS: Readonly<Record<string, Held>> = {
+    arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
+    q: 'turnLeft', e: 'turnRight',
+};
+
+const DECOR_KEYS: Readonly<Record<string, PackRoomDecorAct>> = {
+    arrowleft: 'moveLeft', arrowright: 'moveRight', arrowup: 'moveAway', arrowdown: 'moveNear',
+    ',': 'turnLeft', '.': 'turnRight', pageup: 'raise', pagedown: 'lower', n: 'next', m: 'take', delete: 'putAway', backspace: 'putAway',
+};
+
+/** What may be done to a piece that is only being looked at. */
+const BROWSING_ACTS: ReadonlySet<PackRoomDecorAct> = new Set(['next', 'turnLeft', 'turnRight']);
+
+function keyMeaning(event: KeyboardEvent): Held | undefined {
+    return KEYS[event.key.toLowerCase()];
+}
+
+/** The nearest of the eight ways, so a slight drift does not read as a diagonal. */
+function eightWay(dx: number, dz: number): Direction8 {
+    const longest = Math.max(Math.abs(dx), Math.abs(dz));
+    return deltaToDir(Math.abs(dx) > longest * 0.41 ? dx : 0, Math.abs(dz) > longest * 0.41 ? dz : 0);
+}
+
+function lightAt(time: StageTime): LightingFrame {
+    return lightingAtTime(new Date(2026, 5, 15, HOURS[time]));
+}
+
+/** A shop's rooms, each furnished as a room of the pack is. */
+function stocked(pack: PackPieces, home: HomePlan, stock: Readonly<Record<number, number>>): DecorPiece[] {
+    const openings = pack.openings(pack.parts[0]);
+    return Object.entries(stock).flatMap(([id, file]) => {
+        const after = pack.furnished(file);
+        const room = roomById(home, Number(id));
+        return after && room ? arrangeRoom({ id: `stock${id}`, room: floorOf(home, room), own: [], openings, after }).pieces : [];
+    });
+}
+
+/** The shop's counter with all that is on it, in the back left of its room, and the place behind it. */
+function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: NonNullable<PackRoomPart['keeper']>): { readonly pieces: DecorPiece[]; readonly keeper: FloorPoint } | null {
+    const its = pack.furnished(file)?.pieces ?? [];
+    const till = its.find(({ name }) => name === register);
+    const under = its.find(({ id }) => id === till?.on) ?? till;
+    if (!under) return null;
+    const { minX, minZ } = floorOf(home, roomById(home, room)!);
+    const [x, z] = [minX + 1.7, minZ + 1.9];
+    // Its front, which the pack has away from its wall, to whoever comes in.
+    const turn = under.faces === 90 ? -90 : 0;
+    const angle = THREE.MathUtils.degToRad(turn);
+    const family = its.filter(({ id, on }) => id === under.id || on === under.id);
+    return {
+        keeper: { x, z: z - 1 },
+        pieces: family.map(piece => {
+            const [dx, dz] = [piece.x - under.x, piece.z - under.z];
+            return {
+                id: `till/${piece.id}`, file, name: piece.name, turn, on: piece === under ? null : `till/${under.id}`, y: piece.y,
+                x: x + dx * Math.cos(angle) + dz * Math.sin(angle), z: z - dx * Math.sin(angle) + dz * Math.cos(angle),
+            };
+        }),
+    };
+}
+
+function within({ x, z }: FloorPoint, { minX, maxX, minZ, maxZ }: FloorRect): boolean {
+    return x > minX - 0.3 && x < maxX + 0.1 && z > minZ - 0.3 && z < maxZ + 0.1;
+}
+
+function nearest(pieces: readonly DecorPiece[], set: PackSet, { x, z }: FloorPoint): string | null {
+    const at = new THREE.Vector3(x, 0.7, z);
+    let [best, least] = [null as string | null, 1.6];
+    for (const { id } of pieces) {
+        const far = set.boxOf(id).distanceToPoint(at);
+        if (far < least) [best, least] = [id, far];
+    }
+    return best;
+}
+
+function freeTree(root: THREE.Object3D): void {
+    root.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+            material.dispose();
+        }
+    });
+}

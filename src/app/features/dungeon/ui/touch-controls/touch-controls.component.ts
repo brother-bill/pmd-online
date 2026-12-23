@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LibGameCountComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameCountComponent, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -19,7 +19,17 @@ import { TownFaceHoldService } from '../../../../core/services/input/town-face-h
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import {
+    START_ROOM_VAR,
+    barBand,
+    dockRoom,
+    endBand,
+    publishBarBand,
+    publishDockRoom,
+    publishEndBand,
+    publishStoryInsets,
+    storyBandInsets,
+} from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -46,7 +56,8 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
  * While it is mounted it measures its own controls and publishes the band a
  * bottom-docked panel may use without covering any of them
  * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
- * the portrait deck and between the landscape corners.
+ * the portrait deck and between the landscape corners, and on its side the
+ * dungeon's slim row keeps between the corners above START (`barBand`).
  *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
@@ -60,7 +71,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
 @Component({
     selector: 'app-touch-controls',
     standalone: true,
-    imports: [LibGameCountComponent],
+    imports: [LibToolTipDirective, LibGameCountComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <!-- touchstart preventDefault: Safari ignores pointerdown's
@@ -108,7 +119,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                 data-hud-obstacle
                 class="pill report"
                 [attr.aria-label]="reportLabel()"
-                [title]="reportLabel()"
+                [libTooltip]="reportLabel()" libTooltipPassEscape
                 (touchstart)="$event.stopPropagation()"
                 (click)="reports.open()"
             ><span aria-hidden="true">!</span></button>
@@ -547,6 +558,11 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                     --edge-l: calc(24px + env(safe-area-inset-left));
                     --edge-r: calc(24px + env(safe-area-inset-right));
                     --edge-b: calc(24px + env(safe-area-inset-bottom));
+                    --stick-size: clamp(110px, 22vh, 150px);
+                    --face-size: clamp(48px, 10vh, 64px);
+                    /* The diamond's own box: three faces and two 2px gaps.
+                       It is the taller of the two clusters at every height. */
+                    --diamond-size: calc(3 * var(--face-size) + 4px);
                 }
 
                 /* The bottom-left of the screen, short of the ! pill left of
@@ -562,7 +578,6 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                     width: min(40vw, calc(50vw - 102px));
                     height: 70vh;
                     pointer-events: none;
-                    --stick-size: clamp(110px, 22vh, 150px);
                 }
 
                 .stick-base:not(.planted) {
@@ -573,17 +588,48 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                 .diamond {
                     right: var(--edge-r);
                     bottom: var(--edge-b);
-                    --face-size: clamp(48px, 10vh, 64px);
                 }
 
                 .shoulder-l {
                     left: var(--edge-l);
-                    bottom: calc(var(--edge-b) + clamp(110px, 22vh, 150px) + 18px);
+                    bottom: calc(var(--edge-b) + var(--stick-size) + 18px);
                 }
 
                 .shoulder-r {
                     right: var(--edge-r);
-                    bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
+                    bottom: calc(var(--edge-b) + var(--diamond-size) + 18px);
+                }
+
+                /* A phone on its side is short of height, not of thumbs: the
+                   clusters stand half the gap from the foot (the home bar's
+                   own inset still under them). L and R stand level with each
+                   other, as on a real pad (owner 2026-12-22: each stood on
+                   its own cluster, 38px apart), 12px over the diamond, each
+                   centered over its thumb's cluster. L's place leaves the
+                   screen's edge free, so the dungeon's party column runs
+                   down past it. */
+                @media (max-height: 500px) {
+                    .stick-zone,
+                    .diamond,
+                    .shoulder-l,
+                    .shoulder-r {
+                        --edge-b: calc(12px + env(safe-area-inset-bottom));
+                    }
+
+                    .shoulder-l,
+                    .shoulder-r {
+                        bottom: calc(var(--edge-b) + var(--diamond-size) + 12px);
+                    }
+
+                    .shoulder-l {
+                        left: calc(var(--edge-l) + var(--stick-size) / 2);
+                        transform: translateX(-50%);
+                    }
+
+                    .shoulder-r {
+                        right: calc(var(--edge-r) + var(--diamond-size) / 2);
+                        transform: translateX(50%);
+                    }
                 }
 
                 /* Select left, Start right: ! ends 8px short of START's
@@ -805,6 +851,7 @@ export class TouchControlsComponent {
             publishDockRoom(root, null);
             publishDockRoom(root, null, START_ROOM_VAR);
             publishEndBand(root, null);
+            publishBarBand(root, null);
         });
     }
 
@@ -851,6 +898,9 @@ export class TouchControlsComponent {
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
         publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
+        // The dungeon's slim row keeps between the corners, above START
+        // (doc 69 §7): its own sides, not the story box's evened ones.
+        publishBarBand(root, deck ? barBand(deck) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {

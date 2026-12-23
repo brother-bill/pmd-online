@@ -26,6 +26,7 @@ import {
     purseCeiling,
     runCeiling,
     settleArmyRun,
+    stallPrice,
     startArmyRun,
     takeArmyPiece,
     takeArmyStack,
@@ -41,10 +42,26 @@ import {
     pouchCount,
     rollPouch,
     rollStallStacks,
+    stackPrice,
     takeFromPouch,
     useCapRefusal,
     type ConsumableStack,
 } from './colosseum-consumables';
+import {
+    dailyBoutSeed,
+    dailyCardCode,
+    dailyOutcome,
+    dailyRunSeed,
+    dailyStatus,
+    finishDaily,
+    giveBackDaily,
+    isDailyDayKey,
+    isDailyOutcomes,
+    playDaily,
+    type DailyAttempt,
+    type DailyOutcome,
+    type DailyRecord,
+} from './colosseum-daily';
 import {
     MAX_INPUT_TURN,
     boutHopOffer,
@@ -177,6 +194,17 @@ export interface ArmySettled {
     bet?: true;
 }
 
+/**
+ * The Daily Card's marker (doc 64 §16.3): the day this run is the attempt
+ * of, and each bout's outcome, because the receipt otherwise keeps only the
+ * last one and the purse cannot say what was won once the stall has spent
+ * from it.
+ */
+export interface ArmyDaily {
+    dayKey: string;
+    outcomes: DailyOutcome[];
+}
+
 export interface ArmyReceipt {
     /** Run number; a new run is `previous.id + 1`. */
     id: number;
@@ -201,6 +229,8 @@ export interface ArmyReceipt {
     paid: boolean;
     /** Bouts hopped into this run (`hopInPerRun`); absent is none. */
     hopIns?: number;
+    /** This run is a Daily Card; absent is a normal run. */
+    daily?: ArmyDaily;
 }
 
 /** What the HUD shows next, derived — never stored, so it cannot disagree. */
@@ -424,6 +454,24 @@ function isSettled(v: unknown): v is ArmySettled {
     );
 }
 
+/**
+ * A daily run's marker: the run seed is its day's, the open bout's seed is
+ * the derived one, and the outcomes are the bouts played, each loss a heart
+ * and the last one `last`'s.
+ */
+function isDailyMarker(v: unknown, r: Record<string, unknown>, run: ArmyRun): v is ArmyDaily {
+    if (!isObj(v) || !Object.keys(v).every(k => k === 'dayKey' || k === 'outcomes')) return false;
+    const { dayKey, outcomes } = v;
+    if (!isDailyDayKey(dayKey) || !isDailyOutcomes(outcomes)) return false;
+    if (r['runSeed'] !== dailyRunSeed(dayKey)) return false;
+    const record = r['boutRecord'] as ArmyBoutRecord | null;
+    if (record && record.seed !== dailyBoutSeed(r['runSeed'], record.bout)) return false;
+    if (outcomes.length !== run.bout || outcomes.filter(o => o === 'L').length !== C.hearts - run.hearts) return false;
+    const last = r['last'] as ArmySettled | null;
+    if (run.bout === 0) return last === null;
+    return last?.bout === run.bout - 1 && dailyOutcome(last.outcome) === outcomes[run.bout - 1];
+}
+
 function isReceipt(v: unknown): v is ArmyReceipt {
     if (!isObj(v)) return false;
     const run = v['run'];
@@ -443,6 +491,7 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     if (record !== null && (pick !== null || !isBoutRecord(record, run, hopIns))) return false;
     const last = v['last'];
     if (last !== null && (!isSettled(last) || last.bout >= run.bout)) return false;
+    if (v['daily'] !== undefined && !isDailyMarker(v['daily'], v, run)) return false;
     if (pick === 'starter' && last !== null) return false;
     // A pick between bouts follows a settled bout, and the Spoils only a won one.
     if ((pick === 'recruit' || pick === 'spoils') && last === null) return false;
@@ -495,17 +544,22 @@ export function readColosseumDay(settings: Record<string, unknown> | undefined, 
 /**
  * A step's outcome: the receipt to write, the Poké that moves in carried
  * money (the entry fee out at the start, the payout in at the end, nothing
- * between), and the day's counter.
+ * between), the day's counter, and the Daily Card's record when the step
+ * changes it.
  */
 export interface ArmyStep {
     receipt: ArmyReceipt;
     moneyDelta: number;
     day: ColosseumDay;
+    /** Only on a daily run's start, settles and end. */
+    daily?: DailyRecord;
 }
 
 export type ArmyRefusal =
     | 'liveRun'
     | 'gateClosed'
+    /** Today's Daily Card has been taken (doc 64 §16.3). */
+    | 'dailySpent'
     | 'fee'
     | 'card'
     | 'stale'
@@ -548,14 +602,48 @@ function finish(r: ArmyReceipt, day: ColosseumDay): ArmyStep {
     };
 }
 
+/** A daily run's row for the record, as the receipt stands; null for a normal run. */
+export function armyDailyAttempt(r: ArmyReceipt): DailyAttempt | null {
+    if (!r.daily) return null;
+    const attempt: DailyAttempt = { dayKey: r.daily.dayKey, code: dailyCardCode(r.simVersion), outcomes: r.daily.outcomes };
+    return r.run.over ? { ...attempt, end: r.run.endReason, paid: r.run.payout } : attempt;
+}
+
+/**
+ * The step with the Daily Card's record it leaves: the attempt in play, its
+ * result once the run has ended, or the attempt given back when the card was
+ * called off. A normal run's step is returned as it is.
+ */
+function withDaily(step: ArmyStep, record: DailyRecord | undefined): ArmyStep {
+    const attempt = armyDailyAttempt(step.receipt);
+    if (!attempt) return step;
+    // Writing over a record nobody read would lose the best day.
+    if (!record) throw new Error('A daily run steps with its record');
+    const { end, paid } = attempt;
+    if (end === undefined || paid === undefined) return { ...step, daily: playDaily(record, attempt) };
+    if (end === 'calledOff') return { ...step, daily: giveBackDaily(record, attempt.dayKey) };
+    return { ...step, daily: finishDaily(record, { ...attempt, end, paid }) };
+}
+
 /** The pick after the recruit: Spoils after a win, then the stall where it opens, then placement. */
 function afterRecruit(r: ArmyReceipt): ArmyPick | null {
     if (r.last?.outcome === 'win') return 'spoils';
     return afterSpoils(r);
 }
 
+/** Does the purse cover at least one thing on Kecleon's stall before the next bout? */
+function canBuyAtStall(r: ArmyReceipt): boolean {
+    const prices = [...armyStallOffer(r).map(p => stallPrice(p.rarity)), ...armyStallStacks(r).map(s => stackPrice(s.item))];
+    return prices.some(price => price !== null && price <= r.run.purse);
+}
+
+/**
+ * The stall where it opens, unless every item on it costs more than the
+ * purse (owner 2026-12-22): that visit is skipped. Only the way IN is
+ * decided here, so a run saved at the stall still opens on it.
+ */
 function afterSpoils(r: ArmyReceipt): ArmyPick | null {
-    return armyStallOpen(r.run) ? 'stall' : null;
+    return armyStallOpen(r.run) && canBuyAtStall(r) ? 'stall' : null;
 }
 
 /** The pick after a settle: the recruit when there is one to make, else straight on (§1.3). */
@@ -602,6 +690,26 @@ export function startArmyRunReceipt(
         paid: false,
     };
     return { ok: true, step: { receipt, moneyDelta: -fee, day: { ...day, net: day.net - fee } } };
+}
+
+/**
+ * Start the day's Daily Card (doc 64 §16.3): `startArmyRunReceipt` on the
+ * seed of `day`, with its checks, its fee and its cap, once a game day. The
+ * attempt is spent in the same save; a start refused for any reason spends
+ * nothing.
+ */
+export function startDailyRunReceipt(
+    previous: ArmyReceipt | null,
+    day: ColosseumDay,
+    record: DailyRecord,
+    bank: ColosseumBank,
+    money: number,
+): ArmyStepResult {
+    if (!armyReceiptLive(previous) && dailyStatus(record, day.dayKey) !== 'open') return refuse('dailySpent');
+    const started = startArmyRunReceipt(previous, day, dailyRunSeed(day.dayKey), bank, money);
+    if (!started.ok) return started;
+    const receipt: ArmyReceipt = { ...started.step.receipt, daily: { dayKey: day.dayKey, outcomes: [] } };
+    return { ok: true, step: withDaily({ ...started.step, receipt }, record) };
 }
 
 /** Take starter offer `index` (§1.2 R1): the army's first Pokémon, and on to bout 1's screen. */
@@ -674,9 +782,12 @@ export function buyArmyStallPiece(
     if (!fresh(r, expect)) return refuse('stale');
     if (armyPhase(r) !== 'stall') return refuse('phase');
     const piece = armyStallOffer(r)[pick];
-    if (!piece || r.stallBought.includes(pick) || uniqueSignatures(r.run.kit).has(pieceSignature(piece))) return refuse('piece');
+    if (!piece || r.stallBought.includes(pick)) return refuse('piece');
+    // The purse first: the card says it is short, so a full kit is not the reason to give.
+    if (r.run.purse < (stallPrice(piece.rarity) ?? 0)) return refuse('price');
+    if (uniqueSignatures(r.run.kit).has(pieceSignature(piece))) return refuse('piece');
     const run = buyArmyPiece(r.run, piece, replace);
-    if (!run) return refuse(r.run.kit.length >= C.kitSlots && replace === undefined ? 'piece' : 'price');
+    if (!run) return refuse('piece');
     return stay(bump(r, { run, stallBought: [...r.stallBought, pick] }), day);
 }
 
@@ -703,8 +814,9 @@ export function buyArmyStallStack(
     const stack = Number.isInteger(pick) && pick >= 0 ? armyStallStacks(r)[pick] : undefined;
     const index = C.stallPieces + pick;
     if (!stack || r.stallBought.includes(index)) return refuse('item');
+    if (r.run.purse < stackPrice(stack.item)) return refuse('price');
     const run = buyArmyStack(r.run, stack, replace);
-    if (!run) return refuse(addToPouch(r.run.items, stack, replace) ? 'price' : 'item');
+    if (!run) return refuse('item');
     return stay(bump(r, { run, stallBought: [...r.stallBought, index] }), day);
 }
 
@@ -716,7 +828,7 @@ export function closeArmyStall(r: ArmyReceipt, expect: ArmyExpect, day: Colosseu
 
 /** What Start seals with the bout. */
 export interface ArmySeal {
-    /** `crypto.getRandomValues` at Start: the bout's whole randomness. */
+    /** `crypto.getRandomValues` at Start: the bout's whole randomness. A daily run ignores it and derives its own. */
     seed: number;
     /** The army's placed tiles (unpriced, §2.1 C1); absent is the default line-up. */
     formation?: GridPosition[];
@@ -738,7 +850,8 @@ export function sealArmyBout(
 ): ArmyStepResult {
     if (!fresh(r, expect)) return refuse('stale');
     if (armyPhase(r) !== 'place') return refuse('phase');
-    if (!Number.isSafeInteger(seal.seed)) return refuse('seed');
+    const seed = r.daily ? dailyBoutSeed(r.runSeed, r.run.bout) : seal.seed;
+    if (!Number.isSafeInteger(seed)) return refuse('seed');
     const opponent = armyNextOpponent(r, bank);
     if (!opponent) return refuse('card');
     const matchup = armyMatchup(bank, r.run.army, opponent);
@@ -751,7 +864,7 @@ export function sealArmyBout(
     if (seal.finalBet && stake === null) return refuse('bet');
     const boutRecord: ArmyBoutRecord = {
         bout: r.run.bout,
-        seed: seal.seed | 0,
+        seed: seed | 0,
         matchupId: matchup.id,
         ...(seal.formation ? { formation: seal.formation.map(t => ({ x: t.x, y: t.y })) } : {}),
         ...(seal.finalBet && stake !== null ? { finalBet: { stake } } : {}),
@@ -763,7 +876,8 @@ export function sealArmyBout(
  * Settle the sealed bout on its winner (the army is Red). Keyed by the
  * bout's own seed, not by `rev`: a reload replays the same seed and must
  * settle exactly once, and a second settle finds no open bout. The run then
- * waits on the bout's recruit (win, lose or draw: one more Pokémon).
+ * waits on the bout's recruit (win, lose or draw: one more Pokémon). A daily
+ * run needs the save's `dailyRecord`, as every step that can end one does.
  */
 export function settleArmyBout(
     r: ArmyReceipt,
@@ -771,6 +885,7 @@ export function settleArmyBout(
     winner: ColosseumSide | null,
     bank: ColosseumBank,
     day: ColosseumDay,
+    dailyRecord?: DailyRecord,
 ): ArmyStepResult {
     const record = r.boutRecord;
     if (!record || r.run.over) return refuse('phase');
@@ -785,16 +900,18 @@ export function settleArmyBout(
         prize: run.over ? 0 : run.purse - r.run.purse,
         ...(record.finalBet ? { bet: true as const } : {}),
     };
-    const next = bump(r, { run, boutRecord: null, last, pick: null });
-    return { ok: true, step: finish(run.over ? next : { ...next, pick: afterSettle(next, bank) }, day) };
+    const daily = r.daily && { ...r.daily, outcomes: [...r.daily.outcomes, dailyOutcome(outcome)] };
+    const next = bump(r, { run, boutRecord: null, last, pick: null, ...(daily ? { daily } : {}) });
+    const step = finish(run.over ? next : { ...next, pick: afterSettle(next, bank) }, day);
+    return { ok: true, step: withDaily(step, dailyRecord) };
 }
 
 /** Walk out with the purse: between any two bouts, never mid-bout (and so never after the Final's seed). */
-export function cashOutArmyRun(r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay): ArmyStepResult {
+export function cashOutArmyRun(r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay, dailyRecord?: DailyRecord): ArmyStepResult {
     if (!fresh(r, expect)) return refuse('stale');
     const phase = armyPhase(r);
     if (phase === 'bout' || phase === 'over') return refuse('phase');
-    return { ok: true, step: finish(bump(r, { run: cashOutArmy(r.run) }), day) };
+    return { ok: true, step: withDaily(finish(bump(r, { run: cashOutArmy(r.run) }), day), dailyRecord) };
 }
 
 /**
@@ -803,12 +920,12 @@ export function cashOutArmyRun(r: ArmyReceipt, expect: ArmyExpect, day: Colosseu
  * its seed's). The purse is paid as a cash out with the entry fee returned,
  * and a sealed bout, the Final bet included, is returned unplayed. Refused
  * while the card still resolves, so it is never a way out of a bout going
- * badly.
+ * badly. A Daily Card called off gives the day's attempt back too.
  */
-export function callOffArmyRun(r: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay): ArmyStepResult {
-    if (r.run.over) return r.paid ? refuse('phase') : { ok: true, step: finish(r, day) };
+export function callOffArmyRun(r: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay, dailyRecord?: DailyRecord): ArmyStepResult {
+    if (r.run.over) return r.paid ? refuse('phase') : { ok: true, step: withDaily(finish(r, day), dailyRecord) };
     if (armyCard(r, bank)) return refuse('phase');
-    return { ok: true, step: finish(bump(r, { run: callOffArmy(r.run) }), day) };
+    return { ok: true, step: withDaily(finish(bump(r, { run: callOffArmy(r.run) }), day), dailyRecord) };
 }
 
 // ─── Hop-in on the bout record (`colosseum-hop-in.ts`) ─────────────────────

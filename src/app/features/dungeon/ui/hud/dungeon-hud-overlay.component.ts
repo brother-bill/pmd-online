@@ -9,6 +9,7 @@ import {
     computed,
     effect,
     inject,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -22,6 +23,7 @@ import {
     LibGamepadService,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
+    LibToolTipDirective,
 } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
@@ -76,6 +78,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
+import { slimSlotCount } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -140,7 +143,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 @Component({
     selector: 'app-dungeon-hud-overlay',
     standalone: true,
-    imports: [
+    imports: [LibToolTipDirective,
         DungeonStatusPanelComponent,
         DungeonGroundMenuComponent,
         DungeonMinimapComponent,
@@ -188,7 +191,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         <div
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
-            [class.portrait]="layout.phone() && layout.portrait()">
+            [class.portrait]="layout.phone() && layout.portrait()"
+            [class.sideways]="layout.sideways()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
                 <!-- The party panel (owner 2026-11-04: the team "should move
                      to the top left in the same container as in combat /
@@ -234,7 +238,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         aria-controls="dhud-side-panel"
                         [attr.aria-expanded]="!sideCompact()"
                         [attr.aria-label]="t(sideCompact() ? 'dungeon.hud.side.expand' : 'dungeon.hud.side.collapse')"
-                        [title]="sideFoldHint()"
+                        [libTooltip]="sideFoldHint()" libTooltipPassEscape
                         (mousedown)="$event.preventDefault()"
                         (click)="toggleSide()">
                         <app-hud-icon [name]="sideCompact() ? 'chevron-right' : 'chevron-left'" />
@@ -262,7 +266,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             <div class="hud-region requests-slot" [class.folded]="layout.hudFolded()">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
-            <div class="hud-region bar-slot" [class.folded]="barFolded()">
+            <div class="hud-region bar-slot" [class.folded]="barFolded()"
+                [class.under-wheel]="layout.sideways() && store.moveWheelOpen()">
                 <!-- Face in place, with its key, on the bar's top edge, and
                      Skip tutorial beside it on a tutorial floor (R70). -->
                 <div class="bar-top">
@@ -274,15 +279,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <!-- The bar (owner 2026-11-04: shorter, opaque, a richer
                      blue): the move cards and the quick items, a gem
                      divider between. The leader moved to the party panel. -->
-                <div class="bottom-bar">
+                <!-- On a touch phone on its side it is put away (doc 69 §7):
+                     L, R and START reach everything in it. Turned on in
+                     Settings, Controls it is one slim row of the same
+                     buttons. Hidden, not removed: a connected keyboard's or
+                     pad's keys still press it. -->
+                <div class="bottom-bar" [hidden]="barAway()">
                     <app-dungeon-move-cards
                         class="bar-cell"
+                        [slim]="layout.sideways()"
                         data-hud-group="moves"
                         (restore)="onMoveRestore($event)"
                         (click)="onMovesClick($event)" />
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
+                        [slimSlots]="layout.sideways() ? slimSlots() : null"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
                         (useStack)="onStripStack($event.cell, $event.bagIndex)"
                         (choose)="onChooseQuickSlot($event.slot)"
@@ -340,6 +352,15 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                applies: its media block below sets them aside. */
             $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
             $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
+            /* A touch phone on its side (doc 69 §7): how far the bar keeps in
+               from each edge of the frame to stand between the deck's
+               corners, above START and ! (barBand in touch-deck-band.ts, on
+               :root in client px; the canvas box is the viewport there, so
+               over --ui-scale it is design px from the box's edges, less the
+               frame's own gutter). 0 with no deck drawn. */
+            $deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+            $deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+            $deck-bar-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
             /* The bar row: the bar and the Face strip over it. */
             $bar-row: chrome.$bar-height + 56px;
             /* The party column's right edge (the open panel and its tab),
@@ -652,6 +673,28 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
             }
 
+            .bottom-bar[hidden] {
+                display: none;
+            }
+
+            /* A touch phone on its side (doc 69 §7): one slim row of moves
+               and quick slots, each its own solid button, with no panel
+               round them, so the floor shows between and above. */
+            .hud-frame.sideways .bottom-bar:not([hidden]) {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: calc(3 * var(--ui-real-px, 1px));
+                padding: 0;
+                border: 0;
+                background: none;
+                box-shadow: none;
+            }
+
+            .hud-frame.sideways .bar-divider {
+                display: none;
+            }
+
             /* A touch screen held sideways anchors the dock to the TOP right
                instead (the virtual diamond owns the bottom-right), and its
                reach is measured from that edge: the map starts under it. */
@@ -680,6 +723,82 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
                 .bar-slot {
                     max-width: 100%;
+                }
+
+                /* The slim row stands in the middle column the touch deck
+                   leaves (doc 69 §7): right of the stick and L, left of the
+                   diamond and R, above START and !, centered there. */
+                .hud-frame.sideways .bar-slot {
+                    margin-left: $deck-bar-left;
+                    margin-right: $deck-bar-right;
+                    margin-bottom: $deck-bar-bottom;
+                    /* The whole column, which sizes nothing: this slot spans
+                       all three of the frame's max-content columns, and its
+                       content plus those margins counted toward them, so
+                       the frame grew past the screen and the bar with it
+                       (measured at 640x360: 509 CSS px, over the diamond).
+                       Contained, it counts its margins only. */
+                    justify-self: stretch;
+                    contain: inline-size;
+                    max-width: none;
+                    /* Inside, one column as wide as the row, never wider than
+                       the slot, centered. */
+                    display: grid;
+                    grid-template-columns: minmax(0, max-content);
+                    justify-content: center;
+                }
+            }
+
+            /* A phone on its side, the rest of the frame (doc 69 §7, owner
+               2026-12-22). The deck publishes how far down each edge is free
+               (--pmd-touch-shoulder-room, to L and R; --pmd-touch-edge-room,
+               to the stick): nothing at an edge runs past them. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                $shoulder-room: calc(var(--pmd-touch-shoulder-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
+                $edge-room: calc(var(--pmd-touch-edge-room, 50vh) / var(--ui-scale, 1) - #{$phone-gutter});
+
+                /* Folded to its faces, the party column is narrow enough to
+                   run down past L to the stick; open, it stops over L. */
+                .hud-frame.sideways .party-region {
+                    max-height: $edge-room;
+                }
+
+                .hud-frame.sideways .party-region:has(.side-panel:not(.compact)) {
+                    max-height: $shoulder-room;
+                }
+
+                .hud-frame.sideways .side-panel.compact {
+                    padding-block: 6px 8px;
+                    gap: 4px;
+                }
+
+                /* The requests stand LEFT of the map, under HP and Belly:
+                   under the map there is one line of room before R at
+                   640x360, and four rescues ran on over R and X. */
+                .hud-frame.sideways .requests-slot {
+                    /* Out of the flow, so a long list moves neither HP and
+                       Belly nor the map. */
+                    position: absolute;
+                    grid-area: 1 / 1 / -1 / -1;
+                    $under-pill: calc(var(--hud-pill-block-end, 30px) / var(--ui-scale, 1) - #{$phone-gutter} + 6px);
+                    top: $under-pill;
+                    right: calc(var(--dhud-map-inline, 0px) + 6px);
+                    width: max-content;
+                    max-width: 380px;
+                    max-height: calc(#{$shoulder-room} - #{$under-pill});
+                }
+
+                .hud-frame.sideways .banner-slot {
+                    z-index: 1;
+                }
+
+                .hud-frame.sideways .toolbar-row {
+                    margin-bottom: 4px;
+                }
+
+                /* A wheel's own hint and spokes stand where the bar is */
+                .hud-frame.sideways .bar-slot.under-wheel {
+                    opacity: 0;
                 }
             }
 
@@ -750,6 +869,14 @@ export class DungeonHudOverlayComponent {
     }
 
     /** The story box sits over the bar in any scene, on any screen. */
+    /** The bar is put away: a touch phone on its side whose player has not asked for the slim row. */
+    protected readonly barAway = computed(
+        () => this.layout.sideways() && this.ui.dungeonHudPrefs(true).slimBar === 'collapsed',
+    );
+
+    /** How many quick slots fit beside the moves on the slim row (`slimSlotCount`). */
+    protected readonly slimSlots = signal(0);
+
     protected readonly barFolded = computed(() => this.layout.hudFolded() || this.store.cutsceneActive());
 
     /** The group HUD focus mode is on, while it is on. */
@@ -833,6 +960,10 @@ export class DungeonHudOverlayComponent {
         if (!box) return;
         const live = this.store.dungeonActive();
         const boxRect = box.getBoundingClientRect();
+        // The map's own width, in design px, for the requests that stand
+        // beside it on a phone on its side; 0 while it is hidden.
+        const map = live ? this.host.querySelector<HTMLElement>('.map-slot') : null;
+        this.host.style.setProperty('--dhud-map-inline', `${map?.offsetWidth ?? 0}px`);
         const party = live ? this.host.querySelector<HTMLElement>('.side-wrap') : null;
         const pill = live ? this.host.querySelector<HTMLElement>('.pill-slot') : null;
         const end = party ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
@@ -853,8 +984,9 @@ export class DungeonHudOverlayComponent {
             this.publishPartyEnd();
             this.publishTopLane();
             const bar = this.host.querySelector<HTMLElement>('.bar-slot');
+            if (bar && this.layout.sideways()) this.slimSlots.set(slimSlotCount(bar.getBoundingClientRect().width));
             const cover =
-                !bar || this.barFolded() || !this.store.dungeonActive()
+                !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()
                     ? 0
                     : hudBarCover(bar.getBoundingClientRect().top, this.host.getBoundingClientRect());
             const was = this.store.hudBarCover();
@@ -879,6 +1011,7 @@ export class DungeonHudOverlayComponent {
             const track = afterRenderEffect(() => {
                 this.store.dungeonActive();
                 this.barFolded();
+                this.barAway();
                 this.hasTeam();
                 this.sideCompact();
                 this.layout.phone();
@@ -891,7 +1024,12 @@ export class DungeonHudOverlayComponent {
                     }
                     const side = this.host.querySelector('.side-panel');
                     const pill = this.host.querySelector('.pill-slot');
-                    const parts = [...(side ? [side, ...Array.from(side.children)] : []), ...(pill ? [pill] : [])];
+                    const map = this.host.querySelector('.map-slot');
+                    const parts = [
+                        ...(side ? [side, ...Array.from(side.children)] : []),
+                        ...(pill ? [pill] : []),
+                        ...(map ? [map] : []),
+                    ];
                     if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
                         for (const part of partyParts) observer.unobserve(part);
                         for (const part of parts) observer.observe(part);

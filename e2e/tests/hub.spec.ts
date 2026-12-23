@@ -157,8 +157,10 @@ test.describe('hub stations (doc 08)', () => {
                         grid.getAttribute('data-pmd-tile-cols'),
                         tile.boundingBox(),
                     ]);
+                    const before = layout.tileWidth;
                     layout = { columns: Number(measured?.split('x')[0]), tileWidth: box?.width ?? 0 };
-                    return fitted !== null && Number(fitted) === layout.columns;
+                    // The same width twice: a dialog still opening is a little smaller.
+                    return fitted !== null && Number(fitted) === layout.columns && layout.tileWidth === before;
                 })
                 .toBe(true);
             return layout;

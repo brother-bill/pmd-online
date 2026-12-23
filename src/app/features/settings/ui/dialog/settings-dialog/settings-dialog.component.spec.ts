@@ -21,6 +21,7 @@ import { FakeFriendMessages } from '../../../../../../testing/fake-friend-messag
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
+import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../dev-tools/services/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../../../shared/lib/input/scope-phaser-keyboard';
@@ -649,6 +650,25 @@ describe('Settings screen options', () => {
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.restoreAllMocks();
+    });
+
+    it('offers the slim dungeon row on a phone alone, off until it is asked for, and the device keeps it', async () => {
+        await open({ touch: true }, 'controls');
+        const box = () => document.querySelector<HTMLInputElement>('#slim-bar-toggle');
+        expect(box(), 'a tablet').toBeNull();
+        dialogs.closeAll();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+
+        TestBed.overrideProvider(PhoneLayoutService, { useValue: { phone: signal(true) } });
+        await open({ touch: true }, 'controls');
+        expect(box()!.checked).toBe(false);
+        expect(document.getElementById(box()!.getAttribute('aria-describedby')!)).not.toBeNull();
+        box()!.click();
+        expect(settings.dungeonHudPrefs(true).slimBar).toBe('expanded');
+        box()!.click();
+        expect(settings.dungeonHudPrefs(true).slimBar).toBe('collapsed');
+        localStorage.removeItem('pmd:ui-settings');
     });
 
     it('offers neither screen row on a desktop', async () => {
@@ -1862,6 +1882,7 @@ describe('Settings tabs', () => {
             ['Run', 'Shift'],
             ['Message history', 'T'],
             ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
+            ['Show performance', 'Ctrl + Shift + F'],
         ]);
         TestBed.inject(InputDeviceService).use('gamepad');
         await TestBed.inject(ApplicationRef).whenStable();
@@ -1877,6 +1898,7 @@ describe('Settings tabs', () => {
             'Ⓑ',
             '',
             'No button until you set one in Change controls',
+            'Settings → Video → Show performance',
         ]);
         // The two quick wheels by touch (#6105): L the moves, R the items.
         TestBed.inject(InputDeviceService).use('touch');

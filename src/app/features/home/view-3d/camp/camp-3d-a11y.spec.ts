@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
 import { enTranslation } from '../../../../../testing/fakes/translation';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The camp's 3D view for a keyboard, a screen reader and a finger (ticket
@@ -69,10 +70,12 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
         const description = r.el.querySelector(`#${describedBy}`)!;
         expect(description.hasAttribute('hidden')).toBe(true);
         expect(description.textContent).toBe(
-            'Walk with the arrow keys or W, A, S, D. Use E to interact, Comma and Full stop to turn the camera, and J to return to 2D.',
+            'Walk with the arrow keys or W, A, S, D. Use E to interact, and Comma and Full stop to turn the camera.',
         );
         const shortcuts = canvas.getAttribute('aria-keyshortcuts')!.split(' ');
-        for (const key of ['ArrowUp', 'W', 'E', 'J', ',', '.', '=', '-', 'C']) expect(shortcuts).toContain(key);
+        for (const key of ['ArrowUp', 'W', 'E', ',', '.', '=', '-', 'C']) expect(shortcuts).toContain(key);
+        // Nothing here leads to 2D.
+        expect(shortcuts).not.toContain('J');
         // A remap re-labels both.
         r.bindings.setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { keys: ['['] });
         r.fixture.detectChanges();
@@ -126,7 +129,7 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
         const icons = [...group.querySelectorAll('lib-icon')];
         expect(icons).toHaveLength(buttons.length);
         for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true');
-        for (const button of buttons.filter(b => b.hasAttribute('aria-label'))) expect(button.title).toBe(button.getAttribute('aria-label'));
+        for (const button of buttons.filter(b => b.hasAttribute('aria-label'))) expect(tooltipText(button)).toBe(button.getAttribute('aria-label'));
     });
 
     it('a lost context takes no focus with it', async () => {

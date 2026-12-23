@@ -66,7 +66,7 @@ What stays open is in doc 88 §11.
 | `damageTakenScale` | 8 | adapt | the `reflect` / `lightScreen` halving, as a permanent source: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`, which Brick Break and a pierce do not pass | yes |
 | `typeMatchupUp` | 8 | adapt | Scrappy's and Miracle Eye's neutral slot (EoS gives no multiplier): `exclusiveTypeMatchups` (`exclusive-mechanics.ts`), handed to `pmd-damage.ts` as `attackerMatchups` by `bagMatchupsOf` in `strike-inputs.ts` | yes |
 | `xpScale` | 7 | new | the item's share added to an Exp. award beside Exp. Elite's: `exclusiveXpScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.grantPartyExperience` | yes |
-| `berryHeal` | 6 | new | a flat heal beside Cheek Pouch's, on Berries and Apples: `eatingHeals` in `item-use-handler.ts` | yes |
+| `berryHeal` | 6 | new | a flat heal beside Cheek Pouch's, on everything eaten or drunk: `eatingHeals` in `item-use-handler.ts` | yes |
 | `xpOnDamage` | 6 | adapt | beside the Joy Ribbon's `xpFromDamage`, a flat amount a hit: `CombatResolver.earnFromHit` (`exclusiveXpOnDamage`) | yes |
 | `boxDropUp` | 5 | adapt | the Treasure Box roll's chance, multiplied for the Pokémon that made the knockout: `exclusiveBoxDropScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.rollTreasureBoxDrop` | yes |
 | `drainFull` | 5 | new | the draining move's heal in `CombatResolver`: all the damage dealt in place of the move's share; Liquid Ooze still takes the share | yes |
@@ -94,7 +94,7 @@ What stays open is in doc 88 §11.
 | `moveReflect` | 1 | adapt | EoS's Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user | yes |
 | `speedUpWhenHit` | 1 | adapt | a timed travel level, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`) | yes |
 | `statDropImmunity` | 1 | exists | ability kind `statDropImmunity` (Clear Body), given by the bag (`exclusive-mechanics.ts`) through `mechanicsOf` in `ability-engine.ts` | yes |
-| `statMovesShareParty` | 1 | new | a self move that raises stats lands on the team on the floor too: `CombatResolver.shareStatMove` | yes |
+| `statMovesShareParty` | 1 | new | a move used on the user lands on the team on the floor too: `CombatResolver.selfMoveShare`, for the moves `isSharedSelfMove` names | yes |
 | `statusReflect` | 1 | adapt | Magic Bounce's bounce of a `reflectable` status move, on a chance: `CombatResolver.itemTurnsMove` (EoS bounces the move, not a status already taken) | yes |
 | `typeShiftResist` | 1 | new | Conversion 2's table after each hit: `exclusive-type-shift.ts` writes the body's one type (`EntityStats.typeShift`), and `retypedContext` (`live-types.ts`) tells `pmd-damage.ts`, which builds a body from its species | yes |
 | `waterCure` | 1 | new | every affliction off at the end of each turn on a water tile: `TurnEngine.applyWaterItems` | yes |
@@ -274,7 +274,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Heatran | Searing Ring | 500 | 3 | Heatran | full HP on each new floor | Zero Isle West B25F, locked chamber (Key) | built |
 | Regigigas | Ancient Ring | 501 | 3 | Regigigas | immune to every status | Concealed Ruins B29F, locked chamber (Key) | built |
 | Giratina | Nether Veil | 502 | 3 | Giratina | an attacker sometimes gets Constriction | Zero Isle West B25F, locked chamber (Key) | verified |
-| Cresselia | Lunar Veil | 503 | 3 | Cresselia | stat-raising moves reach the whole party | Spacial Rift Deep Spacial Rift 9, locked chamber (Key) | verified |
+| Cresselia | Lunar Veil | 503 | 3 | Cresselia | moves used on itself reach the whole party | Spacial Rift Deep Spacial Rift 9, locked chamber (Key) | verified |
 | Darkrai | Eclipse Robe | 505 | 3 | Darkrai | an attacker sometimes gets Nightmare | Zero Isle North B22F, locked chamber (Key) | built |
 
 ## Species items
@@ -591,11 +591,11 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Azumarill | Dotted Scarf | 869 | 3 | Azumarill, Azurill, Marill | Electric damage heals instead | swap: Azuma-Dew + Azuma-Card + Stream Charm | built |
 | Plusle | Plusle Tail | 870 | 1 | Plusle | Def +3 | Treasure Box | built |
 | Plusle | Plusle Card | 871 | 1 | Plusle | Sp. Def +3 | Treasure Box | built |
-| Plusle | Cheer Rock | 872 | 2 | Plusle | Exp. Points ×1.1 | swap: Plusle Tail + Plusle Card | built |
+| Plusle | Cheer Rock | 872 | 2 | Plusle | Exp. Points ×1.12 | swap: Plusle Tail + Plusle Card | built |
 | Plusle | Pulse Bow | 873 | 3 | Plusle | damage sometimes gives 1 PP back to one move | swap: Plusle Tail + Plusle Card + Cheer Rock | verified |
 | Minun | Minun Tail | 874 | 1 | Minun | Def +3 | Treasure Box | built |
 | Minun | Minun Card | 875 | 1 | Minun | Sp. Def +3 | Treasure Box | built |
-| Minun | Volt Heart | 876 | 2 | Minun | Exp. Points ×1.1 | swap: Minun Tail + Minun Card | built |
+| Minun | Volt Heart | 876 | 2 | Minun | Exp. Points ×1.12 | swap: Minun Tail + Minun Card | built |
 | Minun | Spark Tie | 877 | 3 | Minun | damage sometimes gives 1 PP back to one move | swap: Minun Tail + Minun Card + Volt Heart | built |
 | Castform | Cast-Dew | 878 | 1 | Castform | Def +3 | Treasure Box | built |
 | Castform | Cast-Card | 879 | 1 | Castform | Sp. Def +3 | Treasure Box | built |
@@ -733,10 +733,10 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Donphan | Donphan Card | 1011 | 1 | Donphan, Phanpy | Sp. Def +3 | Treasure Box | built |
 | Donphan | Don-Crest | 1012 | 2 | Donphan, Phanpy | Sp. Atk +5, Sp. Def +3 | swap: Donphan Card + Donphan Fang | built |
 | Donphan | Armor Scarf | 1013 | 3 | Donphan, Phanpy | Grass damage heals instead | swap: Donphan Fang + Donphan Card + Don-Crest | built |
-| Caterpie | Cater-Belt | 1014 | 3 | Butterfree, Caterpie, Metapod | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | verified |
+| Caterpie | Cater-Belt | 1014 | 3 | Butterfree, Caterpie, Metapod | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | verified |
 | Metapod | Defense Bow | 1015 | 3 | Butterfree, Caterpie, Metapod | max HP +10 | swap: any 5 exclusive items | built |
 | Butterfree | Glittery Bow | 1016 | 3 | Butterfree, Caterpie, Metapod | Rock damage heals instead | swap: any 5 exclusive items | built |
-| Weedle | Weedle Bow | 1017 | 3 | Beedrill, Kakuna, Weedle | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
+| Weedle | Weedle Bow | 1017 | 3 | Beedrill, Kakuna, Weedle | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | built |
 | Kakuna | Kakuna Scarf | 1018 | 3 | Beedrill, Kakuna, Weedle | thrown items bounce off | swap: any 5 exclusive items | built |
 | Beedrill | Charge Scarf | 1019 | 3 | Beedrill, Kakuna, Weedle | Rock damage heals instead | swap: any 5 exclusive items | built |
 | Pidgey | Pidgey Bow | 1020 | 3 | Pidgeot, Pidgeotto, Pidgey | protected from thrown items | swap: any 5 exclusive items | built |
@@ -771,7 +771,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Golduck | Paddle Scarf | 1049 | 3 | Golduck, Psyduck | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Mankey | Mankey Torc | 1050 | 3 | Mankey, Primeape | an attacker sometimes gets cringe | swap: any 5 exclusive items | built |
 | Primeape | Nullify Belt | 1051 | 3 | Mankey, Primeape | Psychic damage heals instead | swap: any 5 exclusive items | built |
-| Growlithe | Growl-Scarf | 1052 | 3 | Arcanine, Growlithe | Exp. Points ×1.1 | swap: any 5 exclusive items | verified |
+| Growlithe | Growl-Scarf | 1052 | 3 | Arcanine, Growlithe | Exp. Points ×1.12 | swap: any 5 exclusive items | verified |
 | Arcanine | Legend Bow | 1053 | 3 | Arcanine, Growlithe | Water damage heals instead | swap: any 5 exclusive items | built |
 | Poliwag | Damp Bow | 1054 | 3 | Politoed, Poliwag, Poliwhirl, Poliwrath | evasion +2 in Rain | swap: any 5 exclusive items | verified |
 | Poliwhirl | Poli-Bow | 1055 | 3 | Politoed, Poliwag, Poliwhirl, Poliwrath | an attacker sometimes gets confusion | swap: any 5 exclusive items | built |
@@ -783,7 +783,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Machoke | Strong Belt | 1061 | 3 | Machamp, Machoke, Machop | moves pass Reflect and Light Screen | swap: any 5 exclusive items | built |
 | Machamp | Machamp Belt | 1062 | 3 | Machamp, Machoke, Machop | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Bellsprout | Bell-Bow | 1063 | 3 | Bellsprout, Victreebel, Weepinbell | explosions do half damage, its own too | swap: any 5 exclusive items | built |
-| Weepinbell | Digest Scarf | 1064 | 3 | Bellsprout, Victreebel, Weepinbell | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
+| Weepinbell | Digest Scarf | 1064 | 3 | Bellsprout, Victreebel, Weepinbell | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | built |
 | Victreebel | Victree-Torc | 1065 | 3 | Bellsprout, Victreebel, Weepinbell | Fire damage heals instead | swap: any 5 exclusive items | built |
 | Tentacool | Tangle Bow | 1066 | 3 | Tentacool, Tentacruel | an attacker sometimes gets Shadow Hold | swap: any 5 exclusive items | built |
 | Tentacruel | Tenta-Cape | 1067 | 3 | Tentacool, Tentacruel | Psychic damage heals instead | swap: any 5 exclusive items | built |
@@ -886,11 +886,11 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Snubbull | Snub-Cape | 1164 | 3 | Granbull, Snubbull | moves sometimes use no PP | swap: any 5 exclusive items | built |
 | Granbull | Stern Sash | 1165 | 3 | Granbull, Snubbull | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Qwilfish | Qwilfish Bow | 1166 | 3 | Qwilfish | thrown items bounce off | swap: any 5 exclusive items | built |
-| Shuckle | Shuckle Bow | 1167 | 3 | Shuckle | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
+| Shuckle | Shuckle Bow | 1167 | 3 | Shuckle | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | built |
 | Heracross | Horn Torc | 1168 | 3 | Heracross | moves pass Reflect and Light Screen | swap: any 5 exclusive items | built |
-| Slugma | Lava Bow | 1169 | 3 | Magcargo, Slugma | Exp. Points ×1.1 | swap: any 5 exclusive items | built |
+| Slugma | Lava Bow | 1169 | 3 | Magcargo, Slugma | Exp. Points ×1.12 | swap: any 5 exclusive items | built |
 | Magcargo | Torrid Scarf | 1170 | 3 | Magcargo, Slugma | Water damage heals instead | swap: any 5 exclusive items | built |
-| Swinub | Frigid Bow | 1171 | 3 | Mamoswine, Piloswine, Swinub | Exp. Points ×1.1 | swap: any 5 exclusive items | built |
+| Swinub | Frigid Bow | 1171 | 3 | Mamoswine, Piloswine, Swinub | Exp. Points ×1.12 | swap: any 5 exclusive items | built |
 | Piloswine | Frost Torc | 1172 | 3 | Mamoswine, Piloswine, Swinub | an attacker sometimes gets freeze | swap: any 5 exclusive items | built |
 | Corsola | Eager Brooch | 1173 | 3 | Corsola | no weather damage | swap: any 5 exclusive items | built |
 | Remoraid | Reach Bow | 1174 | 3 | Octillery, Remoraid | Long Toss: thrown items fly until something stops them | swap: any 5 exclusive items | built |
@@ -911,7 +911,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Mightyena | Dark Fang | 1189 | 3 | Mightyena, Poochyena | Fighting damage heals instead | swap: any 5 exclusive items | built |
 | Zigzagoon | Merry Scarf | 1190 | 3 | Linoone, Zigzagoon | Pickup sometimes works with full hands, into the bag | swap: any 5 exclusive items | verified |
 | Linoone | Linoone Ruff | 1191 | 3 | Linoone, Zigzagoon | Fighting damage heals instead | swap: any 5 exclusive items | built |
-| Wurmple | Wurmple Bow | 1192 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | Exp. Points ×1.1 | swap: any 5 exclusive items | built |
+| Wurmple | Wurmple Bow | 1192 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | Exp. Points ×1.12 | swap: any 5 exclusive items | built |
 | Silcoon | Tough Scarf | 1193 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | no critical hits taken | swap: any 5 exclusive items | built |
 | Beautifly | Vivid Silk | 1194 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | Rock damage heals instead | swap: any 5 exclusive items | built |
 | Cascoon | Guard Bow | 1195 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | no weather damage | swap: any 5 exclusive items | built |
@@ -957,7 +957,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Volbeat | Neon Scarf | 1235 | 3 | Volbeat | foes drop more Poké | swap: any 5 exclusive items | built |
 | Illumise | Evening Bow | 1236 | 3 | Illumise | no critical hits taken | swap: any 5 exclusive items | built |
 | Roselia | Thorned Torc | 1237 | 3 | Budew, Roselia, Roserade | 1/4 of physical damage returned | swap: any 5 exclusive items | built |
-| Gulpin | Gulpin Bow | 1238 | 3 | Gulpin, Swalot | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
+| Gulpin | Gulpin Bow | 1238 | 3 | Gulpin, Swalot | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | built |
 | Swalot | Swalot Belt | 1239 | 3 | Gulpin, Swalot | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Carvanha | Carva-Sash | 1240 | 3 | Carvanha, Sharpedo | speed +1 level in Rain | swap: any 5 exclusive items | built |
 | Sharpedo | Vicious Bow | 1241 | 3 | Carvanha, Sharpedo | Bug damage heals instead | swap: any 5 exclusive items | built |
@@ -1053,7 +1053,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Drapion | Dust Scarf | 1331 | 3 | Drapion, Skorupi | Ground damage heals instead | swap: any 5 exclusive items | built |
 | Croagunk | Croa-Torc | 1332 | 3 | Croagunk, Toxicroak | no critical hits taken | swap: any 5 exclusive items | built |
 | Toxicroak | Toxi-Belt | 1333 | 3 | Croagunk, Toxicroak | Psychic damage heals instead | swap: any 5 exclusive items | built |
-| Carnivine | Carni-Bow | 1334 | 3 | Carnivine | Berries and Apples also heal 10 HP | swap: any 5 exclusive items | built |
+| Carnivine | Carni-Bow | 1334 | 3 | Carnivine | any Berry, seed, drink, Gummi or other food also heals 10 HP | swap: any 5 exclusive items | built |
 | Finneon | Swim Bow | 1335 | 3 | Finneon, Lumineon | speed +1 level in Rain | swap: any 5 exclusive items | built |
 | Lumineon | Lumi-Torc | 1336 | 3 | Finneon, Lumineon | Electric damage heals instead | swap: any 5 exclusive items | built |
 | Snover | Snowy Torc | 1337 | 3 | Abomasnow, Snover | attacks twice in Hail | swap: any 5 exclusive items | built |

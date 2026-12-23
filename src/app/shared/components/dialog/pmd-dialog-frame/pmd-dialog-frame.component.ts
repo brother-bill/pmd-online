@@ -5,11 +5,14 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
+    afterRenderEffect,
     computed,
     effect,
     inject,
     input,
+    linkedSignal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { MediaMatcher } from '@angular/cdk/layout';
@@ -19,6 +22,7 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
+import { FootPager } from './foot-pager';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
@@ -50,6 +54,16 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   A footer that is only a live region with nothing in it right now (the
  *   Trade Post's notice line) sets `quietFooter`: the band is not drawn and
  *   takes no height, and the region stays in the DOM for the next notice.
+ *
+ * ## The pager in the footer
+ *
+ * A dialog's page rail (`app-pmd-cursor-rail`) stands in the footer when the
+ * dialog has one with room for it (owner, 2026-12-22), as the shared pager of
+ * a dialog with two lists always has. The consumer writes the rail under its
+ * list and does nothing else: `FootPager` moves it, and has the conditions. A
+ * dialog may also project a rail into the footer itself (the register, the
+ * Guild Roll). On a phone's filled screen a footer with a pager in it sits at
+ * the foot of the screen when the content is shorter.
  *
  * ## The X: the one Close
  *
@@ -222,6 +236,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  * — the Play Yard's chess board was the report ("the regular dialog
  * padding gives us not much space to work with", playtest 2026-09-20).
  *
+ * `size="screen"` is the same workspace with no margin left at all: the
+ * whole viewport, for the 3D editors of the Dev tools. Everything said of
+ * `full` here and below holds for it.
+ *
  * Opt IN per state, not per dialog: `table-dialog` binds it to the board
  * phase only, because a full-screen panel holding four menu buttons reads
  * as broken. The input is a string union rather than a boolean for exactly
@@ -259,6 +277,14 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   heading is nested deeper than the frame can see (inside a scroll
  *   strip's track) names itself the title row with `data-pmd-frame-pin`,
  *   and that whole row pins (Set Out's strip: the title, List / Map).
+ *   A row that holds the heading AND a tab strip, so a wide screen has them
+ *   on one line, says `data-pmd-frame-split` (the Register). Held upright,
+ *   it gives up its box: the heading alone pins beside the X, and what was
+ *   with it is a row of its own under that, the column's full width. Pinned
+ *   whole, the tabs had only the room left of the X and the title sat out of
+ *   line with it (owner, 2026-12-23). On its side the row stays one line. A
+ *   strip that is a `[pmdDialogHeader]` child of its own, as most dialogs
+ *   have it, is that full-width row already and needs nothing.
  *   A dialog's own `:host` width does not reach the frame, but it does
  *   size the pane, so a host that caps its width gives it up in fill mode
  *   (the handbook's `JournalDialogComponent`).
@@ -340,14 +366,17 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
         '[class.scroll-none]': "scroll() === 'none'",
-        '[class.size-full]': "size() === 'full'",
+        '[class.size-full]': "size() !== 'auto'",
+        '[class.size-screen]': "size() === 'screen'",
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
+        '[class.foot-pager]': 'lists.footPager()',
         // A phone's screen, filled (UI_DIALOG_FILL_QUERY): see "Filling a
         // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
         '[class.pmd-frame-fill]': 'filled()',
         '[class.fill-body-rest]': "fillBody() === 'rest'",
+        '[class.fill-upright]': 'filled() && upright()',
         // The height is still settling (held or easing, `FrameHeightSmoother`).
         // An attribute, not a class: the smoother watches its own classes.
         // A boss scene reads it to frame around the box it is going to be
@@ -359,7 +388,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
              fills a phone's screen, where it is the ONE scroller and the
              title pins to its top (see "Filling a phone's screen"). -->
         <app-pmd-scroll-shell class="frame-column-shell" fill>
-            <div class="frame-column" [appPmdDialogScroll]="filled()">
+            <div class="frame-column" [appPmdDialogScroll]="filled() && !(size() === 'screen' && scroll() === 'child')">
                 <div class="frame-head">
                     @if (title()) {
                         <h2 class="frame-title">{{ title() }}</h2>
@@ -378,7 +407,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                         <ng-content />
                     </div>
                 </app-pmd-scroll-shell>
-                <div class="frame-foot">
+                <div #foot class="frame-foot">
                     @if (lists.multiple()) {
                         @if (lists.active(); as active) {
                             <app-pmd-cursor-rail
@@ -927,6 +956,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                X (1lh is its own line box). */
             :host(.pmd-frame-fill) .frame-title,
             :host(.pmd-frame-fill) .frame-head ::ng-deep > [data-pmd-frame-pin],
+            :host(.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] > :is(h1, h2, h3),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)),
             :host(.pmd-frame-fill)
@@ -951,6 +981,20 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
             }
 
+            /* A split title row held upright (data-pmd-frame-split): no box
+               of its own, so its heading is the pinned row (above) and the
+               rest of it, a tab strip, a full-width row under that. Both
+               classes, to outrank the rule that pins the row whole. */
+            :host(.pmd-frame-fill.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] {
+                display: contents;
+                position: static;
+            }
+
+            :host(.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] > :not(h1, h2, h3) {
+                flex: 0 0 auto;
+                margin-bottom: var(--ui-space-4, 8px);
+            }
+
             /* Everything else in the column sits in flow: no cap, no clip. */
             :host(.pmd-frame-fill) .frame-foot {
                 flex: 0 0 auto;
@@ -960,6 +1004,17 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
 
             :host(.pmd-frame-fill) .frame-body-shell {
                 flex: 0 0 auto;
+            }
+
+            /* A footer that holds the pager is at the foot of the screen
+               under a short list, not halfway up it. The gap above it is the
+               body's here, since an auto margin is 0 once the column scrolls. */
+            :host(.pmd-frame-fill.foot-pager) .frame-foot {
+                margin-top: auto;
+            }
+
+            :host(.pmd-frame-fill.foot-pager:not(.scroll-none, .size-full)) .frame-body-shell {
+                margin-bottom: var(--ui-space-4, 8px);
             }
 
             /* A body that scrolls or owns a child scroller is its content's
@@ -1021,6 +1076,12 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 min-height: 0;
             }
 
+            /* An editor (size="screen") windows itself to the box it is
+               given, so the column has no bar to leave room for. */
+            :host(.pmd-frame-fill.size-screen.scroll-child) .frame-column {
+                overflow-y: hidden;
+            }
+
             /* The X never scrolls: it is the frame's, outside the column, on
                the pinned title's row, clear of the column's bar. */
             :host(.pmd-frame-fill) .frame-close {
@@ -1061,9 +1122,11 @@ export class PmdDialogFrameComponent {
      * decides, by styling the `app-pmd-dialog-frame` element. 'full': the
      * frame takes its own viewport caps and trims its padding — for a
      * dialog whose content is a workspace (a board, a canvas, a map)
-     * rather than a column of controls. See the class doc.
+     * rather than a column of controls. See the class doc. 'screen': the
+     * whole safe area on every device, as a phone's fill is: for an editor,
+     * which wants all the room there is (owner 2026-12-21).
      */
-    readonly size = input<'auto' | 'full'>('auto');
+    readonly size = input<'auto' | 'full' | 'screen'>('auto');
     /**
      * The panel's look. 'modern' (default): a soft hairline edge, rounded
      * corners, and a header and footer band. 'classic': the main menu's
@@ -1114,6 +1177,13 @@ export class PmdDialogFrameComponent {
      */
     readonly fillBody = input<'screen' | 'rest'>('screen');
 
+    /** True from the first time the footer went quiet: it comes and goes, so no pager moves into it. */
+    private readonly fleetingFooter = linkedSignal<boolean, boolean>({
+        source: this.quietFooter,
+        computation: (quiet, previous) => quiet || (previous?.value ?? false),
+    });
+    private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
+
     private readonly regionName = inject(PmdDialogFrameName);
     protected readonly motion = inject(PmdDialogFrameMotion);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -1124,6 +1194,8 @@ export class PmdDialogFrameComponent {
     });
     private readonly text = inject(UI_TEXT);
     private readonly phoneScreen = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_DIALOG_FILL_QUERY);
+    /** Taller than wide: where a split title row comes apart (`data-pmd-frame-split`). */
+    protected readonly upright = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), '(orientation: portrait)');
 
     /**
      * The frame fills a phone's screen: a dialog's own frame (a frame
@@ -1132,7 +1204,7 @@ export class PmdDialogFrameComponent {
      * its layout (`phoneLayout`).
      */
     protected readonly filled = computed(
-        () => !!this.dialogRef && this.phoneLayout() === 'fill' && this.phoneScreen(),
+        () => !!this.dialogRef && (this.size() === 'screen' || (this.phoneLayout() === 'fill' && this.phoneScreen())),
     );
 
     /**
@@ -1161,9 +1233,9 @@ export class PmdDialogFrameComponent {
         if (!head) return null;
         const view = this.host.ownerDocument.defaultView;
         return (
-            Array.from(head.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *')).find(
-                el => view?.getComputedStyle(el).position === 'sticky',
-            ) ?? null
+            Array.from(
+                head.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *, [data-pmd-frame-split] > *'),
+            ).find(el => view?.getComputedStyle(el).position === 'sticky') ?? null
         );
     }
 
@@ -1196,6 +1268,9 @@ export class PmdDialogFrameComponent {
         ref.close();
     }
 
+    /** Whether the footer may take the pager at all (`FootPager`), as of the last render. */
+    private footOpen = false;
+
     /** Measures the pinned title row in fill mode (`trackPinnedRow`). */
     private pinObserver: ResizeObserver | null = null;
 
@@ -1204,6 +1279,8 @@ export class PmdDialogFrameComponent {
         // pinned title, so the title's real height is written for it.
         const injector = inject(Injector);
         effect(() => {
+            // Turning the phone changes which row pins (a split title row).
+            this.upright();
             if (!this.filled()) {
                 untracked(() => this.trackPinnedRow(null));
                 return;
@@ -1211,6 +1288,20 @@ export class PmdDialogFrameComponent {
             afterNextRender(() => this.trackPinnedRow(this.pinnedRow()), { injector });
         });
         inject(DestroyRef).onDestroy(() => this.trackPinnedRow(null));
+
+        let footPager: FootPager | null = null;
+        afterRenderEffect(() => {
+            const windowed = this.scroll() === 'none' || this.size() === 'full';
+            // A dialog's own frame: one outside a dialog (the home editor's palette) is laid out by its host.
+            const open = !!this.dialogRef && !this.fleetingFooter() && !(this.filled() && windowed && this.fillBody() === 'screen');
+            this.lists.multiple();
+            for (const rail of this.lists.rails()) rail.shown();
+            footPager ??= new FootPager(this.foot().nativeElement, this.lists, () => this.footOpen);
+            this.footOpen = open;
+            const pager = footPager;
+            untracked(() => pager.place());
+        });
+        inject(DestroyRef).onDestroy(() => footPager?.destroy());
 
         // An effect, not a one-shot: the name is usually an i18n lookup or a
         // signal (a match outcome), and it has to follow them.

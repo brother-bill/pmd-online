@@ -15,7 +15,7 @@
  *   obstacle's outside edges (left of it, right of it, above it, below it),
  *   every pairing of an x and a y, clamped into the bounds.
  * - The clear spot nearest the preferred anchor (bottom center, where a
- *   toast is looked for) wins; ties go to the earlier candidate.
+ *   toast is looked for, unless the caller names another) wins; ties go to the earlier candidate.
  * - With no clear spot (a screen full of controls) the one covering the
  *   least obstacle area wins, then the nearest. `clear` says which it was.
  */
@@ -51,6 +51,11 @@ export interface ScreenNoticePlacementInput {
     readonly size: { readonly width: number; readonly height: number };
     /** What the notice must stay off. */
     readonly obstacles: readonly NoticeRect[];
+    /**
+     * Where it stands with nothing in the way, as a share of the bounds on
+     * each axis (0 is left or top). Absent, bottom center: a toast's place.
+     */
+    readonly anchor?: { readonly x: number; readonly y: number };
 }
 
 export interface ScreenNoticePlacement {
@@ -86,6 +91,9 @@ export function placeScreenNotice(input: ScreenNoticePlacementInput): ScreenNoti
     const maxY = viewport.height - insets.bottom - margin - size.height;
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
+    const anchor = input.anchor ?? { x: 0.5, y: 1 };
+    const anchorX = minX + (maxX - minX) * anchor.x;
+    const anchorY = minY + (maxY - minY) * anchor.y;
 
     const grown = input.obstacles
         .filter(rect => rect.right > rect.left && rect.bottom > rect.top)
@@ -96,9 +104,9 @@ export function placeScreenNotice(input: ScreenNoticePlacementInput): ScreenNoti
             bottom: rect.bottom + margin,
         }));
 
-    // The bottom center first, so it wins a tie.
-    const xs = [midX, minX, maxX];
-    const ys = [maxY, minY, midY];
+    // The anchor first, so it wins a tie.
+    const xs = [anchorX, midX, minX, maxX];
+    const ys = [anchorY, maxY, minY, midY];
     for (const rect of grown) {
         xs.push(rect.right, rect.left - size.width);
         ys.push(rect.bottom, rect.top - size.height);
@@ -114,13 +122,13 @@ export function placeScreenNotice(input: ScreenNoticePlacementInput): ScreenNoti
             const box = { left, top, right: left + size.width, bottom: top + size.height };
             let covered = 0;
             for (const rect of grown) covered += overlapArea(box, rect);
-            const distance = Math.hypot(left - midX, top - maxY);
+            const distance = Math.hypot(left - anchorX, top - anchorY);
             if (!best || covered < best.covered || (covered === best.covered && distance < best.distance)) {
                 best = { left, top, covered, distance };
             }
         }
     }
     // `xs` and `ys` are never empty, so neither is the loop.
-    const chosen = best ?? { left: clampInto(midX, minX, maxX), top: clampInto(maxY, minY, maxY), covered: 0 };
+    const chosen = best ?? { left: clampInto(anchorX, minX, maxX), top: clampInto(anchorY, minY, maxY), covered: 0 };
     return { left: Math.round(chosen.left), top: Math.round(chosen.top), clear: chosen.covered === 0 };
 }

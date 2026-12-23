@@ -35,6 +35,40 @@ back moved into the shop shelf's detail pane, so a parcel tile holds one
 control and the counter windows like the other four (§1's row, and the note
 in §7b)._
 
+_Amended 2026-12-23 (owner, 2026-12-22, on the Guild Roll): the rail is the
+one pager, in every dialog, and stands in the footer where there is room for
+it ("One pager, in the footer where there is room", below)._
+
+### One pager, in the footer where there is room (2026-12-23)
+
+The Guild Roll drew its own "Previous page" and "Next page", and on an upright
+phone they stacked. The owner: "just use centered arrow icons. If other
+menus/dialogs have this issue, we need to fix that there too", and "if there
+is a lot of empty space, that the page buttons move to the footer (without
+adding any need to scroll)". So:
+
+- **`app-pmd-cursor-rail` is THE pager.** Icons on every screen, on one
+  centered line that cannot wrap, their words kept as the accessible names. A
+  dialog never draws its own. `prevLabel` / `nextLabel` name the arrows where
+  the pages are called something else (the run log's Older and Newer, the
+  credits roll's Previous and Next), and projected content stands in for the
+  page count.
+- **44 CSS px in every dialog**, whatever points at them (`--pmd-rail-target`,
+  `src/styles.scss`). The menus drawn in design space keep doc 59 §3.6's 24px
+  minimum, and 44 on a coarse pointer.
+- **The frame stands it in the footer** (`foot-pager.ts`): the rail's own
+  element moves above the footer's row while the dialog has one rail with
+  pages to turn, a footer that is always drawn, and room under the footer's
+  cap for both. The row leaves the body as it enters the footer, so no list
+  gets shorter and nothing new scrolls. When one of those stops holding it goes
+  back under its list. It stays with its list in a footer that comes and goes
+  with a notice (`quietFooter`: the Trade Post, Kangaskhan Storage held
+  sideways), in a frame that is not a dialog's (the home editor's palette), and on a phone's filled screen when the footer is a scroll below
+  the list. `inPlace` keeps a rail where it is written.
+- **A list that pages itself** hands the rail a `PmdCursorRailHost` (the Trade
+  Post Market, the Guild Roll, the run log), and `appPmdPager` gives it LT/RT
+  and PgUp/PgDn.
+
 ### Shared dialog foundation (2026-09-17)
 
 `pageSize` now defaults to `"auto"`; the existing explicit numeric form is
@@ -55,7 +89,8 @@ list unregisters it, and each frame has its own coordinator.
 
 There is **one visible pager in the frame footer** for multiple lists. It
 names the active list and pages only that list; the existing local rails
-collapse automatically. A single list keeps its local rail. Consumers keep
+collapse automatically. A single list's own rail goes there too when the
+footer has room (above). Consumers keep
 using `appPmdCursorList` and `app-pmd-cursor-rail` without dialog-specific
 paging glue. The frame's `consolidated` rail input is internal to this
 composition, not an option each dialog needs to configure.
@@ -162,7 +197,7 @@ Three devices, used together, none of them a drag handle:
 
 | Kind | Affordance |
 |---|---|
-| Chooser | Chevrons **and** the counter, as one rail below the list: `▲  Page 1 / 18  ▼` |
+| Chooser | Chevrons **and** the counter, as one rail below the list or in the footer: `▲  Page 1 / 18  ▼` |
 | Transcript | A real scrollbar — the retro one, unchanged |
 | Prose | A real scrollbar |
 
@@ -1336,7 +1371,21 @@ them.
   Join or Rest / Give or Take / Feed, anchored to the CELL, focus back on
   the cell when it closes. Info still swaps the box for the details
   sub-panel, and Back focuses the cell it came from — found by id, because
-  the box was re-created under the panel.
+  the box was re-created under the panel. The Wardrobe is a menu action
+  beside Info since 2026-12-23 (owner: it was a button inside Info).
+- **Info's stats are six tiles** (owner, 2026-12-23): HP and the five stats,
+  the name over the number, all one size, in one row where six fit and
+  three over three on a phone. It is the Status sheet's `full` part, so the
+  Status panel draws the same. At 1920x1080 they are on Info's first screen,
+  which is what its row and section gaps are sized for.
+- **Held upright on a phone, the tabs are their own row** (owner,
+  2026-12-23). The title line is `data-pmd-frame-split`
+  (`PmdDialogFrameComponent`): the title pins beside the X, and the strip
+  under it has the full width, three tabs over two, or one a line where the
+  text is too large for three. A desktop and a phone on its side keep the
+  title and the tabs on one line. No other window needs the marker: every
+  other tab strip is a row of its own already (`pmd-dialog-frame-fill.spec.ts`
+  fails one that joins its title's line without it).
 - `size="full"`, as every icon grid is (§6c), and a 48px cell rather than
   residents' 44: four corner markers on 44 left the portrait 26px wide.
 

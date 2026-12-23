@@ -42,6 +42,19 @@ class PlainDialogComponent {}
 })
 class FrameCloseDialogComponent {}
 
+/** A picture inside a button, as a guild emblem draws its pixel art: SVG `<image>`s with an `href`. */
+@Component({
+    standalone: true,
+    template: `
+        <button type="button" class="one">
+            <svg aria-hidden="true"><image href="data:image/png;base64,AA==" /></svg>
+            one
+        </button>
+        <a class="link" href="#two">two</a>
+    `,
+})
+class PictureDialogComponent {}
+
 /** A one-dimensional arrow owner — what an `appPmdCursorList` looks like here. */
 @Component({
     standalone: true,
@@ -204,6 +217,18 @@ describe('DialogService', () => {
             (first as HTMLElement).focus();
             const event = press(first, 'ArrowDown');
             expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('walks past an SVG picture’s href to the next control, and stops on a link', () => {
+            makeElementsVisible();
+            service.open(PictureDialogComponent);
+            const one = document.querySelector<HTMLElement>('.one')!;
+            const link = document.querySelector<HTMLElement>('.link')!;
+            one.focus();
+            press(one, 'ArrowDown');
+            expect(document.activeElement).toBe(link);
+            press(link, 'ArrowUp');
+            expect(document.activeElement).toBe(one);
         });
 
         it('never walks onto the frame’s header X, in either direction', () => {

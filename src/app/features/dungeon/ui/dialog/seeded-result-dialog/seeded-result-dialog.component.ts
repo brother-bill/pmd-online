@@ -6,7 +6,7 @@ import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine } from '../../../lib/seeded-entry';
+import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine, seededTeamLine } from '../../../lib/seeded-entry';
 import { SeededBoardDialogComponent, type SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 
 /** What the result screen shows: the attempt just finished (or today's, opened again from the gate). */
@@ -68,6 +68,9 @@ interface ResultFact {
             <p class="note" data-testid="seeded-result-note">{{ note }}</p>
             }
             <p class="note" data-testid="seeded-result-recording">{{ recordingLine }}</p>
+            @if (teamLine) {
+            <p class="note" data-testid="seeded-result-team">{{ teamLine }}</p>
+            }
             <label class="label" for="pmd-seeded-result-line">{{ t('dungeon.seeded.result.share_label') }}</label>
             <textarea
                 id="pmd-seeded-result-line"
@@ -236,6 +239,9 @@ export class SeededResultDialogComponent {
 
     /** Where the attempt stands with the server (SR-5): recorded and its time, owed, refused, or never recorded. */
     protected readonly recordingLine = seededRecordingLine((key, params) => this.t(key, params), this.data.result);
+
+    /** The server's verdict on a recorded daily's team (doc 87 §5.3.1, SR-8): whether it can go on the public board, or why not. */
+    protected readonly teamLine = seededTeamLine((key, params) => this.t(key, params), this.data.result);
 
     /** The line Copy result puts on the clipboard, in the player's language. */
     protected readonly line = seededShareLine((key, params) => this.t(key, params), this.data.mode, this.data.result);

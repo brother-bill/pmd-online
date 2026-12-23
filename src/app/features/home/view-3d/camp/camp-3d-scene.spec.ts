@@ -12,7 +12,7 @@ import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.conf
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, LIVE_RENDERERS, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { plantedFlower } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -65,7 +65,7 @@ class HeadlessCamp3dScene extends Camp3dScene {
             setPixelRatio: vi.fn(),
             setRenderTarget: vi.fn(),
             bakes: vi.fn(),
-            shadowMap: { enabled: true, type: THREE.BasicShadowMap as THREE.ShadowMapType },
+            shadowMap: { enabled: true, type: THREE.BasicShadowMap as THREE.ShadowMapType, autoUpdate: true, needsUpdate: false },
             toneMapping: THREE.NoToneMapping as THREE.ToneMapping,
             toneMappingExposure: 1,
         };
@@ -218,10 +218,20 @@ function sheet() {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /** Draw calls the way WebGL submits them: one per visible mesh, one per visible material group. */
+/**
+ * Whether `object` is one of a grass layer's further tiles (`InstanceTiles`),
+ * under the one that carries it. The budgets count a layer as one: how many
+ * of its tiles a frame draws is the camera's to say, and
+ * `camp-3d-blade-grass.spec.ts` bounds them.
+ */
+function isGrassTile(object: THREE.Object3D): boolean {
+    return object.name.startsWith('camp-3d-grass:') && object.parent?.name === object.name;
+}
+
 function drawCalls(scene: THREE.Scene): number {
     let calls = 0;
     scene.traverseVisible(object => {
-        if (!(object instanceof THREE.Mesh)) return;
+        if (!(object instanceof THREE.Mesh) || isGrassTile(object)) return;
         calls += Array.isArray(object.material)
             ? object.geometry.groups.filter((group: { materialIndex?: number }) => (object.material as THREE.Material[])[group.materialIndex ?? 0].visible).length
             : Number(object.material.visible);
@@ -338,6 +348,17 @@ describe('Camp3dScene — build and dispose', () => {
         // Twice is once.
         scene.dispose();
         expect(HeadlessCamp3dScene.gpu.forceContextLoss).toHaveBeenCalledTimes(1);
+    });
+
+    it('is one of the live renderers the performance overlay reads while it is up, and none once a build has thrown', () => {
+        const before = LIVE_RENDERERS.size;
+        const { scene } = build();
+        expect(LIVE_RENDERERS.size).toBe(before + 1);
+        scene.dispose();
+        expect(LIVE_RENDERERS.size).toBe(before);
+        const broken: Home3dSheetLookup = () => { throw new Error('manifest'); };
+        expect(() => build({ sheets: broken })).toThrow('manifest');
+        expect(LIVE_RENDERERS.size).toBe(before);
     });
 
     it('frees the context when the camp throws while it is built, and rethrows', () => {
@@ -1029,7 +1050,7 @@ function passes(three: THREE.Scene, hiddenFromAo: readonly THREE.Object3D[], set
     let shadow = 0;
     let ao = 0;
     three.traverseVisible(object => {
-        if (!(object instanceof THREE.Mesh)) return;
+        if (!(object instanceof THREE.Mesh) || isGrassTile(object)) return;
         if (settings.shadowMapSize > 0 && object.castShadow) shadow++;
         if (settings.ambientOcclusion && !hiddenFromAo.includes(object)) ao++;
     });
@@ -1316,7 +1337,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         expect(counts.groundCover).toBeGreaterThan(0);
         // The lawn's count is the blades' alone: each cover draw's plants are its own.
         const blades = lawn.filter(mesh => mesh.name.startsWith('camp-3d-grass:'));
-        const drawn = (meshes: THREE.Mesh[]) => meshes.reduce((sum, mesh) => sum + (mesh.visible ? (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0), 0);
+        const drawn = (meshes: THREE.Mesh[]) => meshes.flatMap(mesh => [mesh, ...mesh.children as THREE.Mesh[]]).reduce((sum, mesh) => sum + (mesh.visible ? (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0), 0);
         expect([counts.grass, counts.groundCover]).toEqual([drawn(blades), drawn(cover)]);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const mesh of cover) {
@@ -1359,6 +1380,32 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
         expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
         expect(scene.counts().groundCover).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
+    it('holds the sun\'s shadow map while nothing that casts moves, and draws it again when the setting brings it back', async () => {
+        const { scene, three } = build({ graphics: graphicsForQuality('full') });
+        await run(scene);
+        await scene.propsSettled();
+        await scene.grassSettled();
+        const { shadowMap } = HeadlessCamp3dScene.gpu;
+        expect(shadowMap.autoUpdate).toBe(false);
+        let at = 10_000;
+        /** Whether a frame asked for a new map; the draw spends the flag, as three's does. */
+        const frame = () => {
+            shadowMap.needsUpdate = false;
+            tick!(at += 16);
+            three.updateMatrixWorld();
+            return shadowMap.needsUpdate;
+        };
+        for (let i = 0; i < 60; i++) frame();
+        expect([frame(), frame(), frame()]).toEqual([false, false, false]);
+        scene.setGraphics(graphicsForQuality('light'));
+        frame();
+        shadowMap.needsUpdate = false;
+        scene.setGraphics(graphicsForQuality('full'));
+        // Asked for by the setting's own redraw, or by the next frame.
+        expect(shadowMap.needsUpdate || frame()).toBe(true);
         scene.dispose();
     });
 
@@ -1636,22 +1683,20 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
-    it('draws every actor at the view\'s one whole size, wherever each stands (owner 2026-11-27: the walker changed size as it walked)', async () => {
+    it('draws every actor as big as the ground under it says: the nearer, the bigger (owner 2026-12-21)', async () => {
         const { scene } = build({ graphics: graphicsPreset('high'), yard: fullestYard(), frame: fullestFrame });
         scene.resize(1280, 720, 1);
         await run(scene, 3);
         const internal = scene as unknown as {
-            actors: { billboards(): { actor: { anchor: { x: number; z: number } }; billboard: PmdBillboard }[] };
-            steady: { pxPerTexel: number };
+            actors: { billboards(): { actor: { anchor: { x: number; z: number }; feetY: number }; billboard: PmdBillboard }[] };
+            camera: THREE.PerspectiveCamera;
         };
         const billboards = internal.actors.billboards();
         expect(billboards.length).toBeGreaterThan(1);
-        // They do not all stand at one depth…
-        expect(new Set(billboards.map(({ actor }) => actor.anchor.z.toFixed(3))).size).toBeGreaterThan(1);
-        // …and are all drawn at the one scale, a whole number of px a texel.
-        expect(internal.steady.pxPerTexel).toBeGreaterThanOrEqual(1);
-        expect(Number.isInteger(internal.steady.pxPerTexel)).toBe(true);
-        for (const { billboard } of billboards) expect(billboard.pxPerTexel).toBe(internal.steady.pxPerTexel);
+        const forward = internal.camera.getWorldDirection(new THREE.Vector3());
+        const sized = billboards.map(({ actor, billboard }) =>
+            billboard.pxPerTexel * new THREE.Vector3(actor.anchor.x, actor.feetY, actor.anchor.z).sub(internal.camera.position).dot(forward));
+        for (const size of sized) expect(size / sized[0]).toBeCloseTo(1, 2);
         scene.dispose();
     });
 
@@ -1934,12 +1979,6 @@ describe('Camp3dScene — what the view reads (B3D-10)', () => {
         expect(scene.plotToCanvas(leader.x, leader.y, 1, 640, 360)!.y).toBeLessThan(at.y);
         // Far behind the camera (it looks from +z): not on the canvas.
         expect(scene.plotToCanvas(leader.x, leader.y + 100_000, 0, 640, 360)).toBeNull();
-        // A head mark's lift follows the size the actors are DRAWN at (one for the view): higher over feet
-        // behind the leader than over feet in front, where perspective alone would draw the body smaller and bigger.
-        const behind = scene.actorLift(leader.x, leader.y - 48, 1);
-        const front = scene.actorLift(leader.x, leader.y + 48, 1);
-        expect(behind).toBeGreaterThan(front);
-        expect(scene.actorLift(leader.x, leader.y, 2)).toBeCloseTo(2 * scene.actorLift(leader.x, leader.y, 1), 9);
         scene.dispose();
     });
 

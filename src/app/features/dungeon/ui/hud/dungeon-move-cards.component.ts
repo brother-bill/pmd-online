@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -128,6 +128,7 @@ interface MoveCard {
         HudIconComponent,
         MoveRankMeterComponent,
     ],
+    host: { '[class.slim]': 'slim()' },
     template: `
         <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -152,6 +153,22 @@ interface MoveCard {
                 [attr.aria-label]="cardLabel(card)"
                 (mousedown)="$event.preventDefault()"
                 (click)="cast(card.index)">
+                @if (slim()) {
+                <!-- A phone on its side: the move, its type and its PP, or
+                     the word for why it cannot be used now. The name still
+                     says the whole card. -->
+                <span class="name" aria-hidden="true" lang="en">{{ card.slot.name }}</span>
+                <span class="slim-facts" aria-hidden="true">
+                    <app-type-icon class="type-badge" [type]="details.type" />
+                    @if (card.refusal === 'sealed') {
+                    <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
+                    } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
+                    <span class="state">{{ t(lockWordKeys[card.slot.lockedBy]) }}</span>
+                    } @else {
+                    <span class="pp">{{ card.slot.currentPp }}/{{ card.slot.maxPp }}</span>
+                    }
+                </span>
+                } @else {
                 <!-- Three rows that never wrap (owner 2026-11-04: "The
                      attack move cards, Physical/power and PP numbers should
                      all fit on the same row"): key, name and the type's
@@ -192,6 +209,7 @@ interface MoveCard {
                     <span class="pip" [class.on]="on"></span>
                     }
                 </span>
+                }
             </button>
             } @else {
             <div class="card empty" [attr.data-slot]="card.index + 1">
@@ -500,6 +518,73 @@ interface MoveCard {
                 --hud-icon-size: calc(18px * var(--ui-font-scale, 1));
             }
 
+            /* The slim row (a touch phone on its side, doc 69 §7): one
+               finger's height, the move's name over its type and PP. The
+               text is the HUD's floor, said in design space over the
+               scale, so it never drops under it. A long name takes two
+               lines rather than being cut ("Dynamic / Punch"): two lines
+               at the font's own box, the gap and the facts are 38 of the
+               44 CSS px (owner 2026-12-23: four moves with long names). */
+            :host(.slim) {
+                $gap: calc(3 * var(--ui-real-px, 1px));
+                height: auto;
+
+                .cards {
+                    gap: $gap;
+                    padding: 0;
+                }
+
+                .card.card {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: stretch;
+                    justify-content: center;
+                    flex: 0 1 auto;
+                    width: calc(84 * var(--ui-real-px, 1px));
+                    min-width: chrome.$touch-floor;
+                    height: chrome.$touch-floor;
+                    padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
+                    row-gap: calc(3 * var(--ui-real-px, 1px));
+                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                    line-height: chrome.$line-height;
+                }
+
+                .name {
+                    flex: none;
+                    font-size: 1em;
+                    text-align: left;
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    white-space: normal;
+                    /* One long word ("Flamethrower") breaks before it is cut */
+                    overflow-wrap: anywhere;
+                    line-height: 0.68;
+                }
+
+                .slim-facts {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: calc(2 * var(--ui-real-px, 1px));
+                    min-width: 0;
+                }
+
+                .slim-facts .type-badge {
+                    --type-icon-size: calc(14 * var(--ui-real-px, 1px));
+                }
+
+                .slim-facts .pp,
+                .slim-facts .state {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    font-size: 1em;
+                    font-variant-numeric: tabular-nums;
+                }
+            }
+
             /* Phone, portrait: Bag and Menu only; moves by the wheel */
             :host-context(.phone.portrait) {
                 display: none;
@@ -532,11 +617,17 @@ export class DungeonMoveCardsComponent {
      */
     readonly restore = output<MoveRestorePress>();
 
-    /** A phone's bar: two cards and a More card (doc 69 §7). */
-    protected readonly compact = computed(() => this.layout.phone());
+    /** The slim row of a touch phone on its side (doc 69 §7): every known move, drawn small. */
+    readonly slim = input(false);
 
-    /** The cards drawn: all four, or a phone's first two. */
-    protected readonly shownCards = computed(() => (this.compact() ? this.cards().slice(0, 2) : this.cards()));
+    /** A phone's bar: two cards and a More card (doc 69 §7). */
+    protected readonly compact = computed(() => this.layout.phone() && !this.slim());
+
+    /** The cards drawn: all four, a phone's first two, or on the slim row the moves there are. */
+    protected readonly shownCards = computed(() => {
+        if (this.slim()) return this.cards().filter(card => card.slot !== null);
+        return this.compact() ? this.cards().slice(0, 2) : this.cards();
+    });
 
     /** More: the move wheel, latched open (the phone's way to slots 3 and 4). */
     openWheel(): void {
