@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import type { FakeSprite } from '../../../../testing/phaser-scene.fake';
 import { HUB_NPC_ANIMATIONS } from '../../config/sprite-animation-sets';
-import { snapshotFigure } from './figure-snapshot';
+import { snapshotFigure, snapshotFigurePicture } from './figure-snapshot';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import type { PokemonLoaderService } from './pokemon-loader.service';
 
@@ -161,7 +161,9 @@ async function setup(opts: {
     const loader = { loadPokemon } as unknown as PokemonLoaderService;
     const snap = (request: Parameters<typeof snapshotFigure>[2]) =>
         snapshotFigure(fake.scene as unknown as Phaser.Scene, loader, request);
-    return { fake, sprites, images, made, removed, loadPokemon, managerDestroy, snap };
+    const picture = (request: Parameters<typeof snapshotFigure>[2]) =>
+        snapshotFigurePicture(fake.scene as unknown as Phaser.Scene, loader, request);
+    return { fake, sprites, images, made, removed, loadPokemon, managerDestroy, snap, picture };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -259,6 +261,49 @@ describe('snapshotFigure', () => {
         await plain.snap({ species: 'Pikachu', accessories: ['straw-hat'], facing: 'right' });
         const plainHat = plain.images.find(image => image.name === 'accessory:straw-hat')!;
         expect(plain.made[0].drawn[0].parts).toEqual([plain.sprites[1], plainHat]);
+    });
+
+    it('draws every one of the 8 facings, asked for at once, and one the sheet lacks from a row it has', async () => {
+        const f = await setup();
+        const facings = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'] as const;
+        const pictures = await Promise.all(facings.map(facing => f.picture({ species: 'Pikachu', accessories: ['straw-hat'], facing })));
+        expect(pictures.every(picture => picture?.url.startsWith('data:image/png'))).toBe(true);
+        const shown = () => f.sprites.filter((_, i) => i % 2 === 1).map(body => (body.frame as unknown as { name: string }).name);
+        expect(shown()).toEqual(facings.map((_, row) => `Idle-Anim_00${row}_000.png`));
+
+        // Farigiraf's Idle has no `left`: the row turned toward the camera stands in.
+        const lacks = await setup();
+        for (const key of ['Idle', 'Walk']) {
+            const left = lacks.fake.scene.anims.exists(`0025_0000_${key}_left`);
+            expect(left).toBe(true);
+            lacks.fake.scene.anims.remove(`0025_0000_${key}_left`);
+        }
+        await expect(lacks.picture({ species: 'Pikachu', facing: 'left' })).resolves.not.toBeNull();
+        expect((lacks.sprites[1].frame as unknown as { name: string }).name).toBe('Idle-Anim_007_000.png');
+    });
+
+    it('says where the picture lies from the body\'s origin, so a nudge moves nothing but the piece', async () => {
+        const at = async (y: number) => {
+            const f = await setup();
+            const picture = await f.picture({
+                species: 'Pikachu',
+                accessories: ['straw-hat'],
+                fit: { hat: { x: 0, y, rotation: 0, layer: 'auto' } },
+            });
+            const [, body] = f.sprites;
+            return { picture: picture!, body, texture: f.made[0] };
+        };
+        const { picture, body, texture } = await at(0);
+        expect(picture).toMatchObject({ width: texture.width, height: texture.height });
+        // The body's cell, inside the picture, starts where the origin says.
+        expect(texture.drawn[0].x + body.x - body.displayOriginX).toBe(-body.displayOriginX - picture.x);
+        // Far enough up to leave the cell: the picture grows upward, and says so.
+        const up = await at(-8);
+        const down = await at(8);
+        expect(up.picture.y).toBeLessThan(down.picture.y);
+        expect(up.picture.x).toBe(picture.x);
+        // No 2D canvas here to read the drawn pixels with: the whole picture is the ink.
+        expect(picture.ink).toEqual({ x: picture.x, y: picture.y, width: picture.width, height: picture.height });
     });
 
     it('is null when the sheet does not load, without building anything', async () => {

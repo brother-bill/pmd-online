@@ -958,12 +958,15 @@
                 "right": "右向き",
                 "up-right": "右ななめ後ろ",
                 "up": "後ろ向き",
-                "portrait": "顔グラフィック（ここではこの見た目を描けません）"
+                "portrait": "顔グラフィック（ここではこの見た目を描けません）",
+                "down-left": "左ななめ前",
+                "left": "左向き",
+                "up-left": "左ななめ後ろ",
+                "not_drawn": "描けません"
             },
             "adjust": {
                 "slot": "調整するアクセサリー",
                 "nudge_group": "位置",
-                "nudge": "位置",
                 "up": "1ピクセル上へ",
                 "down": "1ピクセル下へ",
                 "left": "1ピクセル左へ",
@@ -980,10 +983,7 @@
                 "layer_behind": "いつも後ろ",
                 "join": "{{first}}、{{second}}",
                 "limit": "これ以上は動かせません。",
-                "hint_touch": "矢印をタップすると1ピクセル動きます。",
-                "hint_keys": "「位置」で{{enter}}を押し、矢印キーで動かします。{{escape}}で終わります。",
                 "hint_keys_on": "矢印キーで1ピクセルずつ動きます。{{escape}}か{{enter}}で終わります。",
-                "hint_pad": "「位置」で{{confirm}}を押し、十字キーで動かします。{{cancel}}で終わります。",
                 "hint_pad_on": "十字キーで1ピクセルずつ動きます。{{cancel}}か{{confirm}}で終わります。",
                 "layer": "重なり",
                 "layer_option_auto": "自動",
@@ -993,7 +993,31 @@
                 "rotate_left": "左に回転",
                 "rotate_right": "右に回転",
                 "reset": "元に戻す",
-                "none_worn": "まだ何も身につけていません。「アクセサリー」タブで選んでから、ここで調整します。"
+                "none_worn": "まだ何も身につけていません。「アクセサリー」タブで選んでから、ここで調整します。",
+                "layer_front_here": "前",
+                "layer_behind_here": "後ろ",
+                "direction": "調整する向き",
+                "all_directions": "すべての向き",
+                "facing": {
+                    "down": "正面",
+                    "down-right": "右ななめ前",
+                    "right": "右向き",
+                    "up-right": "右ななめ後ろ",
+                    "up": "後ろ向き",
+                    "up-left": "左ななめ後ろ",
+                    "left": "左向き",
+                    "down-left": "左ななめ前"
+                },
+                "follows_all": "{{fit}}（「すべての向き」と同じ）",
+                "own": "{{facing}}（個別の設定あり）",
+                "own_kept": "印のある向きは、個別の設定のままです。",
+                "mirror": "左右を対称にする",
+                "move_piece": "絵の上で動かす：{{slot}}、{{facing}}",
+                "reset_direction": "この向きをリセット",
+                "follows_already": "この向きに個別の設定はありません。",
+                "drag_touch": "絵をドラッグして動かします。矢印をタップすると1ピクセル動きます。",
+                "drag_keys": "絵をドラッグして動かします。絵で{{enter}}を押すと、矢印キーでも動かせます。",
+                "drag_pad": "絵で{{confirm}}を押し、十字キーで動かします。"
             }
         },
         "bazaar": {

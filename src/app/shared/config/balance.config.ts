@@ -8863,12 +8863,11 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How long the wardrobe's preview strip waits after the last change to
-     * the draft look before it asks the game for its pictures (parent #7316,
-     * `WardrobePreviewComponent`). Each picture is a sheet load and a
-     * texture export per facing, five a set, so a run of presses on the
-     * nudge pad asks once, when it settles. Short enough that one press
-     * still reads as an immediate redraw.
+     * How long the wardrobe's pictures wait after the last change to the
+     * draft look before the game is asked for the set (parent #7316,
+     * `WardrobePictures`). Each picture is a texture export, eight a set, so
+     * a run of presses asks once, when it settles. The direction being
+     * adjusted does not wait: it is drawn at once, one picture at a time.
      */
     wardrobePreviewDebounceMs: 200,
     /**

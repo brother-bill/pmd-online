@@ -2,11 +2,17 @@ import { ACCESSORY_FIT_RULES, DEFAULT_ACCESSORY_SLOT_FIT, type AccessorySlotFit 
 import {
     describeSlotFit,
     fitAfterChoice,
+    hasOwnNudge,
+    moveStep,
     nextLayer,
+    nudgeAt,
     nudgeStep,
     rotateStep,
+    sidesMirrored,
     slotFitOf,
+    withNudgeAt,
     withSlotFit,
+    withoutOwnNudge,
     wornFitSlots,
     type FitTranslate,
 } from './accessory-nudge';
@@ -89,7 +95,65 @@ describe('accessory nudge drafts', () => {
     });
 });
 
+describe('one direction\'s own nudge', () => {
+    const higher = fit({ x: 1, y: -2, rotation: 5 });
+
+    it('starts from what the direction draws now: the shared nudge, mirrored on the left', () => {
+        expect(nudgeAt(fit({ x: 2, y: 1 }), 'right')).toEqual(fit({ x: 2, y: 1 }));
+        expect(nudgeAt(fit({ x: 2, y: 1 }), 'left')).toEqual(fit({ x: -2, y: 1 }));
+        expect(nudgeAt({ ...fit({ x: 2 }), facings: { left: higher } }, 'left')).toEqual(higher);
+        expect(nudgeAt({ ...fit({ x: 2 }), facings: { left: higher } }, 'all')).toEqual(fit({ x: 2 }));
+    });
+
+    it('sets one direction and leaves the rest', () => {
+        const next = withNudgeAt(fit({ y: 1 }), 'down-right', higher, false);
+        expect(next).toEqual({ ...fit({ y: 1 }), facings: { 'down-right': higher } });
+        expect(hasOwnNudge(next, 'down-right')).toBe(true);
+        expect(hasOwnNudge(next, 'down-left')).toBe(false);
+    });
+
+    it('with mirror sets the twin too, x and turn the other way, from either side; front and back have none', () => {
+        const mirrored = fit({ x: -1, y: -2, rotation: -5 });
+        expect(withNudgeAt(fit(), 'down-right', higher, true).facings).toEqual({ 'down-right': higher, 'down-left': mirrored });
+        expect(withNudgeAt(fit(), 'left', higher, true).facings).toEqual({ left: higher, right: mirrored });
+        expect(withNudgeAt(fit(), 'down', higher, true).facings).toEqual({ down: higher });
+        expect(withNudgeAt(fit(), 'up', higher, true).facings).toEqual({ up: higher });
+    });
+
+    it('an All directions edit keeps every direction\'s own', () => {
+        const own = withNudgeAt(fit(), 'up', higher, true);
+        const next = withNudgeAt(own, 'all', nudgeStep(nudgeAt(own, 'all'), 'down').fit, true);
+        expect(next).toEqual({ ...fit({ y: 1 }), facings: { up: higher } });
+    });
+
+    it('goes back to following All directions, its twin too with mirror', () => {
+        const both = withNudgeAt(fit({ y: 1 }), 'right', higher, true);
+        expect(withoutOwnNudge(both, 'right', true)).toEqual(fit({ y: 1 }));
+        expect(Object.keys(withoutOwnNudge(both, 'right', false).facings!)).toEqual(['left']);
+    });
+
+    it('knows sides that mirror each other from sides that differ', () => {
+        expect(sidesMirrored(fit({ x: 3 }))).toBe(true);
+        expect(sidesMirrored(withNudgeAt(fit(), 'right', higher, true))).toBe(true);
+        expect(sidesMirrored(withNudgeAt(fit(), 'up', higher, false))).toBe(true);
+        expect(sidesMirrored(withNudgeAt(fit(), 'right', higher, false))).toBe(false);
+        expect(sidesMirrored({ ...fit(), facings: { right: higher, left: higher } })).toBe(false);
+    });
+
+    it('drags to whole pixels inside the limits', () => {
+        expect(moveStep(fit({ rotation: 5 }), 3, -4)).toEqual({ fit: fit({ x: 3, y: -4, rotation: 5 }), changed: true });
+        expect(moveStep(fit(), 99, -99).fit).toEqual(fit({ x: ACCESSORY_FIT_RULES.x.max, y: ACCESSORY_FIT_RULES.y.min }));
+        expect(moveStep(fit({ x: 3 }), 3, 0).changed).toBe(false);
+    });
+});
+
 describe('a nudge in words', () => {
+    it('does not call one direction\'s layer "always"', () => {
+        expect(describeSlotFit(fit({ layer: 'front' }), t, 'down-right')).toBe('layer_front_here');
+        expect(describeSlotFit(fit({ y: -1, layer: 'behind' }), t, 'up')).toBe('y_up:1, layer_behind_here');
+    });
+
+
     it('says the default seat when nothing is nudged', () => {
         expect(describeSlotFit(fit(), t)).toBe('default');
     });
