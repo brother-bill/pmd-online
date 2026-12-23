@@ -1,4 +1,4 @@
-import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import { offeredCraftRecipes } from '../../config/craft-recipes.config';
 import { emptyGateSnapshot, evaluateGate } from '../progression-gate/gate';
 
 /**
@@ -16,14 +16,14 @@ export interface CraftTeachingState {
 /** The ids of every recipe a save in this state has been taught, in table order. */
 export function recipesTaughtBy({ beats, rankTier }: CraftTeachingState): string[] {
     const snapshot = { ...emptyGateSnapshot(), beats, rankTier };
-    return CRAFT_RECIPES.filter(recipe => recipe.taughtBy && evaluateGate(recipe.taughtBy, snapshot)).map(
+    return offeredCraftRecipes().filter(recipe => recipe.taughtBy && evaluateGate(recipe.taughtBy, snapshot)).map(
         recipe => recipe.id,
     );
 }
 
 /** The ids of the recipes reaching rank `tier` itself teaches, for its ceremony; most ranks teach none. */
 export function recipesTaughtAtRank(tier: number): string[] {
-    return CRAFT_RECIPES.filter(({ taughtBy }) => taughtBy?.kind === 'rank' && taughtBy.tier === tier).map(
+    return offeredCraftRecipes().filter(({ taughtBy }) => taughtBy?.kind === 'rank' && taughtBy.tier === tier).map(
         recipe => recipe.id,
     );
 }

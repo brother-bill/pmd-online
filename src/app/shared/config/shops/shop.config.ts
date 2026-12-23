@@ -9,7 +9,7 @@ import { SWATCH_FIT, compareSwatchFit, swatchOffered, type SwatchFitTable } from
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
 import type { EmoteDef } from '../emotes/emote-registry';
 import { CRAFTING_TABLE_ID, getFurnitureDef } from '../furniture-registry';
-import { CRAFT_RECIPES, getCraftRecipe } from '../craft-recipes.config';
+import { CRAFT_RECIPES, getCraftRecipe, isCraftOffered } from '../craft-recipes.config';
 import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory } from '../accessories.config';
@@ -869,7 +869,7 @@ export function waresStockShelves(
         }
         const recipe = scrollWareRecipe(row.itemKey);
         if (recipe) {
-            if (have.knownRecipes.has(recipe.id)) continue;
+            if (have.knownRecipes.has(recipe.id) || !isCraftOffered(recipe)) continue;
             shelves.scrolls.push({
                 itemKey: row.itemKey,
                 name: recipe.id,

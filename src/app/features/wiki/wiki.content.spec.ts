@@ -2152,3 +2152,24 @@ describe('Fishing at Whiscash Pond', () => {
         }
     });
 });
+
+describe('the guide once the old furniture is converted', () => {
+    afterEach(() => vi.resetModules());
+
+    it('describes the new home, and only the recipes that are left', async () => {
+        vi.resetModules();
+        const switches = await import('../../shared/config/pack-assets');
+        switches.usePacks();
+        switches.convertFurniture();
+        const wiki = await import('./wiki.content');
+        const text = (id: string): string => JSON.stringify(wiki.WIKI_SECTIONS.find(section => section.id === id));
+
+        expect(text('home')).toContain('Every furnished room at Sudowoodo Wares is a set.');
+        expect(text('home')).not.toMatch(/Sets tab|A tent cannot be decorated|same in 2D/);
+        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeLessThan(CRAFT_RECIPES.length);
+        expect(wiki.STORY_RECIPES).toEqual(['Guild badge']);
+        expect(wiki.RANK_RECIPES).toEqual([]);
+        expect(text('crafting')).not.toMatch(/goes on: \.|teaches these/);
+        expect(JSON.stringify(wiki.RECIPE_SCROLL_TABLE.rows)).not.toContain('Statue');
+    }, 30_000);
+});

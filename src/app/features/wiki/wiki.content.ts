@@ -7,7 +7,7 @@ import {
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
-    CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, starterCraftRecipeIds, upgradeLevelOf, type CraftStationId,
+    CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, upgradeLevelOf, offeredCraftRecipes, type CraftRecipeDef, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
@@ -17,6 +17,7 @@ import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
@@ -92,7 +93,7 @@ import { exclusiveItemId } from '../../shared/config/exclusive-items/exclusive-i
 import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../shared/config/exclusive-items/exclusive-items.tracking';
 import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
 import { tmShortfall } from '../town/lib/tm-tutor';
-import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
+import type { WikiLink, WikiSection, WikiTable, WikiTopic } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
 // change when the game does. The few things written by hand are named
@@ -1581,13 +1582,16 @@ export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
     'ribbon-bow': 'Ribbon bow',
 };
 
-const recipeOutputName = (recipe: (typeof CRAFT_RECIPES)[number]): string =>
+/** Every recipe there is for a player. */
+const RECIPES_OFFERED = offeredCraftRecipes();
+
+const recipeOutputName = (recipe: CraftRecipeDef): string =>
     recipe.output.kind === 'accessory'
         ? CRAFT_WEARABLE_NAMES[recipe.output.id] ?? recipe.output.id
         : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
 
-export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
-    .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
+export const STARTER_RECIPES: readonly string[] = RECIPES_OFFERED
+    .filter(recipe => recipe.learn === 'starter')
     .map(recipeOutputName);
 
 /** "Level 2 takes 8 Wood, 4 Iron Ore and 6 Clay." */
@@ -1595,22 +1599,29 @@ const upgradeSentence = (upgrade: (typeof CRAFT_TABLE_UPGRADES)[number]): string
     `Level ${upgradeLevelOf(upgrade)} takes ${listAnd(upgrade.inputs.map(input => `${input.qty} ${getItemDef(input.itemId)?.name ?? input.itemId}`))}.`;
 
 /** What the story's recipes make, in the order the recipe table lists them (doc 53 §15). */
-export const STORY_RECIPES: readonly string[] = CRAFT_RECIPES
+export const STORY_RECIPES: readonly string[] = RECIPES_OFFERED
     .filter(recipe => recipe.learn === 'story')
     .map(recipeOutputName);
 
 /** What each rank-up's recipe makes, with the rank that teaches it: "Bronze Trophy at Bronze". */
-export const RANK_RECIPES: readonly string[] = CRAFT_RECIPES.flatMap(recipe => {
+export const RANK_RECIPES: readonly string[] = RECIPES_OFFERED.flatMap(recipe => {
     const gate = recipe.taughtBy;
     if (gate?.kind !== 'rank') return [];
     return [`${recipeOutputName(recipe)} at ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`}`];
 });
 
+/** What teaches a recipe besides a scroll, where anything does. */
+const TAUGHT_RECIPES = [
+    STORY_RECIPES.length ? `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. ` : '',
+    RANK_RECIPES.length ? `Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. ` : '',
+    STORY_RECIPES.length || RANK_RECIPES.length ? 'No scroll teaches them. ' : '',
+].join('');
+
 export const CRAFT_STATION_TABLE: WikiTable = {
     caption: 'What the Crafting Table makes',
     headings: ['Kind of work', 'Table level', 'Recipes', 'Known from the start'],
     rows: CRAFT_STATIONS.map(station => {
-        const recipes = CRAFT_RECIPES.filter(recipe => recipe.station === station);
+        const recipes = RECIPES_OFFERED.filter(recipe => recipe.station === station);
         return [
             CRAFT_STATION_NAMES[station],
             [...new Set(recipes.map(craftLevelOf))].sort().join(' or '),
@@ -1623,7 +1634,7 @@ export const CRAFT_STATION_TABLE: WikiTable = {
 /** Tools no recipe asks for yet. The Watering Can is the garden's. */
 export const UNUSED_TOOLS: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID)
-    .filter(item => !CRAFT_RECIPES.some(recipe => recipe.tools?.includes(item.id)))
+    .filter(item => !RECIPES_OFFERED.some(recipe => recipe.tools?.includes(item.id)))
     .map(item => item.name)
     .sort((a, b) => a.localeCompare(b));
 
@@ -1650,14 +1661,14 @@ export const HAUL_TABLE: WikiTable = {
  * one. The Pit is no registry dungeon and pays no haul, so it has no row; nor
  * does a dungeon that could teach nothing.
  */
-const SCROLL_RECIPES = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+const SCROLL_RECIPES = RECIPES_OFFERED.filter(recipe => recipe.learn === 'scroll');
 
 /**
  * A scroll recipe as the table names it: what it makes, and when two scroll
  * recipes make the same thing (String from wool, String from plant fiber),
  * what this one is made from.
  */
-export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string {
+export function scrollRecipeName(recipe: CraftRecipeDef): string {
     const name = recipeOutputName(recipe);
     const twins = SCROLL_RECIPES.filter(other => recipeOutputName(other) === name);
     return twins.length < 2
@@ -2445,6 +2456,51 @@ export const POST_TABLE: WikiTable = {
         ['Import stall limit', `The stall sells you at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day, whatever your rank`],
     ],
 };
+
+/** The home as it is with the art packs. */
+const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
+    { title: 'Furniture', paragraphs: [
+        'Buy furniture in Sudowoodo Wares, the shop on your camp beside the west road. Everything standing in the shop is for sale. New rooms come in every day, and every room comes back.',
+        'In the showrooms you can look at every furnished room there is. Track a piece, or a whole room, and the shop marks it when it is for sale.',
+        'At home, choose a piece and drag it, or drag its arrows and its ring. Pieces can stand on each other. Nothing is kept until you save.',
+    ] },
+    { title: 'Rooms', paragraphs: [
+        'Build rooms next to each other on the floor plan, and give each its own size, walls and floor. A wall between two rooms can hold a doorway or a wide arch, or be left open.',
+        `Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds rooms and home storage.`,
+    ], table: {
+        ...HOME_TIER_TABLE,
+        headings: [...HOME_TIER_TABLE.headings, 'Rooms'],
+        rows: HOME_TIER_TABLE.rows.map((row, tier) => [...row, String(BALANCE.packHomeRoomsByTier[tier])]),
+    } },
+    { title: 'Your design rooms', paragraphs: [
+        'Two rooms are only for trying things out. Every piece the shop has is free to use there, and only you can see them.',
+    ] },
+    { title: 'Furniture sets', paragraphs: [
+        'Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it, and the room takes on its mood. Sets are only for looks. Your home’s list shows how far along you are.',
+    ] },
+    { title: '3D', paragraphs: [
+        'Your camp and your home are in 3D. A device that cannot draw them shows a simple camp instead, which cannot be decorated.',
+    ] },
+] : [];
+
+const OLD_HOME_TOPICS: readonly WikiTopic[] = [
+    { title: 'Furniture', paragraphs: [
+        'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
+        'Wallpaper and floors are chosen in the editor.',
+    ] },
+    { title: 'Growing the house', paragraphs: [
+        `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
+        'A tent cannot be decorated.',
+    ], table: HOME_TIER_TABLE },
+    { title: 'The 3D view', paragraphs: [
+        'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
+    ], figure: { kind: 'capture', media: 'home-room',
+        caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
+    note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
+    { title: 'Furniture sets', paragraphs: [
+        'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
+    ], table: FURNITURE_SET_TABLE },
+];
 
 export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
@@ -3345,7 +3401,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build, decorate and sleep in your own place, and invite friends over.',
         inShort: [
             'Your base is a camp on your plot, beside the west road. Persian’s loans grow it from a tent into a bigger house.',
-            'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
+            packsOn()
+                ? 'Build it room by room, and furnish it from Sudowoodo Wares.'
+                : 'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
         ],
         sources: [
             'src/app/features/home/services/home-editor.store.ts',
@@ -3359,22 +3417,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Visitors see your home but cannot change it.',
             ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
-            { title: 'Furniture', paragraphs: [
-                'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
-                'Wallpaper and floors are chosen in the editor.',
-            ] },
-            { title: 'Growing the house', paragraphs: [
-                `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
-                'A tent cannot be decorated.',
-            ], table: HOME_TIER_TABLE },
-            { title: 'The 3D view', paragraphs: [
-                'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
-            ], figure: { kind: 'capture', media: 'home-room',
-                caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
-            note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
-            { title: 'Furniture sets', paragraphs: [
-                'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
-            ], table: FURNITURE_SET_TABLE },
+            ...(packsOn() ? NEW_HOME_TOPICS : OLD_HOME_TOPICS),
             { title: 'Sleeping', paragraphs: [
                 `Sleep in a bed at home once a game day to be well rested. Your next expedition, started that day or the next, has a Belly ${BALANCE.home.restedMaxBellyBonus} bigger.`,
                 'The Pit, the raid, the dojo and spars do not use it up.',
@@ -3384,7 +3427,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Your plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day.`,
             ] },
             { title: 'Home storage', paragraphs: [
-                'Any chest, dresser, wardrobe or fridge in your house opens home storage, where furniture, materials and tools are kept.',
+                packsOn()
+                    ? 'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.'
+                    : 'Any chest, dresser, wardrobe or fridge in your house opens home storage, where furniture, materials and tools are kept.',
             ] },
         ],
     },
@@ -3406,8 +3451,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At a friend’s home you can craft with your own materials, at your own table level.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
-                `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
-                `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. You never lose a recipe, even if your rank drops. No scroll teaches them.`,
+                `There are ${RECIPES_OFFERED.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
+                `${TAUGHT_RECIPES}You never lose a recipe, even if your rank drops.`,
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [

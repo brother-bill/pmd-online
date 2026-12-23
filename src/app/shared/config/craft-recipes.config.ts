@@ -34,6 +34,7 @@
  * §15). `craft-recipes.config.spec.ts` holds every row to its rule.
  */
 
+import { isConvertedFurniture } from './furniture-old.config';
 import { BALANCE } from './balance.config';
 import type { ThemeTag } from './dungeon-registry';
 import type { Gate } from '../lib/progression-gate/gate';
@@ -973,6 +974,16 @@ const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(rec
 
 export function getCraftRecipe(id: string): CraftRecipeDef | undefined {
     return BY_ID.get(id);
+}
+
+/** Whether a recipe is still taught, sold and made: not one for furniture the art packs' took the place of. */
+export function isCraftOffered({ output }: CraftRecipeDef): boolean {
+    return !(output.kind === 'furniture' && isConvertedFurniture(output.id));
+}
+
+/** The recipes there are for a player, in table order. */
+export function offeredCraftRecipes(): readonly CraftRecipeDef[] {
+    return CRAFT_RECIPES.filter(isCraftOffered);
 }
 
 /** The starter set (doc 53 §3.2), in table order. */

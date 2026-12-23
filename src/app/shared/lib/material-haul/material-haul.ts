@@ -18,7 +18,7 @@
  * and every outstanding rescue code are untouched.
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
-import { CRAFT_RECIPES, type CraftRecipeDef } from '../../config/craft-recipes.config';
+import { offeredCraftRecipes, type CraftRecipeDef } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { mixSeed, randInt, weightedIndex } from '../util/rng';
@@ -127,7 +127,7 @@ export function scrollRecipesFor(
     themeTags: readonly ThemeTag[],
     known: ReadonlySet<string> = new Set(),
 ): CraftRecipeDef[] {
-    return CRAFT_RECIPES.filter(recipe =>
+    return offeredCraftRecipes().filter(recipe =>
         recipe.learn === 'scroll' && !known.has(recipe.id) &&
         recipe.themeTags?.some(tag => themeTags.includes(tag)),
     ).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

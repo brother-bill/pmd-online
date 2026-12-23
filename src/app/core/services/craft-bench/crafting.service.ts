@@ -11,6 +11,7 @@ import {
     craftLevelOf,
     craftTableLevelOf,
     getCraftRecipe,
+    isCraftOffered,
     levelFromStations,
     starterCraftRecipeIds,
     upgradeLevelOf,
@@ -184,7 +185,7 @@ export class CraftingService {
     /** Craft a recipe from the table by id. */
     craft(recipeId: string, opts: CraftOptions = {}): Promise<CraftResult> {
         const recipe = getCraftRecipe(recipeId);
-        if (!recipe) return Promise.resolve({ ok: false, reason: 'unknown' });
+        if (!recipe || !isCraftOffered(recipe)) return Promise.resolve({ ok: false, reason: 'unknown' });
         return this.craftRecipe(recipe, opts);
     }
 

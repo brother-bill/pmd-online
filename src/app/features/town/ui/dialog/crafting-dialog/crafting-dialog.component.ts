@@ -1,4 +1,3 @@
-import { isConvertedFurniture } from '../../../../../shared/config/furniture-old.config';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
@@ -19,7 +18,7 @@ import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
-import { CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
+import { CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, offeredCraftRecipes, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftOutput, CraftRecipeDef, CraftStationId, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
@@ -745,7 +744,7 @@ export class CraftingDialogComponent {
 
     /** Every recipe of this trade, with its category. */
     private readonly stationRows = computed(() =>
-        CRAFT_RECIPES.filter(recipe => recipe.station === this.station() && !(recipe.output.kind === 'furniture' && isConvertedFurniture(recipe.output.id))).map(recipe => ({
+        offeredCraftRecipes().filter(recipe => recipe.station === this.station()).map(recipe => ({
             recipe,
             category: craftCategory(recipe),
         })),

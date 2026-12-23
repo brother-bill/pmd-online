@@ -82,6 +82,7 @@ import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.c
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
 import { CRAFT_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
+import { isReplacedFurniture } from '../src/app/shared/config/furniture-old.config.ts';
 import {
     isCraftGated,
     isWaresRollCandidate,
@@ -227,7 +228,7 @@ const SET_MEMBER_IDS: ReadonlySet<string> = new Set(FURNITURE_SETS.flatMap(set =
  */
 const MIN_WARES_FURNITURE_ROWS = 140;
 const MIN_WARES_WARDROBE_ROWS = 30;
-const MIN_WARES_SCROLL_ROWS = 150;
+const MIN_WARES_SCROLL_ROWS = 60;
 
 const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
     .filter(item => isWaresRollCandidate(item.id))
@@ -261,7 +262,8 @@ const waresWardrobe: WaresRow[] = waresAccessories()
         sellPrice: 0,
         shopWeight: 1,
     }));
-const waresScrolls: WaresRow[] = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(recipe => ({
+// None for furniture the art packs' took the place of: its recipe is made nowhere any more.
+const waresScrolls: WaresRow[] = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll' && !(recipe.output.kind === 'furniture' && isReplacedFurniture(recipe.output.id))).map(recipe => ({
     id: scrollWareId(recipe.id),
     kind: 'scroll',
     shelf: 'workshop',
