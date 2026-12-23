@@ -17,7 +17,7 @@ import { tooltipText } from '../../../../../testing/tooltip-text';
  * playtest, Face in place alone, with the input that does the same thing
  * drawn beside it; states in ARIA, a pointer press that never takes focus.
  */
-function render() {
+function render(sideways = false) {
     TestBed.resetTestingModule();
     try {
         localStorage.clear();
@@ -27,7 +27,7 @@ function render() {
     TestBed.configureTestingModule({
         imports: [DungeonHudToolbarComponent],
         providers: [
-            { provide: PhoneLayoutService, useValue: { phone: signal(false), portrait: signal(false) } },
+            { provide: PhoneLayoutService, useValue: { phone: signal(sideways), portrait: signal(false), sideways: signal(sideways) } },
             {
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },
@@ -56,6 +56,18 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         const bar = host.querySelector('[role="toolbar"]')!;
         expect(bar.getAttribute('aria-label')).toBe(logText('dungeon.hud.toolbar.aria'));
         expect([...host.querySelectorAll('[data-hud-tool]')].map(b => b.getAttribute('data-hud-tool'))).toEqual(['face']);
+    });
+
+    it('a touch phone on its side shows Face only while it is on, and a tap turns it off (owner 2026-12-23)', () => {
+        const { fixture, tool, store } = render(true);
+        expect(tool('face')).toBeNull();
+        store.setFaceInPlaceToggled(true);
+        fixture.detectChanges();
+        expect(tool('face').getAttribute('aria-pressed')).toBe('true');
+        tool('face').click();
+        fixture.detectChanges();
+        expect(store.faceInPlaceToggled()).toBe(false);
+        expect(tool('face')).toBeNull();
     });
 
     it('names every key that faces in place, and draws its input', () => {

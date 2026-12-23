@@ -232,6 +232,16 @@ most two steps from the main page:
 - Tutorial skip stays a context row after Settings, shown only while
   eligible.
 
+*No Wardrobe row on the Team page* (owner, 2026-12-23: "We don't need the
+wardrobe menu in the team menu do we? its already in the card. UI/UX fails
+if the same function is hidden behind too many different places"). A row
+between Moves and Rename team was built and taken out again before it
+shipped. The wardrobe has two doors: Adjust in the own card's Edit look
+(Friends → Your card, a click on the walker, Smeargle's studio), which opens
+it on its Adjust tab, and the Register at Chansey's. Do not add a third.
+The Wardrobe shelf's text names those two (owner, the same day), not a Team
+row.
+
 *The Team Log is the Guild's* (owner, 2026-12-10, Discord: "Should remove
 the team log from the settings menu and just make it the guild"). The Team
 page's Team Log row goes, so the page is the party, Moves and Rename team.

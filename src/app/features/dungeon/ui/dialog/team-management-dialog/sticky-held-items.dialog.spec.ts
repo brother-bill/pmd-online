@@ -103,9 +103,9 @@ function menuItems(): HTMLElement[] {
     return [...(menu()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
 }
 
-/** The Take / Give entry — position 4 of the five, held or not. */
+/** The Take / Give entry — under Info, Wardrobe, Lead and Join / Rest, held or not. */
 function itemAction(): HTMLElement {
-    return menuItems()[3];
+    return menuItems()[4];
 }
 
 describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', () => {

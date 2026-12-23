@@ -8234,6 +8234,10 @@
                     "nintendo": "Nintendo (X on top)",
                     "xbox": "Xbox (Y on top)"
                 },
+                "slimBar": {
+                    "label": "Moves and items on screen",
+                    "hint": "With your phone on its side in a dungeon. On: one small row shows your moves and first quick items. Either way, L opens your moves, R all eight quick items, and START then Items your whole bag."
+                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
@@ -9023,8 +9027,8 @@
             },
             "wardrobe": {
                 "empty": "Sudowoodo: “You already own everything on today’s Wardrobe shelf! New pieces tomorrow.”",
-                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Team → Wardrobe).",
-                "bought": "Bought {{name}}! Put it on from Team → Wardrobe."
+                "info": "Wardrobe piece ({{slot}}). Yours for good once bought: any team member can wear it (Chansey → a Pokémon → Wardrobe).",
+                "bought": "Bought {{name}}! Put it on from Your card → Edit look."
             },
             "workshop": {
                 "scroll": {
@@ -13148,6 +13152,7 @@
                 "price": "{{amount}} P",
                 "done": "Back to the stands",
                 "bought": "Bought",
+                "missing": "You need {{amount}} P more.",
                 "stack": "{{item}} ×{{n}}"
             },
             "speed": {
@@ -20235,6 +20240,7 @@
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
+                "found": "{{name}} found {{trap}}!",
                 "sensed": "{{name}} sensed a hidden trap and avoided it!",
                 "smashed": "{{name}} smashed the {{trap}}!",
                 "sprung": "Oh no! It's {{trap}}!",
@@ -21366,6 +21372,7 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
+                "more_slots": "More quick slots with items: {{count}}. R opens all eight.",
                 "page_hint": "{{label}} ({{key}} or {{pad}})",
                 "system_aria": "Bag and menu"
             },

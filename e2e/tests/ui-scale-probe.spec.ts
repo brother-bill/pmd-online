@@ -157,7 +157,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
- *   arrow's turns end), still folded behind the Bag's count.
+ *   arrow's turns end, then at 640x360), the bar put away, then asked for:
+ *   one slim row between the deck's corners above START.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -1332,29 +1333,51 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
     await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
 }
 
+/** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
+const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items button[data-quick-slot]';
+
 /**
- * A phone on its side keeps its quick slots folded behind the Bag's count
- * (doc 69 §7): the deck's face diamond and START stand over the bar's row,
- * and with the row drawn its flip came out under B (2026-12-09). No slot and
- * no page arrow has a box, the Bag is drawn, and the bar still clears the chat
- * button. The bar and the deck are printed, the numbers the landscape row
- * waits on.
+ * A phone on its side (doc 69 §7, owner 2026-12-23). The bar is put away
+ * until the player asks for it, and HP, Belly and the floor stay up. Asked
+ * for, it is one slim row between the touch deck's corners, above START: no
+ * button of it is under a touch control or off the screen, and each is a
+ * finger's 44 CSS px. Put away again at the end.
  */
-async function expectLandscapeQuickSlotsFolded(page: Page, where: string): Promise<void> {
+async function expectSlimRow(page: Page, where: string): Promise<void> {
+    const bar = page.locator('app-dungeon-hud-overlay .bottom-bar');
+    const setRow = (value: 'expanded' | 'collapsed') =>
+        page.evaluate(to => (window as any).__pmdTestApi.setDungeonHud('slimBar', to), value);
+    await expect(bar, `${where}: the bar is put away`).toBeHidden();
+    await expect(page.locator('app-dungeon-vitals'), `${where}: HP and Belly`).toBeVisible();
+    await expect(page.locator('app-dungeon-floor-pill'), `${where}: the floor`).toBeVisible();
+    await setRow('expanded');
+    await expect(bar, `${where}: the slim row`).toBeVisible();
     await expect
         .poll(
-            async () => {
-                const state = await readQuickSlots(page);
-                return { slots: state.slots.length, pager: state.pager.length, bag: state.system.length > 0 && state.system[0].w > 0 };
-            },
-            { message: `${where}: the quick slots fold behind the Bag`, timeout: 15_000 },
+            () =>
+                page.evaluate((targets: string) => {
+                    const out: string[] = [];
+                    const boxes = (sel: string) =>
+                        Array.from(document.querySelectorAll(sel), el => ({ name: el.className, r: el.getBoundingClientRect() }))
+                            .filter(b => b.r.width > 0 && b.r.height > 0);
+                    const over = (a: DOMRect, b: DOMRect) =>
+                        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+                    const controls = boxes('app-touch-controls button, app-touch-controls .stick-base:not(.planted)');
+                    const row = boxes(targets);
+                    if (controls.length === 0) out.push('no touch control drawn');
+                    if (row.length === 0) out.push('no button in the row');
+                    for (const { name, r } of row) {
+                        for (const c of controls) if (over(c.r, r)) out.push(`${name} is under ${c.name}`);
+                        if (r.width < 43.5 || r.height < 43.5) out.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)} CSS px, under 44`);
+                        if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} is off the screen`);
+                    }
+                    return out;
+                }, SLIM_ROW_TARGETS),
+            { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
-        .toEqual({ slots: 0, pager: 0, bag: true });
-    await expectHudClearOfChat(page, where, DUNGEON_HUD_PIECES);
-    const state = await readQuickSlots(page);
-    const deck = state.controls.map(c => `${c.name.replace(/^\S+\./, '')} ${c.left.toFixed(0)}-${c.right.toFixed(0)}x${c.top.toFixed(0)}-${c.bottom.toFixed(0)}`);
-    const bar = state.bar ? `${state.bar.left.toFixed(0)}-${state.bar.right.toFixed(0)}x${state.bar.top.toFixed(0)}-${state.bar.bottom.toFixed(0)}` : 'none';
-    console.log(`[ui-scale-probe] ${where}: bar ${bar}; deck ${deck.join('; ')}`);
+        .toEqual([]);
+    await setRow('collapsed');
+    await expect(bar, `${where}: put away again`).toBeHidden();
 }
 
 /** A phone on its side, then upright, as many turns as a player makes. */
@@ -1371,8 +1394,8 @@ const LOG_ARROW_TURNS = [
  * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
  * not collapse the log" in landscape). The chevron flipped and the panel
  * kept its height, because on its side the deck's room capped the panel at
- * about the two lines the fold kept. Folded on its side it is the chat bar
- * alone now: the transcript gone and the panel shorter, every time, however
+ * about the two lines the fold kept. Folded on its side it is one icon now
+ * (owner 2026-12-23): the transcript and its panel gone, every time, however
  * often the phone turns. Upright the fold still draws the newest two lines,
  * so there the panel is only held to never grow on a collapse (the floor's
  * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
@@ -1380,12 +1403,14 @@ const LOG_ARROW_TURNS = [
  * is `chat-widget.component.spec.ts`'s.
  */
 async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
-    const panel = page.locator('app-hud-dock .chat-panel.resting');
-    const arrow = panel.locator('.log-fold');
+    // On its side the log put away is one icon in the panel's place.
+    const panel = page.locator('app-hud-dock :is(.chat-panel.resting, .log-rest)');
+    const arrow = page.locator('app-hud-dock :is(.log-head .log-fold:not(.compact-chat), .log-rest)');
     const read = () =>
         panel.evaluate(el => ({
             h: el.getBoundingClientRect().height,
-            expanded: el.querySelector('.log-fold')?.getAttribute('aria-expanded') === 'true',
+            w: el.getBoundingClientRect().width,
+            expanded: (el.querySelector('.log-fold') ?? el).getAttribute('aria-expanded') === 'true',
         }));
     const press = async (where: string, expanded: boolean) => {
         await arrow.tap();
@@ -1412,9 +1437,14 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
         await press(where, false);
         if (sideways) {
             await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
+            // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
+            // open log of one line is 58px tall, and gives back its width.
             await expect
-                .poll(async () => (await read()).h, { message: `${where}: the collapsed panel is shorter than ${expandedH.toFixed(0)} px` })
-                .toBeLessThan(expandedH - 20);
+                .poll(async () => {
+                    const { w, h } = await read();
+                    return Math.max(w, h);
+                }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
+                .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
         } else {
             expect((await read()).h, `${where}: a collapse never grows the panel`).toBeLessThanOrEqual(expandedH + 1);
         }
@@ -1795,9 +1825,11 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the log's corner arrow, by touch, the phone turned both ways ───
         await expectLogArrowFoldsByTouch(page);
         // ─── the quick slots on its side (the arrow ends at 844x390) ───
-        // Still folded behind the Bag's count, and the bar clear of the chat
-        // button (#6105, doc 69 §7).
-        await expectLandscapeQuickSlotsFolded(page, 'landscape phone, 844x390');
+        // Put away, then asked for: one slim row between the deck's corners
+        // (doc 69 §7); then the smallest phone on its side, 640x360.
+        await expectSlimRow(page, 'landscape phone, 844x390');
+        await page.setViewportSize({ width: 640, height: 360 });
+        await expectSlimRow(page, 'landscape phone, 640x360');
         await page.setViewportSize(VIEWPORT);
 
         // ─── the move wheel, by touch, on the same floor ───

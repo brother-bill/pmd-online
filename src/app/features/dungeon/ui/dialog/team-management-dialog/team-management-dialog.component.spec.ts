@@ -30,6 +30,7 @@ import { describeItem } from '../../../../../shared/config/item-registry';
 import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
+import { WardrobeDialogComponent } from '../../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { openStatusPanel } from '../status-panel-dialog/status-panel-dialog.component';
@@ -39,7 +40,7 @@ import { createEntityStats, createRosterStats } from '../../../lib/turn-system/e
 import { enText } from '../../../../../../testing/en-pack';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
-import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
+import { eosAbilities, getPMDAbilityDesc, getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
 import { NEVER, of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
@@ -1038,7 +1039,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const panelLine = status.querySelector<HTMLElement>('[data-stat="spAtk"]')!;
         expect(panelLine.textContent!.replace(/\s+/g, ' ').trim()).toBe(spAtk.text);
         const lines = (root: Element) =>
-            [...root.querySelectorAll('.stat-cell')].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
+            [...root.querySelectorAll('[data-stat]')].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
         expect(lines(status)).toEqual(lines(pane().querySelector('.detail app-status-sheet')!));
         expect(status.querySelector('[data-testid="status-hp"]')!.textContent!.trim()).toBe(
             pane().querySelector('.detail [data-testid="status-hp"]')!.textContent!.trim(),
@@ -1565,7 +1566,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── a cell's actions are a menu ───
 
-    it('opens a menu of the eight actions, anchored to the cell that was pressed', async () => {
+    it('opens a menu of the nine actions, anchored to the cell that was pressed', async () => {
         expect(menu()).toBeNull();
         await pressCell(storageCells()[0]);
 
@@ -1573,6 +1574,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(menu()!.getAttribute('role')).toBe('menu');
         expect(menuLabels()).toEqual([
             'Info',
+            'Wardrobe',
             'Make leader',
             'Join the party',
             'Give a held item',
@@ -1594,7 +1596,7 @@ describe('team & guild register — the party as the first cells of one box of i
             `The leader and up to ${followers} more Pokémon enter dungeons together.`,
         );
         await pressCell(storageCells()[0]);
-        expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[3].querySelector('.item-hint')!.textContent).toContain(
             `Leader + up to ${followers} more Pokémon`,
         );
     });
@@ -1929,7 +1931,7 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('offers no forme switch on a species with one forme, and names no forme on its Info panel', async () => {
         await pressCell(cell('mon-0012'));
-        expect(menuLabels()).toHaveLength(8);
+        expect(menuLabels()).toHaveLength(9);
         expect(menuLabels().some(label => label.startsWith('Switch to'))).toBe(false);
         press(document.activeElement!, 'Escape');
         await settle();
@@ -1940,10 +1942,10 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('shows Meloetta the switch before it knows Relic Song, refused, with the reason in the hint', async () => {
         await pressCell(await meloetta(['Round', 'Psychic']));
-        // Ninth, before Set free (which stays last).
-        expect(menuLabels()).toHaveLength(9);
-        expect(menuLabels()[7]).toBe('Switch to Pirouette Forme');
-        expect(menuLabels()[8]).toBe('Set free');
+        // Tenth, before Set free (which stays last).
+        expect(menuLabels()).toHaveLength(10);
+        expect(menuLabels()[8]).toBe('Switch to Pirouette Forme');
+        expect(menuLabels()[9]).toBe('Set free');
         const item = menuItem('Switch to Pirouette Forme');
         expect(item.getAttribute('aria-disabled')).toBe('true');
         expect(item.querySelector('.item-hint')!.textContent).toContain('Learns Relic Song first');
@@ -2116,6 +2118,84 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.panel')!.textContent).toContain('Full art');
     });
 
+    it('opens the Wardrobe from the menu, beside Info, for the Pokémon pressed; Info no longer carries it (owner 2026-12-23)', async () => {
+        const dialogs = TestBed.inject(DialogService);
+        const open = vi.spyOn(dialogs, 'open').mockReturnValue({ closed: of(undefined) } as unknown as DialogRef<unknown>);
+        await pressCell(cell('mon-0009'));
+        const item = menuItems()[1];
+        expect(item.querySelector('.item-label')!.textContent!.trim()).toBe(enText('story.wardrobe.title'));
+        expect(item.querySelector('.item-hint')!.textContent!.trim()).toBe(enText('story.wardrobe.hint'));
+        item.click();
+        await settle();
+        expect(open).toHaveBeenCalledExactlyOnceWith(WardrobeDialogComponent, {
+            data: { rosterId: 'mon-0009', species: 'Cubone' },
+        });
+        // Over the box, not a panel of it: closing it finds the cell still focused.
+        expect(dialog.panel()).toBe('list');
+        expect(document.activeElement).toBe(cell('mon-0009'));
+        open.mockRestore();
+
+        await chooseFromMenu(cell('mon-0009'), 'Info');
+        expect([...pane().querySelectorAll('.panel button')].map(b => b.textContent!.trim())).not.toContain(
+            enText('story.wardrobe.title'),
+        );
+    });
+
+    it('lays Info out as sections: the name with Nickname, facts as label and value, the sheet, the moves with Reorder', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const panel = pane().querySelector<HTMLElement>('.panel')!;
+        // The move card is placed in the dialog frame, so nothing between
+        // the two may be positioned (see .panel's styles).
+        for (let el = moveButton('Tackle').parentElement!; el !== panel.parentElement; el = el.parentElement!) {
+            expect(getComputedStyle(el).position, el.className).toMatch(/^(static)?$/);
+        }
+        expect(panel.querySelector('.panel-title')!.closest('.info-head')!.querySelector('button.nickname')).not.toBeNull();
+
+        // Every fact is a term and its value, so a wrapped value has a column of its own.
+        const terms = [...panel.querySelectorAll<HTMLElement>('dl.facts')].map(list =>
+            [...list.children].map(row => {
+                expect([...row.children].map(el => el.tagName)).toEqual(['DT', 'DD']);
+                return row.querySelector('dt')!.textContent!.trim();
+            }),
+        );
+        const word = (key: string) => enText(`story.register.detail.${key}`);
+        expect(terms).toEqual([
+            [word('types'), word('ability'), word('iq'), word('exp'), word('art')],
+            [word('weak'), word('resist')],
+        ]);
+
+        const moves = panel.querySelector<HTMLElement>('section.info-moves')!;
+        expect(document.getElementById(moves.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe(
+            enText('story.party.moves.title'),
+        );
+        expect(moves.querySelector('.info-head .reorder-toggle')).not.toBeNull();
+        expect(moves.querySelector('[data-move-list]')).not.toBeNull();
+        // In reading order: facts, sheet, moves.
+        const order = [...panel.querySelectorAll('.info-facts, app-status-sheet, .info-moves')].map(el => el.className.split(' ')[0]);
+        expect(order).toEqual(['info-facts', 'info-section', 'info-moves']);
+    });
+
+    it('splits the title line on a phone held upright, so the tabs leave the X\'s row (owner 2026-12-23)', () => {
+        const row = pane().querySelector<HTMLElement>('[data-pmd-frame-split]')!;
+        expect(row.querySelector(':scope > h2.title')).not.toBeNull();
+        expect(row.querySelector(':scope > app-pmd-tab-strip')).not.toBeNull();
+        // The rank line is a row of its own, not part of the split one.
+        expect(row.querySelector('.cap-meter')).toBeNull();
+    });
+
+    it("says an ability's text once on Info: the name in the facts, the sentence in the sheet", async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const names = eosAbilities('Eevee');
+        expect(names.length).toBeGreaterThan(0);
+        expect(pane().querySelector('[data-testid="panel-ability"] dd')!.textContent!.trim()).toBe(names.join(' / '));
+        const sheet = pane().querySelector('.panel app-status-sheet')!.textContent!;
+        for (const name of names) {
+            const desc = getPMDAbilityDesc(name)!;
+            expect(desc, name).toBeTruthy();
+            expect(sheet).toContain(desc);
+        }
+    });
+
     it('offers Rest, not Join, on a party member', async () => {
         await chooseFromMenu(cell('mon-0002'), 'Send to rest');
         expect(save.moveToStorage).toHaveBeenCalledWith('mon-0002');
@@ -2170,11 +2250,12 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        // Nine: Bulbasaur has alternate colors to pick, too.
-        expect(menuLabels().length).toBe(9);
+        // Ten: Bulbasaur has alternate colors to pick, too.
+        expect(menuLabels().length).toBe(10);
         // Lead and Rest, and Set free: the hero anchors the story. The star
         // and the colors are the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
+            null,
             null,
             'true',
             'true',
@@ -2185,13 +2266,13 @@ describe('team & guild register — the party as the first cells of one box of i
             null,
             'true',
         ]);
-        expect(menuItems()[8].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[9].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
-        expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(
             'Already leading',
         );
-        menuItems()[1].click();
+        menuItems()[2].click();
         await settle();
         expect(save.setLeader).not.toHaveBeenCalled();
         expect(menu()).not.toBeNull();
@@ -2211,9 +2292,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
 
         await pressCell(resting);
-        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null, null, null, null]);
-        expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
-        menuItems()[2].click();
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, null, 'true', 'true', null, null, null, null, null]);
+        expect(menuItems()[3].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
+        menuItems()[3].click();
         await settle();
         expect(save.moveToParty).not.toHaveBeenCalled();
         expect(detailText()).toContain(`Needs a home: buy ${camp}`);
@@ -2241,7 +2322,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.box-grid')).not.toBeNull();
         expect(document.activeElement).toBe(storageCells()[0]);
 
+        // Past Wardrobe, onto Make leader.
         await pressPad(LibGamepadButton.A);
+        await pressPad(LibGamepadButton.DPAD_DOWN);
         await pressPad(LibGamepadButton.DPAD_DOWN);
         await pressPad(LibGamepadButton.A);
         expect(menu()).toBeNull();
