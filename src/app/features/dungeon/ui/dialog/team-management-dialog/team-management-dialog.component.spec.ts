@@ -1039,7 +1039,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const panelLine = status.querySelector<HTMLElement>('[data-stat="spAtk"]')!;
         expect(panelLine.textContent!.replace(/\s+/g, ' ').trim()).toBe(spAtk.text);
         const lines = (root: Element) =>
-            [...root.querySelectorAll('.stat-cell')].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
+            [...root.querySelectorAll('[data-stat]')].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
         expect(lines(status)).toEqual(lines(pane().querySelector('.detail app-status-sheet')!));
         expect(status.querySelector('[data-testid="status-hp"]')!.textContent!.trim()).toBe(
             pane().querySelector('.detail [data-testid="status-hp"]')!.textContent!.trim(),
@@ -2172,7 +2172,15 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(moves.querySelector('[data-move-list]')).not.toBeNull();
         // In reading order: facts, sheet, moves.
         const order = [...panel.querySelectorAll('.info-facts, app-status-sheet, .info-moves')].map(el => el.className.split(' ')[0]);
-        expect(order).toEqual(['info-facts', 'detail-sheet', 'info-moves']);
+        expect(order).toEqual(['info-facts', 'info-section', 'info-moves']);
+    });
+
+    it('splits the title line on a phone held upright, so the tabs leave the X\'s row (owner 2026-12-23)', () => {
+        const row = pane().querySelector<HTMLElement>('[data-pmd-frame-split]')!;
+        expect(row.querySelector(':scope > h2.title')).not.toBeNull();
+        expect(row.querySelector(':scope > app-pmd-tab-strip')).not.toBeNull();
+        // The rank line is a row of its own, not part of the split one.
+        expect(row.querySelector('.cap-meter')).toBeNull();
     });
 
     it("says an ability's text once on Info: the name in the facts, the sentence in the sheet", async () => {

@@ -384,7 +384,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             <!-- TWO lines of chrome, and that is the whole budget: every line
                  up here is a row of box on a landscape phone. -->
             <div class="board-head" pmdDialogHeader>
-                <div class="head-row">
+                <!-- On a phone held upright this line comes apart: the title
+                     beside the X, the tabs a full-width row under them. -->
+                <div class="head-row" data-pmd-frame-split>
                     <h2 class="title fallback-face">{{ t('story.register.title') }}</h2>
                     <app-pmd-tab-strip
                         #strip="pmdTabStrip"
@@ -562,7 +564,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
                 @if (panelReport(); as report) {
-                <app-status-sheet class="detail-sheet info-section" [report]="report" [headingLevel]="4" />
+                <app-status-sheet class="info-section" [report]="report" [headingLevel]="4" />
                 }
                 <section class="info-moves info-section" [attr.aria-labelledby]="movesTitleId">
                 <div class="info-head">
@@ -1155,6 +1157,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 display: block;
             }
 
+            /* A phone held upright (the frame's fill, taller than wide): the
+               five tabs have the screen's width to themselves and stand
+               three over two, each line filled evenly, never one alone on a
+               line. Where three would break a word (large text), one a line. */
+            @media (orientation: portrait) and (max-width: 500px) {
+                .tabs {
+                    --pmd-tab-flex: 1 1 clamp(30%, calc((17em - 100%) * 999), 100%);
+                }
+            }
+
             /* Passes the body's leftover height straight through to the box,
                which measures its window against it. */
             .tab-panel {
@@ -1593,10 +1605,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin-top: calc(3px * var(--ui-chrome, 1));
             }
 
-            .detail-sheet {
-                --status-sheet-row-gap: var(--ui-space-2);
-            }
-
             .sticky-mark {
                 margin-left: var(--ui-space-2);
                 letter-spacing: 0.04em;
@@ -1632,15 +1640,17 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0 0 var(--ui-space-2);
             }
 
-            /* Info: one text size and line-height for the facts, the sheet
-               and the moves, one gap between rows (--ui-space-2) and one
-               between sections (--ui-space-5, which is also what the sheet
-               puts between its own blocks). */
+            /* Info: one text size for the facts, the sheet and the moves,
+               one gap between rows (--ui-space-1) and one
+               between sections (--ui-space-3 each side of the hairline: the
+               --ui-space-5 the sheet puts between its own blocks). Tight
+               enough that the stats are on the first screen at 1920x1080
+               (owner, 2026-12-23). */
             .info {
                 align-items: stretch;
-                gap: var(--ui-space-5);
+                gap: var(--ui-space-3);
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
+                line-height: 1.3;
             }
 
             .info p,
@@ -1666,7 +1676,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             /* Everything after the first is set off by a hairline. */
             .info-section {
                 border-top: 1px solid rgba(255, 255, 255, 0.14);
-                padding-top: var(--ui-space-5);
+                padding-top: var(--ui-space-3);
             }
 
             /* A title and the button that acts on what it names. Wraps, so a
@@ -1688,6 +1698,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: 1.08em;
                 font-weight: inherit;
+                line-height: 1.15;
                 color: var(--pmd-gold-bright);
             }
 
@@ -1702,7 +1713,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             .info-facts {
                 display: grid;
                 grid-template-columns: fit-content(40%) minmax(0, 1fr);
-                gap: var(--ui-space-5);
+                gap: var(--ui-space-3) var(--ui-space-5);
             }
 
             .facts,
@@ -1713,7 +1724,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .facts {
-                row-gap: var(--ui-space-2);
+                row-gap: var(--ui-space-1);
                 margin: 0;
             }
 

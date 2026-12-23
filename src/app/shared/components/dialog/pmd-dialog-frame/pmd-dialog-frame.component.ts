@@ -277,6 +277,14 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   heading is nested deeper than the frame can see (inside a scroll
  *   strip's track) names itself the title row with `data-pmd-frame-pin`,
  *   and that whole row pins (Set Out's strip: the title, List / Map).
+ *   A row that holds the heading AND a tab strip, so a wide screen has them
+ *   on one line, says `data-pmd-frame-split` (the Register). Held upright,
+ *   it gives up its box: the heading alone pins beside the X, and what was
+ *   with it is a row of its own under that, the column's full width. Pinned
+ *   whole, the tabs had only the room left of the X and the title sat out of
+ *   line with it (owner, 2026-12-23). On its side the row stays one line. A
+ *   strip that is a `[pmdDialogHeader]` child of its own, as most dialogs
+ *   have it, is that full-width row already and needs nothing.
  *   A dialog's own `:host` width does not reach the frame, but it does
  *   size the pane, so a host that caps its width gives it up in fill mode
  *   (the handbook's `JournalDialogComponent`).
@@ -368,6 +376,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
         // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
         '[class.pmd-frame-fill]': 'filled()',
         '[class.fill-body-rest]': "fillBody() === 'rest'",
+        '[class.fill-upright]': 'filled() && upright()',
         // The height is still settling (held or easing, `FrameHeightSmoother`).
         // An attribute, not a class: the smoother watches its own classes.
         // A boss scene reads it to frame around the box it is going to be
@@ -947,6 +956,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                X (1lh is its own line box). */
             :host(.pmd-frame-fill) .frame-title,
             :host(.pmd-frame-fill) .frame-head ::ng-deep > [data-pmd-frame-pin],
+            :host(.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] > :is(h1, h2, h3),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden),
             :host(.pmd-frame-fill) .frame-head ::ng-deep > :has(> :is(h1, h2, h3):not(.sr-only, .cdk-visually-hidden)),
             :host(.pmd-frame-fill)
@@ -969,6 +979,20 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                     calc(var(--pmd-frame-close-size) + var(--ui-space-4, 8px) + var(--pmd-dialog-pad-x));
                 background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
                 border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
+            }
+
+            /* A split title row held upright (data-pmd-frame-split): no box
+               of its own, so its heading is the pinned row (above) and the
+               rest of it, a tab strip, a full-width row under that. Both
+               classes, to outrank the rule that pins the row whole. */
+            :host(.pmd-frame-fill.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] {
+                display: contents;
+                position: static;
+            }
+
+            :host(.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split] > :not(h1, h2, h3) {
+                flex: 0 0 auto;
+                margin-bottom: var(--ui-space-4, 8px);
             }
 
             /* Everything else in the column sits in flow: no cap, no clip. */
@@ -1170,6 +1194,8 @@ export class PmdDialogFrameComponent {
     });
     private readonly text = inject(UI_TEXT);
     private readonly phoneScreen = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_DIALOG_FILL_QUERY);
+    /** Taller than wide: where a split title row comes apart (`data-pmd-frame-split`). */
+    protected readonly upright = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), '(orientation: portrait)');
 
     /**
      * The frame fills a phone's screen: a dialog's own frame (a frame
@@ -1207,9 +1233,9 @@ export class PmdDialogFrameComponent {
         if (!head) return null;
         const view = this.host.ownerDocument.defaultView;
         return (
-            Array.from(head.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *')).find(
-                el => view?.getComputedStyle(el).position === 'sticky',
-            ) ?? null
+            Array.from(
+                head.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *, [data-pmd-frame-split] > *'),
+            ).find(el => view?.getComputedStyle(el).position === 'sticky') ?? null
         );
     }
 
@@ -1253,6 +1279,8 @@ export class PmdDialogFrameComponent {
         // pinned title, so the title's real height is written for it.
         const injector = inject(Injector);
         effect(() => {
+            // Turning the phone changes which row pins (a split title row).
+            this.upright();
             if (!this.filled()) {
                 untracked(() => this.trackPinnedRow(null));
                 return;

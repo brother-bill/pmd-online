@@ -123,6 +123,19 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         expect(isRegion(body)).toBe(false);
     });
 
+    it('is upright only while it fills a screen taller than wide, and follows a turn', () => {
+        const PORTRAIT = '(orientation: portrait)';
+        const { fixture, frame } = configure(true, true);
+        expect(frame.classList).not.toContain('fill-upright');
+        media.set(PORTRAIT, true);
+        fixture.detectChanges();
+        expect(frame.classList).toContain('fill-upright');
+        // A tall desktop window is not a phone: today's header stays.
+        media.set(UI_DIALOG_FILL_QUERY, false);
+        fixture.detectChanges();
+        expect(frame.classList).not.toContain('fill-upright');
+    });
+
     it('size="screen" fills any screen, as the workspace it is, whatever it asks of a phone', () => {
         const { fixture, frame, column, body } = configure(true, false);
         fixture.componentInstance.size.set('screen');
@@ -236,6 +249,18 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(FRAME_SOURCE).toMatch(/:not\(:has\(> :is\(h1, h2, h3\)\)\):not\(\[data-pmd-frame-pin\]\) \{\s*display:\s*contents;/);
             const setOut = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
             expect(setOut).toMatch(/<div class="gate-head" pmdDialogHeader data-pmd-frame-pin>/);
+        });
+
+        it('a split title row gives up its box upright: its heading alone pins, the rest is a row under it', () => {
+            const row = ":host(.fill-upright) .frame-head ::ng-deep [data-pmd-frame-split]";
+            const escaped = row.replace(/[.()[\]]/g, m => `\\${m}`);
+            const both = escaped.replace('fill-upright', 'pmd-frame-fill\\.fill-upright');
+            expect(FRAME_SOURCE).toMatch(new RegExp(`${both} \\{\\s*display:\\s*contents;\\s*position:\\s*static;`));
+            // The heading shares the pinned row's one rule.
+            expect(FRAME_SOURCE).toMatch(new RegExp(`${escaped} > :is\\(h1, h2, h3\\),[^{]*\\{[^}]*position:\\s*sticky;`));
+            // Opt-in, and only the register asks for it.
+            const register = read('src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts');
+            expect(register).toMatch(/<div class="head-row" data-pmd-frame-split>/);
         });
 
         it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {
