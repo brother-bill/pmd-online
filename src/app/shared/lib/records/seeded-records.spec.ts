@@ -1,4 +1,6 @@
+import { SEEDED_TEAM_VERDICTS } from '@singularity/pmd-contracts';
 import {
+    SEEDED_RECORD_TEAMS,
     beginSeededAttempt,
     betterSeededResult,
     checkpointSeededAttempt,
@@ -206,6 +208,16 @@ describe('seeded-records (doc 87 §4.4, SR-3)', () => {
             for (const recording of [{ attemptKey: KEY, state: 'recorded' }, { attemptKey: KEY, state: 'lost' }, { state: 'pending' }]) {
                 expect(seededRecordOf({ daily: { result: { ...result(DAY), recording } } }).daily?.result?.recording).toBeUndefined();
             }
+        });
+
+        it('keeps a recorded daily\'s team verdict, and only the verdict when it cannot read one (SR-8)', () => {
+            // Spelled out in the file, to keep the contract's schemas out of the boot closure.
+            expect(SEEDED_RECORD_TEAMS).toEqual(SEEDED_TEAM_VERDICTS);
+            const read = (recording: object) =>
+                seededRecordOf({ daily: { result: { ...result(DAY), recording } } }).daily?.result?.recording;
+            const recorded = { attemptKey: KEY, state: 'recorded', timeMs: 5 };
+            for (const team of SEEDED_TEAM_VERDICTS) expect(read({ ...recorded, team })).toEqual({ ...recorded, team });
+            for (const team of ['a-later-word', null, 3]) expect(read({ ...recorded, team })).toEqual(recorded);
         });
     });
 });

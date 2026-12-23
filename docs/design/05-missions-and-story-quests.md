@@ -32,7 +32,7 @@ export interface Mission {
   type: MissionType;                 // reuse dungeon-mystery enum
   variant?: MissionVariant;          // the special job it is, if any (#7152), read through missionVariantOf
   dungeonId: string;                 // any unlocked dungeon (or bonus-pool dungeon)
-  targetFloor: number;               // 1..5
+  targetFloor: number;               // 1..99; a daily job's is a regular floor of its dungeon (§2)
   client: string;                    // species asking (flavor + escort body)
   target?: string;                   // species to rescue/defeat, item to fetch, a bodyguard job's attacker
   difficulty: 1 | 2 | 3 | 4 | 5;     // drives RP + reward table
@@ -65,7 +65,9 @@ the plain base job. The daily board posts them from `BOARD_VARIANTS_FROM_DAY`
 (2026-12-28) on, rolled on a stream of their own, so nothing but `variant`
 and `target` differs from the plain notice: half the escorts are bodyguard
 jobs, half the find-item notices are treasure hunts, and an outlaw notice is
-equally likely plain, a thief, a monster house or an impostor.
+equally likely plain, a thief, a monster house or an impostor. The same boards
+also reach deeper floors (§2, "How deep a job points"), so on them `targetFloor`
+and the pay that reads it changed as well.
 
 **Overlap is allowed and encouraged:** multiple accepted missions can point
 at the same dungeon and resolve in a single run ("you can overlap quests for
@@ -85,6 +87,28 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
   integrity, not for the data.
+- **How deep a job points** (owner 2026-12-19: "there should be larger floor
+  missions that scale with what you unlock"). From
+  `BOARD_DEEP_FLOORS_FROM_DAY` (2026-12-28) on, a notice points at any
+  regular floor of its dungeon from B2F down (`rollDeepTargetFloor`), two in
+  three of them in the deeper half, each half even. Before that day every
+  notice pointed at B1F to B5F, and those boards are unchanged. The dungeon
+  lengths travel in the board universe (`BoardDungeon.floors`, held equal to
+  `DUNGEON_FLOORS` by `pmd-contracts.spec.ts` and
+  `validate-dungeon-registry.ts`), so changing a length moves the floors of
+  boards already served and needs a from-day of its own.
+  - **The board never asks who is reading it**, so the game and api-time cannot
+    disagree. Depth follows progress because each notice comes from its own
+    stretch of the 104 dungeons, which grow from 3 to 98 floors: the dungeons
+    a player has opened decide how deep a job they can finish. Team rank is not
+    read.
+  - **Pay is linear in depth and has no cap**: 12% of the base for each floor
+    below the first (`floorDepthBonus`). A 5★ job pays 2,220 Poké and 222 RP
+    on B5F, 12,120 and 1,212 on B60F, 18,960 and 1,896 on B98F, before the
+    random change. Pay for each floor walked falls with depth (44 RP a floor
+    at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
+    Player rescues read the same bonus. The vault Post credit is a quarter of
+    the Poké, so it grows too: doc 100 §1.9 has what one account can claim.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
@@ -196,13 +220,19 @@ Rules added 2026-07-11 (implemented):
 Shared SOS rules (2026-12-09, parent #6019; the wire contract is
 `RescueJobSchema` in `@singularity/pmd-contracts`):
 
-- **Several rescuers, one reward.** Claims are per rescuer, so more than one
-  player can hold the same SOS at once, and it stays on the board after its
-  first rescue until the server's `closesAt`. The first completion wins the
-  reward: the job's own item and the poster's offer, the post credit and the
-  thank-you. api-time decides that winner in one transaction. Every later
-  completion still succeeds with `rewardWon: false` and earns
-  `RESCUE_REWARD_RP` alone.
+- **Several rescuers, each paid who set out in time** (doc 100 §4.4). Claims
+  are per rescuer, so more than one player can hold the same SOS at once, and
+  it stays on the board after its first rescue until the server's `closesAt`.
+  The first rescue, and that of everyone who set out before it landed, wins
+  the reward: the job's own item, the poster's offer and the post credit. The
+  thank-you is the first rescuer's alone. api-time decides each one in a
+  transaction. A completion that set out later, or is past one of the
+  rescuer's caps, still succeeds with `rewardWon: false` and earns
+  `RESCUE_REWARD_RP` alone. One past a cap takes the reward from nobody, so
+  it stays on offer (`rewardClaimed: false`).
+- **The board's note** (owner 2026-12-22). With other rescuers on the way and
+  the reward still there, a row reads "Set out before the first rescue lands
+  and you get the item too".
 - **Before accepting.** A board row whose reward is gone (`rewardClaimed`)
   reads "Reward claimed: rescue points only" and shows no offer item, and
   accepting it maps to a mission paying the rescue points only
@@ -235,7 +265,12 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   `completed → claimed` flip and grant ids keyed by the mission id (which
   carries the SOS id) mean a retry, a second tab or a refresh pays once.
   The board's notice and the reward scene say the reward went to the
-  rescuer who reached the team first.
+  rescuer who reached the team first, but only when somebody has it. A
+  rescuer past the daily limit (`rewardWon: false` with `rewardClaimed:
+  false`, `rescueRewardLeft`, and their rescue points paid) reads "Claimed
+  50 RP! You are past today's limit for rescue rewards, so the item stays on
+  offer." (owner 2026-12-22): in the board's notice, and in a box after the
+  scene, whose leader then only gives thanks.
 - **The poster** sees `rescuersOnTheWay` on their own SOS row when it is
   above 0.
 - **An older server** sends none of these fields, and the client then

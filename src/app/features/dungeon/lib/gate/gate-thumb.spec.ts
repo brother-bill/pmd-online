@@ -5,6 +5,7 @@ import {
     gateThumbPath,
     gateThumbSource,
     gateThumbTilesets,
+    gateThumbWanted,
     thumbFrameFor,
     type ThumbAtlasFrames,
 } from './gate-thumb';
@@ -21,20 +22,46 @@ const BASE = {
 };
 
 describe('gate thumbnails (G7)', () => {
-    it('falls back thumb, then boss once cleared, then region, then glyph', () => {
-        expect(gateThumbSource({ ...BASE, published: true })).toEqual({ kind: 'thumb', path: gateThumbPath('TinyWoods') });
-        expect(gateThumbSource({ ...BASE, published: true, thumbFailed: true })).toEqual({ kind: 'boss', species: 'Pikachu' });
-        expect(gateThumbSource({ ...BASE, published: false, cleared: false })).toEqual({
-            kind: 'region',
-            regionId: 'the-hometown-wilds',
-        });
-        expect(gateThumbSource({ ...BASE, published: false, bossMissing: true, regionId: null })).toEqual({
-            kind: 'glyph',
-            glyph: '?',
-        });
-        // A shut door shows no art of the place, published or not.
-        expect(gateThumbSource({ ...BASE, published: true, unlocked: false }).kind).toBe('region');
+    it('shows the picture on an uncleared place, the boss on a cleared one, then region, then glyph', () => {
+        const uncleared = { ...BASE, cleared: false };
+        expect(gateThumbSource({ ...uncleared, thumbReady: true })).toEqual({ kind: 'thumb', path: gateThumbPath('TinyWoods') });
+        // Cleared keeps its boss's portrait, picture or no picture (owner, 2026-12-22).
+        expect(gateThumbSource({ ...BASE, thumbReady: true })).toEqual({ kind: 'boss', species: 'Pikachu' });
+        // Not loaded yet, or not on the CDN: the region's icon.
+        expect(gateThumbSource(uncleared)).toEqual({ kind: 'region', regionId: 'the-hometown-wilds' });
+        expect(gateThumbSource({ ...uncleared, regionId: null })).toEqual({ kind: 'glyph', glyph: '?' });
+        // A cleared place with no boss portrait does not turn into a picture.
+        expect(gateThumbSource({ ...BASE, thumbReady: true, bossMissing: true }).kind).toBe('region');
+        // A shut door shows no art of the place.
+        expect(gateThumbSource({ ...uncleared, thumbReady: true, unlocked: false }).kind).toBe('region');
         expect(gateThumbPath('MtBlaze')).toBe('feature/gate/thumb/MtBlaze.png');
+    });
+
+    it('wants a file only for an open, uncleared place', () => {
+        const open = { tileset: 'TinyWoods', cleared: false, unlocked: true };
+        expect(gateThumbWanted(open)).toBe('feature/gate/thumb/TinyWoods.png');
+        expect(gateThumbWanted({ ...open, cleared: true })).toBeNull();
+        expect(gateThumbWanted({ ...open, unlocked: false })).toBeNull();
+        expect(gateThumbWanted({ ...open, tileset: null })).toBeNull();
+    });
+
+    it('skips a wall variant of one flat color for one with rock drawn on it', () => {
+        // Atlas 72 x 24: a flat red wall, a wall with a dark speck, a green floor.
+        const width = 72;
+        const data = new Uint8Array(width * 24 * 4);
+        for (let i = 0; i < width * 24; i++) {
+            const x = i % width;
+            data.set(x < 24 ? [200, 0, 0, 255] : x < 48 ? [0, 0, 200, 255] : [0, 200, 0, 255], i * 4);
+        }
+        data.set([9, 9, 9, 255], (3 * width + 24 + 3) * 4);
+        const flat = { x: 0, y: 0, w: 24, h: 24 };
+        const rock = { x: 24, y: 0, w: 24, h: 24 };
+        const floor = { x: 48, y: 0, w: 24, h: 24 };
+        const wallOf = (frames: ThumbAtlasFrames) => [...composeGateThumb({ width, height: 24, data }, frames).data.slice(0, 4)];
+        expect(wallOf({ tileset_0_wall_7: flat, tileset_1_wall_7: rock, tileset_0_floor_7: floor })).toEqual([0, 0, 200, 255]);
+        // Variant 0 stays when it has rock of its own, and when nothing else does.
+        expect(wallOf({ tileset_0_wall_7: rock, tileset_1_wall_7: flat, tileset_0_floor_7: floor })).toEqual([0, 0, 200, 255]);
+        expect(wallOf({ tileset_0_wall_7: flat, tileset_0_floor_7: floor })).toEqual([200, 0, 0, 255]);
     });
 
     it('picks each section tile, secondary falling back to floor', () => {

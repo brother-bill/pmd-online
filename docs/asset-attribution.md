@@ -139,6 +139,11 @@ gap**, not a claim to enumerate all 759 files mentioned in its loader.
 Completing individual credits requires the original acquisition records and
 a bucket listing from the asset owner; neither is present in this checkout.
 
+The Dungeon Gate's thumbnails (`feature/gate/thumb/<tileset>.png`, 104,
+staged in `docs/reference/gate-thumbs/`) are cut by `scripts/gate-thumbs.ts`
+from the tiles of `tilesets/<tileset>/dungeon-atlas.png` and nothing else, so
+their provenance is that tileset's.
+
 PMDODump/RawAsset art in `tilesets/`, `particle/`, `item/`, `bg/`, `icon/`,
 `objects/` and `beam/` retains the category provenance in
 [asset-pipeline.md](asset-pipeline.md) and the preserved lock. Individual

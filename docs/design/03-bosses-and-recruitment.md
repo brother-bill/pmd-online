@@ -200,8 +200,8 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   becomes an ally for the rest of the run) or is **sent to storage**
   ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
 - With a full roster nothing asks to join (doc 93 §5.3): the draw is spent as
-  usual, the log says the roster is full, and a shiny, wild or guardian, is
-  held at the Guild Register instead of being lost.
+  usual and the log says the roster is full. A shiny is no exception (owner,
+  2026-12-22): it is not held at the Guild Register.
 - Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
   hostile entities, and take their turns in the turn engine's Ally phase
   (`setPhase('ally')` in `turn-engine.ts`). (Corrected 2026-10-12: there is

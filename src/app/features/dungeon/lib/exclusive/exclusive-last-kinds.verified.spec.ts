@@ -134,11 +134,13 @@ describe('xpScale: more Exp. Points', () => {
         return { hero: f.earned(f.hero), partner: f.earned(f.partner), draws: f.stream.draws };
     };
 
-    it('Growl-Scarf: Growlithe earns 1.1 times the award, and its partner the plain one', async () => {
+    it('Growl-Scarf: Growlithe earns 12% more than the award, as in Explorers of Sky, and its partner the plain one', async () => {
         const plain = await paid({ leader: 'Growlithe' });
         const scarf = await paid({ leader: 'Growlithe', items: ['Growl-Scarf'] });
-        expect(plain.hero).toBeGreaterThan(50);
-        expect(Math.abs(scarf.hero - plain.hero * 1.1)).toBeLessThanOrEqual(1);
+        expect(TUNING.expBoost).toBe(0.12);
+        // Big enough that 12% is not the source table's 10%, whatever the rounding.
+        expect(plain.hero).toBeGreaterThan(200);
+        expect(Math.abs(scarf.hero - plain.hero * 1.12)).toBeLessThanOrEqual(1);
         expect(scarf.hero).toBeGreaterThan(plain.hero);
         expect(scarf.partner).toBe(plain.partner);
         expect(scarf.draws).toBe(plain.draws);
@@ -147,7 +149,7 @@ describe('xpScale: more Exp. Points', () => {
     it('comes on top of Exp. Elite, each a share of the plain award, as in Explorers of Sky', async () => {
         const plain = await paid({ leader: 'Growlithe' });
         const both = await paid({ leader: 'Growlithe', items: ['Growl-Scarf'] }, ['Exp. Elite']);
-        expect(Math.abs(both.hero - plain.hero * 1.2)).toBeLessThanOrEqual(1);
+        expect(Math.abs(both.hero - plain.hero * 1.22)).toBeLessThanOrEqual(1);
     });
 
     it('does nothing for a Pokémon it does not name', async () => {

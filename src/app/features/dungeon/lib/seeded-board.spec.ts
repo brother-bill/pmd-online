@@ -1,10 +1,11 @@
-import { SEEDED_REVIEW_STATES, type SeededBoardRow, type SeededPublicBoardRow } from '@singularity/pmd-contracts';
+import { SEEDED_REVIEW_STATES, SEEDED_TEAM_VERDICTS, type SeededBoardRow, type SeededPublicBoardRow } from '@singularity/pmd-contracts';
 import { enInstant, enText } from '../../../../testing/en-pack';
 import {
     SEEDED_REVIEW_KEYS,
     seededBoardLines,
     seededBoardOrder,
     seededBoardRunLine,
+    seededBoardTeamLine,
     seededPublicBoardLines,
     seededPublicBoardOrder,
 } from './seeded-board';
@@ -88,5 +89,19 @@ describe('seeded-board: the public board (doc 87 §5.3, SR-7)', () => {
 
     it('has a line for every review state the contract names', () => {
         for (const state of SEEDED_REVIEW_STATES) expect(enText(SEEDED_REVIEW_KEYS[state])).not.toBe(SEEDED_REVIEW_KEYS[state]);
+    });
+});
+
+describe('seeded-board: the player\'s own team on the public daily board (doc 87 §5.3.1, SR-8)', () => {
+    it('says a held result is on the board, or no longer is', () => {
+        expect(seededBoardTeamLine(t, 'held', true)).toBe(enText('dungeon.seeded.team.listed'));
+        expect(seededBoardTeamLine(t, 'held', false)).toBe(enText('dungeon.seeded.team.unlisted'));
+    });
+
+    it('says why any other verdict keeps it off, each in its own words', () => {
+        const others = SEEDED_TEAM_VERDICTS.filter(verdict => verdict !== 'held');
+        const lines = others.map(verdict => seededBoardTeamLine(t, verdict, false));
+        for (const line of lines) expect(line).toMatch(/^Not on the public board: /);
+        expect(new Set(lines).size).toBe(others.length);
     });
 });

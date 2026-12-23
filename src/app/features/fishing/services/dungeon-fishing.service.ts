@@ -8,6 +8,7 @@ import {
     type DungeonFishingSpot,
 } from '../../../core/services/fishing/dungeon-fishing';
 import { ProgressService } from '../../../core/services/progress/progress.service';
+import { SaveService } from '../../../core/services/save/save.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { type FishingRodId, bestRod } from '../../../shared/config/fishing/fishing.config';
 import { rollDungeonCast } from '../lib/dungeon-cast-roll';
@@ -25,6 +26,7 @@ import { CatchLandingService } from './catch-landing.service';
 export class DungeonFishingService implements DungeonFishing {
     private readonly landing = inject(CatchLandingService);
     private readonly progress = inject(ProgressService);
+    private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
 
     async hasRod(): Promise<boolean> {
@@ -45,17 +47,22 @@ export class DungeonFishingService implements DungeonFishing {
 
         const { species } = caught.entry;
         await this.landing.recordRod(rod);
-        const landed = await this.landing.landOrHoldShiny(caught);
-        if (landed.kind === 'storage-full') return { kind: 'storage-full', species };
-
-        const { sizeCm, shiny } = caught;
-        const recorded = {
+        const landed = await this.landing.land(caught);
+        if (landed.kind === 'storage-full') {
+            // Storage fills first (`rosterStorageCap`), so a roster at its cap is
+            // always refused here too, and the log names the wall that was hit.
+            return { kind: (await this.save.canAddToRoster()) ? 'storage-full' : 'roster-full', species };
+        }
+        return {
+            kind: 'caught',
+            species,
+            shiny: caught.shiny,
+            sizeCm: caught.sizeCm,
+            level: landed.entry.level,
             ticketsAwarded: landed.ticketsAwarded,
             ticketCapReached: landed.ticketCapReached,
             rodUnlocked: await this.rodUnlocked(),
         };
-        if (landed.kind === 'held') return { kind: 'held', species, sizeCm, ...recorded };
-        return { kind: 'caught', species, shiny, sizeCm, level: landed.entry.level, ...recorded };
     }
 
     /**

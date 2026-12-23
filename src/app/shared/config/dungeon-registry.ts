@@ -385,8 +385,8 @@ export function bandFloorFor(floor: number, runFloors: number, sourceFloors: num
 }
 
 /**
- * The floor a job's objective sits on in this dungeon. Board and rescue jobs
- * name B1F–B5F (`MissionSchema.targetFloor`), and a dungeon can now be
+ * The floor a job's objective sits on in this dungeon. A daily job from before
+ * `BOARD_DEEP_FLOORS_FROM_DAY` names B1F–B5F in any dungeon, and one can be
  * shorter than that (Tiny Woods has three regular floors), so a target past
  * the last regular floor is staged ON the last regular floor — never on the
  * boss floor, which stages no jobs.

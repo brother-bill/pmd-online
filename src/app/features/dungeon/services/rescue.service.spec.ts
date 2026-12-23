@@ -13,6 +13,7 @@ import {
     rescueRewardItem,
     rescueOfferPaid,
     rescueCodeMissionId,
+    rescueRewardLeft,
     rescueRewardWon,
     rescueMissionAsPaid,
     rescuePointsWithheld,
@@ -309,6 +310,14 @@ describe('rescue transport boundary', () => {
         const capped = job({ status: 'rescued', rewardWon: true, rewardClaimed: true, rpWon: false });
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: capped }))
             .toEqual({ kind: 'success', job: capped, reward: 'full' });
+    });
+    it('knows an unwon reward still on offer from one another rescuer took', () => {
+        expect(rescueRewardLeft({ rewardWon: false, rewardClaimed: false })).toBe(true);
+        expect(rescueRewardLeft({ rewardWon: false, rewardClaimed: true })).toBe(false);
+        expect(rescueRewardLeft({ rewardWon: true, rewardClaimed: false })).toBe(false);
+        // An older server's answer claims nothing about it.
+        expect(rescueRewardLeft({ rewardWon: false })).toBe(false);
+        expect(rescueRewardLeft({})).toBe(false);
     });
     it('pays no rescue points for a completion the pair caps withheld (#6390), and full points otherwise', () => {
         expect(rescuePointsWithheld({})).toBe(false);

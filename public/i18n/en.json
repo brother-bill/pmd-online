@@ -7284,7 +7284,6 @@
                 "tickets": "Whiscash hands over {{n}} pond ticket(s).",
                 "contest": "Today's contest catch: a {{species}}! Bonus {{n}} tickets!",
                 "storageFull": "The {{species}} thrashes free. The team storage is full, so Whiscash releases it gently.",
-                "shinyHeld": "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
                 "rodUnlocked": {
                     "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
@@ -10503,6 +10502,11 @@
                 "wide-open": "The defender is Wide Open (it used Glaive Rush)",
                 "grounded": "The defender is grounded (Smack Down hit it)"
             },
+            "boardDepth": {
+                "reach": "A daily job can point at any floor of its dungeon from {{first}} down to the last one before the boss. About {{percent}}% of them point into the deeper half.",
+                "unlock": "Dungeons grow longer along the main quest, so the more of them you have opened, the deeper the jobs you can finish. The deepest go down to {{deepest}}. Your team rank does not change the board: every player sees the same jobs.",
+                "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
+            },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
                 "caption": "Floor settings by dungeon level (every count is per floor)",
@@ -13153,6 +13157,7 @@
             "refusal": {
                 "liveRun": "You already have a run going.",
                 "gateClosed": "The gate is closed for today.",
+                "dailySpent": "You've already played today's Daily Card.",
                 "fee": "You can't cover the entry fee.",
                 "stale": "That ticket was out of date; try again.",
                 "phase": "That isn't open right now.",
@@ -18153,8 +18158,8 @@
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
                 "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
-                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
-                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
+                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
                 "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
@@ -18181,7 +18186,7 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
+                "set-out-in-time": "Set out before the first rescue lands and you get the item too"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18206,6 +18211,7 @@
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
                 "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-past-daily-limit": "Claimed {{rp}} RP! You are past today's limit for rescue rewards, so the item stays on offer.",
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
                 "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
@@ -21017,7 +21023,6 @@
                 "quiet": "The water here has gone quiet.",
                 "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
                 "shiny": "✨ Its coat glitters… a shiny!",
-                "held": "You landed {{species}}! ({{size}} cm) The team storage is full, so it is waiting for you at the Guild Register. Claim it at Chansey's desk.",
                 "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
                 "tickets": "Pond tickets earned: {{n}}.",
                 "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
@@ -21564,6 +21569,16 @@
                 "refused": "The server didn't record this attempt, so it is on no board.",
                 "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board."
             },
+            "team": {
+                "held": "Your team passed the server's check, so this result can go on the public board.",
+                "listed": "Your team passed the server's check, so your result is on this board.",
+                "unlisted": "Your result is no longer on this board. Your friends still see it on the friends board.",
+                "unnamed": "Not on the public board: your save hadn't reached the server when you set out, so your team couldn't be checked.",
+                "out_of_sync": "Not on the public board: the server's save wasn't the one you set out with, so your team couldn't be checked.",
+                "unscanned": "Not on the public board: the server hadn't checked your save when you set out.",
+                "lineage": "Not on the public board: the server couldn't confirm where your save came from.",
+                "team_flag": "Not on the public board: the server couldn't confirm your team."
+            },
             "board": {
                 "title": "Friends board",
                 "open": "Friends board",
@@ -21594,9 +21609,12 @@
                 "public": {
                     "title": "Public board",
                     "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "about_daily": "Today's finished attempts by teams the server checked: deepest floor first, then the fastest server time.",
                     "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
                     "empty": "Nobody has finished this week's trial yet.",
+                    "empty_daily": "Nobody is on today's public board yet.",
                     "own": "Your best this week",
+                    "own_daily": "Your result today",
                     "review": {
                         "pending": "Pending review",
                         "cleared": "Reviewed"
