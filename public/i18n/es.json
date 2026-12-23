@@ -5452,7 +5452,6 @@
                 "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
                 "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
                 "storageFull": "{{species}} se revuelve y se suelta. El almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
-                "shinyHeld": "El almacén del equipo está lleno, así que el {{species}} variocolor te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
                     "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
@@ -8661,6 +8660,11 @@
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
+            "boardDepth": {
+                "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
+                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
+                "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
+            },
             "floorGeneration": {
                 "intro": "Cada piso se crea de nuevo a partir de su semilla al llegar. Esta tabla se lee del propio generador de pisos del juego, así que cambia cuando cambia el juego. El nivel de una mazmorra es su nivel recomendado.",
                 "caption": "Ajustes de los pisos por nivel de mazmorra (cada cantidad es por piso)",
@@ -11285,6 +11289,7 @@
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
                 "gateClosed": "La puerta está cerrada por hoy.",
+                "dailySpent": "Ya has jugado el Cartel diario de hoy.",
                 "fee": "No te alcanza para la entrada.",
                 "stale": "Ese boleto estaba desfasado; inténtalo de nuevo.",
                 "phase": "Eso no está disponible ahora.",
@@ -11780,8 +11785,8 @@
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
                 "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
-                "claim-rescue-on-the-way-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
-                "claim-rescue-on-the-way-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
                 "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
             },
@@ -11850,6 +11855,7 @@
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
+                "claimed-past-daily-limit": "¡Has reclamado {{rp}} RP! Has superado el límite de hoy de recompensas por rescates, así que el objeto sigue disponible.",
                 "claimed-items-only": "¡Has reclamado {{items}}!",
                 "rescue-confirmed": "¡Rescate confirmado!",
                 "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno.",
@@ -11870,7 +11876,7 @@
                 "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
                 "on-the-way-one": "1 rescatador ya en camino",
                 "on-the-way-many": "{{count}} rescatadores ya en camino",
-                "first-finisher-wins": "Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate"
+                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -20466,7 +20472,6 @@
                 "quiet": "El agua de aquí se ha quedado en calma.",
                 "caught": "¡Has pescado a {{species}}! ({{size}} cm) Fue enviado al almacén de Kangaskhan.",
                 "shiny": "✨ Le brilla el pelaje… ¡es variocolor!",
-                "held": "¡Has pescado a {{species}}! ({{size}} cm) El almacén del equipo está lleno, así que te espera en el Registro del Gremio. Reclámalo en el mostrador de Chansey.",
                 "storage-full": "{{species}} ha picado, pero el almacén del equipo está lleno, así que lo dejas ir.",
                 "tickets": "Boletos del estanque ganados: {{n}}.",
                 "ticket-cap-hit": "Es el último boleto del estanque de hoy: las capturas dan {{cap}} al día. Mañana habrá más.",
@@ -21119,6 +21124,16 @@
                 "refused": "El servidor no registró este intento, así que no aparece en ninguna tabla.",
                 "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos."
             },
+            "team": {
+                "held": "Tu equipo pasó la comprobación del servidor, así que este resultado puede aparecer en la tabla pública.",
+                "listed": "Tu equipo pasó la comprobación del servidor, así que tu resultado está en esta tabla.",
+                "unlisted": "Tu resultado ya no está en esta tabla. Tus amigos lo siguen viendo en la tabla de amigos.",
+                "unnamed": "Fuera de la tabla pública: tu partida no había llegado al servidor cuando saliste, así que no se pudo comprobar tu equipo.",
+                "out_of_sync": "Fuera de la tabla pública: la partida del servidor no era la misma con la que saliste, así que no se pudo comprobar tu equipo.",
+                "unscanned": "Fuera de la tabla pública: el servidor no había comprobado tu partida cuando saliste.",
+                "lineage": "Fuera de la tabla pública: el servidor no pudo confirmar de dónde viene tu partida.",
+                "team_flag": "Fuera de la tabla pública: el servidor no pudo confirmar tu equipo."
+            },
             "board": {
                 "title": "Tabla de amigos",
                 "open": "Tabla de amigos",
@@ -21149,9 +21164,12 @@
                 "public": {
                     "title": "Tabla pública",
                     "about": "El mejor intento de cada jugador en la prueba de esta semana: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                    "about_daily": "Intentos de hoy terminados, con equipos comprobados por el servidor: primero el piso más hondo, luego el mejor tiempo.",
                     "hold": "Los {{count}} primeros resultados dicen «Revisión pendiente» hasta que un moderador los haya comprobado.",
                     "empty": "Nadie ha terminado todavía la prueba de esta semana.",
+                    "empty_daily": "Todavía no hay nadie en la tabla pública de hoy.",
                     "own": "Tu mejor intento esta semana",
+                    "own_daily": "Tu resultado de hoy",
                     "review": {
                         "pending": "Revisión pendiente",
                         "cleared": "Revisado"

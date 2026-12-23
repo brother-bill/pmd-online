@@ -1,3 +1,4 @@
+import type { SeededTeamVerdict } from '@singularity/pmd-contracts';
 import { isRecord } from '../util/is-record';
 
 /**
@@ -91,13 +92,16 @@ export interface SeededRecording {
  *   came, so the end is sent again later (`seededPendingEnds`). A repeat of
  *   the same end answers with the stored result, so a resend is safe.
  * - `recorded`: api-time recorded it; `timeMs` is its time on the server's
- *   clock (`floorAt − startedAt`), the time the friends board ranks.
+ *   clock (`floorAt − startedAt`), the time the friends board ranks. A
+ *   daily's `team` is the server's verdict on the team it brought (doc 87
+ *   §5.3.1, SR-8): `held` may go on the public daily board. Absent on a
+ *   weekly, and from an api-time that sent none.
  * - `refused`: api-time answered with a keyed refusal (`code`, one of
  *   `SEEDED_ATTEMPT_ERRORS`): the attempt is on no board.
  */
 export type SeededResultRecording =
     | { attemptKey: string; state: 'pending' }
-    | { attemptKey: string; state: 'recorded'; timeMs: number }
+    | { attemptKey: string; state: 'recorded'; timeMs: number; team?: SeededTeamVerdict }
     | { attemptKey: string; state: 'refused'; code: string };
 
 /** The attempt in play. */
@@ -163,6 +167,14 @@ export type SeededStatus =
     | { readonly kind: 'done'; readonly result: SeededResult };
 
 const SEEDED_ENDS: readonly SeededEnd[] = ['cleared', 'fainted', 'gave-up'];
+
+/**
+ * The verdicts a stored result can carry: pmd-contracts'
+ * `SEEDED_TEAM_VERDICTS`, spelled out because the square imports this file
+ * and the contract's schemas stay out of its boot closure. The spec holds
+ * the two equal.
+ */
+export const SEEDED_RECORD_TEAMS: readonly SeededTeamVerdict[] = ['held', 'unnamed', 'out-of-sync', 'unscanned', 'lineage', 'team-flag'];
 
 // ── the tolerant reader ────────────────────────────────────────────────────
 
@@ -245,7 +257,8 @@ function resultRecordingOf(raw: unknown): SeededResultRecording | undefined {
     if (raw['state'] === 'pending') return { attemptKey, state: 'pending' };
     if (raw['state'] === 'recorded') {
         const timeMs = whole(raw['timeMs']);
-        return timeMs === null ? undefined : { attemptKey, state: 'recorded', timeMs };
+        const team = SEEDED_RECORD_TEAMS.find(verdict => verdict === raw['team']);
+        return timeMs === null ? undefined : { attemptKey, state: 'recorded', timeMs, ...(team ? { team } : {}) };
     }
     if (raw['state'] === 'refused' && typeof raw['code'] === 'string') return { attemptKey, state: 'refused', code: raw['code'] };
     return undefined;

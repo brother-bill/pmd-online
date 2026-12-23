@@ -1,8 +1,8 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
@@ -71,6 +71,7 @@ import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-s
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
+import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -1233,22 +1234,15 @@ const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
 /**
- * The deepest floor a daily board notice can point at: the board's own roll
- * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
- * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
- * a floor-99 pay the board never rolls into every star's range.
- */
-const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
-
-/**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
- * itself, asked for every target floor and every jitter step (one draw
+ * itself, asked for every floor a notice of that star can point at (the
+ * longest of its dungeons, `boardMaxTargetFloor`) and every jitter step (one draw
  * picks the step, so a stream that always answers the step's middle reaches it).
  */
 export function boardRpRange(star: BoardDifficulty): readonly [number, number] {
     const steps = BOARD_REWARD_TUNING.jitterSteps;
     const paid: number[] = [];
-    for (let floor = 1; floor <= BOARD_MAX_FLOOR; floor++) {
+    for (let floor = MIN_BOARD_TARGET_FLOOR; floor <= boardMaxTargetFloor(star); floor++) {
         steps.forEach((_, step) => paid.push(rollBoardReward(() => (step + 0.5) / steps.length, star, floor).rp));
     }
     return [Math.min(...paid), Math.max(...paid)];
@@ -3049,7 +3043,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
                 'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
                 'A swarm boss never asks to join, on any visit.',
-                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join. A shiny that would have joined, wild or a boss on a later visit, waits at the Guild Register until you make room, as a raid or Pit prize does.`,
+                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
             links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
@@ -3234,7 +3228,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
-            ] },
+            ], keyedBullets: boardDepthLines() },
             { title: 'Rescues', paragraphs: [
                 'When your team collapses in a dungeon, another player can come and get you. Until somebody does, the run is kept as it was, and the collapse penalty waits.',
             ], diagram: SOS_STEPS, table: RESCUE_SIDES_TABLE, bullets: [
@@ -3531,7 +3525,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
-                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
@@ -3752,7 +3746,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
                 'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
                 `Chansey thanks you for spare duplicates with Gummis. Every ${BALANCE.duplicateThanks.pointsPerGummi} spares you set free together give 1, and a spare shiny counts as ${BALANCE.duplicateThanks.shinyPoints}. You can get ${BALANCE.duplicateThanks.gummisPerDay} a day, of the type most of the spares have, and what is left over does not carry to the next time. One copy has to stay with you. Starters, partners, raid prizes, gifts, and Pokémon from the Trade Post, Minecraft or Twitch do not count.`,
-                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',

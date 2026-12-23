@@ -205,10 +205,10 @@ describe('CreditsRollDialogComponent (doc 71 A4-6a)', () => {
             expect(component.page()).toBe(1);
             expect(host.querySelector('.panel.told')).not.toBeNull();
 
-            host.querySelector<HTMLButtonElement>('.next')!.click();
+            host.querySelectorAll<HTMLButtonElement>('.chev')[1]!.click();
             await settle();
             expect(host.querySelector('.panel.act')).not.toBeNull();
-            host.querySelector<HTMLButtonElement>('.previous')!.click();
+            host.querySelectorAll<HTMLButtonElement>('.chev')[0]!.click();
             await settle();
             expect(component.page()).toBe(1);
         });
@@ -227,7 +227,7 @@ describe('CreditsRollDialogComponent (doc 71 A4-6a)', () => {
             expect(component.ended()).toBe(true);
             expect(host.querySelector('.panel.end')).not.toBeNull();
             expect(host.querySelector('.pause')).toBeNull();
-            expect(host.querySelector<HTMLButtonElement>('.next')!.disabled).toBe(true);
+            expect(host.querySelectorAll<HTMLButtonElement>('.chev')[1]!.disabled).toBe(true);
             expect(host.querySelector('.continue')).not.toBeNull();
         });
     });

@@ -537,16 +537,32 @@ Money, bank, unlock and item flags are not about the team. The daily is
 played level-synced with the run's own starting kit (§4.1), so neither the
 bag nor the purse enters it.
 
-**What SR-8 still needs, once SR-7's board exists:**
+**The rest of SR-8, as built** (pmd-contracts and api-time #7166; the client
+fleet job 11333, 2026-12-23):
 
-- The open (`POST /pmd/seeded/attempts`) names the slot, revision and blob
-  hash the run brought, as the world ticket does. That is a pmd-contracts
-  wire change and a client change.
-- The attempt records the check's verdict. That is a new
-  `pmd_seeded_attempt` column, so it needs a migration, and only one
-  migration can be pending at a time, so it is sequenced after SR-7's.
-- SR-7's public board leaves out a daily row whose team was not held. The
-  friends board stays as it is.
+- **The open names its save.** A signed-in Daily Descent pushes the save
+  first and sends its slot, revision and `saveBlobHash` on
+  `POST /pmd/seeded/attempts` (`save`), through the same
+  `SyncService.worldTicketSave` a world ticket uses. The wait is bounded
+  (`BALANCE.seededSaveTimeoutMs`): with no push landed in time the open names
+  no save, and the attempt still records. A weekly names none.
+- **The attempt keeps the verdict.** `team` on the open's ticket and on the
+  end's result is `held`, `unnamed`, `out-of-sync`, `unscanned`, `lineage` or
+  `team-flag`. Only its own player is told. The client keeps it with the
+  recorded result in the save, and the result screen says whether the result
+  can go on the public board, or why not. A response with no verdict, or one
+  this build does not know, records as before and shows no line.
+- **The public daily board** is `GET /pmd/seeded/board/public?mode=daily`,
+  behind the same Friends / Everyone choice as the weekly's. The server
+  leaves out every attempt whose team is not held, judging each held one
+  again at every read, so a public row carries no verdict and the client has
+  no team filter of its own: it shows the rows of its latest read and keeps
+  none from an earlier one. A line above the table says where the player's
+  own result stands: on the board, not on it and why, or no longer on it.
+  The route is public, so an expired access token is read as a guest; a held
+  result the board does not mark is read once more under a renewed session
+  before it is called gone.
+- The friends board stays as it is: it shows every attempt.
 
 #### §5.3.2 The input log as built (SR-6, fleet job 9681, 2026-12-14)
 
@@ -611,8 +627,8 @@ are `@singularity/contracts`' (`PmdAdminSeeded*`).
   open to guests. It ranks every live account's best ended Weekly Trial
   attempt of the week the way the friends board ranks (the deepest floor,
   then the server's time; ties share a rank), at most 50 rows, plus the
-  caller's own row as `own` when it ranks lower. The weekly is the only
-  mode with a public board: SR-8 adds the daily behind its team check
+  caller's own row as `own` when it ranks lower. The weekly was the only
+  mode with a public board until SR-8 added the daily behind its team check
   (§5.3.1). A row carries the player's chosen name or pseudonym and
   `entryId`, the attempt's id, which Report takes. It never carries an
   account id, an `attemptKey`, a seed or a turn count.
@@ -1343,8 +1359,8 @@ walks the Egg.**
 
 - **No seals on the daily.** A daily reward is seven unverified grants a
   week instead of one. Its team is the player's own, so the save enters the
-  run, and that is what SR-8's team check exists for; the check is built but
-  reads the save only for the public board. Its rerolled contents make one
+  run, and that is what SR-8's team check exists for; the check reads the
+  save only for the public board. Its rerolled contents make one
   player's depth a different run from another's. Revisit once SR-8's check
   runs in production (§10.8 Q-W4).
 - **The Egg walks on the daily's one attempt** too, for guests as well: it
@@ -1760,12 +1776,12 @@ What that settles, from §11.3's row for (d):
   filed ticket also needs salt-api added to its dependencies (§8).
 - #6434 done SR-8's team check, `seededTeamCheck` (§5.3.1, fleet job
   10088, 2026-12-15). The ticket closed with that piece only.
-- none (proposed as a fleet ticket by job 10667) SR-8's rest, after SR-7:
-  the attempt open naming the slot, revision and blob hash it brought (a
-  pmd-contracts wire change and a client change), the attempt's verdict
-  column (a migration sequenced after SR-7's), and the public board leaving
-  out a daily row whose team was not held (§5.3.1, "What SR-8 still
-  needs").
+- #7166 done SR-8's contracts and server half: the open naming its save,
+  the attempt's verdict column, and the public daily board of held teams
+  (§5.3.1).
+- none (built 2026-12-23 by fleet job 11333): SR-8's client half, the save
+  named at the open, the verdict on the result screen and the public daily
+  board (§5.3.1, "The rest of SR-8, as built").
 - none (filed by fleet job 10697 on 2026-12-20 from its final message,
   after the owner approved §10.8; the board assigns the ids): the rewarded
   Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,

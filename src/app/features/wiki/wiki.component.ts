@@ -7,7 +7,7 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
-import { DUNGEON_MYSTERY_URL, floorGenerationView } from './lib/floor-generation';
+import { DUNGEON_MYSTERY_URL, floorGenerationView, resolveWikiText, type WikiText } from './lib/floor-generation';
 import { searchWiki } from './lib/wiki-search';
 import type { WikiArt, WikiFigure, WikiGalleryFigure } from './wiki.models';
 import { WikiArtComponent } from './wiki-art/wiki-art.component';
@@ -94,6 +94,10 @@ export class WikiComponent implements OnInit {
      * read once like `t()`; its table goes through the page's own table block.
      */
     protected readonly floorGeneration = floorGenerationView((key, params) => String(this.translation.instant(key, params)));
+    /** A keyed line in the player's language. */
+    protected words(text: WikiText): string {
+        return resolveWikiText(text, (key, params) => String(this.translation.instant(key, params)));
+    }
     protected readonly dungeonMysteryUrl = DUNGEON_MYSTERY_URL;
     protected readonly motionQuery = WIKI_MEDIA_MOTION_QUERY;
     /** A capture figure's files and alt key (`WIKI_MEDIA`); null for any other kind. */

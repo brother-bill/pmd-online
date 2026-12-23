@@ -6,6 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
+import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
 import { WikiVotesService } from './wiki-votes/wiki-votes.service';
 import { searchWiki } from './lib/wiki-search';
@@ -369,7 +370,7 @@ describe('WikiComponent', () => {
         }
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
-    it('draws how floors are generated in the game\'s words: its table in the page\'s scroll region, its links, its own lang', async () => {
+    it('draws how floors are generated and how deep the board goes in the game\'s words: the table in the page\'s scroll region, the links, their own lang', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
@@ -387,6 +388,14 @@ describe('WikiComponent', () => {
         expect([...table.querySelectorAll('tbody tr')]).toHaveLength(FLOOR_GENERATION_ROWS.length);
         for (const row of table.querySelectorAll('tbody tr')) expect(row.children[0].getAttribute('scope')).toBe('row');
         expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
+        // The board's depth rule, the page's other text in the player's language, in this
+        // render too: each one here fills more of the worker's 2 GB heap.
+        const lists = [...root.querySelectorAll<HTMLElement>('main > section > ul[lang]')];
+        expect(lists).toHaveLength(1);
+        expect(lists[0].getAttribute('lang')).toBe('en');
+        expect(lists[0].previousElementSibling?.tagName).toBe('UL');
+        // An echoed key is followed by its params.
+        expect([...lists[0].children].map(li => li.textContent?.split(' ')[0])).toEqual(boardDepthLines().map(line => line.key));
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
     it('owns same-page hash scrolling through its own hash listener', async () => {

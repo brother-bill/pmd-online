@@ -1054,7 +1054,11 @@ export const BALANCE = {
      * nobody waits on, and an end the result screen waits on once; one that
      * gets no answer is sent again later.
      * A timeout is reported to `ConnectionHealthService.record`.
+     * `Save`: how long a Daily Descent's open waits for the save to be pushed
+     * first (doc 87 §5.3.1, SR-8). Past it the attempt opens without naming a
+     * save: it records, but never goes on the public daily board.
      */
+    seededSaveTimeoutMs: 6_000,
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
@@ -5491,7 +5495,7 @@ export const BALANCE = {
          */
         hiddenStairsChanceScale: 0x133 / 0x100,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6d).
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6d).
          * With a `pickupUp` item, the chance that Pickup also works for a
          * holder whose hands are full, sending its find to the Treasure Bag.
          * EoS raises Pickup from 25% to 33% a floor (`ov10_022C4520`, 25;
@@ -5501,13 +5505,21 @@ export const BALANCE = {
          */
         pickupFullHandsChance: 0.33,
         /**
-         * The HP a `berryHeal` item gives back when its holder eats a Berry
-         * or an Apple (§8 EX-6e), flat, on top of what the food does. The
+         * The HP a `berryHeal` item gives back when its holder eats or
+         * drinks anything (§8 EX-6h), flat, on top of what the food does. The
          * wiki says "some HP"; EoS's number is `ov10_022C4864`, 10
          * (`asm/overlay_10_rodata_022C464C.s`), used at the end of
          * `ApplyItemEffect` (`src/overlay_29_0231CBC8.c`).
          */
         berryHealHp: 10,
+        /**
+         * The share of the plain Exp. award an `xpScale` item adds (§8
+         * EX-6h): EoS's `EXCLUSIVE_ITEM_EXP_BOOST`, 12 (percent,
+         * `asm/overlay_10_rodata_022C4584.s`), added in `AddExpSpecial`
+         * (`src/dungeon_logic_2.c`). The wiki the source table was read from
+         * rounds it to 1.1; the owner chose EoS's (2026-12-22).
+         */
+        expBoost: 0.12,
         /**
          * What "sometimes" is for the nine `ppOnDamage` items (§8 EX-6f): the
          * chance that damage gives a PP back. EoS's `ov10_022C45C4`, 30
@@ -5532,7 +5544,7 @@ export const BALANCE = {
          */
         pokeDropChance: 0.1,
         /**
-         * NOT FROM THE SOURCE: a starting value for the owner (§8 EX-6g). The
+         * NOT FROM THE SOURCE, and kept by the owner, 2026-12-22 (§8 EX-6g). The
          * type AI Brooch turns its holder into when a Fairy move hits it. EoS
          * has no Fairy type, so its table (`CONVERSION_2_TYPES`) has no row.
          * Fire, Poison and Steel resist Fairy; Steel is the one that table

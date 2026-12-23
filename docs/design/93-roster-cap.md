@@ -345,9 +345,9 @@ does not.
 
 | Acquisition | Check | What the player sees | Pokémon lost? |
 |---|---|---|---|
-| Wild recruit after a defeat | `DungeonScene.offerWildRecruit`; `TurnEngine.hasRecruitRoom` | In the dungeon log only, with no "wants to join" line (since 2026-12-22). Plain: `story.register.cap.wild`, "{{species}} wanted to join, but your roster is full ({{cap}}). Set some free at Chansey's desk." Shiny: `story.register.cap.prize_held`. | A plain one stays wild. **A shiny is not lost**: held in `pendingPrizes`, claimed at the register. |
+| Wild recruit after a defeat | `DungeonScene.offerWildRecruit`; `TurnEngine.hasRecruitRoom` | In the dungeon log only, with no "wants to join" line (since 2026-12-22): `story.register.cap.wild`, "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk." | **Yes.** It stays wild, a shiny too (owner, 2026-12-22). |
 | Wild recruit, server redeem refused (`acquisition.roster-cap`) | `registry.service.ts:1105` | `story.register.acquisition.roster-cap` exists, but the team desk's notice shows the pending count first ("Guild Register: N still to file"), so the cap line is never seen. | No: kept unsealed, retried until `redeemBy` (48 h). |
-| Boss revisit recruit | `BossFloor.maybeRecruitBoss` | Dungeon log only. Plain: `story.register.cap.boss`, "…offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again." Shiny (since 2026-12-22): `story.register.cap.prize_held`. | No: a plain boss may ask again. A shiny guardian's coat is a hash of the run seed, so a later visit is almost never shiny: it is held in `pendingPrizes`. |
+| Boss revisit recruit | `BossFloor.maybeRecruitBoss` | Dungeon log only, in either coat: `story.register.cap.boss`, "…offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again." | The offer survives. **A shiny guardian is lost**: its coat is a hash of the run seed, so a later visit is almost never shiny. |
 | Weekly raid legendary | `boss-floor.ts:3500` | Story dialog: `story.register.cap.raid_held` | No: held in `pendingPrizes`, claimed at the register. |
 | Pit trial prize | `boss-floor.ts:3662` | Dungeon log: `story.register.cap.prize_held` | No: held the same way. |
 | Egg hatch | `egg-hatch.service.ts:115`, dialog | `story.eggs.hatch.roster-full`, "…so the Egg can't hatch yet. It will wait until you make room." The "Your Egg is moving!" notice still fires at the cap, and a server 409 for a full register is shown as "isn't time for this Egg yet". | No: the Egg waits. |
@@ -356,7 +356,8 @@ does not.
 | Trade Post / parcel Pokémon withdrawal | **none** (`applyVaultWithdrawal`, `save.service.ts:4204`) | Nothing | No, but it **can pass 1,000**. |
 | Quiz tent retake | **none** (`completeQuiz`, `save.service.ts:1072`) | Nothing | No, but it **can pass 1,000**. |
 | Minecraft / brobot bring | `minecraft-transfer.service.ts:190`, `brobot-transfer.service.ts:170` | `…refusal.rosterFull` | No: it stays away. |
-| Pond catch | `CatchLandingService`, `rosterStorageCap` (500 stored) | Log: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…". A shiny: `story.fishing.msg.shinyHeld`, "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register…" | **Yes**, from 500 stored. A shiny is not: since 2026-12-22 it is held in `pendingPrizes`, claimed at the register. |
+| Pond catch | `CatchLandingService`, `rosterStorageCap` (500 stored) | Log, in either coat: `story.fishing.msg.storageFull`, "The {{species}} thrashes free…" | **Yes**, from 500 stored, a shiny too (owner, 2026-12-22). |
+| Dungeon fishing catch | `DungeonFishingService`, the same 500 stored | Dungeon log, in either coat: `dungeon.log.fish.storage-full` with room left in the roster, `story.register.cap.wild` with none (since 2026-12-22) | **Yes**, a shiny too (owner, 2026-12-22). |
 
 The count shows in one place: the team desk's header meter, "{{used}} /
 {{cap}}", with `story.register.cap.full_hint` at the cap. There is no warning
@@ -400,25 +401,21 @@ string in en, es and ja, and no number changes. **(decided)**
    the quiz scene says it again for a roster that filled during the
    sitting, and `completeQuiz` throws `RosterFullError` before writing
    anything.
-2. **Ask before the offer, and keep what can be kept.** At the cap, a wild
-   recruit's "wants to join" line is not logged. Instead the log says
-   "{{species}} wanted to join, but your roster is full ({{cap}}). Set some
-   free at Chansey's desk." A shiny (wild or guardian) is not dropped: it is
-   held in `pendingPrizes` like a raid prize and claimed at the register,
-   with `story.register.cap.prize_held`. A shiny pond catch at the storage
-   cap is held the same way.
-   *Built 2026-12-22, the pond half:* `CatchLandingService.landOrHoldShiny`
-   holds it with origin `pond` and no prize source. It counts as caught (Log,
-   tickets, contest bonus). The pond has its own line,
-   `story.fishing.msg.shinyHeld`, because `prize_held` says the roster is
-   full, and at 500 stored it need not be: Chansey hands it over at once when
-   the roster has room. A cast into dungeon water (doc 27 §2.3) holds it the
-   same way and logs `dungeon.log.fish.held`.
-   *The dungeon half built 2026-12-22:* the engine asks `hasRecruitRoom`
-   after the recruit draw, so the draw is spent once and in the same place
-   with room or without. Neither hold names a prize source. The guardian's
-   comes after the roll and the owned-in-a-party gate, whose order is
-   unchanged.
+2. **Ask before the offer.** At the cap, a wild recruit's "wants to join"
+   line is not logged. The log says `story.register.cap.wild` instead.
+   *Built 2026-12-22:* the engine asks `hasRecruitRoom` after the recruit
+   draw, so the draw is spent once and in the same place with room or
+   without.
+   **The owner's rule (2026-12-22): "we also don't want to store shinies
+   either even if we reach the cap. Do we really need to overflow
+   pokemon?"** A shiny is refused like any other: a wild one, one fished up
+   in a dungeon (doc 27 §2.3) or at Whiscash Pond, and a guardian on a
+   revisit, which keeps `story.register.cap.boss`. The pond says
+   `story.fishing.msg.storageFull`. This item first had them held in
+   `pendingPrizes` and claimed at the register. That was built on 2026-12-22
+   and taken back before it was deployed. A row a save already holds is
+   still handed over (`RegistryService.claimPrize`). Prizes keep being
+   held: the raid legendary and the Pit trial's.
 3. **Warn before the wall.** At 950 and at each 10 after it, entering the
    square shows one notice: "Your roster holds {{used}} of {{cap}} Pokémon.
    Set some free at Chansey's desk to make room for new recruits." The team
@@ -528,9 +525,9 @@ raised. Whatever raises one decides the other in the same change.
 - none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
 - #7071 done: §7 ticket 3's warning, §5.3 item 3 (the meter and the square's notice), built on 2026-12-22
-- #7071 done: §7 ticket 3's hold for the pond, §5.3 item 2 (a shiny catch at 500 stored waits at the Guild Register), built on 2026-12-22
+- #7071 done: §7 ticket 3's hold for the pond, §5.3 item 2, built on 2026-12-22 and taken back by the owner's rule (a shiny catch at 500 stored is let go)
 - none (the rest of §7 ticket 3, and ticket 4, §5.3 items 2 and 5: proposed from this doc's pull request)
-- #7071 done: §7 ticket 3's dungeon half of §5.3 item 2 (no "wants to join" line at the cap, and a shiny wild or guardian held at the register), built on 2026-12-22
+- #7071 done: §7 ticket 3's dungeon half of §5.3 item 2 (no "wants to join" line at the cap), built on 2026-12-22; its hold for a shiny was taken back the same day by the owner's rule
 - none (§7 ticket 4, §5.3 item 5: proposed from this doc's pull request)
 - none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
