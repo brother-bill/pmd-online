@@ -1,16 +1,20 @@
 /**
  * The generation run for the story's sounds (ticket #6495, doc 70 §14 item
- * 18, doc 71 §15 items 10 and 18): one row per file `generate-story-sound.ts`
- * makes, mastered and encoded into `cdn-upload/` for the owner's upload.
+ * 18, doc 71 §15 items 10 and 18) and the café kitchen's (ticket #6477, doc
+ * 45 §5.4): one row per file `generate-story-sound.ts` makes, mastered and
+ * encoded into `cdn-upload/` for the owner's upload.
  *
  * The BRIEF of each sound (what it is, where it plays, what it must never
  * be) stays where it was written, beside its row: `ambience-registry.ts` for
- * the loops, `story-sound.config.ts` for the one-shots. This table carries
- * only what a run needs: the CDN key, the prompt (word for word the brief's,
- * which `generate-story-sound.spec.ts` checks), the length and the loudness.
- * The spec also fails when a row in either config is unshipped and has no
+ * the loops, `story-sound.config.ts` for the story's one-shots,
+ * `kitchen-sfx.config.ts` for the kitchen's. This table carries only what a
+ * run needs: the CDN key, the prompt (word for word the brief's, which
+ * `generate-story-sound.spec.ts` checks), the length and the loudness. The
+ * spec also fails when a row in any of the three is unshipped and has no
  * line here, so a new wanted sound cannot be left out of the run.
  */
+
+import type { KitchenSfx } from '../../src/app/features/restaurant/config/kitchen-sfx.config.ts';
 
 /** How a sound is mastered before its encode. */
 export type StorySoundMaster =
@@ -20,7 +24,7 @@ export type StorySoundMaster =
     | 'one-shot';
 
 export interface StorySoundBrief {
-    /** The row's id: an `AmbienceId`, or a `StorySfxId`. */
+    /** The row's id: an `AmbienceId`, a `StorySfxId` or a `KitchenSfx`. */
     readonly id: string;
     /** The CDN key the MP3 goes up under. */
     readonly key: string;
@@ -29,6 +33,12 @@ export interface StorySoundBrief {
     readonly prompt: string;
     /** ElevenLabs' `duration_seconds` (0.5 to 30). */
     readonly seconds: number;
+    /**
+     * The longest the finished one-shot may be, when that is shorter than
+     * what ElevenLabs makes (its minimum is 0.5 s): the master cuts there,
+     * after the head trim, with a short fade-out. None: the take's own length.
+     */
+    readonly maxSeconds?: number;
     /**
      * A sound the brief wants SOURCED (a licensed or CC0 recording): the run
      * masters `recording` (or the file given with `--source <id>=<file>`), and
@@ -81,6 +91,18 @@ const cue = (
     prompt,
     seconds,
     ...(recording ? { sourced: true, recording } : {}),
+});
+
+/** A kitchen one-shot: a cue, with the most of it the café keeps. */
+const kitchen = (
+    id: KitchenSfx,
+    battleKey: string,
+    seconds: number,
+    prompt: string,
+    maxSeconds?: number,
+): StorySoundBrief => ({
+    ...cue(id, battleKey, seconds, prompt),
+    ...(maxSeconds === undefined ? {} : { maxSeconds }),
 });
 
 /**
@@ -217,5 +239,51 @@ export const STORY_SOUND_BRIEFS: readonly StorySoundBrief[] = [
         'EVT_Rising_Rush',
         4,
         'soft rising rush of wind sweeping upward, rustling cloth and paper lifting, gentle shimmer, swelling then fading, calm and airy',
+    ),
+
+    // kitchen-sfx.config.ts: the café's one-shots.
+    kitchen(
+        'chop',
+        'EVT_Kitchen_Chop',
+        0.5,
+        'single quick knife chop through a crisp vegetable onto a wooden cutting board, short dry knock, close, no reverb, no music',
+        0.25,
+    ),
+    kitchen(
+        'sizzle',
+        'EVT_Kitchen_Sizzle',
+        1.5,
+        'food dropped into a hot oiled pan, sharp sizzle that settles quickly and fades, close, no voices, no music',
+    ),
+    kitchen(
+        'boilBubble',
+        'EVT_Kitchen_Boil',
+        1.5,
+        'small pot coming to a gentle boil, a few round low bubbles, soft, fading out, no music',
+    ),
+    kitchen(
+        'pour',
+        'EVT_Kitchen_Pour',
+        1.2,
+        'short pour of liquid into a dish, smooth and wet, ending in a soft plop, close, no music',
+    ),
+    kitchen(
+        'plateClink',
+        'EVT_Kitchen_Plate_Clink',
+        0.5,
+        'one ceramic plate set down on another, single light clink, close, no reverb, no music',
+        0.4,
+    ),
+    kitchen(
+        'wash',
+        'EVT_Kitchen_Wash',
+        0.8,
+        'hands swishing a plate through soapy water in a sink, one short soft splash, close, no music',
+    ),
+    kitchen(
+        'orderBell',
+        'EVT_Kitchen_Order_Bell',
+        1.2,
+        'single tap on a small counter service bell, one bright ding, quick decay, no reverb, no music',
     ),
 ];

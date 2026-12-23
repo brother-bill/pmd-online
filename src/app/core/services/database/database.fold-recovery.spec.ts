@@ -443,23 +443,26 @@ describe('save fold recovery (doc 74 §5.5, §7.2)', () => {
         }
     });
 
-    it('reads every stored version, lowest first, so the higher version wins; and leaves migration-status documents alone', async () => {
+    it('reads every stored version, lowest first, so the higher version wins; and the removal takes the migration-status documents', async () => {
         const name = uniqueDbName('fold-versions');
         // toyAlpha: a migration to v1 interrupted, so v0 and v1 are both stored,
         // with a1 in each. toyBeta: migrated to v1, which leaves its status document.
+        // rxdb 17 refuses a write while a migration is pending (COL25), which
+        // rxdb 16 allowed, so toyAlpha's v1 row is written first, before its
+        // v0 storage exists: the same stored state.
+        const identity = { 1: (doc: unknown) => doc };
+        const alphaV1 = await createRxDatabase({ name, storage: saveTestStorage('v1-alpha'), multiInstance: false });
+        await alphaV1.addCollections({ [ALPHA]: { schema: retiredSchema(1), migrationStrategies: identity, autoMigrate: false } });
+        await alphaV1.collections[ALPHA].insert({ id: 'a1', status: 'queued', n: 2 });
+        await alphaV1.close();
         const v0 = await createRxDatabase({ name, storage: saveTestStorage('v0'), multiInstance: false });
         await v0.addCollections({ [ALPHA]: { schema: retiredSchema(0) }, [BETA]: { schema: retiredSchema(0) } });
         await v0.collections[ALPHA].bulkInsert([{ id: 'a1', status: 'queued', n: 1 }, { id: 'a2', status: 'queued' }]);
         await v0.collections[BETA].insert({ id: 'b1', status: 'settled' });
         await v0.close();
         const v1 = await createRxDatabase({ name, storage: saveTestStorage('v1'), multiInstance: false });
-        const identity = { 1: (doc: unknown) => doc };
-        await v1.addCollections({
-            [ALPHA]: { schema: retiredSchema(1), migrationStrategies: identity, autoMigrate: false },
-            [BETA]: { schema: retiredSchema(1), migrationStrategies: identity, autoMigrate: false },
-        });
+        await v1.addCollections({ [BETA]: { schema: retiredSchema(1), migrationStrategies: identity, autoMigrate: false } });
         await v1.collections[BETA].migratePromise();
-        await v1.collections[ALPHA].insert({ id: 'a1', status: 'queued', n: 2 });
         await v1.close();
 
         const statusId = getPrimaryKeyOfInternalDocument(`${BETA}-v-1`, INTERNAL_CONTEXT_MIGRATION_STATUS);
@@ -471,8 +474,12 @@ describe('save fold recovery (doc 74 §5.5, §7.2)', () => {
                 { key: 'beta|b1', kind: 'beta', ref: 'b1', beta: { id: 'b1', status: 'settled' } },
             ]);
             expect(await retiredMetas(db)).toEqual([]);
+            // rxdb 17's `removeCollectionStorages` deletes the name's status
+            // documents with its meta documents (16 left them). Harmless: a
+            // status document is only written by a migration, and the fold
+            // left no older meta of this name for any build to migrate from.
             const status = (await getSingleDocument(db.internalStore, statusId)) as { data: { status: string } } | undefined;
-            expect(status?.data.status).toBe('DONE');
+            expect(status).toBeUndefined();
         } finally {
             await db.close();
         }

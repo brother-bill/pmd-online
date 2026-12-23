@@ -412,8 +412,9 @@ export function watchSaveCollections<T extends { [K in keyof T]: WatchedSaveColl
 /**
  * RxDB's COL21: "The RxCollection is closed or removed already, either from
  * this JavaScript realm or from another, like a browser tab"
- * (`ensureRxCollectionIsNotClosed`, rxdb 16, thrown by `find`, `findOne`,
- * `insert`, `upsert` and the rest on a collection whose `closed` is set).
+ * (`ensureRxCollectionIsNotClosed`, thrown by `find`, `findOne` and the
+ * rest, and since rxdb 17 also `isWriteAllowed`, thrown by `insert`,
+ * `upsert` and the other writes, on a collection whose `closed` is set).
  * Read by its code, which the production build keeps (only the dev-mode
  * plugin adds the sentence).
  */

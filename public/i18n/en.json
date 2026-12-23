@@ -5208,6 +5208,8 @@
                 "colors_alt": "Alternate colors",
                 "colors_alt_n": "Alternate colors {{n}}",
                 "colors_alt_hint": "Show it in its alternate colors in dungeons, in town and on its portrait. Only the look changes",
+                "colors_original": "Original colors",
+                "colors_original_hint": "Show it in its original colors in dungeons, in town and on its portrait. Only the look changes",
                 "colors_usual": "Usual colors",
                 "colors_usual_hint": "Show it in its usual colors again",
                 "iq": "IQ skills",
@@ -5405,6 +5407,7 @@
                 "town_look_off": "In town you look like your leader again.",
                 "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
                 "colors_alt": "{{name}} now shows its alternate colors. Only the look changes.",
+                "colors_original": "{{name}} now shows its original colors. Only the look changes.",
                 "colors_usual": "{{name}} shows its usual colors again.",
                 "iq_on": "{{name}}'s {{skill}} is on again.",
                 "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on.",
@@ -8717,6 +8720,8 @@
             "title": {
                 "arrival": "A gift has arrived!",
                 "arrivalMany": "Gifts have arrived!",
+                "message": "A message has arrived!",
+                "messageMany": "Messages have arrived!",
                 "mailbox": "Mailbox"
             },
             "intro": {
@@ -8776,7 +8781,9 @@
             "close": "Close",
             "notice": {
                 "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
-                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square."
+                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square.",
+                "message": "You have a new message! It's waiting in the mailbox in the square.",
+                "messageMany": "You have {{count}} new messages! They're waiting in the mailbox in the square."
             },
             "prompt": {
                 "gift": "You have a gift waiting",
@@ -11745,6 +11752,23 @@
                         "stale": "{{name}}'s IQ changed meanwhile. Nothing was used. Try again."
                     }
                 }
+            },
+            "weekly": {
+                "title": "Weekly Shift",
+                "intro": "One service, the same for everyone this week. The room, dishes and upgrades are on loan. Cook it as often as you like.",
+                "daysLeft": "A new shift comes in {{days}} days.",
+                "lastDay": "A new shift comes within a day.",
+                "best": "Your best this week: {{takings}} takings, {{served}} served.",
+                "noBest": "You haven't finished this week's shift yet.",
+                "newBest": "A new best for this week!",
+                "firstPays": "Your first finished shift this week pays.",
+                "replay": "This week's shift has already paid. Another try can still raise your best.",
+                "notKept": "Dev tools touched this shift, so it wasn't kept.",
+                "resultsTitle": "Weekly Shift over: {{layout}}",
+                "special": "Special, pays extra",
+                "upgrades": "Upgrades on loan",
+                "start": "Start",
+                "back": "Back"
             }
         },
         "rescue_code": {
@@ -22083,6 +22107,9 @@
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
+            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
+            "rowsFullOne": "{{count}} Pokémon isn't backed up: your cloud roster is full ({{cap}}). It is safe on this device. Set a Pokémon free at the team desk to make room.",
+            "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
@@ -22097,7 +22124,6 @@
             "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
             "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
-            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
             "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
         }

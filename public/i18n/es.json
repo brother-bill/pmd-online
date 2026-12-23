@@ -3376,6 +3376,8 @@
                 "colors_alt": "Colores alternativos",
                 "colors_alt_n": "Colores alternativos {{n}}",
                 "colors_alt_hint": "Muéstralo con sus colores alternativos en las mazmorras, en el pueblo y en su retrato. Solo cambia el aspecto",
+                "colors_original": "Colores originales",
+                "colors_original_hint": "Muéstralo con sus colores originales en las mazmorras, en el pueblo y en su retrato. Solo cambia el aspecto",
                 "colors_usual": "Colores habituales",
                 "colors_usual_hint": "Vuelve a mostrarlo con sus colores habituales",
                 "iq": "Habilidades de CI",
@@ -3573,6 +3575,7 @@
                 "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
                 "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras.",
                 "colors_alt": "{{name}} luce ahora sus colores alternativos. Solo cambia el aspecto.",
+                "colors_original": "{{name}} luce ahora sus colores originales. Solo cambia el aspecto.",
                 "colors_usual": "{{name}} vuelve a lucir sus colores habituales.",
                 "iq_on": "{{skill}} de {{name}} vuelve a estar activada.",
                 "iq_off": "{{skill}} de {{name}} está desactivada. No hace nada en las mazmorras hasta que la vuelvas a activar.",
@@ -6885,6 +6888,8 @@
             "title": {
                 "arrival": "¡Ha llegado un regalo!",
                 "arrivalMany": "¡Han llegado regalos!",
+                "message": "¡Ha llegado un mensaje!",
+                "messageMany": "¡Han llegado mensajes!",
                 "mailbox": "Buzón"
             },
             "intro": {
@@ -6934,7 +6939,9 @@
             "close": "Cerrar",
             "notice": {
                 "arrived": "¡Ha llegado un regalo para tu equipo! Te espera en el buzón de la plaza.",
-                "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza."
+                "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza.",
+                "message": "¡Tienes un mensaje nuevo! Te espera en el buzón de la plaza.",
+                "messageMany": "¡Tienes {{count}} mensajes nuevos! Te esperan en el buzón de la plaza."
             },
             "prompt": {
                 "gift": "Tienes un regalo esperándote",
@@ -9903,6 +9910,23 @@
                         "stale": "El CI de {{name}} cambió mientras tanto. No se ha usado nada. Inténtalo de nuevo."
                     }
                 }
+            },
+            "weekly": {
+                "title": "Turno semanal",
+                "intro": "Un servicio, igual para todos esta semana. El local, los platos y las mejoras son prestados. Repítelo cuanto quieras.",
+                "daysLeft": "Habrá un turno nuevo en {{days}} días.",
+                "lastDay": "Habrá un turno nuevo en menos de un día.",
+                "best": "Tu mejor marca de la semana: {{takings}} de caja, {{served}} servidos.",
+                "noBest": "Aún no has terminado el turno de esta semana.",
+                "newBest": "¡Nueva mejor marca de la semana!",
+                "firstPays": "El primer turno que termines esta semana se paga.",
+                "replay": "El turno de esta semana ya se pagó. Otro intento aún puede mejorar tu marca.",
+                "notKept": "Se usaron herramientas de desarrollo en este turno, así que no cuenta.",
+                "resultsTitle": "Fin del turno semanal: {{layout}}",
+                "special": "Especial, se paga más",
+                "upgrades": "Mejoras prestadas",
+                "start": "Empezar",
+                "back": "Volver"
             }
         },
         "rescue_code": {
@@ -21637,6 +21661,9 @@
             "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
             "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo.",
             "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio.",
+            "rosterOverCap": "Tu lista tiene más de {{cap}} Pokémon, así que tu partida no se puede guardar en la nube. Tu progreso está a salvo en este dispositivo. Libera a {{over}} Pokémon en el mostrador del equipo y se volverá a guardar.",
+            "rowsFullOne": "{{count}} Pokémon no está guardado en la nube: tu lista de la nube está llena ({{cap}}). Está a salvo en este dispositivo. Libera a un Pokémon en el mostrador del equipo para hacer sitio.",
+            "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida y ya la tienes de vuelta.",
@@ -21652,7 +21679,6 @@
             "signedOutNew": "Sesión cerrada. La partida de tu cuenta se guarda en este dispositivo para cuando vuelvas a iniciar sesión, y aquí empieza una partida nueva de invitado.",
             "signedOutNotMoved": "Sesión cerrada, pero este dispositivo no tiene espacio para guardar una copia de la partida de tu cuenta, así que por ahora se queda aquí. Vuelve a iniciar sesión para guardarla en la nube.",
             "changedElsewhereReload": "La cuenta cambió en otra pestaña, así que el juego se reinició para abrir la partida que le corresponde.",
-            "rosterOverCap": "Tu lista tiene más de {{cap}} Pokémon, así que tu partida no se puede guardar en la nube. Tu progreso está a salvo en este dispositivo. Libera a {{over}} Pokémon en el mostrador del equipo y se volverá a guardar.",
             "registeredElsewhereOne": "1 Pokémon está registrado en otra cuenta, así que tu partida en la nube no lo incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlo a esta cuenta.",
             "registeredElsewhereMany": "{{count}} Pokémon están registrados en otra cuenta, así que tu partida en la nube no los incluye. Contacta con el equipo de soporte del Gremio, que puede pasarlos a esta cuenta."
         }

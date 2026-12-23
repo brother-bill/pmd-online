@@ -194,8 +194,10 @@ async function foldOne(database: RxDatabase, fold: SaveFold, options: FoldOption
     }
 
     // Step 4: only after the writes have landed. Every version's storage,
-    // then the meta documents. Step 5 is what is NOT done: the retired name's
-    // migration-status documents stay (see `resetFailedMigrations`).
+    // then the meta documents. rxdb 17 removes the name's migration-status
+    // documents with them (16 left them, which was doc 74 §5.2's step 5).
+    // Nothing reads them after: a status document is written only by a
+    // migration, and no older meta of this name is left to migrate from.
     await step('remove');
     await removeCollectionStorages(
         database.storage,

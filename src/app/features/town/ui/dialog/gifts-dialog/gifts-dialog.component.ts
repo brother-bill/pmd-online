@@ -78,7 +78,8 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  *
  * A gift with nothing else (#3380) is a message card from the developer: the
  * message, and "Got it" for Accept, with nothing about the roster and no
- * Decline. A gift that asked for a reply (`replyMode: 'freeText'`) grows a
+ * Decline. When messages are all that arrived, the title says a message has
+ * arrived, not a gift, with no line under it. A gift that asked for a reply (`replyMode: 'freeText'`) grows a
  * reply box once accepted; the reply goes once, and then reads back on the
  * card, as does a reply written before.
  *
@@ -117,7 +118,9 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
             <button type="button" libGameBtn variant="secondary" class="retry" (click)="load()">{{ t('story.gift.retry') }}</button>
             }
             @case ('ready') {
+            @if (!messagesArrived) {
             <p class="note">{{ t(data.mode === 'arrival' ? 'story.gift.intro.arrival' : 'story.gift.intro.mailbox') }}</p>
+            }
             <ul class="gifts">
                 @for (gift of cards(); track gift.id) {
                 @let result = results().get(gift.id);
@@ -478,6 +481,8 @@ export class GiftsDialogComponent {
     protected readonly data = inject<GiftsDialogData>(DIALOG_DATA);
     protected readonly replyMax = GIFT_LIMITS.replyMax;
     protected readonly emptyDraft = EMPTY_DRAFT;
+    /** An arrival of messages alone: the title says so, and no line under it speaks of a gift. A mix is a gift's. */
+    protected readonly messagesArrived = this.data.mode === 'arrival' && this.data.gifts.every(isMessageOnly);
 
     /**
      * The cards on screen. A snapshot rather than `GiftService.gifts()`, which
@@ -515,7 +520,9 @@ export class GiftsDialogComponent {
 
     protected title(): string {
         if (this.data.mode === 'mailbox') return this.t('story.gift.title.mailbox');
-        return this.t(this.data.gifts.length > 1 ? 'story.gift.title.arrivalMany' : 'story.gift.title.arrival');
+        const many = this.data.gifts.length > 1;
+        if (this.messagesArrived) return this.t(many ? 'story.gift.title.messageMany' : 'story.gift.title.message');
+        return this.t(many ? 'story.gift.title.arrivalMany' : 'story.gift.title.arrival');
     }
 
     protected async load(): Promise<void> {

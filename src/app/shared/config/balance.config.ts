@@ -2532,6 +2532,33 @@ export const BALANCE = {
     },
 
     /**
+     * The roster's row push (`core/services/sync/roster-rows/`, doc 96 §6.1).
+     * api-time takes 30 of these a minute and 240 an hour; at `gapMs` a page
+     * sends at most 120, plus one with each save PUT.
+     */
+    rosterRows: {
+        /** Changes in one `POST /pmd/roster/changes`: the contract's own maximum. */
+        batchSize: 100,
+        /**
+         * How long a change waits for company before it is sent, so one act
+         * that writes several documents (an id adopted: a delete and an
+         * insert) is one batch, and one Pokémon written twice is one change.
+         */
+        settleMs: 5_000,
+        /** …and never sooner than this after the last batch, unless a save PUT is about to go. */
+        gapMs: 30_000,
+        /**
+         * How long a save PUT waits for the rows to be up to date. Past it
+         * the PUT carries the roster the old way (unmarked), and the server
+         * makes the rows from it.
+         */
+        putWaitMs: 2_000,
+        requestTimeoutMs: 20_000,
+        /** The waits after a batch that got no answer; the last one repeats. Coming back online cuts one short. */
+        retryMs: [5_000, 15_000, 60_000, 300_000],
+    },
+
+    /**
      * Reopening the save after the browser closed it under the tab
      * (`save-database-reopen.ts`, PMD-ONLINE-G: iOS does it to a background
      * tab).
@@ -5745,6 +5772,13 @@ export const BALANCE = {
          * that already has a bound keeps it.
          */
         fileTimeoutMs: 20_000,
+        /**
+         * The waits before a dungeon floor's tileset is asked for again when
+         * neither it nor a stand-in loaded (`DungeonScene.floorTileset`): a
+         * link that dropped for a moment is back before the player is asked.
+         * No new try starts past `timeLimitMs`; the card asks then.
+         */
+        tilesetRetryDelaysMs: [1_000, 3_000],
         /**
          * A place's name stays up at least this long, so a door whose scene
          * is cached reads as a title card rather than a flash of text. The

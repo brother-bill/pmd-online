@@ -293,6 +293,32 @@ describe('installOrphanedFrameGuard', () => {
         expect(frameIsGone(stamp.frame)).toBe(false);
     });
 
+    // "A texture was removed under a live Video in TitleScene", texture
+    // `bootGlow` (error reports read 2026-12-23): the loop has no texture
+    // until its first decoded frame, and the loading screen's art goes first.
+    it('reports nothing for a Video with no picture yet when the loading screen\'s glow goes, and leaves it alone', () => {
+        const Video = vendor<{ prototype: object }>('gameobjects/video/Video.js');
+        const loop = Object.assign(Object.create(Video.prototype) as Record<string, unknown>, {
+            type: 'Video', scene: { sys: {} }, isDestroyed: false,
+        });
+        expect(loop['frame']).toBeNull();
+        const setTexture = vi.fn();
+        loop['setTexture'] = setTexture;
+        const poster = sprite(liveFrame(), 'Image');
+        const { game: g, remove } = game([sceneWith('TitleScene', 5, [poster.object, loop], [loop])]);
+        const reported: unknown[] = [];
+        installOrphanedFrameGuard(g, orphan => reported.push(orphan));
+
+        remove('bootGlow', liveFrame());
+        expect(reported).toEqual([]);
+        expect(setTexture).not.toHaveBeenCalled();
+
+        // Once it shows a frame, losing that one is a real lead again.
+        Object.assign(loop, { texture: { key: 'loop' }, frame: deadFrame() });
+        remove('loop', liveFrame());
+        expect(reported).toEqual([expect.objectContaining({ type: 'Video', texture: 'loop' })]);
+    });
+
     it('a game with no texture manager yet is left alone', () => {
         expect(() => installOrphanedFrameGuard({})()).not.toThrow();
     });

@@ -11,7 +11,7 @@ const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
 describe('the title card (doc 45 §16.5)', () => {
     it('leads with Continue — Day N when the save holds a run', () => {
         const rows = titleOptions(titleDataOf([CHECKPOINT], true));
-        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'juiceBar', 'records', 'settings']);
+        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'weekly', 'juiceBar', 'records', 'settings']);
         expect(rows[0].params).toEqual({ day: 6 });
         expect(rows[0].detailKey).toBe('story.restaurant.blueprint.terrace');
     });
@@ -20,6 +20,11 @@ describe('the title card (doc 45 §16.5)', () => {
         const rows = titleOptions(titleDataOf(undefined, false));
         expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'juiceBar', 'records', 'settings']);
         expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
+    });
+
+    it('offers the Weekly Shift once Spinda\'s shift is worked, and not before (§20.3)', () => {
+        expect(titleOptions(titleDataOf(undefined, false)).some(row => row.choice === 'weekly')).toBe(false);
+        expect(titleOptions(titleDataOf(undefined, true)).find(row => row.choice === 'weekly')?.labelKey).toBe('story.restaurant.weekly.title');
     });
 
     it('says on Continue what Spinda holds for that run, and nothing when she holds nothing (§16.4)', () => {
