@@ -136,13 +136,14 @@ async function render(opts: Options = {}) {
             { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: tier.rpNeeded }) } },
             { provide: StoryStateService, useValue: { hasBeat } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
-            { provide: InputDeviceService, useValue: fakeInputDevice(signal<InputDevice>(opts.device ?? 'keyboard')) },
+            { provide: InputDeviceService, useValue: { ...fakeInputDevice(signal<InputDevice>(opts.device ?? 'keyboard')), binding: () => '', spokenBinding: () => '' } },
             {
                 provide: DialogService,
                 useValue: {
                     confirm,
                     walkFocus,
                     drivesInput: () => false,
+                    inputPane: () => null,
                     claimInput: (claim: Claim) => {
                         claims.push(claim);
                         return () => claims.splice(claims.indexOf(claim), 1);
@@ -203,21 +204,31 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
     });
 
     it('lists a page of the roll, marks the guilds open to new players, and pages with the cursor', async () => {
-        const { el, guilds, press, button } = await render();
+        const { el, guilds, settle } = await render();
         const rows = () => [...el.querySelectorAll<HTMLButtonElement>('.roll-row')];
         expect(rows().map(row => row.querySelector('.roll-name')!.textContent!.trim())).toEqual(['Lamp Bearers [LAMP]', 'Ember Watch [EMB]']);
         expect(rows()[0]!.textContent).toContain(text('story.guild_roll.open-to-new'));
         expect(rows()[1]!.textContent).not.toContain(text('story.guild_roll.open-to-new'));
         expect(rows()[0]!.textContent).toContain(text('story.guild_roll.members', { count: 2, max: 30 }));
-        expect(button(text('story.guild_roll.roll.prev')).getAttribute('aria-disabled')).toBe('true');
+        // The shared page rail, in the footer: icons whose names are the words.
+        const rail = el.querySelector<HTMLElement>('.frame-foot app-pmd-cursor-rail')!;
+        const [prev, next] = rail.querySelectorAll<HTMLButtonElement>('button');
+        expect([prev!, next!].map(arrow => arrow.getAttribute('aria-label'))).toEqual([text('list_nav.prev_page'), text('list_nav.next_page')]);
+        expect(prev!.disabled).toBe(true);
+        expect(rail.querySelector('.counter')!.textContent!.trim()).toBe(text('list_nav.page_open', { page: 1 }));
 
-        await press(text('story.guild_roll.roll.next'));
+        next!.focus();
+        next!.click();
+        await settle();
         expect(guilds.loadRoll).toHaveBeenLastCalledWith('c2');
         expect(rows().map(row => row.querySelector('.roll-name')!.textContent!.trim())).toEqual(['Last Light [LL]']);
-        expect(el.textContent).toContain(text('story.guild_roll.roll.page', { n: 2 }));
-        expect(button(text('story.guild_roll.roll.next')).getAttribute('aria-disabled')).toBe('true');
+        expect(rail.querySelector('.counter')!.textContent!.trim()).toBe(text('list_nav.page', { page: 2, pages: 2 }));
+        // The last page takes Next away, and its focus goes to Previous.
+        expect(next!.disabled).toBe(true);
+        expect(document.activeElement).toBe(prev);
 
-        await press(text('story.guild_roll.roll.prev'));
+        prev!.click();
+        await settle();
         expect(guilds.loadRoll).toHaveBeenLastCalledWith(null);
         expect(rows()).toHaveLength(2);
     });
@@ -533,6 +544,42 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             return event;
         };
 
+        it('keeps the page up while the next is read, and turns past neither end', async () => {
+            const { el, guilds, settle } = await render();
+            const [prev, next] = el.querySelectorAll<HTMLButtonElement>('app-pmd-cursor-rail button');
+            let answer!: (read: GuildRead<GuildRollPage>) => void;
+            guilds.loadRoll.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
+            next!.click();
+            await settle();
+            expect(tilesOf(el)).toHaveLength(2);
+            expect(prev!.disabled).toBe(true);
+            answer({ ok: true, data: { items: [summary(9, 'Last Light', 'LL')], nextCursor: null, hasMore: false } });
+            await settle();
+            expect(tilesOf(el)).toHaveLength(1);
+        });
+
+        it('a page that did not come says so, and Try again reads that page', async () => {
+            const { el, guilds, press, settle } = await render();
+            guilds.loadRoll.mockResolvedValueOnce({ ok: false, outcome: 'offline' });
+            el.querySelectorAll<HTMLButtonElement>('app-pmd-cursor-rail button')[1]!.click();
+            await settle();
+            expect(tilesOf(el)).toHaveLength(0);
+            await press(text('story.guild_roll.retry'));
+            expect(guilds.loadRoll).toHaveBeenLastCalledWith('c2');
+            expect(tilesOf(el)).toHaveLength(1);
+        });
+
+        it('draws no pager and no footer band for a roll of one page, or on another page of the dialog', async () => {
+            const one = await render({ pages: page });
+            expect(one.el.querySelector('app-pmd-cursor-rail')).toBeNull();
+            expect(one.el.querySelector('app-pmd-dialog-frame')!.classList).toContain('quiet-foot');
+            const { el, settle } = await render();
+            expect(el.querySelector('app-pmd-dialog-frame')!.classList).not.toContain('quiet-foot');
+            tilesOf(el)[0]!.click();
+            await settle();
+            expect(el.querySelector('app-pmd-cursor-rail')).toBeNull();
+        });
+
         it('is still one named list, in the order api-time sent', async () => {
             const { el } = await render({ pages: page });
             const list = el.querySelector('ul.roll')!;
@@ -564,6 +611,30 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             expect(walkFocus).toHaveBeenLastCalledWith(1);
             // Every other key stays the button's own.
             expect(arrow('Enter').defaultPrevented).toBe(false);
+        });
+
+        it('Down from the last row is the pager, and Up from the pager is the last tile', async () => {
+            const { el, walkFocus } = await render({
+                pages: { first: { items: EIGHT, nextCursor: 'c2', hasMore: true }, c2: { items: EIGHT, nextCursor: 'c3', hasMore: true } },
+            });
+            const tiles = tilesOf(el);
+            layOut(tiles, 4);
+            const [prev, next] = el.querySelectorAll<HTMLButtonElement>('app-pmd-cursor-rail button');
+            tiles[6]!.focus();
+            arrow('ArrowDown');
+            expect(document.activeElement).toBe(next);
+            arrow('ArrowUp');
+            expect(document.activeElement).toBe(tiles[7]);
+            next!.click();
+            await vi.waitFor(() => expect(prev!.disabled).toBe(false));
+            next!.focus();
+            arrow('ArrowLeft');
+            expect(document.activeElement).toBe(prev);
+            arrow('ArrowRight');
+            expect(document.activeElement).toBe(next);
+            expect(walkFocus).not.toHaveBeenCalled();
+            arrow('ArrowDown');
+            expect(walkFocus).toHaveBeenLastCalledWith(1);
         });
 
         it('owns its arrows, so the d-pad reaches it as arrows (DialogService)', async () => {

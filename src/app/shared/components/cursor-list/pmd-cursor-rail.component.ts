@@ -2,11 +2,15 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
+    ElementRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
     input,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -72,6 +76,25 @@ let railSeq = 0;
  * did not. Off by default, because most lists keep the row so the layout
  * never moves.
  *
+ * This is THE pager: a dialog never draws its own "Previous page" and "Next
+ * page" (owner, 2026-12-22: on an upright phone the Guild Roll's stacked on
+ * top of each other). The arrows are icons on every screen, one centered line
+ * that cannot wrap, and the words are their accessible names. A pager that
+ * calls its pages something else says so (`prevLabel`, `nextLabel`: the run
+ * log's Older and Newer), and one whose middle is not a page number projects
+ * its own (`<app-pmd-cursor-rail><span>…</span></app-pmd-cursor-rail>`).
+ *
+ * In a dialog with a footer the frame may stand the rail in it (`FootPager`,
+ * which has the conditions). `inPlace` keeps one where it is written: a
+ * chooser inside a form, which belongs to its field and not to the dialog.
+ *
+ * A finger's 44 CSS px in every dialog, whatever points at it
+ * (`--pmd-rail-target`, styles.scss "Chrome sizing"). The menus drawn in
+ * design space keep the 24px minimum, and 44 on a coarse pointer.
+ *
+ * An arrow that goes at the end of the list takes the focus with it, so the
+ * press that reaches the last page hands it to the other arrow.
+ *
  * Line-height note (screen space — read shared/config/ui-scale.config.ts):
  * the counter is all game-font text and takes `UI_FONT_LINE_HEIGHT` (0.625).
   */
@@ -92,11 +115,12 @@ let railSeq = 0;
             <app-pmd-page-cue side="prev" />
             }
             <button
+                #prev
                 type="button"
                 class="chev"
                 [disabled]="list().atStart()"
-                [attr.aria-label]="t('list_nav.prev_page')"
-                (click)="list().pageBy(-1)">
+                [attr.aria-label]="prevLabel() || t('list_nav.prev_page')"
+                (click)="turn(-1)">
                 <svg class="glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
                     <path d="M6 2 12 10H0Z" fill="currentColor" />
                 </svg>
@@ -104,13 +128,14 @@ let railSeq = 0;
             @if (label()) {
             <span class="list-label" appAutoScrollLine>{{ label() }}</span>
             }
-            <span class="counter" aria-hidden="true">{{ counter() }}</span>
+            <ng-content><span class="counter" aria-hidden="true">{{ counter() }}</span></ng-content>
             <button
+                #next
                 type="button"
                 class="chev"
                 [disabled]="list().atEnd()"
-                [attr.aria-label]="t('list_nav.next_page')"
-                (click)="list().pageBy(1)">
+                [attr.aria-label]="nextLabel() || t('list_nav.next_page')"
+                (click)="turn(1)">
                 <svg class="glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
                     <path d="M0 2H12L6 10Z" fill="currentColor" />
                 </svg>
@@ -150,13 +175,14 @@ let railSeq = 0;
                 /* 24px x the font scale, as CHROME: in design space (the hub
                    and dungeon menus, --ui-chrome 1) the same 72-unit box as
                    ever; in a pane --ui-chrome stops the zoom ballooning it
-                   (1440p: 83 CSS px before, 48 now). Never under WCAG 2.2
-                   AA's 24 CSS px (--ui-target-min is real px in every
+                   (1440p: 83 CSS px before, 48 now). Never under 44 CSS px
+                   in a dialog (--pmd-rail-target) nor WCAG 2.2 AA's 24
+                   anywhere else (--ui-target-min is real px in every
                    context; styles.scss "Chrome sizing"). A fixed size rather
                    than a min box: the icon fills whatever room the padding
                    leaves, so nothing inside pushes the button past it. */
-                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--ui-target-min, 24px));
-                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--ui-target-min, 24px));
+                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, var(--ui-target-min, 24px)));
+                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, var(--ui-target-min, 24px)));
                 flex: 0 0 auto;
                 display: flex;
                 align-items: center;
@@ -251,6 +277,18 @@ export class PmdCursorRailComponent {
     readonly label = input('');
     /** No rail at all while there is only one page (see the docblock). */
     readonly hideSingle = input(false);
+    /** What the arrows are called, where the pages are not just "previous" and "next". */
+    readonly prevLabel = input('');
+    readonly nextLabel = input('');
+    /** Never moved into the dialog's footer (see the docblock). */
+    readonly inPlace = input(false);
+    /** False where the page turns by itself, or its own live region says it. */
+    readonly announce = input(true);
+    private readonly prevButton = viewChild.required<ElementRef<HTMLButtonElement>>('prev');
+    private readonly nextButton = viewChild.required<ElementRef<HTMLButtonElement>>('next');
+    /** The arrow last pressed, until it runs out of pages. */
+    private pressed: 1 | -1 | null = null;
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly dialogLists = inject(PmdDialogLists, { optional: true });
     protected readonly suppressed = computed(
         () => !this.consolidated() && (this.dialogLists?.multiple() ?? false),
@@ -294,6 +332,24 @@ export class PmdCursorRailComponent {
 
     constructor() {
         effect(onCleanup => {
+            const lists = this.dialogLists;
+            if (!lists || this.consolidated() || this.inPlace()) return;
+            const shown = computed(() => !this.suppressed() && !this.hiddenSingle());
+            onCleanup(untracked(() => lists.registerRail({ element: this.host, shown })));
+        });
+        // The frame may have moved the host out of the view that is being destroyed.
+        inject(DestroyRef).onDestroy(() => this.host.remove());
+        afterRenderEffect(() => {
+            const gone = { [-1]: this.list().atStart(), 1: this.list().atEnd() };
+            if (this.pressed === null || !gone[this.pressed]) return;
+            const prev = this.prevButton().nativeElement;
+            const next = this.nextButton().nativeElement;
+            const [from, to] = this.pressed === 1 ? [next, prev] : [prev, next];
+            this.pressed = null;
+            const active = document.activeElement;
+            if (!to.disabled && (active === from || active === document.body)) to.focus();
+        });
+        effect(onCleanup => {
             // Local descriptions stay attached even when the frame supplies
             // the visible pager. Changing its active list must not make the
             // previous list describe somebody else's page.
@@ -314,6 +370,7 @@ export class PmdCursorRailComponent {
             }
             if (page === this.lastPage) return;
             this.lastPage = page;
+            if (!untracked(() => this.announce())) return;
             const open = untracked(() => this.openEnded());
             // Spoken only when the page number actually changes (see docblock).
             void this.announcer.announce(
@@ -321,6 +378,11 @@ export class PmdCursorRailComponent {
                 'polite',
             );
         });
+    }
+
+    protected turn(direction: 1 | -1): void {
+        this.pressed = direction;
+        this.list().pageBy(direction);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

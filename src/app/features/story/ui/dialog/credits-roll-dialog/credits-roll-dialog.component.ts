@@ -22,6 +22,8 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { GAME_AUTHOR } from '../../../../../shared/config/credits.config';
 import { CREDITS_DATA } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
+import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -59,7 +61,8 @@ const MAX_FRAME_MS = 100;
  * It scrolls by itself at `BALANCE.creditsRoll.scrollPxPerSec` after a hold
  * on the title. Under Reduce motion (the in-game setting, which follows the
  * OS by default) nothing slides: it pages, one block a page, each held
- * `pageHoldMs`, with Previous and Next. Either way Pause stops it and
+ * `pageHoldMs`, with the shared page rail (its arrows named Previous and
+ * Next). Either way Pause stops it and
  * Resume takes it on from where it is; the roll is a real scroll region, so
  * a paused roll can be scrolled by hand (wheel, touch, its scrollbar, the
  * d-pad on the bar) and resumes from wherever it was left. Pause is a
@@ -72,7 +75,7 @@ const MAX_FRAME_MS = 100;
     selector: 'app-credits-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdScrollShellComponent, PmdDialogScrollDirective, LibGameButtonDirective],
+    imports: [PmdDialogFrameComponent, PmdScrollShellComponent, PmdDialogScrollDirective, PmdCursorRailComponent, LibGameButtonDirective],
     host: { '[attr.data-mode]': 'mode()' },
     template: `
         <app-pmd-dialog-frame [title]="t('story.settings.credits.title')" scroll="child" size="full">
@@ -160,20 +163,15 @@ const MAX_FRAME_MS = 100;
 
             <div pmdDialogFooter class="controls">
                 @if (mode() === 'page') {
-                    <button type="button" libGameBtn variant="secondary" class="previous" [disabled]="page() === 0" (click)="previous()">
-                        {{ t('story.creditsRoll.previous') }}
-                    </button>
+                    <app-pmd-cursor-rail [list]="pager" [announce]="false"
+                        [prevLabel]="t('story.creditsRoll.previous')" [nextLabel]="t('story.creditsRoll.next')">
+                        <span class="page-of">{{ pageOf() }}</span>
+                    </app-pmd-cursor-rail>
                 }
                 @if (!ended()) {
                     <button type="button" libGameBtn variant="secondary" class="pause" cdkFocusInitial (click)="togglePause()">
                         {{ paused() ? t('story.creditsRoll.resume') : t('story.creditsRoll.pause') }}
                     </button>
-                }
-                @if (mode() === 'page') {
-                    <button type="button" libGameBtn variant="secondary" class="next" [disabled]="atLastPage()" (click)="next()">
-                        {{ t('story.creditsRoll.next') }}
-                    </button>
-                    <p class="page-of">{{ pageOf() }}</p>
                 }
                 @if (ended()) {
                     <button type="button" libGameBtn class="continue" (click)="close()">{{ t('story.creditsRoll.continue') }}</button>
@@ -367,7 +365,8 @@ const MAX_FRAME_MS = 100;
             }
 
             .page-of {
-                margin: 0;
+                padding-inline: 1em;
+                white-space: nowrap;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
@@ -453,6 +452,17 @@ export class CreditsRollDialogComponent {
     protected pageOf(): string {
         return String(this.trans.instant('story.creditsRoll.pageOf', { page: this.page() + 1, count: this.panels.length }));
     }
+
+    /** What the shared page rail reads and turns. */
+    protected readonly pager: PmdCursorRailHost = {
+        total: computed(() => this.panels.length),
+        pageIndex: this.page,
+        pageCount: computed(() => this.panels.length),
+        atStart: computed(() => this.page() === 0),
+        atEnd: this.atLastPage,
+        describedBy: signal(''),
+        pageBy: direction => (direction === 1 ? this.next() : this.previous()),
+    };
 
     protected imageUrl(path: string): string {
         return this.assets.getAssetUrl(path);

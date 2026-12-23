@@ -9,11 +9,24 @@ export interface PmdDialogList extends PmdCursorRailHost {
     focusCursor(): void;
 }
 
+/** A page rail in the frame, for the footer to take in (`FootPager`). */
+export interface PmdDialogRail {
+    /** The rail's host. */
+    readonly element: HTMLElement;
+    /** False while the rail draws nothing: one page, or the footer's shared pager speaks for it. */
+    readonly shown: Signal<boolean>;
+}
+
 /** Scoped to ONE frame, so nested dialogs never share a pager or focus. */
 @Injectable()
 export class PmdDialogLists {
     private readonly members = signal<readonly PmdDialogList[]>([]);
     private readonly selected = signal<PmdDialogList | null>(null);
+    private readonly pageRails = signal<readonly PmdDialogRail[]>([]);
+    /** Every rail a list of the frame draws, the footer's shared one not counted. */
+    readonly rails = this.pageRails.asReadonly();
+    /** A pager is standing in the footer (the frame writes it). */
+    readonly footPager = signal(false);
     readonly multiple = computed(() => this.members().length > 1);
     readonly active = computed(() => {
         const members = this.members();
@@ -27,6 +40,11 @@ export class PmdDialogLists {
             this.members.update(members => members.filter(member => member !== list));
             if (this.selected() === list) this.selected.set(null);
         };
+    }
+
+    registerRail(rail: PmdDialogRail): () => void {
+        this.pageRails.update(rails => [...rails, rail]);
+        return () => this.pageRails.update(rails => rails.filter(entry => entry !== rail));
     }
 
     activate(list: PmdDialogList): void {

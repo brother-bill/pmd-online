@@ -30,7 +30,11 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
@@ -109,9 +113,9 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, GuildEmblemComponent, GuildFoundFormComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.guild_roll.title')">
+        <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
                  their mark, named as the guild, not as its parts. -->
             <h2 class="title roll-title" pmdDialogHeader>
@@ -204,7 +208,8 @@ type LoadState = 'loading' | 'ready' | 'error';
                 @case ('ready') {
                 @if (rollPage()?.items?.length) {
                 <!-- The tiles own the arrows (the d-pad arrives as arrows too): see onTileKey. -->
-                <ul #rollList class="roll" data-pmd-arrow-owner [attr.aria-labelledby]="ids.rollList">
+                <ul #rollList class="roll" data-pmd-arrow-owner [attr.aria-labelledby]="ids.rollList"
+                    [attr.aria-describedby]="pager.describedBy() || null">
                     @for (guild of rollPage()!.items; track guild.id) {
                     <li>
                         <button type="button" libGameBtn variant="card" class="roll-row" [attr.data-guild-id]="guild.id"
@@ -222,17 +227,6 @@ type LoadState = 'loading' | 'ready' | 'error';
                 } @else {
                 <p class="note">{{ t(pageIndex() === 0 ? 'story.guild_roll.roll.empty' : 'story.guild_roll.roll.end') }}</p>
                 }
-                <div class="pager">
-                    <button type="button" libGameBtn variant="secondary" class="small prev"
-                        [attr.aria-disabled]="pageIndex() === 0 || null" (click)="prevPage()">
-                        {{ t('story.guild_roll.roll.prev') }}
-                    </button>
-                    <span class="page">{{ t('story.guild_roll.roll.page', { n: pageIndex() + 1 }) }}</span>
-                    <button type="button" libGameBtn variant="secondary" class="small next"
-                        [attr.aria-disabled]="!rollPage()?.hasMore || null" (click)="nextPage()">
-                        {{ t('story.guild_roll.roll.next') }}
-                    </button>
-                </div>
                 }
                 }
             </section>
@@ -385,6 +379,16 @@ type LoadState = 'loading' | 'ready' | 'error';
             }
             }
             }
+            <!-- The page rail, in the footer: in reach however long the list,
+                 and at the foot of a phone's screen under a short one. A
+                 page owner, so LT/RT and PgUp/PgDn turn the page. -->
+            <div pmdDialogFooter>
+                @if (paging()) {
+                <div #pagerBox appPmdPager data-pmd-arrow-owner (pmdPageTurn)="turnPage($event)">
+                    <app-pmd-cursor-rail [list]="pager" (keydown)="onPagerKey($event)" />
+                </div>
+                }
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -533,6 +537,10 @@ type LoadState = 'loading' | 'ready' | 'error';
                 font-size: calc(48px * var(--ui-font-scale, 1));
             }
 
+            /* Every line sits at one height across the grid: the name keeps
+               two lines whether it fills them or not, and the last line,
+               the open mark, is the only one a tile may lack (owner,
+               2026-12-22). */
             /* Two lines hold an ordinary 24-letter name with its tag. A wider
                one (all W, or 24 kana) ends in an ellipsis; it is whole in the
                button's accessible name and in the heading of its card. */
@@ -544,6 +552,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 max-width: 100%;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
+                min-height: 2.4em;
                 overflow-wrap: anywhere;
             }
 
@@ -575,8 +584,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             }
 
             .row-actions,
-            .actions,
-            .pager {
+            .actions {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
@@ -589,15 +597,6 @@ type LoadState = 'loading' | 'ready' | 'error';
 
             .actions.start {
                 justify-content: flex-start;
-            }
-
-            .pager {
-                justify-content: space-between;
-            }
-
-            .page {
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.3;
             }
 
             .lib-game-btn.small {
@@ -643,6 +642,24 @@ export class GuildRollDialogComponent {
     protected readonly rollPage = signal<GuildRollPage | null>(null);
     protected readonly rollState = signal<LoadState>('loading');
     protected readonly rollError = signal('');
+    /** The page being read when it is not the one on screen; Try again reads it again. */
+    private wantedPage = 0;
+
+    /** What the shared page rail reads and turns. The roll says only whether there is a next page. */
+    protected readonly pager: PmdCursorRailHost = {
+        total: computed(() => this.pageIndex() * BALANCE.guildRoll.pageSize + (this.rollPage()?.items.length ?? 0)),
+        pageIndex: this.pageIndex,
+        pageCount: computed(() => this.pageIndex() + (this.rollPage()?.hasMore ? 2 : 1)),
+        atStart: computed(() => this.pageIndex() === 0),
+        atEnd: computed(() => !this.rollPage()?.hasMore),
+        openEnded: computed(() => this.rollPage()?.hasMore ?? false),
+        describedBy: signal(''),
+        pageBy: direction => this.turnPage(direction),
+    };
+    /** The roll is up and has a page to turn to. */
+    protected readonly paging = computed(
+        () => this.signedIn() && this.view().kind === 'roll' && this.rollPage() !== null && this.pager.pageCount() > 1,
+    );
 
     // ── a guild's card ──
     protected readonly guildCard = signal<GuildCard | null>(null);
@@ -693,6 +710,7 @@ export class GuildRollDialogComponent {
     private readonly heading = viewChild<ElementRef<HTMLElement>>('viewHeading');
     private readonly subview = viewChild<ElementRef<HTMLElement>>('subview');
     private readonly rollList = viewChild<ElementRef<HTMLElement>>('rollList');
+    private readonly pagerBox = viewChild<ElementRef<HTMLElement>>('pagerBox');
     /** The guild whose tile opened the card on screen; null when something else did. */
     private openedTile: number | null = null;
     /** The tile that takes focus once the roll has been read again. */
@@ -842,9 +860,31 @@ export class GuildRollDialogComponent {
             tiles[step.to]?.focus();
             return;
         }
+        // Down from the last row is the pager, past the body's scroll bar, which would keep Up and Down.
+        const arrow = step.leave === 1 ? this.pagerArrows()[0] : undefined;
+        if (arrow) {
+            this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+            arrow.focus();
+            return;
+        }
         // The walk steps from the focused control in DOM order, so it leaves from the grid's end tile.
         tiles.at(step.leave === 1 ? -1 : 0)?.focus();
         this.dialogs.walkFocus(step.leave);
+    }
+
+    /** The arrows on the pager: across its own two, up to the last tile, and past it the dialog's walk. */
+    protected onPagerKey(event: KeyboardEvent): void {
+        const direction = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0;
+        if (direction === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const across = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+        const arrows = this.pagerArrows();
+        const beside = across ? arrows[arrows.indexOf(this.document.activeElement as HTMLButtonElement) + direction] : undefined;
+        const target = beside ?? (direction === -1 ? this.rollTiles().at(-1) : undefined);
+        if (!target) return this.dialogs.walkFocus(direction);
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+        target.focus();
     }
 
     protected backToOwnGuild(): void {
@@ -876,19 +916,23 @@ export class GuildRollDialogComponent {
         }
     }
 
-    /** Read the page at `pageIndex` (its cursor from the page before it). */
-    async loadPage(): Promise<void> {
-        const index = this.pageIndex();
-        const cursor = this.cursors()[index] ?? null;
-        this.rollState.set('loading');
-        const read = await this.guilds.loadRoll(cursor);
-        if (this.pageIndex() !== index) return;
+    /**
+     * Read page `index` (its cursor came with the page before it). A page
+     * already up stays up until the new one is here, so the dialog does not
+     * shrink and grow at every turn and the pressed arrow keeps its focus.
+     */
+    async loadPage(index = this.wantedPage): Promise<void> {
+        this.wantedPage = index;
+        if (this.rollPage() === null || this.rollState() === 'error') this.rollState.set('loading');
+        const read = await this.guilds.loadRoll(this.cursors()[index] ?? null);
+        if (this.wantedPage !== index) return;
         if (!read.ok) {
             this.rollError.set(this.t(GUILD_OUTCOME_KEYS[read.outcome]));
             this.rollState.set('error');
             this.returnToTile = null;
             return;
         }
+        this.pageIndex.set(index);
         this.rollPage.set(read.data);
         const next = read.data.hasMore ? read.data.nextCursor : null;
         this.cursors.update(cursors => [...cursors.slice(0, index + 1), ...(next === null ? [] : [next])]);
@@ -896,16 +940,11 @@ export class GuildRollDialogComponent {
         this.focusReturnTile();
     }
 
-    protected nextPage(): void {
-        if (!this.rollPage()?.hasMore || this.cursors().length <= this.pageIndex() + 1) return;
-        this.pageIndex.update(index => index + 1);
-        void this.loadPage();
-    }
-
-    protected prevPage(): void {
-        if (this.pageIndex() === 0) return;
-        this.pageIndex.update(index => index - 1);
-        void this.loadPage();
+    /** One page on or back, from the page on screen; nothing past either end. */
+    protected turnPage(direction: 1 | -1): void {
+        const index = this.pageIndex() + direction;
+        if (index < 0 || index >= this.cursors().length) return;
+        void this.loadPage(index);
     }
 
     private async loadGuild(id: number): Promise<void> {
@@ -1102,6 +1141,11 @@ export class GuildRollDialogComponent {
 
     private focusHeading(): void {
         afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+    }
+
+    /** The pager's arrows that have a page to turn to. */
+    private pagerArrows(): HTMLButtonElement[] {
+        return Array.from(this.pagerBox()?.nativeElement.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
     }
 
     private rollTiles(): HTMLElement[] {
