@@ -56,6 +56,8 @@ export interface StoryTapTarget {
     readonly element: Element;
     /** What a tap on the box does: finish the crawl first, then read on. */
     advance(): void;
+    /** Is a question up, its replies showing? Then a page tap reads nothing on. */
+    asking(): boolean;
 }
 
 /**
@@ -114,6 +116,16 @@ export class StoryTapAdvanceService {
             this.document.removeEventListener('click', this.onClick);
             this.press = null;
         };
+    }
+
+    /**
+     * Is the story box input is driving waiting for a reply? A page tap does
+     * nothing then, so the touch deck takes a finger on its own controls
+     * back from the box's backdrop (`TouchControlsComponent`).
+     */
+    asking(): boolean {
+        const top = this.boxes[this.boxes.length - 1]?.box;
+        return !!top && top.asking() && this.dialogs.drivesInput(top.element);
     }
 
     private readonly onPointerDown = (event: Event): void => {
