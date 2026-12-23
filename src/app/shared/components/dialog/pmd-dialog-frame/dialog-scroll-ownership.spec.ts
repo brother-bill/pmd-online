@@ -39,6 +39,8 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    `appPmdDialogScroll`, its overflow set by `appAutoScrollOverflow`'s
  *    host binding on the y axis, inside an `app-pmd-scroll-shell` — never
  *    a literal `overflow-y: auto`, and never two.
+ *    The other named exception is a long text inside a card of a body-scrolled
+ *    list (`SCROLLING_CARD_TEXT`).
  * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
  *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
  *    scroller the frame cannot see — marks it itself. One that forgets is a
@@ -90,6 +92,20 @@ const MARKED_REGION_TAG = /<[a-z][\w-]*\s[^>]*?\bappPmdDialogScroll\b[^>]*>/g;
 const CHOOSER_BESIDE_PROSE = new Set<string>([
     // Empty since 2026-11-14: its one member, the ?debug Pokémon picker,
     // was folded into the sprite viewer and deleted.
+]);
+
+/**
+ * A dialog whose frame body scrolls a LIST OF CARDS, one text of which may
+ * itself be long: that text scrolls inside its card, so the card's buttons
+ * stay on screen (owner, 2026-12-21: a gift's message runs to 1,000
+ * characters). The body keeps the frame's ownership; the text is the one
+ * other scroller, capped by a `max-height` in `dvh`, marked
+ * `appPmdDialogScroll` in an `app-pmd-scroll-shell` so the keyboard and pad
+ * reach it. Named rather than inferred, so a dialog that nests a scroller by
+ * accident still fails.
+ */
+const SCROLLING_CARD_TEXT = new Set<string>([
+    'features/town/ui/dialog/gifts-dialog/gifts-dialog.component.ts',
 ]);
 
 /**
@@ -249,6 +265,20 @@ describe('dialog scroll ownership', () => {
                         expect(source.slice(shellOpen, source.indexOf(tag))).not.toContain('</app-pmd-scroll-shell>');
                     });
                 }
+                continue;
+            }
+
+            if (SCROLLING_CARD_TEXT.has(name)) {
+                it(`${name}: the body scrolls the cards, and one capped, marked text scrolls inside its card`, () => {
+                    expect(declaresChild).toBe(false);
+                    const rules = source.match(/\{[^{}]*overflow-y:\s*auto[^{}]*\}/g) ?? [];
+                    expect(rules).toHaveLength(1);
+                    expect(rules[0]).toMatch(/max-height:\s*calc\(\d+dvh \* var\(--ui-dialog-zoom-inv/);
+                    const marked = source.match(MARKED_REGION_TAG) ?? [];
+                    expect(marked).toHaveLength(1);
+                    const before = source.slice(0, source.indexOf(marked[0] ?? ''));
+                    expect(before.lastIndexOf('<app-pmd-scroll-shell')).toBeGreaterThan(before.lastIndexOf('</app-pmd-scroll-shell>'));
+                });
                 continue;
             }
 

@@ -155,6 +155,22 @@ export function levelForXp(xp: number): number {
     return Math.min(MAX_LEVEL, Math.max(1, Math.floor(Math.cbrt(xp))));
 }
 
+/**
+ * A Pokémon's XP total as every reader and every award must take it: never
+ * below its level's floor. A total is only written once XP is earned, so a
+ * recruit, a gift or a hatchling holds 0 (or none, on a dungeon body) and
+ * stands at the start of its level.
+ *
+ * Add an award to this, never to a bare `xp ?? 0`. Joy Ribbon did that until
+ * 2026-12-22: the first hit a new recruit took left it a total of a few
+ * points, and it then earned a low level's EXP and gained no level until the
+ * total had climbed all the way back ("my Noibat doesn't seem to be gaining
+ * EXP"). A save holding such a total is put right by its next award.
+ */
+export function xpTotal(level: number, xp: number | undefined): number {
+    return Math.max(xp ?? 0, pmdXpForLevel(level));
+}
+
 /** Where a Pokémon stands between two levels: what `xpToNextLevel` returns. */
 export interface XpToNextLevel {
     /** The level it is really at, read off its total (a capped body's real one). */
@@ -177,11 +193,12 @@ export interface XpToNextLevel {
  * its level. The dungeon HUD's EXP bar and the log's EXP line both read this.
  */
 export function xpToNextLevel(level: number, xp: number | undefined): XpToNextLevel | null {
-    const real = xp === undefined ? level : Math.max(level, levelForXp(xp));
+    const total = xpTotal(level, xp);
+    const real = Math.max(level, levelForXp(total));
     if (real >= MAX_LEVEL) return null;
     const floor = pmdXpForLevel(real);
     const ceil = pmdXpForLevel(real + 1);
-    const into = Math.max(0, (xp ?? floor) - floor);
+    const into = total - floor;
     const span = ceil - floor;
     return { level: real, next: real + 1, remaining: Math.max(1, span - into), into, span };
 }

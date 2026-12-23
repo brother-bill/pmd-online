@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish, ingredientName, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
+import { getDish, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
+import { ingredientNameText } from '../../../../shared/lib/items/item-name';
 import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { dayDefFor } from '../../config/restaurant/days.config';
 import { dayOf, outageAt } from '../../lib/kitchen/kitchen-machine';
@@ -94,6 +95,7 @@ export class DayCoach {
     private readonly done = new Set<DayCoachKind>();
     private shown: DayCoachKind | null = null;
     private until = 0;
+    /** The rationed ingredient's id, for Short Supply. */
     private short = '';
     /** The shown timed card is the run's first (explains the bands) rather than a later dish's. */
     private first = false;
@@ -103,17 +105,15 @@ export class DayCoach {
         return this.shown;
     }
 
-    /** The card's params: the rationed ingredient's name, for Short Supply. */
-    get params(): Record<string, string> {
-        return { item: this.short };
-    }
-
     /**
-     * The shown card's line. A timed dish's names its dish and its three
-     * bands, translated here through `t` (the card's params are strings).
+     * The shown card's line. Short Supply's names the rationed ingredient, a
+     * timed dish's its dish and its three bands, translated here through `t`
+     * (the card's params are strings).
      */
     line(kind: DayCoachKind, t: (key: string) => string): { key: string; params: Record<string, string> } {
-        if (!kind.startsWith('timed:')) return { key: dayCoachKey(kind as DayModifierKind), params: this.params };
+        if (!kind.startsWith('timed:')) {
+            return { key: dayCoachKey(kind as DayModifierKind), params: { item: ingredientNameText(this.short, t) } };
+        }
         const dish = getDish(kind.slice('timed:'.length));
         const words = dish?.doneness ?? ['', '', ''];
         const word = (band: string) => t(`story.restaurant.doneness.${band}`);
@@ -151,8 +151,7 @@ export class DayCoach {
         if (next) {
             this.shown = next;
             this.until = state.tick + TICKS;
-            const short = run.today?.short ?? '';
-            this.short = ingredientName(short);
+            this.short = run.today?.short ?? '';
         }
         return this.shown;
     }

@@ -185,7 +185,10 @@ _Built by ticket 7 (2026-09-30). Where it differs from the plan above:_
   number waits (`visualDelayMs`), and so does the faint: the KO'd enemy
   leaves the board at once (`removeEntity(…, { keepBody: true })`) and its
   body faints at the hit. A KO with no swing in progress faints on arrival.
-  Before, it vanished with no faint at all._
+  Before, it vanished with no faint at all._ A faint opens with one turn on
+  the spot (`faint-spin.ts`, 2026-12-22: the body's `Rotate`, else its Idle
+  through the eight facings; not a boss, not under Reduce motion). `playFaint`
+  still resolves after 250 ms, so no turn waits for the spin.
 - _**Movesets were not in presence.** Presence gained `mvs` (the leader's
   moves, comma-joined, party-only, never a world key).
   `ParticleLoaderService.preloadMoves` fetches through the same
@@ -399,6 +402,44 @@ therefore times nobody out, and the clock checks again every second. A guest
 whose effect hangs is covered, because the host skips that guest's turn and
 the party goes on.
 
+### §3.2 "I can't move my character": a guest that fell behind for good
+
+Player report, 2026-12-22 (build 2026.12.22+51242ad): a guest on Tiny Woods
+floor 1, on a healthy 50 ms link, could not move. It had applied event #388
+while the host had sent #480, and it applied one round every 2.0 s (#7558).
+Ticket #7363 (build 2026.12.19) is the same on Mt. Thunder floor 4, 542
+entries behind, and it had no rejoin and no desync: a sped-up guest that fell
+behind in ordinary play.
+
+**Cause.** 2.0 s is `awaitAnimation`'s bound (`ANIMATION_BOUND_MS`), spent once
+in every world tick. A tick calls `PlayerEntityAdapter.executeAction`, which
+waits for whatever animation the last prompt armed, and that was disarmed only
+when the animation ended or a new prompt opened. An animation that never
+reports its end (something replaced it on the sprite) therefore stayed armed,
+and with world rounds queued the loop runs them without opening a prompt. So
+each round waited the whole bound on the same lost animation, the host played
+faster than that, and the backlog, which holds the turn gate shut
+(`isCatchingUp`), only grew. The report cannot say which animation was lost.
+The tab was not hidden and the loop was not parked: a round also waits for an
+animation frame, and the rounds kept finishing.
+
+**Fix, two parts.**
+
+- **An armed animation is waited on once.** `executeAction` takes it before it
+  waits, so a lost one costs one bound and not one a round.
+- **A guest far behind waits for no animation.** With
+  `BALANCE.coopReplayFarBehindRounds` of the host's rounds queued
+  (`FloorSyncService.isFarBehind`, read by the engine as `replayFarBehind`),
+  `awaitAnimation` returns at once, a replayed attack skips its hit delay, and
+  a replayed step stands the body on its tile (`warpTo`) instead of queueing a
+  walk. The ticks, their order and their outcomes are the same, and nothing on
+  the wire changed. The last rounds of the backlog animate again.
+
+A replayed enemy attack's walk and damage flash, which had no bound at all, now
+go through `awaitAnimation` too. `coop-catch-up.spec.ts` covers both reports
+with animations that never end: 18 rounds missed on a dropped link, and a
+sped-up guest on a link that never drops.
+
 ## §4 Chat "T" does nothing for the non-host
 
 - The widget renders only while `chat.chatEnabled()`
@@ -557,7 +598,7 @@ release.
 
 - **Entry points:**
   - "Experiencing issues? Send a report" in the Options dialog
-    (`audio-settings-dialog.component.ts`, between the build line and Done).
+    (`settings-dialog.component.ts`, between the build line and Done).
     The Options dialog is reachable from the town menu, the dungeon ground
     menu and the title, so every scene has the entry.
   - The same button beside "Copy connection report" in the Party Status

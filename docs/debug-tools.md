@@ -124,6 +124,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Dungeon progression reset, mark next / every dungeon cleared, max rank | Dev tools → Progress and economy | — |
 | Team levels (reset to 5, +10, Lv 50), rest the team, +1,000 / +100,000 Poké | Dev tools → Progress and economy | — |
 | Plot, every home deed, furniture, swatches | Dev tools → Home and garden | — |
+| **Grant a test set of exclusive items** (doc 88 §8 EX-1g, #7091): one item per EX-1 effect kind, the Grass family (Grass Silk, Grass Dust, Grass Gem, Soothe Globe) and Scizor's line, one of each, read from the registry's `exclusive` rows (`exclusiveGrantSet`, `features/dev-tools/lib/exclusive-grant/`), so an item with no row yet (today the Gem, the Globe and Strike Ruff) is left out until its row lands. Storage first, then the bag, as the furniture grant; the line says how many and where they went. Players have no source for these until EX-2 to EX-5 | Dev tools → Home and garden | — |
 | Garden kit, starter garden, advance a day, sleep a night, live garden controls | Dev tools → Home and garden | — |
 | **Garden (live) → Grow +6 h** (#4607): every growing bed with a `plantedAt` is planted six hours earlier, then the garden settles (`GardenService.debugGrowHours`, owner only, refused on a visit; the day pointer, wilting and breeding do not move). "Grow to next stage" and "Grow to bloom" shift by the readout's own hours. The readout lists each bed's hours to its next stage and to bloom, or "not planted yet" for a bed waiting for a trusted clock | Dev tools → Home and garden → Garden (live) | — |
 | **Garden (live) → Reset garden**: every flower and crop bed back to an unwatered mound planted now on the server clock (`debugResetGarden`; genes, weeds and the Ledger kept; on an untrusted clock it is planted at the first trusted settle) | Dev tools → Home and garden → Garden (live) | — |
@@ -273,7 +274,7 @@ on a dungeon floor.
 **Layout** (owner 2026-11-14: the lists were below the stage and had to be
 scrolled to): the stage, the frame buttons and the direction compass are a
 column that never scrolls. Beside it are tabs, each with a count where it
-has one: **Animations**, **Variants**, **Species**, **Playback** (loop,
+has one: **Animations**, **Variants**, **Spots** (Spinda only), **Species**, **Playback** (loop,
 shadow, overlay, speed, Use as leader), **Numbers** (sizes, durations, the
 sheet check), **Portraits** and **Floor**. Only the open tab's panel
 scrolls, so picking never moves the stage. On a pane taller than it is
@@ -288,6 +289,14 @@ wide, the stage column sits on top and the tabs under it.
   pickable, so its 404 can be seen.
 - **Variants:** every coat and form the species' manifest has (base, shiny,
   female, mega, forms such as Libre).
+- **Spots** (only for a species with a spot pattern, `hasSpotPattern`:
+  Spinda): paint it from a spot seed, by the painter the game uses, in every
+  animation, facing and coat. **Stock** is SpriteCollab's own art. Type a seed
+  (decimal, or hex after `0x`, 1 to 4294967295; anything else says so on the
+  field), press **Random**, or step to the previous or next number. Under it
+  is a gallery of 24 random seeds, facing down, in the coat on the stage:
+  press one to select it, or **Roll new seeds**. The seed is never saved, and
+  picking another species drops it.
 - **Animations:** every animation the variant's manifest declares, with its
   frame count. Play, pause, previous and next frame (pauses and steps,
   wrapping), Loop (a one-shot replays; with Loop off a looping Idle stops
@@ -308,9 +317,12 @@ wide, the stage column sits on top and the tabs under it.
   status (`404: sprites/0514/manifest.json`).
 - **Use as leader:** in a dungeon, swaps the leader to the species and coat
   shown (`POKEMON_CHANGED`) and closes the viewer, so walking and attacking
-  can be tried. Outside a dungeon the button is off and says why.
+  can be tried. Outside a dungeon the button is off and says why. A Spinda
+  leader keeps the seed shown (or the stock spots) from floor to floor, until
+  the next swap, a leader switch or a new run.
 - **Portraits:** every portrait (emotion) the species has for the coat
-  shown, or the base coat's when it has none of its own (said so).
+  shown, or the base coat's when it has none of its own (said so). A Spinda's
+  are painted from the seed on the Spots tab.
 - **Floor** (on a dungeon floor): play the animation on the leader, play any
   particle on the leader (once, for 2 s, or 3 tiles toward the facing), and
   redraw the floor on another dungeon tileset, checked against the CDN

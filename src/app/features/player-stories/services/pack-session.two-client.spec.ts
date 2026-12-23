@@ -16,7 +16,7 @@ import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party
 import { PartyVoteService } from '../../multiplayer/services/party-vote.service';
 import { StoryScript } from '../../story/lib/story-script';
 import { StorySayService } from '../../story/services/story-say.service';
-import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine, StorySceneSkip, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PlayerReportService } from '../../town/services/player-card/player-report.service';
 import { PackSpeech } from '../lib/pack-speech';
 import { ScenePackPlayer, type PackPlayOptions, type PackStage } from '../scenes/scene-pack-player';
@@ -192,15 +192,23 @@ function deferred(): Deferred {
     return { promise, resolve };
 }
 
-/** One player's box: what it showed, and its own picks. A batch holding `holdOn` waits for `hold`. */
-function box(picks: Record<string, string>, hold?: { holdOn: string; gate: Deferred }) {
+/**
+ * One player's box: what it showed, and its own picks. A batch holding
+ * `holdOn` waits for `hold`; on `leaveOn` the player presses the box's
+ * Stop watching, which closes it (the batch's later lines are never shown).
+ */
+function box(picks: Record<string, string>, hold?: { holdOn?: string; gate?: Deferred; leaveOn?: string }) {
     const shown: string[] = [];
-    const say = async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
+    const say = async (lines: (string | StoryLine)[], leave?: StorySceneSkip): Promise<StoryTextResult> => {
         const result: StoryTextResult = {};
         for (const raw of lines) {
             const entry = typeof raw === 'string' ? { text: raw } : raw;
             shown.push(entry.text);
-            if (hold && entry.text === hold.holdOn) await hold.gate.promise;
+            if (hold?.gate && entry.text === hold.holdOn) await hold.gate.promise;
+            if (leave && entry.text === hold?.leaveOn) {
+                leave.skip();
+                return result;
+            }
             const choice = entry.choice;
             if (!choice) continue;
             const pick = picks[choice.id] ?? choice.options[0]!.key;
@@ -277,7 +285,8 @@ describe('a story shown to the party: two clients (doc 90 §9)', () => {
                         play: async (pack: ScenePack, opts: PackPlayOptions) => {
                             played.push({ pack, opts });
                             const speech = new PackSpeech(pack, { script, teamName: 'Team', speciesName: species => species });
-                            const player = new ScenePackPlayer({ say: playerBox.say, stage, speech });
+                            // As the real service: the guest's Stop watching rides on every line of the box.
+                            const player = new ScenePackPlayer({ say: lines => playerBox.say(lines, opts.party?.leave), stage, speech });
                             return { ok: true, result: await player.play(pack, opts) };
                         },
                     },
@@ -292,7 +301,7 @@ describe('a story shown to the party: two clients (doc 90 §9)', () => {
                 {
                     provide: StorySayService,
                     useValue: {
-                        createSession: () => ({ say: playerBox.say, retire: () => undefined, close: () => undefined }),
+                        createSession: () => ({ say: (lines: (string | StoryLine)[]) => playerBox.say(lines), retire: () => undefined, close: () => undefined }),
                     },
                 },
                 { provide: TranslateService, useValue: { translations: { en: EN_PACK } } },
@@ -381,6 +390,28 @@ describe('a story shown to the party: two clients (doc 90 §9)', () => {
         expect(guestBox.shown.at(-1)).toBe('story.playerStories.party.closing.line');
         // The guest played the host's premises (this story asks none).
         expect(guest.played[0]!.opts.premises).toEqual({});
+        expect(errors).toEqual([]);
+    });
+
+    it('lets a guest stop watching from inside the box, mid-batch: the host hears it, and the closing box says so', async () => {
+        const { hostSession, guestSession } = await pair();
+        const hostBox = box({});
+        const guestBox = box({}, { leaveOn: 's1' });
+        const host = client(hostSession, hostBox);
+        const guest = client(guestSession, guestBox);
+
+        expect(await host.story.show(STORY)).toBe('shown');
+        await vi.waitFor(() => expect(guest.story.inSitting()).toBe(false));
+
+        // The host's box offers nothing; the guest's carries Stop watching.
+        expect(host.played[0]!.opts.party?.leave).toBeUndefined();
+        expect(guest.played[0]!.opts.party?.leave?.label).toBe('story.playerStories.party.stopWatching');
+        // Nothing after the line it was pressed on: not the rest of the batch, not the choice.
+        expect(guestBox.shown).toEqual(['scene:s', 's1', 'story.playerStories.party.closing.stopped']);
+        expect(guest.wait.notice()).toBeNull();
+        // The host played on to its end, the vote its own once the guest declined.
+        expect(hostBox.shown).toContain('Which way?');
+        expect(hostBox.shown.some(text => text === 'glad' || text === 'sad')).toBe(true);
         expect(errors).toEqual([]);
     });
 

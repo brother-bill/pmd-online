@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
-import { SWATCH_LIST } from '../../config/swatch-registry';
+import { SWATCH_LIST, awaitsStrip } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../config/shops/shop.config';
 import { SHADOW_SHEET } from '../home-draw/furniture-draw';
 import { homeStyleSheets } from '../../config/home/home-style.config';
@@ -97,7 +97,7 @@ function registryLedger(): PlaceholderRow[] {
         ...missingSheetRows(
             [
                 ...SWATCH_LIST.flatMap(def =>
-                    def.art.kind === 'sheet'
+                    def.art.kind === 'sheet' && awaitsStrip(def)
                         ? [
                               {
                                   id: def.id,
@@ -171,7 +171,8 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
         // that report exist to make impossible.
         const named = [
             SHADOW_SHEET,
-            ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' ? [def.art.sheet] : [])),
+            // A retired wall or a still floor waits on no art (#7148 item 5).
+            ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' && awaitsStrip(def) ? [def.art.sheet] : [])),
             ...homeStyleSheets(),
         ];
         expect(named.length).toBeGreaterThan(1);

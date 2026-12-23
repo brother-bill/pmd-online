@@ -7,6 +7,8 @@ import {
     cloudRunsToAdopt,
     isKeepableSuspendedRun,
     mergeSuspendedRuns,
+    parkedRunItemsFlag,
+    parkedRunMoneyFlag,
     parkedRunOf,
     suspendedRunFate,
     suspendedRunsForBlob,
@@ -52,6 +54,15 @@ describe('suspended runs across a restore', () => {
 
     it('a later park of the same run is a different key', () => {
         expect(suspendedRunKey(run())).not.toBe(suspendedRunKey(run({ updatedAt: '2026-12-09T14:00:00.000Z' })));
+    });
+
+    it.each([
+        ['Poké', parkedRunMoneyFlag, 'parked.money.'],
+        ['bag', parkedRunItemsFlag, 'parked.items.'],
+    ])('the %s receipt names one park, in a key the cloud save accepts', (_name, flag, prefix) => {
+        expect(flag(run())).toBe(`${prefix}${suspendedRunKey(run())}`);
+        // The longest id a row holds (`pmdRunStateSchema`)
+        expect(flag(run({ dungeonId: 'x'.repeat(32) })).length).toBeLessThanOrEqual(SAVE_LIMITS.recordKeyMax);
     });
 
     it('notes the floor and every item in the bag', () => {
@@ -183,6 +194,63 @@ describe('a suspended run on the wire', () => {
         const base = { floor: 1, belly: 1, loot: [], bag: [], suspendedAt: '2026-12-09T13:40:00.000Z', slot: 1 as const, storedAt: '2026-12-09T13:40:00.000Z' };
         expect(parkedRunOf({ ...base, dungeonId: 'x'.repeat(33) })).toBeNull();
         expect(parkedRunOf({ ...base, dungeonId: TUTORIAL_SKIP_ACTIVITY })).toBeNull();
+    });
+
+    describe('the floors\' coats a resume keeps (owner 2026-12-19, epic #85)', () => {
+        const record = (row: PmdRunState): SuspendedRunRecord => ({ ...suspendedRunState(row)!, slot: 1, storedAt: '2026-12-09T13:40:01.000Z' });
+        const base = {
+            dungeonId: 'sky-tower', floor: 3, belly: 80, loot: [], bag: [], slot: 1 as const,
+            suspendedAt: '2026-12-09T13:40:00.000Z', storedAt: '2026-12-09T13:40:01.000Z',
+        };
+
+        it('the coat salt and the shinies knocked out ride the server copy and come back whole', () => {
+            const { id: _id, updatedAt: _at, ...expected } = { ...SKY_TOWER, coatSalt: 0x51a7, coatsTaken: [0, 4] };
+            expect(parkedRunOf(record({ ...SKY_TOWER, coatSalt: 0x51a7, coatsTaken: [0, 4] }))).toEqual(expected);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('coatSalt');
+        });
+
+        it('what does not read is dropped, and a record with no seed of its own keeps no coats', () => {
+            for (const bad of [0, -1, 1.5, 0x80000000, '7']) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, coatSalt: bad } }), String(bad)).not.toHaveProperty('coatSalt');
+            }
+            for (const bad of [[-1], [1.5], ['0'], 'x', Array.from({ length: 257 }, (_, i) => i)]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, coatsTaken: bad } }), JSON.stringify(bad)).not.toHaveProperty('coatsTaken');
+            }
+            expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatSalt');
+            expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatsTaken');
+        });
+
+        it('a detail over the bound leaves the knocked-out shinies with the floor\'s tiles, and keeps the salt', () => {
+            const state = suspendedRunState({
+                ...SKY_TOWER,
+                coatSalt: 0x51a7,
+                coatsTaken: [2],
+                lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`),
+            })!;
+            const detail = state.detail as Record<string, unknown>;
+            expect(detail['lootedTiles']).toBeUndefined();
+            expect(detail['coatsTaken']).toBeUndefined();
+            expect(detail['coatSalt']).toBe(0x51a7);
+        });
+
+        it('a device-to-device carry keeps both, and drops what does not read', () => {
+            const parked: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [3] };
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)).toEqual([parked]);
+            const malformed = carriedRunOf({ ...SKY_TOWER, coatSalt: 0, coatsTaken: [-2] });
+            expect(malformed).not.toHaveProperty('coatSalt');
+            expect(malformed).not.toHaveProperty('coatsTaken');
+        });
+    });
+
+    it("a Pit run's bought moves ride the server copy, so a resume elsewhere is not sold another (doc 97 §3)", () => {
+        const pitParty = [{ rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 24, xp: 13_824, moves: ['Ember', 'Dragon Breath'], heldItem: null, tutorMoves: 1 }];
+        const state = suspendedRunState({ ...SKY_TOWER, mode: 'pit', pitParty })!;
+        const back = (run: SuspendedRunRecord) => parkedRunOf(run)!.pitParty;
+        const record: SuspendedRunRecord = { ...state, slot: 1, storedAt: '2026-12-22T13:40:01.000Z' };
+        expect(back(record)).toEqual(pitParty);
+        const forged = { ...(state.detail as object), pitParty: [{ ...pitParty[0], tutorMoves: 'none' }] };
+        expect(back({ ...record, detail: forged } as SuspendedRunRecord)![0]).not.toHaveProperty('tutorMoves');
     });
 
     describe('the story guest standing at the park (bug #7010)', () => {

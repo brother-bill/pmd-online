@@ -341,6 +341,25 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
             expect.objectContaining({ species: 'Eevee' }), 'quiz', { nature: 'Jolly' });
     });
 
+    it('a tent retake on a full roster says the remedy and goes back, with no choice and no starter (doc 93 §5.3)', async () => {
+        const f = fixture();
+        await f.save.completeQuiz(NATURE, STARTER);
+        await f.save.recruitPartner(PARTNER);
+        const full = vi.spyOn(f.save, 'canAddToRoster').mockResolvedValue(false);
+        const s = f.scene({ choose: 1 });
+        await s.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+        s.stand['natureScores'] = { Jolly: 4 };
+        await s.stand['processQuizResults']();
+        expect(full).toHaveBeenCalled();
+        expect(s.opened).not.toContain(StarterChoiceDialogComponent);
+        const said = (s.stand.dialogService.open as ReturnType<typeof vi.fn>).mock.calls
+            .filter(([component]) => component === StoryTextDialogComponent)
+            .flatMap(([, config]) => (config as { data: { lines: unknown[] } }).data.lines);
+        expect(said).toContain('story.register.cap.full_hint');
+        expect((await f.save.getRoster()).map(r => r.species).sort()).toEqual([PARTNER, STARTER].sort());
+        expect(s.stand.transitionToKey).toHaveBeenCalledWith(Scenes.DistrictNorth, { from: Scenes.PersonalityQuiz });
+    });
+
     it('the report: a Pikachu hero (Brave) and a Sassy retake leave Pikachu Brave and the Riolu Sassy', async () => {
         const f = fixture();
         const first = f.scene({ choose: 0 });

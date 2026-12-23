@@ -1,3 +1,5 @@
+import { ACCESSORY_FIT_RULES } from '@singularity/pmd-contracts';
+import type { AccessoryFit, AccessorySlotFit } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../../types/grid';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import { lensCut } from './eyewear-lenses';
@@ -199,6 +201,20 @@ export function measuredSeat(definition: AccessoryDefinition, directionIndex: nu
     return fit?.[definition.slot]?.[directionIndex] ?? null;
 }
 
+const MIRRORED_FACINGS: ReadonlySet<Direction8> = new Set(ACCESSORY_FIT_RULES.facingsMirrored);
+
+/**
+ * The player's nudge in one facing's frame pixels (pmd-contracts
+ * `accessory-fit.ts`): `x` is stored as seen from the front, so the facings
+ * in `ACCESSORY_FIT_RULES.facingsMirrored` (the left side, and straight up)
+ * draw it negated, and in profile it moves the piece along the snout. `y` is
+ * the same in every facing.
+ */
+export function nudgeOffset(nudge: AccessorySlotFit, direction: Direction8): SnapPoint {
+    // `0 - x`, not `-x`: a nudge of 0 mirrors to 0, never -0.
+    return { x: MIRRORED_FACINGS.has(direction) ? 0 - nudge.x : nudge.x, y: nudge.y };
+}
+
 /**
  * THE placement: where a worn piece's pivot lands on one displayed frame, in
  * untrimmed frame pixels, and on which side of the body it draws. Every
@@ -206,12 +222,24 @@ export function measuredSeat(definition: AccessoryDefinition, directionIndex: nu
  * ghost, the café's crowd, the club, the preview) reaches it through
  * `PokemonAccessoryRig`. The anchor is the frame's own dot, so a piece
  * follows the head frame by frame; `fit` moves the seat per facing.
+ *
+ * `nudge` is the look's player nudges (parent #7316), and the piece's slot's
+ * is applied LAST: after the facing's seat and the catalog's offset
+ * (`seatedOffset`) and after the frame rules, so a nudged piece still follows
+ * the dot frame by frame and sits on each facing's own seat. `x` mirrors per
+ * facing (`nudgeOffset`), `y` is added as is, the rotation is added to the
+ * authored one, and a `front` or `behind` layer replaces the placement's in
+ * every facing (`auto` keeps it). A placement that is hidden (the necklace
+ * from behind, anything during Sleep, Faint or Tumble) stays hidden: the
+ * nudge is never read for it. With no nudge for the slot the pose is exactly
+ * what it was before nudges existed.
  */
 export function resolveAccessoryPose(
     definition: AccessoryDefinition,
     frame: AccessoryFrame,
     offsets: OffsetData | undefined,
     fit?: CosmeticBodyFit,
+    nudge?: AccessoryFit,
 ): AccessoryPose | null {
     const placement = { ...definition.placement, ...definition.directions?.[frame.direction] };
     for (const rule of definition.frameRules ?? []) {
@@ -231,11 +259,29 @@ export function resolveAccessoryPose(
     if (!point) return null; // Never leave yesterday's hat floating at an old anchor.
     const offset = seatedOffset(definition, frame.direction, frame.directionIndex, placement.offset, fit);
     const lenses = lensCut(placement.lenses, frame.direction);
-    return {
+    const pose: AccessoryPose = {
         x: point.x + offset.x,
         y: point.y + offset.y,
         rotation: placement.rotation * Math.PI / 180,
         layer: placement.layer,
         ...(lenses ? { lenses } : {}),
+    };
+    const slotNudge = nudge?.[definition.slot];
+    return slotNudge ? applyNudge(pose, placement.rotation, slotNudge, frame.direction) : pose;
+}
+
+/**
+ * One slot's nudge on a resolved pose. Each part is applied only when it
+ * moves something, so a default nudge leaves every number as it was (no
+ * float re-rounding of the rotation, no -0 turned into 0).
+ */
+function applyNudge(pose: AccessoryPose, authoredDegrees: number, nudge: AccessorySlotFit, direction: Direction8): AccessoryPose {
+    const shift = nudgeOffset(nudge, direction);
+    return {
+        ...pose,
+        ...(shift.x !== 0 ? { x: pose.x + shift.x } : {}),
+        ...(shift.y !== 0 ? { y: pose.y + shift.y } : {}),
+        ...(nudge.rotation !== 0 ? { rotation: (authoredDegrees + nudge.rotation) * Math.PI / 180 } : {}),
+        ...(nudge.layer !== 'auto' ? { layer: nudge.layer } : {}),
     };
 }

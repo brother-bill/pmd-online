@@ -16,6 +16,48 @@ leaves the list for Save/Cancel; B/Escape cancels. The list windows its rows wit
 the standard page rail on smaller screens. CDK supplies the modal focus trap and
 restores focus to the opener. Copy is keyed in English, Spanish and Japanese.
 
+The dialog has two tabs, **Pieces** (the list above) and **Adjust**, switched
+like every tabbed dialog (`app-pmd-tab-strip`: Q/E, LB/RB, or a tap). Over
+both tabs, pinned under the title, a **preview strip** shows the Pokémon in
+the unsaved look, one picture per facing (front, front right, right, back
+right, back; the left side is the right side mirrored, so it is not drawn
+again). The running game draws them through `FIGURE_SNAPSHOT`, from the
+species and coat on the roster entry (read by `rosterId` through
+`SaveService`, since the title's name may be a nickname), the draft ids and
+the draft nudge. A change redraws once it settles
+(`BALANCE.wardrobePreviewDebounceMs`), so a run of presses asks for one set
+of pictures. When the game draws nothing, the strip shows the portrait and
+its art note ("Portrait only", "No art yet") instead.
+
+**Adjust** works on one worn slot at a time (`WardrobeAdjustComponent`); with
+nothing worn it says to choose a piece first. Every limit and step comes
+from `ACCESSORY_FIT_RULES` in pmd-contracts (`accessory-fit.ts`), which the
+owner changes there; the pure steps are `shared/lib/wardrobe/accessory-nudge.ts`.
+
+- **Adjust which piece**: a radio group of the worn slots only.
+- **Nudge pad**: four arrow buttons around a middle **Nudge** button, one
+  pixel a press. The arrows are for a pointer; the middle button is the
+  pad's one stop, and a group the player opts in to (doc 86 §2.3): Enter,
+  Space or A on it starts nudging (it shows as pressed), then the arrow keys,
+  W/A/S/D or the d-pad move the piece. Escape, B, Enter, Space or A again
+  stops, and focus stays on the pad; leaving the pad stops too. While
+  nudging, B stops nudging instead of closing the dialog. The hint under the
+  words names the keys or buttons of the device in hand (`controls-labels.ts`).
+- The nudge is always said in words beside the pad ("Hat: 2 px right, 1 px
+  up, turned 10° right, always behind"), never by position alone. A press
+  past a limit moves nothing and says "That is as far as it goes."
+- **Layer**: Auto (the catalog's layer for each facing), Front or Behind, a
+  `libGameChoice` radio group as in the player card's Edit look.
+- **Rotate left**, **Rotate right** and **Reset to default**: one toolbar
+  (`libRovingToolbar`), a rotation step a press.
+
+Nothing is written until **Save appearance**, which saves the ids and the
+nudge together (`AppearanceService.setLook`). **Cancel** writes nothing. In
+the draft, as on save, swapping to another piece in a slot keeps that slot's
+nudge and "No hat" (or the slot's other "none" row) clears it. Every control
+is a visible button or radio at least `--ui-target-min` (24 CSS px, 44 on a
+coarse pointer) on each side.
+
 Appearances are stored under `profile.settings["accessories:<rosterId>"]` as
 comma-joined catalog ids. This uses the existing RxDB and cloud-save settings
 contract, so no database migration is needed. Duplicate species have independent
@@ -25,8 +67,11 @@ to bare. Writes use the profile mutation queue, preserving other settings.
 
 Town/plot/district leaders reapply on scene entry, and hub leader changes read the
 new member's appearance even when the species stays the same. Dungeon leaders
-and allies reapply on floor rebuilds; owned home residents read their saved looks
-on room entry. Visual-driver replacements preserve the
+and allies reapply on floor rebuilds, nudges included: the dungeon leader's
+binding draws its nudges and sends them in presence as one look string
+(`formatAccessoryLook`), and each ally is dressed from `AppearanceService.getLook`
+(`dungeon-own-look.spec.ts`). Owned home residents read their saved looks, nudges
+included, on room entry. Visual-driver replacements preserve the
 current accessories. Saving updates the currently bound leader immediately.
 Only live scene bindings receive updates, and shutdown releases them.
 
@@ -43,16 +88,23 @@ hero, the Partner or a peer's stand-in, and leaves an NPC of the same species
 bare. The look is the actor's, not its species' shared sprite manager's. The
 rig mounts after the stage's feet sort, so a hat follows the body's depth in
 the same frame, and `actorFrames()` reports what each actor wears.
-`HomeResidentSnap.accessories` is the resident's look in a home snapshot
-(`homeResidentSnap` builds one). `sanitizeHomeSnapshot` keeps known catalog ids
-only, one per slot, and reads no more ids than there are slots. A snapshot
-without the field, or with a malformed one, loads bare.
+`HomeResidentSnap.accessories` is the resident's look in a home snapshot, and
+`HomeResidentSnap.fit` its nudges: one pmd-contracts token per nudged slot it
+wears, beside the ids as the look string keeps them (`homeResidentSnap` builds
+both). `sanitizeHomeSnapshot` keeps known catalog ids only, one per slot, and
+reads no more ids than there are slots. It reads the nudges through the
+contract's `parseAccessoryFitTokens`, no more tokens than there are slots, and
+keeps a nudge only for a slot the resident wears. A snapshot without the
+fields, or with malformed ones, loads bare, or with its pieces on their own
+seats when only `fit` is missing.
 api-time's home schema allows a resident only `{ species, shiny }`, so
-`publishableHomeSnapshot` strips the looks before `PUT /pmd/homes/mine`. Only a
-live visit carries them until that schema accepts the field. Each caller has to
-pass the ids in: a cutscene's hero and Partner from their saved appearance, and
-the host's residents into its snapshot. A visited resident is drawn from its
-`accessories`.
+`publishableHomeSnapshot` strips the looks and the nudges before
+`PUT /pmd/homes/mine` (`HomeService.publishNow`). Only a live visit carries them
+until that schema accepts the fields. Each caller has to pass the look in: a
+cutscene's hero and Partner from their saved appearance, and the host's
+residents into its snapshot (`HomeService.buildMine`, from
+`AppearanceService.getLook`). A visited resident is drawn from its snapshot
+(`residentLook`), never from an appearance read on the visitor's device.
 
 ## Try it
 
@@ -126,6 +178,50 @@ Ordered animation/frame rules apply last and can override any placement field
 (including rotation or `hidden` for individual zero-based frames). Offset
 overrides replace the whole `{x,y}` pair.
 
+### The order a piece is placed in, and the player's nudge (parent #7316)
+
+`resolveAccessoryPose(def, frame, offsets, fit, nudge)` builds a piece's pose
+in this order, every frame the body shows:
+
+1. **The seat**: the slot's seat for this facing, measured on this body or the
+   default one (Seats, below), from the frame's own dot.
+2. **The catalog offset**: the piece's own offset over that seat
+   (`seatedOffset`), with its direction override.
+3. **The frame rules**: the piece's animation and frame rules, which may move,
+   turn, re-layer or hide it on a given frame.
+4. **The player's nudge**: the look's nudge for the piece's slot
+   (`AccessoryFit`, pmd-contracts `accessory-fit.ts`; one per slot, in the
+   look string as one more entry), added last.
+
+Because the nudge comes last, a nudged piece still follows the head frame by
+frame and still sits on each facing's own seat; the nudge only moves it on
+from there. Its parts:
+
+- **x mirrors per facing.** A nudge's `x` is stored as seen from the front.
+  The facings in `ACCESSORY_FIT_RULES.facingsAsStored` (down, down-right,
+  right, up-right) add it as stored; those in `facingsMirrored` (up, up-left,
+  left, down-left) add `-x` (`nudgeOffset`). So in profile a nudge moves the
+  piece forward or back along the snout, the same way on both sides.
+- **y is added as is**, positive down, in every facing.
+- **Rotation is added** to the authored rotation (clockwise degrees).
+- **Layer**: `auto` keeps the placement's own layer for each facing; `front`
+  or `behind` replaces it in every facing.
+- **A hidden placement stays hidden.** The nudge is read only for a pose that
+  is drawn, so it never shows the pendant on a back facing, glasses where
+  `seatedOnly` hides them, or anything during Sleep, Faint or Tumble.
+- **No nudge, no change.** A slot with no nudge (or the default one) draws
+  exactly the pose it drew before nudges existed.
+
+The nudge travels with the look: `PMDAnimationDriver.setAccessories(ids, fit)`
+keeps the worn slots' nudges (`getAccessoryFit()`; a caller that passes ids
+only draws no nudge), `PokemonAccessoryRig` takes it as its last constructor
+argument and re-resolves every pose when `setFit` changes it, and every sprite
+rebuild (the town walker's species swap, a dungeon body's mega or Relic Song
+redraw) copies it onto the new driver with the ids. A cutscene actor keeps it
+on its cast (`spawn(..., { accessories, fit })`, reported by `actorFrames()`),
+and `snapshotFigure` takes a `facing` and a `fit` for the wardrobe preview's
+pictures.
+
 ### Seats: where a slot sits on each body (placement audit, 2026-12-02)
 
 The head dot is not one body part across facings: it is the mouth from the
@@ -152,7 +248,7 @@ a **seat** per facing:
   The script is also the audit: it ranks every body, facing and slot by how far
   the default seat misses, with counts by cause, and draws before/after contact
   sheets (`--sheets`, `--inspect <key>`, `--gallery <keys>`).
-- `resolveAccessoryPose(def, frame, offsets, fit)` is THE placement, for every
+- `resolveAccessoryPose(def, frame, offsets, fit, nudge)` is THE placement, for every
   Phaser body that wears anything (dungeon, town, party ghosts, the café, the
   club, Dev tools' cosmetics preview), through `PokemonAccessoryRig`. The
   dot is still read per frame, so a piece follows the head; the seat moves per
@@ -262,7 +358,7 @@ elsewhere.
 Only equipped bodies allocate a rig: at most two Phaser **Images**, one
 `postupdate` callback, and no animation clocks, duplicate body/shadow sprites,
 network requests or pixel scans. Frame metadata/poses are cached until the
-body frame or its offset data changes. Position, scale, flips, rotation,
+body frame, its offset data, its measured seats or the look's nudge changes. Position, scale, flips, rotation,
 visibility, alpha, camera filter and scroll factors follow the body after its
 movement tween each update. Destroying the body, unequipping or shutting down
 the scene removes the images and listeners. The tiny atlas lives with the

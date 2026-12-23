@@ -219,7 +219,8 @@ describe('ally status ticks — damage over time', () => {
         const allyStart = ally.stats.hp;
         const leaderStart = playerAdapter.stats.hp;
 
-        await tickTo(BALANCE.statusDot.burn.everyTurns, personalPhase);
+        // EoS's first burn beat is at the end of the next turn (`firstTurn: 1`).
+        await tickTo(BALANCE.statusDot.burn.firstTurn, personalPhase);
         expect(ally.stats.hp).toBe(allyStart - BALANCE.statusDot.burn.damage);
         expect(playerAdapter.stats.hp).toBe(leaderStart); // unstatused, untouched
     });
@@ -273,10 +274,13 @@ describe('ally status ticks — the sourced states', () => {
         ally.statuses = [
             { type: 'immobilized', turnsLeft: 10, data: { sourceId: 'binder' } },
         ];
-        const start = ally.stats.hp;
+        // A big body, so the squeeze is the share of max HP, not the floor.
+        ally.stats.hp = ally.stats.maxHp = 480;
+        const squeeze = Math.floor(480 * BALANCE.bindMaxHpFraction);
+        expect(squeeze).toBeGreaterThan(BALANCE.bindMinDamage);
 
         await tickTo(BALANCE.bindEveryTurns, personalPhase);
-        expect(ally.stats.hp).toBe(start - BALANCE.bindDamage);
+        expect(ally.stats.hp).toBe(480 - squeeze);
 
         binder.position = { x: 9, y: 9 };
         await personalPhase();

@@ -189,3 +189,47 @@ describe('drawnBoxAboutCentre — the box a sheet draws in, over the frames aske
         expect(drawnBoxAboutCentre(null)).toBeNull();
     });
 });
+
+describe('a trimmed atlas (a spotted Spinda\'s repacked copy, doc 94 §6.1)', () => {
+    /**
+     * Frame `i` of a stock 40x48 grid draws a filled box; its trimmed twin
+     * keeps only that box, packed side by side, with the trim saying where
+     * the box sat in the 40x48 frame.
+     */
+    const BOXES = [{ x: 10, y: 6, w: 18, h: 30 }, { x: 4, y: 12, w: 25, h: 24 }];
+    function pair() {
+        const stockImage = { width: 40 * BOXES.length, height: 48 };
+        const stockData = new Uint8ClampedArray(stockImage.width * stockImage.height * 4);
+        const packedImage = { width: BOXES.reduce((sum, b) => sum + b.w + 1, 0), height: 48 };
+        const packedData = new Uint8ClampedArray(packedImage.width * packedImage.height * 4);
+        const stockFrames: Record<string, object> = {};
+        const packedFrames: Record<string, object> = {};
+        let px = 0;
+        BOXES.forEach((b, i) => {
+            stockFrames[`Anim-${i}`] = { cutX: i * 40, cutY: 0, cutWidth: 40, cutHeight: 48 };
+            packedFrames[`Anim-${i}`] = { cutX: px, cutY: 0, cutWidth: b.w, cutHeight: b.h, trimmed: true, x: b.x, y: b.y, realWidth: 40, realHeight: 48 };
+            for (let y = 0; y < b.h; y++) {
+                for (let x = 0; x < b.w; x++) {
+                    stockData[((b.y + y) * stockImage.width + i * 40 + b.x + x) * 4 + 3] = 255;
+                    packedData[(y * packedImage.width + px + x) * 4 + 3] = 255;
+                }
+            }
+            px += b.w + 1;
+        });
+        const read = (data: Uint8ClampedArray, image: { width: number; height: number }) =>
+            (source: unknown): AlphaBlock | null => (source === image ? { data, w: image.width, h: image.height } : null);
+        return {
+            stock: { texture: { key: 'Walk_Anim_0327_0000', frames: stockFrames, getSourceImage: () => stockImage } as MeasurableTexture, readAlpha: read(stockData, stockImage) },
+            packed: { texture: { key: 'Walk_Anim_0327_0000:spots:7', frames: packedFrames, getSourceImage: () => packedImage } as MeasurableTexture, readAlpha: read(packedData, packedImage) },
+        };
+    }
+
+    it('measures the same drawn top and frame boxes as its stock atlas', () => {
+        const { stock, packed } = pair();
+        expect(drawnTopAboveCentre(packed.texture, packed.readAlpha)).toBe(drawnTopAboveCentre(stock.texture, stock.readAlpha));
+        expect(drawnTopAboveCentre(packed.texture, packed.readAlpha)).toBe(24 - 6);
+        const boxes = drawnFrameBoxes(packed.texture, packed.readAlpha);
+        expect(boxes).toEqual(drawnFrameBoxes(stock.texture, stock.readAlpha));
+        expect(boxes?.get('Anim-1')).toEqual({ left: 4 - 20, right: 29 - 20, top: 12 - 24, bottom: 36 - 24 });
+    });
+});

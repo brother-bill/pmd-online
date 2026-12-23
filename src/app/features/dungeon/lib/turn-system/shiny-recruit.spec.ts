@@ -27,7 +27,7 @@ interface Candidate {
     shiny?: boolean;
 }
 
-function makeEngine() {
+function makeEngine(room?: boolean) {
     const store = {
         floorNumber: () => 1,
         turnNumber: () => 1,
@@ -61,6 +61,7 @@ function makeEngine() {
     const internals = engine as unknown as {
         running: boolean;
         onWildRecruit?: (c: Candidate) => Promise<'party' | 'storage' | null>;
+        hasRecruitRoom?: () => Promise<boolean>;
         tryWildRecruit(candidate: Candidate): Promise<void>;
     };
     internals.running = true;
@@ -68,7 +69,10 @@ function makeEngine() {
         offered.push(c);
         return Promise.resolve(null);
     };
-    return { recruit: (c: Candidate) => internals.tryWildRecruit(c), offered, store };
+    const hasRecruitRoom = vi.fn(async () => room === true);
+    if (room !== undefined) internals.hasRecruitRoom = hasRecruitRoom;
+    const logged = () => store.addMessage.mock.calls.map(call => (call[0] as { key?: string }).key ?? call[0]);
+    return { recruit: (c: Candidate) => internals.tryWildRecruit(c), offered, store, logged, hasRecruitRoom };
 }
 
 /** Every draw is just under 1, so no chance below 100% passes; counts the draws. */
@@ -118,5 +122,54 @@ describe('wild recruit: a shiny always asks (#5810)', () => {
         worstStream();
         await shiny.recruit({ ...crobat, shiny: true });
         expect(shiny.offered.map(c => c.species)).toEqual(['Crobat']);
+    });
+});
+
+/**
+ * A full roster (doc 93 §5.3): nobody "wants to join". The scene is still
+ * told, because it says what became of the wild, and the draw is spent once
+ * and in the same place as with room.
+ */
+describe('wild recruit at the roster cap', () => {
+    afterEach(() => resetGameplayRng());
+
+    /** Every draw passes; counts the draws. */
+    function bestStream(): { draws: () => number } {
+        let n = 0;
+        setGameplayRng(() => {
+            n++;
+            return 0;
+        });
+        return { draws: () => n };
+    }
+
+    it.each([false, true])('logs no offer line, spends one draw and still tells the scene (shiny: %s)', async shiny => {
+        const { recruit, offered, logged } = makeEngine(false);
+        const stream = bestStream();
+        await recruit({ ...ZUBAT, shiny });
+        expect(logged()).toEqual([]);
+        expect(stream.draws()).toBe(1);
+        expect(offered).toEqual([{ ...ZUBAT, shiny }]);
+    });
+
+    it.each([
+        [false, 'dungeon.log.recruit.offer'],
+        [true, 'dungeon.log.recruit.offer-shiny'],
+    ])('with room the line comes as before, for the same one draw (shiny: %s)', async (shiny, line) => {
+        const { recruit, offered, logged } = makeEngine(true);
+        const stream = bestStream();
+        await recruit({ ...ZUBAT, shiny });
+        expect(logged()).toEqual([line]);
+        expect(stream.draws()).toBe(1);
+        expect(offered).toHaveLength(1);
+    });
+
+    it('a roll that fails never asks about room', async () => {
+        const { recruit, offered, hasRecruitRoom } = makeEngine(false);
+        const stream = worstStream();
+        await recruit(ZUBAT);
+        expect(stream.draws()).toBe(1);
+        expect(hasRecruitRoom).not.toHaveBeenCalled();
+        expect(offered).toEqual([]);
     });
 });

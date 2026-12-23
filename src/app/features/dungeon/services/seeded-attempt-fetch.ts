@@ -3,11 +3,14 @@ import {
     SEEDED_ATTEMPT_CONFIG,
     SEEDED_ATTEMPT_ERROR_CODES,
     SEEDED_ATTEMPT_ERRORS,
+    SEEDED_REPORT_ERRORS,
+    SEEDED_REPORT_LIMITS,
     SeededAttemptResultSchema,
     SeededAttemptTicketSchema,
     SeededBoardResponseSchema,
     SeededCheckpointReceiptSchema,
     SeededInputLogSchema,
+    SeededPublicBoardResponseSchema,
     SeededTodayResponseSchema,
     pmdSeeded,
     type EndSeededAttemptRequest,
@@ -16,6 +19,8 @@ import {
     type SeededAttemptResult,
     type SeededAttemptTicket,
     type SeededBoardResponse,
+    type SeededPublicBoardMode,
+    type SeededPublicBoardResponse,
     type SeededTodayResponse,
 } from '@singularity/pmd-contracts';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
@@ -24,8 +29,8 @@ import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 
 /**
- * The seeded runs' phase 2 requests (doc 87 §5.2, SR-5): api-time's
- * `/pmd/seeded/*` routes (`pmdSeeded`, SR-4) through `pmdRoute`, which sends
+ * The seeded runs' phase 2 and 3 requests (doc 87 §5.2, SR-5; §5.3, SR-7):
+ * api-time's `/pmd/seeded/*` routes (`pmdSeeded`, SR-4) through `pmdRoute`, which sends
  * the session cookies and renews the session once on a 401, as
  * `pmdApiFetch` does.
  *
@@ -182,4 +187,98 @@ export async function fetchSeededBoard(
     if (answer.ok) return { kind: 'board', board: answer.data };
     if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
     return unanswered(answer);
+}
+
+/** How a public board read ended. */
+export type SeededPublicBoardReply = { readonly kind: 'board'; readonly board: SeededPublicBoardResponse } | SeededUnanswered;
+
+/**
+ * `GET /pmd/seeded/board/public?mode&key` (doc 87 §5.3, SR-7): every
+ * account's best ended attempt, with the review hold. Public: a guest reads
+ * it too. The session goes with it so a signed-in caller's own row says so.
+ */
+export async function fetchSeededPublicBoard(
+    http: HttpClient,
+    session: PmdApiSession,
+    mode: SeededPublicBoardMode,
+    key: string,
+    timeoutMs: number,
+): Promise<SeededPublicBoardReply> {
+    const answer = await pmdRoute(
+        pmdSeeded.pmdGetSeededPublicBoard,
+        { query: { mode, key } },
+        { http, session, schema: SeededPublicBoardResponseSchema, timeoutMs },
+    );
+    return answer.ok ? { kind: 'board', board: answer.data } : unanswered(answer);
+}
+
+/**
+ * How a board report went, each its own line in the dialog:
+ *
+ *  - `sent`: filed for an admin (204).
+ *  - `entry-unknown`: no public board shows the entry any more (404).
+ *  - `self-report`: the entry is the caller's own attempt (400).
+ *  - `already-reported`: reported from this account before (409).
+ *  - `report-limit`: this account's daily cap (429 `seeded.report-limit`).
+ *  - `rate-limited`: any other 429 (the route's throttle).
+ *  - `signed-out`: no account session, or one api-time refused (401).
+ *  - `offline`: no answer at all.
+ *  - `unavailable`: anything else (a 5xx, a timeout, a refusal this build
+ *    does not know, an api-time older than the route).
+ */
+export type SeededReportOutcome =
+    | 'sent'
+    | 'entry-unknown'
+    | 'self-report'
+    | 'already-reported'
+    | 'report-limit'
+    | 'rate-limited'
+    | 'signed-out'
+    | 'offline'
+    | 'unavailable';
+
+/** The keyed refusals, by their code (`SEEDED_REPORT_ERRORS`). */
+const REPORT_REFUSALS: Readonly<Record<string, SeededReportOutcome>> = {
+    [SEEDED_REPORT_ERRORS.entryUnknown]: 'entry-unknown',
+    [SEEDED_REPORT_ERRORS.selfReport]: 'self-report',
+    [SEEDED_REPORT_ERRORS.alreadyReported]: 'already-reported',
+    [SEEDED_REPORT_ERRORS.reportLimit]: 'report-limit',
+};
+
+/** A board report's refusal code, from the body's `message` (or `code`); null when it is none of them. */
+export function seededReportRefusal(body: unknown): SeededReportOutcome | null {
+    if (!body || typeof body !== 'object') return null;
+    const error = body as { code?: unknown; message?: unknown };
+    for (const value of [error.message, error.code]) {
+        if (typeof value === 'string' && Object.hasOwn(REPORT_REFUSALS, value)) return REPORT_REFUSALS[value];
+    }
+    return null;
+}
+
+/**
+ * `POST /pmd/seeded/board/reports {entryId, note?}`: the Report button on a
+ * public board row. A note that is only whitespace is no note, and a long
+ * one is cut to the route's bound.
+ */
+export async function reportSeededBoardEntry(
+    http: HttpClient,
+    session: PmdApiSession,
+    entryId: number,
+    note: string,
+    timeoutMs: number,
+): Promise<{ readonly outcome: SeededReportOutcome; readonly timedOut: boolean }> {
+    const trimmed = note.trim().slice(0, SEEDED_REPORT_LIMITS.noteMaxChars);
+    const answer = await pmdRoute(
+        pmdSeeded.pmdReportSeededBoardEntry,
+        { body: { entryId, ...(trimmed ? { note: trimmed } : {}) } },
+        { http, session, timeoutMs },
+    );
+    if (answer.ok) return { outcome: 'sent', timedOut: false };
+    if (answer.status === null) {
+        return { outcome: answer.refusal === 'timeout' ? 'unavailable' : 'offline', timedOut: answer.refusal === 'timeout' };
+    }
+    if (answer.refusal === 'signed-out') return { outcome: 'signed-out', timedOut: false };
+    const code = seededReportRefusal(answer.body);
+    if (answer.status === 429) return { outcome: code === 'report-limit' ? 'report-limit' : 'rate-limited', timedOut: false };
+    return { outcome: code ?? 'unavailable', timedOut: false };
 }

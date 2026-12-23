@@ -1045,6 +1045,25 @@ describe('the outdoor plot and the camp 3D view', () => {
         handler({ repeat: true, target: null } as unknown as KeyboardEvent);
         expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
         expect((Reflect.get(f.scene, 'home3dWalk') as { to3d: ReturnType<typeof vi.fn> }).to3d).not.toHaveBeenCalled();
+
+        // In-game report 2026.12.19 (item 3): "every time I decorate my base,
+        // I can't leave the building". Decorate clicked with the mouse keeps
+        // focus, and Done hands it back to that button: a home key the button
+        // does not act on (E, J, R) is still the room's. Only the activation
+        // keys are the button's (`domOwnsKey`), and a text field keeps all.
+        const decorate = document.createElement('button');
+        document.body.append(decorate);
+        try {
+            handler({ key: 'j', repeat: false, target: decorate } as unknown as KeyboardEvent);
+            expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
+            handler({ key: 'Enter', repeat: false, target: decorate } as unknown as KeyboardEvent);
+            handler({ key: ' ', repeat: false, target: decorate } as unknown as KeyboardEvent);
+            const field = document.createElement('input');
+            handler({ key: 'j', repeat: false, target: field } as unknown as KeyboardEvent);
+            expect(camp3dWalk.to3d).toHaveBeenCalledTimes(2);
+        } finally {
+            decorate.remove();
+        }
     });
 
     it('every road off the camp awaits leavePlot first: the door, a Friend Area, an exit', async () => {

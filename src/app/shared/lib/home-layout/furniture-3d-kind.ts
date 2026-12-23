@@ -17,13 +17,14 @@ import { mirrorCompass, turnClockwise, type Compass } from './facing';
 export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 'turnaround';
 
 /** What the rule reads off a row, and nothing more. */
-export type Furniture3dRow = Pick<FurnitureDef, 'layer' | 'view3d' | 'boxTop' | 'turnaround'>;
+export type Furniture3dRow = Pick<FurnitureDef, 'layer' | 'view3d' | 'boxTop' | 'turnaround' | 'liesFlat'>;
 
 /**
  * The rules, in order:
  *
- *  1. the layer decides decals, and a surface item is a card — today's
- *     behaviour, which no field overrides;
+ *  1. the layer decides decals, and a surface item is a card, unless its
+ *     row lies flat on its host's top (`liesFlat`, a book): a floor decal
+ *     laid on that top;
  *  2. `view3d` wins when set (the spec holds it to the art it needs);
  *  3. a `turnaround` sheet makes a turnaround;
  *  4. a `boxTop` makes a box;
@@ -37,7 +38,7 @@ export function furniture3dKind(def: Furniture3dRow): Furniture3dKind {
         case 'wall':
             return 'wall-decal';
         case 'surface':
-            return 'card';
+            return def.liesFlat ? 'floor-decal' : 'card';
         case 'object':
             break;
     }

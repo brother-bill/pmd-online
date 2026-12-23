@@ -106,7 +106,7 @@ export interface BugReportInput {
     readonly lastSyncedAt: string | null;
     /** `SyncService.pendingLocalChanges()`. */
     readonly pendingLocalChanges: boolean;
-    /** `CrashReportService.recentErrors()`, oldest first. */
+    /** `CrashReportService.recentErrors()`: errors and handled warnings, oldest first. */
     readonly errors: readonly RecentClientError[];
     readonly device: BugReportDeviceInput;
     /**
@@ -198,9 +198,10 @@ function runDiagnostics(run: BugReportRunInput | null): BugReportDiagnostics['ru
 }
 
 /**
- * The newest `recentErrorsMax` errors, oldest first, each message through
- * `scrubReportText` at the contract's per-message bound. An error whose time
- * cannot be read is left out rather than sent with a made-up one.
+ * The newest `recentErrorsMax` errors and handled warnings, oldest first,
+ * each message through `scrubReportText` at the contract's per-message
+ * bound. One whose time cannot be read is left out rather than sent with a
+ * made-up one.
  */
 function errorDiagnostics(errors: readonly RecentClientError[]): BugReportDiagnostics['errors'] {
     const readable = errors.flatMap(error => {

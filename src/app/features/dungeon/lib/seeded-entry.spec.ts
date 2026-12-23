@@ -3,6 +3,7 @@ import type { SeededAttempt, SeededResult } from '../../../shared/lib/records/se
 import {
     formatSeededTime,
     seededEndOf,
+    seededGeneratorStatus,
     seededKeyFor,
     seededPresetName,
     seededRecordingLine,
@@ -36,6 +37,16 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         expect(seededShareLine(t, 'weekly', { ...RESULT, key: '2026-W50' })).toBe(
             'Weekly Trial 2026-W50 · B47F · 38:12 · Pikachu, Togepi, Mudkip',
         );
+    });
+
+    it('names the week\'s omen after the week, in words (doc 95 §1.4, RM-2)', () => {
+        // 2027-W02 is the first omen week (Trawl), 2027-W03 the second.
+        expect(seededShareLine(t, 'weekly', { ...RESULT, key: '2027-W02' })).toBe(
+            'Weekly Trial 2027-W02 · Trawl · B47F · 38:12 · Pikachu, Togepi, Mudkip',
+        );
+        expect(seededShareLine(t, 'weekly', { ...RESULT, key: '2027-W03' })).toContain(' · Hallucination · ');
+        // The daily never carries one.
+        expect(seededShareLine(t, 'daily', { ...RESULT, key: '2027-01-12' })).not.toContain('Trawl');
     });
 
     it('writes a time as m:ss, and h:mm:ss past the hour', () => {
@@ -99,7 +110,10 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
     });
 
     it('says where each mode stands in words', () => {
-        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50' };
+        // The build plays each key's own generator, whatever today's pins say.
+        const daily = seededRunForKey('daily', '2026-12-11')!.generatorVersion;
+        expect(seededRunForKey('weekly', '2026-W50')!.generatorVersion).toBe(daily);
+        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', generatorVersion: daily };
         expect(seededStatusLine({ ...base, record: {} }, 'daily')).toBe(enText('set_out.seeded.status.open'));
         expect(seededStatusLine({ ...base, record: {} }, 'weekly')).toBe(enText('set_out.seeded.status.weekly_none'));
         expect(seededStatusLine({ ...base, record: { daily: { result: RESULT } } }, 'daily')).toBe(
@@ -108,6 +122,38 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         expect(seededStatusLine({ ...base, record: { weekly: { best: { ...RESULT, key: '2026-W50' } } } }, 'weekly')).toBe(
             enInstant('set_out.seeded.status.weekly_best', { floor: 47, time: '38:12' }),
         );
+    });
+
+    it('says why a build on another generator cannot play the run, in place of open or no attempt (#7345)', () => {
+        const run = seededRunForKey('daily', '2026-12-11')!.generatorVersion;
+        // A pin table of the spec's own: the next generator from Wednesday 2027-01-06.
+        const pins = [
+            { fromDay: '2026-12-01', version: run },
+            { fromDay: '2027-01-06', version: run + 1 },
+        ];
+        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, pins };
+        // Newer: the date its floors start, and no reload.
+        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'daily')).toBe(
+            enInstant('set_out.seeded.status.newer_daily', { date: '2027-01-06' }),
+        );
+        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'weekly')).toBe(
+            enInstant('set_out.seeded.status.newer_weekly', { date: '2027-01-11' }),
+        );
+        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'daily')).not.toMatch(/reload/i);
+        expect(seededStatusLine({ ...base, generatorVersion: run + 9 }, 'daily')).toBe(enText('set_out.seeded.status.newer_undated'));
+        // Older: reload for the update.
+        expect(seededStatusLine({ ...base, generatorVersion: run - 1 }, 'daily')).toBe(enText('set_out.seeded.status.older'));
+        expect(seededStatusLine({ ...base, generatorVersion: run - 1 }, 'weekly')).toBe(enText('set_out.seeded.status.older'));
+        // An attempt in play, a spent day and a week's best keep their own words.
+        expect(seededStatusLine({ ...base, generatorVersion: run + 1, record: { daily: { result: RESULT } } }, 'daily')).toBe(
+            enInstant('set_out.seeded.status.played', { floor: 47, time: '38:12' }),
+        );
+        expect(
+            seededStatusLine({ ...base, generatorVersion: run + 1, record: { weekly: { best: { ...RESULT, key: '2026-W50' } } } }, 'weekly'),
+        ).toBe(enInstant('set_out.seeded.status.weekly_best', { floor: 47, time: '38:12' }));
+        // The same build, or a key no run has: nothing to say.
+        expect(seededGeneratorStatus(t, 'daily', '2026-12-11', run, pins)).toBeNull();
+        expect(seededGeneratorStatus(t, 'daily', 'not-a-day', run + 1, pins)).toBeNull();
     });
 
     describe('phase 2: where an attempt takes its seed (doc 87 §5.2, SR-5)', () => {

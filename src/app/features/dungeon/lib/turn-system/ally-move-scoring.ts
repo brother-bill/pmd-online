@@ -18,7 +18,8 @@
  *   calm keeper, and the tactic's engagement set (`engages`, "Let's go
  *   together") limits the foes that count. Self-KO moves are never candidates (doc 83 §4.5: no order
  *   allows one today), and neither are the moves whose cast is not a strike
- *   (Counter, Bide) or whose damage the resolver works out by name.
+ *   (Counter, Bide, Shell Trap where its trap can be laid) or whose damage
+ *   the resolver works out by name.
  * - **Expected damage.** The mean of `calculatePMDDamage`'s rolls with the
  *   strike's real inputs (`strikeDamageContext`, never a crit), through the
  *   layers the resolver lands it with (burn, screens, floor conditions:
@@ -31,8 +32,9 @@
  *   `BALANCE.allyKoBonus` × hit chance when a landed strike is enough to
  *   knock it out. Summed over every hostile the move catches, halved
  *   (`allyChargeMoveShare`) for a two-turn move, less recoil as a share of
- *   the partner's own max HP. A move worth nothing (every foe immune) is
- *   dropped, so no PP goes to a cast that cannot do anything.
+ *   the partner's own max HP, and less `allySelfConfusionCost` for a rampage
+ *   that would confuse a partner that can be. A move worth nothing (every
+ *   foe immune) is dropped, so no PP goes to a cast that cannot do anything.
  * - **IQ.** Efficiency Expert and Exp. Go-Getter weigh each foe (a hurt one,
  *   a high-level one); Weak-Type Picker adds its lean on a super-effective
  *   hit. They are target WEIGHTS here; `EnemyAI.findTarget` still uses them
@@ -56,6 +58,7 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     expectedHitCount,
     getMoveMechanics,
@@ -71,18 +74,20 @@ import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityAbsorbs,
     abilityBlocksMoveFlag,
+    abilityBlocksStatus,
     abilityIgnoresRecoil,
     abilityTeamAccuracyScalar,
-    hasActiveAbility,
 } from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
-import { landedDamage } from './landed-damage';
+import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
+import { lacksTypeCost } from './live-types';
+import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
+import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -203,12 +208,15 @@ export function estimateStrike(
     if (ownAccuracy === null) return immune;
 
     const flat = rule === 'fixed' || rule === 'ohko';
-    const burnWeakened =
-        move.category === 'Physical' &&
-        hasStatus(attacker, 'burn') &&
-        !hasActiveAbility(attacker, 'Guts');
-    const screen = screenScalarFor(target, move.category, attacker);
+    const burnWeakened = burnWeakens(attacker, move);
+    // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
+    // before its own hit lands, so it is never halved by them.
+    const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
+    // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
+    const open = wideOpenScalarFor(target);
+    // The bag's exclusive items on either side (doc 88 §8 EX-6a).
+    const bag = exclusiveDamageScalar(attacker, target, move.category);
 
     let total = 0;
     let weights = 0;
@@ -234,7 +242,15 @@ export function estimateStrike(
         if (rolls.length === 0) continue;
         let sum = 0;
         for (const roll of rolls) {
-            sum += landedDamage(roll, { flat, burnWeakened, enemyTuning: null, screenScalar: screen, floorScalar: floor }).landed;
+            sum += landedDamage(roll, {
+                flat,
+                burnWeakened,
+                enemyTuning: null,
+                screenScalar: screen,
+                floorScalar: floor,
+                wideOpenScalar: open,
+                bagScalar: bag,
+            }).landed;
         }
         total += (sum / rolls.length) * weight;
     }
@@ -283,6 +299,9 @@ function useValue(
     // How many of the caught foes the strike is expected to land on: combat
     // charges one recoil for each target a hit took HP from.
     let recoilHits = 0;
+    // The best odds one strike lands on a caught foe: a rampage confuses
+    // its user once any strike of the use lands.
+    let bestHitChance = 0;
     const weakTypePicker = iqWeakTypePicker(entity);
     for (const target of hostiles) {
         const key = `${moveName ?? ''}|${target.id}`;
@@ -301,6 +320,7 @@ function useValue(
         if (weakTypePicker && estimate.effectiveness > 1) worth *= 1 + BALANCE.allyWeakTypePickerLean;
         value += worth * targetWeight(entity, target);
         recoilHits += estimate.hitChance;
+        bestHitChance = Math.max(bestHitChance, estimate.hitChance);
         hurt.push(target);
     }
     if (value <= 0 || !moveName) return { value, hurt, knocksOut };
@@ -319,6 +339,15 @@ function useValue(
         if (recoilShare) recoil += recoilHits * recoilDamage(recoilShare, entity.stats.maxHp);
         if (dex?.mindBlownRecoil) recoil += entity.stats.maxHp / 2;
         value -= (BALANCE.allyRecoilWeight * recoil) / entity.stats.maxHp;
+    }
+    // A rampage's price (`confusesUser`): the partner is confused after the
+    // use, unless it cannot be (Own Tempo) or already is.
+    if (
+        getMoveMechanics(moveName).confusesUser &&
+        !hasStatus(entity, 'confusion') &&
+        !abilityBlocksStatus(entity, 'confusion', context.getWeather?.())
+    ) {
+        value -= BALANCE.allySelfConfusionCost * bestHitChance;
     }
     return { value, hurt, knocksOut };
 }
@@ -340,7 +369,12 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // them out by name, `estimateStrike` declines them, and so they are
     // never an option here.
     if (moveDamageRule(move.id) === 'resolver') return false;
+    // Shell Trap is a strike only where no trap can be laid (doc 83 §3.15);
+    // on a solo floor its cast is the trap, which the status scorer weighs.
+    if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
+    // Double Shock with no Electric left to spend fails (doc 98).
+    if (lacksTypeCost(entity, moveName)) return false;
     return true;
 }
 

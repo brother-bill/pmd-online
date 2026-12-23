@@ -83,6 +83,8 @@ describe('party presence — a leader change re-announces the identity', () => {
         registered?: boolean;
         shiny?: boolean;
         heldItem?: string | null;
+        id?: string;
+        spotSeed?: number;
     } | null;
     let rankPoints: number;
     let teamName: string;
@@ -219,6 +221,32 @@ describe('party presence — a leader change re-announces the identity', () => {
         expect(seen()?.tm).toBe('');
     });
 
+    it("carries a Spinda leader's spot seed, so teammates see its own pattern; any other leader sends 0", async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        // A Pikachu leader has no spots to send.
+        expect(seen()?.sp).toBe(0);
+        expect(sender.localPresence().sp).toBe(0);
+
+        leader = { species: 'Spinda', level: 20, id: 'spinda-1', spotSeed: 0x9e3779b9 };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Spinda', sp: 0x9e3779b9 });
+        expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Spinda', sp: 0x9e3779b9 }),
+        );
+
+        // A non-Spinda carrying a stray seed still sends 0: only a Spinda wears spots.
+        leader = { species: 'Pikachu', level: 12, id: 'pika', spotSeed: 42 };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', sp: 0 });
+    });
+
     it('draws the Town look in town and the leader in a dungeon; level and seal stay the leader\'s', async () => {
         leader = { species: 'Charizard', level: 40, registered: true };
         settings = { townLook: 'eevee' };
@@ -250,6 +278,29 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(seen()).toMatchObject({ species: 'Charizard', shiny: 0 });
+    });
+
+    it('shows a run\'s own leader underground when the town\'s is another, and the town\'s again after', async () => {
+        leader = { species: 'Bulbasaur', level: 12 };
+        partyBus();
+        const sender = await connect();
+        await settle();
+
+        // A resumed Pit run plays its paused team (`DungeonScene.onPreload`).
+        sender.setRunLeader({ ...rosterEntry('Frosmoth', 0), shiny: true });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
+        sender.updateLocalStatus({ location: 'dungeon', floor: 8 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Frosmoth', shiny: 1 });
+        // A re-read of the save mid-run does not bring the town's leader in.
+        await sender.reannounceIdentity();
+        expect(sender.localPresence()).toMatchObject({ species: 'Frosmoth', shiny: 1 });
+
+        sender.updateLocalStatus({ location: 'hub', floor: 0 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
+        // The next run is led by the town's leader.
+        sender.setRunLeader(null);
+        sender.updateLocalStatus({ location: 'dungeon', floor: 1 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
     });
 
     it('re-announces immediately rather than waiting out the heartbeat', async () => {

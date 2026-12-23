@@ -17,7 +17,7 @@ import type {
 import { carveGroundPath, clearWayOut, isReachableOnFoot } from './floor-reachability';
 import type { MovedTrap } from './floor-reachability';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { hiddenStairsChanceFor, kecleonShopPercentFor } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { floorGenerationProfile } from './floor-generation-profile';
 
 export { floorGenerationProfile, floorGenerationProps } from './floor-generation-profile';
@@ -48,14 +48,18 @@ export interface ReachableFloorResult {
  *
  * Free-roam (seed `undefined`) never rolls one: an unseeded floor has no
  * run to detour from.
+ *
+ * `boosted` is the run's `FloorBoosts.hiddenStairs` (doc 88 §8, EX-6d): the
+ * same hash against a higher chance, so a floor that has a hidden staircase
+ * without the item has it with the item too.
  */
-export function floorHasHiddenStairs(seed: number | undefined): boolean {
+export function floorHasHiddenStairs(seed: number | undefined, boosted = false): boolean {
     if (seed === undefined) return false;
     let h = (seed ^ 0x4a1d357b) >>> 0;
     h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
     h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
     h = (h ^ (h >>> 16)) >>> 0;
-    return h / 0x100000000 < BALANCE.hiddenStairsChance;
+    return h / 0x100000000 < hiddenStairsChanceFor(boosted);
 }
 
 export class DungeonGenerator {
@@ -136,9 +140,10 @@ export class DungeonGenerator {
         // mode's own override row (the wiki prints the same object), then
         // this floor's hidden-stairs roll, then a caller's own overrides (the
         // tutorial floor's), which win.
+        const { floor } = floorGenerationProfile(config.dungeonLevel, config.floorProfileId, config.dungeon);
         const floorProps: FloorProperties = {
-            ...floorGenerationProfile(config.dungeonLevel, config.floorProfileId, config.dungeon)
-                .floor,
+            ...floor,
+            kecleon_shop_chance: kecleonShopPercentFor(floor.kecleon_shop_chance, config.kecleonShopBoost === true),
             // The secret-room detour (doc 30 §1.3): a hidden staircase in
             // ADDITION to the real one, on floors the caller rolled one for.
             hidden_stairs_type: config.hiddenStairs

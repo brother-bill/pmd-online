@@ -12,6 +12,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
@@ -19,6 +20,9 @@ import { DOCUMENT } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { ItemGrantService, type GrantResult } from '../../../../../core/services/grant/item-grant.service';
+import type { OwedSpareThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
 import { townLookIdOf } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
@@ -50,7 +54,7 @@ import { arrivedAsLine } from '../../../../../shared/components/species-art-note
 import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
-import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpToNextLevel, xpTotal } from '../../../lib/progression';
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -58,11 +62,17 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
+import { countCopies, duplicateKey, permanentReason } from '../../../../../shared/lib/roster/roster-duplicates';
+import type { CastAnchors, PermanentReason } from '../../../../../shared/lib/roster/roster-duplicates';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -77,7 +87,6 @@ import {
     eosAbilities,
     getPMDSpecies,
     getPMDMove,
-    describeMove,
     calcPMDTypeEffectiveness,
     getPMDAbilityDesc,
     iqLabel,
@@ -90,6 +99,7 @@ import {
     townFormeChoices,
     lookChoices,
     nextLook,
+    moveRankAria,
     moveRankDetail,
     moveRankKey,
     moveRankPointsOf,
@@ -98,6 +108,12 @@ import {
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
+import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
+import { MovePreviewDirective } from '../../../../../shared/components/move-details/move-preview.directive';
+import { MovePreviewComponent } from '../../../../../shared/components/move-details/move-preview.component';
+import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -111,25 +127,35 @@ import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
 
-interface MemberMoveDetail {
+/** One move on the Info panel, as `app-move-row` draws it (doc 85 §3). */
+interface MemberMoveDetail extends MoveRowFacts {
     name: string;
-    pp: string;
-    info: string;
+    pp: MoveRowPp;
+    /** "No PP" at zero, translated, or ''. */
+    state: string;
+    /** The row button's whole accessible name (`moveRowAriaLabel`), the rank's words included. */
+    aria: string;
     /** The rank chip and exp bar (doc 87 §7); null for a move that does not rank. */
     rank: MoveRankProgress | null;
     /** The rank in words with each bonus, or "Doesn't rank". */
     rankDetail: string;
 }
 
+/** A type on the Info panel's Types, Weak to or Resists line: its badge, and the words beside it ("Water ×1.4"). */
+interface MemberTypeWords {
+    type: string;
+    words: string;
+}
+
 /** Expanded per-member card (doc 08 §5 info panels). */
 interface MemberDetails {
-    types: string;
+    types: MemberTypeWords[];
     ability: string;
     iq: string;
     xp: string;
-    weak: string;
-    resist: string;
-    held: string;
+    weak: MemberTypeWords[];
+    resist: MemberTypeWords[];
+    held: { itemId: string; name: string; effect: string } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -291,13 +317,27 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * - **Several**: the footer's Select toggle is a SELECT MODE, where a press
  *   marks a cell (✓ and a dashed frame, "selected to set free" in its name)
  *   instead of opening its menu, and "Set free (n)", shown only in that
- *   mode, asks about the lot.
+ *   mode, asks about the lot. "Select this page" beside it marks the
+ *   storage page in one press (doc 93 §5.3 item 5: a full page of 50 is one
+ *   press and one confirmation, and LT/RT still page between presses). It
+ *   leaves out what a press one by one still reaches: the party's cells,
+ *   which head every page and would be swept up on each of them, and a
+ *   starred Pokémon, which the player has said to keep.
+ * - **Every spare duplicate** (#7371): one more button in select mode. With
+ *   the Duplicates filter off it turns it on; with it on it marks every spare
+ *   of the view, on every page (`SaveService.spareDuplicates`, which always
+ *   leaves one of each), and takes those marks back off once they are all
+ *   made. A press on a marked cell keeps that one out this time, a star keeps
+ *   it out every time.
  *
- * A freed Pokémon's held item goes to storage (`releaseFromRoster`). The
+ * A freed Pokémon's held item goes to storage (`releaseFromRoster`), and
+ * spare duplicates give Gummis back (`deliverThanks`). The
  * hero, the partner and the leader cannot be freed, and the UI says so rather
  * than hiding the option: the menu item is soft-disabled with the reason as
- * its hint, and in select mode the anchors carry an ⚓ and a press on any of
- * the three says why in the notice line.
+ * its hint. Select mode is stricter: those three and every starter or partner
+ * of a quiz retake (`permanentReason`) carry an ⚓, no way of marking takes
+ * them, and a press says why in the notice line. A retake's starter can still
+ * be set free on its own, from its cell's menu.
  */
 @Component({
     selector: 'app-team-management-dialog',
@@ -326,6 +366,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MoveReorderListComponent,
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
+        MoveRowComponent,
+        MovePreviewDirective,
+        MovePreviewComponent,
+        TypeIconComponent,
+        ItemIconComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -368,14 +413,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
-                    <p class="cap-meter" [class.full]="capFull()">
+                    <p class="cap-meter" [class.near]="capNear()" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
                         @if (capFull()) {
                         <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        } @else if (capNear()) {
+                        <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
-                    <!-- The eight filters fold behind this one control, and
+                    <!-- The filters fold behind this one control, and
                          it counts them: a collapsed panel is the only way a
                          player can be looking at a filtered box without
                          seeing why. Gone while a sub-panel is open, because
@@ -443,18 +490,41 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </p>
                 }
                 <p class="detail-line">
-                    <app-species-art-note [status]="art.status(memberPortrait(pm))" />
+                    <app-species-art-note [status]="art.status(memberPortrait(pm))" [subject]="memberPortrait(pm)" />
                 </p>
                 }
                 @if (panelDetails(); as d) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.types') }}</span>{{ d.types }}</p>
+                <!-- Types and matchups (doc 85 §3): a badge beside each word,
+                     the badge aria-hidden (app-type-icon's own host), so the
+                     line reads the same words it always did, factors too. -->
+                <p class="detail-line" data-matchups="types">
+                    <span class="detail-label">{{ t('story.register.detail.types') }}</span>
+                    @for (m of d.types; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep"> · </span>}</span></span>
+                    }
+                </p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.ability') }}</span>{{ d.ability }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.iq') }}</span>{{ d.iq }}</p>
                 <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.exp') }}</span>{{ d.xp }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.weak') }}</span>{{ d.weak }}</p>
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.resist') }}</span>{{ d.resist }}</p>
+                <p class="detail-line" data-matchups="weak">
+                    <span class="detail-label">{{ t('story.register.detail.weak') }}</span>
+                    @for (m of d.weak; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                    } @empty {
+                    <span>{{ t('story.register.detail.nothing') }}</span>
+                    }
+                </p>
+                <p class="detail-line" data-matchups="resist">
+                    <span class="detail-label">{{ t('story.register.detail.resist') }}</span>
+                    @for (m of d.resist; track m.type; let last = $last) {
+                    <span class="matchup"><app-type-icon class="matchup-badge" [type]="m.type" /><span>{{ m.words }}@if (!last) {<span class="sep">, </span>}</span></span>
+                    } @empty {
+                    <span>{{ t('story.register.detail.nothing') }}</span>
+                    }
+                </p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
+                <!-- The effect text is English in every language, so only it says so. -->
+                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -493,23 +563,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     (moved)="onReorderStep($event)"
                     (done)="finishReorder()" />
                 } @else {
-                <ul class="detail-moves">
+                <!-- The moves as rows (doc 85 §3): each a libGameBtn holding
+                     app-move-row, named in words by moveRowAriaLabel (the
+                     rank's words too, so the meter in its marks is drawn
+                     only), and each with appMovePreview, so focus, hover or
+                     a tap opens the move card beside this list. -->
+                <ul class="detail-moves" data-move-list>
                     @for (mv of d.moves; track mv.name) {
                     <li>
-                        <span class="move-head">
-                            <strong>{{ mv.name }}</strong>
-                            <span class="pp">{{ mv.pp }}</span>
-                            <!-- A move's rank (doc 87 §7). The item is not a
-                                 control, so the meter is a meter of its own. -->
-                            @if (mv.rank; as rank) {
-                            <app-move-rank-meter
-                                [progress]="rank"
-                                [meter]="true"
-                                [label]="t('story.moveRank.meter_label', { move: mv.name })" />
-                            }
-                        </span>
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="move-button"
+                            [attr.data-move]="mv.name"
+                            [attr.aria-label]="mv.aria"
+                            [appMovePreview]="mv.name">
+                            <app-move-row
+                                [name]="mv.name"
+                                [type]="mv.type"
+                                [category]="mv.category"
+                                [power]="mv.power"
+                                [pp]="mv.pp"
+                                [state]="mv.state"
+                                [stateAlert]="mv.state !== ''">
+                                <!-- A move's rank (doc 87 §7), in the row's marks. -->
+                                @if (mv.rank; as rank) {
+                                <app-move-rank-meter [progress]="rank" />
+                                }
+                            </app-move-row>
+                        </button>
                         <span class="rank-detail">{{ mv.rankDetail }}</span>
-                        {{ mv.info }}
                     </li>
                     } @empty {
                     <li>{{ t('story.register.detail.no-moves') }}</li>
@@ -521,6 +605,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
+                <!-- The one move card the rows above feed. Its box is the
+                     dialog frame (see .panel's styles), so it is placed in
+                     the visible dialog beside, above or below the move
+                     list, never over it, and follows a scroll. -->
+                <app-move-preview />
             </div>
             } @case ('give') {
             <div class="panel">
@@ -532,6 +621,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
+                        @if (showsIcon(entry.itemId)) {
+                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
+                        }
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -652,6 +744,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         (change)="onShinyFilter($event)" />
                     <span class="filter-label">{{ t('story.register.filter.shiny') }}</span>
                 </label>
+                <label class="filter check">
+                    <input
+                        type="checkbox"
+                        data-testid="filter-duplicates"
+                        [checked]="store.filters().duplicates"
+                        (change)="onDuplicatesFilter($event)" />
+                    <span class="filter-label">{{ t('story.register.filter.duplicates') }}</span>
+                </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
                     <select class="filter-input" (change)="onSort($event)">
@@ -740,7 +840,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     [attr.aria-haspopup]="selectMode() ? null : 'menu'"
                                     [attr.aria-expanded]="selectMode() ? null : menuMemberId() === member.id"
                                     [attr.aria-pressed]="pressedState(member)"
-                                    [attr.aria-disabled]="selectMode() && isAnchor(member.id) ? 'true' : null"
+                                    [attr.aria-disabled]="selectMode() && isPermanent(member) ? 'true' : null"
                                     (focus)="pointAt(box, grid, slot.index)"
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
@@ -749,11 +849,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
+                                        [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
+                                        [copies]="copiesOf(member)"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
                                         [selected]="isSelected(member.id)"
-                                        [anchored]="selectMode() && isAnchor(member.id)" />
+                                        [anchored]="selectMode() && isPermanent(member)" />
                                 </button>
                                 } @else {
                                 <!-- An open party slot: a cell like any
@@ -787,12 +889,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          the party's cells still stand: said under them, OUT of
                          the grid's flow, so it is neither a cell to arrow onto
                          nor a line the window has to be measured around. -->
-                    @if (boxEmpty()) {
-                    <p class="box-empty">{{
-                        t(tab() === 'favorites' ? 'story.register.empty_favorites' : 'story.register.empty')
-                    }}</p>
+                    @if (boxEmpty() && !nearDetail()) {
+                    <p class="box-empty">{{ emptyLine() }}</p>
                     }
                 </div>
+                <!-- In portrait the pane comes up under the party's row, onto
+                     the place that line floats over, so there it is a line of
+                     its own between the two, lifted with the pane. -->
+                @if (boxEmpty() && nearDetail()) {
+                <p class="box-empty" [style.--pmd-box-unused-rows]="unusedRows(grid)">{{ emptyLine() }}</p>
+                }
 
                 <!-- The cursor's Pokémon, and only the cursor's. role="note",
                      not a live region: the focused cell already announced
@@ -822,9 +928,20 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             @if (speciesLine(m); as line) {
                             <p class="detail-row" appAutoScrollLine data-testid="nickname-species">{{ line }}</p>
                             }
-                            <p class="detail-row" appAutoScrollLine>
-                                {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
-                            </p>
+                            <div class="detail-level">
+                                <p class="detail-row" appAutoScrollLine>
+                                    {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
+                                </p>
+                                @if (store.filters().duplicates) {
+                                <!-- On the level's line, so turning the filter on adds no
+                                     height: wide, the rows below have none to give (they
+                                     clip), and in portrait the box is measured against
+                                     this pane's. A party member with no copy says 1. -->
+                                <p class="detail-row copies-row" data-testid="copies">
+                                    <span class="detail-key">{{ t('story.register.detail.copies') }}</span>{{ copiesOf(m) }}
+                                </p>
+                                }
+                            </div>
                             @if (hasOriginMark(m)) {
                             <!-- From another game: words, the icon beside them decoration. -->
                             <app-register-origin-badge class="detail-origin" data-testid="origin-mark" [origin]="m.origin" />
@@ -840,10 +957,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.ability') }}</span>{{ abilityOf(m) }}
                     </p>
-                    <p class="detail-row" appAutoScrollLine>
+                    <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        {{ itemName(held) }}@if (isHeldStuck(m)) {
+                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -858,7 +975,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
-                        <app-species-art-note [status]="art.status(memberPortrait(m))" />
+                        <app-species-art-note [status]="art.status(memberPortrait(m))" [subject]="memberPortrait(m)" />
                     </p>
                     <!-- The Status panel's own stats (the shared sheet over
                          describeStatus), for anyone the cursor is on, party
@@ -930,6 +1047,24 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          players read as release being broken. One Pokémon
                          is set free from its own cell's menu. -->
                     @if (selectMode()) {
+                    <!-- The storage page in front of the player, in one
+                         press (doc 93 §5.3 item 5): a press on a page whose
+                         every markable Pokémon is marked takes the marks
+                         back off, and the label says which it will do. -->
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action select-page"
+                        (click)="toggleSelectPage()">
+                        {{ t(pageMarked() ? 'story.register.free.unselect_page' : 'story.register.free.select_page') }}
+                    </button>
+                    <!-- Show duplicates, then select or unmark every spare
+                         one, on every page of the view (#7371). -->
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action select-duplicates"
+                        (click)="pressDuplicates()">
+                        {{ duplicatesLabel() }}
+                    </button>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action free"
@@ -1012,6 +1147,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
+            }
+
+            .cap-meter.near {
+                color: var(--pmd-warn);
             }
 
             .cap-meter.full {
@@ -1267,7 +1406,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 border-color: rgba(128, 216, 255, 0.65);
             }
 
-            /* An anchor in select mode: the ⚓ on the face and the words in
+            /* One select mode can never mark: the ⚓ on the face and the words in
                its name carry the refusal; the dimming is the third signal. */
             .icon[aria-disabled='true'] {
                 opacity: 0.6;
@@ -1303,6 +1442,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 border-left: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
+            }
+
+            /* Lifted exactly as the pane is, below. */
+            .box-area.portrait .box-empty {
+                position: relative;
+                flex: 0 0 auto;
+                top: calc(
+                    -1 * var(--pmd-box-unused-rows, 0) *
+                        (var(--pmd-icon-row, var(--pmd-icon-cell)) + var(--pmd-icon-gap))
+                );
             }
 
             .box-area.portrait .detail {
@@ -1361,6 +1510,21 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-width: 0;
             }
 
+            .detail-level {
+                display: flex;
+                align-items: baseline;
+                gap: calc(10px * var(--ui-chrome, 1));
+            }
+
+            .copies-row {
+                flex: none;
+                white-space: nowrap;
+            }
+
+            .copies-row .detail-key {
+                min-width: 0;
+            }
+
             .detail-origin {
                 margin-top: calc(2px * var(--ui-chrome, 1));
             }
@@ -1410,6 +1574,12 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* The two sub-panels replace the box rather than growing out of
                a cell, which is what keeps every cell one measured size. */
+            /* Deliberately NOT positioned: the move card (app-move-preview)
+               is placed in its nearest positioned ancestor, and that has to
+               be the dialog frame (position: relative), OUTSIDE the body's
+               scroller. A positioned panel scrolls with the body, so a card
+               placed above the list was clipped by the scroller's top
+               (measured at zoom 2 in the e2e build, 2026-12-20). */
             .panel {
                 display: flex;
                 flex-direction: column;
@@ -1445,32 +1615,83 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: var(--ui-space-2) 0;
             }
 
+            /* As wide as four rows need to read as a table, no wider, so
+               the move card (app-move-preview, 440px) finds room beside
+               the list where the pane has it; where it does not (a zoomed
+               pane on a laptop) it goes above or below instead
+               (placeMovePreview). */
             .detail-moves {
                 list-style: none;
                 margin: var(--ui-space-2) 0;
                 padding: 0;
+                width: min(100%, 28em);
             }
 
             .detail-moves li {
                 margin-bottom: var(--ui-space-2);
-                opacity: 0.85;
             }
 
-            /* The name, PP and rank on one line; the meter keeps to the
-               line's end (its own auto margin), clear of a long name. */
-            .move-head {
+            /* The row fills its button, start-aligned like a list row. */
+            .move-button {
                 display: flex;
-                align-items: center;
-                gap: var(--ui-space-2);
+                justify-content: flex-start;
+                width: 100%;
+                padding: var(--ui-space-3);
+                text-align: start;
             }
 
             .rank-detail {
                 display: block;
+                margin-top: var(--ui-space-1);
+                opacity: 0.85;
             }
 
-            .pp {
-                color: #9fe8a8;
-                margin-left: var(--ui-space-3);
+            /* A type badge beside its word on the Types, Weak to and
+               Resists lines; the words wrap between entries, never inside. */
+            /* The separator rides inside the words' span, so a comma sits on
+               their baseline rather than alone after the badge's box; the
+               space it carries ends the flex item, so the margin is the gap. */
+            .matchup {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.25em;
+                margin-right: 0.3em;
+                white-space: nowrap;
+            }
+
+            .matchup-badge {
+                --type-icon-size: 1.1em;
+            }
+
+            /* A held item's picture beside its name (the pane, Info, the give
+               picker). The negative margins leave the line box to the text,
+               so a row is as tall with a picture as without one. */
+            .held-art {
+                display: inline-flex;
+                flex: none;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            /* Info's lines are set tighter than the pane's (no line-height of
+               their own) and the effect wraps under the name, so the picture
+               is no taller than the line and centered on it. */
+            .detail-line .held-art {
+                position: relative;
+                top: -0.08em;
+                width: 0.95em;
+                height: 0.95em;
+            }
+
+            /* The pane's rows give way when it is full (they clip, so a flex
+               column may shrink them), which would cut the picture's foot
+               off. This one keeps its line, holding something or not, so the
+               pane reads the same for every Pokémon. */
+            .held-row {
+                flex-shrink: 0;
             }
 
             .detail-footer {
@@ -1554,6 +1775,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
+            /* A narrow window gets a finger's height whatever points at it:
+               --ui-target-min is 44 only on a coarse pointer. */
+            @media (max-width: 500px) {
+                .pager .action {
+                    min-height: calc(44 * var(--ui-real-px, 1px));
+                }
+            }
+
             /* Pressed is said by aria-pressed and SHOWN by the frame and the
                ✓ on every marked cell; the gold is the third cue. */
             .select-toggle[aria-pressed='true'] {
@@ -1596,6 +1825,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly grants = inject(ItemGrantService);
+    private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
@@ -1624,9 +1855,12 @@ export class TeamManagementDialogComponent {
     /**
      * Rows of the measured window this page leaves empty (a roster shorter
      * than a page, or its last page): what the portrait detail pane is
-     * lifted by, so it follows the box's last row.
+     * lifted by, so it follows the box's last row. None while the filters are
+     * open: they leave the box less than the window it reports (no height at
+     * all at 360x640), and the lift put the pane over Sort and Clear.
      */
     protected unusedRows(grid: PmdIconGridDirective<BoxCell>): number {
+        if (this.filtersOpen()) return 0;
         return Math.max(0, grid.rowsPerPage() - grid.rows().length);
     }
 
@@ -1723,14 +1957,54 @@ export class TeamManagementDialogComponent {
      * still stand. Only then: an unfiltered box whose storage is simply
      * empty (a new save, everyone in the party) is not "no match" — the
      * party is right there on the page (owner review, 2026-11-04).
+     *
+     * Not "and nothing is loading": in portrait the line takes height, the
+     * grid measures a smaller window and reloads, and a line that left for the
+     * reload would give the height back and measure again, for ever.
      */
     protected readonly boxEmpty = computed(
         () =>
             this.partyCells().length > 0 &&
             this.rows().length === 0 &&
-            !this.store.loading() &&
-            this.filterCount() > 0,
+            this.filterCount() > 0 &&
+            // Which line to say is not known until the roster is counted.
+            (!this.store.filters().duplicates || this.rosterCopies() !== null),
     );
+
+    /**
+     * The whole roster counted, while the Duplicates filter is on: the
+     * party's own counts (`store.copies` covers only the storage page), and
+     * whether storage holds any duplicate at all. Null while it is off, and
+     * until the first count lands.
+     */
+    private readonly rosterCopies = signal<{
+        counts: ReadonlyMap<string, number>;
+        inStorage: boolean;
+    } | null>(null);
+
+    /**
+     * How many of this Pokémon the whole roster holds, itself included: the
+     * cell's ×N, its name and the pane's Copies row. Null with the filter off.
+     */
+    protected copiesOf(member: PmdRosterEntry): number | null {
+        if (!this.store.filters().duplicates) return null;
+        return (
+            this.store.copies().get(member.id) ??
+            this.rosterCopies()?.counts.get(duplicateKey(member)) ??
+            null
+        );
+    }
+
+    /** Why the storage page is empty, in the most particular words that are true. */
+    protected emptyLine(): string {
+        const duplicates = this.store.filters().duplicates;
+        if (duplicates && this.rosterCopies()?.inStorage === false) {
+            return this.t('story.register.empty_duplicates');
+        }
+        // "No favorites yet" would be false when there are some, none of them duplicates.
+        if (this.tab() === 'favorites' && !duplicates) return this.t('story.register.empty_favorites');
+        return this.t('story.register.empty');
+    }
 
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
@@ -1751,12 +2025,13 @@ export class TeamManagementDialogComponent {
      * not act on and hid the only two facts they could: how much is still
      * waiting, and when it will be tried again. So the queue state speaks
      * first and the HTTP failure is the fallback for when there is nothing
-     * queued to describe.
+     * queued to describe. A banned or frozen account comes before both: the
+     * queue's line would promise a seal the next sync cannot get.
      */
     protected readonly registryNotice = computed(() => {
         const { pending, retryAt } = this.registry.syncStatus();
         const failure = this.registry.failure();
-        if (pending > 0) {
+        if (pending > 0 && !failure?.held) {
             return retryAt > Date.now()
                 ? this.t('story.register.sync.pending_retry', {
                       count: pending,
@@ -1789,7 +2064,14 @@ export class TeamManagementDialogComponent {
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
     private readonly capUsed = signal(0);
     /** The two roster ids the story is anchored to — never freeable. */
-    private readonly anchors = signal<ReadonlySet<string>>(new Set());
+    private readonly anchors = signal<CastAnchors>({});
+    /**
+     * Every spare duplicate of the view, on every page, while select mode and
+     * the Duplicates filter are both on; null otherwise and until counted.
+     */
+    private readonly spares = signal<readonly PmdRosterEntry[] | null>(null);
+    /** Set free (n) was pressed and its confirmation is on the way or up. */
+    private freeing = false;
     /** The team's move rank points (the profile's `moveRanks`, doc 87 §5), read with the profile. */
     private readonly rankPoints = signal<Record<string, number>>({});
 
@@ -1804,6 +2086,8 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+    /** Close to the cap but not at it: the meter's warning color, and its words (doc 93 §5.3). */
+    protected readonly capNear = computed(() => !this.capFull() && rosterCapWarningStep(this.capUsed()) !== null);
 
     // ─── the body's three faces (doc 29 §7a) ───
 
@@ -2195,7 +2479,7 @@ export class TeamManagementDialogComponent {
 
     /**
      * The filter panel's disclosure state. Closed by default, and closed is
-     * the state the row budget is designed around: eight controls open is
+     * the state the row budget is designed around: every control open is
      * taller than the head's whole cap, which is why they live in the body.
      */
     protected readonly filtersOpen = signal(false);
@@ -2215,10 +2499,22 @@ export class TeamManagementDialogComponent {
             const id = this.listDescribedBy();
             grid?.describedBy.set(id);
         });
+
+        // Counted again for every view: the duplicates button reads its label
+        // off them.
+        effect(() => {
+            const counted = this.selectMode() && this.store.filters().duplicates;
+            untracked(() => {
+                this.spares.set(null);
+                if (counted) {
+                    void this.countSpares().catch(this.crashReports.reportRejection('register spare duplicates'));
+                }
+            });
+        });
     }
 
     /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: Record<string, string | number>): string {
+    protected t(key: string, params?: object): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
@@ -2236,7 +2532,13 @@ export class TeamManagementDialogComponent {
 
     protected tabHint(): string {
         if (this.travelOpen()) return this.t('story.register.hint.travel');
-        if (this.selectMode()) return this.t('story.register.free.select_hint');
+        if (this.selectMode()) {
+            return this.t(
+                this.store.filters().duplicates
+                    ? 'story.register.free.select_hint_duplicates'
+                    : 'story.register.free.select_hint',
+            );
+        }
         if (this.tab() === 'favorites') return this.t('story.register.hint.favorites');
         return this.t(
             `story.register.hint.${this.tab() === 'any' ? 'team' : 'register'}`,
@@ -2338,6 +2640,30 @@ export class TeamManagementDialogComponent {
         this.announceResults();
     }
 
+    protected async onDuplicatesFilter(event: Event): Promise<void> {
+        await this.filterDuplicates((event.target as HTMLInputElement).checked);
+    }
+
+    private async filterDuplicates(duplicates: boolean): Promise<void> {
+        this.rosterCopies.set(null);
+        await Promise.all([
+            this.store.patchFilters({ duplicates }),
+            duplicates ? this.countRosterCopies() : undefined,
+        ]);
+        this.announceResults();
+    }
+
+    private async countRosterCopies(): Promise<void> {
+        const roster = await this.save.getRoster();
+        const counts = countCopies(roster);
+        this.rosterCopies.set({
+            counts,
+            inStorage: roster.some(
+                entry => entry.partySlot < 0 && (counts.get(duplicateKey(entry)) ?? 0) > 1,
+            ),
+        });
+    }
+
     protected async onSort(event: Event): Promise<void> {
         await this.store.setSort(this.inputValue(event) as RosterSort);
         this.announceResults();
@@ -2409,7 +2735,17 @@ export class TeamManagementDialogComponent {
     // ─── selection + Set free (doc 28 §4) ───
 
     protected isAnchor(id: string): boolean {
-        return this.anchors().has(id);
+        const { heroRosterId, partnerRosterId } = this.anchors();
+        return id === heroRosterId || id === partnerRosterId;
+    }
+
+    private permanent(member: PmdRosterEntry): PermanentReason | null {
+        return permanentReason(member, this.anchors());
+    }
+
+    /** Never marked in select mode, by any way of marking (`permanentReason`). */
+    protected isPermanent(member: PmdRosterEntry): boolean {
+        return this.permanent(member) !== null;
     }
 
     protected isSelected(id: string): boolean {
@@ -2434,8 +2770,8 @@ export class TeamManagementDialogComponent {
     /**
      * Why this Pokémon cannot be set free, in words, or null when it can:
      * the story's two anchors (by name), and the leader, which a save always
-     * has (`releaseFromRoster` refuses it too). The menu item's hint and the
-     * select mode's notice both say this line.
+     * has (`releaseFromRoster` refuses it too). The menu item's hint. Select
+     * mode refuses more than this (`markRefusal`).
      */
     protected freeRefusal(member: PmdRosterEntry): string | null {
         if (this.isAnchor(member.id)) {
@@ -2447,14 +2783,27 @@ export class TeamManagementDialogComponent {
         return member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null;
     }
 
-    /** Mark or unmark one Pokémon; the anchors and the leader refuse, saying why. */
+    /** Why select mode cannot mark this Pokémon, in words, or null when it can. */
+    private markRefusal(member: PmdRosterEntry): string | null {
+        switch (this.permanent(member)) {
+            case null:
+                return null;
+            case 'leader':
+                return this.t('story.register.free.refused_leader');
+            case 'starter':
+                return this.t('story.register.free.starter_unmarkable', { species: this.nameOf(member) });
+            case 'hero':
+            case 'partner':
+                return this.freeRefusal(member);
+        }
+    }
+
+    /** Mark or unmark one Pokémon; a permanent one refuses, saying why. */
     protected toggleSelected(member: PmdRosterEntry): void {
         if (!this.selected().has(member.id)) {
-            const refusal = this.freeRefusal(member);
+            const refusal = this.markRefusal(member);
             if (refusal) {
-                this.notice.set(
-                    this.isAnchor(member.id) ? refusal : this.t('story.register.free.refused_leader'),
-                );
+                this.notice.set(refusal);
                 return;
             }
         }
@@ -2463,9 +2812,140 @@ export class TeamManagementDialogComponent {
         this.selected.set(next);
     }
 
-    /** aria-pressed: only in select mode, and never on an anchor. */
+    /**
+     * What "Select this page" marks: the storage page's Pokémon that could be
+     * marked one by one, less the starred ones. Never the party's cells.
+     */
+    private readonly pageMarkable = computed(() =>
+        this.rows().filter(member => !member.favorite && !this.isPermanent(member)),
+    );
+
+    /** Every one of them is marked already, so the button takes them back off. */
+    protected readonly pageMarked = computed(() => {
+        const markable = this.pageMarkable();
+        const selected = this.selected();
+        return markable.length > 0 && markable.every(member => selected.has(member.id));
+    });
+
+    /**
+     * Mark the storage page in one press, or, when it is all marked, unmark
+     * it. Marks on other pages stay either way. What it did is said in the
+     * notice line and the live region, starred Pokémon left out included.
+     */
+    protected toggleSelectPage(): void {
+        const markable = this.pageMarkable();
+        const next = new Map(this.selected());
+        if (this.pageMarked()) {
+            for (const member of markable) next.delete(member.id);
+            this.selected.set(next);
+            this.say(this.t('story.register.free.unselect_page_done'));
+            return;
+        }
+        if (markable.length === 0) {
+            this.say(this.t('story.register.free.select_page_none') + this.startersLeft());
+            return;
+        }
+        for (const member of markable) next.set(member.id, member);
+        this.selected.set(next);
+        const starred = this.rows().some(member => member.favorite && !next.has(member.id));
+        this.say(
+            this.t(
+                starred
+                    ? 'story.register.free.select_page_done_starred'
+                    : 'story.register.free.select_page_done',
+                { count: markable.length },
+            ) + this.startersLeft(),
+        );
+    }
+
+    /** The sentence that says why a starter on this page was passed over, or ''. */
+    private startersLeft(): string {
+        return this.rows().some(member => this.permanent(member) === 'starter')
+            ? ` ${this.t('story.register.free.starters_left')}`
+            : '';
+    }
+
+    // ─── every spare duplicate at once (#7371) ───
+
+    /** Read the view's spares again, and keep them unless the view moved on meanwhile. */
+    private async countSpares(): Promise<readonly PmdRosterEntry[]> {
+        const filters = this.store.filters();
+        const spares = await this.save.spareDuplicates(filters);
+        if (this.selectMode() && this.store.filters() === filters) this.spares.set(spares);
+        return spares;
+    }
+
+    /** Every spare of the view is marked already, so the button takes them back off. */
+    private readonly sparesMarked = computed(() => {
+        const spares = this.spares() ?? [];
+        const selected = this.selected();
+        return spares.length > 0 && spares.every(member => selected.has(member.id));
+    });
+
+    protected duplicatesLabel(): string {
+        if (!this.store.filters().duplicates) return this.t('story.register.free.show_duplicates');
+        return this.t(
+            this.sparesMarked()
+                ? 'story.register.free.unselect_duplicates'
+                : 'story.register.free.select_duplicates',
+        );
+    }
+
+    /**
+     * The duplicates button: turn the filter on, or mark every spare of the
+     * view on every page, or, when they are all marked, unmark them. Marks on
+     * anyone else stay. The spares are read again on the press, so a roster
+     * that changed under the dialog cannot have its last copy marked.
+     */
+    protected async pressDuplicates(): Promise<void> {
+        const filters = this.store.filters();
+        if (!filters.duplicates) {
+            await this.filterDuplicates(true);
+            return;
+        }
+        const spares = await this.countSpares();
+        // Select mode ended, or the view changed, while they were counted.
+        if (!this.selectMode() || this.store.filters() !== filters) return;
+        if (spares.length === 0) {
+            this.say(this.t('story.register.free.select_duplicates_none'));
+            return;
+        }
+        const next = new Map(this.selected());
+        if (this.sparesMarked()) {
+            for (const member of spares) next.delete(member.id);
+            this.selected.set(next);
+            this.say(this.t('story.register.free.unselect_duplicates_done', { count: spares.length }));
+            return;
+        }
+        for (const member of spares) next.set(member.id, member);
+        this.selected.set(next);
+        this.say(
+            this.t(
+                next.size > spares.length
+                    ? 'story.register.free.select_duplicates_done_others'
+                    : 'story.register.free.select_duplicates_done',
+                { count: spares.length },
+            ) + this.startersLeft(),
+        );
+    }
+
+    /**
+     * One line on the notice and in the live region: the press answered. On a
+     * phone the notice is the last line of a column that scrolls, under the
+     * button that was pressed, so it is brought into view.
+     */
+    private say(line: string): void {
+        this.notice.set(line);
+        this.announcement.set(line);
+        afterNextRender(
+            () => this.host.nativeElement.querySelector('.notice')?.scrollIntoView?.({ block: 'nearest' }),
+            { injector: this.injector },
+        );
+    }
+
+    /** aria-pressed: only in select mode, and never on a Pokémon it cannot mark. */
     protected pressedState(member: PmdRosterEntry): boolean | null {
-        if (!this.selectMode() || this.isAnchor(member.id)) return null;
+        if (!this.selectMode() || this.isPermanent(member)) return null;
         return this.isSelected(member.id);
     }
 
@@ -2481,9 +2961,18 @@ export class TeamManagementDialogComponent {
 
     /** Set free (n) in select mode: every mark, across pages, after the confirm. */
     protected async setFree(): Promise<void> {
-        const members = [...this.selected().values()];
-        if (members.length === 0) return;
-        await this.release(members);
+        if (this.freeing || this.selected().size === 0) return;
+        this.freeing = true;
+        try {
+            // Over the whole roster, not the view: a mark may be from another one.
+            const spares = await this.save.spareDuplicates(defaultRosterFilters());
+            const spareIds = new Set(spares.map(member => member.id));
+            const members = [...this.selected().values()];
+            if (members.length === 0) return;
+            await this.release(members, members.every(member => spareIds.has(member.id)));
+        } finally {
+            this.freeing = false;
+        }
     }
 
     /**
@@ -2494,25 +2983,37 @@ export class TeamManagementDialogComponent {
      * and it is not going to be a silent one.
      *
      * Done is done: the marks and select mode go with it (kept, they stay,
-     * to adjust and ask again).
+     * to adjust and ask again). `oneOfEachStays`: every one of them is a spare
+     * duplicate, which the confirmation then says.
      */
-    private async release(members: readonly PmdRosterEntry[]): Promise<void> {
+    private async release(members: readonly PmdRosterEntry[], oneOfEachStays = false): Promise<void> {
+        const ids = members.map(member => member.id);
+        // Only words for the confirmation: failing to work them out must not
+        // keep anybody from being set free.
+        const thanks = await this.save.previewSpareThanks(ids, this.clock.now()).catch((error: unknown) => {
+            this.crashReports.reportRejection('team/spare-thanks-preview')(error);
+            return null;
+        });
         const confirmed = await confirmRelease(
             this.dialogs,
             members.map(member => ({
                 // The words name it: its nickname, else the species.
                 species: this.nameOf(member),
                 level: member.level,
+                heldItemId: member.heldItem ?? null,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
+                shiny: member.shiny === true,
             })),
+            oneOfEachStays,
+            thanks,
         );
         if (!confirmed) {
             this.notice.set(this.t('story.register.free.cancelled'));
             return;
         }
 
-        const outcome = await this.save.releaseFromRoster(members.map(member => member.id));
+        const outcome = await this.save.releaseFromRoster(ids, { thanksAt: this.clock.now() });
         if (this.selectMode()) {
             this.selected.set(new Map());
             this.selectMode.set(false);
@@ -2529,15 +3030,48 @@ export class TeamManagementDialogComponent {
         const refused = outcome.refused.find(
             r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader',
         );
+        const thanked = outcome.thanks ? await this.deliverThanks(outcome.thanks) : '';
         const done = outcome.stored.length
             ? this.t('story.register.free.done_stored', {
                   count: outcome.freed.length,
                   items: outcome.stored.map(item => this.itemName(item)).join(', '),
               })
             : this.t('story.register.free.done', { count: outcome.freed.length });
-        this.notice.set(refused ? this.t(`story.register.free.refused_${refused.reason}`) : done);
-        this.announcement.set(done);
+        this.notice.set((refused ? this.t(`story.register.free.refused_${refused.reason}`) : done) + thanked);
+        this.announcement.set(done + thanked);
         await this.refresh();
+    }
+
+    /**
+     * Hand over the Gummis a release owes, and say where they went, as a
+     * sentence to follow the notice's own. They are in the grant ledger
+     * already, so one that cannot land now waits there for the next drain.
+     */
+    private async deliverThanks(owed: OwedSpareThanks): Promise<string> {
+        const { grantId, itemId, qty } = owed;
+        let placed: GrantResult | null = null;
+        try {
+            placed = await this.grants.grant({
+                id: grantId,
+                itemId,
+                qty,
+                source: 'spares',
+                // With no room anywhere, ask for some; never over a closed desk.
+                interactive: !this.destroyRef.destroyed,
+            });
+            // Another tab's drain got to it first: say where that put it.
+            if (placed === 'already-granted') placed = await this.grants.outcomeOf(grantId);
+        } catch (error) {
+            this.crashReports.reportRejection('team/spare-thanks')(error);
+        }
+        if (placed === 'declined') return '';
+        const key =
+            placed === 'bag'
+                ? 'story.register.free.thanks_bag'
+                : placed === 'storage'
+                  ? 'story.register.free.thanks_storage'
+                  : 'story.register.free.thanks_waiting';
+        return ` ${this.t(key, { item: this.itemName(itemId), count: qty })}`;
     }
 
     protected async claimPrize(prize: PendingPrize): Promise<void> {
@@ -2784,44 +3318,62 @@ export class TeamManagementDialogComponent {
             return desc ? `${name} — ${desc}` : name;
         });
 
-        const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
-        const xp =
-            nextXp === null
-                ? this.t('story.register.detail.xp-max', { xp: member.xp })
-                : this.t('story.register.detail.xp-next', {
-                      xp: member.xp,
-                      remaining: Math.max(0, nextXp - member.xp),
-                      level: member.level + 1,
-                  });
+        // The battle log's reading: a recruit saved with 0 stands at its
+        // level's floor, not a whole curve away from the next level.
+        const total = xpTotal(member.level, member.xp);
+        const next = xpToNextLevel(member.level, member.xp);
+        const xp = next
+            ? this.t('story.register.detail.xp-next', { xp: total, remaining: next.remaining, level: next.next })
+            : this.t('story.register.detail.xp-max', { xp: total });
 
         // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
-        const weak: string[] = [];
-        const resist: string[] = [];
+        const weak: MemberTypeWords[] = [];
+        const resist: MemberTypeWords[] = [];
         for (const attackType of gen.types) {
             if (attackType.name === '???' || attackType.name === 'Stellar') continue;
             const eff = calcPMDTypeEffectiveness(attackType.name, types, gen);
-            const entry = `${attackType.name} ×${Number(eff.toFixed(2))}`;
+            const entry = { type: attackType.name, words: `${attackType.name} ×${Number(eff.toFixed(2))}` };
             if (eff > 1) weak.push(entry);
             else if (eff < 1) resist.push(entry);
         }
 
         const rankPoints = this.rankPoints();
-        const moves = member.moves.map((name, i) => {
+        const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
+        const moves = member.moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
-            const pp = member.pp?.[i] ?? move.maxPp;
+            const pp = { now: member.pp?.[i] ?? move.maxPp, max: move.maxPp };
+            const facts = moveRowFacts(name);
             const points = rankPoints[moveRankKey(name)] ?? 0;
+            const rank = moveRankProgressFor(name, points);
+            const state = pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
+            const rankAria = rank ? moveRankAria(rank) : null;
             return {
                 name,
-                pp: `${pp}/${move.maxPp} PP`,
-                info: describeMove(name, (key, params) => this.t(key, params)),
-                rank: moveRankProgressFor(name, points),
-                rankDetail: moveRankDetail(name, points, (key, params) => this.t(key, params)),
+                ...facts,
+                pp,
+                state,
+                aria: moveRowAriaLabel(
+                    {
+                        name,
+                        ...facts,
+                        pp,
+                        states: [state],
+                        rank: rankAria ? this.t(rankAria.key, rankAria.params) : '',
+                    },
+                    translate,
+                ),
+                rank,
+                rankDetail: moveRankDetail(name, points, translate),
             };
         });
 
         const held = member.heldItem
-            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
-            : '';
+            ? {
+                  itemId: member.heldItem,
+                  name: this.itemName(member.heldItem),
+                  effect: describeItem(member.heldItem),
+              }
+            : null;
 
         const footer = [
             this.t('story.register.detail.footer-dex', { number: member.dexNo }),
@@ -2832,12 +3384,12 @@ export class TeamManagementDialogComponent {
         const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
 
         return {
-            types: types.join(' · '),
+            types: types.map(type => ({ type, words: type })),
             ability: abilityLines.length ? abilityLines.join(' / ') : '—',
             iq: this.t('story.register.detail.iq-group', { iq: iqLabel(member.iq ?? 0), group: iqGroup }),
             xp,
-            weak: weak.join(', ') || this.t('story.register.detail.nothing'),
-            resist: resist.join(', ') || this.t('story.register.detail.nothing'),
+            weak,
+            resist,
             held,
             moves,
             footer,
@@ -2941,6 +3493,8 @@ export class TeamManagementDialogComponent {
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
+        const copies = this.copiesOf(member) ?? 1;
+        if (copies > 1) parts.push(this.t('story.register.cell.copies', { count: copies }));
         if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
         if (this.townLook()?.id === member.id) parts.push(this.t('story.register.cell.town_look'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
@@ -2965,7 +3519,7 @@ export class TeamManagementDialogComponent {
         if (this.selectMode()) {
             parts.push(
                 this.t(
-                    this.isAnchor(member.id)
+                    this.isPermanent(member)
                         ? 'story.register.cell.anchor'
                         : this.isSelected(member.id)
                           ? 'story.register.cell.selected'
@@ -3189,13 +3743,32 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
+        this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
+    }
+
+    /**
+     * What Make leader says. A Town look on another Pokémon keeps drawing in
+     * town whoever leads (owner 2026-12-06), so the line says so and names
+     * the menu entry that ends it (#7367: a player changed leader and still
+     * saw the old one in town). The menu's own label is passed in, so the
+     * line and the menu cannot disagree in any language.
+     */
+    private leaderLine(member: PmdRosterEntry): string {
+        const look = this.townLook();
+        if (!look || look.id === member.id) {
+            return this.t('story.register.notice.leader', { name: this.nameOf(member) });
+        }
+        return this.t('story.register.notice.leader_town_look', {
+            name: this.nameOf(member),
+            look: this.nameOf(look),
+            end: this.t('story.register.menu.town_look_end'),
+        });
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
@@ -3220,7 +3793,18 @@ export class TeamManagementDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**
@@ -3291,13 +3875,10 @@ export class TeamManagementDialogComponent {
         this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const profile = await this.save.getProfile();
         this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
-        this.anchors.set(
-            new Set(
-                [profile.heroRosterId, profile.partnerRosterId].filter(
-                    (id): id is string => !!id,
-                ),
-            ),
-        );
+        this.anchors.set({
+            heroRosterId: profile.heroRosterId,
+            partnerRosterId: profile.partnerRosterId,
+        });
         const lookId = townLookIdOf(profile);
         const look = lookId ? (await this.save.getTownLook()).look : undefined;
         this.townLook.set(look && look.id === lookId ? look : null);
@@ -3311,6 +3892,8 @@ export class TeamManagementDialogComponent {
                 filters: { ...defaultRosterFilters(), shelf: 'party' },
             }),
             this.store.reload(),
+            this.store.filters().duplicates ? this.countRosterCopies() : undefined,
+            this.selectMode() && this.store.filters().duplicates ? this.countSpares() : undefined,
         ]);
         this.party.set([...party.rows].sort((a, b) => a.partySlot - b.partySlot));
         const rows = this.onScreen();

@@ -2,6 +2,7 @@ import { signal, type Signal } from '@angular/core';
 import {
     CAFE_ROOM,
     WORLD_ACTIONS,
+    WORLD_FRIENDS_FRAME_MAX_BYTES,
     WORLD_MAX_FRAME_BYTES,
     WORLD_PROTOCOL_VERSION,
     WORLD_REGION_ROOMS,
@@ -9,6 +10,8 @@ import {
     WORLD_TOWN_ROOMS,
     WorldAwaySchema,
     WorldCafeClientFrameSchema,
+    WorldDmClientFrameSchema,
+    WorldFriendsClientFrameSchema,
     WorldPayloadSchema,
     WorldPeerIdSchema,
     WorldReportFrameSchema,
@@ -77,6 +80,13 @@ import { TickClock } from './tick-clock';
  *    relay replays on entering a room, so a join or a reconnect picks the
  *    thread up (owner 2026-12-10). Our own lines are left out: the log
  *    already has them.
+ *  - Friends chat (doc 84 §4): `sendFriends(token, open)` hands the relay
+ *    api-time's friends token and the player's own switch, `sendDm(to, d)`
+ *    sends a direct message by account id, and `report` takes a `{ from }`
+ *    for a line one arrived with. Coming back: `onDm`, `onDmUnreachable`
+ *    (a `dmRe`), and `friendsOnline` (a signal) with `onFriendsOnline`,
+ *    emptied whenever the socket drops, since the relay forgets a dropped
+ *    session's `friends` frame and the next one is ours to send.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -268,6 +278,16 @@ export class WorldRoom implements Room {
      * join's its arrival. While unset, each record goes to `onMessage`.
      */
     onPresenceBatch: ((batch: readonly WorldPresenceRecord[], at: number) => void) | null = null;
+    /**
+     * A friend's direct message (doc 84 §4, the server's `dm`): their account
+     * id and the payload as the contract let it through, still to be parsed
+     * as chat. Whether the sender is a friend at all is the listener's check.
+     */
+    onDm: ((from: string, payload: WorldPayload) => void) | null = null;
+    /** A `dm` we sent to `to` was not delivered (the server's `dmRe`, one reason only: unreachable). */
+    onDmUnreachable: ((to: string) => void) | null = null;
+    /** Called after every change of `friendsOnline`, the drop to empty included. */
+    onFriendsOnline: ((ids: readonly string[]) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
@@ -284,6 +304,14 @@ export class WorldRoom implements Room {
      * a fresh one on re-entering the room) and forgotten on a room change.
      */
     readonly cafe: Signal<WorldCafeServerFrame | null> = this._cafe.asReadonly();
+    private readonly _friendsOnline = signal<readonly string[]>([]);
+    /**
+     * The friends a `dm` would reach right now, by account id (the server's
+     * `friendsOnline`): empty until the relay answers a `friends` frame, and
+     * again whenever the socket drops, since the relay holds a `friends`
+     * frame for the session that sent it and no longer.
+     */
+    readonly friendsOnline: Signal<readonly string[]> = this._friendsOnline.asReadonly();
 
     private readonly kinds: ReadonlyMap<string, WorldActionSpec>;
     private readonly createSocket: (url: string) => WorldSocket;
@@ -418,6 +446,8 @@ export class WorldRoom implements Room {
      * Report one free-text line a world peer said (audit WORLD-03, doc 50
      * §10.4): `peer` is the line's `from`, `line` its text as received or as
      * shown (the relay trims and filters both the same way before hashing).
+     * A friend's direct message is named `{ from }`, their account id as the
+     * server's `dm` carried it (doc 84 §4.2).
      * The relay never answers, so true means only that the frame left: the
      * socket was open and welcomed, and the frame passed the contract.
      *
@@ -425,9 +455,41 @@ export class WorldRoom implements Room {
      * strikes the frame as malformed. Never for our own peer id: the relay
      * drops a self-report anyway.
      */
-    report(peer: string, line: string): boolean {
+    report(peer: string | { from: string }, line: string): boolean {
         if (!BALANCE.worldChatReport || this.closed || !this.welcomed || peer === this.self) return false;
-        const parsed = WorldReportFrameSchema.safeParse({ t: 'report', peer, line: line.trim() });
+        // `{ from }`: a friend's direct message (doc 84 §4.2), named by their account id.
+        const who = typeof peer === 'string' ? { peer } : { from: peer.from };
+        const parsed = WorldReportFrameSchema.safeParse({ t: 'report', ...who, line: line.trim() });
+        return parsed.success && this.sendFrame(parsed.data);
+    }
+
+    /**
+     * Hand the relay the player's friends token and their own "Friends can
+     * message me" switch (doc 84 §4.1, the `friends` frame). Each one
+     * replaces the last; the relay answers with `friendsOnline`. True means
+     * only that the frame left: welcomed, and the frame passed the contract
+     * within `WORLD_FRIENDS_FRAME_MAX_BYTES`, the one client frame allowed
+     * past `WORLD_MAX_FRAME_BYTES`. The token is opaque here.
+     *
+     * No flag: `FriendMessagesService` sends one only for a player who
+     * turned Friends chat on, which needs a relay that reads it.
+     */
+    sendFriends(token: string, open: boolean): boolean {
+        if (this.closed || !this.welcomed) return false;
+        const parsed = WorldFriendsClientFrameSchema.safeParse({ t: 'friends', token, open: open ? 1 : 0 });
+        return parsed.success && this.sendFrame(parsed.data, WORLD_FRIENDS_FRAME_MAX_BYTES);
+    }
+
+    /**
+     * A direct message to the friend whose account id is `to` (doc 84 §4.1,
+     * the `dm` frame), wherever they are: from any room, away, or no room,
+     * since it is routed by account, not by room. Quick Chat or free text
+     * only (`WORLD_DM_KINDS`). True means only that the frame left; a line
+     * that could not be delivered comes back as `onDmUnreachable`.
+     */
+    sendDm(to: string, payload: DataPayload): boolean {
+        if (this.closed || !this.welcomed) return false;
+        const parsed = WorldDmClientFrameSchema.safeParse({ t: 'dm', to, d: payload });
         return parsed.success && this.sendFrame(parsed.data);
     }
 
@@ -742,6 +804,8 @@ export class WorldRoom implements Room {
         this.heartbeat = null;
         // A request asked on this socket is answered on it or not at all.
         for (const { settle } of [...this.cardRequests.values()]) settle(null);
+        // The relay forgets this session's `friends` frame with it.
+        this.setFriendsOnline([]);
         if (!socket) return;
         socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
         if (socket.readyState === SOCKET_CONNECTING || socket.readyState === SOCKET_OPEN) {
@@ -801,7 +865,23 @@ export class WorldRoom implements Room {
             case 'recent':
                 this.recentFrame(frame);
                 return;
+            case 'dm':
+                this.onDm?.(frame.from, frame.d);
+                return;
+            case 'dmRe':
+                this.onDmUnreachable?.(frame.to);
+                return;
+            case 'friendsOnline':
+                this.setFriendsOnline(frame.ids);
+                return;
         }
+    }
+
+    private setFriendsOnline(ids: readonly string[]): void {
+        const now = this._friendsOnline();
+        if (ids.length === now.length && ids.every((id, i) => id === now[i])) return;
+        this._friendsOnline.set(ids);
+        this.onFriendsOnline?.(ids);
     }
 
     /**
@@ -1025,12 +1105,12 @@ export class WorldRoom implements Room {
         this.flushPresence(true);
     }
 
-    /** Send one frame if the socket is open and the frame is within the relay's byte cap. */
-    private sendFrame(frame: WorldClientFrame): boolean {
+    /** Send one frame if the socket is open and the frame is within the relay's byte cap (`maxBytes`). */
+    private sendFrame(frame: WorldClientFrame, maxBytes = WORLD_MAX_FRAME_BYTES): boolean {
         const socket = this.socket;
         if (!socket || socket.readyState !== SOCKET_OPEN) return false;
         const text = JSON.stringify(frame);
-        if (utf8(text).length > WORLD_MAX_FRAME_BYTES) return false;
+        if (utf8(text).length > maxBytes) return false;
         socket.send(text);
         return true;
     }

@@ -24,6 +24,8 @@ const say = (key: string, params?: Record<string, string | number>): string => t
 
 const SEED = 'reviver_seed';
 const ORAN = 'oran_berry';
+/** The day's units of one item (doc 100 §4.7): the most a Buy can ask for. */
+const UNITS = MARKET_CONFIG.importUnitsPerItemPerDay;
 const EEVEE = { id: '00000000-0000-4000-8000-000000000001', species: 'eevee', mirror: { level: 12 } };
 
 const row = (itemId: string, price: number, buyback: number, qtyLeft: number): ImportStockRow => ({
@@ -112,6 +114,9 @@ describe('Trade Post: the Imports counter', () => {
     const qtyField = () => element.querySelector<HTMLElement>('.trade lib-game-stepper.qty [role="spinbutton"]');
     const total = () => element.querySelector('.trade .total')?.textContent?.trim() ?? null;
     const button = () => element.querySelector<HTMLButtonElement>('.trade button.trade-button');
+    const dayLimit = () => element.querySelector('.trade .day-limit');
+    const describedBy = (target: HTMLElement) =>
+        target.getAttribute('aria-describedby')!.split(' ').map(id => element.querySelector(`#${id}`)!.textContent!.trim());
     const notice = () => element.querySelector('.footer .notice')!.textContent!.trim();
     const valueOf = (field: HTMLElement | null) => Number(field!.getAttribute('aria-valuenow'));
     const maxOf = (field: HTMLElement | null) => Number(field!.getAttribute('aria-valuemax'));
@@ -279,21 +284,16 @@ describe('Trade Post: the Imports counter', () => {
             expect(qty.getAttribute('aria-label')).toBe(enText('story.market.list.qty.label'));
             expect(qty.hasAttribute('data-pmd-arrow-owner')).toBe(true);
             expect(valueOf(qty)).toBe(1);
-            expect(maxOf(qty)).toBe(5);
-            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.market.list.qty.valuetext', { count: 1, max: 5 }));
+            expect(maxOf(qty)).toBe(UNITS);
+            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.market.list.qty.valuetext', { count: 1, max: UNITS }));
             await press(qty, 'ArrowDown');
             expect(valueOf(qtyField())).toBe(1);
             await press(qtyField()!, 'ArrowUp');
             await press(qtyField()!, 'ArrowUp');
             expect(valueOf(qtyField())).toBe(3);
-            await press(qtyField()!, 'End');
-            expect(valueOf(qtyField())).toBe(5);
             await press(qtyField()!, 'Home');
             expect(valueOf(qtyField())).toBe(1);
-            await press(qtyField()!, 'PageUp');
-            expect(valueOf(qtyField())).toBe(5);
-            await press(qtyField()!, 'ArrowDown');
-            await press(qtyField()!, 'ArrowDown');
+            await press(qtyField()!, 'End');
             expect(valueOf(qtyField())).toBe(3);
             // The total and the button follow the number.
             expect(total()).toBe(say('story.market.imports.total.buy', { total: 120 }));
@@ -301,7 +301,7 @@ describe('Trade Post: the Imports counter', () => {
             expect(button()!.getAttribute('aria-label')).toBe(
                 say('story.market.imports.buy.aria', { good: 'Oran Berry ×3', total: 120 }),
             );
-            expect(button()!.getAttribute('aria-describedby')).toBe(element.querySelector('.trade .total')!.id);
+            expect(describedBy(button()!)).toEqual([total(), say('story.market.imports.day-limit', { max: UNITS })]);
 
             // Enter: on to Buy; a second, deliberate press buys.
             await press(qtyField()!, 'Enter');
@@ -323,20 +323,56 @@ describe('Trade Post: the Imports counter', () => {
             expect(maxOf(qtyField())).toBe(2);
         });
 
-        it('bounds a buy by what the Post wallet covers, and says so', async () => {
-            await open([row(ORAN, 40, 10, 9)], { wallet: 130 });
+        it('bounds a buy by the day’s units of one item, and says that limit before the press', async () => {
+            await open([row(ORAN, 40, 10, 9)], { wallet: 1000 });
+            expect(dayLimit()!.textContent!.trim()).toBe(say('story.market.imports.day-limit', { max: UNITS }));
             await pressCell(0);
-            expect(maxOf(qtyField())).toBe(3);
             await press(qtyField()!, 'End');
-            expect(valueOf(qtyField())).toBe(3);
-            expect(panelSub()).toContain(say('story.market.imports.detail.affords', { count: 3 }));
+            expect(valueOf(qtyField())).toBe(UNITS);
+            expect(maxOf(qtyField())).toBe(UNITS);
+            // The day's limit is said once, never as a cap on one trade.
+            expect(panelSub()).toBe(say('story.market.imports.detail.stock', { count: 9 }));
         });
 
-        it('bounds a buy by the stock alone while the Post has not said what the wallet holds', async () => {
+        it('says the day’s limit only where there is something to buy', async () => {
+            await open([row(SEED, 400, 150, 0), row(ORAN, 40, 10, 5)], { wallet: 1000, items: [vaultItem(1, ORAN, 4)] });
+            expect(dayLimit()).toBeNull();
+            await pressCell(1);
+            expect(dayLimit()).not.toBeNull();
+            await toSell();
+            await pressCell(0);
+            expect(dayLimit()).toBeNull();
+            expect(describedBy(button()!)).toEqual([total()]);
+        });
+
+        it('says the day’s limit in words when the Post refuses a buy past it (unit-cap)', async () => {
+            const buyImport = vi.fn().mockResolvedValue(null);
+            await open([row(ORAN, 40, 10, 5)], { wallet: 1000 }, {
+                buyImport,
+                refusal: () => ({ status: 409, code: 'unit-cap', raw: 'unit-cap' }),
+            });
+            button()!.click();
+            await settle();
+            expect(buyImport).toHaveBeenCalledWith(ORAN, 1);
+            expect(notice()).toBe(enText('story.market.refusal.unit-cap'));
+            expect(notice()).not.toBe(enText('story.market.refusal.cap-reached'));
+            expect(store().summary()!.status.tone).toBe('refused');
+        });
+
+        it('bounds a buy by what the Post wallet covers, and says so', async () => {
+            await open([row(ORAN, 40, 10, 9)], { wallet: 90 });
+            await pressCell(0);
+            expect(maxOf(qtyField())).toBe(2);
+            await press(qtyField()!, 'End');
+            expect(valueOf(qtyField())).toBe(2);
+            expect(panelSub()).toContain(say('story.market.imports.detail.affords', { count: 2 }));
+        });
+
+        it('leaves the wallet out of a buy’s bound while the Post has not said what the wallet holds', async () => {
             await open([row(ORAN, 40, 10, 9)], {}, { vault: async () => ({ data: emptyVault, source: 'local' as const }) });
             expect(store().postWallet()).toBeNull();
             await pressCell(0);
-            expect(maxOf(qtyField())).toBe(9);
+            expect(maxOf(qtyField())).toBe(UNITS);
         });
 
         it('offers no Buy when the wallet cannot cover one, and says why', async () => {
@@ -352,16 +388,14 @@ describe('Trade Post: the Imports counter', () => {
             expect(store().summary()).toBeNull();
         });
 
-        it('bounds a buy and a sell by the wire’s cap', async () => {
+        it('bounds a sell by the wire’s cap', async () => {
             const big = MARKET_CONFIG.maxListingQty + 20;
             const sellImport = vi.fn().mockResolvedValue(null);
             await open([row(ORAN, 1, 1, big)], { wallet: 100_000, items: [vaultItem(1, ORAN, big)] }, { sellImport });
-            await pressCell(0);
-            expect(maxOf(qtyField())).toBe(MARKET_CONFIG.maxListingQty);
-            expect(panelSub()).toContain(say('story.market.imports.detail.cap', { max: MARKET_CONFIG.maxListingQty }));
             await toSell();
             await pressCell(0);
             expect(maxOf(qtyField())).toBe(MARKET_CONFIG.maxListingQty);
+            expect(panelSub()).toContain(say('story.market.imports.detail.cap', { max: MARKET_CONFIG.maxListingQty }));
             await press(qtyField()!, 'End');
             button()!.click();
             await settle();
@@ -387,7 +421,8 @@ describe('Trade Post: the Imports counter', () => {
         });
 
         it('steps by its big step on PageUp and PageDown', async () => {
-            await open([row(ORAN, 1, 1, 40)], { wallet: 1000 });
+            await open([row(ORAN, 1, 1, 40)], { wallet: 1000, items: [vaultItem(1, ORAN, 40)] });
+            await toSell();
             await pressCell(0);
             await press(qtyField()!, 'PageUp');
             expect(valueOf(qtyField())).toBe(1 + MARKET.importQtyBigStep);

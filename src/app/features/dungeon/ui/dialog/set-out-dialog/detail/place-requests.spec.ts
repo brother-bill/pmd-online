@@ -1,6 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../../testing/es-pack';
 import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import {
     hasNotices,
@@ -52,6 +53,16 @@ describe('place requests (G4)', () => {
         expect(rows[2].aria).toBe(
             t('set_out.requests.row_aria', { title: rows[2].title, detail: rows[2].detail, state: rows[2].stateText }),
         );
+    });
+
+    it('names the item of a find and a deliver request in the player\'s language', () => {
+        const find = { ...mission('f', TINY, 'find-item'), target: 'oran_berry' } as Mission;
+        const deliver = { ...mission('d', TINY, 'deliver-item'), target: 'oran_berry' } as Mission;
+        expect(requestTitle(esInstant, find)).toBe('Encontrar Baya Aranja para Pidgey');
+        expect(requestTitle(esInstant, deliver)).toBe('Entregar Baya Aranja a Pidgey');
+        expect(requestTitle(t, find)).toContain('Oran Berry');
+        // The row's spoken name carries the same title.
+        expect(placeRequests(esInstant, TINY, [find], [])[0].aria).toContain('Encontrar Baya Aranja para Pidgey');
     });
 
     it('counts per place; a claimed doc is neither taken nor on the board', () => {
@@ -108,6 +119,28 @@ describe('place requests (G4)', () => {
             expect(regionRequestCounts(counts, [TINY], () => false)).toBeNull();
             expect(regionRequestCounts(counts, ['nowhere'], () => true)).toBeNull();
         });
+    });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Guard Pidgey from Caterpie', { type: 'escort', variant: 'bodyguard' }],
+        [
+            "Bring out Pidgey's treasure, the Deluxe Box",
+            { type: 'find-item', variant: 'treasure-hunt', target: 'box_deluxe' },
+        ],
+        ['Catch the thief Caterpie', { type: 'defeat-outlaw', variant: 'thief' }],
+        ['Defeat Caterpie and its gang', { type: 'defeat-outlaw', variant: 'monster-house' }],
+        ['Defeat the disguised outlaw Caterpie', { type: 'defeat-outlaw', variant: 'impostor' }],
+    ])('a special job (#7152) reads %s', (text, over) => {
+        expect(requestTitle(t, { ...mission('x', TINY), ...over })).toBe(text);
+    });
+
+    it.each<[string, Partial<Mission>]>([
+        ['Escort Pidgey', { type: 'escort' }],
+        ['Find a Oran Berry for Pidgey', { type: 'find-item', target: 'oran_berry' }],
+        ['Drive off the outlaw Caterpie', { type: 'defeat-outlaw' }],
+        ['Escort Pidgey', { type: 'escort', variant: 'thief' }],
+    ])('a job with no variant, or one that does not fit, still reads %s', (text, over) => {
+        expect(requestTitle(t, { ...mission('x', TINY), ...over })).toBe(text);
     });
 
     it('an unknown mission type falls back to the client name', () => {

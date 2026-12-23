@@ -54,6 +54,7 @@ function fixture() {
         // The developer gate, shut: a player's floor.
         debugTools: { canUseDevTools: () => false, isOn: () => false },
         dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
+        fishingSpot: { setHere: vi.fn() },
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
         },

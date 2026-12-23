@@ -1,7 +1,7 @@
 import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { ItemConfig } from '../../../../shared/types/dungeon-item-types';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { ITEM_CONFIGS, itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';
 import { LoggerService } from '../../../../core/services/logger/logger.service';
 import { addReadableWorldText } from '../../../../shared/lib/canvas-text/screen-text-size';
@@ -149,7 +149,7 @@ export class DungeonItemManager {
     }
 
     private placeItem(x: number, y: number, itemKey: string, count = 1): PlacedItem | null {
-        const config = ITEM_CONFIGS[itemKey];
+        const config = itemConfigOf(itemKey);
         if (!config) {
             console.warn(`No configuration found for item: ${itemKey}`);
             return null;

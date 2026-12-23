@@ -26,7 +26,7 @@ import { tmStallPool } from '../../../../shared/config/shops/tm-stall.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../../shared/config/swatch-registry';
 import { itemSources } from '../../../../shared/lib/items/treasure-rates';
-import { grantTableSources } from './grant-tables';
+import { dungeonName, grantTableSources } from './grant-tables';
 import type {
     ManifestAvailability,
     ManifestEntry,
@@ -113,11 +113,6 @@ function deepestDungeonLevel(): number {
     return Math.max(...DUNGEON_REGISTRY.map(dungeon => dungeonLevel(dungeon.index)));
 }
 
-/** A dungeon's English name (dev-tools copy), or its id for one the registry lacks. */
-function dungeonName(id: string): string {
-    return DUNGEON_REGISTRY.find(dungeon => dungeon.id === id)?.displayName ?? id;
-}
-
 /** `ITEM_REGISTRY` key for an item or furniture or swatch row. */
 function registryKey(id: string): string {
     if (FURNITURE_REGISTRY[id]) return manifestKey('furniture', id);
@@ -201,13 +196,20 @@ function stationName(recipe: CraftRecipeDef): string {
     return Object.values(FURNITURE_REGISTRY).find(def => def.station === recipe.station)?.label ?? `${recipe.station} station`;
 }
 
+/** How a recipe is learned, by its source. */
+const RECIPE_LEARNED: Readonly<Record<CraftRecipeDef['learn'], string>> = {
+    starter: 'a starter recipe',
+    scroll: 'once its recipe scroll is learned',
+    story: 'once the story teaches its recipe',
+    rank: 'once a rank-up teaches its recipe',
+};
+
 /** Every recipe's output, at its station. */
 function addCraftSources(index: SourceIndex): void {
     for (const recipe of CRAFT_RECIPES) {
         const key =
             recipe.output.kind === 'accessory' ? manifestKey('accessory', recipe.output.id) : registryKey(recipe.output.id);
-        const learned = recipe.learn === 'starter' ? 'a starter recipe' : 'once its recipe scroll is learned';
-        add(index, key, 'craft', `${stationName(recipe)} (${learned})`);
+        add(index, key, 'craft', `${stationName(recipe)} (${RECIPE_LEARNED[recipe.learn]})`);
     }
 }
 
@@ -433,7 +435,23 @@ export function buildItemManifest(
             };
             return entry;
         })
+        .filter(isObtainableOrMeantToBe)
         .sort(byKey);
+}
+
+/**
+ * An exclusive item (doc 88 §8 EX-1a) is listed only when a source in
+ * `grant-tables.ts` gives it: a Silk or legend item in its sealed chamber, a
+ * Dust on a 5★ daily notice, a Gem or Globe from Croagunk's Swap Shop, an egg
+ * item handed over at a hatch, or a Treasure Box's 1★ item. The rest are the
+ * Swap Shop's species items, which EX-4 lists (doc 88 §11.6): they stay out
+ * rather than read as rows somebody forgot. The wiki
+ * lists the type and species items in its `exclusive-items` section
+ * (`wiki-exclusive.content.ts`), and no per-category item table, there or on
+ * the site, has an exclusive item.
+ */
+function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
+    return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);
 }
 
 /** The tallies the generator prints and the JSON's head carries. */

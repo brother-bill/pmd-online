@@ -17,7 +17,7 @@ import { join } from 'node:path';
  *    are pinned separately, never merged.
  * 3. The presence payload carries its flat numeric flags — the `fs` pose
  *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) with a
- *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1 — and the public PeerPresence mirrors each as optional so an
+ *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1, and the `md` Pit-gate flag (0/1/2, doc 97 §5.4) at 0 — and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
  * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
@@ -195,9 +195,9 @@ const TRADE_KINDS = [
  * Flat numeric presence fields pinned on the wire, with the default the
  * local status template carries. `fs` is 0/1/2, `rc` and `vf` 0/1, and `dsv`
  * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
- * (see `PeerPresence`). Add a new flag HERE when it is added there.
+ * (see `PeerPresence`). `md` is 0/1/2, and its presence is the capability. Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1]] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['md', 0], ['mn', 0], ['ml', 0]] as const;
 /** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
 const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv', 'hsv']);
 
@@ -363,6 +363,36 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(parse).toMatch(/replicatedHits\(value\['hits'\], true\)/);
         expect(parse).toMatch(/optional\(raw\['hits'\], v => replicatedHits\(v, true\)\)/);
         expect(parse).toMatch(/optional\(raw\['hits'\], replicatedHits\)/);
+    });
+});
+
+describe('the exclusive set wire (EX-1e, doc 88 §3 Co-op)', () => {
+    it('is one party action, inside the transport name limit, read through the parse gate', async () => {
+        const { EXCLUSIVE_SET_ACTION } = await import('./protocol');
+        expect(EXCLUSIVE_SET_ACTION).toBe('exSet');
+        expect(new TextEncoder().encode(EXCLUSIVE_SET_ACTION).length).toBeLessThanOrEqual(12);
+        const source = readFileSync(join(SRC, 'features/multiplayer/services/party-session.service.ts'), 'utf8');
+        // Made once, in the party room, and parsed before anything keeps it.
+        expect(source.match(/makeAction<ExclusiveSetPayload>\(EXCLUSIVE_SET_ACTION\)/g)).toHaveLength(1);
+        expect(source).toMatch(/const message = parseExclusiveSetMessage\(payload\);/);
+        // …and its set goes through `parseExclusiveBagSet`, refused whole.
+        const parse = readFileSync(join(SRC, 'features/multiplayer/lib/parse.ts'), 'utf8');
+        const reader = parse.slice(parse.indexOf('export function parseExclusiveSetMessage'));
+        expect(reader.slice(0, reader.indexOf('\n}\n'))).toMatch(/parseExclusiveBagSet\(raw\['set'\]\)/);
+    });
+
+    it('is party-only: never a world action, never a presence field', async () => {
+        const { WORLD_ACTIONS, WORLD_PRESENCE_KEYS } = await import('@singularity/pmd-contracts');
+        const worldActions = Object.values(WORLD_ACTIONS).flatMap(phase => Object.keys(phase));
+        expect(worldActions).toContain('presence');
+        expect(worldActions).not.toContain('exSet');
+        expect([...WORLD_PRESENCE_KEYS].some(key => /excl|exSet/i.test(String(key)))).toBe(false);
+        const source = readFileSync(join(SRC, 'features/multiplayer/services/party-session.service.ts'), 'utf8');
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).not.toMatch(/exclusive|exSet/i);
     });
 });
 

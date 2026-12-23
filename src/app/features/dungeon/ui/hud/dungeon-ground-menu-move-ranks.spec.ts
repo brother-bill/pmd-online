@@ -89,8 +89,9 @@ function render(leader: MoveSlotSnapshot[], partner: MoveSlotSnapshot[] = []) {
         fixture.detectChanges();
     };
     const rows = () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')];
-    const row = (name: string) => rows().find(r => r.querySelector('.item-name')?.textContent?.trim().startsWith(name));
-    const info = () => host().querySelector('.menu-info')?.textContent?.trim() ?? '';
+    const row = (name: string) => rows().find(r => r.querySelector('app-move-row .name')?.textContent?.trim() === name);
+    /** The move box's rank line (doc 85 §3), which took the info line's place under the list. */
+    const info = () => host().querySelector('.menu-info.move-box .rank')?.textContent?.trim() ?? '';
     const hover = (name: string) => {
         row(name)!.dispatchEvent(new MouseEvent('mouseenter'));
         fixture.detectChanges();
@@ -122,7 +123,9 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.key('Escape');
         view.click('Moves');
         const thunderbolt = view.row('Thunderbolt')!;
-        expect(thunderbolt.getAttribute('aria-label')).toBe('Thunderbolt, 10 of 10 PP, Rank 2 of 5, 32 of 50 points');
+        expect(thunderbolt.getAttribute('aria-label')).toBe(
+            'Thunderbolt, Electric, Special, power 90, 10 of 10 PP, Rank 2 of 5, 32 of 50 points',
+        );
         expect(view.row('Quick Attack')!.getAttribute('aria-label')).toContain('Rank 5 of 5, Max');
         expect(thunderbolt.querySelector('[role="meter"]')).toBeNull();
     });
@@ -133,17 +136,17 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.click('Moves');
         const growl = view.row('Growl')!;
         expect(growl.querySelector('app-move-rank-meter')).toBeNull();
-        expect(growl.getAttribute('aria-label')).toBe('Growl, 20 of 20 PP');
+        expect(growl.getAttribute('aria-label')).toBe('Growl, Normal, Status, 20 of 20 PP');
         view.hover('Growl');
-        expect(view.info().startsWith("Doesn't rank — ")).toBe(true);
+        expect(view.info()).toBe("Doesn't rank");
     });
 
-    it('lists each bonus in the info line under the cursor, the points in text', () => {
+    it('lists each bonus in the move box under the cursor, the points in text', () => {
         const view = render(LEADER);
         view.key('Escape');
         view.click('Moves');
         view.hover('Thunderbolt');
-        expect(view.info().startsWith('Rank 2 (32 / 50): Power 92 (+2), PP 10 — ')).toBe(true);
+        expect(view.info()).toBe('Rank 2 (32 / 50): Power 92 (+2), PP 10');
     });
 
     it('shows no rank on a list whose slots carry no points (a dojo bout, an escort)', () => {
@@ -151,7 +154,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.key('Escape');
         view.click('Moves');
         expect(view.row('Thunderbolt')!.querySelector('app-move-rank-meter')).toBeNull();
-        expect(view.row('Thunderbolt')!.getAttribute('aria-label')).toBe('Thunderbolt, 10 of 10 PP');
+        expect(view.row('Thunderbolt')!.getAttribute('aria-label')).toBe('Thunderbolt, Electric, Special, power 90, 10 of 10 PP');
         view.hover('Thunderbolt');
         expect(view.info()).not.toContain('Rank');
     });

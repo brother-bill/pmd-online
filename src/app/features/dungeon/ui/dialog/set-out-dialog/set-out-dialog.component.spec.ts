@@ -27,7 +27,9 @@ import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, type SetOutDialogData, type SetOutResult } from './set-out-dialog.component';
+import { PitMovesDialogComponent } from '../pit-moves-dialog/pit-moves-dialog.component';
 import { setOutLayoutFor } from './set-out-layout';
+import { WORLD_MAP, WORLD_MAP_NODES } from '../../../../../shared/config/town/world-map.config';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -42,6 +44,7 @@ import { makeElementsVisible } from '../../../../../../testing/fakes/offset-pare
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SEEDED_DAILY_ID } from '../../../lib/seeded-run';
+import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../lib/seeded-entry';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
 import { installBuiltInStoryCampaigns } from '../../../../story/lib/campaigns';
@@ -120,6 +123,13 @@ describe('SetOutDialogComponent', () => {
     let journalRows: StoryJournalRow[] = [];
     /** The seeded runs' record (doc 87 §4.4): none played unless a test says so. */
     let seeded: PmdSeededRecord = {};
+    /**
+     * The build's seeded generator (`SEEDED_BUILD_GENERATOR`): the one
+     * 2026-11-05 and 2026-W45 are pinned to, so the seeded rows read as a
+     * build that plays them whatever today's pins say (#7345).
+     */
+    const SPEC_DAY_GENERATOR = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
+    let seededGenerator = SPEC_DAY_GENERATOR;
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -145,6 +155,7 @@ describe('SetOutDialogComponent', () => {
         waitingRuns = [];
         journalRows = [];
         seeded = {};
+        seededGenerator = SPEC_DAY_GENERATOR;
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -260,8 +271,13 @@ describe('SetOutDialogComponent', () => {
                 },
                 { provide: HANDBOOK, useValue: { openJournal } },
                 { provide: TownRecordsService, useValue: { seeded: async () => seeded } },
+                { provide: SEEDED_BUILD_GENERATOR, useFactory: () => seededGenerator },
             ],
         });
+        // The daily board is drawn from the game day, so today's real board would
+        // leak into the request counts (2026-12-22's posts a Tiny Woods job).
+        // This day's board has none there; a test about another day calls `onServerDay`.
+        vi.spyOn(TestBed.inject(ServerClock), 'gameDay').mockReturnValue('2026-11-04');
         service = TestBed.inject(DialogService);
     });
 
@@ -531,6 +547,23 @@ describe('SetOutDialogComponent', () => {
             );
         });
 
+        it('a build on a newer generator than the day\'s says why on the row and the panel, never open (#7345)', async () => {
+            onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
+            seededGenerator = SPEC_DAY_GENERATOR + 1;
+            const why = seededGeneratorStatus(enInstant, 'daily', '2026-11-05', seededGenerator);
+            expect(why).not.toBeNull();
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(row(/daily descent/i).textContent).toContain(why!);
+            expect(row(/daily descent/i).textContent).not.toContain(enText('set_out.seeded.status.open'));
+            row(/daily descent/i).click();
+            await settle();
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="seeded-daily"]')!;
+            expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain(why!);
+            expect(panel.textContent).not.toMatch(/reload/i);
+        });
+
         it('opened for the Daily Descent (the board\'s notice), it starts on Events with that row under the cursor', async () => {
             const ref = service.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(SetOutDialogComponent, {
                 data: { focus: SEEDED_DAILY_ID },
@@ -540,6 +573,29 @@ describe('SetOutDialogComponent', () => {
             expect(row(/daily descent/i).getAttribute('tabindex')).toBe('0');
             expect(pane().querySelector('[data-set-out-event="seeded-daily"]')).not.toBeNull();
             ref.close();
+        });
+
+        it('Choose Pit moves is on the Pit alone, and opens the picker over the gate (doc 97 §4)', async () => {
+            const pitMoves = () => pane().querySelector<HTMLButtonElement>('[data-set-out-pit-moves]');
+            const { closed } = await openFree();
+            expect(pitMoves()).toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            for (const kind of ['raid', 'daily', 'weekly']) {
+                pane().querySelector<HTMLButtonElement>(`.place-list button[data-kind="${kind}"]`)!.click();
+                await settle();
+                expect(pitMoves(), kind).toBeNull();
+            }
+            pane().querySelector<HTMLButtonElement>('.place-list button[data-kind="pit"]')!.click();
+            await settle();
+            expect(pitMoves()!.textContent!.trim()).toBe(enText('set_out.pit_moves.open'));
+
+            // The picker itself is its own spec's; here, that it is what opens.
+            const opens = vi.spyOn(service, 'open').mockReturnValue({} as never);
+            pitMoves()!.click();
+            await vi.waitFor(() => expect(opens).toHaveBeenCalledWith(PitMovesDialogComponent), 10_000);
+            expect(closed).not.toHaveBeenCalled();
+            expect(reported).not.toHaveBeenCalled();
         });
 
         it('the Pit and an ordinary place carry no event panel', async () => {
@@ -1251,6 +1307,97 @@ describe('SetOutDialogComponent', () => {
             expect(document.activeElement?.classList).toContain('node');
             expect(detailTitle()).not.toBe(before);
             expect(closed).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("a map node's press slides the list in (doc 41 §7.2)", () => {
+        const places = () => pane().querySelector<HTMLElement>('.places')!;
+        const enterFrom = () => places().getAttribute('data-enter-from');
+
+        async function press(selector: string): Promise<void> {
+            const button = pane().querySelector<HTMLButtonElement>(selector);
+            if (!button) throw new Error(`nothing at ${selector}`);
+            button.click();
+            await settle();
+        }
+
+        const toMap = () => press('[data-set-out-view="map"]');
+        const pressNode = (id: string) => press(`app-gate-map button.node[data-node="${id}"]`);
+
+        /** jsdom runs no CSS animation, so its end is said by hand. */
+        async function endAnimation(on: HTMLElement): Promise<void> {
+            on.dispatchEvent(new Event('animationend', { bubbles: true }));
+            await settle();
+        }
+
+        it('every node: a west one brings the list from the right, any other from the left', async () => {
+            await openFree();
+            const seen = new Set<string>();
+            for (const node of WORLD_MAP_NODES) {
+                await toMap();
+                // Back on the map, the last press's marker is gone.
+                expect(enterFrom()).toBeNull();
+                await pressNode(node.id);
+                expect(pane().querySelector('app-gate-map')).toBeNull();
+                const side = node.x < WORLD_MAP.stageW / 2 ? 'right' : 'left';
+                expect(enterFrom(), node.id).toBe(side);
+                seen.add(side);
+            }
+            expect(seen).toEqual(new Set(['left', 'right']));
+        });
+
+        it("the marker goes when the column's own animation ends, not when a child's does", async () => {
+            await openFree();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            await endAnimation(row(/tiny woods/i));
+            expect(enterFrom()).not.toBeNull();
+            await endAnimation(places());
+            expect(enterFrom()).toBeNull();
+            // Focus went to the row at once and the slide's end leaves it there.
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+        });
+
+        it('opening the gate, the toggle, a tab and a strip button do not animate', async () => {
+            await openFree();
+            expect(enterFrom()).toBeNull();
+            await toMap();
+            await press('[data-set-out-view="list"]');
+            expect(enterFrom()).toBeNull();
+            regionButton('the-sealed-coast').click();
+            await settle();
+            expect(enterFrom()).toBeNull();
+            await toMap();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(pane().querySelector('app-gate-map')).toBeNull();
+            expect(enterFrom()).toBeNull();
+        });
+
+        it('a tab pressed during the slide ends it', async () => {
+            await openFree();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(enterFrom()).toBeNull();
+        });
+
+        it('a phone: a row tapped during the slide opens its page, and the way back does not slide', async () => {
+            const { ref } = await openFree();
+            ref.componentInstance!['layout'].set('narrow');
+            await settle();
+            await toMap();
+            await pressNode('the-hometown-wilds');
+            expect(enterFrom()).not.toBeNull();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('detail');
+            await press('.page-back');
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('list');
+            expect(enterFrom()).toBeNull();
         });
     });
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { PostCredit, UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -25,7 +25,6 @@ import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
-import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { HAZE_MOVE } from '../lib/turn-system/move-support';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
@@ -80,7 +79,7 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { runFloorLootKey } from '../lib/run-loot-key';
-import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
+import { bossOfferOpen, bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf, keeperSceneAnimations, keeperShapeAnimations, keeperStageAnimationsOf } from './cutscene-assets';
@@ -164,6 +163,12 @@ import type {
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
+
+/** Why a raid claim paid no Post credit, for the reasons a raid can have; any other reads "other". */
+const RAID_NO_CREDIT_KEYS: Readonly<Partial<Record<string, string>>> = {
+    'no-run': 'story.register.prize.no-credit.no-run',
+    'daily-cap': 'story.register.prize.no-credit.daily-cap',
+};
 
 /**
  * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
@@ -257,6 +262,8 @@ export interface BossFloorHost {
     beginFloorEntry(floor: number): void;
     captureCarryOver(): void;
     cleanupTurnSystem(preserveMissionItemClaims?: boolean, preserveBossBackdrop?: boolean): void;
+    /** The floor is left: a client's box in the bag is carried out (#7152). */
+    carryTreasuresOut(): void;
     clearBazaarStalls(): void;
     bossArenaAmbienceObservation(): BossArenaBackdropObservation | null;
     resolveMpSpawn(x: number, y: number): { x: number; y: number };
@@ -1188,6 +1195,7 @@ export class BossFloor {
         this.resetFormes();
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
         this.host.cleanupTurnSystem(true);
+        this.host.carryTreasuresOut();
 
         this.host.player?.destroy();
 
@@ -1519,8 +1527,8 @@ export class BossFloor {
      * Does the boss in spawn slot `i` (or a crew member rolled under its
      * place in the crew) wear the shiny coat? Pit trials guard SHINY
      * legendaries (guaranteed prize); story bosses roll
-     * BALANCE.shinyBossChance from the run seed under this visit's contents
-     * salt — a pure hash, not the shared rng stream, so every party member
+     * BALANCE.shinyBossChance from the run seed under this visit's coat
+     * salt, which a resume keeps (owner 2026-12-19) — a pure hash, not the shared rng stream, so every party member
      * (who all hold the starter's salt) sees the same coat no matter when
      * their boss floor builds, while a shared expedition code cannot promise
      * one (`floor-contents.ts`, owner 2026-12-10). A legendary story boss
@@ -1928,6 +1936,23 @@ export class BossFloor {
             if (member.mercy && (await this.host.storyState.getChoice(member.mercy)) === 'kind') kind.add(member.mercy);
         }
         return crewHpScales(crew, id => kind.has(id), BALANCE.loyalMercyHpScale);
+    }
+
+    /** The species this arena's fight can stand up, its formes and a crew's later waves included. */
+    fightSpecies(): string[] {
+        const def = this.host.run.dungeon();
+        if (!def) return [];
+        const crew = this.host.run.storyRun?.()?.crew ?? this.host.run.descent?.()?.crew;
+        return [
+            def.boss.species,
+            ...(crew?.map(member => member.species) ?? []),
+            ...(bossFloorPhases(def.boss, !!crew) ?? []),
+        ];
+    }
+
+    /** Does this arena's boss call the dungeon's wild Pokémon for help (`runBossScript`)? */
+    callsForHelp(): boolean {
+        return this.host.run.dungeon()?.boss.script === 'add-waves';
     }
 
     /**
@@ -3446,47 +3471,23 @@ export class BossFloor {
     // ─── What a beaten guardian hands over ───
 
     /**
-     * Weekly raid reward (raid-config): the shiny legendary offers itself to
-     * exactly ONE member of the team.
+     * Weekly raid reward (raid-config, #7153): the shiny legendary offers
+     * itself to everyone who cleared the raid, once per week each.
      *
-     * Priority goes to whoever has not yet claimed this week — that is what
-     * lets a veteran re-run the raid purely to carry a newer player to their
-     * own copy. Every client runs the same pure `pickRaidRecruit` over the
-     * same replicated candidate list and the shared run seed, so all screens
-     * agree on the winner without a server: there is no arbitration message,
-     * and there is nothing to desync. Only the winning client writes a
-     * roster, and it writes only its own.
+     * This runs on the game of each member who cleared, for that player
+     * alone: it reads this save's own week and writes this save's roster,
+     * and what a teammate already has changes nothing here. A member who
+     * stayed in town is in no raid run, so theirs has no week to claim.
      *
-     * Claiming is unconditional once you win — no recruit-rate roll. Twenty
-     * floors and a raid boss IS the roll.
+     * Claiming is unconditional — no recruit-rate roll. Twenty floors and a
+     * raid boss IS the roll.
      */
     async maybeClaimRaidReward(def: DungeonDef): Promise<void> {
         const weekKey = this.host.run.raidWeekKey();
         if (!weekKey) return;
 
-        const selfId = this.host.session.selfId;
-        const alreadyClaimed = await this.host.saveService.hasClaimedRaid(weekKey);
-        const candidates = [
-            { id: selfId, claimed: alreadyClaimed },
-            // The run's entrants, not just peersOnFloor — the same set the
-            // boss HP scaling uses: floor membership is racy at staggered
-            // arrivals, and a candidate list that differs per client would
-            // pick different winners on different screens. A member who
-            // stayed in town did not clear the raid (doc 50 §7a.5).
-            ...(this.host.session.isActive()
-                ? entrantPeers(this.host.session.peers()).map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
-                : []),
-        ];
-
-        const winner = pickRaidRecruit(candidates, this.host.run.runSeed());
-        if (winner === null) {
-            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-all-claimed', {
-                name: def.boss.species,
-            });
-            return;
-        }
-        if (winner !== selfId) {
-            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-peer-won', {
+        if (await this.hasRaidPrize(weekKey)) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-already-yours', {
                 name: def.boss.species,
             });
             return;
@@ -3542,8 +3543,16 @@ export class BossFloor {
             run: this.prizeRun(def.id),
         });
         await this.host.saveService.markRaidClaimed(weekKey);
-        void this.host.guildRegistry.register(entry, 'raid', { weekKey });
-        // Tell the party immediately — peers key their own priority off this.
+        // What the claim paid into the Post Vault, once the register answers;
+        // null when it never says (an older server, no answer).
+        let answered = false;
+        const credit = new Promise<PostCredit | null>(resolve => {
+            void this.host.guildRegistry
+                .register(entry, 'raid', { weekKey }, resolve)
+                .finally(() => resolve(null));
+        });
+        void credit.then(() => (answered = true));
+        // Nothing here reads it any more, but older clients still do.
         this.host.session.updateLocalStatus({ rc: 1 });
 
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -3559,18 +3568,51 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+        // Usually answered while that box was read. A slow answer never holds
+        // the run's end up: its line comes when it comes, if this floor stands.
+        const told = credit.then(paid => this.tellRaidCredit(paid));
+        if (answered) await told;
+    }
+
+    /** One line on what a raid claim paid into the Post Vault, or that it paid nothing (doc 100 §6). */
+    private async tellRaidCredit(credit: PostCredit | null): Promise<void> {
+        if (!credit || !this.host.stage.scene.isActive()) return;
+        const line = credit.paid > 0
+            ? this.registerText('story.register.prize.credit', { poke: String(credit.paid) })
+            : this.registerText(RAID_NO_CREDIT_KEYS[credit.reason ?? ''] ?? 'story.register.prize.no-credit.other');
+        const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            { data: { lines: [line] }, ...STORY_DIALOG_BACKDROP },
+        );
+        await firstValueFrom(ref.closed);
     }
 
     /**
-     * Boss revisit recruitment (doc 03 §2): 20% base, unique per species. A
-     * shiny guardian skips the roll and always asks, and joins in its shiny
-     * coat (owner, 2026-12-06, #5810): a boss cannot be rescued, so a failed
-     * roll lost the shiny for good. Still a revisit only, still one per
-     * species, still refused on a full roster.
+     * Does this player already have that week's raid legendary: taken home,
+     * or held at the Guild Register until the roster has room? A held one
+     * leaves the week unclaimed on purpose, so the flag alone would miss it.
+     */
+    private async hasRaidPrize(weekKey: string): Promise<boolean> {
+        if (await this.host.saveService.hasClaimedRaid(weekKey)) return true;
+        const held = await this.host.guildRegistry.pendingPrizes();
+        return held.some(prize => prize.origin === 'raid' && prize.weekKey === weekKey);
+    }
+
+    /**
+     * Boss revisit recruitment (doc 03 §2): 20% base. A shiny guardian skips
+     * the roll and always asks, and joins in its shiny coat (owner,
+     * 2026-12-06, #5810): a boss cannot be rescued, so a failed roll lost the
+     * shiny for good. Still a revisit only. With a full roster nobody is
+     * asked: a shiny is held at the Guild Register, a plain boss may ask
+     * again on a later visit (doc 93 §5.3).
+     *
+     * Owning one already (owner, 2026-12-20, #7036): solo, the boss asks
+     * anyway, in either coat. In a party, a member who already has one is
+     * not asked and the log says why, and the members without one are. The
+     * roll stays shared; only who is asked differs per client.
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
-        if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;
         const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
@@ -3585,10 +3627,40 @@ export class BossFloor {
         // everyone.
         if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
 
+        // Checked after the roll, so the line below only appears when the
+        // boss would otherwise have asked. "In a party" is the run's
+        // entrants, the list the boss HP scaling reads.
+        const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;
+        const owned = await this.host.saveService.hasBossRecruit(def.boss.species);
+        if (!bossOfferOpen({ owned, inParty })) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-owned-party', {
+                name: def.boss.species,
+            });
+            return;
+        }
+
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit
-        // today can still ask on a later revisit once there's room.
+        // today can still ask on a later revisit once there's room. A shiny
+        // cannot: its coat is this run's seed, so it is held instead.
         if (!(await this.host.saveService.canAddToRoster())) {
+            if (shiny) {
+                const level = this.host.run.bossLevel();
+                await this.host.guildRegistry.holdPrize({
+                    species: def.boss.species,
+                    level,
+                    moves: await getDefaultMoveset(def.boss.species, level),
+                    shiny: true,
+                    isBossRecruit: true,
+                    origin: 'boss',
+                    prizeSource: null,
+                });
+                this.host.dungeonTurnStore.addMessage(
+                    'story.register.cap.prize_held',
+                    { species: def.boss.species, cap: BALANCE.rosterCap },
+                );
+                return;
+            }
             this.host.dungeonTurnStore.addMessage(
                 'story.register.cap.boss',
                 { species: def.boss.species, cap: BALANCE.rosterCap },

@@ -41,7 +41,7 @@ import { seatItemAt } from '../../lib/home-interact';
 import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
@@ -514,6 +514,8 @@ export class Home3dScene {
      * none: no ambience named, no sheet for it, or Reduce Motion.
      */
     private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
+    /** The last ambience's sheet and chunk, until both landed or one failed (`ambienceSettled`). */
+    private ambienceLoading: Promise<void> | null = null;
     private disposed = false;
     /** What stands in the room's place, or null for the room itself (`dress`). */
     private dressing: Home3dDressing | null = null;
@@ -988,6 +990,11 @@ export class Home3dScene {
         return this.emotesLoading ?? Promise.resolve();
     }
 
+    /** Settles once the room's ambience sheet and the chunk its flipbook rides landed or failed; at once with none asked for. */
+    ambienceSettled(): Promise<void> {
+        return this.ambienceLoading ?? Promise.resolve();
+    }
+
     /** Settles once the outline's chunk landed or failed; at once with none asked for. */
     outlineSettled(): Promise<void> {
         return this.outlineLoading ?? Promise.resolve();
@@ -1414,18 +1421,21 @@ export class Home3dScene {
         if (!ambience || !sheet || !key) return;
         const playing: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } = { key, sheet: sheet.key, flipbook: null };
         this.ambience = playing;
-        void this.textures.image(particleSheetPath(sheet)).then(
-            texture => {
+        // The flipbook rides the emotes' chunk (`loadEmotes`), fetched beside the sheet's picture.
+        this.ambienceLoading = Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
+            ([texture, chunk]) => {
                 if (this.disposed || this.ambience !== playing) return;
-                playing.flipbook = this.ambienceFlipbook(sheet, texture, ambience, layout);
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, layout);
                 this.stage.scene.add(playing.flipbook.mesh);
             },
             () => undefined,
         );
     }
 
-    private ambienceFlipbook(sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout): ParticleFlipbook {
-        const flipbook = new ParticleFlipbook(sheet, texture, {
+    private ambienceFlipbook(
+        Flipbook: typeof Home3dEmoteChunk.ParticleFlipbook, sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout,
+    ): ParticleFlipbook {
+        const flipbook = new Flipbook(sheet, texture, {
             name: 'home-3d-ambience',
             worldPerPx: HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE[ambience],
             loop: true,
@@ -1627,7 +1637,8 @@ export class Home3dScene {
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);
         // Animated furniture plays its strip; reduced motion holds frame one.
-        this.room.stepStrips(nowMs, this.reducedMotion);
+        // A diary opens and shuts with its Team Log (the frame's opening and closing).
+        this.room.stepStrips(nowMs, this.reducedMotion, roomFrame?.effects);
         // The lamps nearest the pivot take the lights; reduced motion holds a flame steady.
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).

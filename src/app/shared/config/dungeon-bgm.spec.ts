@@ -111,6 +111,10 @@ describe('dungeon regular-floor tracks (DUNGEON_BGM)', () => {
         expect(dungeonsByTrack().size).toBeGreaterThanOrEqual(MIN_DISTINCT_TRACKS);
     });
 
+    it("Golden Chamber plays Mt. Blaze Peak, not Rescue Team's Mt. Blaze cutscene theme (owner 2026-12-20, #7045)", () => {
+        expect(bgmForDungeon(getDungeonById('golden-chamber')!)).toBe('rescue_team_dx/1-42-mt-blaze-peak');
+    });
+
     it('the theme-tag fallback is still a catalog track for every tag', () => {
         for (const [tag, track] of Object.entries(THEME_BGM)) expect(catalogTrack(track), tag).toBeDefined();
     });

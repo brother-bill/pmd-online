@@ -4,6 +4,7 @@ import { WorldMapArtService } from './world-map-art.service';
 import {
     WORLD_MAP_ART,
     WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_MARKER,
     WORLD_MAP_STRIPS,
 } from '../../../shared/config/town/world-map.config';
 
@@ -41,6 +42,8 @@ class FakeImage {
 }
 
 const byPath = (path: string) => FakeImage.all.find(image => image.src === `cdn/${path}`)!;
+/** The pictures laid over the painting, in the order they are asked for. */
+const OVERLAYS = [WORLD_MAP_STRIPS.sea.file, WORLD_MAP_STRIPS.sky.file, WORLD_MAP_MARKER.file];
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 describe('WorldMapArtService', () => {
@@ -97,16 +100,46 @@ describe('WorldMapArtService', () => {
         }
     });
 
-    it('never asks for a strip that is not shipped, even once the backdrop has loaded', async () => {
+    it('asks for each shipped strip and the marker only after the backdrop, and is ready without waiting on them', async () => {
+        art.ensureLoaded();
+        for (const file of OVERLAYS) expect(byPath(file)).toBeUndefined();
+        byPath(WORLD_MAP_ART.backdrop).load();
+        byPath(WORLD_MAP_ART.nodeFrame).load();
+        await flush();
+        for (const file of OVERLAYS) {
+            expect(byPath(file), file).toBeDefined();
+            expect(file in art.snapshot(), file).toBe(false);
+        }
+        expect(art.status()).toBe('ready');
+    });
+
+    it('never asks for a row that is not shipped, even once the backdrop has loaded', async () => {
+        // 2026-11-28: three rows whose art was not made 404'd on every open.
+        // Every real row is live now, so a stand-in row holds the rule.
+        const rows = WORLD_MAP_STRIPS as unknown as Record<string, { file: string; shipped: boolean }>;
+        rows['standIn'] = { file: 'stand-in.png', shipped: false };
+        try {
+            art.ensureLoaded();
+            byPath(WORLD_MAP_ART.backdrop).load();
+            byPath(WORLD_MAP_ART.nodeFrame).load();
+            await flush();
+            expect(FakeImage.all.map(image => image.src)).toEqual(
+                [WORLD_MAP_ART.backdrop, WORLD_MAP_ART.nodeFrame, ...OVERLAYS].map(file => `cdn/${file}`),
+            );
+        } finally {
+            delete rows['standIn'];
+        }
+    });
+
+    it('a missing strip or marker settles to null, and the map is ready all the same', async () => {
         art.ensureLoaded();
         byPath(WORLD_MAP_ART.backdrop).load();
         byPath(WORLD_MAP_ART.nodeFrame).load();
         await flush();
-        // 2026-11-28: the unmade strips (and the party flag) 404'd on every open.
-        const strips = Object.values(WORLD_MAP_STRIPS);
-        const asked = FakeImage.all.map(image => image.src);
-        for (const strip of strips) expect(asked.includes(`cdn/${strip.file}`)).toBe(strip.shipped);
-        expect(asked).toHaveLength(2 + strips.filter(strip => strip.shipped).length);
+        for (const file of OVERLAYS) byPath(file).fail();
+        expect(art.status()).toBe('ready');
+        for (const file of OVERLAYS) expect(art.snapshot()[file], file).toBeNull();
+        expect(art.url(WORLD_MAP_ART.backdrop)).toBe(`cdn/${WORLD_MAP_ART.backdrop}`);
     });
 
     it('is missing as soon as the backdrop fails — the placeholder is the map', () => {

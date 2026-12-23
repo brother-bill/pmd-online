@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../shared/config/accessories.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
@@ -122,7 +122,7 @@ type LocalStatusPatch = Parameters<PartySessionService['updateLocalStatus']>[0];
 export function dungeonPresenceStatus(
     adapter: Pick<
         PlayerEntityAdapter,
-        'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'formeSpecies' | 'moves'
+        'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'formeSpecies' | 'heldItem' | 'moves'
     >,
     place: DungeonPresencePlace,
 ): LocalStatusPatch {
@@ -167,6 +167,13 @@ export function dungeonPresenceStatus(
         // An ability swap's ability for the floor (#6486, part 17; '' = its
         // own): the host's mirror holds it for the enemy hits it resolves.
         ab: adapter.stats.abilityOverride ?? '',
+        // The type AI Brooch gave it (doc 88 §8 EX-6g; '' = its own): the
+        // host's mirror takes it for the enemy hits it resolves.
+        ty: adapter.stats.typeShift?.to ?? '',
+        // The held item's id ('' = none, doc 06 §3.12): the host's mirror
+        // holds it before our first strike's combat sheet, so Gaggle Specs
+        // draw the enemies from the first turn.
+        hi: adapter.heldItem ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),
@@ -275,7 +282,8 @@ export class PartyPresence {
                 existing.shadow.destroy();
                 this.ghosts.delete(peer.peerId);
             } else if (existing) {
-                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
+                const look = parseAccessoryLook(peer.accessories);
+                existing.driver.setAccessories(look.ids, look.fit);
                 // During boss intros the party is staged as cutscene
                 // stand-ins — hide the live ghost so nobody appears twice
                 const hidden = this.host.bossIntroActive || peer.inCutscene === 1;

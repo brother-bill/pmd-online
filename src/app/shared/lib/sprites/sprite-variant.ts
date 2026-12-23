@@ -11,6 +11,7 @@ import {
 } from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
 import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
+import { hasSpotPattern, isSpotSeed, spotSeedOf } from './spot-seed';
 
 /**
  * Which coat a sprite wears (owner report 2026-09-30: a shiny Brobot
@@ -56,6 +57,14 @@ export interface SpriteVariant {
      * animations). Part of `spriteVariantKey`.
      */
     look?: string;
+    /**
+     * A Spinda's spot seed (doc 94 §7, `spot-seed.ts`): the pattern painted
+     * over its atlas, 1 to 0xFFFFFFFF. Absent = SpriteCollab's own spots.
+     * It chooses no manifest variant (`pickSpriteVariant` ignores it): the
+     * painter works on whatever coat was picked. Part of `spriteVariantKey`,
+     * so each Spinda gets a loader manager and a ghost identity of its own.
+     */
+    spots?: number;
 }
 
 /**
@@ -71,10 +80,14 @@ export type MegaRule =
     /** Cutscenes, menus, the evolution scene: the base forme, whatever it holds. */
     | 'never'
     /**
-     * The forme its own held stone gives. No dungeon body uses it: only the
-     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
-     * stone stays in its base forme. Town uses it for the leader's look: it
-     * walks the town as that forme, visual only (owner, 2026-12-04).
+     * The forme its own held stone gives. No dungeon body uses it: holding
+     * the stone is not being Mega. A dungeon body is Mega only after the
+     * "Mega Evolve" action, which is the leader's, and it stays Mega as an
+     * ally after a leader switch (owner, 2026-12-20; its coat is spread in
+     * from its carry, never read off the stone). A partner that never led
+     * stays in its base forme whatever it holds. Town uses it for the
+     * leader's look: it walks the town as that forme, visual only (owner,
+     * 2026-12-04).
      */
     | 'held-stone'
     /**
@@ -101,6 +114,10 @@ export interface SpriteVariantSource {
     forme?: string;
     /** Its look, alt n (`PmdRosterEntry.look`, altcolor-look.ts); absent = usual colors. */
     look?: number | null;
+    /** Its spot seed (`PmdRosterEntry.spotSeed`, v17); a Spinda without one derives it from `id`. */
+    spotSeed?: number | null;
+    /** Its roster id, which an unseeded Spinda's spots derive from (`spotSeedOf`). */
+    id?: string;
 }
 
 /** The mega forme `entry` fights and renders in under `rule`, if any. */
@@ -142,10 +159,12 @@ export function spriteVariantFor(
 ): SpriteVariant {
     const form = entry ? speciesFormVariant(keptFormeSpecies(entry), entry.arrivedAs) : null;
     const look = entry ? lookOf(keptFormeSpecies(entry), entry.shiny === true, entry.look) : null;
+    const spots = entry ? spotSeedOf({ ...entry, species: keptFormeSpecies(entry) }) : null;
     return {
         ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
         ...(form ? { form } : {}),
         ...(look ? { look } : {}),
+        ...(spots !== null ? { spots } : {}),
     };
 }
 
@@ -195,6 +214,12 @@ export interface PeerCoatSource {
      * is cosmetic. Without `species` it draws nothing.
      */
     lk?: number;
+    /**
+     * The peer's Spinda spot seed (doc 94 §7, presence `sp`), read only when
+     * `species` is Spinda and the value is a seed (`isSpotSeed`): drawn in
+     * town and in a dungeon alike, since it is cosmetic.
+     */
+    sp?: number;
 }
 
 /**
@@ -212,7 +237,8 @@ export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town
         peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
             ? lookOf(peer.species, peer.shiny === 1, peer.lk)
             : null;
-    return { ...coat, ...(form ? { form } : {}), ...(look ? { look } : {}) };
+    const spots = hasSpotPattern(peer.species) && isSpotSeed(peer.sp) ? peer.sp : null;
+    return { ...coat, ...(form ? { form } : {}), ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
 }
 
 /** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
@@ -242,13 +268,13 @@ function spriteVariant(shiny: boolean, mega: string | undefined): SpriteVariant 
 /**
  * The coat as a key suffix: '' for the base coat, else `:shiny`,
  * `:mega:<forme>` or `:shiny:mega:<forme>`, then `:v:<id>`,
- * `:form:<form>` and `:look:<form>` when set. It is the loader's cache-key
+ * `:form:<form>`, `:look:<form>` and `:spots:<seed>` when set. It is the loader's cache-key
  * suffix (a shiny and a normal manager must never be shared — a manager's
  * variant is mutable and every sprite on it repaints) and the ghost
  * signature a changed coat rebuilds on.
  */
 export function spriteVariantKey(variant: SpriteVariant | undefined): string {
-    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}${variant?.look ? `:look:${variant.look}` : ''}`;
+    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}${variant?.look ? `:look:${variant.look}` : ''}${variant?.spots ? `:spots:${variant.spots}` : ''}`;
 }
 
 /** What a manifest variant IS, read off its name (see `variantTraits`). */
@@ -396,4 +422,38 @@ export function drawnVariantId(
     const standIn = base !== undefined && base !== manifest.default_variant && !want?.form;
     const asked = standIn ? { ...want, form: base.split('/')[0] } : want;
     return pickSpriteVariant(manifestVariants(manifest), asked)?.id ?? base;
+}
+
+/**
+ * Whether `manifest` draws the Mega `want.mega` ('Mega', 'Mega-X', 'Mega-Y')
+ * in art of its own: the variant `drawnVariantId` picks for it is a Mega
+ * by its NAME (`variantTraits`), never by the CDN's flags. False when it
+ * falls back to the base species, as Mega Charizard Y and Mega Scizor do
+ * (`mega-sprite-sets.spec.ts`, the `no mega art` rows), which is what the
+ * dungeon log's `mega-no-art` line says out loud (#7348).
+ *
+ * A shiny whose Mega has only plain art still counts as drawn: it wears the
+ * plain Mega, so its look does change.
+ */
+export function drawsMegaArt(
+    manifest: SpriteVariantManifest,
+    want: { mega: string; shiny?: boolean },
+): boolean {
+    const id = drawnVariantId(manifest, { mega: want.mega, ...(want.shiny ? { shiny: true } : {}) });
+    const drawn = id === undefined ? undefined : manifest.variants[id];
+    return drawn !== undefined && variantTraits(drawn.metadata).mega;
+}
+
+/**
+ * Whether a shiny drawn as `want` (its form, its look) gets a shiny sprite
+ * from `manifest`: the variant `drawnVariantId` picks for it is a shiny by
+ * its NAME (`variantTraits`), never by the CDN's flags. False when
+ * SpriteCollab has only the plain sprite, so the shiny walks in its usual
+ * colors under a shiny portrait (Koraidon, player report 2026-12-22;
+ * `sprite-sets.spec.ts` lists them all). The art note says so in words.
+ */
+export function drawsShinyArt(manifest: SpriteVariantManifest, want: SpriteVariant = {}): boolean {
+    const id = drawnVariantId(manifest, { ...want, shiny: true });
+    const drawn = id === undefined ? undefined : manifest.variants[id];
+    return drawn !== undefined && variantTraits(drawn.metadata).shiny;
 }

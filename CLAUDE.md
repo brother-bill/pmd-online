@@ -181,6 +181,17 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     `__pmdTestApi.arrange(async () => { ... })`, which sleeps that loop for
     the writes and wakes it after: `board-wrongness` spent 12–16s a test on
     five such writes on the live square.
+  - **`openApp` is the library's, bounded and reported** (#7315,
+    2026-12-20): `helpers/boot.ts` re-exports `helpers/boot-stall.ts`'s
+    wrapper. A boot that has not reached `__pmdTestApi` in
+    `OPEN_APP_DEADLINE_MS` (60s) throws `BootStallError` while the page is
+    still open, and the test gets a `boot-stall` text attachment (a few KB,
+    printed under the failure in the job log): the requests still pending,
+    the JS and CSS that arrived with status and time, failed requests,
+    console errors and the boot notice's words. A boot stuck on
+    "Downloading the game" is read there first, not from a trace. The
+    report's pure half is `boot-stall-core.ts`, unit-tested in
+    `src/testing/boot-stall.spec.ts`.
   - A boss encounter's dialogue is read with `advanceReadyLine(page,
     { encounter })` (`{ step }` or `'outcome'`): the end is checked in the
     same in-page wait as the line, not by a poll between lines.
@@ -924,6 +935,12 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   migration); a failed open is `DatabaseService.openFailure`, which the
   recovery dialog shows — never a bare `logger.error` behind a `ready` that
   never resolves.
+  **At most 13 collections** (rxdb 17's free tier; doc 74,
+  `save-collection-cap.spec.ts`): a new local-only record is a new
+  `pmdLocal` kind (a sub-schema, a `pmdLocal` bump, read and written only
+  through `localRows(pmdLocal, kind)`), never a new collection, and a name in
+  `RETIRED_SAVE_COLLECTIONS` is retired for good (the fold would take a
+  collection by that name for a pre-merge one).
 - Canvas text a player READS (a walk-up prompt, a nameplate, a signpost,
   the title screen's lines, a damage number): `addReadableWorldText` /
   `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
@@ -1180,7 +1197,15 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   data-known, stays-english). New player text gets a key in all three packs;
   text that never reaches a player gets its file's count raised with
   `node scripts/english-literals.mjs --write` and a reason. Move names stay
-  English (owner); item, species, ability and IQ skill names are #5348.
+  English (owner); species, ability and IQ skill names are #5348.
+- **An item's name on screen comes from `shared/lib/items/item-name.ts`**
+  (owner 2026-12-21, #7288), never from `ItemDef.name`: `itemNameText(id, t)`
+  for the words, `itemNameLine(id)` for a log line's param, and
+  `itemNameLang(id, lang)` for the `lang` attribute. The rows are
+  `item_names.*` in en and es; Japanese has none and shows English, as do the
+  exclusive items. `ItemDef.name` stays English because Natural Gift and
+  saved corrections read it as an identifier. A new item needs its
+  `item_names.id.<itemId>` row in both packs (`item-name.spec.ts`).
 - The dungeon combat log is keyed too, under its own `dungeon.log.*`
   namespace (doc 30 §1.7). The store carries `{ key, params }` and the HUD
   resolves it at RENDER time, which is what makes a language switch
@@ -1191,7 +1216,11 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   asserts every key has a row in all three packs;
   `validate:story-keys` scans `dungeon.log.*` alongside `story.*`.
   Still English inside those sentences, by design for now: the PARAM
-  values — species, move, item and trap names come from the registries.
+  values — species, move and trap names come from the registries. An ITEM's
+  name is written, and sent to the party, in English too, and `log-line.ts`
+  translates it as the line is drawn. It goes by the param's NAME
+  (`ITEM_PARAMS`: `item`, `held`, `dropped`, ...), never by the value, so a
+  new param that carries an item's name is added there.
 - **A key with no English row fails `src/app/i18n-keys.spec.ts`** — the
   unit suite's gate (CI never runs `validate:story-keys`). It reads every
   en.json namespace, not just `story.*`. A key BUILT by a template literal

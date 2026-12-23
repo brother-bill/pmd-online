@@ -91,6 +91,8 @@ function makeEngine(leaderMoves: string[] = ['Tackle', RETALIATE]) {
     const store = {
         addMessage: pushLog(messages),
         syncEntities: () => undefined,
+        // The raise record's clock (`TurnEngine.noteStatsRose`).
+        turnNumber: () => 1,
         setPhase: () => undefined,
     };
     const grid = new EntityGrid();

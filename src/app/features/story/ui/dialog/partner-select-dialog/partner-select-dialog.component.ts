@@ -16,7 +16,8 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
-import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { getPMDSpriteInfo } from '../../../../../shared/lib/pokemon-data';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -261,7 +262,6 @@ interface PartnerCard {
 export class PartnerSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<string>>(DialogRef);
     private readonly data = inject<PartnerSelectData>(DIALOG_DATA);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
@@ -269,23 +269,23 @@ export class PartnerSelectDialogComponent {
     private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
 
     protected readonly selected = signal<string | null>(null);
-    private readonly portraitUrls = signal<ReadonlyMap<string, string>>(new Map());
+    /** The cards' portraits (`SpeciesArtCache`): a missing one is the placeholder. */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     private readonly candidates = PARTNER_CANDIDATES.filter(
         s => s.toLowerCase() !== this.data.excludeSpecies.toLowerCase(),
     );
 
     protected readonly cards = computed((): PartnerCard[] => {
-        const urls = this.portraitUrls();
         return this.candidates.map(species => ({
             species,
             dexId: getPMDSpriteInfo(species).spriteId,
-            portraitUrl: urls.get(species) ?? null,
+            portraitUrl: this.art.url(speciesPortrait(species)),
         }));
     });
 
     constructor() {
-        void this.loadPortraits();
+        void this.art.load(this.candidates.map(species => speciesPortrait(species)));
     }
 
     /**
@@ -314,16 +314,5 @@ export class PartnerSelectDialogComponent {
     protected t(key: string, params?: Record<string, string>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
-    }
-
-    /** Best-effort card portraits; a missing one degrades to a placeholder. */
-    private async loadPortraits(): Promise<void> {
-        await Promise.all(
-            this.candidates.map(async species => {
-                // No portrait: the placeholder card.
-                const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(species));
-                if (url) this.portraitUrls.update(m => new Map(m).set(species, url));
-            }),
-        );
     }
 }

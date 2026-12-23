@@ -274,6 +274,31 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe('Lamp Bearers [LAMP]');
     });
 
+    it("carries the Lampkeepers' mark in the heading, named as the guild", async () => {
+        const { el } = await render();
+        const mark = el.querySelector('h2.title app-guild-emblem svg')!;
+        expect(mark.getAttribute('role')).toBe('img');
+        expect(mark.getAttribute('aria-label')).toBe(text('story.guild_roll.lampkeepers-emblem'));
+    });
+
+    it('says in words when the two colors are close, and still founds with them', async () => {
+        const { el, press, settle } = await render();
+        await press(text('story.guild_roll.found.open-form'));
+        const line = () => el.querySelector('.low-pair')!.textContent!.trim();
+        // The default, gold on navy, is well apart.
+        expect(line()).toBe('');
+        const amber = [...el.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(radio => radio.name.endsWith('secondary') && radio.value === 'amber')!;
+        amber.click();
+        await settle();
+        expect(line()).toBe('');
+        const primaryGold = [...el.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(radio => radio.name.endsWith('primary') && radio.value === 'gold')!;
+        primaryGold.click();
+        await settle();
+        expect(line()).toBe(text('story.guild_roll.found.low-pair'));
+        // Never a refusal: Found stays a working button.
+        expect(el.querySelector<HTMLButtonElement>('button.submit')!.disabled).toBe(false);
+    });
+
     it('a refused name is said under its field and nothing is sent', async () => {
         const { el, guilds, press, settle } = await render();
         await press(text('story.guild_roll.found.open-form'));
@@ -287,6 +312,70 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.textContent).toContain(text('story.guild_roll.found.refusal.name-short', { min: 3 }));
     });
 
+    /**
+     * In-game report (2026.12.19, item 2): "every time I press Found Guild on
+     * the bottom right it changes for a split second and goes back". api-time
+     * refused, and its words went only to the notice at the top of a long
+     * form, out of sight of the button the player had just pressed.
+     */
+    describe("api-time's refusal of a found", () => {
+        async function submitFilled(outcome: GuildOutcome) {
+            const view = await render();
+            view.guilds.found.mockImplementation(async () => outcome);
+            await view.press(text('story.guild_roll.found.open-form'));
+            const fields = view.el.querySelectorAll<HTMLInputElement>('input.field');
+            for (const [field, value] of [[fields[0]!, 'Lamp Bearers'], [fields[1]!, 'LAMP']] as const) {
+                field.value = value;
+                field.dispatchEvent(new Event('input'));
+            }
+            await view.settle();
+            await view.press(text('story.guild_roll.found.submit'));
+            return { ...view, name: fields[0]!, tag: fields[1]! };
+        }
+
+        it('is said in words beside Found, inside the form, and once', async () => {
+            const { el, guilds, notice } = await submitFilled('account-too-young');
+            expect(guilds.found).toHaveBeenCalledTimes(1);
+            const why = text('story.guild_roll.outcome.account-too-young');
+            const line = el.querySelector('app-guild-found-form .form-refusal');
+            expect(line?.textContent?.trim()).toBe(`✖ ${why}`);
+            expect(line?.getAttribute('role')).toBe('alert');
+            // Right above the button that was pressed, not at the top of the dialog.
+            expect(line?.nextElementSibling?.classList.contains('actions')).toBe(true);
+            // Said once: not repeated in the dialog's top notice.
+            expect(notice()).toBe('');
+            // The form stays, ready to try again.
+            expect(el.querySelector<HTMLButtonElement>('button.submit')!.textContent!.trim()).toBe(text('story.guild_roll.found.submit'));
+        });
+
+        it('a taken name is said under the name field, which takes focus, and goes when the name changes', async () => {
+            const { el, name, settle, press } = await submitFilled('name-taken');
+            const nameError = el.querySelector(`#${name.getAttribute('aria-describedby')!.split(' ')[1]!}`)!;
+            expect(nameError.textContent).toContain(text('story.guild_roll.outcome.name-taken'));
+            expect(name.getAttribute('aria-invalid')).toBe('true');
+            expect(document.activeElement === name || !document.body.contains(name)).toBe(true);
+            expect(el.querySelector('.form-refusal')?.textContent?.trim() ?? '').toBe('');
+
+            // The refusal moved focus once; it does not shut the on-screen keys opened after it.
+            await press(text('story.guild_roll.found.keyboard-name'));
+            expect(el.querySelector('app-guild-found-form .keys')).not.toBeNull();
+            await press(text('story.guild_roll.found.hide-keyboard'));
+
+            name.value = 'Lamp Bearers Two';
+            name.dispatchEvent(new Event('input'));
+            await settle();
+            expect(nameError.textContent!.trim()).toBe('');
+            expect(name.getAttribute('aria-invalid')).toBeNull();
+        });
+
+        it('a refused tag is said under the tag field', async () => {
+            const { el, tag } = await submitFilled('tag-not-allowed');
+            const tagError = el.querySelector(`#${tag.getAttribute('aria-describedby')!.split(' ')[1]!}`)!;
+            expect(tagError.textContent).toContain(text('story.guild_roll.outcome.tag-not-allowed'));
+            expect(tag.getAttribute('aria-invalid')).toBe('true');
+        });
+    });
+
     it('opens a guild\'s card with its server facts and roster, and a player in no guild may ask to join', async () => {
         const { el, guilds, press, notice, settle } = await render();
         el.querySelector<HTMLButtonElement>('.roll-row')!.click();
@@ -297,6 +386,8 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             text('story.guild_roll.emblem.label', { shape: 'Shield', primary: 'Navy', symbol: 'Beacon', secondary: 'Gold' }),
         );
         expect(el.textContent).toContain(text('story.guild_roll.card.rescues'));
+        // The count's label says what it counts (Discord 2026-12-18): every paid board SOS, codes left out.
+        expect(el.querySelector('.rescues-note')!.textContent!.trim()).toBe(text('story.guild_roll.card.rescues-note'));
         expect(el.textContent).toContain(text('story.player-card.badges.sos-rescuer.name'));
         // A badge this build does not know is left out, never shown raw.
         expect(el.textContent).not.toContain('from-the-future');

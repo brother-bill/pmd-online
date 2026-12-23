@@ -7,8 +7,10 @@ import {
     Injector,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { Provider } from '@angular/core';
@@ -74,17 +76,18 @@ import { injectDialogData, provideDialog } from '../../../../../core/services/di
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
     GARDEN_CAN_IDS,
-    ITEM_REGISTRY,
     WATERING_CAN_ID,
     describeItem,
     getItemDef,
 } from '../../../../../shared/config/item-registry';
+import { registryItemId } from '../../../../../shared/config/treasure-box.config';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
@@ -130,10 +133,17 @@ import { OnlineUnavailableComponent } from '../../../../../shared/components/onl
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import {
+    tmLearners,
+    tmLearnersCellPhrase,
+    tmLearnersLine,
+    tmMoveOf,
+    type TmLearners,
+} from '../../../lib/tm-learners';
 
 interface BagRow {
     itemId: string;
-    name: string;
     qty: number;
     sellPrice: number;
     /** Stuck copies (doc 30 §1.4) — Kecleon won't buy those. */
@@ -638,6 +648,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 [detail]="t('story.shop.grid.price', { price: item.price })"
                                 detailTone="price"
                                 [mark]="markFor(item)"
+                                [flag]="flagFor(item)"
                                 [tone]="item.disabled ? 'blocked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
@@ -1111,6 +1122,8 @@ export class KecleonShopDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly document = inject(DOCUMENT);
@@ -1345,7 +1358,22 @@ export class KecleonShopDialogComponent {
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
+    /**
+     * Who of the player's Pokémon can learn each TM on show, by move
+     * (`tm-learners.ts`; Discord 12-11, owner-approved 2026-12-19): the
+     * tile's ✓, the label's words and the Buy panel's list of names. A move
+     * not in the map yet is still being read, and says so.
+     */
+    protected readonly tmLearners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    /** The roster, read once, on the first TM row: nothing a counter sells changes it. */
+    private tmRoster: Promise<readonly PmdRosterEntry[] | null> | null = null;
+    /** Species answers already read, so a refreshed shelf reads nothing twice. */
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
+    /** Moves whose learners are being read or have been. */
+    private readonly tmLearnersAsked = new Set<string>();
+
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         return this.trans.instant(key, params) as string;
     }
 
@@ -1525,17 +1553,20 @@ export class KecleonShopDialogComponent {
             });
         }
         if (this.tab() === 'sell') {
-            return this.pricedBag().map(row => ({
-                key: row.itemId,
-                name: row.name,
-                qty: row.qty,
-                showQty: true,
-                price: row.sellPrice,
-                stickyQty: row.stickyQty,
-                action: this.t('story.market.action.sell'),
-                disabled: row.qty - row.stickyQty <= 0,
-                actionAria: this.t('story.shop.action.sell_aria', { item: row.name, price: row.sellPrice }),
-            }));
+            return this.pricedBag().map(row => {
+                const name = this.rowName(row.itemId);
+                return {
+                    key: row.itemId,
+                    name,
+                    qty: row.qty,
+                    showQty: true,
+                    price: row.sellPrice,
+                    stickyQty: row.stickyQty,
+                    action: this.t('story.market.action.sell'),
+                    disabled: row.qty - row.stickyQty <= 0,
+                    actionAria: this.t('story.shop.action.sell_aria', { item: name, price: row.sellPrice }),
+                };
+            });
         }
         const tab = this.tab();
         if (tab === 'closed' || (this.counter() === 'closed' && tab !== 'emotes')) return [];
@@ -1683,8 +1714,9 @@ export class KecleonShopDialogComponent {
             return {
                 ...detail,
                 sub: this.cellDetail(row),
-                description: this.describe(row.key),
+                ...this.describe(row.key),
                 kind: this.t(wareKindKey(row.key)),
+                note: this.learnerNote(row.key),
             };
         }
         // Sudowoodo's shelves say the name, the price and any reason (owner,
@@ -1697,9 +1729,10 @@ export class KecleonShopDialogComponent {
         return {
             ...detail,
             sub: reason ? `${price} · ${reason}` : price,
-            description: this.describe(row.key),
+            ...this.describe(row.key),
             quiet: !this.needsWords(row.key),
             kind: this.faceOwner(row.key) || this.setOf(row),
+            note: this.learnerNote(row.key),
         };
     });
 
@@ -1714,22 +1747,28 @@ export class KecleonShopDialogComponent {
     });
 
     constructor() {
+        // Whichever tab is showing, a TM on it gets its learners read.
+        effect(() => {
+            const moves = this.rows().flatMap(row => tmMoveOf(row.key) ?? []);
+            untracked(() => this.readTmLearners(moves));
+        });
         if (this.kind === 'wares') {
             // api-time's day stock: no rank term, one list for everyone.
             void this.reloadWares();
         } else {
             // Stock SIZE scales with team rank tier (doc 08 §3), never its prices
-            void this.save.getProfile().then(profile => {
-                const tier = rankForRp(profile.rankPoints).tier;
-                void this.reloadStock(tier);
-            });
+            this.save
+                .getProfile()
+                .then(profile => this.reloadStock(rankForRp(profile.rankPoints).tier))
+                .catch(this.crashReports.reportRejection('KecleonShop.stock'));
         }
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
-        void this.save.getTownLook().then(({ leader, look }) => {
+        this.save.getTownLook().then(({ leader, look }) => {
             if (look) {
-                const { species, shiny, arrivedAs, forme, moves } = look;
+                const { id, species, shiny, arrivedAs, forme, moves } = look;
                 const name = arrivedAs?.name ?? getPMDSpecies(species)?.name ?? species;
-                this.leader.set({ species, shiny, arrivedAs, forme, moves, look: look.look, name });
+                // A Spinda previews its own spots (`spotSeedOf`).
+                this.leader.set({ id, spotSeed: look.spotSeed ?? null, species, shiny, arrivedAs, forme, moves, look: look.look, name });
             }
             this.leaderless.set(!look);
             if (!leader) return;
@@ -1742,7 +1781,7 @@ export class KecleonShopDialogComponent {
                     this.notice.set(this.say('story.shop.haggler'));
                 }
             }
-        });
+        }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
         void this.refresh();
     }
 
@@ -2094,7 +2133,56 @@ export class KecleonShopDialogComponent {
 
     /** The whole cell in words — what a screen reader hears on focus. */
     protected cellLabel(row: ShopRow): string {
-        return `${row.name}, ${this.cellDetail(row)}`;
+        const learners = this.learnerPhrase(row);
+        return `${row.name}, ${this.cellDetail(row)}${learners ? `, ${learners}` : ''}`;
+    }
+
+    /** A TM's "2 of your Pokémon can learn it" for its cell's label; empty otherwise. */
+    private learnerPhrase(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move ? tmLearnersCellPhrase(this.tmLearners().get(move), (k, p) => this.t(k, p)) : '';
+    }
+
+    /** The tile's ✓: a TM one of your Pokémon can learn and does not know yet. */
+    protected flagFor(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move && (this.tmLearners().get(move)?.can.length ?? 0) > 0 ? '✓' : '';
+    }
+
+    /** The Buy panel's line naming who can learn a TM; undefined for anything else. */
+    private learnerNote(key: string): string | undefined {
+        const move = tmMoveOf(key);
+        return move ? tmLearnersLine(this.tmLearners().get(move), (k, p) => this.t(k, p)) : undefined;
+    }
+
+    /**
+     * Read who can learn each of `moves` not read yet. The roster is read
+     * once; a save that cannot answer leaves the moves "checking" rather
+     * than claiming nobody can learn them.
+     */
+    private readTmLearners(moves: readonly string[]): void {
+        const fresh = moves.filter(move => !this.tmLearnersAsked.has(move));
+        if (fresh.length === 0) return;
+        for (const move of fresh) this.tmLearnersAsked.add(move);
+        this.tmRoster ??= this.loadRoster();
+        this.tmRoster.then(async roster => {
+            if (!roster) return;
+            const answers = await Promise.all(
+                fresh.map(async move => [move, await tmLearners(move, roster, undefined, this.learnsetCache)] as const),
+            );
+            const next = new Map(this.tmLearners());
+            for (const [move, learners] of answers) next.set(move, learners);
+            this.tmLearners.set(next);
+        }).catch(this.crashReports.reportRejection('KecleonShop.tmLearners'));
+    }
+
+    private async loadRoster(): Promise<readonly PmdRosterEntry[] | null> {
+        try {
+            return await this.save.getRoster();
+        } catch (error) {
+            this.crashReports.reportRejection('KecleonShop.tmLearners')(error);
+            return null;
+        }
     }
 
     protected panelLabel(row: ShopRow): string {
@@ -2106,9 +2194,21 @@ export class KecleonShopDialogComponent {
      * has nothing to say about it — the pane says what KIND it is instead,
      * which is the thing a buyer is actually choosing between. Nor is the
      * Ground row: what it sells is the camp you are standing on, and the pane
-     * names the one you are standing on now.
+     * names the one you are standing on now. Only a registry description is
+     * English on every page, so only it says so.
      */
-    protected describe(key: string): string {
+    private describe(key: string): Pick<ItemShelfDetail, 'description' | 'descriptionLang' | 'descriptionEnd'> {
+        const own = this.describeOwn(key);
+        if (own !== null) return { description: own };
+        return {
+            description: describeItem(key),
+            descriptionLang: 'en',
+            descriptionEnd: this.pointsToTutor(key) ? this.t('story.shop.tm-tutor.info') : undefined,
+        };
+    }
+
+    /** The counter's own words for a ware the item registry does not describe; null for a registry item. */
+    private describeOwn(key: string): string | null {
         if (getEmoteDef(key)) return this.describeEmote(key);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
@@ -2122,8 +2222,21 @@ export class KecleonShopDialogComponent {
                 ground: this.t(this.terrains.def().nameKey),
             });
         }
-        if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
-        return describeItem(key);
+        return scrollWareRecipe(key) ? this.t('story.shop.workshop.scroll.info') : null;
+    }
+
+    /**
+     * Whether a disc's description ends by pointing at Electivire (#6397):
+     * the purple counter shows 4 to 6 of the 258 discs a day, so a player
+     * after one move would read its absence as "it does not exist". Only on
+     * the stock tab (the line is about finding a move, not selling one), and
+     * only while his TM page is open. It rides on the description, above the
+     * learners' note (#7058), so the panel's two lines never share one.
+     */
+    private pointsToTutor(key: string): boolean {
+        return (
+            BALANCE.tmSupply.tutorEnabled && this.kind === 'tms' && this.tab() === 'buy' && tmMoveOf(key) !== null
+        );
     }
 
     protected isEmote(key: string): boolean {
@@ -2389,10 +2502,11 @@ export class KecleonShopDialogComponent {
                 rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
             );
         }
+        const item = this.rowName(entry.itemKey);
         this.notice.set(
             bundle > 1
-                ? this.t('story.shop.notice.bought_bundle', { item: entry.name, count: bundle })
-                : this.t('story.shop.notice.bought', { item: entry.name }),
+                ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
+                : this.t('story.shop.notice.bought', { item }),
         );
         await this.refresh();
     }
@@ -2619,7 +2733,11 @@ export class KecleonShopDialogComponent {
         this.notice.set(this.say('story.shop.refresh.done'));
     }
 
-    /** Emote and Wardrobe cells carry an id; everything else already carries a name. */
+    /**
+     * A cell's name in the player's language, from its id: the shelves are
+     * built by pure config that cannot translate, and the `name` on a stock
+     * row is the registry's English one.
+     */
     private rowName(itemKey: string): string {
         if (itemKey === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.name');
@@ -2631,18 +2749,22 @@ export class KecleonShopDialogComponent {
         if (recipe) {
             const output = recipe.output.kind === 'accessory'
                 ? this.t(wardrobeKey(recipe.output.id))
-                : (ITEM_CONFIGS[recipe.output.id]?.name ?? recipe.output.id);
+                : this.itemName(recipe.output.id);
             return this.t('story.shop.workshop.scroll.name', { item: output });
         }
         const emote = getEmoteDef(itemKey);
-        return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
+        return emote ? this.t(emote.nameKey) : this.itemName(itemKey);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
-        const item = ITEM_REGISTRY[itemId];
+        const item = getItemDef(itemId);
         if (this.kind === 'megas') return item?.megaStone === true;
         if (this.kind === 'tms') return item?.category === 'tm';
         if (this.kind === 'wares') return item?.category === 'furniture';
@@ -2676,7 +2798,7 @@ export class KecleonShopDialogComponent {
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
         await this.recordSaleToShop(row.itemId, row.sellPrice);
-        this.notice.set(this.t('story.shop.notice.sold', { item: row.name, price: row.sellPrice }));
+        this.notice.set(this.t('story.shop.notice.sold', { item: this.rowName(row.itemId), price: row.sellPrice }));
         await this.refresh();
     }
 
@@ -2763,9 +2885,8 @@ export class KecleonShopDialogComponent {
                 .filter(entry => this.sellableHere(entry.itemId))
                 .map(entry => ({
                     itemId: entry.itemId,
-                    name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
                     qty: entry.qty,
-                    sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                    sellPrice: SHOP_PRICING[registryItemId(entry.itemId)]?.sellPrice ?? 10,
                     stickyQty: entry.stickyQty,
                 })),
         );

@@ -231,31 +231,13 @@ in step) unless it says otherwise.
 
 ## Open items
 
-R1 to R3 are done (§7), and with them every §6 collision. Each rewrite left
-below is one ticket by §7's own rule; none has one yet. Checked against
-`public/i18n/en.json` on 2026-12-20.
+R1 to R3 are done (§7), and with them every §6 collision.
 
-- none (proposed as a fleet ticket by job 10667) R4, Bidoof's own boss
-  voice: Bidoof-only siblings of `story.guardian.intro` and
-  `story.guardian.snap` that plant the "business associate" tic (§7 R4).
-- none (proposed as a fleet ticket by job 10667) R5, the station cast pass:
-  Wobbuffet ends on a question, one Munchlax fence line, a third line each
-  for stones and wares Kecleon, and `square.plot.soon` cut to two sentences
-  (§7 R5).
-- none (proposed as a fleet ticket by job 10667) R6, each square
-  townsperson (Lotad, Sentret, Starly, Buizel, Smeargle, Shroomish) gets one
-  line that lands its want or grudge with its tic, Smeargle first (§7 R6).
-- none (proposed as a fleet ticket by job 10667) R7, the quest-giver tics in
-  the existing `story.quest.<id>.*` keys: Whismur's capital burst and
-  Torchic's "…Much." (§7 R7).
-- none (proposed as a fleet ticket by job 10667) R8, `.storage` and `.bank`
-  variants of `act1.alakazam.react.1` and `after.1`, picked by the witness
-  `WITNESSES` falls back to (§7 R8).
-- none (proposed as a fleet ticket by job 10667) R9, the first batch of
-  Partner garnish: `species_<slug>` overrides for the §2.1 lines on three
-  beats, with the per-species fallback lookup if the pipeline lacks it (§7 R9).
-- none (proposed as a fleet ticket by job 10667) R10, tics for the 14
-  off-line partner species in §2.1, docs only (§2.1, §7 R10).
+- none (not wanted as it stands: owner, 2026-12-22) R4 to R10 rewrite lines
+  that already exist, and the owner had approved none of them. They were
+  built once (pmd-online #3178) and undone before any player saw them. No
+  existing line is reworded for this bible unless the owner has seen the old
+  and the new line side by side and said yes to it.
 - #2010 done: the cultivator Psyduck's sprite dialogue and students (§5).
 - none (proposed as a fleet ticket by job 10667) The cultivator Psyduck's
   detective hat and wine-glass art, which §5 leaves as a separate operator

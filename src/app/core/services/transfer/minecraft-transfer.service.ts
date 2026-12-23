@@ -18,9 +18,11 @@ import type {
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
+import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
+import { hatchlingRosterOrigin } from '../../../shared/lib/roster/hatchling-origin';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
@@ -64,6 +66,8 @@ export type MinecraftRefusal =
     | 'in-progress'
     | 'held-by-market'
     | 'register-closed'
+    | 'daily-limit'
+    | `account-${AccountHold}`
     | 'failed';
 
 export type MinecraftOutcome =
@@ -316,7 +320,8 @@ function mirrorBoosts(mirror: RegisterMirror | null): PmdRosterEntry['statBoosts
 /**
  * The roster origin nearest a register origin, for a Cancel this device did
  * not send. A `recruit` row does not say whether it was a wild, boss or pond
- * recruit, so it is `unfiled` rather than a guess.
+ * recruit, so it is `unfiled` rather than a guess. An `egg` row is filed as
+ * the hatch files it (`hatchlingRosterOrigin`).
  */
 export function rosterOriginFor(origin: RegisterOrigin): RosterOrigin {
     switch (origin) {
@@ -328,6 +333,8 @@ export function rosterOriginFor(origin: RegisterOrigin): RosterOrigin {
         case 'brobot':
         case 'minecraft':
             return origin;
+        case 'egg':
+            return hatchlingRosterOrigin();
         default:
             return 'unfiled';
     }
@@ -335,6 +342,8 @@ export function rosterOriginFor(origin: RegisterOrigin): RosterOrigin {
 
 /** A keyed 4xx body (`{ code, reason?, refusal? }`) → the refusal the player is told. */
 export function minecraftRefusalFromBody(body: unknown): MinecraftRefusal {
+    const hold = accountHoldIn(body);
+    if (hold) return `account-${hold}`;
     const { code, reason, refusal } = (body ?? {}) as {
         code?: unknown;
         reason?: unknown;
@@ -352,6 +361,8 @@ export function minecraftRefusalFromBody(body: unknown): MinecraftRefusal {
             return 'claimed';
         case MINECRAFT_TRAVEL_ERRORS.inProgress:
             return 'in-progress';
+        case MINECRAFT_TRAVEL_ERRORS.dailySendLimit:
+            return 'daily-limit';
         case MINECRAFT_TRAVEL_ERRORS.refused:
             return refusal === 'unknown-species' ? 'unknown-species' : 'refused';
         case MINECRAFT_TRAVEL_ERRORS.blocked:
@@ -399,6 +410,12 @@ export function minecraftRefusalKey(reason: MinecraftRefusal): string {
             return 'minecraftTravel.refusal.heldByMarket';
         case 'register-closed':
             return 'minecraftTravel.refusal.registerClosed';
+        case 'daily-limit':
+            return 'minecraftTravel.refusal.dailyLimit';
+        case 'account-banned':
+            return 'minecraftTravel.refusal.accountBanned';
+        case 'account-frozen':
+            return 'minecraftTravel.refusal.accountFrozen';
         default:
             return 'minecraftTravel.refusal.failed';
     }

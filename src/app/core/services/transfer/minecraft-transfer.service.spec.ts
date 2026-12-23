@@ -1,6 +1,7 @@
 import type { HttpRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MINECRAFT_TRAVEL_ERRORS } from '@singularity/pmd-contracts';
+import { onTestFinished } from 'vitest';
 import type {
     MinecraftTravelResponse,
     MinecraftTraveller,
@@ -8,6 +9,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { makeDb } from '../../../../testing/fake-save-db';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRosterEntry } from '../database/database.service';
@@ -256,12 +258,31 @@ describe('MinecraftTransferService', () => {
             expect(await save.getRosterCount()).toBe(1);
         });
 
+        it("keeps the entry when the day's sends are used up", async () => {
+            await db.collections.pmdRoster.insert({ ...rosterEntry() });
+            answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.dailySendLimit }));
+            expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason: 'daily-limit' });
+            expect(await save.getRosterCount()).toBe(1);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
         it('keeps the entry when the server refuses', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
             answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.refused, refusal: 'unknown-species' }));
             expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason: 'unknown-species' });
             expect(await save.getRosterCount()).toBe(1);
             expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['online_banned', 'account-banned', 'minecraftTravel.refusal.accountBanned'],
+            ['frozen', 'account-frozen', 'minecraftTravel.refusal.accountFrozen'],
+        ] as const)('keeps the entry and says why when the account is refused (403 %s)', async (code, reason, key) => {
+            await db.collections.pmdRoster.insert({ ...rosterEntry() });
+            answers.push(json(403, { code, message: 'a sentence for the log' }));
+            expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason });
+            expect(minecraftRefusalKey(reason)).toBe(key);
+            expect(await save.getRosterCount()).toBe(1);
         });
     });
 
@@ -417,6 +438,7 @@ describe('MinecraftTransferService', () => {
             expect(minecraftRefusalFromBody('<html>')).toBe('failed');
             expect(minecraftRefusalKey('holding')).toBe('minecraftTravel.refusal.holding');
             expect(minecraftRefusalKey('claimed')).toBe('minecraftTravel.refusal.claimed');
+            expect(minecraftRefusalKey('daily-limit')).toBe('minecraftTravel.refusal.dailyLimit');
         });
 
         it('maps register origins onto the nearest roster origin', () => {
@@ -424,6 +446,16 @@ describe('MinecraftTransferService', () => {
             expect(rosterOriginFor('brobot')).toBe('brobot');
             expect(rosterOriginFor('minecraft')).toBe('minecraft');
             expect(rosterOriginFor('recruit')).toBe('unfiled');
+        });
+
+        it('files a register `egg` row as the hatch files it: `egg` with the switch on, `unfiled` off', () => {
+            const eggs = BALANCE.eggs as { saveOriginEgg: boolean };
+            const before = eggs.saveOriginEgg;
+            onTestFinished(() => void (eggs.saveOriginEgg = before));
+            eggs.saveOriginEgg = true;
+            expect(rosterOriginFor('egg')).toBe('egg');
+            eggs.saveOriginEgg = false;
+            expect(rosterOriginFor('egg')).toBe('unfiled');
         });
     });
 });

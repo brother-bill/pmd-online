@@ -807,9 +807,9 @@ export class MarketCounterComponent {
     private textFilter(): { itemId?: string; species?: string } {
         const text = this.search().trim();
         if (!text) return {};
-        if (this.kind() === 'item') return { itemId: resolveItemId(text) };
+        if (this.kind() === 'item') return { itemId: resolveItemId(this.store.labels, text) };
         if (this.kind() === 'pokemon') return { species: text };
-        const itemId = matchItemId(text);
+        const itemId = matchItemId(this.store.labels, text);
         return itemId ? { itemId } : { species: text };
     }
 
@@ -834,7 +834,7 @@ export class MarketCounterComponent {
 
     /** An item tile's name is the item's (its stack is the badge); a Pokémon's is "Name Lv n". */
     protected tileName(listing: Listing): string {
-        return listing.kind === 'item' ? itemName(listing.itemId ?? '') : this.listingLabel(listing);
+        return listing.kind === 'item' ? itemName(this.store.labels, listing.itemId ?? '') : this.listingLabel(listing);
     }
 
     protected tileIcon(listing: Listing): string | null {

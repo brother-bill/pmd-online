@@ -2,13 +2,15 @@ import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-clie
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import type { Mission } from '@singularity/pmd-contracts';
+import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getCraftRecipe } from '../../../../../shared/config/craft-recipes.config';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
 import {
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
@@ -34,9 +36,19 @@ const MISSION_CREDIT_KEYS: Partial<Record<Mission['type'], string>> = {
     escort: 'story.results.mission.escort',
 };
 
+/** Each special job's credit line (#7152), in place of its base type's. */
+const VARIANT_CREDIT_KEYS: Readonly<Record<MissionVariant, string>> = {
+    'bodyguard': 'story.results.mission.bodyguard',
+    'treasure-hunt': 'story.results.mission.treasure-hunt',
+    'thief': 'story.results.mission.thief',
+    'monster-house': 'story.results.mission.monster-house',
+    'impostor': 'story.results.mission.impostor',
+};
+
 export function missionResultLabel(mission: Mission): MissionCredit {
+    const variant = missionVariantOf(mission);
     return {
-        key: MISSION_CREDIT_KEYS[mission.type] ?? 'story.results.mission.other',
+        key: variant ? VARIANT_CREDIT_KEYS[variant] : (MISSION_CREDIT_KEYS[mission.type] ?? 'story.results.mission.other'),
         params: { target: mission.target ?? '', client: mission.client },
     };
 }
@@ -125,7 +137,7 @@ export interface ExpeditionResultsData {
     selector: 'app-expedition-results-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, ItemMentionComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.results.label')">
             <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
@@ -141,21 +153,24 @@ export interface ExpeditionResultsData {
                 <li>{{ t('story.results.rp-earned', { amount: data.rpEarned }) }}</li>
                 }
                 @if (data.clearItem; as item) {
-                <li>{{ t('story.results.first-clear', { item: itemName(item.itemId), qty: item.qty }) }}</li>
+                @let line = itemLine('story.results.first-clear', item.qty);
+                <li>{{ line.before }}<app-item-mention [itemId]="item.itemId">{{ itemName(item.itemId) }}{{ line.after }}</app-item-mention></li>
                 }
                 @if (data.bossDrop; as drop) {
-                <li>{{ t('story.results.boss-drop', { item: itemName(drop.itemId), qty: drop.qty }) }}</li>
+                @let line = itemLine('story.results.boss-drop', drop.qty);
+                <li>{{ line.before }}<app-item-mention [itemId]="drop.itemId">{{ itemName(drop.itemId) }}{{ line.after }}</app-item-mention></li>
                 }
                 @if ((data.haul ?? []).length > 0) {
                 <li>
                     {{ t('story.results.materials') }}
                     @for (entry of data.haul ?? []; track entry.itemId; let last = $last) {
-                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    <app-item-mention [itemId]="entry.itemId">{{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {,}</app-item-mention>&ngsp;
                     }
                 </li>
                 }
                 @if (data.haulScroll; as recipeId) {
-                <li>{{ t('story.crafting.haul.learned', { name: recipeName(recipeId) }) }}</li>
+                @let line = learnedLine();
+                <li>{{ line.before }}<app-item-mention [itemId]="recipeItem(recipeId)">{{ recipeName(recipeId) }}{{ line.after }}</app-item-mention></li>
                 }
                 @if (data.moneyLost > 0) {
                 <li class="loss">{{ t('story.results.money-lost', { amount: data.moneyLost }) }}</li>
@@ -179,7 +194,7 @@ export interface ExpeditionResultsData {
                 <li>
                     {{ t('story.results.brought-home') }}
                     @for (entry of data.lootBanked; track entry.itemId; let last = $last) {
-                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    <app-item-mention [itemId]="entry.itemId">{{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {,}</app-item-mention>&ngsp;
                     }
                 </li>
                 }
@@ -187,7 +202,7 @@ export interface ExpeditionResultsData {
                 <li class="stored">
                     {{ t('story.results.lootStored') }}
                     @for (entry of data.lootStored ?? []; track entry.itemId; let last = $last) {
-                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    <app-item-mention [itemId]="entry.itemId">{{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {,}</app-item-mention>&ngsp;
                     }
                     <!-- The limit (doc 57) each stored item now counts
                          toward, read after it landed. -->
@@ -203,7 +218,7 @@ export interface ExpeditionResultsData {
                 <li class="owed">
                     {{ t('story.results.lootOwed') }}
                     @for (entry of data.lootOwed ?? []; track entry.itemId; let last = $last) {
-                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    <app-item-mention [itemId]="entry.itemId">{{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {,}</app-item-mention>&ngsp;
                     }
                 </li>
                 }
@@ -234,7 +249,7 @@ export interface ExpeditionResultsData {
                         <span [class.boosted]="member.boostedKeys.includes('speed')">{{ t('story.results.stat.speed') }} {{ member.stats.speed }}</span>
                     </span>
                     @if (member.heldItem) {
-                    <span class="member-item">🎒 {{ itemName(member.heldItem) }}</span>
+                    <span class="member-item">🎒 <app-item-mention [itemId]="member.heldItem">{{ itemName(member.heldItem) }}</app-item-mention></span>
                     }
                 </div>
                 }
@@ -441,6 +456,16 @@ export class ExpeditionResultsDialogComponent {
         }
     }
 
+    /** The line a learned recipe is announced on, cut around what it makes. */
+    protected learnedLine(): ItemSentence {
+        return itemSentence('story.crafting.haul.learned', {}, (k, params) => this.t(k, params), 'name');
+    }
+
+    /** What a recipe makes, for its picture; an accessory has none in a bag, so it draws none. */
+    protected recipeItem(recipeId: string): string {
+        return getCraftRecipe(recipeId)?.output.id ?? recipeId;
+    }
+
     protected recipeName(recipeId: string): string {
         const recipe = getCraftRecipe(recipeId);
         if (!recipe) return recipeId;
@@ -449,7 +474,12 @@ export class ExpeditionResultsDialogComponent {
             : this.itemName(recipe.output.id);
     }
 
+    /** A one-item line, cut around the item so its icon sits beside its name. */
+    protected itemLine(key: string, qty: number): ItemSentence {
+        return itemSentence(key, { qty }, (k, params) => this.t(k, params));
+    }
+
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 }

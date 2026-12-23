@@ -196,10 +196,14 @@ describe('DialogPageInputService', () => {
 
     it('parks its frame loop with no pad to read, and a touch on the deck wakes it', () => {
         listening.unsubscribe();
+        // jsdom has no Gamepad API, but another spec file in this worker may
+        // have left a stub with a pad on it, and a pad is read every frame.
+        const left = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
         vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
         try {
             listen();
-            // No pad (jsdom has no Gamepad API): one frame, then parked —
+            // No pad: one frame, then parked —
             // a loop that never parks is one runAllTimers cannot finish.
             vi.runAllTimers();
             setVirtualPadEnabled(true);
@@ -214,6 +218,8 @@ describe('DialogPageInputService', () => {
             expect(turns).toEqual([1]);
         } finally {
             vi.useRealTimers();
+            if (left) Object.defineProperty(navigator, 'getGamepads', left);
+            else delete (navigator as { getGamepads?: unknown }).getGamepads;
         }
     });
 

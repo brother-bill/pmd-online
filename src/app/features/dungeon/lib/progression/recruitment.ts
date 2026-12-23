@@ -4,7 +4,11 @@
  *
  * NETCODE (doc 10): recruitment is OWNER-AUTHORITATIVE, not shared state. A wild
  * recruit joins the KILLER's own private roster, and `tryWildRecruit` only runs
- * for the local player's KO. The gameplayRng draw is part of that client's own
+ * for the local player's KO, on the KO'ing player's own client: through
+ * `defeatEntity` for a KO its own engine resolved, and through
+ * `settleOwnOrderedKill` for one the floor host resolved and ordered back (a
+ * non-host's strike, the host's own throw; doc 55 §4.4). The floor host never
+ * rolls for a teammate's KO. The gameplayRng draw is part of that client's own
  * post-generation stream (which already diverges per-client — enemy combat is
  * host-resolved and replicated, so puppets don't roll). No `recruited` protocol
  * event is needed and none should be added: broadcasting a private roster
@@ -124,6 +128,35 @@ export function wildRecruitChance(
 }
 
 /**
+ * Which knockouts of a wild Pokémon roll the recruit chance (doc 03 §3).
+ * The wiki's Recruiting topic writes its rule line from this table, and
+ * `recruit-knockouts.spec.ts` plays every row through the real
+ * `TurnEngine` (a real strike, the thrown-item, trap and status-tick
+ * faints) and fails when the engine and a row disagree, so the page
+ * cannot drift from the game (owner 2026-12-19).
+ *
+ * The rule is the leader's finishing blow, whatever it was. A foe that
+ * only ever took regular attacks recruits like any other: there is no
+ * "a move must have hit it" condition, and Explorers of Sky has none
+ * either. Its `RecruitCheck` (pret/pmd-sky, `src/dungeon_recruitment.c`)
+ * asks for the leader's blow, the foe beside the leader and in sight, and
+ * the rate roll; Bulbapedia's "Recruitment" lists the same. The EoS rule
+ * about regular attacks is EXP: a foe no move hit pays half
+ * (`monster::exp_yield`), which this game keeps as
+ * `BALANCE.regularOnlyExpScale`.
+ */
+export const RECRUIT_KNOCKOUTS = [
+    { blow: 'leader-move', recruits: true },
+    { blow: 'leader-thrown-item', recruits: true },
+    { blow: 'leader-regular-attacks-only', recruits: true },
+    { blow: 'partner', recruits: false },
+    { blow: 'status', recruits: false },
+    { blow: 'trap', recruits: false },
+] as const satisfies readonly { blow: string; recruits: boolean }[];
+
+export type RecruitKnockout = (typeof RECRUIT_KNOCKOUTS)[number]['blow'];
+
+/**
  * Boss recruitment on revisit (doc 03 §2): 20% base + rank + the leader's
  * held item, hard cap 40%. No level band, and the boss roll passes no IQ
  * bonus, so today's best is 0.20 + 0.05 + 0.10 = 35%.
@@ -142,8 +175,8 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
  * The boss revisit roll (doc 03 §2), in [0, 1): a hash of the run seed and
  * the dungeon, so every member of a party draws the SAME number with no
  * message sent — the run seed is what the run-start broadcast already
- * carried, the pattern `pickRaidRecruit` set for the raid prize. The boss
- * offers itself when the roll is under `bossRecruitChance`.
+ * carried. The boss offers itself when the roll is under
+ * `bossRecruitChance`.
  *
  * Not `gameplayRng`: by the clear every client has spent a different number
  * of draws from it (doc 55 §1.2). Not `Math.random`: two peers disagreed
@@ -157,4 +190,18 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
  */
 export function bossRecruitRoll(runSeed: number, dungeonId: string): number {
     return unitHash(runSeed, hashString(`boss-recruit:${dungeonId}`));
+}
+
+/**
+ * Is the boss revisit offer open to this player, once the shared roll (or a
+ * shiny coat) has said the boss asks? (owner, 2026-12-20, #7036; doc 03 §2.)
+ *
+ * Solo, always: a boss asks even when the player already has one of its
+ * species, in either coat. In a party, a member who already has a boss of
+ * that species (`SaveService.hasBossRecruit`, which counts raid and Pit
+ * prizes too) is passed over, and the members without one are asked. The
+ * roll itself stays shared; only who is asked differs per client.
+ */
+export function bossOfferOpen(opts: { owned: boolean; inParty: boolean }): boolean {
+    return !(opts.owned && opts.inParty);
 }

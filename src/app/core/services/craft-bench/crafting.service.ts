@@ -4,7 +4,7 @@ import { ItemGrantService, type GrantResult } from '../grant/item-grant.service'
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import type { PmdTownRecords } from '../database/database.service';
+import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import {
     CRAFT_TABLE_UPGRADES,
     RETIRED_STATION_LEVEL,
@@ -19,6 +19,8 @@ import {
 } from '../../../shared/config/craft-recipes.config';
 import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
 import { craftability, craftCounts, spendPlan, type Craftability } from '../../../shared/lib/craft-resolver/craft-resolver';
+import { recipesTaughtBy } from '../../../shared/lib/craft-resolver/craft-teaching';
+import { highestTierReached } from '../../../shared/lib/rank/rank-rewards';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import { isFurniturePlaced, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
 
@@ -165,6 +167,20 @@ export class CraftingService {
         return fresh.added;
     }
 
+    /**
+     * Learn every recipe the story and the rank ladder have taught this save
+     * (doc 53 §15), and return the ids that were NEW. Idempotent, and it reads
+     * the whole save each time, so one that passed a beat or a rank before the
+     * recipe existed gets it too.
+     */
+    async learnTaught(): Promise<string[]> {
+        const profile = await this.save.getProfile();
+        return this.learn(recipesTaughtBy({
+            beats: playedBeats(profile),
+            rankTier: highestTierReached(profile.rankPoints, profile.storyFlags),
+        }));
+    }
+
     /** Craft a recipe from the table by id. */
     craft(recipeId: string, opts: CraftOptions = {}): Promise<CraftResult> {
         const recipe = getCraftRecipe(recipeId);
@@ -289,6 +305,19 @@ export class CraftingService {
 /** The upgrade ids a table of this level has behind it. */
 function upgradesUpTo(level: CraftTableLevel): string[] {
     return CRAFT_TABLE_UPGRADES.slice(0, level - 1).map(upgrade => upgrade.id);
+}
+
+/**
+ * The beats a save has played, without the `spine.` storage prefix. The same
+ * read as `buildGateSnapshot`, which belongs to the story feature and so
+ * cannot be imported from here.
+ */
+function playedBeats(profile: PmdProfile): ReadonlySet<string> {
+    return new Set(
+        Object.entries(profile.story?.beats ?? {})
+            .filter(([, done]) => done === true)
+            .map(([key]) => (key.startsWith('spine.') ? key.slice('spine.'.length) : key)),
+    );
 }
 
 function isEarnedPiece(id: string): boolean {

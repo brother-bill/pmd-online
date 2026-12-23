@@ -1,8 +1,10 @@
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../../shared/config/dungeon-registry';
+import { Dex } from '@pkmn/dex';
+import { DUNGEON_REGISTRY, dungeonLevel, type ThemeTag } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { FISH_TIERS, type FishTier } from '../../../shared/config/fishing/fishing.config';
-import { FISHING_POOLS } from './fishing-pools.generated';
+import { FISHING_POOLS, FISHING_THEME_POOLS } from './fishing-pools.generated';
 import { hasSprite } from '../../../shared/config/sprite-coverage';
+import { TAG_TYPES } from '../../../shared/config/theme-types';
 
 /**
  * Structural proof over the generated pools (doc 27 §4): every entry can
@@ -94,5 +96,46 @@ describe('fishing pools (generated)', () => {
     it('no species appears in two tiers', () => {
         const names = allEntries.map(e => e.species);
         expect(new Set(names).size).toBe(names.length);
+    });
+});
+
+/**
+ * The per-tag pools a dungeon's water is fished from (doc 27 §2.3). A dungeon
+ * catch is saved with `origin: 'pond'`, and pmd-contracts' plausibility check
+ * judges it by the pond's rules (no legendary), so every theme entry must be a
+ * pond entry.
+ */
+describe('fishing theme pools (generated)', () => {
+    const tags = Object.keys(TAG_TYPES) as ThemeTag[];
+
+    it('has a pool for every theme tag, and no other', () => {
+        expect(Object.keys(FISHING_THEME_POOLS).sort()).toEqual([...tags].sort());
+    });
+
+    it('every theme entry is the pond entry of the same tier, with a sprite', () => {
+        for (const tag of tags) {
+            for (const tier of FISH_TIERS) {
+                for (const entry of FISHING_THEME_POOLS[tag][tier]) {
+                    expect(FISHING_POOLS[tier], `${tag}: ${entry.species}`).toContainEqual(entry);
+                    expect(hasSprite(entry.dexNo), `${tag}: ${entry.species}`).toBe(true);
+                }
+            }
+        }
+    });
+
+    it("holds exactly the pond species whose other type is in the tag's list", () => {
+        for (const tag of tags) {
+            for (const tier of FISH_TIERS) {
+                const expected = FISHING_POOLS[tier].filter(entry =>
+                    Dex.species
+                        .get(entry.species)
+                        .types.some(type => type !== 'Water' && TAG_TYPES[tag].includes(type)),
+                );
+                expect(
+                    FISHING_THEME_POOLS[tag][tier].map(e => e.species),
+                    `${tag} ${tier}`,
+                ).toEqual(expected.map(e => e.species));
+            }
+        }
     });
 });

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import type { Listing, MarketPage } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../../shared/config/ui-scale.config';
@@ -9,6 +10,7 @@ import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/po
 import { FakeMediaMatcher } from '../../../../../../../testing/fake-media-matcher';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { enText } from '../../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../../testing/es-pack';
 import {
     emptyVault,
     flush,
@@ -634,6 +636,33 @@ describe('Trade Post: the Market counter', () => {
             toggle(enText('story.market.filter.item')).click();
             await settle();
             expect(await search('Oran Berry')).toMatchObject({ itemId: 'oran_berry', kind: 'item' });
+        });
+
+        it('in Spanish, names the tile and searches by the Spanish or the English name, sending the id', async () => {
+            const browse = vi.fn().mockResolvedValue(page([listing({ itemId: 'oran_berry' })]));
+            fixture = await render(marketStub({ signedIn: true, browse }), false, withdrawalsStub(), 0, [
+                { provide: TranslationService, useValue: { instant: esInstant } },
+            ]);
+            element = fixture.nativeElement as HTMLElement;
+            await settle();
+            expect(element.querySelector('.grid [role="gridcell"]')!.textContent).toContain('Baya Aranja');
+
+            const input = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+            const search = async (text: string) => {
+                input.value = text;
+                input.dispatchEvent(new Event('input'));
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                await settle();
+                return browse.mock.calls.at(-1)![0] as Record<string, unknown>;
+            };
+            for (const text of ['Baya Aranja', 'baya aranja', 'Oran Berry']) {
+                const query = await search(text);
+                expect(query['itemId']).toBe('oran_berry');
+                expect(query['species']).toBeUndefined();
+            }
+            const species = await search('eevee');
+            expect(species['species']).toBe('eevee');
+            expect(species['itemId']).toBeUndefined();
         });
 
         it('turns the Post’s page from the rail, and fetches only the market', async () => {

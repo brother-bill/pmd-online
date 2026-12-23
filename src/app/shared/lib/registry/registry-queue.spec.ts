@@ -4,10 +4,13 @@ import {
     dequeueAll,
     enqueue,
     newIdempotencyKey,
+    nextRelease,
     pruneRunReports,
+    queuedReleaseCount,
     queuesDiffer,
+    settleRelease,
 } from './registry-queue';
-import type { QueuedRegistryWrite } from './registry-types';
+import type { QueuedRegistryWrite, QueuedRelease } from './registry-types';
 
 const NOW = new Date('2026-09-10T12:00:00.000Z');
 
@@ -76,5 +79,36 @@ describe('registry offline queues (doc 28 §5)', () => {
         expect(keys.size).toBe(50);
         // …and specs can pin it down
         expect(newIdempotencyKey(() => 'fixed')).toBe('fixed');
+    });
+});
+
+describe('queued releases (doc 28 §4)', () => {
+    const batch = (key: string, ...ids: string[]): QueuedRelease => ({
+        idempotencyKey: key,
+        queuedAt: NOW.toISOString(),
+        body: { ids },
+    });
+    const queue = [batch('a', 'u1', 'u2'), batch('b', 'u3')];
+
+    it('counts Pokémon, not batches', () => {
+        expect(queuedReleaseCount(queue)).toBe(3);
+        expect(queuedReleaseCount([])).toBe(0);
+    });
+
+    it('hands out ids oldest batch first, passing over the skipped ones', () => {
+        expect(nextRelease(queue, new Set())).toBe('u1');
+        expect(nextRelease(queue, new Set(['u1', 'u2']))).toBe('u3');
+        expect(nextRelease(queue, new Set(['u1', 'u2', 'u3']))).toBeNull();
+    });
+
+    it('takes a settled id out and keeps the batch, until its last id goes', () => {
+        const once = settleRelease(queue, 'u1');
+        expect(once).toEqual([batch('a', 'u2'), batch('b', 'u3')]);
+        expect(settleRelease(once, 'u2')).toEqual([batch('b', 'u3')]);
+        expect(settleRelease(queue, 'unknown')).toEqual(queue);
+    });
+
+    it('takes a settled id out of every batch that names it', () => {
+        expect(settleRelease([batch('a', 'u1'), batch('b', 'u1', 'u2')], 'u1')).toEqual([batch('b', 'u2')]);
     });
 });

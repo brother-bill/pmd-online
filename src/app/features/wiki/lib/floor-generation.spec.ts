@@ -27,6 +27,7 @@ import {
     floorGenerationView,
     lakeCount,
     monsterHouseChance,
+    monsterHouseTrapMax,
     randRangeSpan,
     resolveWikiText,
     riverShares,
@@ -303,7 +304,9 @@ describe('the notes say what the code does', () => {
         const roll = /const hiddenStairs =([\s\S]*?);/.exec(scene)?.[1] ?? '';
         expect(roll).toContain('!tutorial');
         expect(roll).toContain('!this.run.stairsLeadToBoss(floorNumber)');
-        expect(roll).toContain('floorHasHiddenStairs(floorSeed)');
+        expect(roll).toContain('floorHasHiddenStairs(floorSeed, boosts.hiddenStairs === true)');
+        // The run's other boost (doc 88 §8, EX-6d) reaches the generator beside it.
+        expect(scene).toContain('kecleonShopBoost: boosts.kecleonShop === true');
     });
 
     it('the shop is rolled before the house, and a buried item is never picked up (walls are skipped)', () => {
@@ -336,6 +339,12 @@ describe('the words', () => {
         expect(words('monsterHouse')).toBe(monsterHouseChance(first) > 0
             ? `${first.monster_house_chance}% chance`
             : first.monster_house_chance > 0 ? `None yet (set to ${first.monster_house_chance}%)` : 'Never');
+        // A Monster House's own traps, by band (generator 21, player report
+        // 2026-12-19): none below DL 12, then 1, then 2 from DL 15.
+        expect(BANDS.map(band => words('houseTraps', band))).toEqual(BANDS.map(band =>
+            band.maxDl < 12 ? 'None' : band.minDl < 15 ? 'Up to 1' : 'Up to 2'));
+        expect(BANDS.map(band => monsterHouseTrapMax(band.profile.floor))).toEqual(BANDS.map(band =>
+            Math.min(BALANCE.floorHazardsByDL.find(row => band.minDl <= row.maxDL)!.houseTrapMax, monsterHouseChance(band.profile.floor) > 0 ? 7 : 0)));
         expect(words('wonderTile')).toBe(`${Math.round(BALANCE.wonderTileFloorChance * 1000) / 10}% chance`);
         expect(words('hiddenStairs')).toBe(`${Math.round(BALANCE.hiddenStairsChance * 1000) / 10}% chance`);
         expect(words('dungeons')).toMatch(/^Tiny Woods to .+ \(\d+ dungeons\)$/);

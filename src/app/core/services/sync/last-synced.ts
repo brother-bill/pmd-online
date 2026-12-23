@@ -60,22 +60,26 @@ export interface LastSyncedStamp {
 export function readLastSynced(): LastSyncedStamp | null {
     try {
         const raw = localStorage.getItem(slotScopedKey(LAST_SYNCED_KEY));
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as Partial<LastSyncedStamp>;
-        if (typeof parsed?.savedAt !== 'string' || !parsed.savedAt) return null;
-        return {
-            savedAt: parsed.savedAt,
-            contentHash: typeof parsed.contentHash === 'string' ? parsed.contentHash : null,
-            ...(typeof parsed.progressHash === 'string' ? { progressHash: parsed.progressHash } : {}),
-            ...runKeysOf(parsed.suspendedRuns),
-            userId: typeof parsed.userId === 'number' ? parsed.userId : null,
-        };
+        return raw ? stampOf(JSON.parse(raw)) : null;
     } catch {
         // Unreadable (private mode, a half-written value, storage disabled) is
-        // "we have never synced" — the timestamp fallback then decides, which
-        // is the behaviour this whole mechanism is an improvement on.
+        // "we have never synced": two saves with progress are then asked
+        // about (`decideSyncAction`).
         return null;
     }
+}
+
+/** A stored value read back as a stamp, or null when it is not one. */
+function stampOf(value: unknown): LastSyncedStamp | null {
+    const parsed = value as Partial<LastSyncedStamp> | null;
+    if (typeof parsed?.savedAt !== 'string' || !parsed.savedAt) return null;
+    return {
+        savedAt: parsed.savedAt,
+        contentHash: typeof parsed.contentHash === 'string' ? parsed.contentHash : null,
+        ...(typeof parsed.progressHash === 'string' ? { progressHash: parsed.progressHash } : {}),
+        ...runKeysOf(parsed.suspendedRuns),
+        userId: typeof parsed.userId === 'number' ? parsed.userId : null,
+    };
 }
 
 /** A stamp's run keys, when they read as a list of strings; a stamp is never refused for them. */
@@ -90,7 +94,9 @@ export function acceptedRunKeys(stamp: LastSyncedStamp | null): ReadonlySet<stri
     return new Set(stamp?.suspendedRuns ?? []);
 }
 
+/** Record what this device agreed on. Any push still unconfirmed is settled by it (`UNCONFIRMED_KEY`). */
 export function writeLastSynced(stamp: LastSyncedStamp): void {
+    clearUnconfirmed();
     try {
         localStorage.setItem(slotScopedKey(LAST_SYNCED_KEY), JSON.stringify(stamp));
     } catch {
@@ -103,11 +109,67 @@ export function writeLastSynced(stamp: LastSyncedStamp): void {
  * (Settings → Reset this save), so it has agreed with no cloud snapshot.
  */
 export function clearLastSynced(): void {
+    clearUnconfirmed();
     try {
         localStorage.removeItem(slotScopedKey(LAST_SYNCED_KEY));
     } catch {
         /* storage disabled: there was nothing readable to forget */
     }
+}
+
+/**
+ * The pushes this device sent and has not heard back about, per slot.
+ *
+ * A PUT can land and its answer be lost: a tab closed right after its last
+ * push, a dropped connection. The server then holds a `savedAt` the stamp
+ * above does not name, which `decideSyncAction` reads as another device's
+ * save, and the player would be asked to choose between their save and
+ * itself. So every PUT is noted here as it leaves, and a pull that finds one
+ * of them stored takes it as this device's own (`takeUnconfirmed`).
+ *
+ * Emptied whenever the stamp is written or forgotten: from then on the save
+ * on this device is accounted for, or is another save.
+ */
+export const UNCONFIRMED_KEY = 'pmd.sync.unconfirmed';
+
+/** More than a dead link leaves behind: each one needs an answered pull before it (`SAVE_SYNC.agreementMs`). */
+const UNCONFIRMED_MAX = 8;
+
+function readUnconfirmed(): LastSyncedStamp[] {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(slotScopedKey(UNCONFIRMED_KEY)) ?? '[]') as unknown;
+        return Array.isArray(parsed) ? parsed.map(stampOf).filter(stamp => stamp !== null) : [];
+    } catch {
+        return [];
+    }
+}
+
+function clearUnconfirmed(): void {
+    try {
+        localStorage.removeItem(slotScopedKey(UNCONFIRMED_KEY));
+    } catch {
+        /* storage disabled: there was nothing readable to forget */
+    }
+}
+
+/** A push is leaving: `stamp` names it, until an answer about it is recorded. */
+export function noteUnconfirmed(stamp: LastSyncedStamp): void {
+    try {
+        const pushes = [...readUnconfirmed(), stamp].slice(-UNCONFIRMED_MAX);
+        localStorage.setItem(slotScopedKey(UNCONFIRMED_KEY), JSON.stringify(pushes));
+    } catch {
+        /* storage full or disabled: a lost answer is then a question */
+    }
+}
+
+/**
+ * The server holds the snapshot stamped `savedAt`. If it is a push of
+ * `userId`'s this device never heard back about, it becomes the snapshot
+ * last synced.
+ */
+export function takeUnconfirmed(savedAt: string, userId: number): void {
+    const landed = readUnconfirmed().find(stamp => stamp.savedAt === savedAt && stamp.userId === userId);
+    if (landed) writeLastSynced(landed);
 }
 
 /**

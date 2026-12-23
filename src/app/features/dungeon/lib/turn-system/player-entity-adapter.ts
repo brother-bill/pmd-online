@@ -153,6 +153,19 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
+     * The quick-attack binding, which the player's body holds. Whoever
+     * changes the leader's moveset through this adapter keeps it on a move
+     * the leader still has (`learnLevelUpMoves`, `TurnEngine.teachPartyMove`).
+     */
+    get defaultMoveName(): string | undefined {
+        return this.player.defaultMoveName;
+    }
+
+    set defaultMoveName(move: string | undefined) {
+        this.player.defaultMoveName = move;
+    }
+
+    /**
      * Wire the engine's confusion roll (doc 07 §1). Two commit points need
      * it: Phaser input (step / spacebar swing — DungeonPlayer owns those,
      * they animate before the engine ever sees the action) and menu-selected
@@ -527,14 +540,25 @@ export class PlayerEntityAdapter implements DungeonEntity {
         await this.player.playDamageFlash();
     }
 
+    playFaintSpin(): void {
+        this.player.playFaintSpin();
+    }
+
     async playSpeedUpAnim(): Promise<void> {
         await this.player.playSpeedUpAnim();
     }
 
     async executeAction(_action: EntityAction, _engine: TurnEngineContext): Promise<void> {
-        // Wait for the animation to finish (set up during waitForAction)
-        await this.animationCompletePromise;
+        // Wait for the animation to finish (set up during waitForAction).
+        // Taken BEFORE the wait, so it is waited on once whether or not it
+        // ever ends. The engine's bound gives up on one that never does, and
+        // it used to stay armed: on a co-op floor with world rounds queued no
+        // prompt opens to re-arm it, so every later round waited the whole 2s
+        // bound on the same lost swing and a guest fell behind for good
+        // (player report 2026-12-22, doc 51 §3.2).
+        const animation = this.animationCompletePromise;
         this.animationCompletePromise = undefined;
+        await animation;
     }
 
     /** Status badges above the leader's sprite (doc 07 §4), and the sleep pose. */

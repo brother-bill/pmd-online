@@ -50,6 +50,7 @@ function setup() {
     const hub = Object.create(HubWorldScene.prototype) as HubWorldScene;
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
+        taughtRecipesNotice: { noticeIfTaught: vi.fn(async () => false) },
         scene: { key: Scenes.HubWorld, isActive: () => true },
         mapPreview: { active: () => false },
         lightingVisit: new DistrictLightingVisit(),

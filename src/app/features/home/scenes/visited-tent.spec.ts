@@ -9,6 +9,7 @@ import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
@@ -46,6 +47,7 @@ async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
                 },
             },
             { provide: HomeResidentsService, useValue: { residents: async () => [{ species: 'Pichu', shiny: false }] } },
+            { provide: AppearanceService, useValue: { getLook: async () => ({ ids: [], fit: {} }) } },
             {
                 provide: StoryStateService,
                 useValue: { cast: async () => hero ? { original: { hero: { species: hero }, partner: { species: 'Eevee' } } } : null },

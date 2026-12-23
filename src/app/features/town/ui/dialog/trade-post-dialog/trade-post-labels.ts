@@ -1,7 +1,11 @@
+import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import type { Listing, ParcelSide, Withdrawal } from '@singularity/pmd-contracts';
 import type { TradeSummaryLine } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
-import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
+import { ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import type { Translate } from '../../../../../shared/lib/log-line/log-line';
+import { foldSearchText } from '../../../lib/storage/storage-search';
 
 /**
  * The Trade Post's labels: the words for a listing, a vault pick, a parcel
@@ -12,7 +16,7 @@ import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-reg
 
 /** What a label needs from outside: the translation and the species' names. */
 export interface PostLabelContext {
-    t(key: string, params?: Record<string, string | number>): string;
+    readonly t: Translate;
     speciesName(species: string): string;
 }
 
@@ -53,29 +57,38 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
 /**
  * The typed filter is an EXACT id on the wire (`MarketQuerySchema` has no
  * free-text field — doc 24 §5 item 18), so a player's "Reviver Seed" is
- * resolved to `reviver_seed` here. An unresolvable name is sent as typed:
+ * resolved to `reviver_seed` here, from either language. An unresolvable name is sent as typed:
  * an empty result is the honest answer, and quietly dropping the filter
  * would show everything and look like the filter had been ignored.
  */
-export function resolveItemId(text: string): string {
-    return matchItemId(text) ?? text.trim().toLowerCase();
+export function resolveItemId(labels: PostLabelContext, text: string): string {
+    return matchItemId(labels, text) ?? text.trim().toLowerCase();
 }
 
 /**
  * The registered item a typed name or id names exactly, or null. What the
  * Market's search asks first when the kind is Everything: a whole item name
  * is an item filter, and anything else is taken for a species.
+ *
+ * A name counts in the player's language and in English, with case and
+ * accents folded. The name the shelf shows goes first, then the English one.
+ * "Lucky Charm" is two items' English name, and means the garden's; in
+ * Spanish each has its own.
  */
-export function matchItemId(text: string): string | null {
-    const needle = text.trim().toLowerCase();
+export function matchItemId(labels: PostLabelContext, text: string): string | null {
+    const needle = foldSearchText(text);
     if (!needle) return null;
     if (ITEM_REGISTRY[needle]) return needle;
-    const match = Object.values(ITEM_REGISTRY).find(item => item.name.toLowerCase() === needle);
+    const items = Object.values(ITEM_REGISTRY);
+    const match =
+        items.find(item => foldSearchText(itemName(labels, item.id)) === needle) ??
+        items.find(item => foldSearchText(item.name) === needle);
     return match?.id ?? null;
 }
 
-export function itemName(itemId: string): string {
-    return getItemDef(itemId)?.name ?? itemId;
+/** An item's name in the player's language. Display only: the wire keeps the id. */
+export function itemName(labels: PostLabelContext, itemId: string): string {
+    return itemNameText(itemId, labels.t);
 }
 
 /**
@@ -96,14 +109,14 @@ export function listingLabel(labels: PostLabelContext, listing: Listing): string
         return pokemonLabel(labels, listing.pokemon.species, listing.pokemon.mirror?.level ?? null);
     }
     return labels.t('story.market.good.item', {
-        name: itemName(listing.itemId ?? ''),
+        name: itemName(labels, listing.itemId ?? ''),
         qty: listing.qty,
     });
 }
 
 export function pickLabel(labels: PostLabelContext, row: VaultPick): string {
     return row.kind === 'item'
-        ? labels.t('story.market.good.item', { name: itemName(row.itemId), qty: row.qty })
+        ? labels.t('story.market.good.item', { name: itemName(labels, row.itemId), qty: row.qty })
         : pokemonLabel(labels, row.species, row.level);
 }
 
@@ -113,7 +126,7 @@ export function pickLabel(labels: PostLabelContext, row: VaultPick): string {
  */
 export function sideLabel(labels: PostLabelContext, side: ParcelSide): string {
     const parts = side.items.map(entry =>
-        labels.t('story.market.good.item', { name: itemName(entry.itemId), qty: entry.qty }),
+        labels.t('story.market.good.item', { name: itemName(labels, entry.itemId), qty: entry.qty }),
     );
     if (side.pokemonIds.length > 0) {
         parts.push(labels.t('story.market.parcels.side.pokemon', { count: side.pokemonIds.length }));
@@ -143,6 +156,36 @@ export function sideLines(labels: PostLabelContext, side: ParcelSide): TradeSumm
     return lines;
 }
 
+/**
+ * A parcel's offer as it arrives: the Post takes its fee out of the plain
+ * Poké (`parcelPokeFeeFor`, doc 100 §4.7), and goods and Pokémon travel free.
+ * Only an OFFER pays it, never an ask.
+ */
+export function offerAsDelivered(offer: ParcelSide): ParcelSide {
+    return { ...offer, poke: offer.poke - parcelPokeFeeFor(offer.poke) };
+}
+
+/** The parcel fee's rate as a player reads it: 5 for 5%. */
+export function parcelFeePercent(): number {
+    return Math.round(MARKET_CONFIG.parcelPokeFeeRate * 1000) / 10;
+}
+
+/**
+ * What the Post's fee takes out of a parcel's offer, in words, or '' when it
+ * takes nothing. `sent` is the sender's own parcel: its line adds that a
+ * parcel that comes back brings its fee back.
+ */
+export function parcelFeeLine(labels: PostLabelContext, offer: ParcelSide, sent: boolean): string {
+    const fee = parcelPokeFeeFor(offer.poke);
+    if (fee <= 0) return '';
+    return labels.t(sent ? 'story.market.parcels.fee.sent' : 'story.market.parcels.fee.received', {
+        poke: offer.poke,
+        percent: parcelFeePercent(),
+        fee,
+        net: offer.poke - fee,
+    });
+}
+
 export function statusLabel(labels: PostLabelContext, status: string): string {
     return labels.t(STATUS_KEYS[status] ?? 'story.market.status.active');
 }
@@ -155,7 +198,7 @@ export function withdrawalLabel(labels: PostLabelContext, payload: Withdrawal['p
     switch (payload.kind) {
         case 'item':
             return labels.t('story.market.good.item', {
-                name: itemName(payload.itemId),
+                name: itemName(labels, payload.itemId),
                 qty: payload.qty,
             });
         case 'pokemon':

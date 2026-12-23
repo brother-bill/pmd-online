@@ -47,4 +47,7 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: '',
+    // The published key; dojo-seal.spec.ts hands over its own per-run key
+    // through __pmdTestApi.useRegistryKey (environment.ts says more).
+    registryPublicKey: '',
 };

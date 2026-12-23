@@ -90,6 +90,7 @@ import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
+import { SwapShopDialogComponent } from '../../features/town/ui/dialog/swap-shop-dialog/swap-shop-dialog.component';
 import { PartyDialogComponent } from '../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
@@ -313,7 +314,7 @@ function sceneObjectKeys(object: unknown): string[] {
  */
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
-    | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
+    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -331,6 +332,8 @@ const HUB_STATION_DIALOGS: Record<
     bank: { component: PersianBankDialogComponent },
     /** Xatu's appraisal (doc 30 §1.3.4): opens the deposit boxes in the bag. */
     appraisal: { component: AppraisalDialogComponent },
+    /** Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items swapped for rarer ones. */
+    swapshop: { component: SwapShopDialogComponent },
     party: { component: PartyDialogComponent },
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
@@ -4113,7 +4116,7 @@ export class TestApiService implements TestApiHookSink {
             stageEnemy: (enemyId: string, x: number, y: number) =>
                 this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
             /**
-             * Flag enemy `enemyId` as a wild shiny, as its 1-in-256 spawn roll
+             * Flag enemy `enemyId` as a wild shiny, as its 1-in-1,024 spawn roll
              * would have (`BALANCE.shinySpawnChance`), so a probe can stage
              * the first-sight cue (`shiny-sighting.ts`: the sparkle, the
              * sound, the log line) and the minimap's star without searching
@@ -4723,6 +4726,14 @@ export class TestApiService implements TestApiHookSink {
                     .sort((a, b) => a.x - b.x || a.y - b.y),
                 claimed: [...this.floorSync.claimedTiles()].sort(),
             }),
+            /**
+             * The rescue and delivery clients standing on this floor, so a
+             * probe can walk the leader up to one and finish a request the
+             * way a player does ("Leave the dungeon?", Discord 2026-12-19).
+             */
+            missionClients: () =>
+                (this.turnEngine?.missionClients() ?? [])
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
 
             /**
              * What THIS client believes about the floor's traps, and what the

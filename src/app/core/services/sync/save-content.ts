@@ -15,6 +15,7 @@
  */
 import { canonicalJson } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { playtimeRecordOf, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
@@ -32,9 +33,14 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * `saveBlobHash` leaves it out: it says which verified state the save grew
  * from, not what the save holds. Every PUT answers a new stamp, so with it
  * in, each landed push would make the next build read as unsent.
+ *
+ * The town records' device-only fields are left out (`townRecordsForSave`):
+ * a save stored by a client from before doc 93 §6 A0 still carries the cached
+ * attestation, and holds the same save as this device's build without it.
  */
 export function saveContentJson(blob: PmdSaveBlob): string | null {
     const { savedAt: _savedAt, verifiedBase: _verifiedBase, ...content } = blob;
+    if (content.townRecords !== undefined) content.townRecords = townRecordsForSave(content.townRecords);
     // No parked runs says the same about the save whether a client sent `[]`
     // (job 9023's) or left the field out (one from before it), so the two
     // compare equal and an identical save is never put to the player.

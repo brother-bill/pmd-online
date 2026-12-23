@@ -408,10 +408,13 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // have Settings → Video → Show performance.
     [INPUT_ACTIONS.PERFORMANCE_OVERLAY]: { keys: ['ctrl+shift+f'], buttons: [] },
     // Shift is the PC convention (owner 2026-10-05: "should be able to
-    // sprint with Shift"). B stays beside it because it was the dungeon's
-    // run key before there was a binding, and pad B was already the run in
-    // town and in a dungeon alike.
-    [INPUT_ACTIONS.SPRINT]: { keys: ['Shift', 'b'], buttons: [LibGamepadButton.B] },
+    // sprint with Shift"), and the one key the game teaches (the tutorial
+    // coach and the floor's run hint name Shift). Pad B is the run in town
+    // and in a dungeon alike. The keyboard's B ran too, as the dungeon's run
+    // key from before there was a binding, until the bag took it
+    // (`DUNGEON_BAG` below, Discord QoL request 2026-12-18): a player can
+    // put it back in Change controls once the bag lets go of it.
+    [INPUT_ACTIONS.SPRINT]: { keys: ['Shift'], buttons: [LibGamepadButton.B] },
     // The dungeon HUD (doc 69 §6.2). Number keys cast the move cards; on a
     // pad the move wheel (LT hold) stays the way to cast, so no button. A
     // button bound here works (the HUD overlay registers the binding), on
@@ -457,15 +460,19 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // which nothing reads on a floor (R3 is HUD focus mode, its twin): the
     // pad's one press to the map's cursor, where the d-pad moves it.
     [INPUT_ACTIONS.DUNGEON_MAP_WALK]: { keys: ['shift+m'], buttons: [LibGamepadButton.L3] },
-    // I for "inventory", the PC convention, and bound by nothing on a floor
-    // or globally. No pad button: every one already has a job on a floor
+    // I for "inventory", the PC convention, and B for "bag", the key
+    // players asked for by name (Discord QoL request 2026-12-18, owner
+    // 2026-12-19: build as recommended). B was Sprint's second key, which
+    // gave it up: Shift is the sprint key the game teaches, and pad B still
+    // runs. Neither is bound by anything else on a floor or globally. No
+    // pad button: every one already has a job on a floor
     // (Ⓐ attacks, Ⓑ runs, Ⓧ and START open the menu, Ⓨ aims, LT holds the
     // move wheel, RT the quick-item wheel, LB the emotes, RB Quick Chat,
     // SELECT chat and the report, L3 the map's cursor, R3 HUD focus mode),
     // and a pad already reaches the bag two ways: Ⓧ then Items, or R3 to
     // the bar's Bag. A button bound here in Change controls works (the
     // ground menu registers the binding, so a remap is live at once).
-    [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i', 'b'], buttons: [] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);

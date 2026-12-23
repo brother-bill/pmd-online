@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TownItemUseDialogComponent, type TownItemUseData } from './town-item-use-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { esInstant } from '../../../../../../testing/es-pack';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { tmItemId } from '../../../../../shared/config/item-registry';
@@ -51,7 +52,7 @@ interface Internals {
     loaded: Promise<void>;
 }
 
-function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: number; outcome?: TownUseOutcome; learnable?: Record<string, boolean> }) {
+function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: number; outcome?: TownUseOutcome; learnable?: Record<string, boolean>; instant?: typeof esInstant }) {
     const state = { left: opts.left };
     const use = {
         gainFor: vi.fn((entry: PmdRosterEntry) => (entry.species === 'Bulbasaur' ? 5 : 2)),
@@ -67,7 +68,7 @@ function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: num
         providers: [
             { provide: SaveService, useValue: { getRoster: async () => opts.roster.map(entry => ({ ...entry })) } },
             { provide: TownItemUseService, useValue: use },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: opts.instant ? { instant: opts.instant } : transStub },
             { provide: DialogRef, useValue: { close } },
             { provide: DIALOG_DATA, useValue: data },
         ],
@@ -188,6 +189,31 @@ describe('town item use dialog — a Gummi', () => {
     });
 });
 
+describe('town item use dialog — a vitamin (owner, 2026-12-22)', () => {
+    const roster = [member('leader', 'Charmander', 0), member('partner', 'Bulbasaur', 1, { statBoosts: { spDef: 2 } })];
+
+    it('says the stat and its boost so far, feeds a handful, and says what rose', async () => {
+        const ui = open(
+            { itemId: 'zinc', source: 'bag' },
+            {
+                roster,
+                left: 5,
+                outcome: { kind: 'boosted', name: 'Bulbasaur', itemId: 'zinc', stat: 'spDef', eaten: 3, amount: 3 },
+            },
+        );
+        await ui.ready();
+        const el = ui.fixture.nativeElement as HTMLElement;
+        expect(el.textContent).toContain('It raises Sp. Def for good, just as it would in a dungeon.');
+        expect(ui.component.options().map(option => option.description)).toEqual(['Sp. Def +0 so far', 'Sp. Def +2 so far']);
+        expect(el.querySelector('app-gummi-qty')).not.toBeNull();
+
+        ui.component.qty.set(3);
+        await ui.component.useOn('partner');
+        expect(ui.use.use).toHaveBeenCalledWith('zinc', 'bag', 'partner', undefined, 3);
+        expect(ui.component.notice()).toMatch(/^Bulbasaur drank the Zinc.*! Its Sp\. Def rose by 3!$/);
+    });
+});
+
 describe('town item use dialog — a held item (Give, owner 2026-12-06)', () => {
     const roster = [
         member('leader', 'Charmander', 0),
@@ -267,5 +293,34 @@ describe('town item use dialog — a TM', () => {
         await ui.ready();
         await ui.component.useOn('partner');
         expect(ui.component.notice()).toBe("It kept its moves. The TM Energy Ball wasn't used.");
+    });
+});
+
+describe('town item use dialog — the item in Spanish, with its picture', () => {
+    const root = (ui: ReturnType<typeof open>) => ui.fixture.nativeElement as HTMLElement;
+
+    it('names the item, and the items an evolution takes instead, in Spanish', async () => {
+        const ui = open({ itemId: 'luminous_ribbon', source: 'bag' }, { roster: [member('g', 'Gligar', 0)], left: 1, instant: esInstant });
+        await ui.ready();
+        const ribbon = esInstant('item_names.id.luminous_ribbon');
+        const fang = esInstant('item_names.id.razor_fang');
+        expect(ribbon).not.toBe('Luminous Ribbon');
+        expect(fang).not.toBe('Razor Fang');
+        expect(root(ui).querySelector('h2')!.textContent).toContain(ribbon);
+        expect(ui.component.options()[0].description).toContain(fang);
+    });
+
+    it('draws the item in the title, decoratively, until its picture fails to load', async () => {
+        const ui = open({ itemId: 'grass_gummi', source: 'bag' }, { roster: [member('a', 'Abra', 0)], left: 1 });
+        await ui.ready();
+        const title = root(ui).querySelector('h2')!;
+        const icon = title.querySelector('app-item-icon img')!;
+        expect(title.querySelector('app-item-icon')!.classList).not.toContain('missing');
+        expect(icon.getAttribute('alt')).toBe('');
+        icon.dispatchEvent(new Event('error'));
+        ui.fixture.detectChanges();
+        expect(title.querySelector('app-item-icon')!.classList).toContain('missing');
+        expect(title.querySelector('img')).toBeNull();
+        expect(title.textContent).toBe('Use the Grass Gummi on…');
     });
 });

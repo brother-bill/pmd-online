@@ -35,6 +35,21 @@ describe('claimRewardScene', () => {
         ]);
     });
 
+    it("hands a top-rank notice's type Dust over after the items and before the rank points (doc 88 §5)", () => {
+        const job = mission({ kind: 'daily', reward: { money: 250, rp: 15, item: 'oran_berry' } });
+        expect(claimRewardScene(job, undefined, undefined, { treasure: 'fire_stone', dust: 'grass_dust' }).rewards).toEqual([
+            { kind: 'money', amount: 250 },
+            { kind: 'item', itemId: 'oran_berry' },
+            { kind: 'item', itemId: 'fire_stone' },
+            { kind: 'item', itemId: 'grass_dust' },
+            { kind: 'rp', amount: 15 },
+        ]);
+        expect(claimRewardScene(job, undefined, undefined, { dust: null }).rewards).toEqual(claimRewardScene(job).rewards);
+        // A rescue another team reached first hands over its points alone.
+        const rescue = mission({ kind: 'player-rescue', target: 'Pikachu', reward: { money: 250, rp: 15 } });
+        expect(claimRewardScene(rescue, undefined, undefined, { pointsOnly: true, dust: 'grass_dust' }).rewards).toEqual([{ kind: 'rp', amount: 15 }]);
+    });
+
     it('a daily rescue job stages the one rescued beside its client', () => {
         const scene = claimRewardScene(mission({ kind: 'daily', type: 'rescue', client: 'Pikachu', target: 'Eevee' }));
         expect(scene.thankers).toEqual([

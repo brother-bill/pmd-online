@@ -5,6 +5,7 @@ import { RestaurantRecordsService } from '../../services/restaurant-records.serv
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { NESTED_PARAMS } from './restaurant-day-card.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { DayCardText, DayCardView } from './restaurant-day-card.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -186,7 +187,7 @@ export class RestaurantDayCardComponent {
     }
 
     protected t(text: DayCardText): string {
-        const params: Record<string, string | number> = { ...text.params };
+        const params = resolveIngredientParams(text.params, key => this.resolve(key));
         for (const name of NESTED_PARAMS) {
             const value = params[name];
             if (typeof value === 'string') params[name] = this.resolve(value);

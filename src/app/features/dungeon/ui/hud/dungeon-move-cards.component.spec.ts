@@ -11,6 +11,7 @@ import { DungeonMoveCardsComponent, MOVE_CARD_PIPS, MOVE_CARD_RANGE_KEYS, ppPips
 import { castMoveSlot, moveCastRefusal } from './move-cast';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import type { FloorConditionType } from '../../lib/turn-system/floor-condition-type';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -38,6 +39,9 @@ interface Gates {
     dialog?: boolean;
     answer?: boolean;
     phone?: boolean;
+    /** The floor's conditions, and the leader's types (a Grass walker by default). */
+    floor?: FloorConditionType[];
+    types?: string[];
 }
 
 function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
@@ -47,7 +51,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     const confirm = vi.fn(() => ({ closed: of({ go: gates.answer ?? false, snooze: false }) }));
     const play = vi.fn();
     const requestMoveWheel = vi.fn();
-    const player = signal({ id: 'player', moveSlots: slots });
+    const player = signal({ id: 'player', moveSlots: slots, stats: { types: gates.types ?? ['Grass'] } });
     TestBed.configureTestingModule({
         imports: [DungeonMoveCardsComponent],
         providers: [
@@ -55,6 +59,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                 provide: DungeonTurnStore,
                 useValue: {
                     playerEntity: player,
+                    floorConditions: signal((gates.floor ?? []).map(type => ({ type, remainingTurns: 5 }))),
                     dungeonActive: () => gates.active ?? true,
                     groundMenuOpen: () => gates.groundMenu ?? false,
                     moveWheelOpen: () => gates.wheel ?? false,
@@ -144,6 +149,21 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         expect(view.card(1).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Fire · Line 10 tiles');
         expect(view.card(1).getAttribute('aria-label')).toContain(', Fire, Line 10 tiles, ');
         expect(view.card(2).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Grass · Around user');
+    });
+
+    it('prints the range this floor gives the leader: the dash on Grassy Terrain, the room on Psychic Terrain (doc 83 §3.13)', () => {
+        const glide = { name: 'Grassy Glide', currentPp: 20, maxPp: 20 };
+        const force = { name: 'Expanding Force', currentPp: 10, maxPp: 10 };
+        const words = (view: ReturnType<typeof render>, slot: number) =>
+            view.card(slot).querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim();
+        const plain = render([glide]);
+        const dash = render([glide], { floor: ['grassyTerrain'] });
+        expect(words(dash, 1)).not.toBe(words(plain, 1));
+        expect(words(dash, 1)).toBe(`Grass · ${logText(MOVE_CARD_RANGE_KEYS['front-2'])}`);
+        expect(dash.card(1).getAttribute('aria-label')).toContain(`, Grass, ${logText(MOVE_CARD_RANGE_KEYS['front-2'])}, `);
+        // Off the ground the terrain does nothing.
+        expect(words(render([glide], { floor: ['grassyTerrain'], types: ['Flying'] }), 1)).toBe(words(plain, 1));
+        expect(words(render([force], { floor: ['psychicTerrain'] }), 1)).toBe(`Psychic · ${logText(MOVE_CARD_RANGE_KEYS.room)}`);
     });
 
     it('marks a sealed card and a status-locked card refused in words, not only dimmed', () => {

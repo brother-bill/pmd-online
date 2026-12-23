@@ -1,4 +1,4 @@
-import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isExclusiveItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -10,6 +10,7 @@ import { EventBus, AppEvents } from '../../../../shared/events';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { itemNeedsPartyTarget } from '../../../../shared/lib/items/item-target';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
+import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now (inside `teachMoveFromTm`,
 // which the town's item use asks too), so the bag menu's "can't learn it"
@@ -30,7 +31,6 @@ import {
     iqSurvivalist,
     iqThrowDamageMultiplier,
     iqPierceHurler,
-    iqGapProber,
     iqItemCatcher,
     iqItemMaster,
     iqNatureGifter,
@@ -38,14 +38,25 @@ import {
 } from './iq-skills';
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
-import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { digTunnel } from './wall-dig';
-import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import {
+    isCatchableThrow,
+    isSupportiveEffect,
+    itemThrowPath,
+    thrownItemRest,
+    throwerFlight,
+    throwRangeOf,
+} from './item-throw-path';
+import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
+import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
+import { isTradeable } from '../../../../shared/lib/items/item-trade';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
     abilityBerryHealFraction,
@@ -61,7 +72,7 @@ import { markSupport } from './replicated-hits';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
-import { wholeFloorTiles } from './whole-floor-tiles';
+import { revealFloorMap } from './reveal-floor-map';
 import { moveRankPpBonus } from './body-move-ranks';
 import { runLookalikeEffect } from './lookalike-effects';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
@@ -137,6 +148,44 @@ function cheekPouchHeal(def: ItemDef, eater: DungeonEntity): number {
 }
 
 /**
+ * The apples, for the bag items that answer a Berry or an Apple
+ * (`berryHeal`): the four Explorers of Sky has. The registry files them
+ * under `food` with Gummis and the rest, so they are named.
+ */
+export const APPLE_ITEM_IDS: ReadonlySet<string> = new Set(['apple_red', 'big_apple', 'huge_apple', 'golden_apple']);
+
+/** HP an eaten item gives `eater` on top of its own effect, and the ability or bag item it comes from. */
+interface EatingHeal {
+    readonly source: string;
+    readonly amount: number;
+}
+
+/**
+ * What `eater` gets back for eating `def` itself, beyond the item's own
+ * effect, in order: Cheek Pouch's share for a berry, then a bag item's flat
+ * HP for a Berry or an Apple (doc 88 §8 EX-6e, `berryHeal`). `missing` is
+ * the HP still to fill, which the two share. Nothing under Heal Block.
+ * Reads no RNG.
+ */
+function eatingHeals(def: ItemDef, eater: DungeonEntity, missing: number): EatingHeal[] {
+    const heals: EatingHeal[] = [];
+    let room = missing;
+    const add = (source: string, amount: number): void => {
+        const healed = Math.min(amount, room);
+        if (healed <= 0) return;
+        room -= healed;
+        heals.push({ source, amount: healed });
+    };
+    const pouch = cheekPouchHeal(def, eater);
+    if (pouch > 0) add(abilityNamed(eater, 'berryHeal'), pouch);
+    if ((def.category === 'berry' || APPLE_ITEM_IDS.has(def.id)) && !isHealBlocked(eater)) {
+        const item = exclusiveItemOfKind(eater.stats, 'berryHeal');
+        if (item !== undefined) add(item, BALANCE.exclusiveItems.berryHealHp);
+    }
+    return heals;
+}
+
+/**
  * Cud Chew: book the berry `eater` just ate to work again. Counted down at
  * the end of each of its own turns, this one's included, so the tuned one
  * turn lands at the end of the next. A later berry replaces the booking.
@@ -155,30 +204,6 @@ function scheduleCudChew(def: ItemDef, eater: DungeonEntity): void {
  */
 export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
     return heldBonuses(entity)?.thrownPierce === true;
-}
-
-/**
- * The effects a thrown item may apply to the TEAMMATE it hits, on that
- * teammate's own client. Food is deliberately absent (`heal-belly`): an
- * Apple thrown to a friend is CAUGHT and goes in their bag, and eating it
- * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
- */
-export function isSupportiveEffect(kind: string): boolean {
-    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
-    // hurts, so a teammate's client is never handed one to apply as help.
-    return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
-}
-
-/**
- * Does a teammate this item hits CATCH it? True for everything a throw does
- * nothing with — no damage, no effect on hit: Apples, Gummis, orbs, TMs,
- * held items. Those are handed over rather than spent (PMD's own rule for
- * an item thrown at an ally), where they used to bounce off a teammate and
- * vanish. Ammunition, and the berries and seeds that go off on whoever they
- * hit, keep their hit semantics.
- */
-export function isCatchableThrow(def: ItemDef): boolean {
-    return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
 }
 
 /** A Pokémon on the thrower's side: the leader, an ally, a teammate's mirror. */
@@ -357,21 +382,17 @@ export class ItemUseHandler {
             result.log.push(typeof key === 'string' ? logLine(key, params) : key);
         const effect = def.effect;
         if (resolve && effect.kind === 'heal-hp') {
-            // Ripen and Cheek Pouch, read off the eater's sheet as the
-            // owner's own board reads them (`executeSync`, `afterBerry`).
+            // Ripen, Cheek Pouch and the bag, read off the eater's sheet as the
+            // owner's own board reads them (`executeSync`, `afterEating`).
             const ripen = this.berryScalar(def, user, 'eaten', say);
             const missing = user.stats.maxHp - user.stats.hp;
             const amount = Math.max(0, Math.min(Math.round(effect.amount * iqHealMultiplier(user) * ripen), missing));
             say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
-            const pouch = Math.min(cheekPouchHeal(def, user), missing - amount);
-            if (pouch > 0) {
-                say('dungeon.log.ability.healed-by', {
-                    name: who(user),
-                    ability: abilityNamed(user, 'berryHeal'),
-                    amount: pouch,
-                });
+            result.self.heal = amount;
+            for (const heal of eatingHeals(def, user, missing - amount)) {
+                say('dungeon.log.ability.healed-by', { name: who(user), ability: heal.source, amount: heal.amount });
+                result.self.heal += heal.amount;
             }
-            result.self.heal = amount + Math.max(0, pouch);
         } else if (resolve && effect.kind === 'apply-status') {
             // The actor is a detached mirror, including for the host's own use.
             if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
@@ -661,10 +682,17 @@ export class ItemUseHandler {
         const def = getItemDef(itemKey);
         if (!def) return false;
         // The Egg stays in the bag (doc 91 §8): thrown, it lands on a floor
-        // the run leaves behind, and an Egg not carried out is lost. It is
+        // the run leaves behind, and an Egg not carried out is lost. So does
+        // a client's box, which whoever picked it up would keep. Both are
         // held on to, as a refused throw (Embargo's) holds on to its item.
-        if (isEggItem(itemKey)) {
+        if (staysInBag(itemKey, this.store.inventory(), this.store.clientBoxes?.())) {
             context.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return false;
+        }
+        // An exclusive item works from the bag and is never thrown (doc 88
+        // §3): refused like the Egg, nothing spent.
+        if (isExclusiveItem(itemKey)) {
+            context.addMessage('dungeon.log.item.exclusive', { item: def.name });
             return false;
         }
 
@@ -690,22 +718,18 @@ export class ItemUseHandler {
             (def.throwable?.pierce ?? false) ||
             iqPierceHurler(entity) ||
             thrownPierceFromHeldItem(entity);
-        // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
-        const gapProber = iqGapProber(entity);
-        const { path, targets, landing } = itemThrowPath(
-            def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
+        // Gap Prober IQ lets a thrown item fly over allies to reach a foe, and
+        // the bag's Long Toss and Slip Scarf change a flight too (EX-6f).
+        const gifts = throwerFlight(entity);
+        const { path, targets: onLine, landing } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, gifts,
         );
-        const rest = targets.length === 0 && this.dungeonState
-            ? thrownItemRest(path, pos =>
-                tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
-            )
-            : undefined;
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
         // NOT an entity on anybody's grid, so `targets` can never contain
         // one: the flight has to be asked about the shared downed list
         // separately, and the seed stops at the first body it reaches.
-        const body = this.downedTeammateOnPath(def, path, targets);
+        const body = this.downedTeammateOnPath(def, path, onLine);
         // A teammate CATCHES a throw that does nothing on hit (doc 06 §3.6,
         // owner 2026-09-25): the first one it reaches takes it, and the
         // flight ends there. Nothing earlier on a piercing line was touched
@@ -713,7 +737,13 @@ export class ItemUseHandler {
         // Catcher IQ catches the rest too, but only as the FIRST body the
         // flight reaches: a seed that already went off on a foe ahead of it
         // is not there to catch.
-        const catcher = body ? undefined : throwCatcher(def, targets);
+        const catcher = body ? undefined : throwCatcher(def, onLine);
+        // The bag's guards (doc 88 §8 EX-6c): a holder the throw does not
+        // touch, or that sends it back. After the catch, which is no hit.
+        const reach = body || catcher ? { reached: onLine, turned: [] } : throwReach(onLine);
+        const targets = reach.reached;
+        const rest = targets.length === 0 ? this.throwRest(def, path, reach, throwRangeOf(def, gifts)) : undefined;
+        const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
 
         // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
         // the floor host owns is the host's to resolve. A body, a catch and a
@@ -728,7 +758,9 @@ export class ItemUseHandler {
             item: itemName,
         });
         const from = { ...entity.position };
-        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing;
+        // A bounced item flies to its holder first, and from there to `rest`.
+        const stop = bouncedOff?.position ?? rest ?? landing;
+        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : stop;
         // Before our own flight starts, not after it: the drop it ends in is
         // reported at the landing, and a teammate who heard of the item first
         // saw it appear on the floor with no throw (playtest 2026-10-06).
@@ -739,18 +771,25 @@ export class ItemUseHandler {
             hitDelayMs: ITEM_THROW_LAUNCH_MS,
         });
         // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
-        const animations: Promise<void>[] = [];
-        EventBus.emit(AppEvents.ITEM_THROWN, {
-            itemKey,
+        const fly = async (leg: { from: GridPosition; to: GridPosition; hits?: GridPosition[] }): Promise<void> => {
+            const animations: Promise<void>[] = [];
+            EventBus.emit(AppEvents.ITEM_THROWN, {
+                itemKey,
+                ...leg,
+                pierce,
+                animate: animation => { animations.push(animation); },
+            });
+            await Promise.all(animations);
+        };
+        await fly({
             from,
             to,
-            pierce,
             // Where it bursts on the way: every body it reaches, unless a
             // catch or a body ends it (those are not hits).
             hits: body || catcher ? undefined : targets.map(target => ({ ...target.position })),
-            animate: animation => { animations.push(animation); },
         });
-        await Promise.all(animations);
+        if (bouncedOff && rest && chebyshev(rest, bouncedOff.position) > 0) await fly({ from: to, to: rest });
+        this.sayTurned(def.name, reach, context);
         if (body) {
             // The seed breaks on the body rather than landing as loot: it is
             // spent here and the SCENE turns it into the host-ordered revive
@@ -921,7 +960,7 @@ export class ItemUseHandler {
      * ticket 8) — on a mirror its `CombatSheet` was folded onto, standing on
      * its ordered tile and facing the way it threw. The flight is this
      * board's: the same `itemThrowPath` the thrower's own screen walks, with
-     * the sheet's pierce and Gap Prober. Each body the host owns on it (an
+     * the sheet's pierce and the thrower's flight (`throwerFlight`). Each body the host owns on it (an
      * enemy, an escort) takes the hit for real: the item's damage (Power
      * Pitcher read off the sheet) and its on-hit effect, through the same
      * executors a local throw uses. A player-side body is skipped — its
@@ -940,19 +979,19 @@ export class ItemUseHandler {
         if (!def) return { flight: { from, to: from, pierce: false }, hits: [], defeats: [] };
         const pierce =
             (def.throwable?.pierce ?? false) || iqPierceHurler(thrower) || thrownPierceFromHeldItem(thrower);
-        const { path, targets, landing } = itemThrowPath(
-            def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
+        const gifts = throwerFlight(thrower);
+        const { path, targets: onLine, landing } = itemThrowPath(
+            def, from, thrower.direction, thrower.id, context, pierce, gifts,
         );
+        const reach = throwReach(onLine);
+        const targets = reach.reached;
         context.addMessage('dungeon.log.item.threw', { name: who(thrower), item: def.name });
+        this.sayTurned(def.name, reach, context);
         const flightTo = (to: GridPosition): PeerItemFlight => ({
             from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
         });
         if (targets.length === 0) {
-            const rest = this.dungeonState
-                ? thrownItemRest(path, pos =>
-                    tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
-                )
-                : undefined;
+            const rest = this.throwRest(def, path, reach, throwRangeOf(def, gifts));
             context.addMessage(rest
                 ? logLine('dungeon.log.item.throw-landed', { item: def.name })
                 : logLine('dungeon.log.item.throw-vanished'));
@@ -989,7 +1028,38 @@ export class ItemUseHandler {
             }
             hits.push(hitFrom(target, before, damage, fainted));
         }
-        return { flight: flightTo(landing), hits, defeats };
+        // A piercing throw a bag item sent back ends its flight on that holder.
+        const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
+        return { flight: flightTo(bouncedOff?.position ?? landing), hits, defeats };
+    }
+
+    /**
+     * Where a throw that hit nobody comes to rest: the nearest tile that can
+     * hold it, back from the end of its flight, or from where a bag's guard
+     * sent it (`turnedThrowPath`). Undefined when nothing can hold it.
+     */
+    private throwRest(
+        def: ItemDef,
+        path: readonly GridPosition[],
+        reach: ThrowReach,
+        range: number,
+    ): GridPosition | undefined {
+        if (!this.dungeonState) return undefined;
+        const tiles = turnedThrowPath(path, reach, {
+            arc: def.throwable?.arc ?? false,
+            range,
+        });
+        return thrownItemRest(tiles, pos => tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)));
+    }
+
+    /** One line for each holder a bag item kept the throw off (doc 88 §8 EX-6c). */
+    private sayTurned(item: string, { turned }: ThrowReach, context: TurnEngineContext): void {
+        for (const { holder, item: guard, bounced } of turned) {
+            context.addMessage(
+                bounced ? 'dungeon.log.item.exclusive-throw-bounce' : 'dungeon.log.item.exclusive-throw-guard',
+                { name: who(holder), guard, item },
+            );
+        }
     }
 
     /**
@@ -1040,16 +1110,20 @@ export class ItemUseHandler {
             return true;
         }
         // Narrated before the drop is announced, whose refund line (a drop
-        // the floor host can never receive, #6482) follows it.
-        context.addMessage('dungeon.log.item.throw-passed', {
-            name: who(catcher),
-            item: itemName,
-        });
+        // the floor host can never receive, #6482) follows it. An item that
+        // cannot change hands (doc 100 §4.8) is nobody's catch: it lands on
+        // the thrower's own floor, and the drop's listener says so.
+        const passes = isTradeable(itemKey);
+        context.addMessage(
+            passes
+                ? logLine('dungeon.log.item.throw-passed', { name: who(catcher), item: itemName })
+                : logLine('dungeon.log.item.throw-landed', { item: itemName }),
+        );
         this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             ...rest,
             itemKey,
-            catcherEntityId: catcher.id,
+            ...(passes ? { catcherEntityId: catcher.id } : {}),
             fromBag: true,
         });
         return true;
@@ -1237,31 +1311,31 @@ export class ItemUseHandler {
         how: EatenAs = 'eaten',
     ): boolean {
         const used = this.executeEffect(effect, def, user, target, context, chosenMove, how);
-        if (used) this.afterBerry(def, target, context, how);
+        if (used) this.afterEating(def, target, context, how);
         return used;
     }
 
     /**
-     * The berry abilities' after-effects, once a berry's own effect has
-     * landed on `eater` (#6486): Cheek Pouch's extra HP, then Cud Chew's
-     * second helping booked. Nothing for any other item, for a share of
+     * What eating gives beyond the item's own effect, once that has landed on
+     * `eater`: Cheek Pouch's extra HP for a berry (#6486), a bag item's for a
+     * Berry or an Apple (doc 88 §8 EX-6e), then Cud Chew's second helping of
+     * a berry booked. Nothing for any other item, for a share of
      * someone else's berry (Nature Gifter), and no second booking for the
      * second helping itself. Reads no RNG.
      */
-    private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
+    private afterEating(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
         // A body its own berry knocked out (an Oren Berry, doc 06 §3.12)
         // eats nothing more: no pouch to heal it back, no second helping.
-        if (def.category !== 'berry' || how === 'shared' || eater.stats.hp <= 0) return;
-        const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
-        if (pouch > 0) {
-            eater.stats.hp += pouch;
+        if (how === 'shared' || eater.stats.hp <= 0) return;
+        for (const heal of eatingHeals(def, eater, eater.stats.maxHp - eater.stats.hp)) {
+            eater.stats.hp += heal.amount;
             context.addMessage('dungeon.log.ability.healed-by', {
                 name: who(eater),
-                ability: abilityNamed(eater, 'berryHeal'),
-                amount: pouch,
+                ability: heal.source,
+                amount: heal.amount,
             });
         }
-        if (how === 'eaten') scheduleCudChew(def, eater);
+        if (how === 'eaten' && def.category === 'berry') scheduleCudChew(def, eater);
     }
 
     /**
@@ -1634,17 +1708,19 @@ export class ItemUseHandler {
                 // rose/fell lines and pops the arrows, so an item and a move
                 // move a stage the same way and look the same doing it.
                 const messages: LogLine[] = [];
-                CombatResolver.applyStatStageDeltas(
+                const landed = CombatResolver.applyStatStageDeltas(
                     target,
                     Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
                     messages,
                 );
                 for (const message of messages) context.addMessage(message);
+                noteStageRaises(context, target, landed);
                 return true;
             }
 
             case 'travel-speed': {
                 const raised = this.raiseTravelSpeed(target);
+                if (raised) noteStageRaises(context, target, { speed: 1 });
                 context.addMessage(
                     raised
                         ? 'story.dungeon.item.speed-boost'
@@ -1746,6 +1822,12 @@ export class ItemUseHandler {
                 context.addMessage('dungeon.log.item.egg', { item: name });
                 return false;
 
+            // An exclusive item works by being in the bag (doc 88 §3), never
+            // by being used. Refused like the Egg, item and turn kept.
+            case 'exclusive':
+                context.addMessage('dungeon.log.item.exclusive', { item: name });
+                return false;
+
             case 'tunnel': {
                 // The Tunnel Wand (`digTunnel`). Nothing to dig is not a use:
                 // the wand stays in the bag and the turn is not spent, the
@@ -1832,15 +1914,7 @@ export class ItemUseHandler {
 
         switch (effect) {
             case 'reveal-map': {
-                const terrain = this.store.terrainData();
-                // WALLS INCLUDED (`wholeFloorTiles`): the minimap draws
-                // explored walls and nothing else.
-                if (terrain) this.store.markExplored(wholeFloorTiles(terrain));
-                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
-                // well as a map: the field itself stays lit for the rest of
-                // the floor. Said separately, because "revealed" is about the
-                // minimap and this is about what you can see in front of you.
-                const lit = this.store.lightFloor?.() ?? false;
+                const lit = revealFloorMap(this.store);
                 context.addMessage('dungeon.log.item.map-revealed');
                 if (lit) context.addMessage('dungeon.log.item.floor-lit');
                 return true;
@@ -1880,7 +1954,9 @@ export class ItemUseHandler {
                 // "All"-Mach: the WHOLE team — user + allies (it only sped
                 // up the leader before; the partner never got the boost)
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
-                for (const member of team) this.raiseTravelSpeed(member);
+                for (const member of team) {
+                    if (this.raiseTravelSpeed(member)) noteStageRaises(context, member, { speed: 1 });
+                }
                 context.addMessage('dungeon.log.item.team-sped-up');
                 return true;
             }

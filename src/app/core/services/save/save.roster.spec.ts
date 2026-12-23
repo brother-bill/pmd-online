@@ -1,11 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { registerEvolution } from '@singularity/pmd-contracts';
-import { SaveService } from './save.service';
+import type { Withdrawal } from '@singularity/pmd-contracts';
+import { RosterFullError, SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
-import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
+import {
+    applyRosterQuery,
+    defaultRosterFilters,
+    ROSTER_SORTS,
+} from '../../../shared/lib/roster/roster-query';
+import type { RosterFilters } from '../../../shared/lib/roster/roster-query';
+import { speciesOfType } from '../../../shared/lib/roster/species-filter';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
 import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
@@ -85,6 +92,76 @@ describe('SaveService — roster cap (doc 28 §4)', () => {
         expect(prize.level).toBe(MAX_LEVEL);
         expect(wild.level).toBe(42);
         expect((await save.getRoster()).find(r => r.id === prize.id)?.level).toBe(MAX_LEVEL);
+    });
+
+    describe('the paths that used to skip the check (doc 93 §5.3)', () => {
+        const fullRoster = () => Array.from({ length: BALANCE.rosterCap }, (_, i) => entry({ id: `mon-${i}` }));
+        const vaultPikachu = (id = 'srv-7f3a-pikachu'): Withdrawal => ({
+            id: 9,
+            kind: 'pokemon',
+            status: 'claimed',
+            claimedAt: '2026-12-21T00:00:00.000Z',
+            ackedAt: null,
+            payload: {
+                kind: 'pokemon',
+                pokemon: {
+                    id,
+                    holder: 'vault',
+                    species: 'Pikachu',
+                    dexNo: 25,
+                    shiny: false,
+                    gender: 'F',
+                    origin: 'raid',
+                    status: 'active',
+                    mirror: null,
+                    mirrorHash: null,
+                    releasedAt: null,
+                    createdAt: '2026-12-20T00:00:00.000Z',
+                },
+            },
+        });
+
+        it('a Trade Post or parcel Pokémon waits at the Post, its ack unclaimed', async () => {
+            const { save } = setup(fullRoster());
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toEqual({ applied: false, reason: 'roster-full' });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+            // Unclaimed here, so the recovery list brings it back once there is room.
+            expect(await save.hasCollected(9)).toBe(false);
+        });
+
+        it('a withdrawal this roster already holds takes no room, so its replay lands', async () => {
+            const roster = fullRoster();
+            roster[0] = entry({ id: 'srv-7f3a-pikachu' });
+            const { save } = setup(roster);
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toEqual({
+                applied: true,
+                kind: 'pokemon',
+                rosterId: 'srv-7f3a-pikachu',
+            });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
+
+        it('lands once a place is free', async () => {
+            const { save } = setup(fullRoster().slice(1));
+            expect(await save.applyVaultWithdrawal(vaultPikachu())).toMatchObject({ applied: true, kind: 'pokemon' });
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
+
+        it('a quiz retake brings no starter, and writes nothing', async () => {
+            const hero = profile({ heroRosterId: 'mon-0', quizCompletedAt: '2026-09-01T00:00:00.000Z', quizNature: 'Brave' });
+            const { save } = setup(fullRoster(), hero);
+            await expect(save.completeQuiz('Sassy', 'Riolu')).rejects.toBeInstanceOf(RosterFullError);
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+            expect(await save.getProfile()).toMatchObject({ heroRosterId: 'mon-0', quizNature: 'Brave' });
+        });
+
+        it('a retake below the cap still brings its starter', async () => {
+            const hero = profile({ heroRosterId: 'mon-0', quizCompletedAt: '2026-09-01T00:00:00.000Z', quizNature: 'Brave' });
+            const { save } = setup(fullRoster().slice(1), hero);
+            const riolu = await save.completeQuiz('Sassy', 'Riolu');
+            expect(riolu.species).toBe('Riolu');
+            expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+        });
     });
 
     it('reports usage for the cap meter', async () => {
@@ -485,5 +562,97 @@ describe('SaveService — paged roster query through the database', () => {
         });
         expect(page.rows).toEqual([]);
         expect(page.total).toBe(0);
+    });
+});
+
+describe('SaveService — duplicates (#7371)', () => {
+    const SPECIES = ['Pikachu', 'Eevee', 'Squirtle', 'Psyduck'];
+    const roster = Array.from({ length: 120 }, (_, i) =>
+        entry({
+            id: `mon-${String(i).padStart(3, '0')}`,
+            species: SPECIES[i % SPECIES.length],
+            level: (i % 50) + 1,
+            partySlot: i < 2 ? i : -1,
+            recruitedAt: new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString(),
+            origin: 'wild',
+            ...(i % 9 === 0 ? { shiny: true } : {}),
+            ...(i % 17 === 0 ? { favorite: true as const } : {}),
+        }),
+    ).concat(entry({ id: 'mew', species: 'Mew', origin: 'wild' }));
+    const filters = (overrides: Partial<RosterFilters> = {}): RosterFilters => ({
+        ...defaultRosterFilters(),
+        duplicates: true,
+        ...overrides,
+    });
+
+    it('answers every page as the pure query does', async () => {
+        const { save } = setup(roster);
+        const water = new Set(speciesOfType('Water'));
+        const cases = [
+            filters(),
+            filters({ shelf: 'storage' }),
+            filters({ shiny: true }),
+            filters({ type: 'Water' }),
+            filters({ species: 'duck', levelMin: 10 }),
+            filters({ species: 'zzzz-not-a-pokemon' }),
+        ];
+        for (const f of cases) {
+            for (const sort of ROSTER_SORTS) {
+                const q = { page: 1, pageSize: 10, sort, filters: f };
+                expect(await save.queryRoster(q)).toEqual(
+                    applyRosterQuery(roster, q, f.type ? water : null),
+                );
+            }
+        }
+        const typed = await save.queryRoster({
+            page: 0,
+            pageSize: 200,
+            sort: 'dex-asc',
+            filters: filters({ type: 'Water' }),
+        });
+        expect(typed.total).toBe(60);
+        expect(typed.rows.every(r => r.species === 'Squirtle' || r.species === 'Psyduck')).toBe(true);
+    });
+
+    it('leaves the RxDB path without counts when the filter is off', async () => {
+        const { save } = setup(roster);
+        const page = await save.queryRoster({
+            page: 0,
+            pageSize: 10,
+            sort: 'level-desc',
+            filters: defaultRosterFilters(),
+        });
+        expect(page.total).toBe(roster.length);
+        expect(page.copies).toBeUndefined();
+    });
+
+    it('offers the spares of every page, never an anchor from the profile', async () => {
+        const boxed = Array.from({ length: 130 }, (_, i) =>
+            entry({ id: `box-${String(i).padStart(3, '0')}`, level: 1, origin: 'wild' }),
+        );
+        const { save } = setup(
+            [entry({ id: 'keeper', partySlot: 1 }), ...boxed],
+            profile({ heroRosterId: 'box-000', partnerRosterId: 'box-001' }),
+        );
+        const spares = await save.spareDuplicates(filters());
+        expect(spares).toHaveLength(128);
+        expect(spares.some(r => ['keeper', 'box-000', 'box-001'].includes(r.id))).toBe(false);
+    });
+
+    it('narrows the spares by the filters, with the keeper chosen before them', async () => {
+        const { save } = setup([
+            entry({ id: 'best', level: 50, origin: 'wild' }),
+            entry({ id: 'low', level: 5, origin: 'wild' }),
+            entry({ id: 'duck-best', species: 'Psyduck', level: 50, origin: 'wild' }),
+            entry({ id: 'duck-low', species: 'Psyduck', level: 5, origin: 'wild' }),
+        ]);
+        const found = async (f: Partial<RosterFilters>) =>
+            (await save.spareDuplicates(filters(f))).map(r => r.id).sort();
+        expect(await found({})).toEqual(['duck-low', 'low']);
+        expect(await found({ type: 'Water' })).toEqual(['duck-low']);
+        // The level band hides both keepers; the lower copies are still spares…
+        expect(await found({ levelMax: 10 })).toEqual(['duck-low', 'low']);
+        // …and a band that shows only the keepers offers nobody.
+        expect(await found({ levelMin: 40 })).toEqual([]);
     });
 });

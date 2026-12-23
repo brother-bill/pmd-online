@@ -202,6 +202,22 @@ describe('half EXP for a foe felled by regular attacks alone', () => {
         expect(h.gained()).toBe(award(false));
     });
 
+    it('a party floor pays our own kill, and a shared one, as what the floor could hold', async () => {
+        // A host that took the floor over fells foes another game placed.
+        const own = harness();
+        own.engine.partyFoeWorth = foe => ({ ...foe, level: 2 });
+        own.enemy.stats.hp = 0;
+        await own.engine.defeatEntity(own.enemy, own.player);
+        expect(own.gained()).toBeGreaterThan(0);
+        expect(own.gained()).toBeLessThan(award(false));
+
+        const none = harness();
+        none.engine.partyFoeWorth = () => null;
+        (none.engine as unknown as { running: boolean }).running = true;
+        await none.engine.awardSharedExperience({ speciesName: 'Blissey', level: 100 });
+        expect(none.gained()).toBe(0);
+    });
+
     it('a no-XP run (the dojo) pays nothing either way', async () => {
         const h = harness();
         h.engine.setXpDisabled(true);

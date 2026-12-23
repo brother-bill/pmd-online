@@ -1,6 +1,7 @@
-import { applyEvent, floorStateHash, initialFloorState, seedEscorts } from './floor-state';
-import type { EscortLiveState } from './floor-state';
+import { applyEvent, floorStateHash, initialFloorState, seedEnemies, seedEscorts, upsertPeer } from './floor-state';
+import type { EscortLiveState, FloorSimState } from './floor-state';
 import { FloorHost } from './floor-host';
+import type { FloorEvent, ReplicatedHit } from './protocol';
 import { parseFloorEvent, parseFloorIntent, parseFloorSnapshot } from './parse';
 
 const escort: EscortLiveState = {
@@ -118,5 +119,107 @@ describe('shared mission escorts (ticket #848)', () => {
             const event = { floor: 1, seq: seq + 1, body };
             expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
         }
+    });
+});
+
+/**
+ * A bodyguard job (#7152): its client (`escort-<id>`) and its attacker
+ * (`outlaw-<id>`) share the floor. The scene's half is `bodyguard-job.spec.ts`.
+ */
+describe("a bodyguard job's attacker falls", () => {
+    const JOB = escort.missionId;
+    const ATTACKER = `outlaw-${JOB}`;
+    const PLAIN = 'daily-outlaw';
+    const attackerHit: ReplicatedHit = { targetEnemyId: ATTACKER, damage: 9, hpAfter: 0, fainted: true };
+    const clientHit: ReplicatedHit = { targetEscortId: escort.escortId, damage: 16, hpAfter: 0, fainted: true };
+
+    function floor(): FloorSimState {
+        let state = initialFloorState(2, 'host', [JOB, PLAIN]);
+        state = upsertPeer(state, 'host', { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, 'peer', { x: 6, y: 5 }, 0);
+        state = seedEscorts(state, [escort]);
+        return seedEnemies(state, [ATTACKER, `outlaw-${PLAIN}`].map((enemyId, at) => ({
+            enemyId, pos: { x: 7, y: 5 + at }, dir: 'left', species: 'Zubat', level: 6, shiny: false,
+        })));
+    }
+
+    /** The floor's host, issuing after what `state` has seen (a repeated seq is ignored). */
+    const hostOn = (state: FloorSimState) => new FloorHost(2, state.seq);
+    const strike = (state: FloorSimState, hits: ReplicatedHit[], defeats = [ATTACKER]) =>
+        hostOn(state).resolvedStrike(state, 'peer', 5, {
+            moveName: 'Swift', direction: 'right', at: { x: 6, y: 5 },
+            strikes: [{ vfx: [], hits }], log: [], defeats, hitDelayMs: 0, animMs: 0,
+        });
+    const kinds = (events: FloorEvent[]) => events.map(event => event.body.kind);
+    const log = (events: FloorEvent[]) => (events[0].body as { log: unknown[] }).log;
+    const complete = (state: FloorSimState, missionId = JOB) =>
+        hostOn(state).validate(state, 'peer', { kind: 'completeMission', missionId });
+    const beaten = (state: FloorSimState) =>
+        hostOn(state).validate(state, 'peer', { kind: 'defeatEnemy', enemyId: ATTACKER, byPlayer: false })
+            .reduce(applyEvent, state);
+
+    it('to a strike, with the client standing: the job is done under its own line, and the client leaves the floor', () => {
+        const state = floor();
+        const events = strike(state, [attackerHit]);
+        expect(kinds(events)).toEqual(expect.arrayContaining(['strikeResolved', 'enemyDefeated', 'missionCompleted']));
+        expect(log(events)).toEqual([
+            { key: 'dungeon.log.mission.attacker-defeated', params: { target: 'Zubat', name: 'Bidoof' } },
+        ]);
+        for (const event of events) expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        const after = events.reduce(applyEvent, state);
+        expect(after.completedMissions).toEqual([JOB]);
+        expect(after.escorts).toEqual({});
+        // Nobody to carry down, and the trap report behind it is a repeat.
+        expect(applyEvent(after, hostOn(after).carryEscorts()).carriedEscorts).toEqual({});
+        expect(complete(after)).toEqual([]);
+        expect(parseFloorSnapshot(JSON.parse(JSON.stringify(after)))).toEqual(after);
+    });
+
+    it.each([['the attacker first', [attackerHit, clientHit]], ['the client first', [clientHit, attackerHit]]])(
+        'in the strike that fells the client, %s: nothing is completed or said', (_order, hits) => {
+            const state = floor();
+            const events = strike(state, hits);
+            expect(kinds(events)).toEqual(expect.arrayContaining(['enemyDefeated', 'escortDefeated']));
+            expect(kinds(events)).not.toContain('missionCompleted');
+            expect(log(events)).toEqual([]);
+            const after = events.reduce(applyEvent, state);
+            expect(after.completedMissions).toEqual([]);
+            expect(complete(after)).toEqual([]);
+        },
+    );
+
+    it('after the client fell: neither a strike nor the reported completion pays', () => {
+        const down = applyEvent(floor(), new FloorHost(2).defeatEscort(escort.escortId));
+        const events = strike(down, [attackerHit]);
+        expect(kinds(events)).not.toContain('missionCompleted');
+        expect(log(events)).toEqual([]);
+        expect(complete(beaten(down))).toEqual([]);
+        // HP ordered to 0 with the defeat still to come counts as down.
+        expect(complete(beaten(applyEvent(floor(), new FloorHost(2).setEscortHp(escort.escortId, 0))))).toEqual([]);
+        // A Reviver Seed stands it back up, and the job with it.
+        const both = beaten(down);
+        const revived = applyEvent(both, hostOn(both).reviveEscort(escort.escortId, 20));
+        expect(kinds(complete(revived))).toEqual(['missionCompleted']);
+    });
+
+    it("to a trap: the reported completion pays, and not while the attacker stands", () => {
+        const state = floor();
+        expect(complete(state)).toEqual([]);
+        expect(kinds(complete(beaten(state)))).toEqual(['missionCompleted']);
+        // Nobody could place the attacker: the arrival is the completion.
+        const alone = seedEscorts(initialFloorState(2, 'host', [JOB]), [escort]);
+        expect(kinds(complete(alone))).toEqual(['missionCompleted']);
+    });
+
+    it('an outlaw beside it is judged on its own, whatever became of the client', () => {
+        const down = applyEvent(floor(), new FloorHost(2).defeatEscort(escort.escortId));
+        const events = strike(down, [{ ...attackerHit, targetEnemyId: `outlaw-${PLAIN}` }], [`outlaw-${PLAIN}`]);
+        expect(log(events)).toEqual([{ key: 'dungeon.log.mission.outlaw-defeated' }]);
+        expect(events.reduce(applyEvent, down).completedMissions).toEqual([PLAIN]);
+        expect(events.reduce(applyEvent, down).escorts).toEqual(down.escorts);
+        // Reported by itself, it waits for its own outlaw to be down too.
+        expect(complete(floor(), PLAIN)).toEqual([]);
+        const fell = events.filter(event => event.body.kind === 'enemyDefeated').reduce(applyEvent, down);
+        expect(kinds(complete(fell, PLAIN))).toEqual(['missionCompleted']);
     });
 });

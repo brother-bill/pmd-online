@@ -1,6 +1,8 @@
+import type { TypeName } from '@pkmn/data';
 import { movementCornersClear, movementWallBlocker, reachFor } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
@@ -13,12 +15,12 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
+import { bagMatchupsOf, battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { traversalOf } from './terrain-traversal';
-import { RangeResolver, passesWallCorner } from './range-resolver';
+import { RangeResolver, liveMoveReach, passesWallCorner } from './range-resolver';
 import {
     iqEfficiencyExpert,
     iqExpGoGetter,
@@ -98,6 +100,7 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
+import { hasLiveType, lacksTypeCost, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
  * PMD-faithful enemy AI.
@@ -186,6 +189,18 @@ type GrantedState = StatusType | 'decoy';
  * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
  * Torment and Disable are known here without being named here.
  */
+/**
+ * The self-cast state a defensive or reactive move lays on this board
+ * (`DEFENSIVE_STATUS_MOVES`), or undefined. Shell Trap lays its trap only
+ * where one can be sprung (`trapsSpring`, doc 83 §3.15); anywhere else (a
+ * party floor, the Colosseum, no board) it is the strike it casts as.
+ */
+function selfStateOnBoard(moveName: string, context: TurnEngineContext | undefined): StatusType | undefined {
+    const state = DEFENSIVE_STATUS_MOVES[moveName];
+    if (state && answersWithStrike(moveName) && context?.trapsSpring?.() !== true) return undefined;
+    return state;
+}
+
 function grantedStateOf(moveName: string): GrantedState | null {
     const defensive = DEFENSIVE_STATUS_MOVES[moveName];
     if (defensive) return defensive;
@@ -197,6 +212,30 @@ function grantedStateOf(moveName: string): GrantedState | null {
     if (!dex) return null;
     if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
     return dex.status ? mapDexStatus(dex.status) : null;
+}
+
+/**
+ * What laying a type change on one of the foes is worth: a status turn when
+ * it raises the most one of the user's own damaging moves does to a foe,
+ * nothing otherwise. Reads each foe as it would be with the state on it.
+ */
+function typeChangeShare(s: StatusMoveSituation, state: StatusType): number {
+    const gen = pmdGenerations.get(9);
+    const best = (types: readonly TypeName[]): number =>
+        s.user.moves.reduce((max, name) => {
+            try {
+                const move = getPMDMove(name);
+                if (move.category === 'Status') return max;
+                const type = abilityMoveType(s.user, move);
+                return Math.max(max, types.length > 0 ? calcPMDTypeEffectiveness(type, [...types], gen) : 1);
+            } catch {
+                return max;
+            }
+        }, 0);
+    const helps = s.targets.some(
+        t => !hasStatus(t, state) && !typeStateChangesNothing(t, state) && best(typesUnder(t, state)) > best(liveTypes(t)),
+    );
+    return helps ? BALANCE.aiStatusMoveScore : 0;
 }
 
 /**
@@ -239,6 +278,10 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 ? BALANCE.aiReactiveScoreMatched
                 : BALANCE.aiReactiveScoreUnmatched,
         metalBurst: () => BALANCE.aiReactiveScoreMatched,
+        // Shell Trap's trap holds until the user's next turn, and only a foe
+        // next to it can spring it, by any physical move or the regular
+        // attack, which every foe has (doc 83 §3.15).
+        shellTrap: s => (s.nearest <= 1 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -252,7 +295,7 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         curse: s =>
             // Non-Ghost Curse is the self-cast stat trade, not a bleed — it
             // is steady utility and costs no HP, so it scores like one.
-            !s.user.stats.types.includes('Ghost')
+            !hasLiveType(s.user, 'Ghost')
                 ? BALANCE.aiDefensiveUtilityScore
                 : scoreIfAnyTargetLacks(s, 'curse', BALANCE.aiCurseScore),
         taunt: s =>
@@ -309,7 +352,7 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // `apply` refuses those outright — so the score has to ask the same
         // question or the AI would spend turns being refused.
         exposed: s =>
-            s.targets.some(t => !hasStatus(t, 'exposed') && t.stats.types.includes('Ghost'))
+            s.targets.some(t => !hasStatus(t, 'exposed') && hasLiveType(t, 'Ghost'))
                 ? BALANCE.aiExposedScoreMatched
                 : BALANCE.aiLockScoreUnmatched,
         // Magnet Rise is a self-cast type immunity: worth a turn only against
@@ -335,6 +378,23 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
         // never a move (the move Charge only raises a stage here).
         charged: undefined,
+        // Wide Open (doc 83 §3.11): Glaive Rush lays it on its own user as
+        // the price of a damaging move, never a cast there is a weight for.
+        wideOpen: undefined,
+        // Grounded (doc 83 §3.11): Smack Down and Thousand Arrows lay it as
+        // a damaging move's rider, never a cast there is a weight for.
+        grounded: undefined,
+
+        // The type changes laid on a foe (doc 98): worth a turn only when
+        // the foe's new types take more from one of the user's own moves. A
+        // Soak from a body with no Electric or Grass move helps nobody.
+        soaked: s => typeChangeShare(s, 'soaked'),
+        magicPowdered: s => typeChangeShare(s, 'magicPowdered'),
+        forestCursed: s => typeChangeShare(s, 'forestCursed'),
+        trickOrTreated: s => typeChangeShare(s, 'trickOrTreated'),
+        // Laid on the user by Double Shock and Roost, never a cast of its own.
+        discharged: undefined,
+        roosting: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones
@@ -383,6 +443,8 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 : 0,
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
         healBlock: undefined,
+        // Throat Chop rides a damaging move only; no status move lays it.
+        throatChop: undefined,
 
         // ─── Doc 83 §3.14: the team guards ───
         // Each turns one kind of move from the team in the room, so each is
@@ -605,7 +667,7 @@ function worthAStatusTurn(foe: DungeonEntity): boolean {
  */
 function foeFacingState(user: DungeonEntity, moveName: string): StatusType | null {
     if (SELF_SETUP_MOVES[moveName] || DEFENSIVE_STATUS_MOVES[moveName]) return null;
-    if (moveName === CURSE_MOVE && !user.stats.types.includes('Ghost')) return null;
+    if (moveName === CURSE_MOVE && !hasLiveType(user, 'Ghost')) return null;
     let move;
     try {
         move = getPMDMove(moveName);
@@ -629,7 +691,7 @@ function statusMoveTypeShielded(moveName: string, target: DungeonEntity): boolea
     const dex = pmdGenerations.get(9).moves.get(moveName);
     if (dex?.category !== 'Status') return false;
     // Overcoat's powder immunity is `statusMoveTurnedAway`'s.
-    return !!dex.flags.powder && target.stats.types.includes('Grass');
+    return !!dex.flags.powder && hasLiveType(target, 'Grass');
 }
 
 /**
@@ -878,6 +940,7 @@ function sureDamage(
             attackerAbilities: activeAbilities(attacker),
             defenderAbilities: activeAbilities(foe),
             ...(isExposed(foe) ? { defenderExposed: true } : {}),
+            ...bagMatchupsOf(attacker),
             attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
@@ -891,6 +954,7 @@ function sureDamage(
             ...strongWindsOf(context, attacker, foe),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
+            ...retypedContext(attacker, foe),
             attackerIq: attacker.stats.iq ?? 0,
             attackerHoldsItem: !!attacker.heldItem,
         });
@@ -1047,6 +1111,22 @@ export class EnemyAI {
         // its turn normally, which is the same concession `orders.flee` makes.
         if (player && !movementOnly && hasStatus(entity, 'terrified')) {
             const away = this.retreatStep(entity, player.position, context, moveWalkable);
+            if (away) {
+                this.updateMemory(entity, player.position, true);
+                return away;
+            }
+        }
+
+        // A wild Pokémon marked as a runner (`EntityStats.runsFromFoes`) backs
+        // away from the foe it sees, over tiles that foe could stand on too:
+        // free to cross water or enter walls, a flyer circled a pool and a
+        // Ghost sat in the rock, and a melee team never reached either
+        // (`runs-from-foes.spec.ts`). Cornered, it falls through to its normal
+        // turn and fights, the same concession as above. Draws nothing.
+        if (player && entity.stats.runsFromFoes && isEnemy(entity)) {
+            const followable = (pos: GridPosition) =>
+                moveWalkable(pos) && (context.isWalkableFor?.(player, pos) ?? context.isWalkable(pos));
+            const away = this.retreatStep(entity, player.position, context, followable);
             if (away) {
                 this.updateMemory(entity, player.position, true);
                 return away;
@@ -1302,7 +1382,7 @@ export class EnemyAI {
                     if (dx !== 0 && dy !== 0) {
                         let moveCutsCorners = false;
                         try {
-                            moveCutsCorners = passesWallCorner(getPMDMove(bestMove), 'ai');
+                            moveCutsCorners = passesWallCorner(liveMoveReach(bestMove, getPMDMove(bestMove), entity, context), 'ai');
                         } catch {
                             /* default false */
                         }
@@ -1503,7 +1583,7 @@ export class EnemyAI {
         return entity.moves.some(moveName => {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
             try {
-                return passesWallCorner(getPMDMove(moveName), 'ai');
+                return passesWallCorner(liveMoveReach(moveName, getPMDMove(moveName), entity, context), 'ai');
             } catch {
                 return false;
             }
@@ -2097,7 +2177,8 @@ export class EnemyAI {
          * and ranks below a decoy. An Invisible holder is still walked past
          * by the checks below: standing out is no use to one nobody can see.
          * Read through `heldBonuses`, so Klutz turns it off. A party peer's
-         * mirror holds the item its last `CombatSheet` named.
+         * mirror holds the item its presence names (`hi`) from the first
+         * tick, and its last `CombatSheet` re-states it.
          */
         let gaggle: DungeonEntity | undefined;
         let gaggleDist = Infinity;
@@ -2295,7 +2376,8 @@ export class EnemyAI {
         let allies = 0;
         for (const t of caught) {
             if (t.stats.hp <= 0 || t.id === entity.id) continue;
-            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), t.stats.types, gen) : 1;
+            const types = [...liveTypes(t)];
+            const eff = types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), types, gen) : 1;
             if (areHostile(entity, t)) foes += eff;
             else allies += eff;
         }
@@ -2334,7 +2416,7 @@ export class EnemyAI {
             // — spend the turn on yourself — and because its whole weighting
             // is about the distance to the nearest foe, which this branch is
             // the only one that consults.
-            const state = SELF_SETUP_MOVES[moveName] ?? DEFENSIVE_STATUS_MOVES[moveName] ?? null;
+            const state = SELF_SETUP_MOVES[moveName] ?? selfStateOnBoard(moveName, context) ?? null;
             if (!state || this.setupAlreadyUp(entity, state, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;
@@ -2493,7 +2575,7 @@ export class EnemyAI {
         const gen = pmdGenerations.get(9);
         let best: { category: 'Physical' | 'Special'; score: number } | null = null;
         for (const moveName of entity.moves) {
-            if (DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (selfStateOnBoard(moveName, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             let move;
             try {
@@ -2503,8 +2585,9 @@ export class EnemyAI {
             }
             if (move.category === 'Status') continue;
             let score = move.basePower || 40;
-            if (foe.stats.types.length > 0) {
-                const effectiveness = calcPMDTypeEffectiveness(abilityMoveType(entity, move), foe.stats.types, gen);
+            const types = [...liveTypes(foe)];
+            if (types.length > 0) {
+                const effectiveness = calcPMDTypeEffectiveness(abilityMoveType(entity, move), types, gen);
                 if (effectiveness > 1) score *= 1.5;
                 else if (effectiveness < 1 && effectiveness > 0) score *= 0.5;
             }
@@ -2535,7 +2618,10 @@ export class EnemyAI {
                 continue;
             }
 
-            if (move.range === 'front-1' || move.range === 'self') continue;
+            // The floor's reach, not the row's: Grassy Glide on Grassy
+            // Terrain is a dash (`liveMoveReach`).
+            const range = liveMoveReach(moveName, move, entity, context).range;
+            if (range === 'front-1' || range === 'self') continue;
             if (move.category === 'Status') continue;
             // BP cap by dungeon level (balance.config.ts): capped-out moves are
             // treated as unknown so early dungeons feel like early dungeons.
@@ -2554,8 +2640,9 @@ export class EnemyAI {
             // No friendly fire from the AI: a room-wide move that would also
             // wash over its own side is simply not an option this turn.
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
-            // Nor is an explosion that Damp or rain would stop.
-            if (explosionFizzles(entity, moveName, context)) continue;
+            // Nor is an explosion that Damp or rain would stop, nor a Double
+            // Shock with no Electric left to spend.
+            if (explosionFizzles(entity, moveName, context) || lacksTypeCost(entity, moveName)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -2602,8 +2689,9 @@ export class EnemyAI {
             return 0;
         }
         let score = move.basePower || 40;
-        if (target.stats.types.length > 0) {
-            const eff = calcPMDTypeEffectiveness(abilityMoveType(entity, move), target.stats.types, pmdGenerations.get(9));
+        const types = [...liveTypes(target)];
+        if (types.length > 0) {
+            const eff = calcPMDTypeEffectiveness(abilityMoveType(entity, move), types, pmdGenerations.get(9));
             if (eff > 1) score *= 1.5;
             else if (eff < 1 && eff > 0) score *= 0.5;
         }
@@ -2812,6 +2900,8 @@ export class EnemyAI {
         // that reaches nobody is never cast: `eosReaches` asks the blast's
         // own square (doc 83 §3.16).
         if (explosionFizzles(entity, moveName, context)) return null;
+        // So is a Double Shock with no Electric left to spend (doc 98).
+        if (lacksTypeCost(entity, moveName)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -2832,7 +2922,11 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (isAdjacent(entity.position, target.position) && !passesWallCorner(move, 'ai') && !this.diagonalClear(entity, target, isWalkable)) {
+        if (
+            isAdjacent(entity.position, target.position) &&
+            !passesWallCorner(liveMoveReach(moveName, move, entity, context), 'ai') &&
+            !this.diagonalClear(entity, target, isWalkable)
+        ) {
             return false;
         }
         const facing = entity.direction;
@@ -2907,6 +3001,8 @@ export class EnemyAI {
             }
             // An explosion that Damp or rain would stop does nothing at all.
             if (context && explosionFizzles(entity, moveName, context)) continue;
+            // Nor does a Double Shock with no Electric left to spend (doc 98).
+            if (lacksTypeCost(entity, moveName)) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -2933,10 +3029,11 @@ export class EnemyAI {
             const nveMult = weakTypePicker ? 0.25 : 0.5;
             const erratic = iqErraticPlayer(entity);
             for (const target of targets) {
-                if (target.stats.types.length > 0) {
+                const types = [...liveTypes(target)];
+                if (types.length > 0) {
                     const effectiveness = calcPMDTypeEffectiveness(
                         abilityMoveType(entity, move),
-                        target.stats.types,
+                        types,
                         gen,
                         erratic,
                     );
@@ -2983,8 +3080,10 @@ export class EnemyAI {
     ): boolean {
         // Counter / Mirror Coat / Metal Burst keep a damaging category
         // (it is the category they answer), but casting one deals
-        // nothing: they are scored as the self-cast states they are.
-        const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+        // nothing: they are scored as the self-cast states they are. Shell
+        // Trap is one too, where a trap can be sprung (`trapsSpring`);
+        // anywhere else it is the strike it casts as (doc 83 §3.15).
+        const reactiveState = move.category !== 'Status' ? selfStateOnBoard(moveName, context) : undefined;
         if (reactiveState) {
             if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
                 statusMoves.push(moveName);
@@ -3434,7 +3533,7 @@ export class EnemyAI {
             } catch {
                 continue;
             }
-            if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (move.category === 'Status' || selfStateOnBoard(moveName, context)) continue;
             if (moveDamageRule(move.id) === 'ohko') continue;
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.

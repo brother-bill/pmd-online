@@ -12,10 +12,12 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -23,7 +25,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
-import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
@@ -46,18 +48,41 @@ import { worldRoomCounts } from '../../../multiplayer/lib/world-room-population'
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
-import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
-import { describeItem } from '../../../../shared/config/item-registry';
-import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { describeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import {
+    EXCLUSIVE_BAG_KEYS,
+    exclusiveHelpsLine,
+    teamHelpedBy,
+} from '../../../../shared/lib/items/exclusive-team-helps';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
+import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
-import { rankForRp } from '../../../dungeon/lib/progression';
+import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
+import { MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
+import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
+import {
+    moveRowAriaLabel,
+    moveRowFacts,
+    type MoveRowChain,
+    type MoveRowFacts,
+    type MoveRowPp,
+} from '../../../../shared/components/move-row/move-row-label';
+import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
+import { learnerNamesOf, tmLearners, type TmLearners } from '../../lib/tm-learners';
+import { chainGlyph, normalizeMoveLinks, rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -66,21 +91,36 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../shared/config/rank.config';
-import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../../shared/lib/team/team-name';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 
+/** What a Moves page row hands `app-move-row` (doc 85 §3), and where the move sits in a chain. */
+interface HubMoveRow extends MoveRowFacts {
+    /** The leader's PP as the save has it, full where it has none. */
+    pp: MoveRowPp;
+    /** The chain bracket drawn outside the row, or '' for a move in no chain. */
+    bracket: string;
+    /** The same bracket in words, for the row's name. */
+    chain: MoveRowChain;
+}
+
 /** One browsable entry — a bag item or a leader move (doc 29 §7b). */
 interface MenuEntry {
     key: string;
     label: string;
-    /** The right-hand column: a stack count, or '' for a move. */
-    aside: string;
+    /** A move's row; none for an item. */
+    move?: HubMoveRow;
+    /** A bag stack's count, drawn by its bag row (doc 85 §4). */
+    count?: number;
+    /** A bag item town can use or give (`isTownUsable`): the row's Usable marker. */
+    townUse?: boolean;
     /** A move's rank chip and exp bar (doc 87 §7); none for an item or a move that does not rank. */
     rank?: MoveRankProgress;
+    /** An exclusive item (doc 88 §6): its row's name says "works from the bag", as its marker does. */
+    exclusive?: boolean;
 }
 
 /**
@@ -89,6 +129,11 @@ interface MenuEntry {
  * of buttons driven by `selectedIndex`, which wrap.
  */
 type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'travel' | 'online' | 'friends';
+
+/** Each menu's item box id, so two menus on one page never share one. */
+let nextItemBoxId = 0;
+/** Each menu's move box id, likewise. */
+let nextMoveBoxId = 0;
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -340,12 +385,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdCursorRailComponent,
         RankBadgeComponent,
         PokePurseComponent,
-        AutoScrollOverflowDirective,
         PmdBandSheetDirective,
         LibGameCountComponent,
         HudDockItemDirective,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        BagRowComponent,
+        ItemBoxComponent,
+        MoveBoxComponent,
+        MoveRowComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -647,17 +695,45 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             [class.selected]="slot.active"
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : moveRowLabel(entry)"
+                            [attr.aria-describedby]="slot.active ? (menuState() === 'items' ? itemBoxId : moveBoxId) : null"
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
-                            <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
-                            <!-- A move's rank (doc 87 §7). The button takes
-                                 its name from its content, so the meter's
-                                 hidden words join it. -->
-                            @if (entry.rank; as rank) {
-                            <app-move-rank-meter [progress]="rank" />
-                            }
-                            @if (entry.aside) {
-                            <span class="item-count">{{ entry.aside }}</span>
+                            @if (menuState() === 'items') {
+                            <!-- The bag row (doc 85 §4): the sprite, the name, a
+                                 TM's type badge, an exclusive item's
+                                 works-from-the-bag marker (doc 88 §6), Usable
+                                 (a star AND the word) where town can use it,
+                                 and the count, each word in the row's
+                                 aria-label too. -->
+                            <app-bag-row
+                                [itemId]="entry.key"
+                                [name]="entry.label"
+                                [count]="entry.count ?? 0"
+                                [townUse]="!!entry.townUse" />
+                            } @else if (entry.move; as move) {
+                            <!-- The move row (doc 85 §3), as the dungeon's
+                                 Moves page draws it: the chain bracket
+                                 outside the row, the rank (doc 87 §7) in its
+                                 marks. The button's aria-label says all of
+                                 it in words (moveRowLabel). -->
+                            <span class="move-entry">
+                                @if (move.bracket) {
+                                <span class="link-mark" aria-hidden="true">{{ move.bracket }}</span>
+                                }
+                                <app-move-row
+                                    [name]="entry.label"
+                                    [type]="move.type"
+                                    [category]="move.category"
+                                    [power]="move.power"
+                                    [pp]="move.pp"
+                                    [state]="moveStateWord(move)"
+                                    [stateAlert]="move.pp.now <= 0">
+                                    @if (entry.rank; as rank) {
+                                    <app-move-rank-meter [progress]="rank" />
+                                    }
+                                </app-move-row>
+                            </span>
                             }
                         </button>
                     </li>
@@ -667,10 +743,37 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             </div>
             }
             @if (browsing()) {
-            <!-- Fixed-height slot: hover swaps the text without resizing the
-                 menu (a growing info line shifted rows under the cursor and
-                 hover-looped between two entries) -->
-            <div class="menu-info">{{ infoText() }}</div>
+            <!-- Inside the browsing block, so it reads the list's cursor only
+                 once the list above has its inputs. -->
+            @if (boxItemKey(); as key) {
+            <!-- The item box (doc 85 §4) in the info line's place on the Bag:
+                 fixed height, following the cursor as the info line did, and
+                 the cursor row's description (aria-describedby). In the band
+                 sheet it is docked at the foot, under the list. -->
+            <app-item-box
+                class="menu-info item-box"
+                [attr.id]="itemBoxId"
+                [itemId]="key"
+                [name]="getItemName(key)"
+                [description]="describeItem(key)"
+                [helps]="boxHelps()"
+                [learners]="boxLearners()"
+                [townHint]="boxTownHint()" />
+            } @else if (boxMove(); as move) {
+            <!-- The move box (doc 85 §3) in the info line's place on Moves:
+                 fixed height, following the cursor, the cursor row's
+                 description (aria-describedby). Town has no PP, so the box
+                 shows the move's own max. -->
+            <app-move-box
+                class="menu-info move-box"
+                [attr.id]="moveBoxId"
+                [move]="move"
+                [rankPoints]="boxMoveRankPoints()" />
+            } @else {
+            <!-- Fixed-height slot, empty with no move to show, so the menu
+                 keeps its height -->
+            <div class="menu-info"></div>
+            }
             }
         </div>
         </ng-template>
@@ -689,7 +792,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             }
 
             /* The Bag's title strip: the slot count and Sort together at the
-               right end. In the band sheet Sort takes the sheet's 44px. */
+               right end. In the band sheet Sort takes the sheet's 44px,
+               wide as well as tall (ui-scale-probe's portrait phone). */
             .title-tools {
                 display: inline-flex;
                 align-items: center;
@@ -698,6 +802,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 
             .sheet app-bag-sort-button {
                 --bag-sort-min-h: 44px;
+                --bag-sort-min-w: 44px;
             }
 
             .rank-line {
@@ -771,13 +876,29 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 }
             }
 
-            /* One line, panned rather than ellipsed (appAutoScrollLine,
-               which owns the overflow): a hub station's name is the only
-               thing distinguishing one menu row from the next, and the row
-               may not grow a second line without breaking the window. */
+            /* One line: the row may not grow a second. */
             .item-name {
                 min-width: 0;
                 white-space: nowrap;
+            }
+
+            /* A move's row (doc 85 §3): the chain bracket, then app-move-row
+               across the rest, on the row's own line box (line-height 1), so
+               the badge and the glyphs never make one row taller. */
+            .move-entry {
+                display: flex;
+                align-items: center;
+                flex: 1 1 auto;
+                min-width: 0;
+                --move-row-block-size: 1em;
+            }
+
+            /* The chain bracket, as the dungeon's Moves page draws it. */
+            .link-mark {
+                flex: none;
+                width: 1em;
+                margin-right: 2px;
+                color: var(--pmd-gold);
             }
 
             /* The Travel row's right-hand side: You are here and the room's
@@ -804,6 +925,19 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .ground-menu.sheet .pane.short {
                 flex: none;
                 min-height: 0;
+            }
+
+            /* The Bag in the sheet (doc 85 §5): its rows are the sheet's
+               44px rows (pmd-menu-panel.scss), and the row's count and
+               markers are no smaller than the sheet's 14px floor. */
+            .ground-menu.sheet {
+                --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
+            }
+
+            /* A move row's PP and state word are 0.86 of its type, which has
+               to come out at the sheet's 14px floor. */
+            .ground-menu.sheet .move-entry {
+                font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
             }
 
             /* The rail's chevrons are the only way to page a windowed list
@@ -866,6 +1000,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 })
 export class HubMenuComponent {
     private readonly save = inject(SaveService);
+    private readonly crashReports = inject(CrashReportService);
     protected readonly hubMenu = inject(HubMenuService);
     private readonly journal = inject(HANDBOOK);
     protected readonly tutorialSkip = inject(TutorialSkipState);
@@ -901,8 +1036,11 @@ export class HubMenuComponent {
      * params.
      */
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -1022,6 +1160,10 @@ export class HubMenuComponent {
         max: this.bagCap(),
     }));
     protected readonly moves = signal<string[]>([]);
+    /** The leader's saved PP, one per move; undefined on a save that has none, which is fully rested. */
+    private readonly movePp = signal<readonly number[] | undefined>(undefined);
+    /** The leader's move links, one flag per gap in `moves` (`normalizeMoveLinks`). */
+    private readonly moveLinks = signal<readonly boolean[]>([]);
     /** The team's move rank points (the profile's `moveRanks`), read with the moves on open. */
     private readonly rankPoints = signal<Record<string, number>>({});
     /**
@@ -1032,6 +1174,37 @@ export class HubMenuComponent {
      * date with the rest of this menu, which is a snapshot taken on open).
      */
     protected readonly party = signal<PmdRosterEntry[]>([]);
+
+    /** The save's egg item bindings (doc 91 §6), read with the bag on open. */
+    private readonly eggBindings = signal<EggItemBinding[]>([]);
+    private readonly carriedEgg = inject(CARRIED_EGG);
+    private readonly doc = inject(DOCUMENT);
+
+    /** The "works from the bag" marker's word (doc 88 §6), which the row's name says too. */
+    private readonly exclusiveMarkKey = EXCLUSIVE_BAG_KEYS.marker;
+
+    /**
+     * The player's exclusive set as the bag hook would build it for this
+     * team (`exclusiveBagEntries`): what an egg item's binding is read from.
+     */
+    private readonly exclusiveSet = computed(() =>
+        exclusiveBagEntries(
+            this.bag().map(row => row.itemId),
+            this.eggBindings(),
+            this.party().map(member => member.id),
+        ),
+    );
+
+    /**
+     * "Helps: …" for an exclusive item (doc 88 §6): the members of the team
+     * the item helps, by the bag hook's own test (`teamHelpedBy`), named as
+     * the Team page names them.
+     */
+    private exclusiveHelps(itemId: string): string {
+        const team = this.party().map(member => ({ rosterId: member.id, species: member.species, member }));
+        const names = teamHelpedBy(itemId, team, this.exclusiveSet()).map(({ member }) => this.nameOf(member));
+        return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
+    }
 
     /**
      * The Travel row: the map we stand on can fast travel right now
@@ -1106,15 +1279,17 @@ export class HubMenuComponent {
             return this.shownBag().map(item => ({
                 key: item.itemId,
                 label: this.getItemName(item.itemId),
-                aside: `x${item.qty}`,
+                count: item.qty,
+                townUse: isTownUsable(item.itemId),
+                exclusive: isExclusiveItem(item.itemId),
             }));
         }
         if (this.menuState() === 'moves') {
             const points = this.rankPoints();
-            return this.moves().map(move => ({
+            return this.moves().map((move, i) => ({
                 key: move,
                 label: move,
-                aside: '',
+                move: this.moveRow(move, i),
                 rank: moveRankProgressFor(move, points[moveRankKey(move)] ?? 0) ?? undefined,
             }));
         }
@@ -1122,27 +1297,145 @@ export class HubMenuComponent {
     });
 
     /**
-     * Live info line for the row under the CURSOR (doc 08). The cursor is
-     * the list's, so this follows a d-pad press exactly as it follows the
-     * mouse — it used to read a `selectedIndex` the browse pages no longer
-     * keep.
+     * Slot `index` as its row draws it. The save's PP can be over the move's
+     * own max (a rank or an IQ skill raises it in a dungeon), and town shows
+     * the move's own, so it stops there.
      */
-    protected readonly infoText = computed(() => {
-        const state = this.menuState();
-        if (state !== 'items' && state !== 'moves') return '';
+    private moveRow(name: string, index: number): HubMoveRow {
+        const { maxPp } = getPMDMove(name);
+        const links = this.moveLinks();
+        return {
+            ...moveRowFacts(name),
+            pp: { now: Math.min(this.movePp()?.[index] ?? maxPp, maxPp), max: maxPp },
+            bracket: chainGlyph(links, index),
+            chain: links[index] ? 'next' : links[index - 1] ? 'previous' : null,
+        };
+    }
+
+    /** "No PP" on a dry move, the word beside its red PP, or ''. */
+    protected moveStateWord(move: HubMoveRow): string {
+        return move.pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
+    }
+
+    /**
+     * A move row's accessible name (`moveRowAriaLabel`): "Ember, Fire,
+     * Special, power 40, 25 of 25 PP, linked to the next move, Rank 2 of 5,
+     * 32 of 50 points".
+     */
+    protected moveRowLabel({ label, move, rank }: MenuEntry): string | null {
+        if (!move) return null;
+        const rankWords = rank ? moveRankAria(rank) : null;
+        return moveRowAriaLabel(
+            {
+                ...move,
+                name: label,
+                states: [this.moveStateWord(move)],
+                rank: rankWords ? this.t(rankWords.key, rankWords.params) : '',
+            },
+            (key, params) => this.t(key, params),
+        );
+    }
+
+    /** The move box's id, which the Moves page's cursor row is described by. */
+    protected readonly moveBoxId = `hub-move-box-${nextMoveBoxId++}`;
+
+    /**
+     * The move the move box shows (doc 85 §3): the row under the CURSOR on
+     * the Moves page, or null off it. The cursor is the list's, so this
+     * follows a d-pad press exactly as it follows the mouse.
+     */
+    protected readonly boxMove = computed<string | null>(() => {
+        if (this.menuState() !== 'moves') return null;
         const entries = this.entries();
-        if (entries.length === 0) return '';
-        const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        if (state === 'moves') {
-            const t = (key: string, params?: Record<string, string | number>): string => this.t(key, params);
-            const detail = moveRankDetail(entry.key, this.rankPoints()[moveRankKey(entry.key)] ?? 0, t);
-            return `${detail} — ${describeMove(entry.key, t)}`;
-        }
-        // A usable item says so FIRST, so the 4-line box never clips the cue.
-        if (!isTownUsable(entry.key)) return describeItem(entry.key);
-        const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
-        return `${this.t(cue)} ${describeItem(entry.key)}`;
+        if (entries.length === 0) return null;
+        return entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)].key;
     });
+
+    /** The team's rank points on the box's move (doc 87): a move never used is rank 1, 0 points. */
+    protected readonly boxMoveRankPoints = computed(() => {
+        const move = this.boxMove();
+        return move ? (this.rankPoints()[moveRankKey(move)] ?? 0) : undefined;
+    });
+
+    /** The item box's id, which the Bag's cursor row is described by. */
+    protected readonly itemBoxId = `hub-item-box-${nextItemBoxId++}`;
+    protected readonly describeItem = describeItem;
+
+    /** The item the Bag's item box shows: the stack under the cursor, or null off the Bag. */
+    protected readonly boxItemKey = computed<string | null>(() => {
+        if (this.menuState() !== 'items') return null;
+        const entries = this.entries();
+        if (entries.length === 0) return null;
+        return entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)].key;
+    });
+
+    /**
+     * The box's town cue (today's `story.town_use.menu_hint*`): what a
+     * press does with an item town can use or give, and '' for one it cannot.
+     */
+    protected readonly boxTownHint = computed(() => {
+        const key = this.boxItemKey();
+        if (!key || !isTownUsable(key)) return '';
+        return this.t(isTownGiveable(key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint');
+    });
+
+    /**
+     * Who the Bag's exclusive item helps ("Helps: …", doc 88 §6), or '' for
+     * any other item: the line the info box used to lead with.
+     */
+    protected readonly boxHelps = computed(() => {
+        const key = this.boxItemKey();
+        return key && isExclusiveItem(key) ? this.exclusiveHelps(key) : '';
+    });
+
+    /** The TM in the item box, if it shows one: the move its learners line is about. */
+    private readonly boxTmMove = computed(() => {
+        const key = this.boxItemKey();
+        return key ? bagTmFacts(key)?.move ?? null : null;
+    });
+
+    /** Who in the party can learn the box's TM, per move; a move with no row is still being read. */
+    private readonly boxLearnerSets = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    /** The species answers read so far, shared across moves (`tmLearners`' cache). */
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
+
+    /**
+     * The box's line about who in the party can learn its TM, in the purple
+     * counter's words (`tmLearnersSentence`), or "Checking…" while the
+     * learnset is read.
+     */
+    protected readonly boxLearners = computed(() => {
+        const move = this.boxTmMove();
+        if (!move) return '';
+        const found = this.boxLearnerSets().get(move);
+        return tmLearnersSentence(found && learnerNamesOf(found), (key, params) => this.t(key, params));
+    });
+
+    /**
+     * The bag row's accessible name: "Oran Berry, 3", "works from the bag"
+     * for an exclusive item (doc 88 §6), a TM's type, then "usable in town".
+     */
+    protected bagRowLabel(entry: MenuEntry): string {
+        const base = `${entry.label}, ${entry.count ?? 0}`;
+        return bagRowAriaLabel(
+            entry.exclusive ? `${base}, ${this.t(this.exclusiveMarkKey)}` : base,
+            { tmType: bagTmFacts(entry.key)?.type ?? null, townUse: entry.townUse },
+            (key, params) => this.t(key, params),
+        );
+    }
+
+    /** Ask the dex who in the party can learn `move`, once per menu open (the party is read on open). */
+    private loadBoxLearners(move: string): void {
+        if (this.boxLearnerSets().has(move)) return;
+        const party = this.party();
+        tmLearners(move, party, undefined, this.learnsetCache)
+            .then(found => {
+                // Dropped if the menu reread the party while the dex answered.
+                if (this.party() !== party) return;
+                this.boxLearnerSets.update(sets => new Map(sets).set(move, found));
+            })
+            .catch(this.crashReports.reportRejection('hub-menu: TM learners'));
+    }
 
     constructor() {
         // The Phaser town scene reads this to pause walking/interactions
@@ -1156,6 +1449,21 @@ export class HubMenuComponent {
             onCleanup(this.friends.watch());
         });
         effect(() => this.hubMenu.setFriendRequests(this.friendRequests()));
+
+        // The item box's TM (doc 85 §4): who in the party can learn it, read
+        // from the dex when the box first shows that disc. A new party read
+        // (the next open) starts the answers over.
+        effect(() => {
+            this.party();
+            untracked(() => this.boxLearnerSets.set(new Map()));
+        });
+        // After render: the move is read off the list's cursor, whose
+        // inputs are only set once the view has rendered.
+        afterRenderEffect(() => {
+            const move = this.boxTmMove();
+            this.party();
+            if (move) untracked(() => this.loadBoxLearners(move));
+        });
 
         // The sheet scrolls where the centered panel never had to: the band
         // under a 360x640 canvas is shorter than the main page with Skip,
@@ -1412,10 +1720,13 @@ export class HubMenuComponent {
     /** Bag/rank/moves snapshot on open — the hub mutates them via dialogs. */
     private async refreshData(): Promise<void> {
         try {
-            const [profile, bag, party] = await Promise.all([
+            const [profile, bag, party, bindings] = await Promise.all([
                 this.save.getProfile(),
                 this.save.getBag(),
                 this.save.getParty(),
+                // Egg items help only the Pokémon they hatched with (doc 91
+                // §6). A save that cannot answer binds nothing.
+                this.carriedEgg.itemBindings().catch((): EggItemBinding[] => []),
             ]);
             const leader = party.find(member => member.partySlot === 0);
             const rank = rankForRp(profile.rankPoints);
@@ -1426,9 +1737,13 @@ export class HubMenuComponent {
             this.banked.set(profile.bankMoney ?? 0);
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
-            this.moves.set(leader?.moves ?? []);
+            const moves = leader?.moves ?? [];
+            this.moves.set(moves);
+            this.movePp.set(leader?.pp);
+            this.moveLinks.set(BALANCE.linkedMovesEnabled ? normalizeMoveLinks(moves, leader?.moveLinks) : []);
             this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
+            this.eggBindings.set(bindings);
         } catch {
             /* menu still opens; lists stay empty */
         }
@@ -1614,7 +1929,7 @@ export class HubMenuComponent {
 
     protected openAudioSettings(): void {
         this.closeMenu();
-        this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+        this.dialogService.openDialog(SETTINGS_DIALOG);
     }
 
     /** Dev tools: the menu closes, so the hub has the pad. */
@@ -1649,7 +1964,7 @@ export class HubMenuComponent {
     }
 
     protected getItemName(itemId: string): string {
-        return ITEM_CONFIGS[itemId]?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /**
@@ -1701,7 +2016,7 @@ export class HubMenuComponent {
     }
 
     /**
-     * A row press: moves are usable, and so are a Gummi and a TM, on any
+     * A row press: moves are usable, and so are a Gummi, a TM and a vitamin, on any
      * Pokémon on the roster, and a held item is given to one to hold
      * (`TownItemUseDialogComponent`). Every other bag
      * entry stays view-only (doc 08): it is about a run, and the info line
@@ -1764,7 +2079,7 @@ export class HubMenuComponent {
             return;
         }
         // Most items are view-only: the info panel already describes the row
-        // the cursor is on. A Gummi or a TM opens its use (`activate`).
+        // the cursor is on. A Gummi, a TM or a vitamin opens its use (`activate`).
         const entries = this.entries();
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
         if (entry) this.activate(entry);

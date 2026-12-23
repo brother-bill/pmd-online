@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import {
     SAVE_SLOT_POINTER_KEY,
     activeSaveSlot,
@@ -10,6 +11,7 @@ import {
 } from './save-slot-pointer';
 import { LAST_SYNCED_KEY, readLastSynced, writeLastSynced } from '../sync/last-synced';
 import { GIFT_ACCEPT_LEDGER_KEY, readAcceptLedger, recordAccept } from '../grant/gift-rules';
+import { WORLD_MAP_HERE_KEY, WorldMapHereService } from '../../../features/town/services/world-map-here.service';
 import { LAST_RUN_LOG_KEY, readLastRunLog, writeLastRunLog, type LastRunLog } from '../../../features/dungeon/services/dungeon-run.service';
 
 function inSlot(slot: 1 | 2): void {
@@ -17,6 +19,12 @@ function inSlot(slot: 1 | 2): void {
         SAVE_SLOT_POINTER_KEY,
         JSON.stringify({ active: slot, started: [1, 2] }),
     );
+}
+
+/** The world map's marker as a fresh page reads it (the service reads storage when constructed). */
+function bootHere(): WorldMapHereService {
+    TestBed.resetTestingModule();
+    return TestBed.inject(WorldMapHereService);
 }
 
 describe('save slot pointer', () => {
@@ -60,11 +68,12 @@ describe('save slot pointer', () => {
         expect(slotScopedKey('pmd.sync.lastSynced', 1)).toBe('pmd.sync.lastSynced');
     });
 
-    it('scopes the sync stamp, the gift accept ledger and the last run log per slot', () => {
+    it('scopes the sync stamp, the gift accept ledger, the last run log and the map marker per slot', () => {
         writeLastSynced({ savedAt: 'one', contentHash: null, userId: 1 });
         recordAccept('gift-one', 1);
         const log: LastRunLog = { dungeonName: 'Tiny Woods', outcome: 'clear', floor: 3, lines: [], truncated: false };
         writeLastRunLog(localStorage, log);
+        bootHere().setOutTo('the-sealed-coast');
         const slotOneRun = localStorage.getItem(LAST_RUN_LOG_KEY);
 
         inSlot(2);
@@ -72,14 +81,19 @@ describe('save slot pointer', () => {
         expect(readLastSynced()).toBeNull();
         expect(readAcceptLedger()).toEqual([]);
         expect(readLastRunLog(localStorage)).toBeNull();
+        const here = bootHere();
+        expect(here.region()).toBeNull();
+        here.setOutTo('the-hometown-wilds');
         writeLastSynced({ savedAt: 'two', contentHash: null, userId: 1 });
         recordAccept('gift-two', 1);
         expect(localStorage.getItem(`${LAST_SYNCED_KEY}@slot2`)).toContain('two');
         expect(localStorage.getItem(`${GIFT_ACCEPT_LEDGER_KEY}@slot2`)).toContain('gift-two');
+        expect(localStorage.getItem(`${WORLD_MAP_HERE_KEY}@slot2`)).toBe('the-hometown-wilds');
 
         inSlot(1);
         expect(readLastSynced()?.savedAt).toBe('one');
         expect(readAcceptLedger().map(entry => entry.giftId)).toEqual(['gift-one']);
         expect(localStorage.getItem(LAST_RUN_LOG_KEY)).toBe(slotOneRun);
+        expect(bootHere().region()).toBe('the-sealed-coast');
     });
 });

@@ -219,6 +219,12 @@ round as the vault wallet.
   Poké"), the note if any, and Accept and Decline, as a Pokémon gift's. On
   accept, the card says "5,000 Poké added to your money." The main menu's
   prompt counts it as a gift, not a message (`menuPromptKind`).
+- The message runs to 1,000 characters (`GIFT_LIMITS.messageMax`; 200 until
+  2026-12-21, owner). It keeps its line breaks and, past a third of the
+  screen (a quarter beside a Pokémon, money or items), scrolls inside the
+  card, so Accept and Decline stay on screen. The limit binds what an admin
+  sends; a reader takes a message of any length (`PlayerGiftSchema`), because
+  a build that enforced its own maximum refused the whole mailbox.
 - The arrival banner and the square's arrival dialog take it like any gift.
 - A refusal says what it always says, plus `update-required` ("Update the
   game to accept this gift"), which only a new build that somehow meets a

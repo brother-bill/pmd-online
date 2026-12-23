@@ -7,6 +7,7 @@ import {
     levelForXp,
     xpForLevel,
     xpToNextLevel,
+    xpTotal,
     xpYield,
 } from '../../../../shared/lib/xp-engine/xp-engine';
 import { DERIVED_BASE_EXP, EOS_BASE_EXP, EOS_EXP_CURVE } from '../../../../shared/lib/xp-engine/eos-exp.generated';
@@ -103,6 +104,17 @@ describe('xp-engine', () => {
         expect(levelForXp(999)).toBe(9);
         expect(levelForXp(0)).toBe(1);
         expect(levelForXp(101 ** 3)).toBe(100); // cap
+    });
+});
+
+describe('xpTotal', () => {
+    it('is the total held, and the floor of the level for one never written or below it', () => {
+        expect(xpTotal(30, 27_500)).toBe(27_500);
+        expect(xpTotal(30, undefined)).toBe(27_000);
+        expect(xpTotal(30, 0)).toBe(27_000);
+        expect(xpTotal(30, 12)).toBe(27_000);
+        // Capped at 30 with a real total of Lv 40: the real total stands.
+        expect(xpTotal(30, 64_100)).toBe(64_100);
     });
 });
 

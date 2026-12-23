@@ -13,6 +13,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { AudioSettingsService } from '../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../features/multiplayer/services/chat.service';
+import { FriendMessagesService } from '../../../features/multiplayer/services/friend-messages.service';
+import { FakeFriendMessages } from '../../../../testing/fake-friend-messages';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
@@ -22,7 +24,7 @@ import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.servi
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
-import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { SettingsDialogComponent } from '../../../features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { SettingsTabMemory } from '../../../features/settings/services/settings-tab-memory';
 import type { SettingsTab } from '../../../features/settings/lib/settings-tabs';
 import { SaveSlotsService } from '../../../features/settings/services/save-slots.service';
@@ -259,6 +261,7 @@ describe('checkbox keyboard operability', () => {
                             setTeamTalkOn: setOptIn,
                         },
                     },
+                    { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
                     { provide: SaveSlotsService, useValue: saveSlotsStub() },
                     { provide: SaveFileService, useValue: saveFileStub() },
                 ],
@@ -267,7 +270,7 @@ describe('checkbox keyboard operability', () => {
 
         it('toggles the opt-in on SPACE', async () => {
             settingsTab('interface');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const [box] = boxes('#team-talk-toggle');
             expect(pressSpace(box)).toBe(true);
@@ -277,7 +280,7 @@ describe('checkbox keyboard operability', () => {
 
         it('toggles Reduce motion on SPACE', async () => {
             settingsTab('interface');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const [box] = boxes('#reduce-motion-toggle');
             expect(pressSpace(box)).toBe(true);
@@ -287,7 +290,7 @@ describe('checkbox keyboard operability', () => {
 
         it('toggles Always daytime on SPACE through Phaser capture', async () => {
             settingsTab('interface');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const [box] = boxes('#always-daytime-toggle');
             expect(pressSpace(box)).toBe(true);
@@ -297,7 +300,7 @@ describe('checkbox keyboard operability', () => {
 
         it('toggles Quick slots use instantly on SPACE', async () => {
             settingsTab('controls');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const [box] = boxes('#quick-slots-instant-toggle');
             expect(pressSpace(box)).toBe(true);
@@ -307,7 +310,7 @@ describe('checkbox keyboard operability', () => {
         it('exposes checkbox role, checked state and a name', async () => {
             // Interface holds three, Controls the fourth (Settings' tabs).
             settingsTab('interface');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const found = boxes();
             expect(found.map(box => box.id)).toEqual([
@@ -336,7 +339,7 @@ describe('checkbox keyboard operability', () => {
 
         it('toggles Mute when the tab is in the background on SPACE, off from its default on', async () => {
             settingsTab('audio');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const [box] = boxes('#mute-in-background-toggle');
             expectCheckboxSemantics(box);
@@ -350,7 +353,7 @@ describe('checkbox keyboard operability', () => {
             // Same window-level capture, other end of it: the arrows are the
             // walker's too, and a focused range has to keep them.
             settingsTab('audio');
-            openIn(AudioSettingsDialogComponent);
+            openIn(SettingsDialogComponent);
             await settle();
             const slider = document.querySelector<HTMLInputElement>(
                 'cdk-dialog-container input[type="range"]',
@@ -368,13 +371,13 @@ describe('checkbox keyboard operability', () => {
     });
 
     /**
-     * The register's ONE checkbox since its roster became a box of icons
-     * (doc 29 §6f, 2026-10-12): the shiny filter. Set free marks cells in a
+     * The register's only checkboxes since its roster became a box of icons
+     * (doc 29 §6f, 2026-10-12): the shiny and duplicates filters. Set free marks cells in a
      * select mode (toggle buttons with aria-pressed) rather than ticking a
      * checkbox per row, so the per-member boxes this block used to drive are
      * gone — the selection itself is fenced in the dialog's own spec.
      */
-    describe('Team register — shiny filter', () => {
+    describe('Team register — shiny and duplicates filters', () => {
         const roster: PmdRosterEntry[] = [
             {
                 id: 'mon-0001',
@@ -422,6 +425,8 @@ describe('checkbox keyboard operability', () => {
                             campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
                             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                                 Promise.resolve(applyRosterQuery(roster, query)),
+                            // The duplicates filter counts the whole roster.
+                            getRoster: () => Promise.resolve(roster),
                             getBag: () => Promise.resolve([]),
                         },
                     },
@@ -475,12 +480,29 @@ describe('checkbox keyboard operability', () => {
             ).toBe(true);
         });
 
-        it('exposes checkbox role, checked state and a name on its one box', async () => {
+        it('toggles the duplicates filter on and off with SPACE', async () => {
+            const dialog = openIn(TeamManagementDialogComponent) as unknown as {
+                store: { filters: () => { duplicates: boolean } };
+            };
+            await settle();
+            await openFilters();
+            const [box] = boxes('[data-testid="filter-duplicates"]');
+            expect(pressSpace(box)).toBe(true);
+            await settle();
+            expect(dialog.store.filters().duplicates).toBe(true);
+            expect(box.checked).toBe(true);
+            expect(pressSpace(box)).toBe(true);
+            await settle();
+            expect(dialog.store.filters().duplicates).toBe(false);
+            expect(box.checked).toBe(false);
+        });
+
+        it('exposes checkbox role, checked state and a name on both boxes', async () => {
             openIn(TeamManagementDialogComponent);
             await settle();
             await openFilters();
             const found = boxes();
-            expect(found.length).toBe(1);
+            expect(found.length).toBe(2);
             for (const box of found) expectCheckboxSemantics(box);
         });
     });

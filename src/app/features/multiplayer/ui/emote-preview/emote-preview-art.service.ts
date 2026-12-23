@@ -1,16 +1,33 @@
 import { Injectable, inject } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import type { PortraitVariant } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { getPMDSpriteInfo, portraitVariantsFor } from '../../../../shared/lib/pokemon-data';
-import { drawnVariantId, spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import { drawnVariantId, spriteVariantFor, variantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import { SheetImageService } from '../../../../shared/lib/sprites/sheet-image.service';
 import type { FrameBox } from '../../../../shared/lib/sprites/sheet-image.service';
-import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
 import type { SpriteVariantSource } from '../../../../shared/lib/sprites/sprite-variant';
-import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
+import { SpriteManifestService } from '../../../../shared/lib/sprites/sprite-manifest.service';
+import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
+import { paintSpotFrames, spindaCoat } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
+import type { SpindaCoat, SpotFrame } from '../../../../shared/lib/sprites/spinda-spots/spinda-spots';
+import type { AnimationMetadata } from '../../../../shared/types/sprite-manifest';
 import { EMOTE_PARTICLE_FRAMES, EMOTE_PARTICLE_FPS } from '../../../../shared/config/emotes/emote-registry';
 import { emotePortraitTrait } from '../../lib/emote/emote-portrait';
+import { EMOTE_STRIP_RASTER } from './emote-strip-raster';
+
+/** What a Spinda's strip is painted from: its seed and coat, the sheet and its dots. */
+interface SpotStripJob {
+    readonly seed: number;
+    readonly coat: SpindaCoat;
+    readonly animation: string;
+    readonly meta: AnimationMetadata;
+    /** The variant's folder on the CDN, with its trailing slash. */
+    readonly dir: string;
+    /** The stock sheet's URL. */
+    readonly url: string;
+}
 
 /**
  * One row of frames, ready for `app-emote-strip`: an animation of the
@@ -68,16 +85,28 @@ export type EmotePreviewSpeaker = SpriteVariantSource;
  *   bubble.
  * - A particle strip is `particle/<sheet>.png` with `EMOTE_PARTICLE_FRAMES`.
  *
- * Root-provided, and its only state is the manifest cache, keyed by sprite
- * id; every failure is `null` (the caller draws the game's own fallback,
- * the glyph bubble), never a throw.
+ * - A Spinda with a seed (`spotSeedOf`, through `spriteVariantFor`) is
+ *   drawn with its own spots (doc 94 §10.5): row 0 of the sheet painted by
+ *   the shared painter (`paintSpotFrames`, on that animation's
+ *   `offset_data`) into an object URL, cached per seed, coat and animation.
+ *   Any failure there draws the stock sheet, never nothing.
+ *
+ * Root-provided. Its state is the painted strips, whose object URLs are
+ * freed when the service is destroyed. Every failure is `null` (the caller
+ * draws the game's own fallback, the glyph bubble), never a throw.
  */
 @Injectable({ providedIn: 'root' })
-export class EmotePreviewArtService {
+export class EmotePreviewArtService implements OnDestroy {
     private readonly assets = inject(AssetService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly sheets = inject(SheetImageService);
-    private readonly manifests = new Map<string, Promise<PokemonManifest | null>>();
+    private readonly raster = inject(EMOTE_STRIP_RASTER);
+    private readonly manifests = inject(SpriteManifestService);
+    /** Spinda strips by seed, coat and animation: a painted object URL, or the stock URL when nothing needed painting. */
+    private readonly spotStrips = new Map<string, Promise<string | null>>();
+    /** Every object URL handed out, to free on destroy. */
+    private readonly objectUrls = new Set<string>();
+    private destroyed = false;
 
     /** The sprite id the scenes draw `speaker` with (`getPMDSpriteInfo`). */
     spriteIdFor(speaker: EmotePreviewSpeaker): string {
@@ -91,7 +120,8 @@ export class EmotePreviewArtService {
     async spriteStrip(speaker: EmotePreviewSpeaker, chain: readonly string[]): Promise<EmoteSpriteStrip | null> {
         const found = await this.animation(speaker, chain);
         if (!found) return null;
-        const strip = await this.strip(found.url, found.frameW, found.frameH, found.durations);
+        const url = found.spots ? (await this.spotStrip(found.spots)) ?? found.url : found.url;
+        const strip = await this.strip(url, found.frameW, found.frameH, found.durations);
         return strip && { ...strip, animation: found.animation };
     }
 
@@ -121,7 +151,7 @@ export class EmotePreviewArtService {
     /** Where the speaker's first animation of `chain` is, in the coat it wears. */
     private async animation(speaker: EmotePreviewSpeaker, chain: readonly string[]) {
         const spriteId = this.spriteIdFor(speaker);
-        const manifest = await this.manifest(spriteId);
+        const manifest = await this.manifests.get(spriteId);
         if (!manifest) return null;
         const variantId = drawnVariantId(manifest, spriteVariantFor(speaker));
         const variant = variantId ? manifest.variants[variantId] : undefined;
@@ -131,14 +161,28 @@ export class EmotePreviewArtService {
         const meta = variant.animations[animation];
         const dir = `sprites/${spriteId}/${variant.metadata?.path ?? variantId}/`;
         const marks = meta.files.offset_data;
+        const url = this.assets.getAssetUrl(`${dir}${meta.files.Anim?.image ?? `${animation}-Anim.png`}`);
+        const want = spriteVariantFor(speaker);
+        // The look's altcolor is drawn only when the manifest had it (`pickSpriteVariant`).
+        const altcolor = !!want.look && variantId!.split('/')[0] === want.look;
+        const coat = spindaCoat(variantTraits(variant.metadata ?? { name: variantId! }).shiny, altcolor);
         return {
-            spriteId, variantId, animation,
-            url: this.assets.getAssetUrl(`${dir}${meta.files.Anim?.image ?? `${animation}-Anim.png`}`),
+            spriteId, variantId, animation, url,
             offsetsUrl: marks ? this.assets.getAssetUrl(`${dir}${marks}`) : null,
+            /** What its own spots are painted from, for a Spinda that has them. */
+            spots: want.spots === undefined ? null : { seed: want.spots, coat, animation, meta, dir, url } satisfies SpotStripJob,
             frameW: meta.frame_width,
             frameH: meta.frame_height,
             durations: meta.durations.length > 0 ? meta.durations : [1],
         };
+    }
+
+    /** Frees every painted strip's object URL. */
+    ngOnDestroy(): void {
+        this.destroyed = true;
+        for (const url of this.objectUrls) this.raster.revoke(url);
+        this.objectUrls.clear();
+        this.spotStrips.clear();
     }
 
     /**
@@ -204,18 +248,59 @@ export class EmotePreviewArtService {
         };
     }
 
-    private manifest(spriteId: string): Promise<PokemonManifest | null> {
-        let pending = this.manifests.get(spriteId);
+    /**
+     * A Spinda's strip, cached. Null on a failure (a fetch, a decode, a
+     * canvas), which is not cached, so the next preview tries again.
+     */
+    private spotStrip(job: SpotStripJob): Promise<string | null> {
+        const key = `${job.seed}:${job.coat}:${job.dir}${job.animation}`;
+        let pending = this.spotStrips.get(key);
         if (!pending) {
-            pending = fetch(this.assets.getAssetUrl(`sprites/${spriteId}/manifest.json`))
-                .then(res => (res.ok ? (res.json() as Promise<PokemonManifest>) : null))
-                .catch(() => null);
-            // A miss is not cached: the next preview asks again.
+            pending = this.paintSpotStrip(job).catch(() => null);
             void pending.then(found => {
-                if (!found) this.manifests.delete(spriteId);
+                if (!found && this.spotStrips.get(key) === pending) this.spotStrips.delete(key);
             });
-            this.manifests.set(spriteId, pending);
+            this.spotStrips.set(key, pending);
         }
         return pending;
+    }
+
+    /**
+     * Row 0 of the sheet with the seed's spots, as an object URL; the stock
+     * URL when there is nothing to paint (no dots for row 0). Throws on a
+     * failure.
+     */
+    private async paintSpotStrip(job: SpotStripJob): Promise<string> {
+        const { meta } = job;
+        if (!meta.files.offset_data) return job.url;
+        const frameW = meta.frame_width;
+        const frameH = meta.frame_height;
+        const count = Math.max(1, meta.durations.length);
+        const [offsets, pixels] = await Promise.all([
+            fetch(this.assets.getAssetUrl(`${job.dir}${meta.files.offset_data}`)).then(res => {
+                if (!res.ok) throw new Error(`offset_data ${res.status}`);
+                return res.json() as Promise<OffsetData>;
+            }),
+            this.raster.read(job.url, count * frameW, frameH),
+        ]);
+        // Row 0 is direction 0 (down), the row the strip shows.
+        const dots = Array.isArray(offsets) ? offsets.find(row => row?.direction === 0)?.frames : undefined;
+        if (!dots) return job.url;
+        if (frameW <= 0 || pixels.h < frameH) throw new Error('sprite sheet smaller than its manifest says');
+        const frames: SpotFrame[] = [];
+        for (let index = 0; (index + 1) * frameW <= pixels.w && index < count; index++) {
+            frames.push({ x: index * frameW, y: 0, w: frameW, h: frameH, row: 0, offsets: dots[index], animation: job.animation, index });
+        }
+        const data = new Uint8ClampedArray(pixels.data);
+        const stats = paintSpotFrames(data, pixels.w, frames, job.seed, job.coat);
+        // No head dot on any frame: nothing changed, so the stock sheet is the same picture.
+        if (stats.erased + stats.painted === 0) return job.url;
+        const url = await this.raster.encode({ data, w: pixels.w, h: pixels.h });
+        if (this.destroyed) {
+            this.raster.revoke(url);
+            return job.url;
+        }
+        this.objectUrls.add(url);
+        return url;
     }
 }

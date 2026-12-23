@@ -5,7 +5,8 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { COUNTER_STYLES } from '../kecleon-counter-dialog/kecleon-counter-dialog.component';
-import type { BazaarSheet } from '../../../lib/secret-bazaar';
+import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
+import type { BazaarOffer, BazaarSheet } from '../../../lib/secret-bazaar';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -27,8 +28,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * Copy is i18n-keyed (`story.bazaar.*` in public/i18n/{en,es,ja}.json), and
  * so is what a purchase writes to the dungeon message log
- * (`dungeon.log.bazaar.*`): only the names inside those lines (species,
- * items) stay English, as they do across the whole log.
+ * (`dungeon.log.bazaar.*`). An offer names its item in English
+ * (`labelParams.item`), translated here as it is drawn.
  */
 const BAZAAR_STYLES = `
     /* Swalot lists a row per bag stack and there can be dozens, so this one
@@ -91,7 +92,7 @@ const BAZAAR_STYLES = `
                     libGameBtn variant="secondary" class="action"
                     [disabled]="offer.disabled === true"
                     (click)="dialogRef.close(offer.id)">
-                    {{ t(offer.labelKey, offer.labelParams) }}
+                    {{ label(offer) }}
                     @if (offer.price > 0) { <span class="price">· {{ offer.price }}P</span> }
                     @if (offer.price < 0) {
                     <span class="price">· +{{ -offer.price }}P</span>
@@ -135,6 +136,16 @@ export class SecretBazaarDialogComponent {
      */
     protected keeper(part: 'title' | 'lede'): string {
         return this.t(`story.bazaar.${this.data.kind}.${part}`);
+    }
+
+    /** What a row says, its item named in the player's language. */
+    protected label({ labelKey, labelParams }: BazaarOffer): string {
+        const item = labelParams?.['item'];
+        if (typeof item !== 'string') return this.t(labelKey, labelParams);
+        return this.t(labelKey, {
+            ...labelParams,
+            item: itemNameFromEnglish(item, (key, params) => this.t(key, params)),
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

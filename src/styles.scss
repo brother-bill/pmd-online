@@ -131,6 +131,24 @@
     --pmd-gold: #ffd76a;
     --pmd-gold-bright: #ffd54f;
 
+    // The guild emblem's twelve swatches (GUILD_EMBLEM_COLORS in
+    // pmd-contracts; docs/art/orders/2026-12-14-guild-emblem-parts.md).
+    // The emblem's canvas cannot read a CSS var: its mirror is
+    // GUILD_EMBLEM_COLOR_FILLS (features/town/config/guild-emblem-art.ts),
+    // and ui-colours.config.spec.ts holds the two to the same value.
+    --pmd-emblem-gold: var(--pmd-gold);
+    --pmd-emblem-amber: #f59e0b;
+    --pmd-emblem-ember: #e4572e;
+    --pmd-emblem-crimson: #b3203a;
+    --pmd-emblem-rose: #f28cb1;
+    --pmd-emblem-violet: #7c4dbd;
+    --pmd-emblem-navy: #1f3a68;
+    --pmd-emblem-sky: #5fb3f0;
+    --pmd-emblem-teal: #1f9e8f;
+    --pmd-emblem-meadow: #5bb55b;
+    --pmd-emblem-slate: #5b6573;
+    --pmd-emblem-ivory: #f4efdd;
+
     // Status accents — gold's counterparts, one MEANING each. Components
     // must use these vars, never the literals (UI audit 2026-09-11 #9).
     // Canvas text cannot read a CSS var: its mirror is ui-colours.config.ts,
@@ -532,7 +550,8 @@ app-full-view {
 //                       CSS px (UI_TEXT_FLOOR_PX); 0 everywhere else, so a
 //                       desktop is untouched. A pane's small text floors
 //                       against it: `max(var(--ui-text-floor, 0px),
-//                       calc(10px * var(--ui-font-scale, 1)))`.
+//                       calc(10px * var(--ui-font-scale, 1)))`. The band
+//                       sheet sets its own, 14px (pmd-menu-panel.scss).
 //
 // The owner's trade, noted in the audit: bigger text and targets mean more
 // scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
@@ -1291,7 +1310,9 @@ textarea {
 // Types that hold no typed text are left out (a checkbox is a 1.1em glyph):
 // typed-text.ts's NON_TEXT_INPUT_TYPES, which ui-scale.config.spec.ts holds
 // this list to.
-// What resets a zoom that happens anyway: `provideFocusZoomReset`.
+// What resets a zoom that happens anyway: `provideFocusZoomReset`. What puts
+// back the page scroll iOS leaves after the keyboard closes (html and body
+// above are `overflow: hidden`, so the player cannot): `provideViewportScrollPin`.
 @media (any-pointer: coarse) {
     input:not(
             [type='checkbox'],

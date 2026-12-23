@@ -5,11 +5,12 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { Mock } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { MissingTranslationHandler, TranslateModule } from '@ngx-translate/core';
+import { MissingTranslationHandler, TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { MissingTranslationHandlerParams } from '@ngx-translate/core';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { TradeDialogComponent } from './trade-dialog.component';
 import type { TradeBagStack, TradeDialogActions, TradeDialogData } from './trade-dialog.component';
+import { ES_PACK } from '../../../../../../testing/es-pack';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -51,6 +52,7 @@ function view(over: Partial<TradeView> = {}): TradeView {
         canCancel: true,
         handingOver: false,
         readyDeadline: null,
+        overLimit: null,
         lastChange: null,
         ...over,
     };
@@ -441,7 +443,8 @@ describe('TradeDialogComponent', () => {
 
     it('describes Ready with the whole trade in one sentence', async () => {
         const ready = el.querySelector<HTMLButtonElement>('.ready')!;
-        const id = ready.getAttribute('aria-describedby')!;
+        // The day's limit (empty here), then the sentence.
+        const [, id] = ready.getAttribute('aria-describedby')!.split(' ');
         const description = (): string => text(el.querySelector(`[id="${id}"]`));
         expect(description()).toBe(
             'story.trade.readyLine.sentence {"give":"story.trade.readyLine.item {\\"count\\":4,\\"item\\":\\"Oran Berry\\"}",' +
@@ -450,6 +453,37 @@ describe('TradeDialogComponent', () => {
         tradeView.set(view({ mine: [] }));
         await settle();
         expect(description()).toContain('"give":"story.trade.readyLine.nothing"');
+    });
+
+    it('says beside Ready, before a press, why the day’s limit holds it back, and which side has to offer fewer', async () => {
+        const ready = el.querySelector<HTMLButtonElement>('.ready')!;
+        const limit = el.querySelector<HTMLElement>('.limit')!;
+        expect(limit.getAttribute('role')).toBe('status');
+        expect(text(limit)).toBe('');
+        expect(ready.getAttribute('aria-disabled')).toBeNull();
+        expect(ready.getAttribute('aria-describedby')!.split(' ')).toContain(limit.id);
+
+        const cases = [
+            [{ side: 'mine', items: 9, room: 4 }, 'story.trade.limit.mine '],
+            [{ side: 'mine', items: 9, room: 0 }, 'story.trade.limit.mineNone '],
+            [{ side: 'theirs', items: 9, room: 4 }, 'story.trade.limit.theirs '],
+            [{ side: 'theirs', items: 9, room: 0 }, 'story.trade.limit.theirsNone '],
+        ] as const;
+        for (const [overLimit, key] of cases) {
+            tradeView.set(view({ overLimit }));
+            await settle();
+            expect(text(limit).startsWith(key), key).toBe(true);
+            expect(text(limit)).toContain('"max":50');
+            expect(ready.getAttribute('aria-disabled')).toBe('true');
+            ready.click();
+        }
+        expect(actions.toggleReady).not.toHaveBeenCalled();
+
+        tradeView.set(view());
+        await settle();
+        expect(text(limit)).toBe('');
+        ready.click();
+        expect(actions.toggleReady).toHaveBeenCalledOnce();
     });
 
     it('draws their side as read-only named tiles', async () => {
@@ -544,5 +578,31 @@ describe('TradeDialogComponent', () => {
         expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.pane.locked');
         expect(actions.setOffer).not.toHaveBeenCalled();
         expect(el.querySelector('.ready')!.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('names the items in Spanish on both sides, and still offers them by id', async () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('es', ES_PACK as Record<string, string>);
+        translate.use('es');
+        bag.set([...BAG]);
+        tradeView.set(view({
+            theirs: [['oran_berry', 2]],
+            lastChange: {
+                seq: 1,
+                change: { c: 'theirOffer', delta: [{ itemId: 'oran_berry', from: 0, to: 2 }], clearedReady: false },
+            },
+        }));
+        await settle();
+        expect(tiles()[0].textContent).toContain('Baya Aranja');
+        expect(text(el.querySelector('app-pmd-trade-summary [data-field="get"]'))).toContain('Baya Aranja ×2');
+        const ready = el.querySelector('.ready')!.getAttribute('aria-describedby')!.split(' ')[1];
+        expect(text(el.querySelector(`[id="${ready}"]`))).toContain('4 Baya Aranja');
+        expect(liveText()).toContain('Baya Aranja');
+        expect(el.textContent).not.toContain('Oran Berry');
+
+        tiles()[0].click();
+        await settle();
+        el.querySelector<HTMLButtonElement>('.panel-actions .put')!.click();
+        expect(actions.setOffer.mock.lastCall![0].map(([itemId]) => itemId)).toEqual(['oran_berry']);
     });
 });

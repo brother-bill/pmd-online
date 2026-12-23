@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logText } from '../../../../testing/log-text';
+import { packText } from '../../../../testing/switchable-pack';
+import { indefiniteItem } from '../items/indefinite-item';
 import { entityRef, logLine, LOG_TONE_NAMES, translateLine, type Translate } from '../log-line/log-line';
 import { LOG_TONE_OVERRIDES, LOG_TONES, segmentLine, toneOf } from './log-tone';
 
@@ -58,6 +60,27 @@ describe('toneOf', () => {
         expect(toneOf(logLine('dungeon.log.item.heal-hp', { name: 'A' }))).toBe('heal');
         expect(toneOf(logLine('dungeon.log.party.peer-down', { name: 'A' }))).toBe('danger');
         expect(toneOf(logLine('dungeon.log.recruit.sparkle', { name: 'A' }))).toBe('reward');
+    });
+
+    it.each([
+        ['thief-here', 'danger', 'A thief is on this floor, and it will run from you! (WANTED: Zubat)'],
+        ['gang-here', 'danger', 'An outlaw gang lurks on this floor... (WANTED: Zubat and gang)'],
+        ['impostor-here', 'danger', 'Someone on this floor is not who they seem... (WANTED: Zubat)'],
+        ['attacker-here', 'danger', 'Zubat is after Pichu! Defeat it before you leave this floor.'],
+        ['attacker-defeated', 'reward', 'Zubat was defeated! Pichu is safe.'],
+        ['guard-failed', 'danger', 'Pichu could not be kept safe… the mission failed for this run.'],
+        ['treasure-found', 'info', 'You found the treasure, the Deluxe Box! Carry it off this floor.'],
+        [
+            'treasure-out',
+            'reward',
+            "Pichu's treasure is safely out! Mission complete! Claim your reward at the bulletin board.",
+        ],
+    ])('a special job (#7152): mission.%s is %s', (key, tone, text) => {
+        // The params each line takes: `name` the client, `target` the outlaw
+        // or attacker, `item` the box.
+        const line = logLine(`dungeon.log.mission.${key}`, { name: 'Pichu', target: 'Zubat', item: 'Deluxe Box' });
+        expect(toneOf(line)).toBe(tone);
+        expect(translateLine(line, en)).toBe(text);
     });
 
     it('reads damage as hurt for your side and hit for a foe', () => {
@@ -140,6 +163,31 @@ describe('segmentLine (doc 69 §5.2)', () => {
                 .map(s => s.text)
                 .join('');
             expect(joined).toBe(translateLine(line, en));
+        }
+    });
+
+    it("translates an item's name as the plain line does, still as a term", () => {
+        const es: Translate = (key, params) => packText('es', key, params);
+        const heal = logLine('dungeon.log.item.heal-hp', { name: entityRef('self', 'Apple'), item: 'Oran Berry', amount: 40 });
+        expect(segmentLine(heal, es)).toEqual([
+            { kind: 'text', text: '¡' },
+            { kind: 'entity', text: 'Apple', side: 'self' },
+            { kind: 'text', text: ' se comió ' },
+            { kind: 'term', text: 'Baya Aranja' },
+            { kind: 'text', text: '! Recuperó ' },
+            { kind: 'number', text: '40' },
+            { kind: 'text', text: ' PS.' },
+        ]);
+        const lines = [
+            heal,
+            logLine('dungeon.log.tile.item-picked-up', { item: indefiniteItem('oran_berry') }),
+            logLine('dungeon.log.bag.swapped', { dropped: 'Apple', item: 'Oran Berry' }),
+            logLine('dungeon.log.shop.checkout', { items: 'Oran Berry ×2, Apple', amount: 90 }),
+        ];
+        for (const line of lines) {
+            const plain = translateLine(line, es);
+            expect(segmentLine(line, es).map(s => s.text).join('')).toBe(plain);
+            expect(plain).toContain('Baya Aranja');
         }
     });
 

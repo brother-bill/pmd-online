@@ -343,6 +343,24 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
+    it('stands the Town look on the jetty with its coat and, for a Spinda, its own spots (doc 94 §7)', async () => {
+        const { fixture } = render();
+        const save = TestBed.inject(SaveService) as unknown as { getTownLook: () => Promise<unknown> };
+        const lake = fixture.componentInstance as unknown as { scene: unknown; showLeader(): Promise<void> };
+        const showLeader = vi.fn(async () => true);
+        lake.scene = { showLeader, dispose: vi.fn() };
+        const spinda = { id: 'r1', species: 'Spinda', dexNo: 327, shiny: true, spotSeed: 0x2c5e91a7 };
+        save.getTownLook = () => Promise.resolve({ leader: spinda, look: spinda });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '327', shiny: true, spots: 0x2c5e91a7 });
+        // Any other species carries no seed at all.
+        const pikachu = { id: 'r2', species: 'Pikachu', dexNo: 25, shiny: false };
+        save.getTownLook = () => Promise.resolve({ leader: pikachu, look: pikachu });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25', shiny: false });
+        lake.scene = null;
+    });
+
     it('says its controls as the canvas\'s hidden description, with no Controls panel and no fishing options', () => {
         const { el } = render();
         const hint = el.querySelector<HTMLElement>('#lake-controls-hint')!;
@@ -694,6 +712,41 @@ describe('LakesideViewComponent — fishing feedback', () => {
         el.querySelector<HTMLButtonElement>('.result-choice button')!.click();
         expect(fishing.keepCatch).toHaveBeenCalledTimes(1);
         expect(fishing.releaseCatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the result card on the player\'s word, until the next result (owner 2026-12-19)', () => {
+        const { fixture, el } = render();
+        const karp: FishingCatchView = { kind: 'pokemon', label: 'Magikarp', species: 'Magikarp', sizeCm: 95, tier: 'common', choice: 'open' };
+        fishing.lastCatch.set(karp);
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        const hide = el.querySelector<HTMLButtonElement>('.result .result-hide')!;
+        expect(hide.getAttribute('aria-label')).toBe('story.fishing.ui.lake.hideResult');
+        expect(hide.hasAttribute('libgamebtn')).toBe(true);
+
+        // Enter presses it like any button; the card goes, Keep / Let it go
+        // with it (the catch stays kept), and focus goes back to Cast.
+        pressKeyOn(hide, 'Enter');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+        expect(fishing.keepCatch).not.toHaveBeenCalled();
+        expect(fishing.releaseCatch).not.toHaveBeenCalled();
+        expect(el.ownerDocument.activeElement).toBe(action(el));
+
+        // A choice landing on the same catch does not bring it back...
+        fishing.lastCatch.set({ ...karp, choice: 'kept' });
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+
+        // ...the next cast and its result do.
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.missed');
+        el.querySelector<HTMLButtonElement>('.result-hide')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
     });
 
     it('rumbles the pad through the shared haptics on the bite and the catch, and nowhere else', () => {

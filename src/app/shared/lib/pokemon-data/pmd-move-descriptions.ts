@@ -332,7 +332,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'Wipes out the raised evasion of every foe in the room, and leaves Ghost-type foes Exposed.',
     ominouswind:
         "Hits every foe in the room. It may also raise every one of the user's stats (Attack, Defense, Special Attack, Special Defense and speed) by one stage.",
-    outrage: 'Strikes the target two to five times in one turn, then leaves the user confused.',
+    outrage: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     overheat:
         "Hits every foe next to the user, but lowers the user's Special Attack by two stages. A frozen Pokémon it hits is thawed.",
     painsplit: 'Pools the HP of the user and the target and splits it evenly between them.',
@@ -341,8 +341,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     peck: 'Hits the target.',
     perishsong:
         'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it, and bosses resist it.',
-    petaldance:
-        'Hits the target two to five times in one turn, then leaves the user confused.',
+    petaldance: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     pinmissile: 'Fires at a target from range two to five times in one turn.',
     pluck: 'Hits the target. If the target carries a helpful food such as a Berry, the user takes it, eats it and gets its effect.',
     poisonfang: 'Hits the target. It may badly poison the target.',
@@ -394,7 +393,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     roaroftime: 'Hits every foe in the room, then leaves the user Paused for a turn.',
     rockblast: 'Strikes the target two to five times in one turn.',
     rockclimb: 'Hits the target. Sometimes confuses it.',
-    rockpolish: "Raises the user's speed by two stages.",
+    rockpolish: "Raises the user's speed by one stage.",
     rockslide:
         'Hits the target. Sometimes makes it cringe, wasting its next action.',
     rocksmash: 'Breaks open the wall in front of the user.',
@@ -419,7 +418,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         "Hits the target. It may have an extra effect that depends on the dungeon's terrain.",
     seedbomb: 'Hits the target.',
     seedflare:
-        'Hits every foe next to the user. It may also lower their Special Attack by two stages.',
+        'Hits every foe next to the user. It may also lower their Special Defense by two stages.',
     seismictoss: "Hits the target for damage equal to the user's level.",
     selfdestruct:
         'The user explodes, even with nobody near. Every Pokémon next to it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 40 HP, and a Fire type half that. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
@@ -505,7 +504,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     teeterdance: 'Confuses every other Pokémon in the room.',
     teleport: 'Warps the user to another spot on the floor.',
     thief: 'Hits the target and takes its held item, if the user is not already holding one.',
-    thrash: 'The user lashes out three times, each in a random direction.',
+    thrash: 'Strikes the target three times in one turn with weaker blows, then leaves the user confused.',
     thunder:
         'Hits the target and may paralyze it, even one that is flying or bouncing. The weather changes how often it lands.',
     thunderbolt: 'Hits every foe next to the user and may paralyze them.',

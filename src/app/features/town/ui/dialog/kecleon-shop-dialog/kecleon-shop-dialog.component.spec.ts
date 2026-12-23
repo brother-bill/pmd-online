@@ -20,7 +20,7 @@ import {
     waresSeasonNameKey,
     waresWeekdayKey,
 } from './kecleon-shop-dialog.component';
-import { WARES_SEASON_IDS, WARES_WEEKDAYS } from '@singularity/pmd-contracts';
+import { WARES_CATALOG, WARES_SEASON_IDS, WARES_WEEKDAYS } from '@singularity/pmd-contracts';
 import EN from '../../../../../../../public/i18n/en.json';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
@@ -1255,6 +1255,13 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         ...workshopShelf({ ownedStations: new Set(), ownedTools: new Set() }),
         ...serverShelves(DAY).scrolls,
     ];
+    /**
+     * Every row of the open shelf, on every page. jsdom draws only the first
+     * window of cells, and the day's scrolls (`WARES_CONFIG.scrollsPerDay`)
+     * can run past it, so a count of the whole shelf reads the rows.
+     */
+    const shelfKeys = (): string[] =>
+        (fixture.componentInstance as unknown as { rows(): { key: string }[] }).rows().map(row => row.key);
 
     it('leads with the Crafting Table and sells none of the stations it took over', async () => {
         const today = labels(await openWorkshop());
@@ -1265,7 +1272,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     it('stocks the table, the basic tools, bundles and the day\'s scrolls on its own tab', async () => {
         const el = await openWorkshop();
         const today = labels(el);
-        expect(today).toHaveLength(shelf().length);
+        expect(shelfKeys()).toEqual(shelf().map(entry => entry.itemKey));
         expect(today[0]).toMatch(/^Crafting Table, /);
         expect(today.some(label => label.startsWith(`Wood ×${BALANCE.crafting.workshopBundle}, `))).toBe(true);
         expect(today.some(label => label.startsWith('story.shop.workshop.scroll.name'))).toBe(true);
@@ -1288,13 +1295,13 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         const el = await openWorkshop();
         const scroll = shelf().find(entry => scrollWareRecipe(entry.itemKey))!;
         const recipe = scrollWareRecipe(scroll.itemKey)!;
-        const before = labels(el).length;
+        const before = shelfKeys();
         await buy(el, `story.shop.workshop.scroll.name`);
         expect(save.money).toBe(5_000 - BALANCE.crafting.scrollPrice);
         expect(save.addToBag).not.toHaveBeenCalled();
         expect(save.town.crafting?.known).toContain(recipe.id);
         expect(el.querySelector('.notice')!.textContent).toContain('story.shop.workshop.scroll.bought');
-        expect(labels(el)).toHaveLength(before - 1);
+        expect(shelfKeys()).toEqual(before.filter(key => key !== scroll.itemKey));
     });
 
     it('buys back a piece Kecleon no longer sells, at its unchanged price (doc 53 §13 Q2)', async () => {
@@ -1307,6 +1314,56 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         await buy(el, 'Bed');
         expect(save.removeFromBag).toHaveBeenCalledWith('bed', 1);
         expect(save.money).toBe(5_000 + SHOP_PRICING['bed'].sellPrice);
+    });
+
+    /**
+     * `WARES_CONFIG.scrollsPerDay` is 8 (doc 53 §15, raised from 5): eight
+     * once overflowed the Workshop's first page of twelve cells, which is
+     * why the count waited on the shelf paging. A new player owns nothing,
+     * so every station, tool and bundle row is up (twelve cells on their
+     * own) and all eight scrolls land past them: the rail has to count a
+     * second page, and the cursor has to reach every scroll on it.
+     */
+    it('pages a new player\'s shelf of eight scrolls, and every scroll can be reached', async () => {
+        const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll')
+            .slice(0, 8)
+            .map(row => ({ itemKey: row.id, shelf: row.shelf, buyPrice: row.buyPrice, qty: 1, seasonal: false }));
+        expect(scrollRows).toHaveLength(8);
+        const wares = TestBed.inject(WaresStockService) as unknown as ReturnType<typeof waresStockStub>;
+        const stock = { ...waresStockFixture(DAY), rows: scrollRows };
+        wares.load.mockImplementation(async () => ({ state: 'open', stock }));
+        wares.reload.mockImplementation(async () => ({ state: 'open', stock }));
+
+        const el = await openWorkshop();
+        const shop = fixture.componentInstance as unknown as {
+            rows(): { key: string; name: string }[];
+            point(index: number): void;
+        };
+        const saveRows = workshopShelf({ ownedStations: new Set(), ownedTools: new Set() });
+        expect(shop.rows().map(row => row.key)).toEqual([
+            ...saveRows.map(entry => entry.itemKey),
+            ...scrollRows.map(row => row.itemKey),
+        ]);
+        const page = BALANCE.iconGridColumns * BALANCE.iconGridRows;
+        expect(shop.rows().length).toBeGreaterThan(page);
+
+        const counter = () => el.querySelector('app-pmd-cursor-rail .counter')!.textContent!.trim();
+        expect(counter()).toBe('list_nav.page {"page":1,"pages":2}');
+        // The first page is drawn whole, and no scroll is on it.
+        expect(labels(el)).toHaveLength(page);
+        expect(labels(el).some(label => label.startsWith('story.shop.workshop.scroll.name'))).toBe(false);
+
+        for (const row of scrollRows) {
+            const at = shop.rows().findIndex(shelfRow => shelfRow.key === row.itemKey);
+            shop.point(at);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const name = shop.rows()[at].name;
+            expect(counter(), row.itemKey).toBe('list_nav.page {"page":2,"pages":2}');
+            expect(labels(el).some(label => label.startsWith(`${name}, `)), `${row.itemKey} is not drawn`).toBe(true);
+            expect(el.querySelector('.panel .panel-title')!.textContent!.trim(), row.itemKey).toBe(name);
+        }
     });
 
     it('takes the table off once it is placed, and a tool once it is in storage', async () => {

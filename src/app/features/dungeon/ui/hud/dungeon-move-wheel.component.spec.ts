@@ -15,6 +15,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { padGlyph } from '../../../../core/services/input/pad-glyphs';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -61,6 +62,9 @@ function render(slots: MoveSlotSnapshot[]) {
             { provide: DungeonActionService, useValue: { submitAction } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            // No pager holds focus: LT is the wheel's (doc 86 §6 row 5 is
+            // dungeon-item-wheel.component.spec.ts's, with both wheels).
+            { provide: PageOwnerService, useValue: { active: () => null } },
             { provide: InputDeviceService, useValue: {
                 isTouch: signal(false),
                 choose: (keyboard: string, gamepad: string, touch = '') =>

@@ -3,6 +3,10 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../../shared/config/item-registry';
+import { EXCLUSIVE_ITEM_ART, EXCLUSIVE_ITEM_ART_PENDING } from '../../../../shared/config/exclusive-item-art.config';
+import type { ExclusiveArtSource } from '../../../../shared/config/exclusive-item-art.config';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
+import type { ExclusiveGroup } from '../../../../shared/config/exclusive-items/exclusive-item-source';
 import { STATUS_META } from '../../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../../shared/types/status';
 import { OBJECT_CONFIGS } from '../../../../shared/types/dungeon-object-types';
@@ -41,11 +45,52 @@ import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
  * it opens (`buildItemManifest`). Its art column judges `objects/` sheets
  * against the LIVE manifest, like the gallery's Placeholders tab.
  *
+ * Its Exclusive tab is the exclusive items' art (doc 88 §8 EX-7.2): all 910
+ * source items from `EXCLUSIVE_ITEM_ART`, built or not, each with its icon
+ * from the live CDN, its look and where that look came from. A key is
+ * `pending` while it waits on the owner's upload (`EXCLUSIVE_ITEM_ART_PENDING`),
+ * `broken` when it 404s without being pending, and `shipped` otherwise.
+ *
  * Its Music tab is a way to the Dev tools Music page (owner R19), which
  * lists every track with where it plays and the owner's notes. The per-track
  * "mood" this tab used to keep (`pmd-debug-music-moods`) is folded into
  * those notes the first time the page opens (`MusicNotesService`).
  */
+type AssetMapTab = 'items' | 'catalog' | 'exclusive' | 'statuses' | 'traps' | 'music';
+
+type ExclusiveArtState = 'shipped' | 'pending' | 'broken';
+
+interface ExclusiveArtRow {
+    readonly name: string;
+    readonly group: ExclusiveGroup;
+    readonly shape: string;
+    readonly tint: string;
+    /** The full CDN key, `item/<Shape>_<Tint>.None.png`. */
+    readonly key: string;
+    readonly shapeFrom: ExclusiveArtSource;
+    readonly tintFrom: ExclusiveArtSource;
+    /** On the owner's upload list: a 404 here is expected, not a fault. */
+    readonly pending: boolean;
+}
+
+function exclusiveArtRows(): ExclusiveArtRow[] {
+    const groups = new Map(EXCLUSIVE_ITEMS_TABLE.map(item => [item.name, item.group]));
+    return EXCLUSIVE_ITEM_ART.map(art => {
+        const group = groups.get(art.name);
+        if (!group) throw new Error(`asset map: ${art.name} has art but no exclusive item row`);
+        return {
+            name: art.name,
+            group,
+            shape: art.shape,
+            tint: art.tint,
+            key: art.key,
+            shapeFrom: art.shapeFrom,
+            tintFrom: art.tintFrom,
+            pending: EXCLUSIVE_ITEM_ART_PENDING.has(art.key),
+        };
+    });
+}
+
 @Component({
     selector: 'app-debug-asset-map',
     standalone: true,
@@ -60,6 +105,9 @@ import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
                 </button>
                 <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'catalog'" (click)="tab.set('catalog')">
                     Catalog
+                </button>
+                <button type="button" libGameBtn variant="secondary" class="tab" data-testid="asset-map-exclusive-tab" [attr.aria-pressed]="tab() === 'exclusive'" (click)="tab.set('exclusive')">
+                    Exclusive ({{ exclusive.length }})
                 </button>
                 <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'statuses'" (click)="tab.set('statuses')">
                     Statuses ({{ statuses.length }})
@@ -152,6 +200,40 @@ import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
                                 <div>nothing hands this out</div>
                                 }
                             </td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+                } @case ('exclusive') {
+                <div class="catalog-controls">
+                    <span class="catalog-count" role="status" data-testid="asset-map-exclusive-counts">
+                        {{ exclusiveCounts().keys }} keys: {{ exclusiveCounts().shipped }} shipped,
+                        {{ exclusiveCounts().pending }} pending upload, {{ exclusiveCounts().broken }} broken
+                    </span>
+                </div>
+                <table data-testid="asset-map-exclusive">
+                    <thead>
+                        <tr><th></th><th>name</th><th>group</th><th>shape</th><th>tint</th><th>key</th><th>state</th><th>source (shape / tint)</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (row of exclusive; track row.name) {
+                        <tr [class.broken]="exclusiveState(row.key) === 'broken'" [class.pending]="row.pending">
+                            <td>
+                                <img
+                                    [src]="exclusiveUrl(row.key)"
+                                    [alt]="row.name"
+                                    width="24"
+                                    height="24"
+                                    loading="lazy"
+                                    (error)="markMissing(row.key)" />
+                            </td>
+                            <td>{{ row.name }}</td>
+                            <td>{{ row.group }}</td>
+                            <td>{{ row.shape }}</td>
+                            <td>{{ row.tint }}</td>
+                            <td class="mono">{{ row.key }}</td>
+                            <td class="mono">{{ exclusiveState(row.key) }}</td>
+                            <td class="mono">{{ row.shapeFrom }} / {{ row.tintFrom }}</td>
                         </tr>
                         }
                     </tbody>
@@ -327,6 +409,10 @@ import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
                 background: rgba(122, 58, 58, 0.35);
             }
 
+            tr.pending td {
+                background: rgba(122, 106, 58, 0.3);
+            }
+
             .music-note {
                 display: flex;
                 flex-direction: column;
@@ -353,7 +439,7 @@ export class DebugAssetMapComponent {
     /** The Music tab's button: the hub opens the Music page. */
     readonly openMusic = output<void>();
 
-    protected readonly tab = signal<'items' | 'catalog' | 'statuses' | 'traps' | 'music'>('items');
+    protected readonly tab = signal<AssetMapTab>('items');
     protected readonly status = signal<string | null>(null);
     /** Texture keys whose <img> failed to load — visibly broken + exported. */
     protected readonly missing = signal<ReadonlySet<string>>(new Set());
@@ -375,6 +461,18 @@ export class DebugAssetMapComponent {
         name: cfg.name,
         texture: cfg.baseTexture,
     }));
+
+    /** Every exclusive item's art, one row per source item, built into the registry or not. */
+    protected readonly exclusive: readonly ExclusiveArtRow[] = exclusiveArtRows();
+
+    /** The distinct keys the exclusive rows draw with, each counted once. */
+    private readonly exclusiveKeys = [...new Set(this.exclusive.map(row => row.key))];
+
+    protected readonly exclusiveCounts = computed(() => {
+        const counts = { keys: this.exclusiveKeys.length, shipped: 0, pending: 0, broken: 0 };
+        for (const key of this.exclusiveKeys) counts[this.exclusiveState(key)]++;
+        return counts;
+    });
 
     protected readonly catalogKinds = CATALOG_KINDS;
     protected readonly catalogSources = CATALOG_SOURCES;
@@ -428,6 +526,17 @@ export class DebugAssetMapComponent {
         return this.assets.getAssetUrl(`objects/${texture}.png`);
     }
 
+    /** An exclusive look's key is a full CDN path (`item/<Shape>_<Tint>.None.png`). */
+    protected exclusiveUrl(key: string): string {
+        return this.assets.getAssetUrl(key);
+    }
+
+    /** Pending while the owner's upload is awaited; broken when it 404s anyway; shipped otherwise. */
+    protected exclusiveState(key: string): ExclusiveArtState {
+        if (EXCLUSIVE_ITEM_ART_PENDING.has(key)) return 'pending';
+        return this.missing().has(key) ? 'broken' : 'shipped';
+    }
+
     protected markMissing(texture: string): void {
         this.missing.update(prev => new Set(prev).add(texture));
     }
@@ -449,6 +558,20 @@ export class DebugAssetMapComponent {
              * the checked-in `item-manifest.generated.json`'s entries.
              */
             catalog: this.catalogEntries(),
+            /**
+             * The exclusive items' art (doc 88 §8 EX-7), as the Exclusive tab
+             * shows it: every source item, whether or not it has a registry
+             * row yet, with its key's state.
+             */
+            exclusiveItems: {
+                counts: this.exclusiveCounts(),
+                rows: this.exclusive.map(row => ({
+                    ...row,
+                    imageUrl: this.exclusiveUrl(row.key),
+                    imageMissing: this.missing().has(row.key),
+                    state: this.exclusiveState(row.key),
+                })),
+            },
             statuses: this.statuses,
             trapsAndObjects: this.objects.map(o => ({
                 ...o,
@@ -484,7 +607,7 @@ export class DebugAssetMapComponent {
         URL.revokeObjectURL(a.href);
         const copied = await copyText(json, document);
         this.status.set(
-            `✔ exported ${this.items.length} items ` +
+            `✔ exported ${this.items.length} items and ${this.exclusive.length} exclusive items ` +
                 (copied ? '(downloaded + clipboard)' : '(downloaded; the clipboard refused)'),
         );
     }

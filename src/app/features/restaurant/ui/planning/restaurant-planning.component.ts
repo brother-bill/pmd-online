@@ -34,6 +34,7 @@ import {
 } from '../../scenes/planning/layout-editor';
 import type { EditorAction, EditorRefusal, PaletteKind } from '../../scenes/planning/layout-editor';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { ingredientNameText } from '../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -306,7 +307,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                         {{ t('story.restaurant.planning.tomorrow.limit', { limit: day.limit }) }}
                                     </p>
                                     @if (day.shortage) {
-                                        <p class="warn">{{ t('story.restaurant.planning.tomorrow.shortage', { item: day.shortage }) }}</p>
+                                        <p class="warn">{{ t('story.restaurant.planning.tomorrow.shortage', { item: ingredient(day.shortage) }) }}</p>
                                     }
                                     @if (day.mopDiscount) {
                                         <p class="note">{{ t('story.restaurant.planning.tomorrow.mopDiscount') }}</p>
@@ -404,7 +405,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                                 <span class="pick-mark" aria-hidden="true">{{ drop() === dish.id ? '✖' : '●' }}</span>
                                                 <span class="pick-body">
                                                     <span class="pick-name">{{ t(dish.nameKey) }}</span>
-                                                    <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
+                                                    <span class="pick-desc">{{ ingredients(dish.ingredients) }}</span>
                                                 </span>
                                                 <span class="pick-why">
                                                     {{ t(drop() === dish.id ? 'story.restaurant.planning.menu.swapping' : 'story.restaurant.planning.menu.swapOut') }}
@@ -439,7 +440,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                                 <span class="pick-mark" aria-hidden="true">+</span>
                                                 <span class="pick-body">
                                                     <span class="pick-name">{{ t(dish.nameKey) }} <span class="tag">{{ '★'.repeat(dish.tier + 1) }}</span></span>
-                                                    <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
+                                                    <span class="pick-desc">{{ ingredients(dish.ingredients) }}</span>
                                                 </span>
                                                 <span class="pick-why">
                                                     @if (menuWhy(dish.id, drop()); as why) {
@@ -902,6 +903,15 @@ export class RestaurantPlanningComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    protected ingredient(item: string): string {
+        return ingredientNameText(item, key => this.t(key));
+    }
+
+    /** A dish's second line: "Oran Berry · Apple". */
+    protected ingredients(items: readonly string[]): string {
+        return items.map(item => this.ingredient(item)).join(' · ');
     }
 
     protected stars(n: number): string {

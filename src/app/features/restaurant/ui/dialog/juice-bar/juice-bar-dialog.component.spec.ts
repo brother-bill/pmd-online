@@ -15,6 +15,7 @@ import {
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 
 /**
  * Spinda's Café juice bar at the component level, against the REAL en.json:
@@ -225,6 +226,16 @@ describe('juice bar dialog — the item shelf', () => {
         // The locked bin is the shelf's gold locked tile, beside its glyph and words.
         expect(tiles.map(tile => tile.classList.contains('locked'))).toEqual([false, false, false, true]);
         expect(text(ui.el.querySelector('h2.title'))).toBe('Juice Bar');
+    });
+
+    it('names a pile in Spanish on its tile, in its label and in the pane', async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+        const ui = open({ bag: [{ itemId: 'protein', qty: 2, stickyQty: 0 }], storage: [], roster });
+        await ui.ready();
+        const [tile] = ui.itemTiles();
+        expect(text(tile.querySelector('.name'))).toBe('Proteína');
+        expect(tile.getAttribute('aria-label')).toMatch(/^Proteína ×2, en tu bolsa/);
+        expect(ui.component.itemDetail()?.title).toBe('Proteína');
     });
 
     it('the pane tells the cursor pile in words: where it is, how many, what it does', async () => {

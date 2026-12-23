@@ -58,6 +58,22 @@ trade or friendship (@pkmn's `evoType`), beside what the Spring takes
 instead: a Link Cable, the held item, an IQ or a Luminous Ribbon. A new evolution-item source
 belongs in `itemSources` first, so the Spring and this page learn it together.
 
+## Exclusive items
+
+`wiki-exclusive.content.ts` writes the `exclusive-items` section (doc 88 §8):
+what these items do, where each kind comes from, and two tables built from
+`EXCLUSIVE_ITEMS_TABLE`. `TYPE_ITEM_TABLE` has a row for each type, and
+`SPECIES_LINE_TABLE`, folded because it is long, a row for each line of
+Pokémon. Both list an item only when it is built (`exclusiveItemStatuses`)
+and the code of one of its sources hands it out (`builtChamberPlacements`,
+`TREASURE_BOX_PRIZES`, `offeredSwaps`), so they grow with the game and need
+no edit. A line with items nobody can get yet says so in the topic's note.
+A legendary Pokémon's item is in no table: the page only says that some
+chambers hold one. The per-category item tables and /wiki/items/ leave
+exclusive items out, because this section is their page.
+`wiki-exclusive.content.spec.ts` holds every number to its `BALANCE` key and
+every listed item to a source.
+
 ## Friend Areas
 
 `wiki-friend-areas.content.ts` writes the `friend-areas` section (player
@@ -156,6 +172,24 @@ own. The static section page and each static dungeon page
 (`scripts/site-pages`) draw the same rows in English; a dungeon's page shows
 its own band.
 
+## Loot on dungeon floors
+
+`wiki-floor-loot.content.ts` writes the `floor-loot` section (owner
+2026-12-19, the Lootpool thread: "could be nice to have a link to this in
+the wiki to show users the lootpools"). Its numbers are `lib/floor-loot.ts`,
+which follows the floor builder's own draw (`rollFloorItem`): a Poké pile,
+then the treasure sub-pool, then a lookalike on a floor that has them, then
+the dungeon's theme × band pool (`floorLootPool`), plus what a wall holds
+(`BURIED_LOOT_TABLE`). Every chance is per floor item, a pile counted as one.
+The page has the rules, the theme and band tables, every dungeon's pool,
+signature items and lookalikes, one table per band with a column per theme,
+and the buried table. `wiki-floor-loot.content.spec.ts` holds every figure to
+`floorItemTileOdds` (`shared/lib/items/treasure-rates.ts`), the treasure
+page's reading of the same draw. Each static dungeon page (the site
+generator's `dungeons` page module) prints its own dungeon's table, a
+column per run of floors where its signature items or lookalikes change, and
+links to the section's page.
+
 ## Tables come from the game
 
 Most tables are built from the registries the game runs on: the type chart,
@@ -163,7 +197,8 @@ statuses, traps, abilities, IQ skills, withheld moves, the item catalog,
 the rank ladder, the town places, crafting, furniture sets and trade rules.
 The abilities section has two tables: the abilities this game describes
 (`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has,
-first or second (a Pokémon has both at once, as in Explorers of Sky:
+first or second (a Pokémon has both at once, as in Explorers of Sky, and
+they are the first two the main series lists today, never a hidden one:
 `eosAbilities`), titled "not implemented yet" and naming the Explorers of
 Sky ones apart (#5647). The second prints the
 main-series summary, which is what the game shows for those, and is built

@@ -8,6 +8,7 @@ import type {
 } from '../lib/colosseum-types';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
+import { kitReinforcements } from '../lib/colosseum-kit-effects';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 
 /**
@@ -96,6 +97,25 @@ export function colosseumT(trans: { instant(key: string, params?: object): unkno
         const value = trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     };
+}
+
+/**
+ * What a kit's reinforcements do in this bout, as a key and its params
+ * (#7349: a Rescue Team on a five-strong army sent one fighter, on a full
+ * one none, and nothing on screen said why). `short` when the side cap
+ * stops some of them, for the warning color. Null when the kit has none.
+ */
+export function reinforceNote(
+    kit: readonly KitPiece[],
+    matchup: ColosseumMatchup,
+    side: ColosseumSide,
+): { key: string; params: Record<string, string | number>; short: boolean } | null {
+    const r = kitReinforcements(matchup, side, kit);
+    if (!r) return null;
+    const params = { promised: r.promised, joining: r.joining, cap: r.cap, species: r.species ?? '' };
+    if (r.joining <= 0) return { key: 'story.colosseum.kit.reinforceNone', params, short: true };
+    if (r.joining < r.promised) return { key: 'story.colosseum.kit.reinforceSome', params, short: true };
+    return { key: 'story.colosseum.kit.reinforceAll', params, short: false };
 }
 
 /** "0.36" — two decimals at most, never a float tail. */

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
     RAID_FLOORS,
     RAID_SCHEDULE,
-    pickRaidRecruit,
     raidBossLevel,
     raidClaimFlag,
     raidDungeonDef,
@@ -133,59 +132,5 @@ describe('raid run shape', () => {
         for (let floor = 1; floor <= RAID_FLOORS; floor++) {
             expect(raidEnemyLevel(floor)).toBeLessThan(raidBossLevel());
         }
-    });
-});
-
-describe('pickRaidRecruit — who takes the legendary home', () => {
-    const claimed = (id: string) => ({ id, claimed: true });
-    const fresh = (id: string) => ({ id, claimed: false });
-
-    it('always prefers a player who has not claimed this week', () => {
-        // The social rule: veterans re-running the raid cannot take the prize
-        // off the newcomer they came to carry. True for EVERY seed.
-        for (let seed = 0; seed < 50; seed++) {
-            const winner = pickRaidRecruit(
-                [claimed('alice'), claimed('carol'), fresh('bob')],
-                seed,
-            );
-            expect(winner).toBe('bob');
-        }
-    });
-
-    it('offers nobody when the whole team already claimed', () => {
-        // A repeat clear is help, not loot.
-        expect(pickRaidRecruit([claimed('alice'), claimed('bob')], 7)).toBeNull();
-        expect(pickRaidRecruit([], 7)).toBeNull();
-    });
-
-    it('is identical on every client whatever order peers were discovered', () => {
-        // No server arbitrates this — each client computes it locally, so
-        // peer-discovery order must not change the answer.
-        const roster = [fresh('zoe'), fresh('alice'), fresh('mike')];
-        for (let seed = 0; seed < 50; seed++) {
-            const forward = pickRaidRecruit(roster, seed);
-            const reversed = pickRaidRecruit([...roster].reverse(), seed);
-            const shuffled = pickRaidRecruit([roster[1], roster[2], roster[0]], seed);
-            expect(reversed).toBe(forward);
-            expect(shuffled).toBe(forward);
-        }
-    });
-
-    it('spreads the prize across a stable group instead of always the same id', () => {
-        // Seeded, not alphabetical — otherwise 'alice' wins every raid for
-        // the lifetime of the friend group.
-        const roster = [fresh('alice'), fresh('bob'), fresh('carol')];
-        const winners = new Set<string | null>();
-        for (let seed = 0; seed < 30; seed++) winners.add(pickRaidRecruit(roster, seed));
-        expect(winners.size).toBe(3);
-    });
-
-    it('handles a negative seed without indexing off the array', () => {
-        expect(pickRaidRecruit([fresh('a'), fresh('b')], -1)).not.toBeNull();
-    });
-
-    it('gives a solo player their own prize', () => {
-        expect(pickRaidRecruit([fresh('solo')], 3)).toBe('solo');
-        expect(pickRaidRecruit([claimed('solo')], 3)).toBeNull();
     });
 });

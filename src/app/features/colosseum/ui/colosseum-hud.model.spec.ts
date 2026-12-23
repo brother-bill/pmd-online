@@ -1,5 +1,9 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { kitLineParams, momentum, pct, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { makePiece } from '../lib/colosseum-kit';
+import type { ColosseumMatchup } from '../lib/colosseum-types';
+import { kitLineParams, momentum, pct, reinforceNote, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
 
@@ -56,5 +60,48 @@ describe('the scouting report (owner 2026-10-27: the types, to read the matchups
             ['Squirtle', 2, '7–9', ['Water']],
             ['Zubat', 1, '12', ['Poison', 'Flying']],
         ]);
+    });
+});
+
+describe('the reinforcements line (#7349)', () => {
+    const army = (species: readonly string[]): ColosseumMatchup => ({
+        id: 'army:spec',
+        bout: 4,
+        archetype: 'spec',
+        red: species.map(s => ({ species: s, level: 30, moves: ['Tackle'] })),
+        blue: [{ species: 'Geodude', level: 30, moves: ['Tackle'] }],
+        pit: { w: 16, h: 10 },
+        sideCap: BALANCE.colosseum.teamCap,
+    });
+    const rescueTeam = makePiece('rt', 'rescueTeam', 'legendary')!;
+    const en = JSON.parse(readFileSync(join(process.cwd(), 'public/i18n/en.json'), 'utf8')) as {
+        story: { colosseum: { kit: Record<string, string>; piece: Record<string, { text: string }> } };
+    };
+
+    it('names who joins when all of them fit', () => {
+        expect(reinforceNote([rescueTeam], army(['Lumineon', 'Gengar']), 'red')).toEqual({
+            key: 'story.colosseum.kit.reinforceAll',
+            params: { promised: 3, joining: 3, cap: 6, species: 'Gengar' },
+            short: false,
+        });
+    });
+
+    it('says the side cap stopped some, or all, of them', () => {
+        const semi = reinforceNote([rescueTeam], army(['Lumineon', 'Combusken', 'Girafarig', 'Froslass', 'Gengar']), 'red');
+        expect(semi).toEqual({ key: 'story.colosseum.kit.reinforceSome', params: { promised: 3, joining: 1, cap: 6, species: 'Gengar' }, short: true });
+        const final = reinforceNote([rescueTeam], army(['Lumineon', 'Combusken', 'Girafarig', 'Froslass', 'Gengar', 'Slaking']), 'red');
+        expect(final).toEqual({ key: 'story.colosseum.kit.reinforceNone', params: { promised: 3, joining: 0, cap: 6, species: '' }, short: true });
+    });
+
+    it('is absent without a reinforcement in the kit', () => {
+        expect(reinforceNote([], army(['Lumineon']), 'red')).toBeNull();
+    });
+
+    it('the item text names the cap it is held to, and every key reads its params', () => {
+        expect(rescueTeam.params?.['cap']).toBe(BALANCE.colosseum.teamCap);
+        expect(en.story.colosseum.piece['rescueTeam']!.text).toContain('{{cap}}');
+        expect(en.story.colosseum.piece['callForBackup']!.text).toContain('{{cap}}');
+        expect(en.story.colosseum.kit['reinforceSome']).toContain('{{cap}}');
+        expect(en.story.colosseum.kit['reinforceNone']).toContain('{{cap}}');
     });
 });

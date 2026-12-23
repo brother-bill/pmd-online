@@ -5,7 +5,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantDayCardComponent, type DayCardDialogData } from './restaurant-day-card.component';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
-import { enText } from '../../../../../testing/en-pack';
+import { enText, esInstant } from '../../../../../testing/en-pack';
 
 /**
  * The day card's two voices, rendered against the REAL en.json. Solo, the
@@ -19,7 +19,7 @@ const transStub = {
         enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
 };
 
-function render(party: boolean, cafeName: string | null = null): HTMLElement {
+function render(party: boolean, cafeName: string | null = null, over: Partial<DayCardDialogData> = {}, trans: typeof transStub = transStub): HTMLElement {
     const data: DayCardDialogData = {
         day: 1,
         titleKey: 'story.restaurant.day.1.title',
@@ -29,6 +29,7 @@ function render(party: boolean, cafeName: string | null = null): HTMLElement {
         tip: null,
         notes: [],
         party,
+        ...over,
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -36,7 +37,7 @@ function render(party: boolean, cafeName: string | null = null): HTMLElement {
         providers: [
             { provide: DIALOG_DATA, useValue: data },
             { provide: DialogRef, useValue: { close: () => undefined } },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: trans },
             { provide: RestaurantRecordsService, useValue: { cafeName: signal(cafeName) } },
         ],
     });
@@ -58,6 +59,13 @@ describe('RestaurantDayCardComponent', () => {
     it('heads the card with the café’s name — Spinda’s until the host hangs another (R18)', () => {
         expect(render(false).querySelector('.cafe-name')!.textContent!.trim()).toBe(enText('story.restaurant.title.name'));
         expect(render(true, 'Marill’s Diner').querySelector('.cafe-name')!.textContent!.trim()).toBe('Marill’s Diner');
+    });
+
+    it('names the rationed ingredient in the player’s language', () => {
+        const notes = [{ key: 'story.restaurant.day.shortage', params: { item: { ingredient: 'oran_berry' } } }];
+        const note = (el: HTMLElement) => el.querySelector('.note')!.textContent!.trim();
+        expect(note(render(false, null, { notes }))).toBe('Short on Oran Berry today.');
+        expect(note(render(false, null, { notes }, { instant: esInstant }))).toBe('Hoy escasea: Baya Aranja.');
     });
 
     it('a party: says when the doors open, and claims to start nothing', () => {

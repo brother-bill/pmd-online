@@ -43,16 +43,16 @@ export function dailyThanksKey(missionId: string): (typeof DAILY_THANKS_KEYS)[nu
  *   mission with its `rp` at 0, so none is handed over.
  *
  * Rewards are offered money, then items (the job's own, then a rescue's
- * attached thank-you, then a top-rank notice's `treasure`), then rank
- * points: the order the claim paid them in, with the rank — whose ceremony
- * follows the scene — last. The scene is presentation: every caller has
- * paid before it plays (doc 82 §6).
+ * attached thank-you, then a top-rank notice's `treasure` or type `dust`),
+ * then rank points: the order the claim paid them in, with the rank — whose
+ * ceremony follows the scene — last. The scene is presentation: every caller
+ * has paid before it plays (doc 82 §6).
  */
 export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
     itemName?: (itemId: string) => string,
-    options: { pointsOnly?: boolean; rpWithheld?: boolean; treasure?: string | null } = {},
+    options: { pointsOnly?: boolean; rpWithheld?: boolean; treasure?: string | null; dust?: string | null } = {},
 ): RewardSceneSpec {
     // A shared SOS another rescuer reached first (`pointsOnly`, a player
     // rescue only): the reward went to them, so the scene hands over the
@@ -64,6 +64,7 @@ export function claimRewardScene(
         if (mission.reward.item) rewards.push({ kind: 'item', itemId: mission.reward.item });
         if (mission.reward.bonusItem) rewards.push({ kind: 'item', itemId: mission.reward.bonusItem });
         if (options.treasure) rewards.push({ kind: 'item', itemId: options.treasure });
+        if (options.dust) rewards.push({ kind: 'item', itemId: options.dust });
     }
     if (mission.reward.rp > 0) rewards.push({ kind: 'rp', amount: mission.reward.rp });
 

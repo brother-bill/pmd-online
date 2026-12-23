@@ -23,6 +23,7 @@ function fixture() {
     const auth = { get accountVersion() { return account(); }, set accountVersion(value: number) { account.set(value); },
         get signedIn() { return session(); }, set signedIn(value: boolean) { session.set(value); }, isSignedIn: () => session() };
     const db = { saveGeneration: 1 };
+    const gate = vi.fn(async () => 'ready');
     const recover = vi.fn(async () => true);
     const quiz = vi.fn(async () => true);
     const notice = vi.fn(() => {
@@ -31,14 +32,15 @@ function fixture() {
     });
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         recoveryInjector: TestBed.inject(Injector), events, scene: { isActive: () => true }, recoveryDb: db, recoveryAuth: auth,
-        cloudSave: { readyForPlay: async () => 'ready', playMayWait: () => false },
+        menuController: { setBusy: vi.fn() },
+        cloudSave: { readyForPlay: gate, playMayWait: () => false },
         skipRecovery: { recoverPending: recover }, saveService: { isQuizCompleted: quiz, onboardingOwed: async () => null },
         storyState: { hasBeat: async () => true, cast: async () => null },
         homeArrival: { coldStartAtHome: async () => true }, trans: { instant: (key: string) => key },
         dialogService: { open: notice }, ensureScene: vi.fn(async (key: string) => key),
         transitionToKey: vi.fn(),
     });
-    return { scene, auth, db, events, recover, quiz, notice, play: () => scene['changeScene']() as Promise<void> };
+    return { scene, auth, db, events, gate, recover, quiz, notice, play: () => scene['changeScene']() as Promise<void> };
 }
 describe('Play recovers admitted tutorial skips before routing', () => {
     it('holds quiz and all routing until real recovery succeeds, then routes the granted home', async () => {
@@ -55,15 +57,29 @@ describe('Play recovers admitted tutorial skips before routing', () => {
         expect(f.scene.transitionToKey).not.toHaveBeenCalled();
         await f.play(); expect(f.scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot, {});
     });
-    it.each(['shutdown', 'account', 'session', 'save'])('never routes a retired Play (%s)', async cause => {
+    it('routes nothing once the menu has shut down', async () => {
         const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
         const work = f.play(); await recovering(f.recover);
-        if (cause === 'shutdown') f.events.emit('shutdown');
+        f.events.emit('shutdown');
+        pending.resolve(true); await work;
+        expect(f.gate).toHaveBeenCalledTimes(1); expect(f.recover).toHaveBeenCalledTimes(1);
+        expect(f.quiz).not.toHaveBeenCalled(); expect(f.scene.transitionToKey).not.toHaveBeenCalled();
+    });
+    it.each(['account', 'session', 'save'])('never routes the reads of a retired pass, only a fresh one (%s)', async cause => {
+        const f = fixture(), pending = held<boolean>(), fresh = held<boolean>();
+        f.recover.mockReturnValueOnce(pending.promise).mockReturnValueOnce(fresh.promise);
+        const work = f.play(); await recovering(f.recover);
         if (cause === 'account') f.auth.accountVersion++;
         if (cause === 'session') f.auth.signedIn = false;
         if (cause === 'save') f.db.saveGeneration++;
-        pending.resolve(true); await work;
+        pending.resolve(true);
+        await vi.waitFor(() => expect(f.recover).toHaveBeenCalledTimes(2));
+        // From the top: the cloud save is waited for again, and nothing came of the first pass.
+        expect(f.gate).toHaveBeenCalledTimes(2);
         expect(f.quiz).not.toHaveBeenCalled(); expect(f.scene.transitionToKey).not.toHaveBeenCalled();
+        fresh.resolve(true); await work;
+        expect(f.quiz).toHaveBeenCalledTimes(1);
+        expect(f.scene.transitionToKey).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, {});
     });
     it('does not admit duplicate Play while the first is recovering', async () => {
         const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
@@ -73,7 +89,7 @@ describe('Play recovers admitted tutorial skips before routing', () => {
 });
 
 
-it('retires Play on actual PmdAuth background current-user401 without a version change', async () => {
+it('starts Play over on actual PmdAuth background current-user401 without a version change', async () => {
     // The real service over a stand-in for ngx-auth's SessionStore: a
     // returning player (the last-user hint) whose restore has not answered.
     localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: 1 }));
@@ -83,7 +99,8 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
         { provide: SessionStore, useValue: store },
         { provide: AuthService, useValue: { accountChanged$: new Subject() } },
     ] });
-    const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
+    const f = fixture(), pending = held<boolean>(), fresh = held<boolean>();
+    f.recover.mockReturnValueOnce(pending.promise).mockReturnValueOnce(fresh.promise);
     const auth = TestBed.inject(PmdAuthService);
     TestBed.runInInjectionContext(startPmdAuth);
     expect(auth.isSignedIn()).toBe(true);
@@ -93,9 +110,13 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
     // The server answers the restore: nobody is signed in (a 401).
     status.set('signed-out');
     expect(auth.accountVersion).toBe(version); expect(auth.isSignedIn()).toBe(false);
-    pending.resolve(true); await work;
+    pending.resolve(true);
+    await vi.waitFor(() => expect(f.recover).toHaveBeenCalledTimes(2));
     localStorage.removeItem(LAST_USER_HINT_KEY);
+    expect(f.gate).toHaveBeenCalledTimes(2);
     expect(f.quiz).not.toHaveBeenCalled(); expect(f.scene.transitionToKey).not.toHaveBeenCalled();
+    fresh.resolve(true); await work;
+    expect(f.scene.transitionToKey).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, {});
 });
 
 afterEach(() => TestBed.resetTestingModule());

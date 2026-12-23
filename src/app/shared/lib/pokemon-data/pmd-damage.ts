@@ -27,6 +27,7 @@ import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+import { splitsRampagePower } from './move-rules/multi-hit';
 import {
     abilityWeightScalar,
     convertedMoveType,
@@ -255,16 +256,23 @@ function computePMDDamage(
         gender: calcGender(context.attackerGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.attackerStats);
+    }, context.attackerStats, context.attackerRetyped);
 
+    // Grounded (Smack Down, doc 83 §3.11) holds the defender down as Gravity
+    // does, for this body alone. The calc's own Levitate check only knows
+    // Gravity, so a held-down holder's Levitate is kept from it.
+    const heldDown = context.defenderGrounded === true && !context.gravity;
+    const defenderCalcAbilities = heldDown
+        ? defenderAbilities.filter(a => normalizeAbility(a) !== 'levitate')
+        : defenderAbilities;
     const defender = new BodyPokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityFor(defenderAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
+        ability: calcAbility(calcAbilityFor(defenderCalcAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
         ivs: PMD_IVS,
         evs: PMD_EVS,
-    }, context.defenderStats);
+    }, context.defenderStats, context.defenderRetyped);
 
     // Real HP flows into the engine so ITS HP-dependent abilities behave
     // (Defeatist halves when hurt; Multiscale halves only at actual full
@@ -306,8 +314,14 @@ function computePMDDamage(
         ? rankedPower(resolved.power, rankStep)
         : resolved.power;
     // A move with no rule is the calc's own (its name-keyed rules, Facade's
-    // doubling among them, still apply), so a rank hands it only the power.
-    const rankedOnly = !rule && power !== resolved.power;
+    // doubling among them, still apply), so it is handed only the power: a
+    // rank's, or a damaging move's hand `pmdPower` (Fury Cutter's 20 a
+    // strike, pmd-move-overrides.ts), or a rampage's share of its power
+    // (`rampageStrikePower`, doc 83 §3.1). A Status row's `pmdPower: 0`
+    // (Uproar, Future Sight) is the move card's, never the calc's.
+    const handPower = adapted.category !== 'Status'
+        && (PMD_MOVE_OVERRIDES[adapted.id]?.pmdPower !== undefined || splitsRampagePower(adapted.id));
+    const powerOnly = !rule && power !== undefined && (power !== resolved.power || handPower);
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
@@ -321,12 +335,12 @@ function computePMDDamage(
                 // type-keyed step below (STAB, the PMD chart) then reads.
                 ...(resolved.type ? { type: resolved.type } : {}),
             },
-        } : context.moveType || rankedOnly ? {
+        } : context.moveType || powerOnly ? {
             // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
             // move, read by the same type-keyed steps.
             overrides: {
                 ...(context.moveType ? { type: context.moveType } : {}),
-                ...(rankedOnly ? { basePower: power } : {}),
+                ...(powerOnly ? { basePower: power } : {}),
             },
         } : {}),
         isCrit: context.isCritical ?? false,
@@ -391,6 +405,16 @@ function computePMDDamage(
         const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
         retype(defender, t => (t === 'Ghost' ? neutral : t));
     }
+    // The bag's `typeMatchupUp` items (doc 88 §8 EX-6c), the same swap for
+    // the pair each names: Normal and Fighting into Ghost, or Psychic into
+    // Dark, which EoS's Miracle Eye reads as neutral too.
+    if (!context.typeless) {
+        for (const { moveTypes, targetType } of context.attackerMatchups ?? []) {
+            if (!moveTypes.includes(typeThisUse) || !defender.types.includes(targetType as TypeName)) continue;
+            const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
+            retype(defender, t => (t === targetType ? neutral : t));
+        }
+    }
 
     // The store's weather tokens are lowercase app words; @smogon/calc
     // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |
@@ -425,7 +449,7 @@ function computePMDDamage(
     // holds it down. Mold Breaker reaches it because the resolver suppresses
     // the target's abilities for the strike, so none arrive here. Reported as
     // a 0 effectiveness, the resolver's "It doesn't affect…".
-    const levitating = !context.typeless && !context.gravity && typeThisUse === 'Ground' && defenderHas('levitate');
+    const levitating = !context.typeless && !context.gravity && !heldDown && typeThisUse === 'Ground' && defenderHas('levitate');
 
     // The fixed family (Seismic Toss, Night Shade, Sonic Boom, Super Fang …)
     // reads no type at all, as in Explorers of Sky: Seismic Toss hits a
@@ -494,7 +518,7 @@ function computePMDDamage(
     // calc applies (Flying Press, Freeze-Dry, Thousand Arrows, Gravity), so
     // the ratio below swaps exactly what the calc rolled for the chart's.
     const chartFactor = (defType: TypeName): number =>
-        moveSlotFactor(gen, move, defType, context.gravity === true, typeThisUse);
+        moveSlotFactor(gen, move, defType, context.gravity === true || heldDown, typeThisUse);
     // Delta Stream's strong winds (#6486, part 16): a Flying slot the move
     // would hit super effectively is hit as a neutral one, in the calc's
     // roll (swapped below, as a halved immunity is) and on the PMD chart.
@@ -512,8 +536,11 @@ function computePMDDamage(
     // not the Fire slot's ×2), where the move's rule is that one slot at ×1.
     const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
+    // A Grounded defender's Flying slot is swapped the same way: the calc
+    // sees no Gravity, so it would return its 0 for the whole hit.
     const neutralSlots = chartTypes.map((t, i) =>
-        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') || windSheltered(t));
+        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') ||
+        (heldDown && t === 'Flying' && typeThisUse === 'Ground') || windSheltered(t));
     if (neutralSlots.some(Boolean)) {
         const neutral = neutralDefenderType(chartFactor);
         retype(defender, (t, i) => (neutralSlots[i] ? neutral : t));
@@ -537,7 +564,11 @@ function computePMDDamage(
     // Freeze-Dry into a Water type is the chart's super effective (1.4), not
     // the main-series ×2 left on top of the chart's resist.
     const slotFactors = chartTypes.map(mainlineFactor);
-    const mainlineTypeEff = slotFactors.reduce((total, eff, i) => total * (neutralSlots[i] ? 1 : eff), 1);
+    // A third type (Forest's Curse, Trick-or-Treat: doc 98) is the chart's
+    // alone: the calc never rolled it, so there is nothing of it to undo.
+    const mainlineTypeEff = slotFactors
+        .slice(0, CALC_TYPE_SLOTS)
+        .reduce((total, eff, i) => total * (neutralSlots[i] ? 1 : eff), 1);
     const pmdTypeEff = pmdCompositeEffectiveness(slotFactors, hasErratic);
 
     // Replace mainline type effectiveness. The calc rolled every halved slot
@@ -1101,6 +1132,11 @@ const PMD_EVS = {
  * the user's Defense, Foul Play the target's Attack, Wonder Room swapping
  * the two defenses on its clone, Download comparing them, a critical hit
  * reading the stat itself.
+ *
+ * Its types are the body's too when a state (doc 98) or a bag item (doc 88
+ * §8 EX-6g) changed them (`retyped`). The library's clone merges the species
+ * record by index, so a shorter list would get the species' second type
+ * back: `clone` lays them again.
  */
 class BodyPokemon extends Pokemon {
     constructor(
@@ -1108,15 +1144,18 @@ class BodyPokemon extends Pokemon {
         name: string,
         options: ConstructorParameters<typeof Pokemon>[2],
         private readonly live?: PMDBattleStats,
+        retyped?: readonly TypeName[],
     ) {
         super(gen, name, options);
         layLiveStats(this, live);
+        if (retyped) layTypes(this, retyped);
     }
 
     override clone(): BodyPokemon {
         const copy = Object.setPrototypeOf(super.clone(), BodyPokemon.prototype) as BodyPokemon;
         (copy as unknown as { live?: PMDBattleStats }).live = this.live;
         layLiveStats(copy, this.live);
+        layTypes(copy, this.types);
         return copy;
     }
 }
@@ -1167,10 +1206,21 @@ function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void 
  * took 1 (owner report, 2026-12-07).
  */
 function retype(defender: Pokemon, swap: (type: TypeName, slot: number) => TypeName): void {
-    const types = defender.types.map(swap) as Pokemon['types'];
-    defender.types = types;
-    (defender.species as { types: Pokemon['types'] }).types = types;
+    layTypes(defender, defender.types.map(swap));
 }
+
+/** The calc's own name for no type: no chart row, so neutral, and no same-type bonus. */
+const TYPELESS = '???' as TypeName;
+
+/** Write a body's types over the calc's own, on the instance and its own copy of the species record. */
+function layTypes(pokemon: Pokemon, types: readonly TypeName[]): void {
+    const laid = (types.length > 0 ? [...types] : [TYPELESS]) as Pokemon['types'];
+    pokemon.types = laid;
+    (pokemon.species as { types: Pokemon['types'] }).types = laid;
+}
+
+/** The calc rolls a defender's first two types and reads no third (`gen789`). */
+const CALC_TYPE_SLOTS = 2;
 
 /** A side's abilities: the list when the caller gave one, else the single name. */
 function abilityList(list: readonly string[] | undefined, single: string | undefined): readonly string[] {

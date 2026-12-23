@@ -36,6 +36,7 @@
 
 import { BALANCE } from './balance.config';
 import type { ThemeTag } from './dungeon-registry';
+import type { Gate } from '../lib/progression-gate/gate';
 
 /**
  * A trade of the Crafting Table: the tab a recipe sits under (doc 53 §4.2).
@@ -83,6 +84,9 @@ export interface CraftOutput {
     qty: number;
 }
 
+/** What teaches a `story` or `rank` recipe: a beat that has played, or a rank reached. */
+export type CraftTeachingGate = Extract<Gate, { kind: 'beat' } | { kind: 'rank' }>;
+
 export interface CraftRecipeDef {
     /** Snake_case like item ids; the output's own id unless two recipes make it. */
     id: string;
@@ -97,11 +101,17 @@ export interface CraftRecipeDef {
     /**
      * `starter`: known from the first Crafting Table (doc 53 §3.2), so every
      * starter is a `table` recipe. `scroll`: learned from a recipe scroll
-     * (§3.3).
+     * (§3.3). `story` and `rank`: taught by `taughtBy` alone (§15), so the
+     * haul never drops one and the Workshop never sells one.
      */
-    learn: 'starter' | 'scroll';
-    /** Biomes that can teach this scroll on a clear; absent on starters. */
+    learn: 'starter' | 'scroll' | 'story' | 'rank';
+    /** Biomes that can teach this scroll on a clear; only a `scroll` row has them. */
     themeTags?: readonly ThemeTag[];
+    /**
+     * The beat or rank that teaches it; only a `story` or `rank` row has one.
+     * Read by `recipesTaughtBy` (`shared/lib/craft-resolver/craft-teaching.ts`).
+     */
+    taughtBy?: CraftTeachingGate;
 }
 
 /** Theme a scroll by the raw materials its inputs are made from. */
@@ -122,6 +132,18 @@ function recipeThemes(inputs: readonly CraftIngredient[]): ThemeTag[] {
     );
 }
 
+/** How a row is learned, as its helper takes it: a teaching gate implies `story` or `rank`. */
+type LearnSource = 'starter' | 'scroll' | CraftTeachingGate;
+
+function learnedFrom(
+    source: LearnSource,
+    inputs: readonly CraftIngredient[],
+): Pick<CraftRecipeDef, 'learn' | 'themeTags' | 'taughtBy'> {
+    if (source === 'starter') return { learn: source };
+    if (source === 'scroll') return { learn: source, themeTags: recipeThemes(inputs) };
+    return { learn: source.kind === 'beat' ? 'story' : 'rank', taughtBy: source };
+}
+
 function item(id: string, qty = 1): CraftOutput {
     return { kind: 'item', id, qty };
 }
@@ -134,11 +156,11 @@ function tool(
     id: string,
     inputs: readonly CraftIngredient[],
     tools: readonly string[],
-    learn: CraftRecipeDef['learn'] = 'scroll',
+    learn: LearnSource = 'scroll',
 ): CraftRecipeDef {
     return {
-        id, station: 'table', inputs, ...(tools.length ? { tools } : {}), output: item(id), learn,
-        ...(learn === 'scroll' ? { themeTags: recipeThemes(inputs) } : {}),
+        id, station: 'table', inputs, ...(tools.length ? { tools } : {}), output: item(id),
+        ...learnedFrom(learn, inputs),
     };
 }
 
@@ -515,9 +537,9 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
     wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
     // ─── v2, wired (2026-11-18): the art order's rows ───
-    // docs/art/orders/2026-11-18-crafting-art-order.md, recipe for recipe. Every
-    // one is a scroll: the order's story and rank sources (Lugia, Jirachi,
-    // Manaphy, Groudon, the trophies, the guild badge) do not exist yet.
+    // docs/art/orders/2026-11-18-crafting-art-order.md, recipe for recipe. The
+    // story teaches five (Lugia, Jirachi, Manaphy, Groudon, the guild badge)
+    // and the rank ladder teaches the five trophies; the rest are scrolls.
 
     // Two new materials: paper from fiber, dye from two berries.
     {
@@ -553,28 +575,32 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     ...['pikachu', 'piplup', 'riolu', 'chikorita', 'cyndaquil', 'totodile', 'eevee'].map(species =>
         piece(`statue_${species}`, 'potter', [{ itemId: 'stone', qty: 10 }, { itemId: 'dye', qty: 1 }], ['chisel']),
     ),
-    piece('statue_lugia', 'potter', [{ itemId: 'stone', qty: 16 }, { itemId: 'crystal_shard', qty: 2 }], ['chisel']),
-    piece('statue_jirachi', 'potter', [{ itemId: 'stone', qty: 8 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel']),
+    piece('statue_lugia', 'potter', [{ itemId: 'stone', qty: 16 }, { itemId: 'crystal_shard', qty: 2 }], ['chisel'], { kind: 'beat', beat: 'act1.lugia' }),
+    // The last day of Jirachi's week.
+    piece('statue_jirachi', 'potter', [{ itemId: 'stone', qty: 8 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel'], { kind: 'beat', beat: 'act2.jirachi-day-7' }),
+    // Manaphy has no act beat of its own: this is the scene where it opens the pond.
     piece(
         'statue_manaphy',
         'potter',
         [{ itemId: 'stone', qty: 8 }, { itemId: 'shell', qty: 6 }, { itemId: 'dye', qty: 1 }],
         ['chisel'],
+        { kind: 'beat', beat: 'square.pond' },
     ),
-    piece('statue_groudon', 'potter', [{ itemId: 'stone', qty: 18 }, { itemId: 'iron_ore', qty: 4 }], ['chisel']),
+    piece('statue_groudon', 'potter', [{ itemId: 'stone', qty: 18 }, { itemId: 'iron_ore', qty: 4 }], ['chisel'], { kind: 'beat', beat: 'act2.groudon' }),
     piece('kangaskhan_rock', 'potter', [{ itemId: 'stone', qty: 20 }, { itemId: 'clay', qty: 6 }], ['chisel']),
     piece('wonder_tile_plinth', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'crystal_shard', qty: 1 }], []),
 
     // Rank trophies at the anvil, one cup shape in five metals.
-    piece('trophy_bronze', 'anvil', [{ itemId: 'copper_ore', qty: 4 }, { itemId: 'stone', qty: 4 }], ['tongs']),
-    piece('trophy_silver', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
-    piece('trophy_gold', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
-    piece('trophy_diamond', 'anvil', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
+    piece('trophy_bronze', 'anvil', [{ itemId: 'copper_ore', qty: 4 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 2 }),
+    piece('trophy_silver', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 3 }),
+    piece('trophy_gold', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 4 }),
+    piece('trophy_diamond', 'anvil', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 5 }),
     piece(
         'trophy_master',
         'anvil',
         [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'stone', qty: 4 }],
         ['tongs'],
+        { kind: 'rank', tier: 9 },
     ),
 
     // Base decorations.
@@ -700,7 +726,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }, { itemId: 'dye', qty: 1 }],
         [],
     ),
-    wearable('guild-badge', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'string', qty: 1 }], ['tongs']),
+    wearable('guild-badge', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'string', qty: 1 }], ['tongs'], { kind: 'beat', beat: 'act1.guild-induction' }),
     wearable(
         'explorer-hat',
         'sewing',
@@ -822,11 +848,11 @@ function piece(
     station: CraftStationId,
     inputs: readonly CraftIngredient[],
     tools: readonly string[],
-    learn: CraftRecipeDef['learn'] = 'scroll',
+    learn: LearnSource = 'scroll',
 ): CraftRecipeDef {
     return {
-        id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'furniture', id, qty: 1 }, learn,
-        ...(learn === 'scroll' ? { themeTags: recipeThemes(inputs) } : {}),
+        id, station, inputs, ...(tools.length ? { tools } : {}), output: { kind: 'furniture', id, qty: 1 },
+        ...learnedFrom(learn, inputs),
     };
 }
 
@@ -858,6 +884,7 @@ function wearable(
     station: CraftStationId,
     inputs: readonly CraftIngredient[],
     tools: readonly string[],
+    learn: LearnSource = 'scroll',
 ): CraftRecipeDef {
     return {
         id: accessoryId.replace(/-/g, '_'),
@@ -865,8 +892,7 @@ function wearable(
         inputs,
         ...(tools.length ? { tools } : {}),
         output: { kind: 'accessory', id: accessoryId, qty: 1 },
-        learn: 'scroll',
-        themeTags: recipeThemes(inputs),
+        ...learnedFrom(learn, inputs),
     };
 }
 

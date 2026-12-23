@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
 import type { MinigameArt, MinigameCell, MinigameView } from '../../../../../shared/lib/minigames/minigame-def';
 
 /** Stable key for an art hint — the lookup into the resolved-URL map. */
@@ -362,11 +363,18 @@ export class BoardGridComponent {
      * words — a screen-reader user must not have to infer it from the dot.
      */
     protected label(cell: MinigameCell): string {
-        const base = this.text(cell.labelKey, cell.labelParams);
+        const base = this.text(cell.labelKey, this.labelParams(cell));
         const marks: string[] = [];
         if (cell.selected) marks.push(this.text('story.yard.board.selected'));
         if (cell.hint) marks.push(this.text('story.yard.board.legal'));
         return marks.length > 0 ? `${base}, ${marks.join(', ')}` : base;
+    }
+
+    /** Gummi Drop's view names its gummi in English (the game state is shared); every other param is shown as it is. */
+    private labelParams(cell: MinigameCell): MinigameCell['labelParams'] {
+        const gummi = cell.labelParams?.['gummi'];
+        if (typeof gummi !== 'string') return cell.labelParams;
+        return { ...cell.labelParams, gummi: itemNameFromEnglish(gummi, (key, params) => this.text(key, params)) };
     }
 
     /** Null for face-down cards — the def omits their art, so none leaks here. */

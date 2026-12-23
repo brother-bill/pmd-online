@@ -5,6 +5,7 @@
 // new code should read the registry directly.
 import { ITEM_REGISTRY } from '../config/item-registry';
 import type { ItemCategoryId } from '../config/item-registry';
+import { registryItemId } from '../config/treasure-box.config';
 
 export enum ItemCategory {
     Berry = 'berry',
@@ -29,6 +30,8 @@ export enum ItemCategory {
     Tool = 'tool',
     /** An Egg, walked in the bag to hatch it (doc 91 §8). */
     Egg = 'egg',
+    /** An Explorers of Sky exclusive item, which works from the bag (doc 88 §3). */
+    Exclusive = 'exclusive',
 }
 
 export interface ItemConfig {
@@ -55,6 +58,7 @@ const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
     material: ItemCategory.Material,
     tool: ItemCategory.Tool,
     egg: ItemCategory.Egg,
+    exclusive: ItemCategory.Exclusive,
 };
 
 export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(
@@ -69,3 +73,8 @@ export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(
         },
     ]),
 );
+
+/** An item's config by any id a bag or a floor can hold: a Treasure Box that remembers its foe reads the box's. */
+export function itemConfigOf(itemKey: string): ItemConfig | undefined {
+    return ITEM_CONFIGS[registryItemId(itemKey)];
+}

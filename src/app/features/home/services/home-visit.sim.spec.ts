@@ -10,10 +10,12 @@ import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
-import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
+import { residentLook, type HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { AccessoryLook } from '../../../shared/config/accessories.config';
 import { FriendPlotsService } from './friend-plots.service';
 import type { FriendPlotsRead } from './friend-plots.service';
 import { parseGardenWater, parsePlotDirty } from '../../multiplayer/lib/parse';
@@ -698,6 +700,7 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
 function makeCampsitePeer(id: string, bus: Bus) {
     const session = new FakeSession(id, bus);
     const cast = { hero: 'Pikachu' as string | null };
+    const looks = new Map<string, AccessoryLook>();
     const save = {
         // Private on purpose: visibility gates the server copy, not a party
         // visitor on the doorstep (`serveVisitors`).
@@ -712,7 +715,9 @@ function makeCampsitePeer(id: string, bus: Bus) {
             { provide: PartySessionService, useValue: session },
             { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
             { provide: SaveService, useValue: save },
-            { provide: HomeResidentsService, useValue: { residents: async () => [{ species: 'Pichu', shiny: true }] } },
+            { provide: HomeResidentsService, useValue: { residents: async () => [{ id: 'r-pichu', species: 'Pichu', shiny: true }] } },
+            // Each resident's saved look and nudges, by roster id (parent #7316).
+            { provide: AppearanceService, useValue: { getLook: async (id: string) => looks.get(id) ?? { ids: [], fit: {} } } },
             {
                 provide: StoryStateService,
                 useValue: {
@@ -729,7 +734,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
-    return { id, session, save, cast, store: injector.get(HomeVisitStore) };
+    return { id, session, save, cast, looks, store: injector.get(HomeVisitStore) };
 }
 
 describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => {
@@ -768,6 +773,19 @@ describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => 
         expect(fetchSpy).not.toHaveBeenCalled();
         // The visitor's own house was never built: nothing of theirs is drawn.
         expect(visitor.homes.buildCount).toBe(0);
+    });
+
+    it("the visitor's copy dresses the host's residents in their looks, nudges and all (parent #7316)", async () => {
+        const fit = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' as const } };
+        host.looks.set('r-pichu', { ids: ['straw-hat'], fit });
+        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+        await hostTick(host);
+        const state = await visit;
+
+        expect(state.snapshot!.residents).toEqual([
+            { species: 'Pichu', shiny: true, accessories: ['straw-hat'], fit: ['hat_2_-1_b_r15'] },
+        ]);
+        expect(residentLook(state.snapshot!.residents[0])).toEqual({ ids: ['straw-hat'], fit });
     });
 
     it('re-sends the tent when the host\'s hero evolves, and stands the plain tent for an absent cast', async () => {

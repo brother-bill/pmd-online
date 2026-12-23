@@ -14,6 +14,7 @@ import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unloc
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService } from '../egg.service';
 import type { EggReceipt } from '../egg.service';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 
 /**
@@ -67,6 +68,7 @@ describe('the mission claim record (doc 82 §9)', () => {
         eggAnswer = 'storage';
         TestBed.configureTestingModule({
             providers: [
+                new FakePartyGoods().provider(),
                 { provide: DatabaseService, useValue: db },
                 { provide: ItemGrantService, useValue: { grant: async () => undefined } },
                 { provide: EggService, useValue: { receive: async () => eggAnswer } },
@@ -126,6 +128,14 @@ describe('the mission claim record (doc 82 §9)', () => {
         });
         expect(Date.parse(claim?.at ?? '')).toBeGreaterThanOrEqual(before - 1);
         // The contract's own shape, as the server will read it.
+        expect(PmdMissionClaimSchema.safeParse(claim).success).toBe(true);
+    });
+
+    it("names a top-rank notice's type Dust after the job's own item (doc 88 §5)", async () => {
+        await payout.pay({ id: DAILY.id }, DAILY, { bonusItem: null, treasure: null, dust: 'grass_dust', via: 'board' });
+
+        const claim = (await stored())?.claim;
+        expect(claim?.rewardItemIds).toEqual(['max_elixir', 'grass_dust']);
         expect(PmdMissionClaimSchema.safeParse(claim).success).toBe(true);
     });
 

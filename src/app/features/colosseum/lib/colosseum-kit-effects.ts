@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
-import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { kitEffects } from './colosseum-kit';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide, KitPiece } from './colosseum-types';
@@ -49,9 +49,35 @@ export function tutoredMoves(moves: readonly string[], move: string): string[] {
     return out;
 }
 
-/** The side's strongest fighter (highest level, the first among equals): who the reinforcements copy. */
+/** A fighter's base stat total, in the forme it fights as (a mega's own). 0 for a species the dex lacks. */
+function baseStatTotal(spec: ColosseumFighterSpec): number {
+    const stats = getPMDSpecies(spec.mega ? `${spec.species}-${spec.mega}` : spec.species)?.baseStats;
+    return stats ? stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe : 0;
+}
+
+/**
+ * The side's strongest fighter, who the reinforcements copy: the highest
+ * level, then the highest base stat total, then the first among equals.
+ * The base stats matter in the army run, where every member fights at the
+ * bout's one level: on level alone the copies were always the starter
+ * (#7349, a Lumineon copied over a Gengar).
+ */
 function strongest(specs: readonly ColosseumFighterSpec[]): ColosseumFighterSpec {
-    return specs.reduce((best, s) => (s.level > best.level ? s : best), specs[0]!);
+    let best = specs[0]!;
+    let bestTotal = baseStatTotal(best);
+    for (const s of specs.slice(1)) {
+        const total = baseStatTotal(s);
+        if (s.level > best.level || (s.level === best.level && total > bestTotal)) {
+            best = s;
+            bestTotal = total;
+        }
+    }
+    return best;
+}
+
+/** The most fighters a side may reach with reinforcements: its cap, and the tiles its formation area holds. */
+export function reinforcementCap(pit: { w: number; h: number }, sideCap: number = C.maxPerSide): number {
+    return Math.min(sideCap, pit.h * C.formationDepth);
 }
 
 /**
@@ -81,12 +107,34 @@ export function kittedSide(
     if (extra > 0 && out.length > 0) {
         const model = strongest(out);
         // Never past the side's cap, nor the tiles its formation area holds.
-        const room = Math.max(0, Math.min(sideCap, pit.h * C.formationDepth) - out.length);
+        const room = Math.max(0, reinforcementCap(pit, sideCap) - out.length);
         for (let i = 0; i < Math.min(extra, room); i++) {
             out.push({ species: model.species, level: model.level, moves: [...model.moves] });
         }
     }
     return out;
+}
+
+/**
+ * What a kit's reinforcements do for `side` in this bout, for the screens
+ * (#7349): how many the kit promises, how many join, the cap that stops the
+ * rest, and who they copy (null when none join). Null when the kit has no
+ * reinforcement.
+ */
+export interface KitReinforcements {
+    promised: number;
+    joining: number;
+    cap: number;
+    species: string | null;
+}
+
+export function kitReinforcements(matchup: ColosseumMatchup, side: ColosseumSide, kit: readonly KitPiece[] | undefined): KitReinforcements | null {
+    const promised = kitEffects(kit).reduce((n, e) => (e.kind === 'reinforce' ? n + e.count : n), 0);
+    if (promised <= 0) return null;
+    const own = matchup[side].length;
+    const kitted = kittedSide(matchup[side], kit, matchup.pit, matchup.sideCap);
+    const joining = kitted.length - own;
+    return { promised, joining, cap: reinforcementCap(matchup.pit, matchup.sideCap), species: joining > 0 ? kitted[own]!.species : null };
 }
 
 /** The matchup as it is fought with these kits on. A side with no kit is untouched. */

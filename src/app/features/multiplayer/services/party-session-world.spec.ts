@@ -165,7 +165,7 @@ function harness(account?: Account, ticket: () => Promise<string> = () => Promis
                 useValue: {
                     profileChanges: () => NEVER,
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
-                    getLeader: async () => ({ species: 'Eevee', shiny: true }),
+                    getLeader: async () => ({ species: 'Eevee', shiny: true, look: 2 }),
                 },
             },
             { provide: DungeonRunService, useValue: run },
@@ -443,9 +443,10 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const full = states.filter(f => f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
             // A place key is the world's only on a region map (doc 68 §5): '' in town.
             expect(full).toMatchObject({ zoneId: '', placeKey: '' });
-            // The coat is town-public like the species (a stranger's shiny
-            // shows in Zosma); the mega forme is not a town key at all.
-            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
+            // The coat and the look are town-public like the species (a
+            // stranger's shiny and alternate color show in Zosma); the mega
+            // forme is not a town key at all.
+            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1, lk: 2 });
             expect(full).not.toHaveProperty('mega');
         });
 
@@ -1106,6 +1107,90 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const pending = h.session.requestWorldCard('p-ann');
             h.session.leaveWorld();
             await expect(pending).resolves.toBeNull();
+        });
+    });
+
+    describe('Friends chat (doc 84 §4)', () => {
+        it('passes the friends token, direct messages and a DM report through to the world room, and nothing without one', async () => {
+            const h = harness();
+            const quick = { k: 'q' as const, p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(false);
+            expect(h.session.sendWorldDm('42', quick)).toBe(false);
+            expect(h.session.reportWorldDm('42', 'mean words')).toBe(false);
+
+            await h.enterWorld();
+            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(true);
+            expect(h.session.sendWorldDm('42', quick)).toBe(true);
+            expect(h.session.reportWorldDm('42', 'mean words')).toBe(true);
+            expect(h.socket().framesOf('friends')).toEqual([{ t: 'friends', token: 'f.tok.en', open: 1 }]);
+            expect(h.socket().framesOf('dm')).toEqual([{ t: 'dm', to: '42', d: quick }]);
+            expect(h.socket().framesOf('report')).toEqual([{ t: 'report', from: '42', line: 'mean words' }]);
+            // A direct message is never party traffic.
+            expect(h.party.sent.map(sent => sent.name)).not.toContain('dm');
+        });
+
+        it('hands on dm, dmRe and friendsOnline, and drops all three with the world', async () => {
+            const h = harness();
+            const dms: [string, unknown][] = [];
+            const unreachable: string[] = [];
+            h.session.onWorldDm = (from, payload) => dms.push([from, payload]);
+            h.session.onWorldDmUnreachable = to => unreachable.push(to);
+            await h.enterWorld();
+            const d = { k: 't', p: '', t: 'hi', ts: 1, seq: 1 };
+            h.socket().frame({ t: 'dm', from: '42', d });
+            h.socket().frame({ t: 'dmRe', to: '43', r: 'unreachable' });
+            h.socket().frame({ t: 'friendsOnline', ids: ['42'] });
+            expect(dms).toEqual([['42', d]]);
+            expect(unreachable).toEqual(['43']);
+            expect(h.session.worldFriendsOnline()).toEqual(['42']);
+
+            // The socket drops: the relay forgot our friends frame, and so do we.
+            h.socket().drop();
+            expect(h.session.worldFriendsOnline()).toEqual([]);
+            await vi.advanceTimersByTimeAsync(BALANCE.worldReconnectMaxMs);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            h.socket().frame({ t: 'friendsOnline', ids: ['44'] });
+            expect(h.session.worldFriendsOnline()).toEqual(['44']);
+
+            const old = h.socket();
+            h.session.leaveWorld();
+            expect(h.session.worldFriendsOnline()).toEqual([]);
+            old.frame({ t: 'dm', from: '42', d });
+            expect(dms).toHaveLength(1);
+        });
+
+        it('raises onWorldWelcome once per welcome: the join and every reconnect, never a drop', async () => {
+            const h = harness();
+            let welcomes = 0;
+            h.session.onWorldWelcome = () => welcomes++;
+            await h.enterWorld();
+            expect(welcomes).toBe(1);
+            expect(h.session.worldState()).toEqual({ state: 'in' });
+            h.socket().drop();
+            expect(welcomes).toBe(1);
+            await vi.advanceTimersByTimeAsync(BALANCE.worldReconnectMaxMs);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            expect(welcomes).toBe(2);
+            // A welcome repeated on the same socket is not a new session.
+            h.socket().frame(WELCOME);
+            expect(welcomes).toBe(2);
+        });
+
+        it('raises onWorldWelcome when a move lands, the new session holding no friends frame', async () => {
+            const h = harness();
+            let welcomes = 0;
+            h.session.onWorldWelcome = () => welcomes++;
+            await h.enterWorld();
+            h.socket().frame({ t: 'friendsOnline', ids: ['42'] });
+            expect(h.session.moveWorld('denebola')).toBe(true);
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ ...WELCOME, self: 'w-me-2', world: { id: 'denebola', name: 'Denebola', capacity: 50 } });
+            expect(welcomes).toBe(2);
+            expect(h.session.worldId()).toBe('denebola');
+            expect(h.session.worldFriendsOnline()).toEqual([]);
         });
     });
 

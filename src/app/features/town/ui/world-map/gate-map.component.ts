@@ -25,6 +25,7 @@ import type { WorldMapNodeDef, WorldMapNodeState } from '../../../../shared/conf
 import {
     WORLD_MAP,
     WORLD_MAP_ART,
+    WORLD_MAP_MARKER,
     WORLD_MAP_NODES,
     WORLD_MAP_STRIPS,
     getWorldMapNode,
@@ -32,6 +33,7 @@ import {
     worldMapEdges,
     worldMapFit,
     worldMapFurthestRegion,
+    worldMapMarkerPlace,
     worldMapOffset,
     worldMapRegionState,
     worldMapRoadCurve,
@@ -50,6 +52,17 @@ import {
     type PlaceRequestCounts,
 } from '../../../dungeon/ui/dialog/set-out-dialog/detail/place-requests';
 
+/** Stage px per source px of the painting. */
+const ART_SCALE = WORLD_MAP.stageW / WORLD_MAP.artW;
+
+/** A region of the painting, in stage px. */
+const onStage = (region: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) => ({
+    x: region.x * ART_SCALE,
+    y: region.y * ART_SCALE,
+    w: region.w * ART_SCALE,
+    h: region.h * ART_SCALE,
+});
+
 /** One node of the map, resolved for the template. */
 export interface GateMapNode {
     readonly id: string;
@@ -59,7 +72,7 @@ export interface GateMapNode {
     /** The full name: the accessible name's start. */
     readonly name: string;
     readonly state: WorldMapNodeState;
-    /** "You are here" (§5): drawn as a flag on the marker. */
+    /** "You are here" (§5): the arrow and its word point at it. */
     readonly current: boolean;
     /** The state in words, so it is never the marker's shape alone (1.4.1). */
     readonly status: string;
@@ -129,6 +142,7 @@ const MIN_HIT_PX = 24;
     imports: [LibProgressBarComponent, PmdCursorListDirective, PmdCursorRowDirective, RegionIconComponent, StoryRouteLayerComponent],
     host: {
         '[style.--map-fit]': 'fit()',
+        '[class.still]': 'still()',
         '[attr.aria-busy]': "drawn() ? null : 'true'",
         '(keydown)': 'onKeydown($event)',
     },
@@ -140,7 +154,28 @@ const MIN_HIT_PX = 24;
             } @else {
             <div class="placeholder-sky"></div>
             }
-            @for (strip of strips(); track strip.key) {
+            @if (sky(); as sky) {
+            <div
+                class="sky"
+                [style.left.px]="sky.x"
+                [style.top.px]="sky.y"
+                [style.width.px]="sky.w"
+                [style.height.px]="sky.h"
+                [style.--sky-sheet]="sky.sheet"
+                [style.animation-duration]="sky.duration">
+                @for (layer of sky.layers; track layer.row) {
+                <div
+                    class="clouds"
+                    [style.width.px]="sky.w + layer.travel"
+                    [style.left.px]="-layer.travel"
+                    [style.background-position]="layer.position"
+                    [style.background-size]="sky.sheetSize"
+                    [style.--cloud-travel]="layer.travel + 'px'"
+                    [style.animation-timing-function]="layer.steps"></div>
+                }
+            </div>
+            }
+            @if (sea(); as strip) {
             <div
                 class="strip"
                 [style.left.px]="strip.x"
@@ -165,6 +200,16 @@ const MIN_HIT_PX = 24;
                 @for (road of roads(); track road.id) {
                 <path [class]="'road road-' + road.state" [attr.d]="road.d" />
                 }
+                <!-- The next road's highlight: a bright dash running from the
+                     arrived end to the shut one, over the same curve. Under
+                     reduced motion the road itself is brighter instead. -->
+                @if (!still()) {
+                @for (road of roads(); track road.id) {
+                @if (road.state === 'next') {
+                <path class="road-highlight" pathLength="100" [attr.d]="road.d" />
+                }
+                }
+                }
             </svg>
             <div class="square" [style.left.px]="stage.squareAnchor.x" [style.top.px]="stage.squareAnchor.y"></div>
             @for (node of nodes(); track node.id) {
@@ -178,9 +223,6 @@ const MIN_HIT_PX = 24;
                 [style.--frame-row]="frameRow(node)"
                 [style.background-image]="frameUrl() ? 'url(' + frameUrl() + ')' : null">
                 <span class="emblem"><app-region-icon [region]="node.def.emblemKey" [size]="48" /></span>
-                @if (node.current) {
-                <span class="flag"></span>
-                }
                 @if (requests().get(node.id); as pins) {
                 <!-- Requests here, story first: a gold "!" for a story quest,
                      a sheet for the board's and the taken ones. Shape and
@@ -197,9 +239,24 @@ const MIN_HIT_PX = 24;
                 }
             </div>
             }
+            @if (youAreHere(); as at) {
+            <div class="here" [style.left.px]="at.x" [style.top.px]="at.y" [style.transform-origin]="at.origin" [style.transform]="at.turn" [attr.data-node]="at.id">
+                @if (markerArt(); as art) {
+                <span
+                    class="party-marker"
+                    [style.background-image]="'url(' + art.url + ')'"
+                    [style.background-size]="art.sheet"
+                    [style.--marker-travel]="art.travel"
+                    [style.animation-duration]="art.duration"
+                    [style.animation-timing-function]="art.steps"></span>
+                } @else {
+                <span class="arrow"></span>
+                }
+            </div>
+            }
         </div>
         @if (story(); as view) {
-        <app-story-route-layer [view]="view" [transform]="stageTransform()" />
+        <app-story-route-layer [view]="view" [transform]="stageTransform()" [still]="still()" />
         }
         } @else {
         <div class="stage stage-loading" aria-hidden="true" [style.transform]="stageTransform()"></div>
@@ -215,6 +272,15 @@ const MIN_HIT_PX = 24;
             }
             }
         </div>
+
+        <!-- The marker's word, upright at the arrow's tail and under the name
+             plates. Hidden from a screen reader: the node's own name says
+             "You are here". -->
+        @if (drawn() && youAreHere(); as at) {
+        <span class="you" aria-hidden="true" [style.left.px]="at.wordX" [style.top.px]="at.wordY" [style.transform]="at.wordShift">{{
+            t('world_map.you')
+        }}</span>
+        }
 
         <ul
             class="nodes"
@@ -349,6 +415,34 @@ const MIN_HIT_PX = 24;
                 }
             }
 
+            /* The sheet's first row is the open sky: the ground the clouds
+               drift over, and the mask that keeps them off the land. */
+            .sky {
+                position: absolute;
+                overflow: hidden;
+                image-rendering: pixelated;
+                background: var(--sky-sheet) 0 0 / 100% auto no-repeat;
+                mask: var(--sky-sheet) 0 0 / 100% auto no-repeat;
+            }
+
+            /* Moved whole, by transform, so a cloud never changes shape. */
+            .clouds {
+                position: absolute;
+                top: 0;
+                height: 100%;
+                background-image: var(--sky-sheet), var(--sky-sheet);
+                background-repeat: no-repeat;
+                animation-name: gate-map-drift;
+                animation-duration: inherit;
+                animation-iteration-count: infinite;
+            }
+
+            @keyframes gate-map-drift {
+                to {
+                    transform: translateX(var(--cloud-travel));
+                }
+            }
+
             .roads {
                 position: absolute;
                 left: 0;
@@ -379,6 +473,24 @@ const MIN_HIT_PX = 24;
             .road-home,
             .road-next {
                 stroke: var(--pmd-gold, #ffd76a);
+            }
+
+            .road-highlight {
+                fill: none;
+                stroke: #fffbe6;
+                stroke-width: 18;
+                /* On a path measured as 100: one dash, and a gap as long as
+                   the road, so there is only ever one of it. */
+                stroke-dasharray: 14 100;
+                stroke-dashoffset: 14;
+                animation: gate-map-next-road 2s linear infinite;
+            }
+
+            /* One whole dash-and-gap a lap, so the repeat has no seam. */
+            @keyframes gate-map-next-road {
+                to {
+                    stroke-dashoffset: -100;
+                }
             }
 
             .road-shut {
@@ -487,18 +599,48 @@ const MIN_HIT_PX = 24;
                 filter: brightness(0) invert(0.45);
             }
 
-            .flag {
+            /* "You are here": one 72x96 frame, turned about the arrow's tip. */
+            .here {
                 position: absolute;
-                right: -12px;
-                top: -24px;
-                width: 36px;
-                height: 60px;
-                background:
-                    linear-gradient(#e8e0c8, #e8e0c8) 0 0 / 6px 100% no-repeat,
-                    linear-gradient(#e53935, #e53935) 6px 0 / 30px 24px no-repeat;
+                width: 72px;
+                height: 96px;
             }
 
-            /* Request pins, top left of the marker (the flag is top right). */
+            .party-marker {
+                position: absolute;
+                inset: 0;
+                background-repeat: no-repeat;
+                image-rendering: pixelated;
+                animation-name: gate-map-marker;
+                animation-iteration-count: infinite;
+            }
+
+            @keyframes gate-map-marker {
+                from {
+                    background-position: 0 0;
+                }
+                to {
+                    background-position: var(--marker-travel) 0;
+                }
+            }
+
+            /* The arrow in CSS, at the art's own size, until the art has
+               loaded: the rim is on the box, the red on the clipped shape. */
+            .arrow {
+                position: absolute;
+                inset: 0;
+                filter: drop-shadow(3px 0 0 #f8f8e8) drop-shadow(-3px 0 0 #f8f8e8) drop-shadow(0 3px 0 #f8f8e8) drop-shadow(0 -3px 0 #f8f8e8);
+            }
+
+            .arrow::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background: #f03848;
+                clip-path: polygon(21px 6px, 51px 6px, 51px 51px, 69px 51px, 36px 87px, 3px 51px, 21px 51px);
+            }
+
+            /* Request pins, top left of the marker (the arrow never is). */
             /* Stage px: the map is fitted at about a third, so these are big. */
             .pins {
                 position: absolute;
@@ -593,6 +735,21 @@ const MIN_HIT_PX = 24;
                 visibility: hidden;
             }
 
+            /* 16px is the game font's own grid. Red on its own light rim
+               (5.5:1), so the contrast is the rim's and not the painting's. */
+            .you {
+                position: absolute;
+                color: #c8102e;
+                font-size: 16px;
+                font-weight: bold;
+                line-height: 0.75;
+                white-space: nowrap;
+                -webkit-text-stroke: 3px #f8f8e8;
+                paint-order: stroke fill;
+                filter: drop-shadow(0 0 0.5px #393142);
+                pointer-events: none;
+            }
+
             .sr-only {
                 position: absolute;
                 width: 1px;
@@ -605,11 +762,19 @@ const MIN_HIT_PX = 24;
                 border: 0;
             }
 
-            @media (prefers-reduced-motion: reduce) {
-                .strip,
-                .marker.framed {
-                    animation: none;
-                }
+            /* Reduced motion, from still() alone: the in-game setting wins over
+               the OS in either direction, which a media query here would
+               break. The sea, node idle and the party marker hold frame 0; the
+               drifting clouds are not drawn (the painting has them, still);
+               the next road is brighter in place of its traveling highlight. */
+            :host(.still) .strip,
+            :host(.still) .marker.framed,
+            :host(.still) .party-marker {
+                animation-name: none;
+            }
+
+            :host(.still) .road-next {
+                stroke: #fffbe6;
             }
         `,
     ],
@@ -687,33 +852,64 @@ export class GateMapComponent {
     /** What the stage draws now, or null while it is loading (the loading state). */
     protected readonly drawn = computed<WorldMapArtUrls | null>(() => (this.staged() ? this.artShown() : null));
 
-    /** Reduced motion (the in-game setting or the OS): the loading bar is left out, the line stays. */
+    /**
+     * Reduced motion (the in-game setting or the OS), for every animation on
+     * the map: the loading bar is left out (its line stays), and the `still`
+     * class holds the rest.
+     */
     protected readonly still = signal(prefersReducedMotion());
 
     protected readonly frameUrl = computed(() => this.drawn()?.[WORLD_MAP_ART.nodeFrame] ?? null);
 
-    protected readonly strips = computed(() => {
-        const shown = this.drawn();
-        if (!shown) return [];
-        const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
-        return (['sea', 'sky'] as const).flatMap(key => {
-            const strip = WORLD_MAP_STRIPS[key];
-            const url = shown[strip.file];
-            if (!url) return [];
-            return [
-                {
-                    key,
-                    url,
-                    x: strip.x * scale,
-                    y: strip.y * scale,
-                    w: strip.w * scale,
-                    h: strip.h * scale,
-                    travel: `${-strip.h * scale * strip.frames}px`,
-                    duration: `${strip.frames / strip.fps}s`,
-                    steps: `steps(${strip.frames})`,
-                },
-            ];
-        });
+    protected readonly sea = computed(() => {
+        const strip = WORLD_MAP_STRIPS.sea;
+        const url = this.drawn()?.[strip.file];
+        if (!url) return null;
+        return {
+            ...onStage(strip),
+            url,
+            travel: `${-strip.h * ART_SCALE * strip.frames}px`,
+            duration: `${strip.frames / strip.fps}s`,
+            steps: `steps(${strip.frames})`,
+        };
+    });
+
+    /**
+     * The drifting clouds. Under reduced motion they are left out: at rest
+     * they are the painting again, pixel for pixel, so the painting is the
+     * still picture.
+     */
+    protected readonly sky = computed(() => {
+        const drift = WORLD_MAP_STRIPS.sky;
+        const url = this.drawn()?.[drift.file];
+        if (!url || this.still()) return null;
+        const box = onStage(drift);
+        return {
+            ...box,
+            sheet: `url(${url})`,
+            sheetSize: `${box.w}px`,
+            duration: `${drift.loopSeconds}s`,
+            layers: drift.periods.map((period, i) => {
+                const travel = period * ART_SCALE;
+                const y = -(i + 1) * box.h;
+                // Two copies a loop apart. One step is one stage px.
+                return { row: i + 1, travel, position: `0 ${y}px, ${travel}px ${y}px`, steps: `steps(${travel})` };
+            }),
+        };
+    });
+
+    /** The party marker's art, or null: the same arrow in CSS stands in its place. */
+    protected readonly markerArt = computed(() => {
+        const url = this.drawn()?.[WORLD_MAP_MARKER.file];
+        if (!url) return null;
+        const { w, h, frames, fps } = WORLD_MAP_MARKER;
+        return {
+            url,
+            sheet: `${w * ART_SCALE * frames}px ${h * ART_SCALE}px`,
+            travel: `${-w * ART_SCALE * frames}px`,
+            duration: `${frames / fps}s`,
+            steps: `steps(${frames})`,
+        };
     });
 
     // ─── nodes ───
@@ -792,6 +988,24 @@ export class GateMapComponent {
         const nodes = this.nodes();
         const id = this.cursor() ?? this.currentRegion();
         return Math.max(0, nodes.findIndex(node => node.id === id));
+    });
+
+    /** The arrow's frame on the stage and its word over it (`worldMapMarkerPlace`), on the current node. */
+    protected readonly youAreHere = computed(() => {
+        const node = this.nodes().find(candidate => candidate.current);
+        if (!node) return null;
+        const place = worldMapMarkerPlace(node.def, this.fit(), this.hitPx());
+        const tip = { x: WORLD_MAP_MARKER.tip.x * ART_SCALE, y: WORLD_MAP_MARKER.tip.y * ART_SCALE };
+        return {
+            id: node.id,
+            x: node.def.x + place.tip.x - tip.x,
+            y: node.def.y + place.tip.y - tip.y,
+            origin: `${tip.x}px ${tip.y}px`,
+            turn: `rotate(${place.turn}deg)`,
+            wordX: this.chromeX(node) + place.word.x * this.fit(),
+            wordY: this.chromeY(node) + place.word.y * this.fit(),
+            wordShift: place.word.shift,
+        };
     });
 
     // ─── roads ───

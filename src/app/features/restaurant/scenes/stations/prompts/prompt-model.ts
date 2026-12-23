@@ -79,7 +79,7 @@ export interface StationPrompt {
     band?: string;
     /**
      * A crate's ingredient (an item id): the prompt says "take Steak", the
-     * name read like the ticket's steps (`ingredientName`).
+     * name read like the ticket's steps (`ingredientNameText`).
      */
     item?: string;
     /** A board's strokes: done of need. */

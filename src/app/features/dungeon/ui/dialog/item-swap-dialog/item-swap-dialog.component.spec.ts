@@ -3,8 +3,9 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ItemSwapDialogComponent } from './item-swap-dialog.component';
 import type { ItemSwapData } from './item-swap-dialog.component';
-import { enText } from '../../../../../../testing/en-pack';
+import { packText, type PackLanguage } from '../../../../../../testing/switchable-pack';
 import { indefiniteItem } from '../../../../../shared/lib/items/indefinite-item';
+import { itemIconChain } from '../../../../../shared/lib/items/item-icon';
 
 /**
  * The full-bag step-over prompt (doc 06 §3.1). It used to be hard-coded
@@ -13,24 +14,18 @@ import { indefiniteItem } from '../../../../../shared/lib/items/indefinite-item'
  * show (ticket #1580), so these assertions read the text a player sees.
  */
 
-/** ngx-translate stand-in: real en.json copy, with {{param}} filled in. */
-const transStub = {
-    instant: (key: string, params?: Record<string, string | number>) => {
-        let text = enText(key);
-        for (const [name, value] of Object.entries(params ?? {})) {
-            text = text.split(`{{${name}}}`).join(String(value));
-        }
-        return text;
-    },
-};
+/** ngx-translate stand-in: the real pack's copy, with {{param}} filled in. */
+const transStub = (lang: PackLanguage) => ({
+    instant: (key: string, params?: Record<string, string | number>) => packText(lang, key, params),
+});
 
 function data(overrides: Partial<ItemSwapData> = {}): ItemSwapData {
     return {
-        newItemName: 'Pecha Berry',
+        newItemKey: 'pecha_berry',
         newItem: indefiniteItem('pecha_berry'),
         bag: [
-            { index: 0, itemKey: 'apple_red', name: 'Apple', count: 1 },
-            { index: 2, itemKey: 'stick', name: 'Stick', count: 7 },
+            { index: 0, itemKey: 'apple_red', count: 1 },
+            { index: 2, itemKey: 'stick', count: 7 },
         ],
         used: 16,
         max: 16,
@@ -38,7 +33,7 @@ function data(overrides: Partial<ItemSwapData> = {}): ItemSwapData {
     };
 }
 
-async function render(d: ItemSwapData) {
+async function render(d: ItemSwapData, lang: PackLanguage = 'en') {
     const close = vi.fn();
     // What the frame names: a CDK container in the app (`applyDialogName`)
     const container = document.createElement('div');
@@ -46,7 +41,7 @@ async function render(d: ItemSwapData) {
         imports: [ItemSwapDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close, nameTarget: () => container } },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: transStub(lang) },
             { provide: DIALOG_DATA, useValue: d },
         ],
     }).compileComponents();
@@ -71,9 +66,14 @@ describe('ItemSwapDialogComponent', () => {
         expect(container.getAttribute('aria-label')).toBe('Bag is full');
     });
 
+    it('says "kept", not "stepped on", for the item kept from a Trawl (doc 95 §4)', async () => {
+        const { text } = await render(data({ trawled: true }));
+        expect(text('.body')).toBe('You kept a Pecha Berry but your bag has no room. Swap something for it?');
+    });
+
     it('names a vowel-initial item with "an" (playtest 2026-10-17)', async () => {
         const { text } = await render(
-            data({ newItemName: 'Apple', newItem: indefiniteItem('apple_red') }),
+            data({ newItemKey: 'apple_red', newItem: indefiniteItem('apple_red') }),
         );
         expect(text('.body')).toBe(
             'You stepped on an Apple but your bag has no room. Swap something for it?',
@@ -99,6 +99,31 @@ describe('ItemSwapDialogComponent', () => {
         expect(stick.textContent?.replace(/\s+/g, ' ').trim()).toBe('Swap Stick ×7');
         expect(stick.getAttribute('aria-label')).toBe('Swap Stick for Pecha Berry');
         expect(leave.textContent?.trim()).toBe('Leave the Pecha Berry');
+    });
+
+    it("names every item in the player's language", async () => {
+        const { text, buttons } = await render(data({ newItemKey: 'oran_berry', newItem: indefiniteItem('oran_berry') }), 'es');
+        expect(text('.body')).toBe(
+            'Has pisado Baya Aranja, pero tu bolsa no tiene espacio. ¿Quieres dejar otra cosa en su lugar?',
+        );
+        const [apple, , leave] = buttons();
+        const manzana = packText('es', 'item_names.id.apple_red');
+        expect(manzana).not.toBe('Apple');
+        expect(apple.textContent?.trim()).toBe(`Cambiar ${manzana}`);
+        expect(apple.getAttribute('aria-label')).toBe(`Cambiar ${manzana} por Baya Aranja`);
+        expect(leave.textContent?.trim()).toBe('Dejar Baya Aranja');
+    });
+
+    it('draws the picture of the new item and of every row, silent beside the name', async () => {
+        const { el, buttons } = await render(data());
+        const icons = (root: Element) => [...root.querySelectorAll<HTMLImageElement>('app-item-icon img')];
+        const src = (itemId: string) => itemIconChain(itemId)[0].path;
+        const [apple, stick] = buttons();
+        for (const [root, itemId] of [[el.querySelector('.body')!, 'pecha_berry'], [apple, 'apple_red'], [stick, 'stick']] as const) {
+            expect(icons(root)).toHaveLength(1);
+            expect(icons(root)[0].getAttribute('src')).toContain(src(itemId));
+            expect(icons(root)[0].getAttribute('alt')).toBe('');
+        }
     });
 
     it('closes with the clicked row’s SLOT index, or null to leave it', async () => {

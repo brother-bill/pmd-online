@@ -269,6 +269,11 @@ function deferred<T>() {
     return { promise, resolve };
 }
 
+/** The background send `release()` leaves running, to its end. */
+async function releasesSent(registry: RegistryService): Promise<void> {
+    while (registry['releasesInFlight']) await registry['releasesInFlight'];
+}
+
 /** `count` queued partner mints, each naming a roster entry that exists. */
 function queuedMints(count: number) {
     return Array.from({ length: count }, (_, i) => ({
@@ -535,6 +540,7 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
         expect(urls).toHaveLength(1);
         // The bucket is per ACCOUNT, so a different path is no more welcome.
         await registry.release([entry({ id: 'uuid-9', registered: true })]);
+        await releasesSent(registry);
         expect(urls).toHaveLength(1);
         const records = await save.getTownRecords();
         expect(records.pendingRegistrations).toHaveLength(1);
@@ -577,19 +583,17 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
         const { registry, save } = setup([]);
 
         await registry.release([entry({ id: 'uuid-9', registered: true })]);
-        expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
+        await releasesSent(registry);
 
-        await registry.syncPending();
-
-        expect(urls).toHaveLength(2);
+        expect(urls).toHaveLength(1);
         expect((await save.getTownRecords()).pendingReleases).toEqual([]);
         expect(registry.failure()).toEqual({
             key: 'story.register.sync.refused_release',
             status: 404,
         });
-        // Retired means retired: a third visit asks nothing.
+        // Retired means retired: the next visit asks nothing.
         await registry.syncPending();
-        expect(urls).toHaveLength(2);
+        expect(urls).toHaveLength(1);
     });
 
     it('invalidates only the register reads a write changed', async () => {
@@ -637,12 +641,14 @@ describe('RegistryService — release (doc 28 §4)', () => {
         const { registry } = setup([]);
 
         await registry.release([entry({ id: 'unsealed-1' })]);
+        await releasesSent(registry);
         expect(server.releaseCalls()).toEqual([]);
 
         await registry.release([
             entry({ id: 'uuid-1', registered: true }),
             entry({ id: 'unsealed-2' }),
         ]);
+        await releasesSent(registry);
         expect(server.releaseCalls()).toHaveLength(1);
         expect(server.releaseCalls()[0].path).toMatch(/\/registry\/uuid-1\/release$/);
         expect(server.releaseCalls()[0].body).toEqual({});
@@ -655,6 +661,7 @@ describe('RegistryService — release (doc 28 §4)', () => {
         const { registry, save } = setup([]);
 
         await registry.release([entry({ id: 'uuid-9', registered: true })]);
+        await releasesSent(registry);
         const queued = (await save.getTownRecords()).pendingReleases;
         expect(queued).toHaveLength(1);
         expect(queued[0].body.ids).toEqual(['uuid-9']);
@@ -677,12 +684,243 @@ describe('RegistryService — release (doc 28 §4)', () => {
         const { registry } = setup([entry({ id: 'pikachu-local' })]);
         await registry.register(entry({ id: 'pikachu-local' }), 'partner');
         await registry.release([entry({ id: 'uuid-old', registered: true })]);
+        await releasesSent(registry);
 
         server.goOnline();
         await registry.syncPending();
 
         const order = server.calls.map(c => c.path.split('/registry/')[1]);
         expect(order).toEqual(['partner', 'uuid-old/release']);
+    });
+});
+
+describe('RegistryService — a release batch keeps its progress (doc 28 §4)', () => {
+    // Only the clock, so the spacing between releases costs no wall time;
+    // IndexedDB stand-ins and responses keep their real scheduling.
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const uuids = (count: number, prefix = 'uuid') => Array.from({ length: count }, (_, i) => `${prefix}-${i}`);
+    const freed = (ids: readonly string[]) => ids.map(id => entry({ id, registered: true }));
+    /** A queue entry exactly as the builds before this one stored it. */
+    const batch = (ids: string[], idempotencyKey = 'batch') => ({
+        idempotencyKey, queuedAt: '2026-12-20T09:00:00.000Z', body: { ids },
+    });
+
+    /** Run `work` to its end on the fake clock. */
+    async function settle(work: Promise<unknown>): Promise<void> {
+        let done = false;
+        void work.finally(() => (done = true)).catch(() => undefined);
+        while (!done) await vi.runAllTimersAsync();
+        await work;
+    }
+
+    /** The release route, recording every id asked for; `answer` overrides a reply. */
+    function releaseApi(answer: (id: string, asked: string[]) => PmdApiReply | Promise<PmdApiReply> | undefined = () => undefined) {
+        const asked: string[] = [];
+        const sentAt: number[] = [];
+        serve(async request => {
+            const id = request.url.split('/').at(-2)!;
+            asked.push(id);
+            sentAt.push(Date.now());
+            return (await answer(id, asked)) ??
+                { body: { pokemon: pokemon(id, { status: 'released' }), alreadyReleased: false } };
+        });
+        return { asked, sentAt };
+    }
+
+    const queuedIds = async (save: SaveService) =>
+        (await save.getTownRecords()).pendingReleases.map(q => q.body.ids);
+
+    it('finishes a queued batch of 200 over several passes, each id sent once', async () => {
+        const { asked, sentAt } = releaseApi();
+        const { registry, save } = setup([]);
+        const ids = uuids(200);
+        // Stored by a build before this one, in the shape it still has.
+        await save.updateTownRecords({ pendingReleases: [batch(ids)] });
+
+        await settle(registry.syncPending());
+        expect(asked).toEqual(ids.slice(0, REGISTRY.drainReleaseBudget));
+        const gaps = sentAt.slice(1).map((t, i) => t - sentAt[i]);
+        expect(new Set(gaps)).toEqual(new Set([REGISTRY.drainSpacingMs]));
+        // The batch keeps its key and shrinks to what is still to send.
+        expect((await save.getTownRecords()).pendingReleases).toEqual([
+            batch(ids.slice(REGISTRY.drainReleaseBudget)),
+        ]);
+        expect(registry.syncStatus().pending).toBe(200 - REGISTRY.drainReleaseBudget);
+
+        let passes = 1;
+        while ((await queuedIds(save)).length > 0 && passes < 10) {
+            await settle(registry.syncPending());
+            passes++;
+        }
+        expect(passes).toBe(Math.ceil(200 / REGISTRY.drainReleaseBudget));
+        expect(asked).toEqual(ids);
+        expect(registry.syncStatus().pending).toBe(0);
+    });
+
+    it('stores the batch before the first request, and resolves without waiting for one', async () => {
+        const held = deferred<PmdApiReply>();
+        const { asked } = releaseApi(id => (id === 'uuid-0' ? held.promise : undefined));
+        const { registry, save } = setup([]);
+        const store = vi.spyOn(save, 'mutateTownRecords');
+        const storedAtFirstRequest: boolean[] = [];
+        const http = api;
+        serve(async request => {
+            storedAtFirstRequest.push(store.mock.results.length > 0 && (await queuedIds(save)).flat().length === 3);
+            return http(request);
+        });
+
+        // No answer has come, and it resolves all the same.
+        await registry.release(freed(uuids(3)));
+        expect(await queuedIds(save)).toEqual([uuids(3)]);
+        expect(registry.syncStatus().pending).toBe(3);
+
+        await vi.waitFor(() => expect(asked).toEqual(['uuid-0']));
+        expect(storedAtFirstRequest).toEqual([true]);
+        held.resolve({ body: { pokemon: pokemon('uuid-0', { status: 'released' }), alreadyReleased: false } });
+        await settle(releasesSent(registry));
+        expect(asked).toEqual(uuids(3));
+        expect(await queuedIds(save)).toEqual([]);
+        expect(registry.syncStatus().pending).toBe(0);
+    });
+
+    it('saves each id as it settles, so a tab closed partway loses nothing and repeats nothing', async () => {
+        const never = new Promise<PmdApiReply>(() => undefined);
+        const { asked } = releaseApi(id => (id === 'uuid-2' ? never : undefined));
+        const { registry, save } = setup([]);
+        await registry.release(freed(uuids(5)));
+        while (asked.length < 3) await vi.advanceTimersByTimeAsync(REGISTRY.drainSpacingMs);
+        // What the next session would find on disk.
+        expect(await queuedIds(save)).toEqual([['uuid-2', 'uuid-3', 'uuid-4']]);
+        await settle(releasesSent(registry));
+    });
+
+    it('a 429 partway keeps only the unsent ids, and nothing goes out until Retry-After', async () => {
+        let limited = true;
+        const { asked } = releaseApi(id =>
+            limited && id === 'uuid-3' ? { status: 429, body: {}, headers: { 'Retry-After': '120' } } : undefined);
+        const { registry, save } = setup([]);
+        await registry.release(freed(uuids(6)));
+        await settle(releasesSent(registry));
+
+        expect(asked).toEqual(uuids(4));
+        expect(await queuedIds(save)).toEqual([['uuid-3', 'uuid-4', 'uuid-5']]);
+        expect(registry.syncStatus().pending).toBe(3);
+        expect(registry.syncStatus().retryAt).toBeGreaterThan(Date.now());
+
+        await settle(registry.syncPending());
+        expect(asked).toHaveLength(4);
+
+        limited = false;
+        await vi.advanceTimersByTimeAsync(120_000);
+        await settle(registry.syncPending());
+        expect(asked.slice(4)).toEqual(['uuid-3', 'uuid-4', 'uuid-5']);
+        expect(await queuedIds(save)).toEqual([]);
+    });
+
+    it('drops a permanently refused id, says so once, and sends the rest', async () => {
+        const refused = ['uuid-1', 'uuid-2'];
+        const { asked } = releaseApi(id => (refused.includes(id) ? { status: 404, body: {} } : undefined));
+        const { registry, save } = setup([]);
+        await registry.release(freed(uuids(5)));
+        await settle(releasesSent(registry));
+
+        expect(asked).toEqual(uuids(5));
+        expect(await queuedIds(save)).toEqual([]);
+        expect(registry.failure()).toEqual({ key: 'story.register.sync.refused_release', status: 404 });
+    });
+
+    it('goes on past an id the register keeps failing on, and stops for an outage', async () => {
+        let down = false;
+        const { asked } = releaseApi(id => (down || id === 'uuid-0' ? { status: 500, body: {} } : undefined));
+        const { registry, save } = setup([]);
+        await registry.release(freed(uuids(4)));
+        await settle(releasesSent(registry));
+        expect(asked).toEqual(uuids(4));
+        expect(await queuedIds(save)).toEqual([['uuid-0']]);
+
+        down = true;
+        asked.length = 0;
+        await registry.release(freed(uuids(20, 'late')));
+        await settle(releasesSent(registry));
+        expect(asked).toHaveLength(REGISTRY.releaseMissLimit);
+        expect((await queuedIds(save)).flat()).toHaveLength(21);
+    });
+
+    it('signed out, stores the batch and sends nothing until there is an account', async () => {
+        const { asked } = releaseApi();
+        const { registry, save, changeAccount } = setup([], { signedIn: false });
+        await registry.release(freed(uuids(3)));
+        await settle(releasesSent(registry));
+        await settle(registry.syncPending());
+        expect(asked).toEqual([]);
+        expect(await queuedIds(save)).toEqual([uuids(3)]);
+        expect(registry.syncStatus().pending).toBe(3);
+
+        changeAccount(42);
+        await settle(registry.syncPending());
+        expect(asked).toEqual(uuids(3));
+    });
+
+    it('never has one id out twice, whoever asks while a pass is running', async () => {
+        const { asked } = releaseApi();
+        const { registry, save } = setup([]);
+        await save.updateTownRecords({ pendingReleases: [batch(uuids(4, 'old'))] });
+        await settle(Promise.all([
+            registry.syncPending(),
+            registry.release(freed(uuids(4, 'a'))),
+            registry.release(freed(uuids(4, 'b'))),
+            registry.syncPending(),
+        ]));
+        await settle(releasesSent(registry));
+        expect([...asked].sort()).toEqual([...uuids(4, 'a'), ...uuids(4, 'b'), ...uuids(4, 'old')]);
+        expect(await queuedIds(save)).toEqual([]);
+    });
+
+    it('sends a batch that joins the queue while the last id of a pass is out', async () => {
+        const held = deferred<PmdApiReply>();
+        const { asked } = releaseApi(id => (id === 'first-0' ? held.promise : undefined));
+        const { registry, save } = setup([]);
+        await registry.release(freed(['first-0']));
+        await vi.waitFor(() => expect(asked).toEqual(['first-0']));
+        await registry.release(freed(['second-0']));
+        held.resolve({ body: { pokemon: pokemon('first-0', { status: 'released' }), alreadyReleased: false } });
+        await vi.waitFor(async () => {
+            await vi.advanceTimersByTimeAsync(REGISTRY.drainSpacingMs);
+            expect(await queuedIds(save)).toEqual([]);
+        });
+        expect(asked).toEqual(['first-0', 'second-0']);
+    });
+
+    it('stops when the account changes, so another account cannot retire this one\'s ids', async () => {
+        const held = deferred<PmdApiReply>();
+        const { asked } = releaseApi(() => held.promise);
+        const { registry, save, changeAccount } = setup([]);
+        await registry.release(freed(uuids(3)));
+        await vi.waitFor(() => expect(asked).toEqual(['uuid-0']));
+        changeAccount(7);
+        held.resolve({ status: 404, body: {} });
+        await settle(releasesSent(registry));
+        expect(asked).toEqual(['uuid-0']);
+        expect(await queuedIds(save)).toEqual([uuids(3)]);
+    });
+
+    it('a mint filed while releases are going out neither waits for them nor spends their budget', async () => {
+        const { asked } = releaseApi();
+        const releases = api;
+        serve(request => request.url.endsWith('/pmd/registry/partner')
+            ? { body: { pokemon: pokemon('uuid-mint'), alreadyMinted: false } }
+            : releases(request));
+        const { registry, save } = setup([entry()]);
+        const ids = uuids(REGISTRY.drainReleaseBudget);
+        await registry.release(freed(ids));
+        await vi.waitFor(() => expect(asked).toHaveLength(1));
+        // The clock is not moved: a spaced write would never go out here.
+        expect((await registry.register(entry(), 'partner')).registered).toBe(true);
+        await settle(releasesSent(registry));
+        expect(asked).toEqual(ids);
+        expect(await queuedIds(save)).toEqual([]);
     });
 });
 
@@ -734,6 +972,25 @@ describe('RegistryService — held raid prizes (doc 28 §4)', () => {
 
         expect(await registry.claimPrize(held.id)).not.toBeNull();
         expect(await registry.claimPrize(held.id)).toBeNull();
+    });
+});
+
+describe("RegistryService — an Egg's 409s (doc 91 §2.1, doc 93 §5.3)", () => {
+    const conflict = (message: string) => async (): Promise<PmdApiReply> => ({
+        status: 409,
+        body: { statusCode: 409, message, error: 'Conflict' },
+    });
+
+    it('a full register is the roster, which a Set free can fix', async () => {
+        serve(conflict('the roster is full (1000); the Egg waits until there is room'));
+        const { registry } = setup([]);
+        expect(await registry.mintEgg('daily-2026-12-15-3', 'Pichu')).toEqual({ kind: 'roster-full' });
+    });
+
+    it('an Egg before its due instant is not yet', async () => {
+        serve(conflict('the Egg from mission daily-2026-12-15-3 hatches at 2026-12-17T07:05:00.000Z'));
+        const { registry } = setup([]);
+        expect(await registry.mintEgg('daily-2026-12-15-3', 'Pichu')).toEqual({ kind: 'not-yet' });
     });
 });
 
@@ -866,10 +1123,11 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
     });
 
     it('does not re-ask on every hub entry once an answer failed to verify', async () => {
-        // The register's public key is still unpublished, so every answer
-        // fails closed and NOTHING caches — which is how hub entry became an
-        // unconditional GET on every single walk into the square. The read
-        // cache cannot cover this on its own: a registry write clears it.
+        // An answer that fails verification (a build with no register key, or
+        // a dev build against a local api-time, fails every one) fails closed
+        // and NOTHING caches — which is how hub entry became an unconditional
+        // GET on every single walk into the square. The read cache cannot
+        // cover this on its own: a registry write clears it.
         const apiCalls = serve(apiMock(async () => ({
             body: {
                 payload: {
@@ -960,6 +1218,33 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
     });
 
+    describe('what a raid claim paid into the Post Vault (doc 100 §6)', () => {
+        const paid = { paid: 2000, reason: null };
+
+        async function told(answer: Record<string, unknown> | 'offline') {
+            serve(async () => (answer === 'offline' ? answer : {
+                body: { pokemon: pokemon('uuid-1', { origin: 'raid', species: 'Rayquaza', dexNo: 384, shiny: true }), ...answer },
+            }));
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry } = setup([raid]);
+            const onPostCredit = vi.fn();
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' }, onPostCredit);
+            return onPostCredit;
+        }
+
+        it('is told once, from the claim’s own answer', async () => {
+            expect(await told({ alreadyMinted: false, postCredit: paid })).toHaveBeenCalledExactlyOnceWith(paid);
+        });
+
+        it('is not told by an older server, a replay, or no answer at all', async () => {
+            expect(await told({ alreadyMinted: false })).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+            expect(await told({ alreadyMinted: true, postCredit: paid })).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+            expect(await told('offline')).not.toHaveBeenCalled();
+        });
+    });
+
     it('does not send or queue ordinary wild and boss recruits', async () => {
         const server = fakeRegister();
         server.install();
@@ -1047,6 +1332,54 @@ describe('RegistryService — shipped route contracts', () => {
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
     });
 
+    describe.each([
+        ['online_banned', 'story.register.sync.raid_account_banned'],
+        ['frozen', 'story.register.sync.raid_account_frozen'],
+    ])('a raid claim refused 403 %s', (code, key) => {
+        const held = { key, status: 403, held: true };
+        const refuse = () => serve(async () => ({ status: 403, body: { code, message: 'a sentence for the log' } }));
+
+        it('says so, keeps the prize and its claim, and forgets it once the claim lands', async () => {
+            refuse();
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry, save } = setup([raid]);
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+            expect(registry.failure()).toEqual(held);
+            await registry.syncPending();
+            expect(registry.failure()).toEqual(held);
+            expect(await save.getRoster()).toHaveLength(1);
+            expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(1);
+
+            fakeRegister().install();
+            await registry.syncPending();
+            expect(registry.failure()).toBeNull();
+            expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
+        });
+
+        it('comes before another failure, and is not the next account\'s to read', async () => {
+            const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+            const { registry, changeAccount } = setup([raid]);
+            TestBed.tick();
+            serve(async () => ({ status: 404, body: {} }));
+            await registry.refreshAttestation();
+            refuse();
+            await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+            expect(registry.failure()).toEqual(held);
+
+            changeAccount(43);
+            TestBed.tick();
+            expect(registry.failure()?.held).toBeUndefined();
+        });
+    });
+
+    it('a 403 with no hold code is still the plain HTTP line', async () => {
+        serve(async () => ({ status: 403, body: {} }));
+        const raid = entry({ species: 'Rayquaza', dexNo: 384, shiny: true });
+        const { registry } = setup([raid]);
+        await registry.register(raid, 'raid', { weekKey: '2026-W37' });
+        expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 403 });
+    });
+
     // The KEY differs by operation because a write the server permanently
     // refused says something a read's 404 does not: this one has been taken
     // off the queue, so it is not coming back.
@@ -1058,14 +1391,18 @@ describe('RegistryService — shipped route contracts', () => {
         serve(async () => ({ status: 404, body: {} }));
         const { registry, save } = setup([entry()]);
         if (operation === 'mint') await registry.register(entry(), 'partner');
-        if (operation === 'release') await registry.release([entry({ registered: true })]);
+        if (operation === 'release') {
+            await registry.release([entry({ registered: true })]);
+            await releasesSent(registry);
+        }
         if (operation === 'attestation') await registry.refreshAttestation();
         expect(registry.failure()).toEqual({ key, status: 404 });
-        // A refusal on the DIRECT path still queues: the register may be
-        // mid-deploy, and the replay is where a second refusal retires it.
+        // A mint refused on the DIRECT path still queues: the register may be
+        // mid-deploy, and the replay is where a second refusal retires it. A
+        // release is only ever sent from the queue, so one refusal retires it.
         const records = await save.getTownRecords();
         if (operation === 'mint') expect(records.pendingRegistrations).toHaveLength(1);
-        if (operation === 'release') expect(records.pendingReleases).toHaveLength(1);
+        if (operation === 'release') expect(records.pendingReleases).toEqual([]);
     });
 
     it.each([
@@ -1128,7 +1465,7 @@ describe('RegistryService — shipped route contracts', () => {
         expect(registry.failure()).toBeNull();
     });
 
-    it('safely replays a partially completed legacy release batch, clearing the failure only on success', async () => {
+    it('resumes an interrupted release batch at the id it stopped on, clearing the failure only on success', async () => {
         let failSecond = true;
         const released = new Set<string>();
         const releaseApi = serve(apiMock(async request => {
@@ -1151,15 +1488,15 @@ describe('RegistryService — shipped route contracts', () => {
             entry({ id: 'uuid-1', registered: true }),
             entry({ id: 'uuid-2', registered: true }),
         ]);
+        await releasesSent(registry);
         expect(released.size).toBe(1);
-        expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
+        expect((await save.getTownRecords()).pendingReleases.map(q => q.body.ids)).toEqual([['uuid-2']]);
         expect(registry.failure()?.status).toBe(503);
         failSecond = false;
         await registry.syncPending();
         expect(releaseApi.mock.calls.map(([request]) => request.url.split('/').at(-2))).toEqual([
             'uuid-1',
             'uuid-2',
-            'uuid-1',
             'uuid-2',
         ]);
         expect(released.size).toBe(2);
@@ -1171,6 +1508,7 @@ describe('RegistryService — shipped route contracts', () => {
         serve(async () => ({ body: { released: 1 } }));
         const { registry, save } = setup([]);
         await registry.release([entry({ id: 'uuid-1', registered: true })]);
+        await releasesSent(registry);
         expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
         expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
     });
@@ -1590,8 +1928,9 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
     });
 
     it('verifies our own attestation and a peer\'s under the handed-over key, after boot', async () => {
-        // The shipped build's key is empty; the suite's key arrives once the
-        // service already exists, as `__pmdTestApi.useRegistryKey` does.
+        // Under no key at all (this setup's), every answer is refused; the
+        // suite's key arrives once the service already exists, as
+        // `__pmdTestApi.useRegistryKey` does.
         const proof = await signedProof();
         const { registry } = setup([], { deviceKeys: proof.deviceKeys });
         serve(attestationApi(() => proof.response));

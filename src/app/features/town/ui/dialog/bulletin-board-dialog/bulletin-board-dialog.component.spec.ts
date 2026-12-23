@@ -1,17 +1,22 @@
 import { TestBed } from '@angular/core/testing';
+import { inject } from '@angular/core';
 import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../../../shared/events';
-import { BALANCE } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { fakeDatabaseService } from '../../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../dungeon/services/rescue.service';
-import { RESCUE_REWARD_RP, rescueJobToMission } from '../../../../dungeon/services/rescue.service';
+import { rescueJobToMission, rescueRewardRp } from '../../../../dungeon/services/rescue.service';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
 import type { Mission } from '@singularity/pmd-contracts';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { EggService } from '../../../services/egg.service';
@@ -33,6 +38,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { FakePartyGoods } from '../../../../../../testing/fake-party-goods';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
@@ -75,6 +81,11 @@ function boardInstant(key: string, params?: Record<string, unknown>): string {
     return key.startsWith('story.board.') ? enInstant(key, params) : key;
 }
 
+/** The generator game day `day`'s Daily Descent is pinned to. */
+function todaysGenerator(day: string): number {
+    return seededRunForKey('daily', day)!.generatorVersion;
+}
+
 const PROFILE = {
     money: 0,
     rankPoints: 0,
@@ -86,6 +97,8 @@ describe('BulletinBoardDialogComponent', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<BulletinBoardDialogComponent>>;
     /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
     let missionDocs: unknown[];
+
+    let goods: FakePartyGoods;
 
     beforeEach(async () => {
         missionDocs = [];
@@ -101,6 +114,10 @@ describe('BulletinBoardDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                (goods = new FakePartyGoods()).provider(),
+                // The build plays today's seeded run: the generator today's
+                // game day is pinned to, whatever the pins say (#7345).
+                { provide: SEEDED_BUILD_GENERATOR, useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) },
                 {
                     provide: SaveService,
                     useValue: {
@@ -401,14 +418,17 @@ describe('BulletinBoardDialogComponent', () => {
         });
     });
 
-    it("names a top-rank notice's treasure on its daily row and, once taken, on its Accepted row", async () => {
-        // The first game day of the year whose board carries a treasure:
+    it.each([
+        ['treasure', boardTreasure],
+        ['type Dust (doc 88 §5)', boardDust],
+    ])("names a top-rank notice's %s on its daily row and, once taken, on its Accepted row", async (_name, extraOf) => {
+        // The first game day of the year whose board carries one:
         // the roll is the notice id's, so this is the same day every run.
         let day = '';
         let carrier: Mission | undefined;
         for (let d = 0; !carrier; d++) {
             day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
-            carrier = generateDailyBoard(day).find(m => boardTreasure(m) !== null);
+            carrier = generateDailyBoard(day).find(m => extraOf(m) !== null);
         }
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(`${day}T16:00:00Z`));
@@ -416,7 +436,7 @@ describe('BulletinBoardDialogComponent', () => {
             vi.useRealTimers();
         });
         expect(gameDayKey(new Date())).toBe(day);
-        const treasure = getItemDef(boardTreasure(carrier)!)!.name;
+        const extra = getItemDef(extraOf(carrier)!)!.name;
         missionDocs = [{
             id: carrier.id,
             boardDate: day,
@@ -427,13 +447,45 @@ describe('BulletinBoardDialogComponent', () => {
         }];
 
         const el = await render();
-        const row = (): { id: string; bonus: string } =>
-            fixture.componentInstance['rows']().find((r: { id: string }) => r.id === carrier.id)!;
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
+        const row = () => fixture.componentInstance['rows']().find(r => r.id === carrier.id)!;
+        expect(row().bonus.map(chip => chip.text)).toContain(`+ 🎁 ${extra}`);
 
         clickTab(el, 'Accepted');
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
-        expect(el.querySelector('.missions')!.textContent).toContain(treasure);
+        expect(row().bonus.map(chip => chip.text)).toContain(`+ 🎁 ${extra}`);
+        expect(el.querySelector('.missions')!.textContent).toContain(extra);
+    });
+
+    describe('the reward item chip', () => {
+        const posting = (id: string, reward: Mission['reward']): Mission => ({
+            id, kind: 'daily', type: 'defeat-outlaw', dungeonId: 'tiny-woods', targetFloor: 2,
+            client: 'Pichu', target: 'Zubat', difficulty: 1, reward,
+        });
+
+        async function rowsOf(...missions: Mission[]): Promise<HTMLElement[]> {
+            const el = await render();
+            fixture.componentInstance['missions'].set(missions);
+            fixture.detectChanges();
+            return [...el.querySelectorAll<HTMLElement>('li.mission')];
+        }
+
+        it('names the item in Spanish and draws it, decoratively, beside the name; a posting with none draws nothing', async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const [paying, plain] = await rowsOf(
+                posting('daily-x-1', { money: 10, rp: 5, item: 'oran_berry' }),
+                posting('daily-x-2', { money: 10, rp: 5 }),
+            );
+            expect(paying.querySelector('.bonus')!.textContent).toBe('+ 🎁 Baya Aranja');
+            expect(paying.querySelector('.bonus app-item-icon img')!.getAttribute('alt')).toBe('');
+            expect(plain.querySelector('app-item-icon')).toBeNull();
+        });
+
+        it('keeps the name alone when the picture will not load', async () => {
+            const [row] = await rowsOf(posting('daily-x-1', { money: 10, rp: 5, item: 'oran_berry' }));
+            row.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(row.querySelector('app-item-icon')).toBeNull();
+            expect(row.querySelector('.bonus')!.textContent).toBe('+ 🎁 Oran Berry');
+        });
     });
 
     it("opened for one posting (the gate's request row, doc 69 G4) starts on its tab with the cursor on it", async () => {
@@ -1145,6 +1197,22 @@ describe('BulletinBoardDialogComponent', () => {
         expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
     });
 
+    it('says on the Daily Descent notice why a build on a newer generator cannot play today\'s run, never open (#7345)', async () => {
+        TestBed.overrideProvider(ProgressService, {
+            useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => true },
+        });
+        TestBed.overrideProvider(SEEDED_BUILD_GENERATOR, { useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) + 1 });
+        const el = await render();
+        const day = TestBed.inject(ServerClock).gameDay();
+        const why = seededGeneratorStatus(boardInstant, 'daily', day, todaysGenerator(day) + 1);
+        expect(why).not.toBeNull();
+        const note = el.querySelector<HTMLElement>('[data-board-seeded]')!;
+        expect(note.textContent).toContain(boardInstant('story.board.seeded.notice', { status: why! }));
+        expect(note.textContent).not.toContain('set_out.seeded.status.open');
+        // The press still opens the gate on the run, which speaks the line.
+        expect(note.querySelector('[data-board-seeded-open]')).not.toBeNull();
+    });
+
     // ─── A notice with an action (doc 70 item 15, #6490) ───
     // No shipped notice carries one yet: these fixture rows do.
 
@@ -1263,6 +1331,32 @@ describe('BulletinBoardDialogComponent', () => {
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 
+    it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77 }) });
+        missionDocs = Array.from({ length: BOARD.maxAcceptedRescues }, (_, i) => ({
+            id: `player-rescue-${100 + i}`,
+            boardDate: '',
+            missionJson: {
+                id: `player-rescue-${100 + i}`, kind: 'player-rescue', type: 'rescue', dungeonId: 'tiny-woods', targetFloor: 2,
+                client: 'Team', target: 'Pikachu', difficulty: 1, reward: { money: 0, rp: 30 },
+            },
+            status: 'accepted',
+            progress: {},
+            acceptedAt: '2026-12-19T08:00:00.000Z',
+        }));
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const claim = [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!;
+        claim.click();
+        await settle();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe(enInstant('story.board.notice.rescues-full', { count: BOARD.maxAcceptedRescues }));
+    });
+
     // ─── Parent #6019: a shared SOS, one reward winner ───
 
     /** The open board reads unlocks to list a job; every dungeon here is open. */
@@ -1325,7 +1419,7 @@ describe('BulletinBoardDialogComponent', () => {
         const accepted = acceptMission.mock.calls[0][0] as Mission;
         expect(accepted.reward.item).toBeUndefined();
         expect(accepted.reward.bonusItem).toBeUndefined();
-        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(accepted.reward.rp).toBe(rescueRewardRp(accepted.targetFloor));
     });
 
     it.each([
@@ -1412,7 +1506,7 @@ describe('BulletinBoardDialogComponent', () => {
         await settle();
         expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
         const accepted = acceptMission.mock.calls[0][0] as Mission;
-        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(accepted.reward.rp).toBe(rescueRewardRp(accepted.targetFloor));
         expect(accepted.reward.item === undefined).toBe(rewardClaimed);
     });
 
@@ -1434,6 +1528,15 @@ describe('BulletinBoardDialogComponent', () => {
         const grants = grant.mock.calls.map(([request]) => (request as { id: string }).id);
         return { mission, grants, claimMissionReward, setMissionStatus, notice: noticeOf() };
     }
+
+    it('keeps a rescue whose offered item is past the day’s limit finished, unpaid, and says to come back another day', async () => {
+        goods.left = 0;
+        const r = await turnInConfirmed(rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' }), 'full');
+        expect(r.grants).toEqual([]);
+        expect(r.claimMissionReward).not.toHaveBeenCalled();
+        expect(r.setMissionStatus).not.toHaveBeenCalled();
+        expect(r.notice).toBe(enInstant('story.board.notice.goods-limit', { item: getItemDef('joy_seed')!.name, max: 50 }));
+    });
 
     it('pays a points-only rescue its RP alone and says the reward went to the rescuer who reached the team first', async () => {
         const lost = rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
@@ -1462,6 +1565,16 @@ describe('BulletinBoardDialogComponent', () => {
         expect(r.notice).toBe(
             `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
         );
+    });
+
+    it.each<[string, RescueJob['postCredit'], string]>([
+        ['what it paid', { paid: 750, reason: null }, enInstant('story.board.vault-credit', { poke: 750 })],
+        ['why it paid nothing', { paid: 0, reason: 'pair-cap' }, enInstant('story.board.no-credit.pair-cap')],
+        ['nothing, from an older server', undefined, ''],
+    ])('says of the vault after a rescue turned in at the board (doc 100 §6): %s', async (_case, postCredit, line) => {
+        const r = await turnInConfirmed(rescueJob({ status: 'rescued', postCredit }), 'full');
+        if (line) expect(r.notice.endsWith(` ${line}`)).toBe(true);
+        else expect(r.notice).not.toMatch(/vault|Post credit/);
     });
 
     it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {

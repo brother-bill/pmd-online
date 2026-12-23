@@ -36,7 +36,7 @@ function pack(blocks: ScenePackBlock[], extra: Partial<ScenePack> = {}): ScenePa
     };
 }
 
-function harness(answers: Record<string, string> = {}, opts: { failOn?: string; activeFor?: number } = {}) {
+function harness(answers: Record<string, string> = {}, opts: { failOn?: string; activeFor?: number; onSay?: (lines: StoryLine[]) => void } = {}) {
     const log: string[] = [];
     const batches: StoryLine[][] = [];
     let calls = 0;
@@ -56,6 +56,7 @@ function harness(answers: Record<string, string> = {}, opts: { failOn?: string; 
         say: async (lines): Promise<StoryTextResult> => {
             batches.push(lines);
             log.push(`say:${lines.map(line => line.text).join('|')}`);
+            opts.onSay?.(lines);
             const picks: StoryTextResult = {};
             for (const line of lines) if (line.choice) picks[line.choice.id] = answers[line.choice.id] ?? line.choice.options[0]!.key;
             return picks;
@@ -228,6 +229,36 @@ describe('ScenePackPlayer', () => {
 
             expect(result.reason).toBe('left');
             expect(log).not.toContain('say:Which way?');
+            expect(log.at(-1)).toBe('strike');
+        });
+
+        it('ends a guest\'s sitting at the box it left from (Stop watching, doc 90 §9.1): no direction and no line after it', async () => {
+            let left = false;
+            const { player, log } = harness({}, { onSay: lines => (left ||= lines.some(line => line.text === 'one')) });
+            const { party, reached } = hooks();
+            const result = await player.play(pack([say('one'), say('two'), { kind: 'direction', do: 'flash', times: 1 }, say('three'), fork(false)]), {
+                party: { ...party, left: () => left },
+            });
+
+            expect(result.reason).toBe('left');
+            expect(log.filter(entry => entry.startsWith('say:') || entry.startsWith('do:'))).toEqual(['say:one|two']);
+            expect(reached).toEqual([{ scene: 's', step: 0 }]);
+            expect(log.at(-1)).toBe('strike');
+        });
+
+        it('leaves a party vote from its box without waiting for a verdict that is not coming', async () => {
+            let left = false;
+            const { player, log } = harness({}, { onSay: lines => (left ||= lines.some(line => line.text === 'Which way?')) });
+            const party: PackPartyHooks = {
+                reach: () => Promise.resolve(true),
+                vote: (_block, _visit, line) => ({ line, verdict: new Promise<string>(() => undefined) }),
+                left: () => left,
+            };
+            const result = await player.play(pack([fork(false), say('never')]), { party });
+
+            expect(result.reason).toBe('left');
+            expect(result.choices.size).toBe(0);
+            expect(log).not.toContain('say:never');
             expect(log.at(-1)).toBe('strike');
         });
     });

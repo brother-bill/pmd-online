@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { from } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DatabaseService, type PmdPendingGrant, type PmdTrade } from '../../../core/services/database/database.service';
+import { DatabaseService, type PmdPendingGrant, type PmdTownRecords, type PmdTrade } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
@@ -123,6 +123,40 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+describe('TradeLedgerService — goods received (doc 100 §4.8)', () => {
+    const received = (h: Harness) =>
+        (h.collections.pmdTownRecords.rows as unknown as PmdTownRecords[])[0]?.daily?.received;
+    const berries = { how: 'trade', item: 'oran_berry', count: 3, at: new Date(NOW).toISOString() };
+
+    it('the partner counts and lists what a commit brought, once however often the give repeats', async () => {
+        const h = setup({ bag: [{ itemId: 'apple', qty: 2 }] });
+        await h.ledger.commit(partnerDraft([['apple', 1]], [['oran_berry', 3]]));
+        await h.ledger.commit(partnerDraft([['apple', 1]], [['oran_berry', 3]]));
+        expect(received(h)).toMatchObject({ count: 3, list: [{ ...berries, from: 'Pikachu' }] });
+    });
+
+    it('the requester counts it when the trade settles, once, and never for its own side coming back', async () => {
+        const h = setup({ bag: [{ itemId: 'apple', qty: 2 }] });
+        await h.ledger.escrow(requesterDraft([['apple', 1]], [['oran_berry', 3]]));
+        expect(received(h)).toBeUndefined();
+        await h.ledger.settle(ID, NOW);
+        await h.ledger.settle(ID, NOW);
+        expect(received(h)).toMatchObject({ count: 3, list: [{ ...berries, from: 'Teddiursa' }] });
+
+        const back = setup({ bag: [{ itemId: 'apple', qty: 2 }] });
+        await back.ledger.escrow(requesterDraft([['apple', 1]], [['oran_berry', 3]]));
+        await back.ledger.refund(ID, NOW);
+        expect(received(back)).toBeUndefined();
+    });
+
+    it('a commit a reload cut short is counted when recover() finishes it', async () => {
+        const h = setup({ bag: [], trades: [row({ role: 'partner', phase: 'committing', in: [['oran_berry', 3]] })] });
+        await h.ledger.recover(NOW);
+        await h.reload().ledger.recover(NOW);
+        expect(received(h)).toMatchObject({ count: 3 });
+    });
 });
 
 describe('TradeLedgerService — escrow (requester, doc 54 §4.2)', () => {

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -8,6 +9,8 @@ import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.s
 import { rescueCodeMissionId, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
+import { esInstant } from '../../../../../testing/es-pack';
+import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
 import { RescueTurnInService, isCompletedRescue } from './rescue-turn-in.service';
 
@@ -30,6 +33,7 @@ const codeMission = (): Mission => ({
 describe('RescueTurnInService', () => {
     let missions: PmdMissionDoc[];
     let order: string[];
+    let goods: FakePartyGoods;
     const confirm = vi.fn<RescueConfirmService['confirm']>();
     const pay = vi.fn<MissionPayoutService['pay']>();
     const showRankUps = vi.fn<MissionPayoutService['showRankUps']>();
@@ -38,10 +42,11 @@ describe('RescueTurnInService', () => {
 
     function setup(): RescueTurnInService {
         order = [];
+        goods = new FakePartyGoods();
         confirm.mockReset();
         pay.mockReset().mockImplementation(async (d, _m, extras) => {
             order.push(`pay ${d.id} ${extras.bonusItem ?? '-'}`);
-            return { itemNames: [], crossed: [], egg: null };
+            return { itemIds: [], itemNames: [], crossed: [], egg: null };
         });
         showRankUps.mockReset().mockImplementation(async crossed => { order.push(`rank-ups ${crossed.length}`); });
         drain.mockReset().mockImplementation(async () => { order.push('drain'); });
@@ -55,7 +60,9 @@ describe('RescueTurnInService', () => {
                 { provide: RescueConfirmService, useValue: { confirm } },
                 { provide: MissionPayoutService, useValue: { pay, showRankUps } },
                 { provide: ItemGrantService, useValue: { drain } },
+                goods.provider(),
                 { provide: RewardSceneService, useValue: { play } },
+                { provide: TranslationService, useValue: { instant: esInstant } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             ],
         });
@@ -95,6 +102,33 @@ describe('RescueTurnInService', () => {
             { missionId: board.id, byCode: false },
             { missionId: code.id, byCode: true },
         ]);
+    });
+
+    it('leaves a rescue whose offered item is past the day’s limit finished, for a later day', async () => {
+        const turnIn = setup();
+        goods.left = 0;
+        const offered = rescueJobToMission(job(1));
+        const plain = rescueJobToMission(job(2));
+        missions = [doc(offered), doc(plain)];
+        confirm.mockImplementation(async id =>
+            ({ kind: 'success', job: job(id, { status: 'rescued', rewardItemId: id === 1 ? 'oran_berry' : null }), reward: 'full' }));
+
+        expect((await turnIn.turnInCompleted(() => true)).map(done => done.missionId)).toEqual([plain.id]);
+
+        goods.left = 1;
+        missions = [doc(offered)];
+        expect((await turnIn.turnInCompleted(() => true)).map(done => done.missionId)).toEqual([offered.id]);
+        expect(order).toContain(`pay ${offered.id} oran_berry`);
+    });
+
+    it("names the offered item in the player's language in the thank-you", async () => {
+        const turnIn = setup();
+        missions = [doc(rescueJobToMission(job(1)))];
+        confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }), reward: 'full' });
+
+        await turnIn.turnInCompleted(() => true);
+
+        expect(play.mock.calls[0][0].thankers[0].lines).toContainEqual({ key: 'story.reward.thanks.rescue.offer', params: { item: 'Baya Aranja' } });
     });
 
     it('pays a shared SOS another rescuer reached first its points alone, and its scene says why', async () => {
@@ -159,6 +193,41 @@ describe('RescueTurnInService', () => {
         expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false, via: 'arrival' });
     });
 
+    describe('what the claim paid into the Post Vault (doc 100 §6)', () => {
+        /** Turns in one board rescue answered with `postCredit`, and returns every scene played. */
+        async function scenesFor(postCredit: RescueJob['postCredit']) {
+            const turnIn = setup();
+            missions = [doc(rescueJobToMission(job(1)))];
+            confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', postCredit }), reward: 'full' });
+            await turnIn.turnInCompleted(() => true);
+            return play.mock.calls.map(([spec]) => spec);
+        }
+
+        it('says it in a box of its own after the thanks, when it paid', async () => {
+            const scenes = await scenesFor({ paid: 750, reason: null });
+            expect(scenes).toHaveLength(2);
+            expect(scenes[0].thankers).toHaveLength(1);
+            expect(scenes[1]).toEqual({
+                thankers: [], narration: [esInstant('story.board.vault-credit', { poke: 750 })], rewards: [],
+            });
+            // The claim record keeps it, as a board job's does (doc 82 §9).
+            expect(pay.mock.calls[0][2].vaultPoke).toBe(750);
+            // The rank-ups still come last.
+            expect(order.at(-1)).toBe('rank-ups 0');
+        });
+
+        it('says why when it paid nothing', async () => {
+            const scenes = await scenesFor({ paid: 0, reason: 'no-run' });
+            expect(scenes[1].narration).toEqual([esInstant('story.board.no-credit.no-run')]);
+        });
+
+        it('plays the thanks alone for an older server, or a reason it has no words for', async () => {
+            expect(await scenesFor(undefined)).toHaveLength(1);
+            TestBed.resetTestingModule();
+            expect(await scenesFor({ paid: 0, reason: 'some-later-reason' })).toHaveLength(1);
+        });
+    });
+
     it.each<[string, RescueCompletionResult]>([
         ['too soon (the confirmer keeps asking)', { kind: 'refused', code: 'rescue-too-soon' }],
         ['unreachable', { kind: 'unavailable' }],
@@ -185,7 +254,7 @@ describe('RescueTurnInService', () => {
         const turnIn = setup();
         missions = [doc(codeMission())];
         let alive = true;
-        pay.mockImplementation(async () => { alive = false; return { itemNames: [], crossed: [], egg: null }; });
+        pay.mockImplementation(async () => { alive = false; return { itemIds: [], itemNames: [], crossed: [], egg: null }; });
         await turnIn.turnInCompleted(() => alive);
         expect(pay).toHaveBeenCalledTimes(1);
         expect(play).not.toHaveBeenCalled();
@@ -197,7 +266,7 @@ describe('RescueTurnInService', () => {
         missions = [doc(codeMission())];
         pay.mockImplementation(async d => {
             missions = missions.map(m => (m.id === d.id ? { ...m, status: 'claimed' } : m));
-            return { itemNames: [], crossed: [], egg: null };
+            return { itemIds: [], itemNames: [], crossed: [], egg: null };
         });
         await Promise.all([turnIn.turnInCompleted(() => true), turnIn.turnInCompleted(() => true)]);
         expect(pay).toHaveBeenCalledTimes(1);

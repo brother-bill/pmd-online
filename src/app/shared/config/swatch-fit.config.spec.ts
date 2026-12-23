@@ -55,16 +55,49 @@ describe('swatchGrade / swatchOffered', () => {
         }
     });
 
-    it('always grades an animated swatch fine and offers it, whatever its still atlas says', () => {
+    it('always grades an animated swatch fine and offers it unless retired, whatever its still atlas says', () => {
         expect(sheets.length).toBeGreaterThan(0);
         const fit: SwatchFitTable = Object.fromEntries(
             DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'unsuited', floor: 'unsuited' }]),
         );
         for (const def of sheets) {
             expect(swatchGrade(def, fit), def.id).toBe('fine');
-            expect(swatchOffered(def, fit), def.id).toBe(true);
+            expect(swatchOffered(def, fit), def.id).toBe(!def.retired);
             expect(swatchGrade(def), def.id).toBe('fine');
         }
+    });
+
+    it('never offers the two retired walls, and keeps the three still floors offered (owner 2026-12-21, #7148 item 5)', () => {
+        expect(SWATCH_LIST.filter(s => s.retired).map(s => s.id).sort()).toEqual([
+            'swatch_wall_crystalglow',
+            'swatch_wall_steam',
+        ]);
+        expect(SWATCH_LIST.filter(s => s.stillTile).map(s => s.id).sort()).toEqual([
+            'swatch_floor_lavaflow',
+            'swatch_floor_shallows',
+            'swatch_floor_tide',
+        ]);
+        const allBest: SwatchFitTable = Object.fromEntries(
+            DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'best', floor: 'best' }]),
+        );
+        for (const def of SWATCH_LIST.filter(s => s.retired)) {
+            expect(def.section, def.id).toBe('wall');
+            expect(swatchOffered(def), def.id).toBe(false);
+            expect(swatchOffered(def, allBest), def.id).toBe(false);
+        }
+        // Offered even where the tileset's plain floor is unsuited (Miracle
+        // Sea, Waterfall Pond): these rows are the only way to lay those tiles.
+        for (const def of SWATCH_LIST.filter(s => s.stillTile)) {
+            expect(def.section, def.id).toBe('floor');
+            expect(def.retired, def.id).toBeUndefined();
+            expect(swatchOffered(def), def.id).toBe(true);
+        }
+        // Every other animated swatch is still offered.
+        expect(sheets.filter(s => !s.retired && !s.stillTile).map(s => s.id).sort()).toEqual([
+            'swatch_floor_signal',
+            'swatch_floor_tidepool',
+            'swatch_wall_updraft',
+        ]);
     });
 
     it('reads an atlas with no row as fine, so a gap never hides a theme', () => {

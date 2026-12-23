@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
+import { GUILD_EMBLEM_COLORS } from '@singularity/pmd-contracts';
+import { GUILD_EMBLEM_COLOR_FILLS } from '../../features/town/config/guild-emblem-art';
 import { DHUD_LOG_DANGER, DHUD_LOG_FOE, DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
 /**
@@ -66,6 +68,14 @@ describe('semantic colour tokens (UI audit #9)', () => {
 
     it('mirrors the HUD panel blue the move cards mix their tint into', () => {
         expect(DHUD_PANEL_BG).toBe(token('dhud-panel-bg'));
+    });
+
+    it.each([...GUILD_EMBLEM_COLORS])('mirrors the guild emblem swatch --pmd-emblem-%s for the canvas at the same value', id => {
+        expect(GUILD_EMBLEM_COLOR_FILLS[id]).toBe(token(`pmd-emblem-${id}`));
+    });
+
+    it('draws the emblem gold as --pmd-gold itself', () => {
+        expect(STYLES).toMatch(/^\s*--pmd-emblem-gold:\s*var\(--pmd-gold\);/m);
     });
 
     it.each(['pmd-info', 'pmd-ok', 'pmd-warn'])('spells --%s only in its definition', name => {
@@ -265,18 +275,18 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(4);
+        expect(buttons).toHaveLength(3);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
         expect(css).not.toMatch(/--lib-game-btn-bg/);
         const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
-            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-group)\b/.test(selector),
         );
         expect(headRules.length).toBeGreaterThan(0);
         for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
 
-        // Solid in every state: the white icon (and Team/Town's word) 4.5:1,
+        // Solid in every state: the white icon (and the channel switch's words) 4.5:1,
         // the gold ring 3:1 (1.4.11), whatever the floor under it.
         for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
             const fill = fillOf(HUD_BTN, name);
@@ -352,12 +362,12 @@ describe('game button text contrast', () => {
         for (const card of ['log-line', 'reel', 'result', 'interrupted-card']) {
             expect(LAKE, card).toMatch(new RegExp(`class="${card} pmd-hud-panel"`));
         }
-        // Every button: the result card's Keep and Let it go (#2520), Cast /
-        // Catch it! / Hold to reel and the interrupted Leave. Secondary, so
-        // .pmd-hud-btn's resting fill is the one drawn (primary reads
-        // --lib-game-btn-bg-primary).
+        // Every button: the result card's hide (owner 2026-12-19), Keep and
+        // Let it go (#2520), Cast / Catch it! / Hold to reel and the
+        // interrupted Leave. Secondary, so .pmd-hud-btn's resting fill is the
+        // one drawn (primary reads --lib-game-btn-bg-primary).
         const buttons = [...LAKE.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(4);
+        expect(buttons).toHaveLength(5);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);

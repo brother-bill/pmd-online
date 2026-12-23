@@ -89,6 +89,13 @@ export function readFaces(settings: Settings | undefined): BoughtFaces {
     return faces;
 }
 
+/** The settings this file writes, off the whole map. */
+export function faceSettings(settings: Settings | undefined): Record<string, string | boolean> {
+    const own = Object.entries(settings ?? {}).filter((entry): entry is [string, string | boolean] =>
+        (entry[0].startsWith(PAGE_PREFIX) || entry[0] === FACES_SETTLED_SETTING) && typeof entry[1] !== 'number');
+    return Object.fromEntries(own);
+}
+
 /** Whether `emoteId` was bought for this Pokémon. */
 export function hasFace(faces: BoughtFaces, faceKey: string | null, emoteId: string): boolean {
     const bit = FACE_BITS.indexOf(emoteId);

@@ -2,7 +2,7 @@ import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import type { HttpRequest } from '@angular/common/http';
 import { NEVER } from 'rxjs';
-import { SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { REGISTER_CONFIG, SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import { SaveService, type ImportBlobResult } from '../save/save.service';
@@ -1018,6 +1018,43 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
             const error = reported[0] as SaveTooLargeError;
             expect(error.fields).toEqual([`profile.teamName (max ${SAVE_LIMITS.teamNameMax})`]);
             expect(error.message).toContain(`at profile.teamName (max ${SAVE_LIMITS.teamNameMax})`);
+        });
+
+        it('names the roster and how many to set free when the roster is over its cap (doc 93 §5.3)', async () => {
+            const { sync, notices, reports } = await booted();
+            const over = 3;
+            const mon = (i: number) => ({
+                id: `mon-${i}`,
+                species: 'Pikachu',
+                dexNo: 25,
+                level: 5,
+                xp: 0,
+                moves: [],
+                heldItem: null,
+                partySlot: -1,
+                isBossRecruit: false,
+                recruitedAt: '2026-12-01T00:00:00.000Z',
+            });
+            save.state.roster = Array.from({ length: REGISTER_CONFIG.rosterCap + over }, (_, i) => mon(i));
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(notices.notice()).toEqual({
+                key: 'transfer.sync.rosterOverCap',
+                params: { cap: REGISTER_CONFIG.rosterCap.toLocaleString(), over: String(over) },
+            });
+            expect(reports).toEqual(['sync/save-too-large']);
+            expect((reported[0] as SaveTooLargeError).fields).toEqual([`roster (max ${REGISTER_CONFIG.rosterCap})`]);
+
+            // One set free: the line still up says how many are left, and nothing is reported again.
+            save.state.roster = save.state.roster.slice(1);
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(notices.notice()?.params).toMatchObject({ over: String(over - 1) });
+            expect(reports).toEqual(['sync/save-too-large']);
+
+            // At the cap, it backs up again.
+            save.state.roster = save.state.roster.slice(over - 1);
+            expect(await sync.pushSnapshot()).toBe(true);
         });
 
         it('keeps a malformed save a plain failed push, not a size notice', async () => {

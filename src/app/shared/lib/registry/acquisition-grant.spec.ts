@@ -10,6 +10,7 @@ import {
     acquisitionRefusalKey,
     grantAnswersAsk,
     grantMatchesEntry,
+    parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
     receiptMatchesGrant,
     type SlotAsk,
@@ -81,6 +82,20 @@ describe('acquisition grant rules (doc 28 §3.1)', () => {
             expect(parseAcquisitionCode({ message: 'acquisition.something-new' })).toBeNull();
             expect(parseAcquisitionCode(null)).toBeNull();
             expect(parseAcquisitionCode('acquisition.day-cap')).toBeNull();
+        });
+
+        it('reads the server\'s catalog version out of a catalog-mismatch body (#7062), or null', () => {
+            const catalog = 'e'.repeat(64);
+            expect(
+                parseAcquisitionCatalogVersion({ statusCode: 400, code: 'acquisition.catalog-mismatch', catalogVersion: catalog }),
+            ).toBe(catalog);
+            // An api-time from before #7062 sends none; anything not a catalog version is not repeated.
+            expect(parseAcquisitionCatalogVersion({ statusCode: 400, message: 'acquisition.catalog-mismatch' })).toBeNull();
+            expect(parseAcquisitionCatalogVersion({ catalogVersion: 'E'.repeat(64) })).toBeNull();
+            expect(parseAcquisitionCatalogVersion({ catalogVersion: 'e'.repeat(63) })).toBeNull();
+            expect(parseAcquisitionCatalogVersion({ catalogVersion: 42 })).toBeNull();
+            expect(parseAcquisitionCatalogVersion(null)).toBeNull();
+            expect(parseAcquisitionCatalogVersion(catalog)).toBeNull();
         });
     });
 

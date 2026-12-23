@@ -214,6 +214,14 @@ export interface FurnitureDef extends ObjectConfig {
      */
     view3d?: 'card' | 'box' | 'turnaround';
     /**
+     * A `surface` row whose art is a thing LYING on its host's top (a book,
+     * doc 30 A6's diaries): the 3D views lay its picture flat on that top,
+     * a decal on its own cell, never a card standing up (`furniture3dKind`
+     * makes it a floor decal). A standing card of a book seen from above
+     * floated over the table's back corner (operator, 2026-12-21).
+     */
+    liesFlat?: true;
+    /**
      * Display px of the TOP face at the top of the picture (doc 58 §2.3): the
      * 3D box samples `[0, boxTop)` for its top and the rest, down to `feet`,
      * for its front. Half px steps, like `feet`. Declared, never derived — the
@@ -602,6 +610,8 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
+    // The diaries (doc 30 A6).
+    diary_green: 'Green Diary', diary_purple: 'Purple Diary',
     // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
@@ -4960,6 +4970,41 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xe8d040,
         itemTexture: 'Orb_Yellow.None',
+    }),
+    // The diaries (doc 30 A6): a journal on a desk that opens the Team Log.
+    // Each draws its OPENING strip, played by use (`AnimatedObject.onUse`):
+    // shut at rest, opening as the log does and shutting as it closes, in
+    // the 2D room and the 3D one alike. No `readLines`, so `read` opens the
+    // Team Log, as the bookshelf does. A `surface` row, read at a desk: it
+    // stands on a host's top only (a walk-up verb keeps a row off the perch
+    // list, `PERCH_ROWS`), and the walker reaches it from beside the table.
+    animatedProp('diary_green', 'Diary_Green_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        liesFlat: true,
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x5a9a4a,
+        itemTexture: 'Scarf_Green.None',
+    }),
+    animatedProp('diary_purple', 'Diary_Purple_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        liesFlat: true,
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x8a5ab0,
+        itemTexture: 'Orb_Purple.None',
     }),
 
     // ─── flower craft pieces (2026-11-18) ───

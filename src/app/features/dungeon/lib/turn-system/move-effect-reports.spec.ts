@@ -213,7 +213,7 @@ describe('the weather’s accuracy rules', () => {
         for (const [move, weather] of [[thunder, 'rain'], [hurricane, 'rain'], [blizzard, 'hail']] as const) {
             const accuracy = strikeMoveAccuracy(move, attacker, target, weather);
             expect(accuracy, move.id).toBe(0);
-            expect(strikeIsSureHit(accuracy!, attacker), move.id).toBe(true);
+            expect(strikeIsSureHit(accuracy!, attacker, target), move.id).toBe(true);
         }
         expect(strikeMoveAccuracy(thunder, attacker, target, null)).toBe(thunder.accuracy);
     });

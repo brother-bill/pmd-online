@@ -135,6 +135,8 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             fm: '',
             il: '',
             ab: '',
+            ty: '',
+            hi: '',
             mvs: 'Ember,Scratch',
         });
     });
@@ -161,6 +163,21 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             { dungeonId: '', floor: 1, midStep: false },
         );
         expect(status).toMatchObject({ ab: 'Mummy' });
+    });
+
+    it("names the held item's id (doc 06 §3.12), '' for none", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, heldItem: 'gaggle_specs' } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ hi: 'gaggle_specs' });
+        expect(
+            dungeonPresenceStatus({ ...adapter, heldItem: null } as unknown as typeof adapter, {
+                dungeonId: '',
+                floor: 1,
+                midStep: false,
+            }),
+        ).toMatchObject({ hi: '' });
     });
 
     it('flags a step in flight, names the mega forme, and sends no statuses as empty', () => {
@@ -355,6 +372,22 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         expect(driver.setIdle).toHaveBeenCalledExactlyOnceWith('left');
         expect(ghost.direction).toBe('left');
         expect(driver.setAccessories).toHaveBeenCalledOnce();
+    });
+
+    it('dresses a ghost in the peer\'s look, nudges and all (parent #7316)', () => {
+        const clock = { now: 0 };
+        const { host } = makeHost();
+        const presence = new PartyPresence(host);
+        const { ghost, driver } = fakeGhost(clock);
+        presence.ghosts.set('peer-a', ghost);
+
+        presence.reconcile([peer({ accessories: 'straw-hat,sunglasses,hat_2_-1_b_r15,neck_1_1' })]);
+
+        // The neck token has no piece worn: dropped, as the session drops it.
+        expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(
+            ['straw-hat', 'sunglasses'],
+            { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } },
+        );
     });
 });
 

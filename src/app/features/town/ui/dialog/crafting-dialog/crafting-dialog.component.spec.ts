@@ -8,11 +8,12 @@ import type { CraftResult } from '../../../../../core/services/craft-bench/craft
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, getCraftRecipe, starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftRecipeDef, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
+import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 // The real English pack, so the spec reads the sentences a player hears.
 function instant(key: string, params?: Record<string, string | number>): string {
@@ -53,6 +54,9 @@ describe('CraftingDialogComponent', () => {
     let bagCap: number;
     let storageCap: number;
     let craftRecipe: ReturnType<typeof vi.fn>;
+    let learnTaught: ReturnType<typeof vi.fn<() => Promise<string[]>>>;
+    let reported: ReturnType<typeof vi.fn<(where: string, error: unknown) => void>>;
+    let known: ReturnType<typeof signal<ReadonlySet<string>>>;
     let restoreVisibility: () => void;
     /** The table's level: the top one, except where a test is about levels. */
     let level: ReturnType<typeof signal<CraftTableLevel>>;
@@ -71,6 +75,8 @@ describe('CraftingDialogComponent', () => {
                 count: opts?.count ?? 1,
             }),
         );
+        learnTaught = vi.fn(async () => []);
+        reported = vi.fn();
         // DialogService's walk skips what is not rendered; jsdom lays nothing out.
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
@@ -81,10 +87,10 @@ describe('CraftingDialogComponent', () => {
         });
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         level = signal<CraftTableLevel>(3);
-        const known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
+        known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
         TestBed.configureTestingModule({
             providers: [
-                { provide: CraftingService, useValue: { known, level, load: async () => known(), craftRecipe } },
+                { provide: CraftingService, useValue: { known, level, load: async () => known(), learnTaught, craftRecipe } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -94,7 +100,7 @@ describe('CraftingDialogComponent', () => {
                         getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap }),
                     },
                 },
-                { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+                { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
                 { provide: TranslationService, useValue: { instant } },
                 {
                     provide: LibGamepadService,
@@ -120,6 +126,23 @@ describe('CraftingDialogComponent', () => {
         TestBed.inject(ApplicationRef).tick();
         await settle();
     }
+
+    it("names outputs, materials and tools in the player's language, through a switch", async () => {
+        const pack = switchablePack('es');
+        for (const provider of pack.providers) TestBed.configureTestingModule({ providers: [provider] });
+        bag = [{ itemId: 'wood', qty: 1 }];
+        await open();
+        const needNames = () => [...document.querySelectorAll('.need-name')].map(node => node.textContent!.trim());
+        expect(rowNames()[0]).toBe('Tablón');
+        expect(detailName()).toBe('Tablón');
+        expect(needNames()).toEqual(['Madera', 'Sierra']);
+        expect(why()).toBe('Necesitas: Sierra. No tienes suficiente: Madera (1 de 2).');
+        pack.language.set('en');
+        await settle();
+        expect(rowNames()[0]).toBe('Plank');
+        expect(needNames()).toEqual(['Wood', 'Saw']);
+        expect(why()).toContain('Saw');
+    });
 
     describe('layout', () => {
         it('opens on the trade asked for, with a tab per trade in order', async () => {
@@ -468,6 +491,54 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.thumb')!.classList.contains('silhouette')).toBe(true);
             expect(detailName()).toMatch(/^Undiscovered /);
             expect(document.querySelector('.source')!.textContent).toContain('dungeons can turn one up');
+        });
+
+        /** Every recipe but `id` learned, so `id` is the one locked row, at the end of its station. */
+        async function openWithOnlyLocked(id: string): Promise<void> {
+            known.set(new Set(CRAFT_RECIPES.map(recipe => recipe.id).filter(other => other !== id)));
+            await open({ station: getCraftRecipe(id)!.station });
+            rows()[0].focus();
+            key(rows()[0], 'End');
+            await settle();
+        }
+
+        it('says which rank teaches a rank recipe, on the row, in the detail and when Craft refuses', async () => {
+            await openWithOnlyLocked('trophy_gold');
+            expect(rows().at(-1)!.textContent).toContain('Locked: from a rank-up');
+            expect(detailName()).toBe('Undiscovered statue');
+            expect(document.querySelector('.source')!.textContent).toBe(
+                'You have not learned this recipe yet. You learn it on reaching Gold rank.',
+            );
+            expect(why()).toBe('Reach Gold rank to learn this recipe first.');
+        });
+
+        it('says the story teaches a story recipe, and names neither the piece nor the beat', async () => {
+            await openWithOnlyLocked('statue_lugia');
+            expect(rows().at(-1)!.textContent).toContain('Locked: from the story');
+            expect(document.querySelector('.source')!.textContent).toBe(
+                'You have not learned this recipe yet. You learn it as the story goes on.',
+            );
+            expect(why()).toBe('You learn this recipe as the story goes on.');
+            expect(document.querySelector('cdk-dialog-container')!.textContent).not.toContain('Lugia');
+        });
+
+        it('learns what the story and the ranks have taught when it opens', async () => {
+            learnTaught.mockImplementation(async () => {
+                known.update(ids => new Set([...ids, 'trophy_bronze']));
+                return ['trophy_bronze'];
+            });
+            await open({ station: 'anvil' });
+            expect(learnTaught).toHaveBeenCalledTimes(1);
+            expect(rowNames()[0]).toBe('Bronze Trophy');
+        });
+
+        it('still opens the bench when that fails, and reports it', async () => {
+            const error = new Error('no profile');
+            learnTaught.mockRejectedValue(error);
+            bag = [{ itemId: 'wood', qty: 2 }];
+            await open();
+            expect(reported).toHaveBeenCalledWith('crafting-dialog-taught', error);
+            expect(document.querySelector('.needs')!.textContent).toContain('2 of 2');
         });
 
         it('says where a short input and a missing tool come from', async () => {

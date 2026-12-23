@@ -16,14 +16,19 @@
 import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { PIT_NAME } from '../../shared/config/pit-config';
+import { getItemDef } from '../../shared/config/item-registry';
+import type { CraftIngredient } from '../../shared/config/craft-recipes.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
+import { dailyShopStockSizes } from '../../shared/config/shops/shop.config';
+import { TM_TIERS, allTms, type TmTier } from '../../shared/config/shops/tm-stall.config';
 import { FISHING_PRIZES } from '../../shared/config/fishing/fishing.config';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
 import { CAFE_COSMETICS } from '../restaurant/config/restaurant-quests.config';
 import { CLUB_BAR } from '../rhythm/config/rhythm.config';
 import { YARD_PRIZES } from '../town/config/yard-prizes';
-import { commas, listAnd, percent, wikiSection } from './lib/wiki-words';
+import { commas, countOf, listAnd, percent, sentenceCase, wikiSection } from './lib/wiki-words';
 import { FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { EVOLUTION_SECTION_ID } from './wiki-treasure.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -82,6 +87,42 @@ const YARD_PRIZE_WORDS: Readonly<Record<(typeof YARD_PRIZES)[number]['kind'], st
 const kindsOf = <K extends string>(rows: readonly { kind: K }[], words: Readonly<Record<K, string>>): string =>
     listAnd([...new Set(rows.map(row => row.kind))].map(kind => words[kind]));
 
+/**
+ * TMs, and where a player gets one (parent #6397, Discord: "no Rain Dance
+ * TM"; every disc asked for existed, but the wiki never said where to get
+ * one). A TM's tier (`TM_LIST`, `tmTier`) decides which dungeon level a TM
+ * stall first stocks it at and what Electivire asks to teach its move, so
+ * the words for a tier are said once, here. `wiki-shops.content.spec.ts`
+ * holds each word to the discs of that tier.
+ */
+export const TM_TIER_WORDS: Readonly<Record<TmTier, string>> = {
+    1: 'mostly status moves',
+    2: 'most attacks',
+    3: 'the strongest attacks',
+};
+
+/** Every disc still sold: the catalog the purple counter and the TM stalls draw from. */
+export const TM_CATALOG_SIZE = allTms().length;
+
+/** A crafted bundle in the wiki's `Name ×qty` style, names from the registry. */
+export const materialBundle = (cost: readonly CraftIngredient[]): string =>
+    listAnd(cost.map(input => `${getItemDef(input.itemId)?.name ?? input.itemId} ×${input.qty}`));
+
+/** Electivire's price for each tier, shallowest first. */
+export const TM_TUTOR_PRICE_WORDS = TM_TIERS
+    .map(tier => `${materialBundle(BALANCE.tmSupply.tutorCost[tier])} for a tier ${tier} move (${TM_TIER_WORDS[tier]})`)
+    .join('; ');
+
+/** The TM page's sentence on the move tutor's row, or nothing while the page is off. */
+const TM_TUTOR_WORDS = BALANCE.tmSupply.tutorEnabled
+    ? ` His TM page teaches any TM move the Pokémon can learn, with no disc, paid in crafted materials: ${TM_TUTOR_PRICE_WORDS}.`
+    : '';
+
+const purpleShelf = dailyShopStockSizes('tms', 0);
+const { minDungeonLevel, stallStockSize, stallBasePrice } = BALANCE.tmSupply;
+/** The cheapest disc at the purple counter, which every stall price stays under. */
+export const TM_COUNTER_LOW = Math.min(...allTms().map(item => item.buyPrice));
+
 /** Every seller and buyer, town first, then the dungeons, the Post and the prize walls. */
 export const SHOP_ROWS: readonly ShopRow[] = [
     {
@@ -91,7 +132,7 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'kecleon-tms', who: 'Purple Kecleon', where: 'Pokémon Square',
-        what: 'Sells TMs, a new stock each game day. Buys TMs back.',
+        what: `Sells TMs, a new stock each game day: ${span(purpleShelf, `discs of the ${commas(TM_CATALOG_SIZE)} there are`)}, so any one disc is rarely there.${BALANCE.tmSupply.tutorEnabled ? ' For one particular move, Electivire on the Guild Grounds teaches it with no disc.' : ''} Buys TMs back.`,
         pays: 'carried',
     },
     {
@@ -126,7 +167,7 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'move-tutor', who: 'Electivire, the move tutor', where: 'Guild Grounds',
-        what: `Teaches a forgotten move back, ${commas(BALANCE.relearnCost)} Poké, or an egg move, ${commas(BALANCE.eggMoveCost)} Poké.`,
+        what: `Teaches a forgotten move back, ${commas(BALANCE.relearnCost)} Poké, or an egg move, ${commas(BALANCE.eggMoveCost)} Poké.${TM_TUTOR_WORDS}`,
         pays: 'carried',
     },
     {
@@ -162,10 +203,23 @@ export const SHOP_ROWS: readonly ShopRow[] = [
         pays: 'carried',
     },
     {
+        id: 'tm-stall', who: 'Kecleon’s TM stall', where: `Some dungeon floors, from dungeon level ${minDungeonLevel[1]}`,
+        what: `On an expedition from dungeon level ${minDungeonLevel[1]}, some of Kecleon’s stalls sell TMs instead: ${span([stallStockSize.min, stallStockSize.max], 'discs')}, one of each. ${sentenceCase(TM_TIERS.map(tier => `tier ${tier} discs (${TM_TIER_WORDS[tier]}) from dungeon level ${minDungeonLevel[tier]}`).join(', '))}. Far cheaper than in town: ${span(TM_TIERS.map(tier => stallBasePrice[tier]), 'Poké')} a disc, dearer the deeper you go, where the town counter asks ${commas(TM_COUNTER_LOW)} Poké or more.`,
+        pays: 'carried',
+    },
+    {
         id: 'secret-bazaar', who: 'The Secret Bazaar', where: 'Behind some hidden stairs',
         what: `${keeper('wares')} sells a few wares, each only once, and ${keeper('trade')} buys or swaps items. ${keeper('heal')} restores the team's HP and PP, ${keeper('belly')} fills your Belly and ${keeper('escape')} takes you out, each for a fee.`,
         pays: 'carried',
     },
+    ...(BALANCE.pitRest.enabled
+        ? [{
+            id: 'pit-tutor', who: 'Electivire, on a rest floor',
+            where: `The ${PIT_NAME}, every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors`,
+            what: `Teaches a level-up move back for that run only, ${commas(BALANCE.pitRest.relearnCost)} Poké: a status move, or an attack of power ${BALANCE.pitRest.maxMovePower} or less with all its hits added up. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run.`,
+            pays: 'carried' as const,
+        }]
+        : []),
     {
         id: 'import-stall', who: 'Pelipper’s Import stall', where: 'The Pelipper Post Office, Guild Grounds',
         what: 'Sells Post goods into your Vault, a new stock each day. Buys Post goods back from your Vault. Signed in only.',
@@ -211,6 +265,7 @@ export const SHOPS_SECTION: WikiSection = {
         'src/app/shared/config/shops/evolution-stall.config.ts',
         'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts',
         'src/app/features/dungeon/lib/carried-money.ts',
+        'src/app/features/dungeon/lib/progression/pit-tutor.ts',
         'src/app/features/home/services/home-deeds.service.ts',
         'src/app/features/town/services/market.service.ts',
     ],

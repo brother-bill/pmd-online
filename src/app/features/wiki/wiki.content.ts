@@ -1,15 +1,15 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MissionSchema, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, starterCraftRecipeIds, upgradeLevelOf, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
@@ -18,13 +18,13 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
-import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
+import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
-import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
-import { RESCUE_REWARD_ITEMS } from '../dungeon/lib/rescue-reward/rescue-reward';
+import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
@@ -33,7 +33,7 @@ import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES, type TownFeatureId } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
-import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKnockout } from '../dungeon/lib/progression/recruitment';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
@@ -44,7 +44,7 @@ import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
-import { MAX_LEVEL } from '../../shared/types/pokemon';
+import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -76,14 +76,20 @@ import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
-import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
+import { chanceText, commas, countOf, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
-    EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
+    BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT, TREASURE_SECTION,
+    TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
+import { EXCLUSIVE_SECTION, EXCLUSIVE_SECTION_ID } from './wiki-exclusive.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
 import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
 import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
-import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
+import { exclusiveItemId } from '../../shared/config/exclusive-items/exclusive-item-id';
+import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../shared/config/exclusive-items/exclusive-items.tracking';
+import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
+import { tmShortfall } from '../town/lib/tm-tutor';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -98,6 +104,17 @@ const gen = pmdGenerations.get(9);
 
 /** A link to another section of this page. */
 const section = wikiSection;
+
+/**
+ * The public page listing every move and ability the game does not yet play
+ * the way Mystery Dungeon does (`scripts/site-pages/pages/open-moves/`,
+ * #7235), generated from the audits at build time. Absolute on the game's
+ * origin, because a `WikiLink` is a `/wiki#id` section or an https page; the
+ * static `/wiki/moves/` and `/wiki/abilities/` pages render it too, and the
+ * site check resolves it there.
+ */
+export const OPEN_MOVES_URL = 'https://pmd-online.com/wiki/open-moves/';
+const OPEN_MOVES_LINK: WikiLink = { label: 'Moves and abilities still open', href: OPEN_MOVES_URL };
 
 // ─── Battle ───
 
@@ -298,11 +315,15 @@ export const STATUS_TABLE: WikiTable = {
         meta.label,
         meta.beneficial
             ? 'A guard on yourself'
+            : meta.ownPrice
+                ? 'Your own move’s doing'
             : meta.major
                 ? 'Major (one at a time)'
                 : 'Minor (stacks)',
         meta.duration === null
-            ? 'Until cured, or the floor ends'
+            ? meta.ownPrice ? 'Until the floor ends' : 'Until cured, or the floor ends'
+            : meta.endsAtOwnTurn
+                ? `Until its next turn, ${meta.duration[1]} turns at most`
             : meta.duration[0] === meta.duration[1]
                 ? `${meta.duration[0]} turn${meta.duration[0] === 1 ? '' : 's'}`
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
@@ -311,6 +332,8 @@ export const STATUS_TABLE: WikiTable = {
             ? meta.bossFullDuration
                 ? 'Resisted as a rule, full length if it lands'
                 : 'Never lands'
+            : meta.bossFullDuration
+                ? 'Full length'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
@@ -383,7 +406,7 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker's
  * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
@@ -397,6 +420,16 @@ export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
     );
     return `${list(parts)}, by the attacker’s level`;
 })();
+
+/**
+ * `burnDamageScalar` in words, as Explorers of Sky's fraction and to two
+ * places: "Burn multiplies every hit a burned Pokémon lands, physical or
+ * special, by 204/256 (about ×0.8), rounded down, at least 1, unless it has
+ * Guts." (`burnWeakens`, doc 01 row 16).
+ */
+export const BURN_WORDS: string =
+    `Burn multiplies every hit a burned Pokémon lands, physical or special, by ${Math.round(BALANCE.burnDamageScalar * 256)}/256 ` +
+    `(about ×${round2(BALANCE.burnDamageScalar)}), rounded down, at least 1, unless it has Guts.`;
 
 /**
  * `enemyMoveBpCapByDL` in words: "nothing above 40 power up to dungeon
@@ -540,9 +573,10 @@ export const ABILITY_TABLE: WikiTable = {
 /**
  * Who has each ability as the game reads it: BOTH of a Pokémon's abilities
  * (`eosAbilities`, as `createEntityStats` takes them: Explorers of Sky gives
- * a Pokémon both at once), over every species in the dex, and every Mega
- * forme (`megaFormes`, whose one ability a Mega Evolved leader takes).
- * Names in dex order.
+ * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
+ * every species, never a hidden ability), over every species in the dex,
+ * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
+ * leader takes). Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -705,6 +739,28 @@ export const RECRUIT_FLAT = Object.entries(PMD_RECRUIT_DATA)
     .filter(([, data]) => !data.fixed && !data.boostable)
     .map(([id, data]) => ({ species: speciesNameOf(id), rate: data.baseRate }))
     .sort((a, b) => a.species.localeCompare(b.species));
+
+/** How each knockout in `RECRUIT_KNOCKOUTS` is named on the page. */
+const RECRUIT_KNOCKOUT_WORDS: Record<RecruitKnockout, string> = {
+    'leader-move': 'a move',
+    'leader-thrown-item': 'a thrown item',
+    'leader-regular-attacks-only': 'regular attacks alone',
+    partner: 'your partner',
+    status: 'a status such as poison',
+    trap: 'a trap',
+};
+
+/**
+ * The Recruiting topic's rule line, written from `RECRUIT_KNOCKOUTS`, the
+ * table `recruit-knockouts.spec.ts` plays through the engine.
+ */
+export const RECRUIT_KNOCKOUT_LINE =
+    `Your leader’s knockout can recruit, whatever landed it: ${listOr(RECRUIT_KNOCKOUTS.filter(row => row.recruits).map(row => RECRUIT_KNOCKOUT_WORDS[row.blow]))}. ` +
+    `A Pokémon that falls to ${listOr(RECRUIT_KNOCKOUTS.filter(row => !row.recruits).map(row => RECRUIT_KNOCKOUT_WORDS[row.blow]))} never asks to join. ` +
+    'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.';
+
+/** Where the Recruiting line's Explorers of Sky rule is written down. */
+export const RECRUIT_EOS_SOURCE = { label: 'Recruitment in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Recruitment' };
 
 /** Everything that moves a wild Pokémon's recruit chance, and whose counts (`wildRecruitChance`, `leaderRecruitMods`). */
 export const RECRUIT_FACTOR_TABLE: WikiTable = {
@@ -927,9 +983,10 @@ function specsLine(item: ItemDef): string | null {
         const reach = BALANCE.xrayRevealRadiusTiles === null
             ? 'anywhere on the floor'
             : `within ${BALANCE.xrayRevealRadiusTiles} tiles`;
-        // Buried items are their own sentence: nothing else puts them on the
-        // map, so "explored or not" undersells them.
-        const open = reveals.filter(kind => kind !== 'buried');
+        // Buried items and traps are their own sentences: nothing else puts
+        // a buried item or an unfound trap on the map, so "explored or not"
+        // undersells them.
+        const open = reveals.filter(kind => kind !== 'buried' && kind !== 'traps');
         const lines: string[] = [];
         if (open.length > 0) {
             const what = listAnd(open.map(kind => REVEAL_WORDS[kind]));
@@ -938,6 +995,11 @@ function specsLine(item: ItemDef): string | null {
         if (reveals.includes('buried')) {
             lines.push(
                 `It also marks ${REVEAL_WORDS.buried} hidden in the walls ${reach} with a hollow triangle, which nothing else shows.`,
+            );
+        }
+        if (reveals.includes('traps')) {
+            lines.push(
+                `While the leader holds it, the minimap shows every trap ${reach}, found or not, explored or not. On the map only: an unfound trap is still hidden on the floor, and stepping on it still springs it.`,
             );
         }
         return lines.join(' ');
@@ -993,9 +1055,10 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     `There are ${Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length} Mega stones. Each works for its own species only, never for a Pokémon that has not evolved into it yet: a Sceptilite does nothing for a Treecko or a Grovyle until it is a Sceptile.`,
     `Only your leader can Mega Evolve. Give the leader its stone, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while the leader can Mega Evolve. It costs the turn, and the leader stays Mega for the rest of the expedition, floor after floor: its stats, types and ability become the Mega’s, and so does its sprite where there is Mega art (otherwise it keeps its own).`,
     'Rayquaza needs no stone. A Rayquaza leader that knows Dragon Ascent can Mega Evolve the same way.',
-    'Take the stone off, or give the leader another item, and the Mega form ends at once. A new or resumed expedition always starts in the base form.',
+    'Once Mega, that Pokémon stays Mega for the rest of the expedition, even when it stops leading. Switch leaders and it fights on as a Mega partner, and the new leader can Mega Evolve too if it holds its own stone, so the whole team can be Mega at once.',
+    'Take the stone off any Mega, leader or partner, or give it another item, and its Mega form ends at once. A new or resumed expedition starts everyone in their base form.',
     'When a floor starts and your leader could Mega Evolve but has not, the dungeon log says so, once each expedition. A leader holding a stone meant for another species is told which species it is for.',
-    'A partner that is not your leader stays in its base form, even holding its own stone. If you switch leaders, the old leader goes back to its base form.',
+    'A partner holding its own stone that has never led is not Mega: it has to lead and Mega Evolve first.',
     'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
@@ -1006,9 +1069,31 @@ export const HELD_TABLE = itemTable('Held items',
     i => i.category === 'held' && !i.megaStone && !i.evolutionItem);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
-export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
+export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
+
+/**
+ * Which egg items a hatchling hands over now (doc 91 §6, doc 88 §8 EX-1a):
+ * those with a registry row reach the bag at the hatch, the rest wait for
+ * theirs, and none does anything until the engine reads its effect from
+ * the bag (`EXCLUSIVE_EFFECT_KINDS_WIRED`). Read off the registry, so the
+ * page moves with each ticket that adds rows or wires a kind.
+ */
+const EGG_ITEMS_IN_GAME: string = (() => {
+    const rows = EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg');
+    const inGame = rows.filter(row => getItemDef(exclusiveItemId(row.name)) !== undefined);
+    const idle = inGame.filter(row => !EXCLUSIVE_EFFECT_KINDS_WIRED.has(row.effect.kind));
+    const lines: string[] = [];
+    if (inGame.length === 0) {
+        lines.push('These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.');
+    } else {
+        lines.push(`The ${listAnd(inGame.map(row => row.name))} reach your bag when their Pokémon hatches.`);
+        if (inGame.length < rows.length) lines.push('The others are not in the game yet, so a hatchling’s item waits and reaches your bag once it is.');
+        if (idle.length > 0) lines.push(`What ${idle.length === inGame.length ? 'they do' : `the ${listAnd(idle.map(row => row.name))} do`} is not in the game yet either: until it is, they only wait in the bag.`);
+    }
+    return lines.join(' ');
+})();
 
 /** Every lookalike tile odd a floor can have, in percent: the measured figures and the assumed one. */
 const LOOKALIKE_PERCENTS: readonly number[] = [
@@ -1051,6 +1136,14 @@ export const LOOKALIKE_TABLE: WikiTable = {
             lookalikeWhereFound(item.id),
             `${commas(item.sellPrice)} Poké`,
         ]),
+};
+
+/** What the Specs paragraph says each reveal family shows. */
+const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
+    items: 'items',
+    foes: 'Pokémon',
+    buried: 'items buried in the walls',
+    traps: 'every trap, found or not',
 };
 
 /** The Specs, found by the flags the engine reads, never by id. */
@@ -1139,8 +1232,13 @@ const BOARD_STARS = Object.keys(BOARD_REWARD_TUNING.base).map(Number).sort((a, b
 const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
-/** The deepest floor a notice can point at: the mission schema's own cap. */
-const BOARD_MAX_FLOOR = MissionSchema.shape.targetFloor.maxValue ?? 1;
+/**
+ * The deepest floor a daily board notice can point at: the board's own roll
+ * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
+ * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
+ * a floor-99 pay the board never rolls into every star's range.
+ */
+const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
 
 /**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
@@ -1165,6 +1263,16 @@ export const SIDE_QUEST_RP = rpSpan(STORY_QUESTS.map(quest => quest.reward.rp));
 /** What a first clear pays, over every dungeon on the quest (`firstClearRp` at its dungeon level). */
 export const FIRST_CLEAR_RP = rpSpan(DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index))));
 
+/**
+ * What a player rescue pays, B1F to the deepest regular floor of the
+ * longest dungeon (`rescueRewardRp`): a boss-floor collapse waits on that
+ * floor too.
+ */
+export const RESCUE_RP = [rescueRewardRp(1), rescueRewardRp(MAX_DUNGEON_FLOORS)] as const;
+
+/** The rescue's depth rule in words, read from `rescueRewardRp` and the board's floor bonus. */
+export const RESCUE_RP_RULE = `${RP_AWARDS.playerRescue} on the first floor, plus ${percent(BOARD_REWARD_TUNING.floorDepthBonus)} for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, ${rescueRewardRp(MAX_DUNGEON_FLOORS)} on B${MAX_DUNGEON_FLOORS}F`;
+
 /** "10–19", or "30" when both ends meet. */
 const rpText = ([low, high]: readonly [number, number]): string => (low === high ? String(low) : `${low}–${high}`);
 
@@ -1182,7 +1290,7 @@ export const RP_SOURCE_TABLE: WikiTable = {
                 : `${BOARD_REWARD_TUNING.base[star].rp}, with the same floor bonus and random change.`,
         ]),
         [`A side quest (${STORY_QUESTS.length} of them)`, rpText(SIDE_QUEST_RP), 'Each quest pays its own fixed amount, more for the later ones.'],
-        ['Rescuing another player', String(RP_AWARDS.playerRescue), 'The same for an SOS from the board and for a rescue code, at any stars.'],
+        ['Rescuing another player', rpText(RESCUE_RP), `${RESCUE_RP_RULE}. The same for an SOS from the board and for a rescue code, at any stars.`],
         ['Clearing a dungeon for the first time', rpText(FIRST_CLEAR_RP),
             `${RP_AWARDS.firstClearBase}, plus 1 for every ${RP_AWARDS.firstClearDlDivisor} dungeon levels. Clearing it again pays nothing.`],
         ['Stealing from a Kecleon shop', `Minus up to ${BALANCE.kecleonTheftRpPenaltyCap}`,
@@ -1227,7 +1335,7 @@ export const RESCUE_SIDES_TABLE: WikiTable = {
             'Must set out soon after taking the SOS, or it goes back on the board. Once they set out, the claim lasts some hours. Giving it up puts it back for someone else, and they cannot take that SOS again.'],
         ['When the rescue lands',
             'Your team carries on from the floor where it fell, rested, with its bag.',
-            `${RP_AWARDS.playerRescue} rank points, the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
+            `Rank points by how deep your team fell (${RESCUE_RP_RULE}), the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
         ['After the rescue',
             `You may send a thank-you as well: one item, or up to ${commas(RESCUE_THANKS_POKE_CAP)} Poké.`,
             'Is paid when back in the square, and finds the thank-you there the next time.'],
@@ -1373,8 +1481,9 @@ const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
     material: 'crafting materials',
     tool: 'tools',
     key: 'Keys and Link Boxes',
-    box: 'deposit boxes',
+    box: 'deposit boxes and Treasure Boxes',
     egg: 'Eggs',
+    exclusive: 'exclusive items',
 };
 
 export const TRADE_YES = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
@@ -1395,6 +1504,46 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
     sewing: 'Sewing',
     potter: 'Clay and glass',
 };
+
+/**
+ * How each material Electivire's TM page asks for is made, read off
+ * `CRAFT_RECIPES` through the page's own shortfall walk (an empty purse is
+ * short of everything), so a crafted input such as the Nails' Iron Ingot is
+ * named too. Raw finds (Wood, Iron Ore) have no recipe and end the walk.
+ */
+const TM_MATERIAL_SOURCES = tmShortfall(Object.values(BALANCE.tmSupply.tutorCost), new Map());
+export const TM_MATERIAL_ROUTE: readonly string[] = TM_MATERIAL_SOURCES.map(source =>
+    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))} at the ${CRAFT_STATION_NAMES[source.station]}`);
+/** The materials whose recipe a scroll teaches first. */
+export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
+    .filter(source => source.learn === 'scroll')
+    .map(source => itemName(source.itemId));
+
+/** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
+export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    : [];
+
+/** The Pit's rest floors (doc 97): the range the gate says too, never which floor. None while they are off. */
+export const PIT_REST_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Every ${BALANCE.pitRest.minGapFloors} to ${BALANCE.pitRest.maxGapFloors} floors the Pit has a rest floor: one small room with no wild Pokémon, items, traps, weather or wind. Which floor it is changes from run to run. The wild Pokémon it would have held wait on the next floor, which has ${BALANCE.pitRest.foesAfterRest} times as many as usual.`]
+    : [];
+
+/** The relearner in the Pit's own topic: his price and his limit, short. `PIT_TUTOR_PARAGRAPHS` says the rest. */
+export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
+    : [];
+
+/** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
+export const PIT_PICKER_BULLETS: readonly string[] = [
+    `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
+    'Your picks are remembered on your device. In a party, each player picks for their own Pokémon, and your pick also counts when you follow a teammate in. A Pit run already under way keeps the moves it has.',
+];
+
+/** The Pit's relearner, or none while the rest floors are off. */
+export const PIT_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.pitRest.enabled
+    ? [`On a rest floor of the ${PIT_NAME}, Electivire also teaches a level-up move back in the middle of a run, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. He sells status moves, and attacks of power ${BALANCE.pitRest.maxMovePower} or less with all their hits added up. Each player can buy ${BALANCE.pitRest.movesPerRun} in one run. The move lasts for that run only: your Pokémon at home does not learn it.`]
+    : [];
 
 /** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
 export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
@@ -1441,6 +1590,18 @@ export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
 /** "Level 2 takes 8 Wood, 4 Iron Ore and 6 Clay." */
 const upgradeSentence = (upgrade: (typeof CRAFT_TABLE_UPGRADES)[number]): string =>
     `Level ${upgradeLevelOf(upgrade)} takes ${listAnd(upgrade.inputs.map(input => `${input.qty} ${getItemDef(input.itemId)?.name ?? input.itemId}`))}.`;
+
+/** What the story's recipes make, in the order the recipe table lists them (doc 53 §15). */
+export const STORY_RECIPES: readonly string[] = CRAFT_RECIPES
+    .filter(recipe => recipe.learn === 'story')
+    .map(recipeOutputName);
+
+/** What each rank-up's recipe makes, with the rank that teaches it: "Bronze Trophy at Bronze". */
+export const RANK_RECIPES: readonly string[] = CRAFT_RECIPES.flatMap(recipe => {
+    const gate = recipe.taughtBy;
+    if (gate?.kind !== 'rank') return [];
+    return [`${recipeOutputName(recipe)} at ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`}`];
+});
 
 export const CRAFT_STATION_TABLE: WikiTable = {
     caption: 'What the Crafting Table makes',
@@ -1620,13 +1781,13 @@ export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effec
     quickClaw: { name: 'Quick Claw', effect: 'Your side acts before every fighter as fast as it.' },
     tm: { name: 'TM (a move)', effect: `Each fighter swaps its weakest move for one of ${COLOSSEUM.tutorMoves.length} strong attacks (${listAnd(COLOSSEUM.tutorMoves)}).` },
     reviverSeed: { name: 'Reviver Seed', effect: `The first ${percent(COLOSSEUM.reviveShare)} of your side to faint (at least one) get up once with ${COLOSSEUM.reviveHpPct}% HP.` },
-    callForBackup: { name: 'Call for Backup', effect: `${COLOSSEUM.reinforceRare} more fighter joins at the bell: a copy of your strongest.` },
+    callForBackup: { name: 'Call for Backup', effect: `${COLOSSEUM.reinforceRare} more fighter joins at the bell: a copy of your strongest (highest level, then highest base stats). A side holds at most ${COLOSSEUM.teamCap}, so a full side gets none.` },
     linkCable: { name: 'Link Cable', effect: 'Every fighter that can evolve fights evolved.' },
     teraShard: { name: 'Tera Shard', effect: 'Your side turns the one type that best resists the other side’s moves.' },
     heatRock: { name: 'Heat Rock', effect: 'The bout is fought in harsh sunlight, for both sides.' },
     dampRock: { name: 'Damp Rock', effect: 'The bout is fought in the rain, for both sides.' },
     sacredAsh: { name: 'Sacred Ash', effect: `Every fighter gets up once after fainting, with ${COLOSSEUM.sacredAshHpPct}% HP.` },
-    rescueTeam: { name: 'Rescue Team', effect: `${COLOSSEUM.reinforceLegendary} more fighters join at the bell: copies of your strongest.` },
+    rescueTeam: { name: 'Rescue Team', effect: `${COLOSSEUM.reinforceLegendary} more fighters join at the bell: copies of your strongest (highest level, then highest base stats). A side holds at most ${COLOSSEUM.teamCap}, so only as many join as there is room for.` },
     soulDew: { name: 'Soul Dew', effect: `Attack, Sp. Atk, Defense and Sp. Def +${COLOSSEUM.soulDewPct}% each.` },
     wishingStar: { name: 'Wishing Star', effect: 'The Quick Claw, the Lum Berry and the Focus Sash in one.' },
 };
@@ -1855,9 +2016,9 @@ export const TERRAIN_TABLE: WikiTable = {
     caption: 'Who can cross what',
     headings: ['Tile', 'Who crosses it'],
     rows: [
-        ['Water', 'Water types, flyers and Ghosts.'],
+        ['Water', 'Water types, flyers and Ghosts. Stepping onto water washes off a burn, even for a flyer.'],
         ['Lava', 'Fire types, flyers and Ghosts. Lava burns anyone else.'],
-        ['Chasm', 'Only flyers.'],
+        ['Chasm', 'Flyers and Ghosts.'],
         ['Wall', 'Ghosts walk through walls.'],
     ],
 };
@@ -2181,8 +2342,16 @@ export const FISHING_PRIZE_TABLE: WikiTable = {
 
 // ─── Shiny Pokémon ───
 
-/** `1 in 256`: a chance said the way players count shiny odds. */
+/** `1 in 1,024`: a chance said the way players count shiny odds. */
 export { oneIn };
+
+/**
+ * A legendary's shiny odds as a clause: "the same 1 in 1,024" while they are
+ * the wild rate (owner 2026-12-19, epic #85), the bare odds when they part.
+ */
+const LEGENDARY_SHINY_ODDS = BALANCE.legendaryShinyChance === BALANCE.shinySpawnChance
+    ? `the same ${oneIn(BALANCE.legendaryShinyChance)}`
+    : oneIn(BALANCE.legendaryShinyChance);
 
 /** The Colosseum's per-bout shiny shares, first bout to the Final. */
 const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
@@ -2195,11 +2364,11 @@ export const SHINY_TABLE: WikiTable = {
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
             'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
-            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
+            'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. Never on the first clear, and never a swarm boss.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
             'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
-            'Yes. One member of the winning team takes it home, once per week each.'],
+            'Yes. Everyone who cleared the raid takes one home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
             'Yes. Beat it and it goes to your storage.'],
         ['A Pokémon caught at Whiscash Pond', oneIn(BALANCE.fishShinyChance),
@@ -2258,6 +2427,9 @@ export const ACCOUNT_TABLE: WikiTable = {
     ],
 };
 
+/** The parcel the fee row works through, in Poké. */
+const PARCEL_FEE_EXAMPLE = 1_000;
+
 /** The Trade Post's rules, each read from `MARKET_CONFIG` (the server's own numbers). */
 export const POST_TABLE: WikiTable = {
     wholeWords: true,
@@ -2273,6 +2445,8 @@ export const POST_TABLE: WikiTable = {
         ['Pokémon prices', `1 to ${commas(MARKET_CONFIG.maxPrice)} Poké`],
         ['New listings', `${MARKET_CONFIG.listingsPerDay} a day, up to ${MARKET_CONFIG.maxListingQty} of one item each`],
         ['Parcels', `Sent to a friend or any Player ID: ${MARKET_CONFIG.parcelsPerDay} a day, ${MARKET_CONFIG.pendingParcelsPerPlayer} waiting at once, back to you after ${MARKET_CONFIG.parcelExpiryDays} days unaccepted`],
+        ['Parcel fee', `${percent(MARKET_CONFIG.parcelPokeFeeRate)} of the Poké you send, rounded down and taken out of what arrives: a friend sent ${commas(PARCEL_FEE_EXAMPLE)} Poké gets ${commas(PARCEL_FEE_EXAMPLE - parcelPokeFeeFor(PARCEL_FEE_EXAMPLE))}. Items and Pokémon travel free, so a swap of goods costs nothing.`],
+        ['Import stall limit', `The stall sells you at most ${MARKET_CONFIG.importUnitsPerItemPerDay} of any one item each game day, whatever your rank`],
     ],
 };
 
@@ -2286,10 +2460,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('exploring', 'Dungeons and the world map: pick a dungeon, clear its floors, beat the boss.'),
                 section('floors', 'Generated floors with shops, Monster Houses, hidden stairs and weather.'),
                 section(FLOOR_GENERATION_SECTION_ID, 'How floors are generated at each dungeon level: size, traps, Pokémon, items and lakes.'),
+                section(FLOOR_LOOT_SECTION_ID, 'Each dungeon’s loot pool: every item its floors can lay, and the chance of each.'),
                 section('battle', 'Grid battles with the Mystery Dungeon type chart and damage math.'),
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
                 section(TREASURE_SECTION_ID, 'Keys, sealed chambers and deposit boxes, with the odds of each find.'),
+                section(EXCLUSIVE_SECTION_ID, 'Exclusive items: bag items that help one type or one line of Pokémon.'),
                 section('traps', 'Traps, and the Wonder Tile.'),
             ] },
             { title: 'Story and team', links: [
@@ -2364,10 +2540,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...PIT_PICKER_BULLETS,
+                ...PIT_REST_BULLETS,
+                ...PIT_KEEPER_BULLETS,
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
-                'The weekly raid ends in a shiny legendary. One member of the winning team may take it home, once per week each.',
+                'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
-            ] },
+            ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
@@ -2394,7 +2573,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The weekly raid', bullets: [
                 `A raid is a ${RAID_FLOORS}-floor dungeon dressed as another place, with a shiny legendary waiting at the bottom. It opens once you have cleared Tiny Woods.`,
                 'A raid week runs from Monday 2:00 AM to the next Monday 2:00 AM, New York time. Every player has the same legendary that week, so a party always faces the same boss. Then the next one in the rotation takes over.',
-                'Beat the boss and one member of the winning team who has not claimed this week’s raid takes the legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
+                'Beat the boss and everyone who cleared the raid takes their own legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
                 'Raid bosses are much tougher than story bosses and do not scale down to your team, so bring a strong team or friends.',
             ], table: RAID_ROTATION_TABLE },
             { title: 'Jirachi’s Week', paragraphs: [
@@ -2432,12 +2611,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
-                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
+                `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },
             links: [
                 section(FLOOR_GENERATION_SECTION_ID, 'How many traps, Pokémon and items a floor has at each dungeon level'),
+                section(FLOOR_LOOT_SECTION_ID, 'Which items each dungeon’s floors lay, and how often'),
                 section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
                 section('shiny', 'Shiny Pokémon: every way to get one'),
             ] },
@@ -2475,6 +2655,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Settings by dungeon level', finder: 'floor-generation' },
         ],
     },
+    FLOOR_LOOT_SECTION,
     {
         id: 'traps', title: 'Traps & tiles',
         summary: `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles === 1 ? 'one tile that helps' : `${TRAP_COUNTS.tiles} tiles that help`}.`,
@@ -2526,7 +2707,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Orichalcum Pulse in sun raises its holder’s Attack by ${BALANCE.abilities.fieldStatScalar === 4 / 3 ? 'a third' : `×${BALANCE.abilities.fieldStatScalar}`}, so its physical hits are that much stronger, and Hadron Engine on Electric Terrain does the same for its Special Attack and special hits. Body Press and Foul Play are not raised. The calculator never applies Hadron Engine either.`,
                 'With Delta Stream on the floor, a Flying type takes Electric, Ice and Rock moves as neutral on its Flying type; a second type still counts.',
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
-                `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
+                BURN_WORDS,
                 `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'A Ground move does 0 to a Pokémon with Levitate, unless Gravity is on the floor. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
@@ -2572,7 +2753,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
                 `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). The others read no type at all, so Seismic Toss and Sonic Boom hit a Ghost in full and Night Shade hits a Normal type. Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
                 `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target, nor, as in Explorers of Sky, where the main series has the target immune to the move's type (Fissure on a Flying type, Horn Drill on a Ghost). Sturdy at full HP survives with 1 HP.`,
-                `Counter and Payback put a guard on you for ${turnSpan(REACTIVE_STATE_RULES.counter.turns)} turns that sends a physical hit or a regular attack straight back, Mirror Coat the same for a special hit, and Metal Burst half of any hit for ${turnSpan(REACTIVE_STATE_RULES.metalBurst.turns)} turns. Only a foe next to you is hit back, and only by a hit you survive.`,
+                `Counter and Payback put a guard on you for ${turnSpan(REACTIVE_STATE_RULES.counter.turns)} turns that sends a physical hit or a regular attack straight back, Mirror Coat the same for a special hit, and Metal Burst half of any hit for ${turnSpan(REACTIVE_STATE_RULES.metalBurst.turns)} turns. Only a foe next to you is hit back, and only by a hit you survive. Shell Trap sets a trap until your next turn: a physical hit or a regular attack from a foe next to you sets it off, and you strike every foe around you with Shell Trap at once. In a party it strikes on your own turn instead.`,
                 `Bide, Revenge and Avalanche make you stand still and store the damage you take until your next turn, then hit the foe in front for ${BIDE_RELEASE_MULTIPLIER} times that. Assurance does ×${PMD_VARIABLE_DAMAGE.targetHalfHpScalar} to a target at half HP or less.`,
             ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike. Payback, Revenge and Avalanche work as in Explorers of Sky too, not as a plain hit. Bide holds for one turn here, not four.' },
             { title: 'Bosses', paragraphs: [
@@ -2614,7 +2795,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Withheld moves', paragraphs: [
                 `Of the ${MOVE_SUPPORT.total} generation-9 moves, the game performs ${MOVE_SUPPORT.implemented}. The other ${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} are never learned, never used by wild Pokémon and never given to a boss.`,
                 `The gap is all status moves: ${MOVE_SUPPORT.statusImplemented} of ${MOVE_SUPPORT.statusTotal} work. Every damaging move works.`,
-            ], table: BLOCKED_MOVES },
+            ], table: BLOCKED_MOVES, links: [OPEN_MOVES_LINK] },
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
@@ -2654,7 +2835,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
                 'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
-                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
+                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} HP at the end of your next turn and every ${BALANCE.statusDot.burn.everyTurns} turns after that, and every hit a burned Pokémon lands, physical or special, does about ×${round2(BALANCE.burnDamageScalar)} unless it has Guts.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
@@ -2680,10 +2861,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
-                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. A Pokémon from Explorers of Sky has the pair it had there. A later one has the first two the main series lists for it. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
+                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. Every Pokémon has the first two abilities the main series lists for it today. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
-            difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
+            difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.',
+            links: [OPEN_MOVES_LINK] },
             // Only while some ability is left to build: #6486 built the last
             // ones, and a page saying "0 more abilities" over an empty table
             // tells a player nothing.
@@ -2766,11 +2948,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Held items', table: HELD_TABLE },
             { title: 'Throwing items and TMs', table: THROWABLE_TM_TABLE, links: [EXPLORERS_ITEM_PAGES.throwing] },
             { title: 'The Specs', paragraphs: [
-                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items, Pokémon and items buried in the walls on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
+                `Only the leader’s held item counts. ${XRAY_ITEMS.map(i => `On the minimap, ${i.name} show ${listAnd((i.held?.revealsOnMap ?? []).map(kind => SPECS_SHOW[kind]))}.`).join(' ')} ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
-            ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
+            ], difference: 'No item shows the stairs on the map. The zoom glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
@@ -2779,14 +2961,22 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,
                 `The Y-Ray Specs lie on no floor. Kecleon sells them at his dungeon stalls from dungeon level ${BALANCE.stallMinDungeonLevel['yray_specs']}, and never in town.`,
             ], table: LOOKALIKE_TABLE,
-            links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
-            { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
+            links: [
+                section(FLOOR_LOOT_SECTION_ID, 'Loot on dungeon floors: which dungeons lay each lookalike'),
+                { label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' },
+            ] },
+            { title: 'Keys, boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
-                'Carry a deposit box out of the dungeon and Xatu in the square opens it for free. Inside is one item from the box’s tier, from a Max Reviver Seed up to a Mega stone. He will not open it if your bag is full.',
+                'Carry a box out of the dungeon and Xatu in the square opens it for free. He will not open it if your bag is full. A deposit box holds one item from its tier, from a Max Reviver Seed up to a Mega stone.',
+                TREASURE_BOX_TEXT,
+                TREASURE_BOX_FOE_TEXT,
             ], table: KEY_BOX_TABLE,
-            difference: 'Boxes here hold items you cannot find on a floor, not species-only items.',
-            links: [section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds')] },
+            difference: BOX_DIFFERENCE,
+            links: [
+                section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds'),
+                section(EXCLUSIVE_SECTION_ID, 'Exclusive items: what each one does, and where to get it'),
+            ] },
             { title: 'Crafting materials and tools', paragraphs: [
                 'A material is crafting stock: wood, string, ore and the like. A tool is kept and never used up. The Watering Can is the tool for watering flowers.',
                 'Neither is found on a dungeon floor or listed at the Trade Post. Both go to home storage. A material can be traded to a friend in your party; a tool cannot.',
@@ -2796,6 +2986,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     SHOPS_SECTION,
     TREASURE_SECTION,
+    EXCLUSIVE_SECTION,
     {
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
@@ -2825,10 +3016,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
+                ...TM_TUTOR_PARAGRAPHS,
+                ...PIT_TUTOR_PARAGRAPHS,
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
-            ] }, difference: 'Explorers of Sky teaches its own level-up lists. Here a Pokémon learns the newest main-series list instead, so a Gardevoir learns Moonblast, for example. Moves a Pokémon already knows are kept. Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
+            ] }, difference: 'Explorers of Sky teaches its own level-up lists. Here a Pokémon learns the newest main-series list instead, so a Gardevoir learns Moonblast, for example. Moves a Pokémon already knows are kept. Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.',
+            links: [
+                section(SHOPS_SECTION_ID, 'Money & shops: where TMs are sold'),
+                section('crafting', 'Crafting: stations and recipe scrolls'),
+            ] },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
@@ -2852,6 +3049,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
+                'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
+                'In a party, a teammate who already has that boss is not asked, and that counts one from the weekly raid or a trial of the Pit. Teammates who do not have it are asked, and the log tells the one who was passed over why.',
+                'A swarm boss never asks to join, on any visit.',
+                `With a full roster, ${commas(BALANCE.rosterCap)} Pokémon, a wild Pokémon does not ask to join. A shiny that would have joined, wild or a boss on a later visit, waits at the Guild Register until you make room, as a raid or Pit prize does.`,
             ], table: RECRUIT_LEVEL_TABLE,
             difference: 'Rates come from the Mystery Dungeon tables, not main-series catch rates.',
             links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: why a recruit needs a home, and where to buy one')] },
@@ -2859,12 +3060,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Five things set the chance, and they add up: the species, your leader’s level, your team rank, a Friend Bow on your leader and your leader’s Fast Friend skill. Nothing else moves it.',
                 `IQ alone does not help. Gummis raise IQ, and IQ counts only once it brings your leader Fast Friend, at IQ ${FAST_FRIEND?.iqvReq ?? ''} for IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}. See Gummis and IQ below.`,
             ], bullets: [
-                'Only your leader’s knockout can recruit. A Pokémon your partner knocks out never asks to join.',
+                RECRUIT_KNOCKOUT_LINE,
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
                 `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
-            ], table: RECRUIT_FACTOR_TABLE },
+            ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
@@ -2889,7 +3090,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Where Eggs come from', paragraphs: [
-                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: once the job is turned in, it asks to join your team.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
             ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
@@ -2908,7 +3109,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
             ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
             { title: 'Egg items', paragraphs: [
-                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with. These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.`,
+                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with, and works from the bag. ${EGG_ITEMS_IN_GAME}`,
             ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
         ],
     },
@@ -2970,14 +3171,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Shiny odds', paragraphs: [
-                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${oneIn(BALANCE.legendaryShinyChance)}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
+                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${LEGENDARY_SHINY_ODDS}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
-                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code, rescue or resumed run meet the same Pokémon on the same floors, but not the same shinies.',
+                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code or rescue meet the same Pokémon on the same floors, but not the same shinies.',
+                'A run you rest and resume is still the same run, and keeps its shinies. The floor you come back to has the shinies it had when you left, and no new ones. A shiny you already knocked out on it does not come back.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
-                'Beat a shiny boss on a later visit to its dungeon: it always asks to join, unless you already have that boss, and it stays shiny.',
+                'Beat a shiny boss on a later visit to its dungeon: it always asks to join and stays shiny, even if you already have that boss, regular or shiny. In a party, a teammate who already has it is not asked.',
                 'Win the weekly raid. Its legendary is always shiny.',
                 `Beat a trial in the ${PIT_NAME}. Every ${PIT_BOSS_INTERVAL} floors a shiny legendary waits, and beating it sends it to your storage.`,
                 'Fish at Whiscash Pond. The Super Rod and the day’s contest species double the odds.',
@@ -3002,7 +3204,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/rank/rank-engine.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/services/rescue.service.ts',
+            'src/app/features/town/lib/missions/board-recruit.ts',
+            'src/app/features/town/services/mission-turn-in/board-recruit-offer.service.ts',
             'src/app/features/dungeon/lib/request-leave-offer.ts',
+            'src/app/features/dungeon/lib/missions/treasure-hunts.ts',
+            'src/app/features/dungeon/lib/missions/outlaw-room.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -3018,9 +3224,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
+                `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                'Some jobs ask for more, and their notices say so: guard a client, bring out a treasure, or catch an outlaw that is a thief, leads a gang or wears a disguise. They pay the same as any other job at the same stars and floor.',
+                'A client to guard walks in with you like any escort. On the floor the job asks for, an attacker is after it: beat the attacker while the client is still on its feet. If the client falls, or you leave that floor first, the job fails for that run, but you keep it and can try again.',
+                `A client’s treasure is a ${itemName(TREASURE_HUNT_BOX_ID)} lying on the floor the job asks for. Pick it up and carry it off that floor. The box goes to the client, so you do not keep it. Leave the floor without it, or collapse with no rescue, and the job stays yours to try again. Rest (save & leave) on that floor, and the box is lying there again when you come back. A ${itemName(TREASURE_HUNT_BOX_ID)} of your own does not count.`,
+                'A thief runs from you while it sees you, and turns to fight when it is cornered. It never leaves its floor.',
+                'An outlaw with a gang waits in a room, and the gang drops in when you step inside, as in a Monster House. Only the outlaw has to fall. This can happen in any dungeon, even on a floor with a Kecleon shop.',
+                'An outlaw in disguise looks like one of the floor’s wild Pokémon until a hit hurts it.',
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
+                'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
@@ -3033,6 +3247,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The item you offered cannot be changed once the SOS is up.',
                 'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
                 'If the guild cannot be reached when a rescuer gets to your team, the rescue still counts. The rescuer’s run goes on as before, and the rescue is confirmed and turned in for them once the guild answers.',
+                'Every SOS from the board you are paid for counts on your Guild’s card, rescues from before you joined included, whether or not the team thanks you. A rescue code does not count. If you leave a Guild, your rescues go with you.',
             ] },
             { title: 'Rescue codes', paragraphs: [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
@@ -3054,6 +3269,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/features/multiplayer/lib/emote/idle-emotes.ts',
             'src/app/shared/lib/population/population.ts',
         ],
         topics: [
@@ -3117,6 +3333,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                `Two happen by themselves in town, bought or not: run in circles for ${BALANCE.idleEmotes.spinCircleMs / 1000} seconds and you stop and spin, and after ${BALANCE.idleEmotes.afkNapMs / 60_000} minutes without a key, click or tap your Pokémon naps, if it has a sleeping pose.`,
                 'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
                 `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
@@ -3188,7 +3405,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At a friend’s home you can craft with your own materials, at your own table level.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
-                `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. A recipe scroll teaches each of the rest.`,
+                `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
+                `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. You never lose a recipe, even if your rank drops. No scroll teaches them.`,
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [
@@ -3297,6 +3515,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/fishing/fishing.config.ts',
             'src/app/features/fishing/lib/fishing-roll.ts',
             'src/app/features/fishing/services/fishing.service.ts',
+            'src/app/features/fishing/services/catch-landing.service.ts',
             'src/app/features/fishing/lib/reel-sim.ts',
             'src/app/shared/lib/fishing-records/fishing-records.ts',
         ],
@@ -3317,6 +3536,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At first only Pokémon at the start of their evolution line bite, along with a few weak ones that never evolve. An evolved Pokémon bites once your team has cleared a dungeon as deep as the first one it lives in.',
                 'A kind of Pokémon with nothing open to you yet never bites, and its share goes to the others.',
                 `Every catch arrives at level ${BALANCE.fishCatchLevel}, or at your leader’s level if that is lower, and goes to your storage.`,
+                `When your storage is full, at ${commas(BALANCE.rosterStorageCap)} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
                 'Legendary and mythical Pokémon never bite.',
             ] },
             { title: 'Tickets and the daily contest', paragraphs: [
@@ -3535,7 +3755,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Evolving, setting free and the roster cap', bullets: [
                 'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',
                 'Setting a registered Pokémon free ends its registration for good. It can never be registered again. Your starter, your partner and your leader cannot be set free.',
-                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room.`,
+                'To clear out duplicates at Chansey’s desk, press Select, Show duplicates, then Select all duplicates. One of each always stays, and favorites, your party, starters, partners, raid prizes and gifts are left unmarked.',
+                `Chansey thanks you for spare duplicates with Gummis. Every ${BALANCE.duplicateThanks.pointsPerGummi} spares you set free together give 1, and a spare shiny counts as ${BALANCE.duplicateThanks.shinyPoints}. You can get ${BALANCE.duplicateThanks.gummisPerDay} a day, of the type most of the spares have, and what is left over does not carry to the next time. One copy has to stay with you. Starters, partners, raid prizes, gifts, and Pokémon from the Trade Post, Minecraft or Twitch do not count.`,
+                `You can keep up to ${commas(BALANCE.rosterCap)} Pokémon. With a full roster a wild Pokémon will not ask to join, and a raid or Pit prize waits until you make room. A shiny that would have joined, wild or a boss on a later visit, waits here the same way.`,
             ] },
             { title: 'Registered goods', paragraphs: [
                 'Items in your bag and storage are never registered. The registered goods are the items, Pokémon and Poké in your Post Vault at Pelipper’s Trade Post: the server made them and holds them, which is why only they can be sold there.',

@@ -1,6 +1,6 @@
 import { getItemDef } from '../../config/item-registry';
 import { trapDisplayName } from '../../config/trap-table';
-import { logLine, type LogLine } from '../log-line/log-line';
+import { logLine, type LogLine } from '../log-line/log-line-model';
 
 /**
  * "You picked up an Apple!" — an item (or trap) named with its indefinite

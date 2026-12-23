@@ -22,6 +22,7 @@ import {
     hudUpgrades,
     hudWatching,
 } from './restaurant-hud.model';
+import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText } from './restaurant-hud.model';
 
 /**
@@ -811,7 +812,8 @@ export class RestaurantHudComponent {
     }
 
     protected t(text: HudText): string {
-        const value = this.trans.instant(text.key, text.params);
+        const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
+        const value = this.trans.instant(text.key, params);
         return typeof value === 'string' ? value : text.key;
     }
 }

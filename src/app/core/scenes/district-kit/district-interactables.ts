@@ -118,6 +118,8 @@ export interface DistrictInteractable {
     y: number;
     /** The walk-up prompt, without the `[E]`. */
     label: InteractableLabel;
+    /** How far over its point the label hangs, for a tall prop. Absent, `PROMPT_LIFT_PX.target`. */
+    labelLiftPx?: number;
     response: InteractableResponse;
 }
 
@@ -235,8 +237,13 @@ export class InteractableRegistry<Body = unknown> {
     }
 
     /** Walk-up prompt targets, shaped like a station's. */
-    targets(): { key: string; x: number; y: number }[] {
-        return [...this.entries.values()].map(({ def }) => ({ key: def.key, x: def.x, y: def.y }));
+    targets(): { key: string; x: number; y: number; labelLiftPx?: number }[] {
+        return [...this.entries.values()].map(({ def }) => ({
+            key: def.key,
+            x: def.x,
+            y: def.y,
+            ...(def.labelLiftPx !== undefined ? { labelLiftPx: def.labelLiftPx } : {}),
+        }));
     }
 
     /** How many times `key` has been talked to this visit; counts this one. */

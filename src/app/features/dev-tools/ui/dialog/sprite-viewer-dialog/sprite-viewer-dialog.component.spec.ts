@@ -18,6 +18,9 @@ import type {
     SpriteViewerStage,
     SpriteViewerStageOptions,
 } from '../../../lib/sprite-viewer/sprite-viewer';
+import { SPOT_GALLERY_SIZE } from '../../../lib/sprite-viewer/sprite-viewer';
+import type { SpottedStill } from '../../../../../shared/lib/pokemon-sprite/spotted-atlas';
+import { SPOT_SEED_MAX, isSpotSeed } from '../../../../../shared/lib/sprites/spot-seed';
 import { SPRITE_VIEWER_STAGE_LOADER, SpriteViewerDialogComponent } from './sprite-viewer-dialog.component';
 
 /**
@@ -72,6 +75,15 @@ class FakeStage implements SpriteViewerStage {
     async switchVariant(id: string): Promise<boolean> {
         this.calls.push(`variant ${id}`);
         return true;
+    }
+    async setSpots(seed: number | null): Promise<boolean> {
+        this.calls.push(`spots ${seed}`);
+        return true;
+    }
+    readonly stills: (readonly number[])[] = [];
+    spotStills(seeds: readonly number[]): readonly SpottedStill[] {
+        this.stills.push(seeds);
+        return seeds.map(seed => ({ seed, width: 1, height: 1, pixels: new Uint8ClampedArray(4) }));
     }
     async play(animation: string, direction: string): Promise<boolean> {
         this.calls.push(`play ${animation} ${direction}`);
@@ -328,6 +340,135 @@ describe('Use as leader', () => {
         button.click();
         expect(swaps).toEqual([{ pokemonId: '0025', variantId: '0000' }]);
         expect(close).toHaveBeenCalled();
+        EventBus.off(AppEvents.POKEMON_CHANGED, listener);
+    });
+});
+
+/** Owner 2026-12-22: "how do I test the different forms of spinda?" */
+describe('the Spots tab (Spinda)', () => {
+    /** Search for the species and pick it, as a player would. */
+    async function pickSpecies(root: HTMLElement, dex: string): Promise<void> {
+        await showTab(root, 'Species');
+        const search = byTestId<HTMLInputElement>(root, 'sprite-viewer-search')!;
+        search.value = dex;
+        search.dispatchEvent(new Event('input'));
+        await settle();
+        byTestId(root, `sprite-viewer-species-${dex}`)!.click();
+        await settle();
+    }
+    async function onSpinda() {
+        const mounted = await mount({ allowed: true });
+        await pickSpecies(mounted.root, '0327');
+        await showTab(mounted.root, 'Spots');
+        return mounted;
+    }
+    async function type(root: HTMLElement, text: string): Promise<void> {
+        const field = byTestId<HTMLInputElement>(root, 'sprite-viewer-seed')!;
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+        byTestId(root, 'sprite-viewer-seed-show')!.click();
+        await settle();
+    }
+    const spotCalls = (stage: FakeStage | null) => (stage?.calls ?? []).filter(call => call.startsWith('spots '));
+    const tiles = (root: HTMLElement) => [...byTestId(root, 'sprite-viewer-gallery')!.querySelectorAll('button')];
+
+    it('is there for Spinda only, and leaving Spinda drops the seed and the tab', async () => {
+        const { root } = await onSpinda();
+        expect(byTestId(root, 'sprite-viewer-spots')?.getAttribute('role')).toBe('group');
+        await type(root, '5');
+        await pickSpecies(root, '0025');
+        expect(tabButtons(root).some(b => b.textContent?.includes('Spots'))).toBe(false);
+        await pickSpecies(root, '0327');
+        await showTab(root, 'Spots');
+        expect(byTestId(root, 'sprite-viewer-spots-current')?.textContent).toContain('stock spots');
+        expect(byTestId(root, 'sprite-viewer-spots-stock')?.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('stepping off Spinda with the tab open shows Animations instead', async () => {
+        const { root } = await onSpinda();
+        byTestId(root, 'sprite-viewer-next-species')!.click();
+        await settle();
+        expect(byTestId(root, 'sprite-viewer-spots')).toBeNull();
+        expect(byTestId(root, 'sprite-viewer-animations')).not.toBeNull();
+    });
+
+    it('a typed seed reaches the stage, decimal or hex, and Stock takes it off', async () => {
+        const { root, stage } = await onSpinda();
+        await type(root, '1234');
+        await type(root, '0xDEADBEEF');
+        expect(byTestId(root, 'sprite-viewer-spots-current')?.textContent).toContain('3735928559 (0xDEADBEEF)');
+        byTestId(root, 'sprite-viewer-spots-stock')!.click();
+        await settle();
+        expect(spotCalls(stage())).toEqual(['spots 1234', 'spots 3735928559', 'spots null']);
+    });
+
+    it('a bad value says so on the field, and never reaches the stage', async () => {
+        const { root, stage } = await onSpinda();
+        for (const bad of ['0', '4294967296', 'ff', '-1', '']) {
+            await type(root, bad);
+            const field = byTestId<HTMLInputElement>(root, 'sprite-viewer-seed')!;
+            expect(field.getAttribute('aria-invalid'), bad).toBe('true');
+            expect(field.value).toBe(bad);
+            const described = field.getAttribute('aria-describedby')!.split(' ').map(id => document.getElementById(id)?.textContent);
+            expect(described.join(' '), bad).toContain('Not a spot seed');
+        }
+        expect(spotCalls(stage())).toEqual([]);
+        await type(root, '7');
+        expect(byTestId(root, 'sprite-viewer-seed')?.hasAttribute('aria-invalid')).toBe(false);
+        expect(byTestId(root, 'sprite-viewer-seed-error')?.textContent?.trim()).toBe('');
+    });
+
+    it('next and previous step the seed and wrap, and Random rolls one', async () => {
+        const { root, stage } = await onSpinda();
+        for (const step of ['next', 'next', 'prev', 'prev', 'next']) {
+            byTestId(root, `sprite-viewer-spots-${step}`)!.click();
+            await settle();
+        }
+        expect(spotCalls(stage())).toEqual(['spots 1', 'spots 2', 'spots 1', `spots ${SPOT_SEED_MAX}`, 'spots 1']);
+        byTestId(root, 'sprite-viewer-spots-random')!.click();
+        await settle();
+        expect(isSpotSeed(Number(spotCalls(stage()).at(-1)!.slice('spots '.length)))).toBe(true);
+    });
+
+    it('the gallery holds 24 seeds, a press selects one, and a new coat paints the same seeds again', async () => {
+        const { root, stage } = await onSpinda();
+        expect(SPOT_GALLERY_SIZE).toBe(24);
+        expect(tiles(root)).toHaveLength(24);
+        const seeds = stage()!.stills.at(-1)!;
+        expect(new Set(seeds).size).toBe(24);
+        tiles(root)[3].click();
+        await settle();
+        expect(spotCalls(stage())).toEqual([`spots ${seeds[3]}`]);
+        expect(tiles(root).map(b => b.getAttribute('aria-pressed')).indexOf('true')).toBe(3);
+
+        await showTab(root, 'Variants');
+        byTestId(root, 'sprite-viewer-variant-0000/0001')!.click();
+        await settle();
+        expect(stage()!.stills.at(-1)).toEqual(seeds);
+        await showTab(root, 'Spots');
+        byTestId(root, 'sprite-viewer-gallery-roll')!.click();
+        await settle();
+        expect(stage()!.stills.at(-1)).not.toEqual(seeds);
+    });
+
+    it('Use as leader carries the seed, and null for the stock spots', async () => {
+        const { root, scene } = await onSpinda();
+        scene.set({ scene: { key: Scenes.Dungeon } });
+        const swaps: unknown[] = [];
+        const listener = (data: unknown) => swaps.push(data);
+        EventBus.on(AppEvents.POKEMON_CHANGED, listener);
+        const use = async () => {
+            await showTab(root, 'Playback');
+            byTestId(root, 'sprite-viewer-use-leader')!.click();
+        };
+        await use();
+        await showTab(root, 'Spots');
+        await type(root, '99');
+        await use();
+        expect(swaps).toEqual([
+            { pokemonId: '0327', variantId: '0000', spots: null },
+            { pokemonId: '0327', variantId: '0000', spots: 99 },
+        ]);
         EventBus.off(AppEvents.POKEMON_CHANGED, listener);
     });
 });

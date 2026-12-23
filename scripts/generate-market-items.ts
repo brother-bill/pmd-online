@@ -23,6 +23,8 @@
  *                     && !retired        (sold and found nowhere, 2026-12-12)
  *                     && !lookalike      (doc 06 §3.12: the lookalikes and the
  *                                         Plain Seed, #6643)
+ *                     && !treasure box   (doc 88 §9 Q5: it holds nothing but
+ *                                         exclusive items)
  *
  * `ItemDef.vaultEligible` is a leftover from a second, dropped market design
  * whose flag means very nearly the OPPOSITE (it is true for exactly the mega
@@ -72,6 +74,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isLookalikeFamily } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
+import { isTreasureBox } from '../src/app/shared/config/treasure-box.config.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
@@ -116,7 +119,9 @@ const isVaultEligible = (item: ItemDef): boolean =>
     item.retired !== true &&
     // A lookalike, or the Plain Seed only a Reviser Seed leaves behind
     // (doc 06 §3.12, #6643): never minted, never a board reward.
-    !isLookalikeFamily(item);
+    !isLookalikeFamily(item) &&
+    // The Treasure Box (doc 88 §9 Q5): the exclusive items' own box.
+    !isTreasureBox(item.id);
 
 /** doc 24 §4.1 price bands, keyed off the reference buy price. */
 const bandFor = (refBuy: number): string =>
@@ -136,8 +141,12 @@ const bandFor = (refBuy: number): string =>
  * existed before (pmd-contracts `board-rewards.ts` excludes the two
  * categories as well, for the day this filter is ever deleted). The one row
  * that leaves is the Watering Can's, which was never eligible.
+ *
+ * Explorers of Sky's exclusive items are left out the same way (doc 88 §9
+ * Q5: EoS has no player market for them), so their 629 rows (EX-1a) left
+ * the table byte-identical and needed no library change.
  */
-const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool']);
+const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool', 'exclusive']);
 
 /**
  * …and neither does a crafted-only piece (`source: 'craft'`, the stations a
@@ -153,9 +162,19 @@ const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.sour
  * `TRADE_RULES`, the Import stall and `BOARD_REWARD_POOLS` byte-identical,
  * so their arrival moves nothing in pmd-contracts. `isVaultEligible` refuses
  * them as well, for the day this filter is deleted.
+ *
+ * So is the Treasure Box (doc 88 §9 Q5, EX-4a), by its id: it holds nothing
+ * but exclusive items, which are off the market, and its category `box` is
+ * on it (the eight deposit boxes).
  */
 const rows = Object.values(ITEM_REGISTRY)
-    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category) && !isCraftedOnly(item) && !isLookalikeFamily(item))
+    .filter(
+        item =>
+            !OFF_MARKET_CATEGORIES.has(item.category) &&
+            !isCraftedOnly(item) &&
+            !isLookalikeFamily(item) &&
+            !isTreasureBox(item.id),
+    )
     .sort((a, b) => a.id.localeCompare(b.id));
 
 if (rows.length < MIN_ROWS) {

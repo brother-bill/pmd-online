@@ -93,10 +93,22 @@ describe('strikeHitChance — sure hits', () => {
         expect(strikeHitChance(0, plain, blur)).toBe(1);
         expect(strikeHitChance(70, sureHitIq, blur)).toBe(1);
         expect(strikeHitChance(70, lockedOn, blur)).toBe(1);
-        expect(strikeIsSureHit(0, plain)).toBe(true);
-        expect(strikeIsSureHit(70, sureHitIq)).toBe(true);
-        expect(strikeIsSureHit(70, lockedOn)).toBe(true);
-        expect(strikeIsSureHit(70, plain)).toBe(false);
+        expect(strikeIsSureHit(0, plain, blur)).toBe(true);
+        expect(strikeIsSureHit(70, sureHitIq, blur)).toBe(true);
+        expect(strikeIsSureHit(70, lockedOn, blur)).toBe(true);
+        expect(strikeIsSureHit(70, plain, blur)).toBe(false);
+    });
+
+    it('is 1 against a Wide Open target (Glaive Rush), and only against it', () => {
+        const plain = body('a', 'Pikachu');
+        const open = withStatus(body('foe', 'Rattata', s => (s.statStages = { ...s.statStages, evasion: 20 })), 'wideOpen');
+        const blur = body('foe', 'Rattata', s => (s.statStages = { ...s.statStages, evasion: 20 }));
+
+        expect(strikeIsSureHit(70, plain, open)).toBe(true);
+        expect(strikeHitChance(70, plain, open)).toBe(1);
+        expect(strikeIsSureHit(70, plain, blur)).toBe(false);
+        // The holder's own strikes are not sure: the state is about strikes ON it.
+        expect(strikeIsSureHit(70, open, blur)).toBe(false);
     });
 
     it('a sure hit draws no accuracy roll; a chance pushed to 1 still draws one', () => {

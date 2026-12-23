@@ -1,11 +1,12 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
+import { dishIngredients, dishTexture, getDish, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import type { DishDef, IngredientStep } from '../../../../shared/config/cafe/recipes.config';
 import { dayOf, isCooked, isHeatHolder, patienceStage, vesselTimer } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../lib/kitchen/kitchen-recipes';
+import type { IngredientParam } from '../../lib/kitchen/ingredient-text';
 import { lostLimit, upgradeRow } from '../../lib/kitchen/kitchen-run';
 import { DONENESS_ICONS, donenessCss } from '../../config/restaurant/doneness-look';
 
@@ -56,7 +57,7 @@ export interface HudSyncFeed {
 
 export interface HudText {
     key: string;
-    params?: Record<string, string | number>;
+    params?: Record<string, string | number | IngredientParam>;
 }
 
 export interface HudClock {
@@ -263,8 +264,7 @@ function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
         else groups.push({ step, count: 1 });
     }
     return groups.map(({ step, count }) => {
-        const name = ingredientName(step.item);
-        const item = count > 1 ? `${count}× ${name}` : name;
+        const item: IngredientParam = count > 1 ? { ingredient: step.item, count } : { ingredient: step.item };
         const texture = getItemDef(step.item)?.texture;
         return {
             label: { key: `story.restaurant.hud.step.${step.via.includes('chop') ? 'chopped' : 'raw'}`, params: { item } },
@@ -390,7 +390,7 @@ function crateLabel(state: KitchenState, dish: DishDef): HudText {
     const wanted = dishIngredients(dish);
     const missing = wanted.find(step => countOf(state, step.item, []) < wanted.filter(w => w.item === step.item).length);
     return missing
-        ? { key: 'story.restaurant.station.crateOf', params: { item: ingredientName(missing.item) } }
+        ? { key: 'story.restaurant.station.crateOf', params: { item: { ingredient: missing.item } } }
         : { key: 'story.restaurant.station.tag.crate' };
 }
 
@@ -441,7 +441,7 @@ function heldText(state: KitchenState, id: number): HudText | null {
     if (!item) return null;
     switch (item.kind) {
         case 'ing': {
-            const name = ingredientName(item.itemId ?? '');
+            const name: IngredientParam = { ingredient: item.itemId ?? '' };
             return item.via?.includes('chop')
                 ? { key: 'story.restaurant.hud.step.chopped', params: { item: name } }
                 : { key: 'story.restaurant.hud.step.raw', params: { item: name } };

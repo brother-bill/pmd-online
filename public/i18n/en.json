@@ -359,7 +359,9 @@
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
                 "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
-                "items": "Items are real: your bag goes in and comes out like any other run."
+                "items": "Items are real: your bag goes in and comes out like any other run.",
+                "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
+                "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -376,7 +378,8 @@
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
                 "claimed": "You already claimed this week's {{boss}}. You can still go in to help your team.",
                 "hp": "The boss's HP grows with every teammate on the floor.",
-                "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
+                "enrage": "Below {{percent}}% HP the boss enrages and hits harder.",
+                "claim_each": "Win, and everyone who cleared the raid takes {{boss}} home, once a week each."
             },
             "seeded_rule": {
                 "copies": "Your team goes in as copies at Lv {{level}}, with that level's moves and no held items. Your own Pokémon never change.",
@@ -605,7 +608,12 @@
                 "outlaw": "Drive off the outlaw {{target}}",
                 "find": "Find a {{item}} for {{client}}",
                 "deliver": "Deliver a {{item}} to {{client}}",
-                "escort": "Escort {{client}}"
+                "escort": "Escort {{client}}",
+                "bodyguard": "Guard {{client}} from {{target}}",
+                "treasure-hunt": "Bring out {{client}}'s treasure, the {{item}}",
+                "thief": "Catch the thief {{target}}",
+                "monster-house": "Defeat {{target}} and its gang",
+                "impostor": "Defeat the disguised outlaw {{target}}"
             }
         },
         "event": {
@@ -650,7 +658,8 @@
                 "week": "Each raid lasts one week, from Monday 2:00 AM to the next Monday 2:00 AM New York time. Every player has the same boss that week, so a party always faces it together. Then a new legendary takes over.",
                 "reward": "Win, and one member of the team who has not claimed this week's raid takes the shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
                 "claimed": "You have claimed this week's {{boss}}. You can still go in to help a friend claim theirs.",
-                "offline": "Offline: these times come from your device's clock until the server answers."
+                "offline": "Offline: these times come from your device's clock until the server answers.",
+                "reward_each": "Win, and everyone who cleared the raid takes their own shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends."
             }
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
@@ -684,7 +693,11 @@
                 "in_progress": "Attempt in progress: B{{floor}}F",
                 "played": "Played today: B{{floor}}F · {{time}}",
                 "weekly_best": "Best this week: B{{floor}}F · {{time}}",
-                "weekly_none": "No attempt finished this week"
+                "weekly_none": "No attempt finished this week",
+                "older": "This build is out of date for this run. Reload for the update",
+                "newer_daily": "Today's run uses the previous floors. This build plays from {{date}}",
+                "newer_weekly": "This week's run uses the previous floors. This build plays from the week of {{date}}",
+                "newer_undated": "This run uses the previous floors. This build's floors have no date yet"
             },
             "panel": {
                 "heading_daily": "About the Daily Descent",
@@ -701,6 +714,35 @@
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
+        },
+        "pit_moves": {
+            "open": "Choose Pit moves",
+            "title": "Pit moves",
+            "lede": "Choose up to {{max}} moves for each Lv {{level}} copy, from what its species can know by then.",
+            "note_device": "Your pick is remembered on this device.",
+            "note_party": "In a party, each player's pick is their own, and yours also applies when you follow a teammate in.",
+            "note_parked": "A Pit run already under way keeps the moves it has.",
+            "members": "Team members",
+            "none": "There is nobody on your team to choose moves for.",
+            "enters_picked": "{{name}} goes in with your pick: {{moves}}.",
+            "enters_usual": "{{name}} goes in with its usual moves: {{moves}}.",
+            "list": "Moves {{name}} can know by Lv {{level}}",
+            "details": "Move details",
+            "chosen": "Chosen",
+            "join": "{{a}}, {{b}}",
+            "count": "{{count}} of {{max}} chosen: {{moves}}.",
+            "count_none": "No moves chosen.",
+            "unsaved": "Not saved yet.",
+            "fixed": "{{name}} can know no more than {{max}} moves by Lv {{level}}, so there is nothing to choose.",
+            "refuse_full": "A copy can take {{max}} moves at most. Take one off first to choose {{move}}.",
+            "refuse_none": "Choose at least one move to save, or use the usual moves.",
+            "save": "Save",
+            "usual": "Use the usual moves",
+            "saved": "Saved. {{name}} will enter the Pit with {{moves}}.",
+            "cleared": "Pick cleared. {{name}} will enter the Pit with its usual moves: {{moves}}.",
+            "not_kept": "This device would not store the pick, so nothing was saved.",
+            "is_pick": "This is your saved pick.",
+            "is_usual": "These are its usual moves."
         }
     },
     "world_map": {
@@ -745,7 +787,8 @@
                 "recedes": "The gray pulls back from {{places}}.",
                 "close_up": "In the corner, a picture of {{place}}."
             }
-        }
+        },
+        "you": "YOU"
     },
     "natures": {
         "Hardy": "Hardy",
@@ -1752,7 +1795,8 @@
                 "offer-sent": "Your SOS offer, {{item}}, already went to your rescuer with the rescue. You can add one more gift if you like.",
                 "nothing": "You have nothing to give right now, and that's all right. Your rescuer still earns the board's rescue reward.",
                 "nothing-offered": "Your SOS offer, {{item}}, already went to your rescuer. There's nothing else to give right now, and that's all right.",
-                "nothing-ok": "OK"
+                "nothing-ok": "OK",
+                "held": "You've already taken {{max}} items from other players today, the most in one day. Thank-you gifts still waiting for you: {{count}}. They'll arrive on a later day."
             },
             "sos": {
                 "title": "Send an SOS?",
@@ -1934,7 +1978,9 @@
                 "locked": "Locked: from a recipe scroll",
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "Undiscovered {{category}}",
-                "level": "Needs level {{level}}"
+                "level": "Needs level {{level}}",
+                "locked-rank": "Locked: from a rank-up",
+                "locked-story": "Locked: from the story"
             },
             "makes": "Makes {{qty}}",
             "source": {
@@ -1957,7 +2003,9 @@
                 "tools": "Needs {{tools}}.",
                 "short": "Not enough {{items}}.",
                 "short-item": "{{item}} ({{have}} of {{need}})",
-                "level": "Upgrade the Crafting Table to level {{level}} first."
+                "level": "Upgrade the Crafting Table to level {{level}} first.",
+                "locked-rank": "Reach {{rank}} rank to learn this recipe first.",
+                "locked-story": "You learn this recipe as the story goes on."
             },
             "announce": {
                 "bag": "Crafted {{qty}} {{item}}.",
@@ -1995,7 +2043,9 @@
                 "material": "material"
             },
             "learn": {
-                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up."
+                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
+                "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
+                "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
             "from": {
                 "line": "Get it: {{sources}}",
@@ -2046,6 +2096,10 @@
                     "2": "Opens Metal, Yarn, Weaving, and Clay and glass.",
                     "3": "Opens Sewing, and the orbs and drinks under Clay and glass."
                 }
+            },
+            "taught": {
+                "learned": "📜 Learned: {{names}}",
+                "dismiss": "OK"
             }
         },
         "wardrobe": {
@@ -2128,7 +2182,8 @@
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
-                "craft": "Craft it under {{station}}, once a recipe scroll teaches you how"
+                "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
+                "craft-story": "Craft it under {{station}}, once the story teaches you how"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2144,7 +2199,55 @@
             "guild-badge": "Guild badge",
             "explorer-hat": "Explorer hat",
             "ribbon-bow": "Ribbon bow",
-            "bloom-crown": "Bloom crown"
+            "bloom-crown": "Bloom crown",
+            "tab": {
+                "pieces": "Pieces",
+                "adjust": "Adjust"
+            },
+            "preview": {
+                "label": "Preview of the unsaved look",
+                "down": "Facing front",
+                "down-right": "Facing front right",
+                "right": "Facing right",
+                "up-right": "Facing back right",
+                "up": "Facing away",
+                "portrait": "Portrait (the game cannot draw this look here)"
+            },
+            "adjust": {
+                "slot": "Adjust which piece",
+                "nudge_group": "Nudge",
+                "nudge": "Nudge",
+                "up": "Nudge up one pixel",
+                "down": "Nudge down one pixel",
+                "left": "Nudge left one pixel",
+                "right": "Nudge right one pixel",
+                "where": "{{slot}}: {{fit}}",
+                "default": "on its usual spot",
+                "x_right": "{{n}} px right",
+                "x_left": "{{n}} px left",
+                "y_up": "{{n}} px up",
+                "y_down": "{{n}} px down",
+                "turn_right": "turned {{n}}° right",
+                "turn_left": "turned {{n}}° left",
+                "layer_front": "always in front",
+                "layer_behind": "always behind",
+                "join": "{{first}}, {{second}}",
+                "limit": "That is as far as it goes.",
+                "hint_touch": "Tap an arrow to move it one pixel.",
+                "hint_keys": "Press {{enter}} on Nudge, then use the arrow keys. {{escape}} stops.",
+                "hint_keys_on": "The arrow keys move it one pixel. {{escape}} or {{enter}} stops.",
+                "hint_pad": "Press {{confirm}} on Nudge, then use the d-pad. {{cancel}} stops.",
+                "hint_pad_on": "The d-pad moves it one pixel. {{cancel}} or {{confirm}} stops.",
+                "layer": "Layer",
+                "layer_option_auto": "Auto",
+                "layer_option_front": "Front",
+                "layer_option_behind": "Behind",
+                "tools": "Turn and reset",
+                "rotate_left": "Rotate left",
+                "rotate_right": "Rotate right",
+                "reset": "Reset to default",
+                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here."
+            }
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -2284,7 +2387,8 @@
         },
         "hub": {
             "party_missions": {
-                "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?"
+                "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?",
+                "gathering": "Gathering the party…"
             },
             "raid": {
                 "stale": {
@@ -2327,7 +2431,8 @@
                     "title": "Follow into {{dungeon}}?",
                     "body": "You have a parked expedition there (B{{floor}}F). Following banks its carried items to storage first.",
                     "confirm": "Send items to storage & follow",
-                    "cancel": "Stay behind"
+                    "cancel": "Stay behind",
+                    "money": "The {{money}} Poké it found goes to your wallet."
                 },
                 "raid_week": {
                     "1": "Your teammate is raiding a different week than your game shows.",
@@ -3842,7 +3947,8 @@
                 "open": "Open the {{item}}",
                 "opened": "{{item}} opened: a {{prize}} was inside!",
                 "nobag": "There is no room in your bag for what is inside.",
-                "close": "That is all"
+                "close": "That is all",
+                "left-by": "Left by {{species}}"
             },
             "station": {
                 "gate": "Dungeon Gate",
@@ -3855,7 +3961,8 @@
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu",
-                "stairs": "The Lampkeepers' Guild"
+                "stairs": "The Lampkeepers' Guild",
+                "swapshop": "Swap Shop"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -4021,6 +4128,61 @@
             },
             "stairs": {
                 "dark": "Stairs. Going down. Dark all the way."
+            },
+            "swapshop": {
+                "title": "Croagunk Swap Shop",
+                "lede": "Kekeke! Hand me exclusive items and I'll swap them for a rarer one. Items in your bag and in storage both count.",
+                "tabs": "Swap lists",
+                "tab": {
+                    "named": "Swaps",
+                    "any": "Any five"
+                },
+                "list": {
+                    "named": "Swaps for items you hold",
+                    "any": "Items that any five exclusive items buy"
+                },
+                "empty": {
+                    "named": "You hold none of the items a swap here takes.",
+                    "any": "None of these items helps a Pokémon on your team."
+                },
+                "row": {
+                    "ready": "Ready",
+                    "not-ready": "Not ready",
+                    "any": "Any five"
+                },
+                "stars": {
+                    "1": "1★ (one star)",
+                    "2": "2★ (two stars)",
+                    "3": "3★ (three stars)"
+                },
+                "takes": "Takes",
+                "held": "Held",
+                "missing": "Missing",
+                "any": {
+                    "pay": "Pay with any {{need}} exclusive items",
+                    "less": "One fewer {{item}}",
+                    "more": "One more {{item}}",
+                    "count": "{{chosen}} of {{held}}",
+                    "chosen": "Chosen: {{count}} of {{need}}",
+                    "none-held": "You hold no exclusive items."
+                },
+                "swap": "Swap",
+                "why": {
+                    "none": "Choose a swap from the list.",
+                    "loading": "Checking your bag and storage…",
+                    "short": "Missing: {{items}}.",
+                    "picks": "Choose {{need}} items to pay with ({{count}} chosen)."
+                },
+                "announce": {
+                    "bag": "Swapped for {{item}}.",
+                    "storage": "Swapped for {{item}}. It went to storage.",
+                    "owed": "Swapped for {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
+                    "declined": "Swapped for {{item}}, and left it behind."
+                },
+                "refused": {
+                    "unknown": "Croagunk does not swap for that."
+                },
+                "error": "The swap did not go through. Please try again."
             }
         },
         "daily": {
@@ -4304,12 +4466,13 @@
                 "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
                 "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
                 "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
-                "fail": "The withdrawal did not go through. Nothing left the vault."
+                "fail": "The withdrawal did not go through. Nothing left the vault.",
+                "roster-full": "Pelipper holds on to {{good}}. \"Your roster is full ({{cap}} Pokémon), so this one waits here with me.\" Set some Pokémon free at the team desk, and it comes to you on your next visit."
             },
             "vault": {
                 "locked": "Committed: listed or parceled",
                 "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
-                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids can pay Post credit into the wallet. Your bag never goes in.",
                 "wallet": {
                     "tile": "{{amount}} P",
                     "detail": "Post wallet",
@@ -4424,7 +4587,8 @@
                     },
                     "ok": "Sold. {{good}} is off your hands, and {{total}} P is in your Post wallet."
                 },
-                "soldout": "Sold out today"
+                "soldout": "Sold out today",
+                "day-limit": "The brothers sell you at most {{max}} of any one item a day."
             },
             "parcels": {
                 "accept": "Accept",
@@ -4571,6 +4735,11 @@
                 "summary": {
                     "draft": "Not sent yet",
                     "notSent": "Not sent"
+                },
+                "fee": {
+                    "note": "Items and Pokémon travel free. Poké sent in a parcel pays the Post a {{percent}}% fee, taken out of what is sent.",
+                    "received": "They sent {{poke}} Poké. The Post's {{percent}}% fee takes {{fee}}, so {{net}} Poké reaches you.",
+                    "sent": "The Post's {{percent}}% fee takes {{fee}} of your {{poke}} Poké, so {{net}} arrives. If the parcel comes back, so does the fee."
                 }
             },
             "seller": {
@@ -4597,7 +4766,8 @@
                 "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
                 "unknown": "The Post refused that. Nothing changed hands.",
-                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands.",
+                "unit-cap": "That's all of this item the brothers will sell you today. Come back tomorrow."
             },
             "wallet": {
                 "line": "Post wallet: {{amount}} Poké",
@@ -4933,11 +5103,13 @@
                 "rate_limited": "The Guild Register asked us to slow down. Pending seals and releases wait their turn; your Pokémon are playable either way.",
                 "already_filed": "The Guild Register already holds another Pokémon in this one's place, so its pending registration has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
-                "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
+                "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged.",
+                "raid_account_banned": "This account is banned from online play, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal.",
+                "raid_account_frozen": "This account is under review, so the Guild Register did not seal your raid prize. That Pokémon stays with you, playable without a seal."
             },
             "acquisition": {
                 "protocol-unsupported": "The Guild Register no longer files recruits from this version of the game. Reload to update; until then, recruits join your team without a seal.",
-                "catalog-mismatch": "The Guild Register's dungeon records have changed since the game loaded. Reload to update; until then, recruits join your team without a seal.",
+                "catalog-mismatch": "The Guild Register's dungeon records don't match this version of the game. For now, recruits join your team without a seal. If the game offers an update, take it.",
                 "dungeon-unknown": "The Guild Register doesn't file recruits from this dungeon. Recruits here join your team without a seal.",
                 "run-day-cap": "The Guild Register has opened all the expedition files it can for you today. Recruits join your team without a seal until tomorrow.",
                 "run-unknown": "The Guild Register has no file for this expedition. This recruit joins your team without a seal.",
@@ -5028,7 +5200,8 @@
                 "pond": "Pond catch",
                 "vault": "From the Trade Post",
                 "gift": "Staff gift",
-                "minecraft": "From Minecraft"
+                "minecraft": "From Minecraft",
+                "egg": "Hatched from an Egg"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
@@ -5037,7 +5210,12 @@
                 "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
                 "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
                 "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
-                "prize_held": "Your roster is full ({{cap}}). The shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there."
+                "prize_held": "Your roster is full ({{cap}}). The shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there.",
+                "near_hint": "Almost full. Set some Pokémon free to make space.",
+                "notice": {
+                    "near": "Your roster holds {{used}} of {{cap}} Pokémon. Set some free at Chansey's desk to make room for new recruits.",
+                    "dismiss": "OK"
+                }
             },
             "page": {
                 "label": "Page {{page}} / {{pages}}",
@@ -5062,7 +5240,8 @@
                 "toggle": "Filters",
                 "toggle_active": "Filters ({{count}})",
                 "panel_label": "Roster filters",
-                "favorites": "Favorites"
+                "favorites": "Favorites",
+                "duplicates": "Duplicates"
             },
             "sort": {
                 "registered-first": "Registered first",
@@ -5085,14 +5264,39 @@
                 "select_off": "Select mode off. Marks cleared.",
                 "button_count": "Set free ({{count}})",
                 "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
-                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
+                "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}.",
+                "select_page": "Select this page",
+                "unselect_page": "Unmark this page",
+                "select_page_done": "{{count}} Pokémon on this page marked to set free.",
+                "select_page_done_starred": "{{count}} Pokémon on this page marked to set free. Starred Pokémon were left unmarked: press one to mark it.",
+                "select_page_none": "Nobody on this page is marked at once. Starred Pokémon and the party are marked one by one.",
+                "unselect_page_done": "Marks on this page cleared.",
+                "show_duplicates": "Show duplicates",
+                "select_duplicates": "Select all duplicates",
+                "unselect_duplicates": "Unmark all duplicates",
+                "select_hint_duplicates": "Select mode: press a marked Pokémon to keep it this time. A favorite (★) is kept every time.",
+                "select_duplicates_done": "{{count}} spare Pokémon marked to set free, on every page. One of each was left.",
+                "select_duplicates_done_others": "{{count}} spare Pokémon marked to set free, on every page. One of each was left. The marks you made on others stay.",
+                "select_duplicates_none": "No spare duplicates to mark here. One of each stays, and favorites, the party, starters, partners, raid prizes and gifts are never marked at once.",
+                "unselect_duplicates_done": "{{count}} spare Pokémon unmarked.",
+                "starter_unmarkable": "{{species}} joined you as a starter or a partner, so it can never be marked. You can still set it free from its own menu.",
+                "starters_left": "Starters and partners are never marked.",
+                "thanks_bag": "As thanks, {{item}} ×{{count}} went to your bag.",
+                "thanks_storage": "As thanks, {{item}} ×{{count}} went to storage.",
+                "thanks_waiting": "As thanks you get {{item}} ×{{count}}, but your bag and storage are full. It waits for you in town."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
                 "claim": "Claim",
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
-                "no_room": "Your roster is still full. {{species}} will keep waiting."
+                "no_room": "Your roster is still full. {{species}} will keep waiting.",
+                "credit": "{{poke}} Poké went to your Post wallet.",
+                "no-credit": {
+                    "no-run": "No Post credit: the Post has no record of this raid run.",
+                    "daily-cap": "No Post credit: you have earned all a day allows.",
+                    "other": "This raid paid no Post credit."
+                }
             },
             "panel": {
                 "back": "Back to the list"
@@ -5126,7 +5330,8 @@
                 "join": ", ",
                 "homeless": "needs a home in {{camp}}",
                 "favorite": "favorite",
-                "town_look": "town look"
+                "town_look": "town look",
+                "copies": "{{count}} copies"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -5149,7 +5354,8 @@
                 "footer-recruited": "recruited {{date}}",
                 "footer-boss": "boss recruit",
                 "town_look": "Town look: how you and other players see you in town. Dungeons use your leader.",
-                "forme": "Forme"
+                "forme": "Forme",
+                "copies": "Copies"
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -5177,7 +5383,8 @@
                 "colors_alt": "{{name}} now shows its alternate colors. Only the look changes.",
                 "colors_usual": "{{name}} shows its usual colors again.",
                 "iq_on": "{{name}}'s {{skill}} is on again.",
-                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on.",
+                "leader_town_look": "{{name}} is now the leader. In town you still look like {{look}}, your Town look. To change that, open {{look}}'s menu here and choose “{{end}}”."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -5191,7 +5398,14 @@
                 "sealed": "Carries the guild seal",
                 "sealed_warning": "A released Pokémon loses its guild seal for good: it cannot be registered again.",
                 "yes": "Set free",
-                "no": "Keep"
+                "no": "Keep",
+                "shiny": "Shiny",
+                "one_of_each": "These are all spare duplicates: one of each stays with you.",
+                "thanks_gives": "Chansey will give you {{item}} ×{{count}} as thanks for the spares.",
+                "thanks_leftover": "{{per}} points give 1 Gummi: a spare is 1 point, a shiny spare {{shiny}}. Points left over: {{points}}. They do not carry over to your next release.",
+                "thanks_short": "{{per}} points give 1 Gummi: a spare is 1 point, a shiny spare {{shiny}}. Points here: {{points}}, so no Gummi comes back. They do not carry over to your next release.",
+                "thanks_limit_cut": "That reaches today’s limit of {{limit}} Gummis, so the other spares give nothing.",
+                "thanks_limit": "You already got today’s limit of {{limit}} Gummis for spares, so none come back for these."
             },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "town_look": {
@@ -5212,7 +5426,8 @@
                 "on": "On",
                 "off": "Off",
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
-            }
+            },
+            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies."
         },
         "yard": {
             "dialog": {
@@ -6014,7 +6229,9 @@
                 "ember_floor_lamp": "Floor Lamp",
                 "ember_sconce": "Candle Sconce",
                 "ember_drapes": "Drapes",
-                "ember_photo_frames": "Photo Frames"
+                "ember_photo_frames": "Photo Frames",
+                "diary_green": "Green Diary",
+                "diary_purple": "Purple Diary"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -7106,7 +7323,8 @@
                 "ticketCapReached": "No ticket for this one: Whiscash hands out {{cap}} a day for catches, and today's are all yours already. More tomorrow.",
                 "ticketCapHit": "That's today's last ticket: Whiscash hands out {{cap}} a day for catches. More tomorrow.",
                 "kept": "The {{species}} settles into the team storage.",
-                "released": "You let the {{species}} go. It slips back into the pond with a splash."
+                "released": "You let the {{species}} go. It slips back into the pond with a splash.",
+                "shinyHeld": "The team storage is full, so the shiny {{species}} is waiting for you at the Guild Register. Claim it at Chansey's desk."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -7251,7 +7469,8 @@
                             "gamepad": "Hold {{strike}} to lift the band, let go to drop it.",
                             "touch": "Hold the button (or anywhere on the lake) to lift the band, let go to drop it."
                         }
-                    }
+                    },
+                    "hideResult": "Hide this message"
                 },
                 "button": {
                     "log": "Log",
@@ -7364,7 +7583,7 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
+            "sessionNotice": "Team and Town chat is never saved on our servers: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
             "reported": "Reported",
             "reportedLabel": "You reported {{name}}'s line",
@@ -7373,7 +7592,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
+            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved on our servers, except your messages with friends. Mute anyone with one tap, report a line in Zosma, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -7409,8 +7628,13 @@
                 "town": "Town",
                 "nowTeam": "Team: only your party hears what you say.",
                 "nowTown": "Town: everyone standing here and your party hear what you say.",
-                "switchTo": "Switch to {{channel}}.",
-                "speech": "{{channel}} chat, {{line}}"
+                "speech": "{{channel}} chat, {{line}}",
+                "friends": "Friends",
+                "label": "Who hears what you say",
+                "pick": "Talk to: {{channel}}",
+                "nowTownAlone": "Town: everyone standing here hears what you say.",
+                "nowFriends": "Friends: only {{name}} hears what you say.",
+                "nowFriendsPick": "Friends: only the friend you pick hears what you say."
             },
             "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
             "ui": {
@@ -7454,6 +7678,34 @@
                 "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
                 "friendSent": "Friend request sent to {{name}}.",
                 "friendAccepted": "You and {{name}} are friends now."
+            },
+            "hintTouchFloor": "Alone in a dungeon, open chat from the Menu: choose Chat.",
+            "friends": {
+                "label": "Friends can message me",
+                "hint": "Mutual friends only: you and a friend who has this on too can write to each other from anywhere in Zosma. While it is on, you show as online to those friends and nobody else. Off, you send nothing, receive nothing and see nobody online.",
+                "historyNotice": "Messages are saved on this device only. You won't see them on another device, or after clearing your browser's data.",
+                "clear": "Clear message history",
+                "clearTitle": "Clear message history?",
+                "clearBody": "This deletes every conversation with your friends that is saved on this device. It cannot be undone, and your friends keep their own copies.",
+                "clearConfirm": "Clear history",
+                "clearCancel": "Keep it",
+                "cleared": "Message history cleared.",
+                "to": "To {{name}}",
+                "toLabel": "To {{name}}: pick another friend.",
+                "waiting": "New messages from other friends: {{count}}.",
+                "rowNew": "{{name}} ({{count}} new)",
+                "with": "Messages with {{name}}",
+                "pick": "Who do you want to message?",
+                "pickFirst": "Pick a friend to message first.",
+                "noneOnline": "None of your friends are online to message right now.",
+                "placeholder": "Message {{name}}…",
+                "earlier": "Earlier on this device",
+                "now": "This session",
+                "unreachable": "{{name}} can't get messages right now.",
+                "lost": "Friends chat is not available right now. Your line stays here and is not sent.",
+                "notSent": "That line was not sent. You can send it again.",
+                "toYou": "{{name}} to you",
+                "youTo": "You to {{name}}"
             }
         },
         "party": {
@@ -7552,7 +7804,6 @@
                 "aria": "Moves {{name}} may use",
                 "on": "On",
                 "off": "Off",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} never uses a move you switch off. With every move off, it uses a plain attack.",
                 "set_off": "{{name}} will not use {{move}}.",
                 "set_on": "{{name}} may use {{move}} again."
@@ -7920,7 +8171,7 @@
                     },
                     "menu": {
                         "label": "Menu / Items",
-                        "keyboard": "Esc",
+                        "keyboard": "Esc · I or B opens the bag",
                         "gamepad": "START / Ⓧ",
                         "touch": "Menu / X"
                     },
@@ -7932,7 +8183,7 @@
                     },
                     "run": {
                         "label": "Run",
-                        "keyboard": "Shift / B",
+                        "keyboard": "Shift",
                         "gamepad": "Ⓑ",
                         "touch": "B"
                     },
@@ -8424,7 +8675,8 @@
                 "yard": "Munchlax is handing you a",
                 "gift": "The Guild's gift includes a",
                 "sentry": "Sentret hands you a",
-                "egg": "Your hatchling brought a"
+                "egg": "Your hatchling brought a",
+                "spares": "Chansey thanks you for the spares with a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -8679,6 +8931,32 @@
                 "label": "Sort",
                 "done": "Bag sorted.",
                 "already": "The bag is already in order."
+            },
+            "exclusive": {
+                "marker": "Works from bag",
+                "helps": "Helps: {{names}}.",
+                "helps_nobody": "Helps nobody on this team."
+            },
+            "category": {
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "furniture": "Furniture",
+                "material": "Material",
+                "tool": "Tool",
+                "egg": "Egg",
+                "exclusive": "Exclusive"
+            },
+            "row": {
+                "town": "Usable",
+                "town_aria": "usable in town"
             }
         },
         "shop": {
@@ -8823,7 +9101,8 @@
                 "key": "Key item",
                 "box": "Box",
                 "item": "Item",
-                "egg": "Egg"
+                "egg": "Egg",
+                "exclusive": "Exclusive item"
             },
             "emote": {
                 "who": "your {{species}}",
@@ -8891,6 +9170,20 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
+            },
+            "tm-learners": {
+                "checking": "Checking which of your Pokémon can learn it…",
+                "can": "Can learn it: {{names}}.",
+                "knows": "Already knows it: {{names}}.",
+                "none": "None of your Pokémon can learn it.",
+                "none-other": "None of your other Pokémon can learn it.",
+                "separator": ", ",
+                "and-more": "{{names}} and {{more}} more",
+                "cell": "{{count}} of your Pokémon can learn it",
+                "cell-none": "none of your Pokémon can learn it"
+            },
+            "tm-tutor": {
+                "info": "Looking for one move? Electivire on the Guild Grounds teaches any TM's move, no disc needed, for crafted materials."
             }
         },
         "dungeon": {
@@ -8941,7 +9234,8 @@
             },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
-                "xray-active": "X-Ray Specs: items, foes and buried items shown"
+                "xray-active": "X-Ray Specs: items, foes and buried items shown",
+                "goggle-active": "Goggle Specs: traps shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9041,6 +9335,9 @@
                 "body": "Another rescuer already finished this rescue. You will earn rescue points only. Continue or leave?",
                 "continue": "Continue",
                 "leave": "Leave"
+            },
+            "rest-floor": {
+                "banner": "A rest floor"
             }
         },
         "district": {
@@ -9710,7 +10007,8 @@
                 "where": "{{station}}, from {{inputs}}",
                 "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
                 "scroll": "{{where}}; recipe from a scroll"
-            }
+            },
+            "tm-others": "Your other Pokémon that can learn it: {{names}}."
         },
         "moves": {
             "link": {
@@ -9906,12 +10204,15 @@
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
-                "klutz": "Does nothing: its {{ability}} keeps it from working."
+                "klutz": "Does nothing: its {{ability}} keeps it from working.",
+                "crit": "Critical-hit chance +{{percent}}%.",
+                "weather": "Sandstorm, hail and snow do not hurt it."
             },
             "reveal": {
                 "items": "items",
                 "foes": "foes",
-                "buried": "buried items"
+                "buried": "buried items",
+                "traps": "traps"
             },
             "weather": {
                 "sunny": "Fire moves hit harder; Water moves hit softer.",
@@ -9941,7 +10242,7 @@
                 "sleep": "Cannot act until it wakes.",
                 "poison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
                 "badPoison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
-                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
+                "burn": "{{damage}} HP next turn, then every {{turns}} turns. Every hit it lands deals about x{{scalar}}.",
                 "paralysis": "{{percent}}% chance to lose the turn.",
                 "freeze": "Cannot act until it thaws.",
                 "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
@@ -9956,7 +10257,7 @@
                 "safeguard": "No new major status can land.",
                 "mist": "Foes cannot lower its stat stages.",
                 "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
-                "curse": "{{damage}} HP every {{turns}} turns.",
+                "curse": "Loses {{percent}}% of max HP every {{turns}} turns.",
                 "taunt": "Damaging moves only: every status move is refused.",
                 "encore": "Locked into {{move}}.",
                 "infatuation": "{{percent}}% chance to skip the turn.",
@@ -9996,7 +10297,17 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
-                "charged": "Its next Electric-type move deals x{{scalar}} damage."
+                "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
+                "throatChop": "Can't use sound-based moves.",
+                "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
+                "grounded": "Held on the ground: Ground-type moves hit it.",
+                "soaked": "Pure Water type.",
+                "magicPowdered": "Pure Psychic type.",
+                "forestCursed": "Also a Grass type.",
+                "trickOrTreated": "Also a Ghost type.",
+                "discharged": "Not an Electric type for the rest of the floor. Double Shock fails.",
+                "roosting": "Not a Flying type until its next turn."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10093,7 +10404,7 @@
                 "reset": "Back to a new player's first floor",
                 "result": "Result",
                 "steps": "Step by step",
-                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, Wide Open or being grounded, and floor effects. A move that misses does nothing.",
                 "error": "This matchup could not be worked out. Try another move.",
                 "summary": {
                     "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
@@ -10164,7 +10475,7 @@
                         "move-rank": "The move's rank: ×{{factor}} = {{value}}."
                     },
                     "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",
-                    "burn": "Burn: a physical move does ×{{factor}}, rounded down: {{min}} to {{max}}.",
+                    "burn": "Burn: every hit does ×{{numerator}}/256 (about ×{{factor}}), rounded down: {{min}} to {{max}}.",
                     "tuning": {
                         "wild": "An enemy hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}.",
                         "ranged": "An enemy hitting your team from a distance: ×{{factor}}, and ×{{ranged}} more for a ranged move, rounded, at least 1: {{min}} to {{max}}.",
@@ -10179,7 +10490,8 @@
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
                         "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
-                    }
+                    },
+                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -10202,7 +10514,9 @@
                     "fairy": "Fairy",
                     "stellar": "Stellar",
                     "unknown": "???"
-                }
+                },
+                "wide-open": "The defender is Wide Open (it used Glaive Rush)",
+                "grounded": "The defender is grounded (Smack Down hit it)"
             },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
@@ -10212,7 +10526,7 @@
                 "notesHeading": "Good to know",
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
-                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and traps too where the floor lays traps, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
+                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and a few traps of its own where its row says so, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -10247,7 +10561,8 @@
                     "lakes": "Lakes",
                     "rivers": "Rivers",
                     "hiddenStairs": "Hidden stairs",
-                    "roomFeatures": "Rooms with a water or lava feature"
+                    "roomFeatures": "Rooms with a water or lava feature",
+                    "houseTraps": "Traps in a Monster House"
                 },
                 "value": {
                     "dungeonsNone": "None yet",
@@ -11370,7 +11685,8 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs."
+                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first."
             },
             "redeem": {
                 "wrong_kind": "That is not an all-clear code.",
@@ -12130,6 +12446,12 @@
                 "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
                 "item": "{{count}} {{item}}",
                 "nothing": "nothing"
+            },
+            "limit": {
+                "mine": "Too many for today. This brings you {{items}}, and you can still take {{room}} from other players today, out of {{max}} a day. {{name}} has to offer fewer before you can press Ready.",
+                "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
+                "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
+                "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
             }
         },
         "tradeSummary": {
@@ -12160,7 +12482,12 @@
                 "find-item": "Found {{client}}'s {{target}}",
                 "deliver-item": "Delivered a {{target}} to {{client}}",
                 "escort": "Escorted {{client}} safely",
-                "other": "Mission complete"
+                "other": "Mission complete",
+                "bodyguard": "Guarded {{client}} from {{target}}",
+                "treasure-hunt": "Brought out {{client}}'s treasure",
+                "thief": "Caught the thief {{target}}",
+                "monster-house": "Defeated {{target}} and its gang",
+                "impostor": "Defeated the disguised outlaw {{target}}"
             },
             "label": "Expedition results",
             "heading": {
@@ -12577,7 +12904,9 @@
                 "signed-out": "Sign in to manage friends.",
                 "offline": "Could not reach the friends service. Please try again.",
                 "invalid-response": "The friends service returned an unexpected response. Please try again.",
-                "unavailable": "Friends are unavailable right now. Please try again."
+                "unavailable": "Friends are unavailable right now. Please try again.",
+                "blocked": "You blocked this player. Unblock them first.",
+                "block-limit": "Your block list is full. Unblock someone first."
             },
             "action": {
                 "add": "Add friend",
@@ -12597,6 +12926,34 @@
                 "title": "Friends",
                 "signed-out": "Friends need an account. Sign in to see your friends and answer friend requests.",
                 "sign-in": "Sign in"
+            },
+            "online": "Online",
+            "message": {
+                "label": "Message",
+                "name": "Message {{team}}"
+            },
+            "block": {
+                "label": "Block",
+                "name": "Block {{team}}",
+                "title": "Block {{team}}?",
+                "body": "Blocking {{team}} ends your friendship and stops their messages, friend requests and party invites. It also mutes and hides them in Zosma. They are not told.",
+                "body-stranger": "Blocking {{team}} stops their messages, friend requests and party invites. It also mutes and hides them in Zosma. They are not told.",
+                "confirm": "Block",
+                "cancel": "Cancel",
+                "done": "You blocked {{team}}. You can unblock them under Blocked players in your Friends list.",
+                "unblock": "Unblock",
+                "unblock-name": "Unblock {{team}}",
+                "undone": "You unblocked {{team}}. To be friends again, one of you sends a new request.",
+                "undone-muted": "You unblocked {{team}}. They are still muted in Zosma: unmute them in Who's here."
+            },
+            "blocked": {
+                "title": "Blocked players",
+                "row": "Blocked",
+                "none": "You have not blocked anyone.",
+                "loading": "Checking who you blocked…",
+                "unknown": "Your blocked players have not loaded yet.",
+                "stale": "Could not refresh your blocked players. Showing the last list we had.",
+                "loaded": "Your blocked players are up to date."
             }
         },
         "journal": {
@@ -12746,7 +13103,10 @@
                 "totalOn": "Total on {{side}}",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
                 "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
-                "onArmy": "Your kit on your army:"
+                "onArmy": "Your kit on your army:",
+                "reinforceAll": "This bout: {{joining}} × {{species}} join your side at the bell.",
+                "reinforceSome": "This bout: only {{joining}} of {{promised}} join ({{species}}). A side holds at most {{cap}} fighters.",
+                "reinforceNone": "This bout: no one joins. Your side already has {{cap}} fighters, the most a side can hold."
             },
             "affix": {
                 "atkPct": "Attack +{{value}}%",
@@ -13041,7 +13401,7 @@
                 },
                 "callForBackup": {
                     "name": "Call for Backup",
-                    "text": "{{count}} more fighter joins your side at the bell: a copy of its strongest."
+                    "text": "{{count}} more fighter joins your side at the bell: a copy of its strongest. A side holds at most {{cap}} fighters, so a full side gets none."
                 },
                 "linkCable": {
                     "name": "Link Cable",
@@ -13065,7 +13425,7 @@
                 },
                 "rescueTeam": {
                     "name": "Rescue Team",
-                    "text": "{{count}} more fighters join your side at the bell: copies of its strongest."
+                    "text": "{{count}} more fighters join your side at the bell: copies of its strongest. A side holds at most {{cap}} fighters, so only as many join as there is room for."
                 },
                 "soulDew": {
                     "name": "Soul Dew",
@@ -17857,21 +18217,29 @@
                 "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
                 "claimed-items-only": "Claimed {{items}}!",
                 "rescue-confirmed": "Rescue confirmed!",
-                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none.",
+                "rescues-full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
+                "goods-limit": "You've already taken {{max}} items from other players today, the most in one day. This rescue comes with {{item}}, so turn it in on a later day. The job waits for you."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",
                 "now": "You are now a {{rank}} Rank rescue team!",
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "bag": "Bag expanded to {{slots}} slots.",
-                "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots."
+                "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
+                "recipe": "📜 New recipe: {{name}}"
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",
                 "defeat-outlaw": "WANTED: {{target}}",
                 "find-item": "{{client}}: \"Find my {{item}}!\"",
                 "deliver-item": "{{client}}: \"Deliver a {{item}}!\"",
-                "escort": "{{client}}: \"Escort me, please!\""
+                "escort": "{{client}}: \"Escort me, please!\"",
+                "bodyguard": "{{client}}: \"Guard me from {{target}}!\"",
+                "treasure-hunt": "{{client}}: \"Bring out my treasure!\"",
+                "thief": "WANTED: {{target}}, a thief on the run",
+                "monster-house": "WANTED: {{target}} and gang",
+                "impostor": "WANTED: {{target}}, in disguise"
             },
             "seeded": {
                 "notice": "Daily Descent: today's seed is posted. 50 floors, the same for everyone, one attempt. {{status}}.",
@@ -17898,6 +18266,16 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            },
+            "no-credit": {
+                "no-run": "No Post credit for this one: the Post has no record of a run that fits it. A run played offline leaves none.",
+                "daily-cap": "No Post credit for this one: you have already earned all the Post credit a day allows for this kind of job.",
+                "pair-cap": "No Post credit for this one: you two have already rescued each other as often as earns credit for now.",
+                "reward-taken": "No Post credit for this one: the reward went to rescuers who set out earlier."
+            },
+            "recruit": {
+                "joined": "{{species}} was so grateful to be rescued that it joined your team! It's waiting at Kangaskhan Storage.",
+                "roster-full": "{{species}} wanted to join your team, but your roster is full ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {
@@ -17978,6 +18356,18 @@
                 "playtester": {
                     "name": "Playtester",
                     "about": "Tries new parts of the game before they ship."
+                },
+                "rescue-regular": {
+                    "name": "Rescue Regular",
+                    "about": "Completed 25 rescues, for 15 different players."
+                },
+                "board-regular": {
+                    "name": "Board Regular",
+                    "about": "Turned in a board job on 30 different days."
+                },
+                "raid-veteran": {
+                    "name": "Raid Veteran",
+                    "about": "Cleared the weekly raid in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}"
@@ -18451,7 +18841,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Its footprint is at the gate.",
                 "type_one": "It is a {{type}} type.",
                 "type_two": "It is a {{type}} and {{type2}} type.",
                 "weight": {
@@ -18488,7 +18877,9 @@
                 "leave": "Leave the watch",
                 "again": "Practice watch",
                 "done": "Done",
-                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate."
+                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate.",
+                "footprint": "Footprint",
+                "no_footprint": "No footprint"
             },
             "sentret": {
                 "offer": "Gate watch! You name the visitors, I write them down, Loudred shouts them. The pen comes back.",
@@ -18594,13 +18985,14 @@
                     "name-long": "A name can be at most {{max}} characters.",
                     "name-not-allowed": "That name can't be used. Use letters, numbers, spaces and ' - . &, starting and ending with a letter or number.",
                     "tag-not-allowed": "A tag is {{min}} to {{max}} letters or numbers."
-                }
+                },
+                "low-pair": "These two colors are close; the symbol shows as an outline."
             },
             "card": {
                 "loading": "Reading the Guild's card…",
                 "founded": "Founded {{date}}",
                 "facts": "Records",
-                "rescues": "Confirmed rescues",
+                "rescues": "Rescues",
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
@@ -18611,7 +19003,8 @@
                 "leave": "Leave the Guild",
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
-                "applied-now": "You asked to join {{guild}}."
+                "applied-now": "You asked to join {{guild}}.",
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
             },
             "applications": {
                 "heading": "Asking to join",
@@ -18731,8 +19124,11 @@
                 "signed-out": "Sign in to use the Guild Roll.",
                 "offline": "Could not reach the server. Check your connection and try again.",
                 "invalid-response": "The server's answer could not be read. Please update the game.",
-                "unavailable": "The Guild Roll is not available right now. Please try again later."
-            }
+                "unavailable": "The Guild Roll is not available right now. Please try again later.",
+                "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
+                "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled."
+            },
+            "lampkeepers-emblem": "The Lampkeepers' Guild"
         },
         "playerStories": {
             "editor": {
@@ -19328,8 +19724,10 @@
                 "closing": {
                     "line": "That was {{name}}'s story.",
                     "done": "Done",
-                    "report": "Report this story"
-                }
+                    "report": "Report this story",
+                    "stopped": "You stopped watching {{name}}'s story."
+                },
+                "stopPadHint": "START: stop watching"
             }
         },
         "eggs": {
@@ -19469,6 +19867,32 @@
             },
             "back": "Back",
             "close": "Close"
+        },
+        "pit-tutor": {
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "run-only": "A move learned here lasts for this run only.",
+            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
+            "left": "Moves you can still buy this run: {{left}}.",
+            "none-left": "You have bought all the moves I sell in one run.",
+            "member": "{{name}}, Lv {{level}}",
+            "hint": {
+                "member": "Who wants a move back?",
+                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
+                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
+            },
+            "move": {
+                "known": "already knows it",
+                "too-strong": "too strong for this counter",
+                "poor": "not enough Poké",
+                "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
+            }
         }
     },
     "species": {
@@ -19749,7 +20173,8 @@
                 "ability-given": "{{name}}'s {{ability}} passed to {{target}}!",
                 "ability-swapped": "{{name}}'s {{ability}} traded abilities with {{target}}! {{name}} now has {{copied}}.",
                 "received": "{{name}}'s {{ability}} took on {{source}}'s {{copied}}!",
-                "traced": "{{name}}'s {{ability}} copied {{target}}'s {{copied}}!"
+                "traced": "{{name}}'s {{ability}} copied {{target}}'s {{copied}}!",
+                "neutralizing-gas": "{{name}}'s {{ability}} filled the floor! The other Pokémon's abilities stopped working!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -19822,7 +20247,15 @@
                 "escort-arrived": "{{name}}: \"This is my stop. Thank you for guarding me!\"",
                 "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
                 "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\"",
-                "leaving": "Your team heads home with the request done."
+                "leaving": "Your team heads home with the request done.",
+                "thief-here": "A thief is on this floor, and it will run from you! (WANTED: {{target}})",
+                "gang-here": "An outlaw gang lurks on this floor... (WANTED: {{target}} and gang)",
+                "impostor-here": "Someone on this floor is not who they seem... (WANTED: {{target}})",
+                "attacker-here": "{{target}} is after {{name}}! Defeat it before you leave this floor.",
+                "attacker-defeated": "{{target}} was defeated! {{name}} is safe.",
+                "guard-failed": "{{name}} could not be kept safe… the mission failed for this run.",
+                "treasure-found": "You found the treasure, the {{item}}! Carry it off this floor.",
+                "treasure-out": "{{name}}'s treasure is safely out! Mission complete! Claim your reward at the bulletin board."
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -19901,7 +20334,10 @@
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
                 "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!",
-                "wall-smashed": "{{name}} smashed the wall to rubble!"
+                "wall-smashed": "{{name}} smashed the wall to rubble!",
+                "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
+                "stages-stolen": "{{name}} stole {{target}}'s raised stats!",
+                "screens-broken": "{{move}} shattered {{name}}'s barrier!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -19989,7 +20425,25 @@
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
                 "dropped-carried": "{{name}} dropped {{item}}!",
-                "wild-picked-up": "{{name}} picked up {{item}}!"
+                "wild-picked-up": "{{name}} picked up {{item}}!",
+                "placed": "You put the {{item}} down at your feet.",
+                "placed-many": "You put {{count}} × {{item}} down at your feet.",
+                "place-stairs": "Nothing can be put down on the stairs. Step off them to place the {{item}}.",
+                "place-occupied": "Something already lies here. Step onto an empty spot to place the {{item}}.",
+                "place-missing": "There's no {{item}} left in the bag to put down.",
+                "exclusive": "The {{item}} works from the bag. It can't be used, held or thrown.",
+                "exclusive-counter": "{{source}}'s {{item}} struck back! {{name}} took {{amount}} damage!",
+                "exclusive-exp": "{{name}}'s {{item}} turned the hit into {{amount}} EXP!",
+                "exclusive-throw-guard": "The {{item}} missed! {{name}}'s {{guard}} turned it aside!",
+                "exclusive-throw-bounce": "The {{item}} bounced off {{name}}'s {{guard}}!",
+                "exclusive-pickup": "{{name}} picked up {{item}} and put it in the bag!",
+                "exclusive-floor-pp": "{{name}}'s {{item}} gave each move {{amount}} PP back!",
+                "exclusive-explosion": "{{name}}'s {{item}} shielded it from the blast!",
+                "exclusive-pp": "{{name}}'s {{item}} gave {{move}} {{amount}} PP back!",
+                "exclusive-absorb-poison": "{{name}}'s {{item}} drew the poison out of {{target}}!",
+                "exclusive-poke": "{{name}}'s {{item}} turned up {{amount}} Poké!",
+                "exclusive-type-shift": "{{name}}'s {{item}} changed its type to {{type}}!",
+                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!"
             },
             "status": {
                 "poison": {
@@ -20262,6 +20716,47 @@
                 "charged": {
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
+                },
+                "shellTrap": {
+                    "applied": "{{name}} set a shell trap!",
+                    "expired": "{{name}}'s shell trap was never set off.",
+                    "sprung": "{{name}}'s shell trap went off!"
+                },
+                "throatChop": {
+                    "applied": "{{name}} can't use sound-based moves!",
+                    "expired": "{{name}}'s throat is free again."
+                },
+                "wideOpen": {
+                    "applied": "{{name}} is left wide open!",
+                    "expired": "{{name}} is no longer wide open."
+                },
+                "grounded": {
+                    "applied": "{{name}} was knocked to the ground!",
+                    "expired": "{{name}} can take to the air again."
+                },
+                "soaked": {
+                    "applied": "{{name}} became a pure Water type!",
+                    "expired": "{{name}} dried off and has its own types back."
+                },
+                "magicPowdered": {
+                    "applied": "{{name}} became a pure Psychic type!",
+                    "expired": "The Magic Powder wore off {{name}}, and its own types are back."
+                },
+                "forestCursed": {
+                    "applied": "{{name}} is now a Grass type too!",
+                    "expired": "{{name}} is no longer part Grass type."
+                },
+                "trickOrTreated": {
+                    "applied": "{{name}} is now a Ghost type too!",
+                    "expired": "{{name}} is no longer part Ghost type."
+                },
+                "discharged": {
+                    "applied": "{{name}} used up all its electricity and lost its Electric type!",
+                    "expired": "{{name}} has its Electric type back."
+                },
+                "roosting": {
+                    "applied": "{{name}} folded its wings and lost its Flying type!",
+                    "expired": "{{name}} spread its wings again."
                 }
             },
             "move": {
@@ -20282,7 +20777,8 @@
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
                 "rank-up": "{{move}} is now Rank {{rank}}!",
-                "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
+                "repeat-locked": "{{name}} can't use {{move}} twice in a row!",
+                "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -20345,7 +20841,10 @@
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
-                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!",
+                "reinforcement-april-fools": "your taking too long",
+                "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
+                "tutor-refused": "Electivire could not teach that move. Nothing was charged."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -20365,10 +20864,10 @@
                 "sparkle": "✨ As {{name}} joined, its coat caught the light: it's a SHINY!",
                 "stored": "{{name}} was sent to Kangaskhan Storage.",
                 "declined": "You turned {{name}} away...",
-                "raid-all-claimed": "{{name}} bows to the team, but everyone here has already earned its trust this week.",
-                "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
                 "boss-declined": "{{name}} watched you go...",
-                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
+                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!",
+                "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
+                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't."
             },
             "party": {
                 "leader-down": "You fainted! A teammate's Reviver Seed, or the team reaching the next floor, will bring you back.",
@@ -20407,7 +20906,15 @@
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
                 "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
-                "left-run": "{{name}} left the dungeon with the request done."
+                "left-run": "{{name}} left the dungeon with the request done.",
+                "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
+                "move-wait": "Waiting for {{name}} to choose a move.",
+                "move-wait-names": "{{a}}, {{b}}",
+                "move-wait-self": "Your party is waiting for you to choose a move.",
+                "move-wait-left": "Still waiting for {{name}} to choose a move. If they stay away, the choice closes in {{seconds}}s.",
+                "move-wait-left-self": "Your party is waiting for you to choose a move. With no input, the choice closes in {{seconds}}s. Press or tap anything to keep it open.",
+                "move-wait-closed": "{{name}} was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.",
+                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -20460,7 +20967,10 @@
                     "intent-unreconciled": "the host never confirmed your last actions",
                     "round-gap": "a round went missing",
                     "handover": "the floor host did not hand the floor over"
-                }
+                },
+                "own-floor": "Only you can see the {{item}} here. It can't be handed to a teammate.",
+                "goods-limit": "You've already taken {{max}} items from other players today, so the {{item}} stays on the floor.",
+                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players."
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
@@ -20527,7 +21037,11 @@
                 "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
             },
             "seeded": {
-                "reached-end": "The last floor's stairs lead out. The descent is done!"
+                "reached-end": "The last floor's stairs lead out. The descent is done!",
+                "modifier": {
+                    "trawl": "This week's omen is Trawl. As each floor begins, every item lying on it comes to the leader, who keeps only one.",
+                    "hallucination": "This week's omen is Hallucination. Each floor's layout is revealed, but wild Pokémon look like others until a hit takes HP off them."
+                }
             },
             "egg": {
                 "moved": "Your Egg moved!",
@@ -20553,6 +21067,48 @@
                     "aegis": "The {{item}} had no effect in this dungeon..."
                 },
                 "sticky": "Huh? The {{item}} in the bag turned sticky!"
+            },
+            "trawl": {
+                "kept": "Trawl: you kept {{item}}.",
+                "kept-none": "Trawl: you kept nothing.",
+                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet."
+            },
+            "fish": {
+                "no-water": "There's no water beside you to fish in.",
+                "cast": "You cast your line into the water…",
+                "nothing": "Nothing's biting.",
+                "quiet": "The water here has gone quiet.",
+                "caught": "You landed {{species}}! ({{size}} cm) It was sent to Kangaskhan Storage.",
+                "shiny": "✨ Its coat glitters… a shiny!",
+                "held": "You landed {{species}}! ({{size}} cm) The team storage is full, so it is waiting for you at the Guild Register. Claim it at Chansey's desk.",
+                "storage-full": "{{species}} bit, but the team storage is full, so you let it go.",
+                "tickets": "Pond tickets earned: {{n}}.",
+                "ticket-cap-hit": "That's today's last pond ticket: catches earn {{cap}} a day. More tomorrow.",
+                "ticket-cap-reached": "No pond ticket for this one: catches earn {{cap}} a day, and you have them all. More tomorrow.",
+                "rod-unlocked": {
+                    "good": "Your catches have earned you the Good Rod!",
+                    "super": "Your catches have earned you the Super Rod!"
+                }
+            },
+            "type": {
+                "normal": "Normal",
+                "fire": "Fire",
+                "water": "Water",
+                "electric": "Electric",
+                "grass": "Grass",
+                "ice": "Ice",
+                "fighting": "Fighting",
+                "poison": "Poison",
+                "ground": "Ground",
+                "flying": "Flying",
+                "psychic": "Psychic",
+                "bug": "Bug",
+                "rock": "Rock",
+                "ghost": "Ghost",
+                "dragon": "Dragon",
+                "dark": "Dark",
+                "steel": "Steel",
+                "fairy": "Fairy"
             }
         },
         "hud": {
@@ -20589,7 +21145,12 @@
                     "find-item": "Find {{item}} on B{{floor}}F (keep it to the exit)",
                     "escort": "Escort {{name}} to B{{floor}}F",
                     "other": "A request on B{{floor}}F",
-                    "item-unknown": "the item"
+                    "item-unknown": "the item",
+                    "bodyguard": "Guard {{name}} and defeat {{target}} on B{{floor}}F",
+                    "treasure-hunt": "Carry the {{item}} off B{{floor}}F",
+                    "thief": "Catch the thief {{name}} on B{{floor}}F",
+                    "monster-house": "Defeat {{name}} and its gang on B{{floor}}F",
+                    "impostor": "Defeat the disguised outlaw {{name}} on B{{floor}}F"
                 }
             },
             "wheel": {
@@ -20616,7 +21177,6 @@
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
                 "coop": "Connection",
-                "hits-allies": " · hits allies",
                 "options": "Options",
                 "rest": "Rest (save & leave)",
                 "use": "Use",
@@ -20633,7 +21193,9 @@
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
                 "quick_mark_aria": "in quick slot {{slot}}",
-                "share_seed": "Share seed"
+                "share_seed": "Share seed",
+                "place": "Place",
+                "fish": "Fish"
             },
             "rest": {
                 "title": "Save & leave?",
@@ -20653,7 +21215,9 @@
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
-                    "other": "Action"
+                    "other": "Action",
+                    "place": "Place {{item}}",
+                    "fish": "Fish"
                 },
                 "title": "Queued: {{action}}",
                 "when": "Runs when your turn opens",
@@ -20717,7 +21281,8 @@
                     "disable": "Disabled",
                     "encore": "Encore",
                     "healBlock": "Heal Block",
-                    "repeatLockout": "Used last"
+                    "repeatLockout": "Used last",
+                    "throatChop": "Throat Chop"
                 },
                 "locked_aria": {
                     "taunt": "Taunted: only damaging moves can be used",
@@ -20726,7 +21291,13 @@
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
-                    "repeatLockout": "Used last: it can't be used twice in a row"
+                    "repeatLockout": "Used last: it can't be used twice in a row",
+                    "throatChop": "Throat Chop: sound-based moves can't be used"
+                },
+                "row": {
+                    "power_aria": "power {{power}}",
+                    "linked_next": "linked to the next move",
+                    "linked_previous": "linked to the move before"
                 }
             },
             "items": {
@@ -20748,7 +21319,8 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "page_hint": "{{label}} ({{key}} or {{pad}})",
+                "system_aria": "Bag and menu"
             },
             "team": {
                 "aria": "Team",
@@ -20761,7 +21333,10 @@
                 "title": "Requests {{done}}/{{taken}}",
                 "title_aria": "Requests: {{done}} of {{taken}} done",
                 "none": "No requests taken. The square's board has some.",
-                "fold": "Requests"
+                "fold": "Requests",
+                "scroll_up": "Scroll the requests up",
+                "scroll_down": "Scroll the requests down",
+                "scroll_hint": "More requests than fit: the arrow keys or the d-pad scroll the list."
             },
             "toolbar": {
                 "aria": "HUD view",
@@ -20785,7 +21360,8 @@
                 "input": "{{key}} to chat",
                 "input_touch": "Tap to chat",
                 "empty": "Nothing has happened on this floor yet.",
-                "panel_title": "Dungeon log"
+                "panel_title": "Dungeon log",
+                "open": "Open the log"
             },
             "state": {
                 "exploring": "Exploring",
@@ -20822,7 +21398,7 @@
             },
             "map": {
                 "label": "Floor map: walk to a spot",
-                "hint": "Click or tap a spot to walk there. Or move the cursor with the arrow keys or the d-pad, and press Enter, Space or Ⓐ to walk there. Esc or Ⓑ goes back.",
+                "hint": "Click or tap a spot to walk there. Or press Enter, Space or Ⓐ to bring up the cursor, move it with the arrow keys or the d-pad, and press Enter, Space or Ⓐ again to walk there. Esc or Ⓑ puts the cursor away.",
                 "cursor": "{{where}}: {{what}}",
                 "joiner": ", ",
                 "east": "{{n}} east",
@@ -20876,7 +21452,8 @@
             "leave": "Leave the {{item}}",
             "ariaLabel": "Swap {{name}} for {{item}}",
             "label": "Bag is full",
-            "swap": "Swap {{name}}"
+            "swap": "Swap {{name}}",
+            "body_trawl": "You kept {{item}} but your bag has no room. Swap something for it?"
         },
         "status": {
             "name": {
@@ -20938,7 +21515,17 @@
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
                 "slip": "Slip",
-                "charged": "Charged"
+                "charged": "Charged",
+                "shellTrap": "Shell Trap",
+                "throatChop": "Throat Chop",
+                "wideOpen": "Wide Open",
+                "grounded": "Grounded",
+                "soaked": "Soaked",
+                "magicPowdered": "Magic Powder",
+                "forestCursed": "Forest's Curse",
+                "trickOrTreated": "Trick-or-Treat",
+                "discharged": "Discharged",
+                "roosting": "Roosting"
             }
         },
         "pit": {
@@ -20952,7 +21539,10 @@
             "refuse": {
                 "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
-                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
+                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update.",
+                "daily-generator-newer": "Today's Daily Descent is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play today's run. Its floors start with the Daily Descent of {{date}}.",
+                "weekly-generator-newer": "This week's Weekly Trial is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play this week's run. Its floors start with the Weekly Trial of the week of {{date}}.",
+                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet."
             },
             "give-up": {
                 "title": "Give up this attempt?",
@@ -20991,7 +21581,8 @@
             },
             "share": {
                 "daily": "Daily Descent {{key}} · B{{floor}}F · {{time}} · {{team}}",
-                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}"
+                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}",
+                "weekly_omen": "Weekly Trial {{key}} · {{omen}} · B{{floor}}F · {{time}} · {{team}}"
             },
             "preset": {
                 "kanto-starters": "Kanto Starters",
@@ -21027,9 +21618,75 @@
                     "player": "Player",
                     "floor": "Floor",
                     "time": "Time",
-                    "end": "How it ended"
+                    "end": "How it ended",
+                    "review": "Review",
+                    "report": "Report"
+                },
+                "scope_label": "Whose results",
+                "scope": {
+                    "friends": "Friends",
+                    "public": "Everyone"
+                },
+                "public": {
+                    "title": "Public board",
+                    "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
+                    "empty": "Nobody has finished this week's trial yet.",
+                    "own": "Your best this week",
+                    "review": {
+                        "pending": "Pending review",
+                        "cleared": "Reviewed"
+                    }
+                },
+                "report": {
+                    "open": "Report",
+                    "reported": "Reported",
+                    "row_label": "Report {{name}}'s result",
+                    "reported_label": "Reported: you reported {{name}}'s result",
+                    "title": "Report {{name}}'s result",
+                    "hint": "Tell a moderator this result looks wrong. They look at the attempt; {{name}} is not told, and the result stays on the board until then.",
+                    "note_label": "Note for the moderator (optional)",
+                    "count": "{{count}} / {{max}} characters",
+                    "send": "Send report",
+                    "sending": "Sending…",
+                    "cancel": "Cancel",
+                    "outcome": {
+                        "sent": "Thanks. Your report about {{name}}'s result reached a moderator.",
+                        "entry_unknown": "That result is no longer on the board.",
+                        "self_report": "That is your own result, so it can't be reported.",
+                        "already_reported": "You already reported {{name}}'s result.",
+                        "report_limit": "You have sent as many board reports as you can today. Please try again tomorrow.",
+                        "rate_limited": "Too many reports at once. Please try again in a moment.",
+                        "signed_out": "Sign in to report a result.",
+                        "offline": "Could not reach the server. Check your connection and try again.",
+                        "unavailable": "Could not send the report just now. Please try again."
+                    }
                 }
+            },
+            "modifier": {
+                "name": {
+                    "trawl": "Trawl",
+                    "hallucination": "Hallucination"
+                },
+                "upside": {
+                    "trawl": "Upside: as each floor begins, every item lying on it comes to the leader.",
+                    "hallucination": "Upside: each floor's layout is revealed as the floor begins."
+                },
+                "downside": {
+                    "trawl": "Downside: the leader keeps one of them, or none, and the rest are gone.",
+                    "hallucination": "Downside: every wild Pokémon looks like another Pokémon from its floor until a hit takes HP off it."
+                },
+                "week": "This week's omen: {{omen}}",
+                "with_preset": "{{preset}} · Omen: {{omen}}",
+                "run_info": "{{run}} · Omen: {{omen}}",
+                "menu_label": "{{title}}. {{info}}"
             }
+        },
+        "trawl": {
+            "title": "Trawl: keep one item",
+            "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
+            "none": "Keep none",
+            "none_hint": "You take nothing, and every item here is gone."
         }
     },
     "title": {
@@ -21104,6 +21761,14 @@
             "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
             "playOffline": "Play offline",
             "tryAgain": "Try again"
+        },
+        "play": {
+            "loading": "Opening the game…",
+            "failedTitle": "The game didn't open",
+            "failedBody": "Something it needs didn't load. Your save is safe. Check your connection, then try again.",
+            "close": "Close",
+            "settingsFailedTitle": "Settings didn't open",
+            "settingsFailedBody": "Something it needs didn't load. Check your connection, then try again."
         }
     },
     "population": {
@@ -21185,7 +21850,10 @@
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
             "failed": "Something went wrong and nothing moved. Try again.",
-            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first."
+            "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
+            "accountBanned": "This account is banned from online play, so {{species}} can't be sent to brobot. Nothing moved.",
+            "accountFrozen": "This account is under review, so {{species}} can't be sent to brobot until that is settled. Nothing moved.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow."
         },
         "link": {
             "button": "Link Twitch account",
@@ -21214,7 +21882,8 @@
         },
         "banner": {
             "dismiss": "Dismiss",
-            "signIn": "Sign in"
+            "signIn": "Sign in",
+            "contactSupport": "Contact support"
         },
         "sync": {
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
@@ -21238,7 +21907,10 @@
             "signedOutGuest": "Signed out. Your account's save is kept on this device for when you sign in again, and your guest save is back.",
             "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
-            "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it."
+            "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
+            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
+            "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
+            "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
         }
     },
     "minecraftLink": {
@@ -21479,7 +22151,10 @@
             "inProgress": "{{name}} is already on the move. Give it a moment.",
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
-            "failed": "Something went wrong and nothing moved. Try again."
+            "failed": "Something went wrong and nothing moved. Try again.",
+            "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
+            "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
         }
     },
     "capacity": {
@@ -21586,7 +22261,8 @@
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
         "none": "No art yet: portrait and sprites missing",
-        "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}"
+        "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}",
+        "shinyUndrawn": "Its shiny sprite has not been drawn yet, so it walks in its usual colors."
     },
     "save_closed": {
         "title": "Your save was closed",
@@ -21742,7 +22418,24 @@
             "playback": "Playback",
             "numbers": "Numbers",
             "portraits": "Portraits",
-            "floor": "Floor"
+            "floor": "Floor",
+            "spots": "Spots"
+        },
+        "spots": {
+            "title": "Spots",
+            "current": "Showing seed {{seed}} ({{hex}})",
+            "currentStock": "Showing the stock spots",
+            "stock": "Stock",
+            "prev": "Previous seed",
+            "next": "Next seed",
+            "random": "Random",
+            "field": "Spot seed",
+            "show": "Show",
+            "hint": "A whole number from 1 to {{max}}, or the same in hex after 0x.",
+            "bad": "Not a spot seed. Type a whole number from 1 to {{max}}, or hex such as 0x1F.",
+            "painting": "Painting the spots…",
+            "gallery": "Random seeds ({{count}})",
+            "reroll": "Roll new seeds"
         }
     },
     "devTools": {
@@ -21816,7 +22509,8 @@
             "gardenGrewHours": "Grew {{beds}} growing bed(s) by {{hours}} h of server time",
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
-            "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one."
+            "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one.",
+            "exclusiveItems": "Grant a test set of exclusive items"
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -22818,6 +23512,1190 @@
             "appeal": "Appeal this decision",
             "new_tab": "(opens in a new tab)",
             "close": "Close"
+        }
+    },
+    "item_names": {
+        "id": {
+            "normal_gummi": "Normal Gummi",
+            "fire_gummi": "Fire Gummi",
+            "water_gummi": "Water Gummi",
+            "electric_gummi": "Electric Gummi",
+            "grass_gummi": "Grass Gummi",
+            "ice_gummi": "Ice Gummi",
+            "fighting_gummi": "Fighting Gummi",
+            "poison_gummi": "Poison Gummi",
+            "ground_gummi": "Ground Gummi",
+            "flying_gummi": "Flying Gummi",
+            "psychic_gummi": "Psychic Gummi",
+            "bug_gummi": "Bug Gummi",
+            "rock_gummi": "Rock Gummi",
+            "ghost_gummi": "Ghost Gummi",
+            "dragon_gummi": "Dragon Gummi",
+            "dark_gummi": "Dark Gummi",
+            "steel_gummi": "Steel Gummi",
+            "fairy_gummi": "Fairy Gummi",
+            "wonder_gummi": "Wonder Gummi",
+            "nectar": "Nectar",
+            "poke_money": "Poké",
+            "watering_can": "Watering Can",
+            "watering_can_copper": "Copper Watering Can",
+            "watering_can_gold": "Gold Watering Can",
+            "lucky_charm": "Lucky Charm",
+            "fire_stone": "Fire Stone",
+            "water_stone": "Water Stone",
+            "leaf_stone": "Leaf Stone",
+            "thunderstone": "Thunderstone",
+            "moon_stone": "Moon Stone",
+            "sun_stone": "Sun Stone",
+            "shiny_stone": "Shiny Stone",
+            "dusk_stone": "Dusk Stone",
+            "dawn_stone": "Dawn Stone",
+            "oval_stone": "Oval Stone",
+            "sun_ribbon": "Sun Ribbon",
+            "lunar_ribbon": "Lunar Ribbon",
+            "link_cable": "Link Cable",
+            "kings_rock": "King's Rock",
+            "metal_coat": "Metal Coat",
+            "deepseatooth": "DeepSeaTooth",
+            "deepseascale": "DeepSeaScale",
+            "electrizer": "Electirizer",
+            "magmarizer": "Magmarizer",
+            "protector": "Protector",
+            "razor_claw": "Razor Claw",
+            "razor_fang": "Razor Fang",
+            "reaper_cloth": "Reaper Cloth",
+            "beauty_scarf": "Beauty Scarf",
+            "dragon_scale": "Dragon Scale",
+            "coronet_rock": "Coronet Rock",
+            "mossy_rock": "Mossy Rock",
+            "frozen_rock": "Frozen Rock",
+            "wood": "Wood",
+            "twigs": "Twigs",
+            "plant_fiber": "Plant Fiber",
+            "clay": "Clay",
+            "sand": "Sand",
+            "shell": "Shell",
+            "feather": "Feather",
+            "wool_tuft": "Wool Tuft",
+            "leather": "Leather",
+            "iron_ore": "Iron Ore",
+            "copper_ore": "Copper Ore",
+            "plank": "Plank",
+            "nails": "Nails",
+            "string": "String",
+            "glass": "Glass",
+            "cloth": "Cloth",
+            "iron_ingot": "Iron Ingot",
+            "gold_nugget": "Gold Nugget",
+            "crystal_shard": "Crystal Shard",
+            "stone": "Stone",
+            "paper": "Paper",
+            "dye": "Dye",
+            "bloom_white": "White Bloom",
+            "bloom_yellow": "Yellow Bloom",
+            "bloom_red": "Red Bloom",
+            "bloom_orange": "Orange Bloom",
+            "bloom_gold": "Gold Bloom",
+            "bloom_purple": "Purple Bloom",
+            "bloom_blue": "Blue Bloom",
+            "bloom_black": "Black Bloom",
+            "bloom_pink": "Pink Bloom",
+            "bloom_green": "Green Bloom",
+            "compost": "Compost",
+            "lucky_clover": "Lucky Clover",
+            "honey": "Honey",
+            "hammer": "Hammer",
+            "saw": "Saw",
+            "axe": "Axe",
+            "pickaxe": "Pickaxe",
+            "shovel": "Shovel",
+            "needle": "Needle",
+            "paintbrush": "Paintbrush",
+            "recipe_scroll": "Recipe Scroll",
+            "blueprint": "Blueprint",
+            "net": "Net",
+            "chisel": "Chisel",
+            "tongs": "Tongs",
+            "glue": "Glue",
+            "ruler": "Ruler",
+            "scissors": "Scissors",
+            "toolbox": "Toolbox",
+            "apple_red": "Apple",
+            "big_apple": "Big Apple",
+            "huge_apple": "Huge Apple",
+            "golden_apple": "Golden Apple",
+            "grimy_food": "Grimy Food",
+            "rainbow_gummi": "Rainbow Gummi",
+            "meal_box": "Meal Box",
+            "berry_snack": "Berry Snack",
+            "oran_berry": "Oran Berry",
+            "sitrus_berry": "Sitrus Berry",
+            "lum_berry": "Lum Berry",
+            "pecha_berry": "Pecha Berry",
+            "cheri_berry": "Cheri Berry",
+            "chesto_berry": "Chesto Berry",
+            "rawst_berry": "Rawst Berry",
+            "aspear_berry": "Aspear Berry",
+            "leppa_berry": "Leppa Berry",
+            "reviver_seed": "Reviver Seed",
+            "max_reviver_seed": "Max Reviver Seed",
+            "blast_seed": "Blast Seed",
+            "sleep_seed": "Sleep Seed",
+            "stun_seed": "Stun Seed",
+            "warp_seed": "Warp Seed",
+            "heal_seed": "Heal Seed",
+            "doom_seed": "Doom Seed",
+            "joy_seed": "Joy Seed",
+            "blinker_seed": "Blinker Seed",
+            "eyedrop_seed": "Eyedrop Seed",
+            "totter_seed": "Totter Seed",
+            "violent_seed": "Violent Seed",
+            "vile_seed": "Vile Seed",
+            "quick_seed": "Quick Seed",
+            "life_seed": "Life Seed",
+            "golden_seed": "Golden Seed",
+            "elixir": "Elixir",
+            "max_elixir": "Max Elixir",
+            "protein": "Protein",
+            "iron": "Iron",
+            "calcium": "Calcium",
+            "zinc": "Zinc",
+            "dream_juice": "Dream Juice",
+            "power_drink": "Power Drink",
+            "guard_drink": "Guard Drink",
+            "swift_drink": "Swift Drink",
+            "wonder_orb": "Wonder Orb",
+            "escape_orb": "Escape Orb",
+            "petrify_orb": "Petrify Orb",
+            "luminous_orb": "Luminous Orb",
+            "all_mach_orb": "All-Mach Orb",
+            "totter_orb": "Totter Orb",
+            "foe_hold_orb": "Foe-Hold Orb",
+            "warp_orb": "Warp Orb",
+            "cleanse_orb": "Cleanse Orb",
+            "slumber_orb": "Slumber Orb",
+            "invisify_orb": "Invisify Orb",
+            "tunnel_wand": "Tunnel Wand",
+            "all_protect_orb": "All-Protect Orb",
+            "power_band": "Power Band",
+            "special_band": "Special Band",
+            "defense_scarf": "Defense Scarf",
+            "zinc_band": "Zinc Band",
+            "pecha_scarf": "Pecha Scarf",
+            "sleepless": "Insomniscope",
+            "persim_band": "Persim Band",
+            "twist_band": "Twist Band",
+            "pierce_band": "Pierce Band",
+            "xray_specs": "X-Ray Specs",
+            "farsight_specs": "Farsight Specs",
+            "friend_bow": "Friend Bow",
+            "stamina_band": "Stamina Band",
+            "joy_ribbon": "Joy Ribbon",
+            "goggle_specs": "Goggle Specs",
+            "scope_lens": "Scope Lens",
+            "weather_band": "Weather Band",
+            "luminous_ribbon": "Luminous Ribbon",
+            "key": "Key",
+            "link_box": "Link Box",
+            "box_nifty": "Nifty Box",
+            "box_heavy": "Heavy Box",
+            "box_dainty": "Dainty Box",
+            "box_pretty": "Pretty Box",
+            "box_shiny": "Shiny Box",
+            "box_deluxe": "Deluxe Box",
+            "box_glittery": "Glittery Box",
+            "box_gorgeous": "Gorgeous Box",
+            "keepsake_ribbon": "Ribbon",
+            "keepsake_kite_string": "Kite String",
+            "keepsake_teacup": "Teacup",
+            "keepsake_m_shell": "M Shell",
+            "egg": "Egg",
+            "dough_seed": "Dough Seed",
+            "gaggle_specs": "Gaggle Specs",
+            "gone_pebble": "Gone Pebble",
+            "gravelyrock": "Gravelyrock",
+            "mix_elixir": "Mix Elixir",
+            "no_slip_cap": "No-Slip Cap",
+            "oren_berry": "Oren Berry",
+            "reviser_seed": "Reviser Seed",
+            "dropeye_seed": "Dropeye Seed",
+            "slip_seed": "Slip Seed",
+            "via_seed": "Via Seed",
+            "wander_gummi": "Wander Gummi",
+            "yray_specs": "Y-Ray Specs",
+            "plain_seed": "Plain Seed",
+            "gravelerock": "Gravelerock",
+            "iron_thorn": "Iron Thorn",
+            "silver_spike": "Silver Spike",
+            "geo_pebble": "Geo Pebble",
+            "golden_thorn": "Golden Thorn",
+            "stick": "Stick",
+            "corsola_twig": "Corsola Twig",
+            "cacnea_spike": "Cacnea Spike",
+            "abomasite": "Abomasite",
+            "absolite": "Absolite",
+            "aerodactylite": "Aerodactylite",
+            "aggronite": "Aggronite",
+            "alakazite": "Alakazite",
+            "altarianite": "Altarianite",
+            "ampharosite": "Ampharosite",
+            "audinite": "Audinite",
+            "banettite": "Banettite",
+            "beedrillite": "Beedrillite",
+            "blastoisinite": "Blastoisinite",
+            "blazikenite": "Blazikenite",
+            "cameruptite": "Cameruptite",
+            "charizardite_x": "Charizardite X",
+            "charizardite_y": "Charizardite Y",
+            "diancite": "Diancite",
+            "galladite": "Galladite",
+            "garchompite": "Garchompite",
+            "gardevoirite": "Gardevoirite",
+            "gengarite": "Gengarite",
+            "glalitite": "Glalitite",
+            "gyaradosite": "Gyaradosite",
+            "heracronite": "Heracronite",
+            "houndoominite": "Houndoominite",
+            "kangaskhanite": "Kangaskhanite",
+            "latiasite": "Latiasite",
+            "latiosite": "Latiosite",
+            "lopunnite": "Lopunnite",
+            "lucarionite": "Lucarionite",
+            "manectite": "Manectite",
+            "mawilite": "Mawilite",
+            "medichamite": "Medichamite",
+            "metagrossite": "Metagrossite",
+            "mewtwonite_x": "Mewtwonite X",
+            "mewtwonite_y": "Mewtwonite Y",
+            "pidgeotite": "Pidgeotite",
+            "pinsirite": "Pinsirite",
+            "sablenite": "Sablenite",
+            "salamencite": "Salamencite",
+            "sceptilite": "Sceptilite",
+            "scizorite": "Scizorite",
+            "sharpedonite": "Sharpedonite",
+            "slowbronite": "Slowbronite",
+            "steelixite": "Steelixite",
+            "swampertite": "Swampertite",
+            "tyranitarite": "Tyranitarite",
+            "venusaurite": "Venusaurite",
+            "treasure_box": "Treasure Box",
+            "prism_ruff": "Prism Ruff",
+            "aqua_collar": "Aqua Collar",
+            "volt_collar": "Volt Collar",
+            "fire_collar": "Fire Collar",
+            "light_collar": "Light Collar",
+            "dusk_collar": "Dusk Collar",
+            "virid_collar": "Virid Collar",
+            "icy_collar": "Icy Collar",
+            "pep_sash": "Pep Sash",
+            "counter_ruff": "Counter Ruff",
+            "victory_belt": "Victory Belt",
+            "power_bangle": "Power Bangle",
+            "thundershard": "Thundershard",
+            "fallen_star": "Fallen Star",
+            "fluff_dust": "Fluff Dust",
+            "egg_shard": "Egg Shard",
+            "heroic_medal": "Heroic Medal",
+            "chic_shard": "Chic Shard",
+            "yellow_jewel": "Yellow Jewel",
+            "red_jewel": "Red Jewel",
+            "blue_jewel": "Blue Jewel",
+            "laugh_dust": "Laugh Dust",
+            "guard_sand": "Guard Sand",
+            "purple_jewel": "Purple Jewel",
+            "white_jewel": "White Jewel",
+            "brave_dust": "Brave Dust",
+            "heal_dew": "Heal Dew",
+            "marine_cache": "Marine Cache",
+            "freeze_veil": "Freeze Veil",
+            "thunder_veil": "Thunder Veil",
+            "fire_veil": "Fire Veil",
+            "havoc_robe": "Havoc Robe",
+            "life_ring": "Life Ring",
+            "bolt_fang": "Bolt Fang",
+            "flare_fang": "Flare Fang",
+            "aqua_mantle": "Aqua Mantle",
+            "silver_veil": "Silver Veil",
+            "rainbow_veil": "Rainbow Veil",
+            "chrono_veil": "Chrono Veil",
+            "rock_sash": "Rock Sash",
+            "ice_sash": "Ice Sash",
+            "steel_sash": "Steel Sash",
+            "heart_brooch": "Heart Brooch",
+            "eon_veil": "Eon Veil",
+            "seabed_veil": "Seabed Veil",
+            "terra_ring": "Terra Ring",
+            "skyhigh_veil": "SkyHigh Veil",
+            "wish_mantle": "Wish Mantle",
+            "revive_robe": "Revive Robe",
+            "shadow_veil": "Shadow Veil",
+            "plasma_veil": "Plasma Veil",
+            "edify_robe": "Edify Robe",
+            "charity_robe": "Charity Robe",
+            "hope_robe": "Hope Robe",
+            "time_shield": "Time Shield",
+            "air_blade": "Air Blade",
+            "searing_ring": "Searing Ring",
+            "ancient_ring": "Ancient Ring",
+            "nether_veil": "Nether Veil",
+            "lunar_veil": "Lunar Veil",
+            "tidal_cape": "Tidal Cape",
+            "eclipse_robe": "Eclipse Robe",
+            "white_silk": "White Silk",
+            "normal_dust": "Normal Dust",
+            "white_gem": "White Gem",
+            "joy_globe": "Joy Globe",
+            "red_silk": "Red Silk",
+            "fire_dust": "Fire Dust",
+            "fiery_gem": "Fiery Gem",
+            "fiery_globe": "Fiery Globe",
+            "blue_silk": "Blue Silk",
+            "water_dust": "Water Dust",
+            "aqua_gem": "Aqua Gem",
+            "aqua_globe": "Aqua Globe",
+            "grass_silk": "Grass Silk",
+            "grass_dust": "Grass Dust",
+            "grass_gem": "Grass Gem",
+            "soothe_globe": "Soothe Globe",
+            "yellow_silk": "Yellow Silk",
+            "thunder_dust": "Thunder Dust",
+            "thunder_gem": "Thunder Gem",
+            "volt_globe": "Volt Globe",
+            "clear_silk": "Clear Silk",
+            "icy_dust": "Icy Dust",
+            "icy_gem": "Icy Gem",
+            "icy_globe": "Icy Globe",
+            "orange_silk": "Orange Silk",
+            "courage_dust": "Courage Dust",
+            "fight_gem": "Fight Gem",
+            "power_globe": "Power Globe",
+            "pink_silk": "Pink Silk",
+            "poison_dust": "Poison Dust",
+            "poison_gem": "Poison Gem",
+            "poison_globe": "Poison Globe",
+            "brown_silk": "Brown Silk",
+            "ground_dust": "Ground Dust",
+            "earth_gem": "Earth Gem",
+            "terra_globe": "Terra Globe",
+            "sky_silk": "Sky Silk",
+            "sky_dust": "Sky Dust",
+            "sky_gem": "Sky Gem",
+            "sky_globe": "Sky Globe",
+            "gold_silk": "Gold Silk",
+            "psyche_dust": "Psyche Dust",
+            "psyche_gem": "Psyche Gem",
+            "psyche_globe": "Psyche Globe",
+            "green_silk": "Green Silk",
+            "wonder_dust": "Wonder Dust",
+            "guard_gem": "Guard Gem",
+            "defend_globe": "Defend Globe",
+            "gray_silk": "Gray Silk",
+            "rock_dust": "Rock Dust",
+            "stone_gem": "Stone Gem",
+            "rock_globe": "Rock Globe",
+            "purple_silk": "Purple Silk",
+            "shady_dust": "Shady Dust",
+            "shadow_gem": "Shadow Gem",
+            "nether_globe": "Nether Globe",
+            "royal_silk": "Royal Silk",
+            "dragon_dust": "Dragon Dust",
+            "dragon_gem": "Dragon Gem",
+            "dragon_globe": "Dragon Globe",
+            "black_silk": "Black Silk",
+            "dark_dust": "Dark Dust",
+            "dark_gem": "Dark Gem",
+            "dusk_globe": "Dusk Globe",
+            "iron_silk": "Iron Silk",
+            "steel_dust": "Steel Dust",
+            "metal_gem": "Metal Gem",
+            "steel_globe": "Steel Globe",
+            "bulba_claw": "Bulba-Claw",
+            "bulba_fang": "Bulba-Fang",
+            "grass_guard": "Grass-Guard",
+            "leafy_tie": "Leafy Tie",
+            "ivy_claw": "Ivy-Claw",
+            "ivy_fang": "Ivy-Fang",
+            "ivy_crest": "Ivy-Crest",
+            "plant_torc": "Plant Torc",
+            "venus_claw": "Venus-Claw",
+            "venus_fang": "Venus-Fang",
+            "venus_seal": "Venus-Seal",
+            "solar_sash": "Solar Sash",
+            "char_claw": "Char-Claw",
+            "char_fang": "Char-Fang",
+            "fiery_heart": "Fiery Heart",
+            "heat_armlet": "Heat Armlet",
+            "charme_claw": "Charme-Claw",
+            "charme_fang": "Charme-Fang",
+            "charme_crest": "Charme-Crest",
+            "kindle_scarf": "Kindle Scarf",
+            "chariz_claw": "Chariz-Claw",
+            "chariz_fang": "Chariz-Fang",
+            "chariz_seal": "Chariz-Seal",
+            "flame_bangle": "Flame Bangle",
+            "squirt_foam": "Squirt-Foam",
+            "squirt_card": "Squirt-Card",
+            "water_guard": "Water-Guard",
+            "aqua_tie": "Aqua Tie",
+            "wartor_claw": "Wartor-Claw",
+            "wartor_fang": "Wartor-Fang",
+            "wartor_crest": "Wartor-Crest",
+            "bubblebangle": "BubbleBangle",
+            "blasto_claw": "Blasto-Claw",
+            "blasto_card": "Blasto-Card",
+            "blasto_seal": "Blasto-Seal",
+            "hydro_band": "Hydro Band",
+            "pichu_hair": "Pichu Hair",
+            "pichu_card": "Pichu Card",
+            "express_tag": "Express Tag",
+            "shocker_cape": "Shocker Cape",
+            "pikachu_hair": "Pikachu Hair",
+            "pikachu_card": "Pikachu Card",
+            "volt_charm": "Volt Charm",
+            "volt_torc": "Volt Torc",
+            "raichu_hair": "Raichu Hair",
+            "raichu_card": "Raichu Card",
+            "raichu_crest": "Raichu Crest",
+            "zapper_scarf": "Zapper Scarf",
+            "meowth_claw": "Meowth Claw",
+            "meowth_fang": "Meowth Fang",
+            "coin_charm": "Coin Charm",
+            "bling_ruff": "Bling Ruff",
+            "persian_claw": "Persian Claw",
+            "persian_fang": "Persian Fang",
+            "insight_rock": "Insight Rock",
+            "noble_scarf": "Noble Scarf",
+            "chiko_claw": "Chiko-Claw",
+            "chiko_card": "Chiko-Card",
+            "dawn_jewel": "Dawn Jewel",
+            "fresh_bow": "Fresh Bow",
+            "bayleef_claw": "Bayleef Claw",
+            "bayleef_card": "Bayleef Card",
+            "bayleef_seal": "Bayleef Seal",
+            "spice_bow": "Spice Bow",
+            "megani_claw": "Megani-Claw",
+            "megani_card": "Megani-Card",
+            "shiny_charm": "Shiny Charm",
+            "bright_veil": "Bright Veil",
+            "cynda_hair": "Cynda-Hair",
+            "cynda_claw": "Cynda-Claw",
+            "blazing_rock": "Blazing Rock",
+            "storm_sash": "Storm Sash",
+            "quila_hair": "Quila-Hair",
+            "quila_card": "Quila-Card",
+            "quila_crest": "Quila-Crest",
+            "volcano_torc": "Volcano Torc",
+            "typhlo_gasp": "Typhlo-Gasp",
+            "typhlo_fang": "Typhlo-Fang",
+            "typhlo_seal": "Typhlo-Seal",
+            "blast_bangle": "Blast Bangle",
+            "totodi_dew": "Totodi-Dew",
+            "totodi_fang": "Totodi-Fang",
+            "water_heart": "Water Heart",
+            "wash_bow": "Wash Bow",
+            "croco_fang": "Croco-Fang",
+            "croco_card": "Croco-Card",
+            "swirl_rock": "Swirl Rock",
+            "anger_scarf": "Anger Scarf",
+            "feral_claw": "Feral-Claw",
+            "feral_fang": "Feral-Fang",
+            "feral_crest": "Feral-Crest",
+            "hydro_jaw": "Hydro Jaw",
+            "treeck_thorn": "Treeck-Thorn",
+            "treeck_card": "Treeck-Card",
+            "forest_ore": "Forest Ore",
+            "guard_ring": "Guard Ring",
+            "grovy_shoot": "Grovy-Shoot",
+            "grovy_card": "Grovy-Card",
+            "jungle_tag": "Jungle-Tag",
+            "grass_blade": "Grass Blade",
+            "scept_claw": "Scept-Claw",
+            "scept_card": "Scept-Card",
+            "scept_seal": "Scept-Seal",
+            "drain_bangle": "Drain Bangle",
+            "torchic_hair": "Torchic Hair",
+            "torchic_card": "Torchic Card",
+            "hot_pebble": "Hot Pebble",
+            "fire_cape": "Fire Cape",
+            "combus_sweat": "Combus-Sweat",
+            "combus_claw": "Combus-Claw",
+            "charge_tag": "Charge Tag",
+            "gutsy_band": "Gutsy Band",
+            "blazi_claw": "Blazi-Claw",
+            "blazi_card": "Blazi-Card",
+            "blazi_seal": "Blazi-Seal",
+            "blaze_torc": "Blaze Torc",
+            "mudkip_mud": "Mudkip Mud",
+            "mudkip_card": "Mudkip Card",
+            "mud_jewel": "Mud Jewel",
+            "speed_scarf": "Speed Scarf",
+            "marsh_mud": "Marsh-Mud",
+            "marsh_card": "Marsh-Card",
+            "marsh_crest": "Marsh-Crest",
+            "marsh_torc": "Marsh Torc",
+            "swamp_mud": "Swamp-Mud",
+            "swamp_card": "Swamp-Card",
+            "swamp_seal": "Swamp-Seal",
+            "swamp_bangle": "Swamp Bangle",
+            "skitty_fang": "Skitty Fang",
+            "skitty_card": "Skitty Card",
+            "smile_pebble": "Smile Pebble",
+            "heal_pendant": "Heal Pendant",
+            "delcat_hair": "Delcat-Hair",
+            "delcat_fang": "Delcat-Fang",
+            "prim_pebble": "Prim Pebble",
+            "guard_collar": "Guard Collar",
+            "lucky_leaf": "Lucky Leaf",
+            "turtwig_card": "Turtwig Card",
+            "sprout_rock": "Sprout Rock",
+            "leafy_hat": "Leafy Hat",
+            "grotle_twig": "Grotle Twig",
+            "grotle_claw": "Grotle Claw",
+            "grotle_crest": "Grotle Crest",
+            "woody_scarf": "Woody Scarf",
+            "tort_claw": "Tort-Claw",
+            "tort_horn": "Tort-Horn",
+            "tort_seal": "Tort-Seal",
+            "forest_torc": "Forest Torc",
+            "chim_hair": "Chim-Hair",
+            "chim_fang": "Chim-Fang",
+            "nimble_charm": "Nimble Charm",
+            "ember_cap": "Ember Cap",
+            "monfer_hair": "Monfer-Hair",
+            "monfer_fang": "Monfer-Fang",
+            "monfer_crest": "Monfer-Crest",
+            "burst_sash": "Burst Sash",
+            "infern_hair": "Infern-Hair",
+            "infern_fang": "Infern-Fang",
+            "infern_seal": "Infern-Seal",
+            "blazing_ruff": "Blazing Ruff",
+            "piplup_foam": "Piplup Foam",
+            "piplup_card": "Piplup Card",
+            "sea_ore": "Sea Ore",
+            "water_cape": "Water Cape",
+            "prin_foam": "Prin-Foam",
+            "prin_card": "Prin-Card",
+            "prin_crest": "Prin-Crest",
+            "aqua_blade": "Aqua Blade",
+            "empol_claw": "Empol-Claw",
+            "empol_horn": "Empol-Horn",
+            "empol_seal": "Empol-Seal",
+            "marine_crown": "Marine Crown",
+            "munch_drool": "Munch-Drool",
+            "munch_claw": "Munch-Claw",
+            "tummy_charm": "Tummy Charm",
+            "glutton_cape": "Glutton Cape",
+            "snorlax_gasp": "Snorlax Gasp",
+            "snorlax_fang": "Snorlax Fang",
+            "valor_charm": "Valor Charm",
+            "glee_scarf": "Glee Scarf",
+            "scyther_fang": "Scyther Fang",
+            "scyther_card": "Scyther Card",
+            "ambush_rock": "Ambush Rock",
+            "strike_ruff": "Strike Ruff",
+            "scizor_wing": "Scizor Wing",
+            "scizor_card": "Scizor Card",
+            "steel_charm": "Steel Charm",
+            "red_armlet": "Red Armlet",
+            "lapras_song": "Lapras Song",
+            "lapras_card": "Lapras Card",
+            "wavy_charm": "Wavy Charm",
+            "mystic_scarf": "Mystic Scarf",
+            "eevee_tail": "Eevee Tail",
+            "eevee_card": "Eevee Card",
+            "cleffa_dew": "Cleffa Dew",
+            "cleffa_card": "Cleffa Card",
+            "starry_ore": "Starry Ore",
+            "comet_ring": "Comet Ring",
+            "clef_claw": "Clef-Claw",
+            "clef_fang": "Clef-Fang",
+            "moon_jewel": "Moon Jewel",
+            "moon_scarf": "Moon Scarf",
+            "clefa_claw": "Clefa-Claw",
+            "clefa_card": "Clefa-Card",
+            "moon_rock": "Moon Rock",
+            "fairy_bow": "Fairy Bow",
+            "iggly_dew": "Iggly-Dew",
+            "iggly_card": "Iggly-Card",
+            "bouncy_charm": "Bouncy Charm",
+            "pretty_bow": "Pretty Bow",
+            "jiggly_song": "Jiggly-Song",
+            "jiggly_card": "Jiggly-Card",
+            "slumber_rock": "Slumber Rock",
+            "snooze_ring": "Snooze Ring",
+            "wiggly_hair": "Wiggly-Hair",
+            "wiggly_card": "Wiggly-Card",
+            "buddy_rock": "Buddy Rock",
+            "friend_torc": "Friend Torc",
+            "togepi_dew": "Togepi Dew",
+            "togepi_card": "Togepi Card",
+            "pure_heart": "Pure Heart",
+            "angel_scarf": "Angel Scarf",
+            "togetic_wing": "Togetic Wing",
+            "togetic_card": "Togetic Card",
+            "happy_rock": "Happy Rock",
+            "luck_brooch": "Luck Brooch",
+            "togek_wing": "Togek-Wing",
+            "togek_card": "Togek-Card",
+            "ovation_rock": "Ovation Rock",
+            "glitter_robe": "Glitter Robe",
+            "sneasel_claw": "Sneasel Claw",
+            "sneasel_card": "Sneasel Card",
+            "dusk_jewel": "Dusk Jewel",
+            "cruel_ring": "Cruel Ring",
+            "weavile_claw": "Weavile Claw",
+            "weavile_fang": "Weavile Fang",
+            "vile_tag": "Vile Tag",
+            "ruin_armlet": "Ruin Armlet",
+            "teddi_claw": "Teddi-Claw",
+            "teddi_card": "Teddi-Card",
+            "honey_rock": "Honey Rock",
+            "heal_scarf": "Heal Scarf",
+            "ursa_claw": "Ursa-Claw",
+            "ursa_fang": "Ursa-Fang",
+            "calming_rock": "Calming Rock",
+            "hiber_scarf": "Hiber Scarf",
+            "tyro_sweat": "Tyro-Sweat",
+            "tyro_card": "Tyro-Card",
+            "muscle_charm": "Muscle Charm",
+            "smooch_song": "Smooch-Song",
+            "smooch_card": "Smooch-Card",
+            "kiss_charm": "Kiss Charm",
+            "heart_tiara": "Heart Tiara",
+            "jynx_song": "Jynx Song",
+            "jynx_card": "Jynx Card",
+            "frozen_ore": "Frozen Ore",
+            "ruin_scarf": "Ruin Scarf",
+            "elekid_claw": "Elekid Claw",
+            "elekid_card": "Elekid Card",
+            "jolt_charm": "Jolt Charm",
+            "current_ring": "Current Ring",
+            "electa_claw": "Electa-Claw",
+            "electa_fang": "Electa-Fang",
+            "charge_seal": "Charge Seal",
+            "volt_bangle": "Volt Bangle",
+            "electi_claw": "Electi-Claw",
+            "electi_card": "Electi-Card",
+            "voltaic_rock": "Voltaic Rock",
+            "voltaic_band": "Voltaic Band",
+            "magby_claw": "Magby Claw",
+            "magby_card": "Magby Card",
+            "ember_jewel": "Ember Jewel",
+            "coal_ring": "Coal Ring",
+            "magmar_claw": "Magmar Claw",
+            "magmar_card": "Magmar Card",
+            "erupt_ore": "Erupt Ore",
+            "magma_scarf": "Magma Scarf",
+            "magmor_claw": "Magmor-Claw",
+            "magmor_card": "Magmor-Card",
+            "vulcan_rock": "Vulcan Rock",
+            "burning_torc": "Burning Torc",
+            "azuri_dew": "Azuri-Dew",
+            "azuri_card": "Azuri-Card",
+            "fount_charm": "Fount Charm",
+            "water_float": "Water Float",
+            "marill_dew": "Marill Dew",
+            "marill_card": "Marill Card",
+            "surfer_rock": "Surfer Rock",
+            "brine_scarf": "Brine Scarf",
+            "azuma_dew": "Azuma-Dew",
+            "azuma_card": "Azuma-Card",
+            "stream_charm": "Stream Charm",
+            "dotted_scarf": "Dotted Scarf",
+            "plusle_tail": "Plusle Tail",
+            "plusle_card": "Plusle Card",
+            "cheer_rock": "Cheer Rock",
+            "pulse_bow": "Pulse Bow",
+            "minun_tail": "Minun Tail",
+            "minun_card": "Minun Card",
+            "volt_heart": "Volt Heart",
+            "spark_tie": "Spark Tie",
+            "cast_dew": "Cast-Dew",
+            "cast_card": "Cast-Card",
+            "cloud_rock": "Cloud Rock",
+            "weather_cape": "Weather Cape",
+            "wynaut_tail": "Wynaut Tail",
+            "wynaut_card": "Wynaut Card",
+            "grin_charm": "Grin Charm",
+            "cheery_scarf": "Cheery Scarf",
+            "wobbu_sweat": "Wobbu-Sweat",
+            "wobbu_card": "Wobbu-Card",
+            "endure_rock": "Endure Rock",
+            "suffer_scarf": "Suffer Scarf",
+            "bidoof_tooth": "Bidoof Tooth",
+            "bidoof_card": "Bidoof Card",
+            "fall_charm": "Fall Charm",
+            "stolid_scarf": "Stolid Scarf",
+            "biba_tooth": "Biba-Tooth",
+            "biba_card": "Biba-Card",
+            "river_charm": "River Charm",
+            "dam_scarf": "Dam Scarf",
+            "shinx_claw": "Shinx Claw",
+            "shinx_fang": "Shinx Fang",
+            "flash_tag": "Flash Tag",
+            "energy_scarf": "Energy Scarf",
+            "luxio_claw": "Luxio Claw",
+            "luxio_fang": "Luxio Fang",
+            "spark_tag": "Spark Tag",
+            "spark_scarf": "Spark Scarf",
+            "luxray_claw": "Luxray Claw",
+            "luxray_fang": "Luxray Fang",
+            "glare_tag": "Glare Tag",
+            "glare_sash": "Glare Sash",
+            "pachi_tooth": "Pachi-Tooth",
+            "pachi_card": "Pachi-Card",
+            "rouse_charm": "Rouse Charm",
+            "miracle_bow": "Miracle Bow",
+            "buizel_fang": "Buizel Fang",
+            "buizel_card": "Buizel Card",
+            "swimmer_rock": "Swimmer Rock",
+            "screw_torc": "Screw Torc",
+            "float_fang": "Float-Fang",
+            "float_card": "Float-Card",
+            "rescue_rock": "Rescue Rock",
+            "float_aid": "Float Aid",
+            "drifloo_gasp": "Drifloo-Gasp",
+            "drifloo_card": "Drifloo-Card",
+            "wind_heart": "Wind Heart",
+            "draft_ring": "Draft Ring",
+            "drifbli_gasp": "Drifbli-Gasp",
+            "drifbli_card": "Drifbli-Card",
+            "easy_charm": "Easy Charm",
+            "breeze_scarf": "Breeze Scarf",
+            "cherubi_seed": "Cherubi Seed",
+            "cherubi_card": "Cherubi Card",
+            "cute_ore": "Cute Ore",
+            "charm_bow": "Charm Bow",
+            "cherrim_dew": "Cherrim Dew",
+            "cherrim_card": "Cherrim Card",
+            "sweet_aroma": "Sweet Aroma",
+            "petal_dress": "Petal Dress",
+            "bonsly_dew": "Bonsly Dew",
+            "bonsly_card": "Bonsly Card",
+            "arid_tag": "Arid Tag",
+            "teary_cape": "Teary Cape",
+            "sudo_sweat": "Sudo-Sweat",
+            "sudo_card": "Sudo-Card",
+            "drain_rock": "Drain Rock",
+            "fake_torc": "Fake Torc",
+            "junior_beam": "Junior Beam",
+            "junior_card": "Junior Card",
+            "mimic_pebble": "Mimic Pebble",
+            "copy_mask": "Copy Mask",
+            "mime_key": "Mime Key",
+            "mime_card": "Mime Card",
+            "bulwark_rock": "Bulwark Rock",
+            "barrier_bow": "Barrier Bow",
+            "happiny_dew": "Happiny Dew",
+            "happiny_card": "Happiny Card",
+            "play_tag": "Play Tag",
+            "nurture_cape": "Nurture Cape",
+            "chansey_song": "Chansey Song",
+            "chansey_card": "Chansey Card",
+            "chansey_lucky_charm": "Lucky Charm",
+            "lucky_scarf": "Lucky Scarf",
+            "blissey_song": "Blissey Song",
+            "blissey_card": "Blissey Card",
+            "amity_rock": "Amity Rock",
+            "faith_ring": "Faith Ring",
+            "gible_fang": "Gible Fang",
+            "gible_card": "Gible Card",
+            "dragon_jewel": "Dragon Jewel",
+            "dragon_tie": "Dragon Tie",
+            "gabite_claw": "Gabite Claw",
+            "gabite_fang": "Gabite Fang",
+            "star_rock": "Star Rock",
+            "meteor_torc": "Meteor Torc",
+            "gar_claw": "Gar-Claw",
+            "gar_fang": "Gar-Fang",
+            "speed_tag": "Speed Tag",
+            "mach_scarf": "Mach Scarf",
+            "riolu_tail": "Riolu Tail",
+            "riolu_card": "Riolu Card",
+            "valiant_rock": "Valiant Rock",
+            "emit_ring": "Emit Ring",
+            "lucario_fang": "Lucario Fang",
+            "lucario_card": "Lucario Card",
+            "pledge_rock": "Pledge Rock",
+            "ravage_ring": "Ravage Ring",
+            "mantyke_beam": "Mantyke Beam",
+            "mantyke_card": "Mantyke Card",
+            "waft_rock": "Waft Rock",
+            "ocean_bow": "Ocean Bow",
+            "mantine_foam": "Mantine Foam",
+            "mantine_card": "Mantine Card",
+            "sunset_rock": "Sunset Rock",
+            "horizon_bow": "Horizon Bow",
+            "phione_song": "Phione Song",
+            "phione_card": "Phione Card",
+            "wave_jewel": "Wave Jewel",
+            "ripple_cape": "Ripple Cape",
+            "vulpix_tail": "Vulpix Tail",
+            "vulpix_card": "Vulpix Card",
+            "vulpix_tag": "Vulpix Tag",
+            "glowing_bow": "Glowing Bow",
+            "nine_hair": "Nine-Hair",
+            "nine_card": "Nine-Card",
+            "nine_seal": "Nine-Seal",
+            "afire_collar": "Afire Collar",
+            "phanpy_claw": "Phanpy Claw",
+            "phanpy_card": "Phanpy Card",
+            "phanpy_tag": "Phanpy Tag",
+            "value_ruff": "Value Ruff",
+            "donphan_fang": "Donphan Fang",
+            "donphan_card": "Donphan Card",
+            "don_crest": "Don-Crest",
+            "armor_scarf": "Armor Scarf",
+            "cater_belt": "Cater-Belt",
+            "defense_bow": "Defense Bow",
+            "glittery_bow": "Glittery Bow",
+            "weedle_bow": "Weedle Bow",
+            "kakuna_scarf": "Kakuna Scarf",
+            "charge_scarf": "Charge Scarf",
+            "pidgey_bow": "Pidgey Bow",
+            "pidgeo_scarf": "Pidgeo-Scarf",
+            "pidgeot_torc": "Pidgeot Torc",
+            "ratta_scarf": "Ratta-Scarf",
+            "overcome_bow": "Overcome Bow",
+            "quirky_bow": "Quirky Bow",
+            "wing_scarf": "Wing Scarf",
+            "leash_bow": "Leash Bow",
+            "shock_ruff": "Shock Ruff",
+            "sand_scarf": "Sand-Scarf",
+            "sandy_torc": "Sandy Torc",
+            "pointy_scarf": "Pointy Scarf",
+            "return_scarf": "Return Scarf",
+            "impact_torc": "Impact Torc",
+            "halve_scarf": "Halve Scarf",
+            "thorny_scarf": "Thorny Scarf",
+            "king_sash": "King Sash",
+            "dodge_bow": "Dodge Bow",
+            "absorb_scarf": "Absorb Scarf",
+            "odd_bow": "Odd Bow",
+            "guard_hat": "Guard Hat",
+            "aroma_scarf": "Aroma Scarf",
+            "moving_scarf": "Moving Scarf",
+            "firm_hat": "Firm Hat",
+            "gaze_goggles": "Gaze Goggles",
+            "venomoth_bow": "Venomoth Bow",
+            "diglett_hat": "Diglett Hat",
+            "dugtrio_bow": "Dugtrio Bow",
+            "psyduck_hat": "Psyduck Hat",
+            "paddle_scarf": "Paddle Scarf",
+            "mankey_torc": "Mankey Torc",
+            "nullify_belt": "Nullify Belt",
+            "growl_scarf": "Growl-Scarf",
+            "legend_bow": "Legend Bow",
+            "damp_bow": "Damp Bow",
+            "poli_bow": "Poli-Bow",
+            "bold_belt": "Bold Belt",
+            "predict_torc": "Predict Torc",
+            "psychic_torc": "Psychic Torc",
+            "sparkle_ruff": "Sparkle Ruff",
+            "impish_band": "Impish Band",
+            "strong_belt": "Strong Belt",
+            "machamp_belt": "Machamp Belt",
+            "bell_bow": "Bell-Bow",
+            "digest_scarf": "Digest Scarf",
+            "victree_torc": "Victree-Torc",
+            "tangle_bow": "Tangle Bow",
+            "tenta_cape": "Tenta-Cape",
+            "geodude_torc": "Geodude Torc",
+            "rocky_torc": "Rocky Torc",
+            "rugged_sash": "Rugged Sash",
+            "heated_bow": "Heated Bow",
+            "sunlight_bow": "Sunlight Bow",
+            "slowpoke_hat": "Slowpoke Hat",
+            "slow_scarf": "Slow-Scarf",
+            "magne_torc": "Magne-Torc",
+            "magneton_bow": "Magneton Bow",
+            "bullseye_bow": "Bullseye Bow",
+            "buddy_torc": "Buddy Torc",
+            "fight_torc": "Fight Torc",
+            "gentle_bow": "Gentle Bow",
+            "north_torc": "North Torc",
+            "grimy_scarf": "Grimy Scarf",
+            "slimy_bow": "Slimy Bow",
+            "shell_torc": "Shell-Torc",
+            "cover_armor": "Cover Armor",
+            "gastly_veil": "Gastly Veil",
+            "slip_scarf": "Slip Scarf",
+            "sunglasses": "Sunglasses",
+            "trust_brooch": "Trust Brooch",
+            "drowzee_tie": "Drowzee Tie",
+            "dream_coin": "Dream Coin",
+            "krabby_bow": "Krabby Bow",
+            "super_sash": "Super Sash",
+            "ball_scarf": "Ball Scarf",
+            "electro_bow": "Electro-Bow",
+            "repel_scarf": "Repel Scarf",
+            "exeggu_sash": "Exeggu-Sash",
+            "cubone_scarf": "Cubone Scarf",
+            "marowak_torc": "Marowak Torc",
+            "licky_scarf": "Licky Scarf",
+            "koffing_bow": "Koffing Bow",
+            "weez_scarf": "Weez-Scarf",
+            "solid_shield": "Solid Shield",
+            "pierce_drill": "Pierce Drill",
+            "sticky_bow": "Sticky Bow",
+            "kang_apron": "Kang-Apron",
+            "horsea_bow": "Horsea Bow",
+            "swirl_scarf": "Swirl Scarf",
+            "goldeen_bow": "Goldeen Bow",
+            "seaking_bow": "Seaking Bow",
+            "recover_torc": "Recover Torc",
+            "starmie_belt": "Starmie Belt",
+            "pinsir_sash": "Pinsir Sash",
+            "rushing_bow": "Rushing Bow",
+            "magikarp_bow": "Magikarp Bow",
+            "tempest_sash": "Tempest Sash",
+            "ditto_torc": "Ditto Torc",
+            "ai_brooch": "AI Brooch",
+            "spike_brooch": "Spike Brooch",
+            "aged_scarf": "Aged Scarf",
+            "kabuto_hat": "Kabuto Hat",
+            "kabu_torc": "Kabu-Torc",
+            "old_brooch": "Old Brooch",
+            "dragon_sash": "Dragon Sash",
+            "aloft_mantle": "Aloft Mantle",
+            "mirage_cape": "Mirage Cape",
+            "sentret_ruff": "Sentret Ruff",
+            "body_collar": "Body Collar",
+            "expose_specs": "Expose Specs",
+            "noctowl_torc": "Noctowl Torc",
+            "morning_bow": "Morning Bow",
+            "ledian_bow": "Ledian Bow",
+            "spina_scarf": "Spina-Scarf",
+            "ariados_bow": "Ariados Bow",
+            "slash_bow": "Slash Bow",
+            "shine_torc": "Shine Torc",
+            "lanturn_bow": "Lanturn Bow",
+            "lively_scarf": "Lively Scarf",
+            "xatu_bow": "Xatu Bow",
+            "wool_bow": "Wool Bow",
+            "fluffy_scarf": "Fluffy Scarf",
+            "sacred_scarf": "Sacred Scarf",
+            "bright_tiara": "Bright Tiara",
+            "rain_crown": "Rain Crown",
+            "zephyr_bow": "Zephyr Bow",
+            "skip_scarf": "Skip-Scarf",
+            "cotton_torc": "Cotton Torc",
+            "revenge_ruff": "Revenge Ruff",
+            "hasty_bow": "Hasty Bow",
+            "sun_scarf": "Sun Scarf",
+            "chitin_bow": "Chitin Bow",
+            "wooper_bow": "Wooper Bow",
+            "quag_torc": "Quag-Torc",
+            "murkrow_hat": "Murkrow Hat",
+            "king_cap": "King Cap",
+            "misdrea_cape": "Misdrea-Cape",
+            "cryptic_sash": "Cryptic Sash",
+            "reverse_bow": "Reverse Bow",
+            "robust_bow": "Robust Bow",
+            "dense_poncho": "Dense Poncho",
+            "escape_scarf": "Escape Scarf",
+            "takeoff_ruff": "Takeoff Ruff",
+            "quartz_torc": "Quartz Torc",
+            "snub_cape": "Snub-Cape",
+            "stern_sash": "Stern Sash",
+            "qwilfish_bow": "Qwilfish Bow",
+            "shuckle_bow": "Shuckle Bow",
+            "horn_torc": "Horn Torc",
+            "lava_bow": "Lava Bow",
+            "torrid_scarf": "Torrid Scarf",
+            "frigid_bow": "Frigid Bow",
+            "frost_torc": "Frost Torc",
+            "eager_brooch": "Eager Brooch",
+            "reach_bow": "Reach Bow",
+            "psy_bow": "Psy Bow",
+            "snow_brooch": "Snow Brooch",
+            "skar_cape": "Skar-Cape",
+            "dark_choker": "Dark Choker",
+            "pit_fang": "Pit Fang",
+            "tornado_bow": "Tornado Bow",
+            "virtual_bow": "Virtual Bow",
+            "delusion_bow": "Delusion Bow",
+            "paint_scarf": "Paint Scarf",
+            "milky_scarf": "Milky Scarf",
+            "larvitar_bow": "Larvitar Bow",
+            "pupita_scarf": "Pupita-Scarf",
+            "crash_claw": "Crash Claw",
+            "pooch_collar": "Pooch-Collar",
+            "dark_fang": "Dark Fang",
+            "merry_scarf": "Merry Scarf",
+            "linoone_ruff": "Linoone Ruff",
+            "wurmple_bow": "Wurmple Bow",
+            "tough_scarf": "Tough Scarf",
+            "vivid_silk": "Vivid Silk",
+            "guard_bow": "Guard Bow",
+            "dustox_bow": "Dustox Bow",
+            "kelp_hat": "Kelp Hat",
+            "jolly_scarf": "Jolly Scarf",
+            "ludicolo_hat": "Ludicolo Hat",
+            "seedot_hat": "Seedot Hat",
+            "nuzleaf_bow": "Nuzleaf Bow",
+            "shiftry_belt": "Shiftry Belt",
+            "taillow_bow": "Taillow Bow",
+            "midair_scarf": "Midair Scarf",
+            "wingull_bow": "Wingull Bow",
+            "stock_scarf": "Stock Scarf",
+            "sensing_hat": "Sensing Hat",
+            "magical_bow": "Magical Bow",
+            "caring_scarf": "Caring Scarf",
+            "bliss_scarf": "Bliss Scarf",
+            "blocking_bow": "Blocking Bow",
+            "mobile_bow": "Mobile Bow",
+            "thwart_bow": "Thwart Bow",
+            "slak_scarf": "Slak-Scarf",
+            "vigor_sash": "Vigor Sash",
+            "lazy_ruff": "Lazy Ruff",
+            "novice_scarf": "Novice Scarf",
+            "ninja_ruff": "Ninja Ruff",
+            "awe_mantle": "Awe Mantle",
+            "good_earring": "Good Earring",
+            "nice_bangle": "Nice Bangle",
+            "great_torc": "Great Torc",
+            "makuhit_belt": "Makuhit-Belt",
+            "thrust_belt": "Thrust Belt",
+            "nose_torc": "Nose-Torc",
+            "sable_scope": "Sable-Scope",
+            "deceit_mask": "Deceit Mask",
+            "iron_torc": "Iron Torc",
+            "metal_bangle": "Metal Bangle",
+            "iron_helmet": "Iron Helmet",
+            "intuit_bow": "Intuit Bow",
+            "ponder_sash": "Ponder Sash",
+            "punish_torc": "Punish Torc",
+            "protect_mask": "Protect Mask",
+            "neon_scarf": "Neon Scarf",
+            "evening_bow": "Evening Bow",
+            "thorned_torc": "Thorned Torc",
+            "gulpin_bow": "Gulpin Bow",
+            "swalot_belt": "Swalot Belt",
+            "carva_sash": "Carva-Sash",
+            "vicious_bow": "Vicious Bow",
+            "spout_scarf": "Spout Scarf",
+            "huge_bow": "Huge Bow",
+            "numel_bow": "Numel Bow",
+            "erupt_scarf": "Erupt Scarf",
+            "sooty_sash": "Sooty Sash",
+            "spring_bow": "Spring Bow",
+            "scheme_scarf": "Scheme Scarf",
+            "hula_bow": "Hula Bow",
+            "desert_bow": "Desert Bow",
+            "vibra_scarf": "Vibra Scarf",
+            "red_glasses": "Red Glasses",
+            "desert_sash": "Desert Sash",
+            "cacturne_hat": "Cacturne Hat",
+            "tuft_bow": "Tuft Bow",
+            "cloud_ruff": "Cloud Ruff",
+            "strong_sash": "Strong Sash",
+            "seviper_bow": "Seviper Bow",
+            "lunaton_torc": "Lunaton-Torc",
+            "solrock_bow": "Solrock Bow",
+            "soak_scarf": "Soak Scarf",
+            "whiscash_bow": "Whiscash Bow",
+            "bossy_scarf": "Bossy Scarf",
+            "cower_sash": "Cower Sash",
+            "bal_brooch": "Bal-Brooch",
+            "claydol_torc": "Claydol Torc",
+            "bind_scarf": "Bind Scarf",
+            "cradily_bow": "Cradily Bow",
+            "guard_claw": "Guard Claw",
+            "rigid_cape": "Rigid Cape",
+            "admire_scarf": "Admire Scarf",
+            "grace_scarf": "Grace Scarf",
+            "kecleon_torc": "Kecleon Torc",
+            "shuppet_cape": "Shuppet Cape",
+            "ominous_torc": "Ominous Torc",
+            "duskull_ruff": "Duskull Ruff",
+            "illusion_bow": "Illusion Bow",
+            "tropius_bow": "Tropius Bow",
+            "chime_scarf": "Chime-Scarf",
+            "perish_torc": "Perish Torc",
+            "chilly_hat": "Chilly Hat",
+            "hail_scarf": "Hail Scarf",
+            "sleet_bow": "Sleet Bow",
+            "safe_scarf": "Safe Scarf",
+            "walrein_torc": "Walrein Torc",
+            "clam_brooch": "Clam-Brooch",
+            "deep_torc": "Deep Torc",
+            "gore_scarf": "Gore-Scarf",
+            "reli_torc": "Reli-Torc",
+            "luvdisc_torc": "Luvdisc Torc",
+            "crag_helmet": "Crag Helmet",
+            "outlast_bow": "Outlast Bow",
+            "sala_cape": "Sala-Cape",
+            "beldum_torc": "Beldum Torc",
+            "metang_scarf": "Metang Scarf",
+            "meta_torc": "Meta-Torc",
+            "starly_bow": "Starly Bow",
+            "regret_torc": "Regret Torc",
+            "guts_sash": "Guts Sash",
+            "still_bow": "Still Bow",
+            "kricke_torc": "Kricke-Torc",
+            "budew_scarf": "Budew Scarf",
+            "bouquet_cape": "Bouquet Cape",
+            "hard_helmet": "Hard Helmet",
+            "skull_helmet": "Skull Helmet",
+            "rebound_bow": "Rebound Bow",
+            "block_brooch": "Block Brooch",
+            "straw_cape": "Straw Cape",
+            "worma_bow": "Worma-Bow",
+            "mothim_bow": "Mothim Bow",
+            "nectar_bow": "Nectar Bow",
+            "vespi_torc": "Vespi-Torc",
+            "awake_bow": "Awake Bow",
+            "gastro_torc": "Gastro-Torc",
+            "ambipom_bow": "Ambipom Bow",
+            "defrost_ruff": "Defrost Ruff",
+            "allure_coat": "Allure Coat",
+            "magic_hat": "Magic Hat",
+            "honch_cape": "Honch-Cape",
+            "glameow_bow": "Glameow Bow",
+            "scary_belt": "Scary Belt",
+            "ching_torc": "Ching-Torc",
+            "stinky_scarf": "Stinky Scarf",
+            "stench_sash": "Stench Sash",
+            "image_brooch": "Image Brooch",
+            "mirror_torc": "Mirror Torc",
+            "chatot_scarf": "Chatot Scarf",
+            "thick_scarf": "Thick Scarf",
+            "grit_veil": "Grit Veil",
+            "skorupi_bow": "Skorupi Bow",
+            "dust_scarf": "Dust Scarf",
+            "croa_torc": "Croa-Torc",
+            "toxi_belt": "Toxi-Belt",
+            "carni_bow": "Carni-Bow",
+            "swim_bow": "Swim Bow",
+            "lumi_torc": "Lumi-Torc",
+            "snowy_torc": "Snowy Torc",
+            "frozen_cape": "Frozen Cape",
+            "builder_sash": "Builder Sash",
+            "flabby_belt": "Flabby Belt",
+            "rhyperi_torc": "Rhyperi-Torc",
+            "clinging_bow": "Clinging Bow",
+            "yanmega_bow": "Yanmega Bow",
+            "gliscor_cape": "Gliscor Cape",
+            "glacier_cape": "Glacier Cape",
+            "best_scarf": "Best Scarf",
+            "gallant_torc": "Gallant Torc",
+            "probo_hat": "Probo-Hat",
+            "unlucky_sash": "Unlucky Sash",
+            "froslass_bow": "Froslass Bow",
+            "purify_veil": "Purify Veil",
+            "pixie_silk": "Pixie Silk",
+            "fairy_dust": "Fairy Dust",
+            "fairy_gem": "Fairy Gem",
+            "pixie_globe": "Pixie Globe"
+        },
+        "tm": "TM {{move}}",
+        "wallpaper": "{{theme}} Wallpaper",
+        "floor": "{{theme}} Floor",
+        "kitchen": {
+            "steak": "Steak",
+            "batter": "Hotcake Batter"
         }
     }
 }

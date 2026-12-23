@@ -4,11 +4,19 @@ import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
+import { PIT_NAME } from '../../shared/config/pit-config';
 import { ITEM_REGISTRY } from '../../shared/config/item-registry';
 import { FISHING_PRIZES } from '../../shared/config/fishing/fishing.config';
 import { EVOLUTION_STALL_DUNGEONS, floorStallStock } from '../../shared/config/shops/evolution-stall.config';
-import { dungeonShopStock } from '../../shared/config/shops/kecleon-shop.config';
-import { CAMP_WARE_ID, TERRAIN_WARE_ID, dailyShopCandidates, dailyShopStock, groundShelf } from '../../shared/config/shops/shop.config';
+import { dungeonBuyPrice, dungeonShopStock } from '../../shared/config/shops/kecleon-shop.config';
+import {
+    CAMP_WARE_ID, TERRAIN_WARE_ID, dailyShopCandidates, dailyShopStock, dailyShopStockSizes, groundShelf,
+} from '../../shared/config/shops/shop.config';
+import { TM_TIERS, allTms, isTmStall, tmStallStock, tmTier } from '../../shared/config/shops/tm-stall.config';
+import { CRAFT_RECIPES } from '../../shared/config/craft-recipes.config';
+import { MAX_LEVEL } from '../../shared/types/pokemon';
+import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
+import { hash32 } from '../../shared/lib/util/rng';
 import { claimYardPrize, emptyYardRecords } from '../../shared/lib/minigames/yard-tickets';
 import { buyPrize, emptyFishingRecord } from '../../shared/lib/fishing-records/fishing-records';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
@@ -16,10 +24,11 @@ import { splitCarriedSpend } from '../dungeon/lib/carried-money';
 import { CAFE_COSMETICS } from '../restaurant/config/restaurant-quests.config';
 import { CLUB_BAR } from '../rhythm/config/rhythm.config';
 import { YARD_PRIZES } from '../town/config/yard-prizes';
-import { WIKI_SECTIONS } from './wiki.content';
+import { TM_MATERIAL_ROUTE, TM_SCROLL_MATERIALS, WIKI_SECTIONS } from './wiki.content';
 import type { WikiTopic } from './wiki.models';
 import {
-    GUIDE_CONTROLS_URL, GUIDE_SETTINGS_URL, PURSE_NAMES, SHOPS_SECTION, SHOPS_SECTION_ID, SHOP_ROWS, SHOP_TABLE, type Purse,
+    GUIDE_CONTROLS_URL, GUIDE_SETTINGS_URL, PURSE_NAMES, SHOPS_SECTION, SHOPS_SECTION_ID, SHOP_ROWS, SHOP_TABLE,
+    TM_CATALOG_SIZE, TM_COUNTER_LOW, TM_TIER_WORDS, TM_TUTOR_PRICE_WORDS, materialBundle, type Purse,
 } from './wiki-shops.content';
 
 /** A shipped source file, read from the app root or the superproject root. */
@@ -100,6 +109,20 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             for (const [id] of dailyShopCandidates('tms')) expect(ITEM_REGISTRY[id].category, id).toBe('tm');
         });
 
+        it('states the purple counter’s shelf against the whole TM catalog, and points to Electivire for one move', () => {
+            const tms = row('kecleon-tms').what;
+            expect(TM_CATALOG_SIZE).toBe(allTms().length);
+            const shelf = dailyShopStockSizes('tms', 0);
+            expect(tms).toContain(`${Math.min(...shelf)} to ${Math.max(...shelf)} discs of the ${TM_CATALOG_SIZE.toLocaleString('en')} there are`);
+            // No rank lifts the shelf past its maximum, so the count holds for every team.
+            for (let tier = 0; tier <= 30; tier++) expect(Math.max(...dailyShopStockSizes('tms', tier))).toBe(Math.max(...shelf));
+            // The counter draws from the same catalog, so "rarely there" is the shelf's share of it.
+            const sold = new Set(allTms().map(item => item.id));
+            for (const [id] of dailyShopCandidates('tms')) expect(sold.has(id), id).toBe(true);
+            expect(Math.max(...shelf) / TM_CATALOG_SIZE).toBeLessThan(0.05);
+            expect(tms.includes('Electivire on the Guild Grounds teaches it with no disc')).toBe(BALANCE.tmSupply.tutorEnabled);
+        });
+
         it('sells every Mega stone at the Mega counter, every day', () => {
             const megas = Object.values(ITEM_REGISTRY).filter(item => item.megaStone).map(item => item.id).sort();
             expect(dailyShopStock('2026-12-09', 1, 'megas').map(entry => entry.itemKey).sort()).toEqual(megas);
@@ -159,6 +182,45 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
                 .toMatch(/await this\.save\.spendMoney\(cost\)/);
         });
 
+        it('prices Electivire’s TM page per tier in crafted materials, named from the registry, while the page is on', () => {
+            const tutor = row('move-tutor').what;
+            expect(tutor.includes('His TM page')).toBe(BALANCE.tmSupply.tutorEnabled);
+            if (!BALANCE.tmSupply.tutorEnabled) return;
+            expect(tutor).toContain(TM_TUTOR_PRICE_WORDS);
+            for (const tier of TM_TIERS) {
+                const cost = BALANCE.tmSupply.tutorCost[tier];
+                expect(tutor).toContain(`${materialBundle(cost)} for a tier ${tier} move (${TM_TIER_WORDS[tier]})`);
+                for (const input of cost) {
+                    expect(tutor).toContain(`${ITEM_REGISTRY[input.itemId].name} ×${input.qty}`);
+                    // Crafted, never a raw find: some recipe makes every material he asks for.
+                    expect(CRAFT_RECIPES.some(r => r.output.kind === 'item' && r.output.id === input.itemId), input.itemId).toBe(true);
+                }
+            }
+            expect(materialBundle([{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }])).toBe(`${ITEM_REGISTRY['plank'].name} ×5 and ${ITEM_REGISTRY['nails'].name} ×5`);
+            expect(source('features/town/lib/tm-tutor.ts')).toMatch(/return BALANCE\.tmSupply\.tutorCost\[tmTier\(item\)\]/);
+        });
+
+        it('describes each TM tier by the discs it holds', () => {
+            const moves = pmdGenerations.get(9).moves;
+            const discs = (tier: number) => allTms().filter(item => tmTier(item) === tier).map(item => {
+                if (item.effect.kind !== 'teach-move') throw new Error(item.id);
+                const move = moves.get(item.effect.move);
+                if (!move) throw new Error(`${item.id}: no move ${item.effect.move}`);
+                return move;
+            });
+            const status = (tier: number) => discs(tier).filter(m => m.category === 'Status').length;
+            // 1: mostly status moves.
+            expect(status(1) / discs(1).length).toBeGreaterThan(0.5);
+            // 2: most attacks — more attacking discs than any other tier.
+            const attacks = (tier: number) => discs(tier).length - status(tier);
+            expect(attacks(2)).toBeGreaterThan(attacks(1) + attacks(3));
+            // 3: the strongest attacks — none is a status move, and none is weaker than tier 2's median.
+            expect(status(3)).toBe(0);
+            const power2 = discs(2).map(m => m.basePower).sort((a, b) => a - b);
+            const median2 = power2[Math.floor(power2.length / 2)];
+            for (const move of discs(3)) expect(move.basePower, move.name).toBeGreaterThanOrEqual(median2);
+        });
+
         it('sells Spinda’s cosmetics at CAFE_COSMETICS prices, from carried Poké', () => {
             const prices = CAFE_COSMETICS.map(c => c.price).filter(p => p > 0);
             expect(row('cafe-board').what).toContain(`${Math.min(...prices).toLocaleString('en')} to ${poke(Math.max(...prices))}`);
@@ -208,6 +270,20 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             for (const id of ['floor-shop', 'evolution-stall', 'secret-bazaar']) expect(row(id).pays).toBe('carried');
         });
 
+        it('lists the Pit’s rest-floor relearner while rest floors are on, at BALANCE.pitRest’s price and limits (doc 97 §3)', () => {
+            const { enabled, minGapFloors, maxGapFloors, relearnCost, maxMovePower, movesPerRun } = BALANCE.pitRest;
+            const tutor = SHOP_ROWS.find(r => r.id === 'pit-tutor');
+            expect(!!tutor).toBe(enabled);
+            if (!tutor) return;
+            expect(tutor.pays).toBe('carried');
+            expect(tutor.where).toBe(`The ${PIT_NAME}, every ${minGapFloors} to ${maxGapFloors} floors`);
+            expect(tutor.what).toContain(`back for that run only, ${poke(relearnCost)}`);
+            expect(tutor.what).toContain(`power ${maxMovePower} or less`);
+            expect(tutor.what).toContain(`can buy ${movesPerRun} ${movesPerRun === 1 ? 'move' : 'moves'} a run`);
+            // Paid as a floor shop is: the run's Poké, then the Poké brought in.
+            expect(source('features/dungeon/lib/progression/pit-tutor.ts')).toMatch(/purse\.spendCarriedMoney\(price\)/);
+        });
+
         it('counts the dungeons with an evolution stall, and stocks it with evolution items alone', () => {
             const dungeons = Object.keys(EVOLUTION_STALL_DUNGEONS);
             expect(row('evolution-stall').where).toBe(`Some floors of ${dungeons.length} dungeons`);
@@ -221,8 +297,78 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(seen).toBeGreaterThan(0);
         });
 
+        it('opens TM stalls by tier at BALANCE.tmSupply’s dungeon levels, with its stock size and prices', () => {
+            const { minDungeonLevel, stallStockSize, stallBasePrice } = BALANCE.tmSupply;
+            const stall = row('tm-stall');
+            expect(stall.pays).toBe('carried');
+            expect(stall.where).toBe(`Some dungeon floors, from dungeon level ${minDungeonLevel[1]}`);
+            for (const tier of TM_TIERS) {
+                expect(stall.what).toContain(`${tier === TM_TIERS[0] ? 'Tier' : 'tier'} ${tier} discs (${TM_TIER_WORDS[tier]}) from dungeon level ${minDungeonLevel[tier]}`);
+            }
+            expect(stall.what).toContain(`${stallStockSize.min} to ${stallStockSize.max} discs, one of each`);
+            const bases = TM_TIERS.map(tier => stallBasePrice[tier]);
+            expect(stall.what).toContain(`${Math.min(...bases).toLocaleString('en')} to ${poke(Math.max(...bases))} a disc`);
+            expect(stall.what).toContain(`the town counter asks ${poke(TM_COUNTER_LOW)} or more`);
+            // None below tier 1's level, and from there a shelf of the stated size at its tier's base, marked up by depth.
+            const seeds = Array.from({ length: 400 }, (_, i) => hash32(0x51a1 + i));
+            expect(seeds.some(seed => isTmStall('tiny-woods', seed, minDungeonLevel[1] - 1))).toBe(false);
+            expect(seeds.some(seed => isTmStall('tiny-woods', seed, minDungeonLevel[1]))).toBe(true);
+            for (const dl of [minDungeonLevel[1], minDungeonLevel[2], minDungeonLevel[3]]) {
+                const stock = tmStallStock(seeds[0], dl);
+                expect(stock.length).toBeGreaterThanOrEqual(stallStockSize.min);
+                expect(stock.length).toBeLessThanOrEqual(stallStockSize.max);
+                for (const entry of stock) {
+                    const tier = tmTier(ITEM_REGISTRY[entry.itemKey]);
+                    expect(dl, entry.itemKey).toBeGreaterThanOrEqual(minDungeonLevel[tier]);
+                    expect(entry.buyPrice, entry.itemKey).toBe(dungeonBuyPrice(stallBasePrice[tier], dl));
+                }
+            }
+            // "Far cheaper than in town" at every dungeon level there is.
+            expect(TM_COUNTER_LOW).toBe(Math.min(...allTms().map(item => item.buyPrice)));
+            for (const tier of TM_TIERS) expect(dungeonBuyPrice(stallBasePrice[tier], MAX_LEVEL)).toBeLessThan(TM_COUNTER_LOW);
+        });
+
         it('names the Secret Bazaar’s keepers as BAZAAR_STALLS does', () => {
             for (const stall of BAZAAR_STALLS) expect(row('secret-bazaar').what).toContain(stall.species);
+        });
+    });
+
+    describe('where a TM comes from (parent #6397)', () => {
+        const relearning = WIKI_SECTIONS.flatMap(s => s.topics).find(t => t.title === 'Relearning and linking moves')!;
+        const text = topicText(relearning);
+
+        it('gives the TM page a paragraph while it is on, with the prices by tier', () => {
+            expect(text.includes('Electivire’s TM page')).toBe(BALANCE.tmSupply.tutorEnabled);
+            if (BALANCE.tmSupply.tutorEnabled) expect(text).toContain(TM_TUTOR_PRICE_WORDS);
+        });
+
+        it('walks the crafting route as CRAFT_RECIPES makes each material', () => {
+            if (!BALANCE.tmSupply.tutorEnabled) return;
+            const name = (id: string) => ITEM_REGISTRY[id].name;
+            const recipe = (id: string) => CRAFT_RECIPES.find(r => r.output.kind === 'item' && r.output.id === id)!;
+            // Nails from an Iron Ingot, the ingot from ore at the Anvil, cloth at the Loom, glass at the Potter’s Wheel.
+            expect(recipe('nails').inputs.map(i => i.itemId)).toEqual(['iron_ingot']);
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('nails')} from ${name('iron_ingot')} at the Crafting Table`);
+            expect(recipe('iron_ingot').station).toBe('anvil');
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('iron_ingot')} from ${name('iron_ore')} at the Anvil`);
+            expect(recipe('cloth').station).toBe('loom');
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('cloth')} from ${name('plant_fiber')} at the Loom`);
+            expect(recipe('glass').station).toBe('potter');
+            expect(TM_MATERIAL_ROUTE).toContain(`${name('glass')} from ${name('sand')} at the Potter’s Wheel`);
+            // Every material any price names is on the route, and the scroll recipes are named as such.
+            const asked = new Set(Object.values(BALANCE.tmSupply.tutorCost).flat().map(i => name(i.itemId)));
+            for (const material of asked) expect(TM_MATERIAL_ROUTE.some(line => line.startsWith(`${material} from `)), material).toBe(true);
+            for (const id of ['iron_ingot', 'cloth', 'glass']) {
+                expect(recipe(id).learn).toBe('scroll');
+                expect(TM_SCROLL_MATERIALS).toContain(name(id));
+            }
+            expect(TM_SCROLL_MATERIALS).not.toContain(name('nails'));
+            for (const line of TM_MATERIAL_ROUTE) expect(text).toContain(line);
+        });
+
+        it('links the shops and the crafting sections', () => {
+            const links = (relearning.links ?? []).map(l => l.href);
+            expect(links).toEqual(expect.arrayContaining([`/wiki#${SHOPS_SECTION_ID}`, '/wiki#crafting']));
         });
     });
 

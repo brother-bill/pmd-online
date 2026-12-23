@@ -5,12 +5,13 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { claimRewardScene } from '../../../dungeon/lib/missions/claim-reward-scene';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { rewardSceneSkip, type RewardSceneSkip } from '../../../story/lib/reward-scene';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { TurnInSummaryDialogComponent } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary-dialog.component';
 import { turnInSummary, type TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
+import { BoardRecruitOfferService } from './board-recruit-offer.service';
 import { MissionPayoutService } from './mission-payout.service';
 import { MissionTurnInService, type BatchTurnIn, type TurnInPaid } from './mission-turn-in.service';
 
@@ -42,16 +43,20 @@ export interface ArrivalTurnInHost {
  * 3. ONE "Jobs turned in" summary (`TurnInSummaryDialogComponent`): the
  *    totals, and every job that was not paid.
  * 4. The rank-ups, every tier every job crossed.
+ * 5. A rescued Pokémon's ask, for each paid daily rescue whose "???" was
+ *    the client (`BoardRecruitOfferService`, owner 2026-12-21: "It should
+ *    ask to join the team after the turn-in"), oldest job first.
  *
  * The scenes are presentation: every job was paid in step 1, and nothing
- * here pays. Items are owed, never placed here: the drain that follows
- * places them, with at most one make-room panel. Nothing is shown when
- * nothing finished.
+ * here pays; step 5 adds a Pokémon only on the player's Yes. Items are
+ * owed, never placed here: the drain that follows places them, with at most
+ * one make-room panel. Nothing is shown when nothing finished.
  */
 @Injectable({ providedIn: 'root' })
 export class ArrivalTurnInService {
     private readonly turnIns = inject(MissionTurnInService);
     private readonly payout = inject(MissionPayoutService);
+    private readonly recruitOffers = inject(BoardRecruitOfferService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly storyQuests = inject(StoryQuestService);
     private readonly dialogs = inject(DialogService);
@@ -92,6 +97,10 @@ export class ArrivalTurnInService {
             const summary = turnInSummary(results, (key, params) => this.t(key, params));
             if (summary) await this.showSummary(summary);
             if (host.alive()) await this.payout.showRankUps(paid.flatMap(turnIn => turnIn.payment.crossed));
+            for (const { recruit } of paid) {
+                if (!host.alive()) return results;
+                if (recruit) await this.recruitOffers.ask(recruit).catch(this.crashReports.reportRejection('hub/turn-in-recruit'));
+            }
             return results;
         } finally {
             host.holdWalker(false);
@@ -100,13 +109,13 @@ export class ArrivalTurnInService {
 
     /** One paid job's reward scene at the arrival: the thanks, a quest's outro, the handout (doc 82 §3). */
     private async playScene(turnIn: TurnInPaid, skip: RewardSceneSkip): Promise<void> {
-        const { quest, mission, bonusItem, treasure, pointsOnly, rpWithheld } = turnIn;
+        const { quest, mission, bonusItem, treasure, dust, pointsOnly, rpWithheld } = turnIn;
         const outro = quest ? this.storyQuests.lines(quest.outro, await this.storyQuests.lineParams()) : undefined;
         const scene = claimRewardScene(
             { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
             outro,
-            itemId => getItemDef(itemId)?.name ?? itemId,
-            { pointsOnly, rpWithheld, treasure },
+            itemId => itemNameText(itemId, (key, params) => this.t(key, params)),
+            { pointsOnly, rpWithheld, treasure, dust },
         );
         await this.rewardScene.play({ ...scene, skip }).catch(this.crashReports.reportRejection('hub/turn-in-scene'));
     }

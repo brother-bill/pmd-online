@@ -171,6 +171,13 @@ export interface ChatterRequires {
 /** Chime's absence from the party post (`party-post-keeper.ts`): the empty post to its return. */
 const CHIME_AWAY = { from: PARTY_POST_HANDOVER_BEAT, until: PARTY_POST_RETURN_BEAT } as const;
 
+/**
+ * Zangoose behind the party post: the same window, the other way round. Its
+ * keeper lines end when Chime comes back at `epilogue.post` (in-game report
+ * on 2026.12.19: the counting line still played after Chime's return).
+ */
+const ZANGOOSE_KEEPS: ChatterRequires = { beats: [PARTY_POST_HANDOVER_BEAT], notBeats: [PARTY_POST_RETURN_BEAT] };
+
 export interface ChatterDef {
     id: string;
     /**
@@ -595,21 +602,22 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         lines: 1,
         requires: { beats: ['act3.square-skips'] },
     },
-    // Zangoose keeps the party post (A3-3a on); the 'party' speaker is
-    // Zangoose by then (`partyPostKeeper`).
+    // Zangoose keeps the party post from A3-3a until Act 4's epilogue gives
+    // it back to Chime; the 'party' speaker is Zangoose only in that window
+    // (`partyPostKeeper`).
     {
         id: 'act3-zangoose-post-count',
         speakers: ['party'],
         keyBase: 'story.chatter.act3-zangoose-post-count',
         lines: 2,
-        requires: { beats: ['act3.empty-post'] },
+        requires: ZANGOOSE_KEEPS,
     },
     {
         id: 'act3-zangoose-post-slips',
         speakers: ['party', 'team'],
         keyBase: 'story.chatter.act3-zangoose-post-slips',
         lines: 2,
-        requires: { beats: ['act3.empty-post'] },
+        requires: ZANGOOSE_KEEPS,
     },
     // The town guards the stash in turns once the gang joins openly (A3-4a).
     {

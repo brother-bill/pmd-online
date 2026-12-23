@@ -146,10 +146,13 @@ export interface WalkPickupFrame {
 /**
  * Which one-shot effect a `WalkEffectFrame` is: the Chimecho ring's rock
  * (`PlotScene.ringBell`), a watering's drops and splash (the owner's, or
- * a live visitor's own pour), or an emote's `Emote_*` particle over the
- * walker or a ghost (doc 23 §11.3, gap 5 of the 2026-11-18 parity audit).
+ * a live visitor's own pour), an emote's `Emote_*` particle over the
+ * walker or a ghost (doc 23 §11.3, gap 5 of the 2026-11-18 parity audit),
+ * or a piece whose strip is played by use (a diary, doc 30 A6) opening and
+ * held open while its Team Log is up (`opening`) and shutting after
+ * (`closing`, for the strip's one run, `usedStripMs`).
  */
-export type WalkEffectKind = 'ring' | 'water' | 'emote';
+export type WalkEffectKind = 'ring' | 'water' | 'emote' | 'opening' | 'closing';
 
 /**
  * A one-shot effect playing this frame. It is listed for the effect's

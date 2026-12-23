@@ -126,14 +126,15 @@ describe('who may be spawned on secondary terrain', () => {
         expect(eligible('Bidoof', 'lava')).toBe(false);
     });
 
-    it('a chasm holds whatever flies over it', () => {
+    it('a chasm holds whatever flies over it, and every Ghost', () => {
         expect(eligible('Pidgey', 'chasm')).toBe(true);
         expect(eligible('Bronzor', 'chasm')).toBe(true); // Levitate
         expect(eligible('Magikarp', 'chasm')).toBe(false);
         expect(eligible('Charmander', 'chasm')).toBe(false);
-        // Phasing is not flight: a Ghost with no Levitate falls in. (Gastly
-        // is a poor example here — it HAS Levitate, so it does cross one.)
-        expect(eligible('Shuppet', 'chasm')).toBe(false);
+        // Owner 2026-12-20, #7048 (c): a Ghost crosses on its type alone,
+        // as Explorers of Sky's intangible mobility does. Shuppet has no
+        // Levitate (Gastly has, so it would pass either way).
+        expect(eligible('Shuppet', 'chasm')).toBe(true);
         expect(eligible('Gastly', 'chasm')).toBe(true);
     });
 });
@@ -152,14 +153,16 @@ describe('the AI walks the same rules (isWalkableFor)', () => {
         expect(canEnterTile(dma.floor, bidoof, 'water')).toBe(true);
     });
 
-    it('a chasm stops everything that is not airborne — phasing included', () => {
-        const shuppet = createEntityStats('Shuppet', 10).traversal!; // Ghost, grounded
+    it('a chasm stops everything that is neither airborne nor a Ghost', () => {
+        const shuppet = createEntityStats('Shuppet', 10).traversal!; // Ghost, no Levitate
         const pidgey = createEntityStats('Pidgey', 10).traversal!;
         const bronzor = createEntityStats('Bronzor', 10).traversal!;
-        expect(canEnterTile(dma.secondary, shuppet, 'chasm')).toBe(false);
+        const bidoof = createEntityStats('Bidoof', 10).traversal!;
+        expect(canEnterTile(dma.secondary, shuppet, 'chasm')).toBe(true);
         expect(canEnterTile(dma.secondary, pidgey, 'chasm')).toBe(true);
         expect(canEnterTile(dma.secondary, bronzor, 'chasm')).toBe(true);
-        // …but a Ghost still phases through the walls beside it
+        expect(canEnterTile(dma.secondary, bidoof, 'chasm')).toBe(false);
+        // …and a Ghost still phases through the walls beside it
         expect(canEnterTile(dma.wall, shuppet, 'chasm')).toBe(true);
     });
 

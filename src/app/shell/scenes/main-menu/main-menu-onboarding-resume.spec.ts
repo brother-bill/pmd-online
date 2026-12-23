@@ -66,6 +66,7 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
         cloudSave: { readyForPlay: async () => 'guest', playMayWait: () => false },
         skipRecovery: { recoverPending: async () => true }, saveService: save, storyState,
         homeArrival: { coldStartAtHome: async () => false }, trans: { instant: (key: string) => key },
+        menuController: { setBusy: vi.fn() },
         dialogService: { open: vi.fn() }, ensureScene: vi.fn(async (key: string) => key),
         ensureCampScene: vi.fn(async () => 'Camp'), transitionToKey: vi.fn(),
     });

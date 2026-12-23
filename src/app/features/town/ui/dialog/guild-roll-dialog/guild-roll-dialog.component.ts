@@ -40,11 +40,15 @@ import {
     GUILD_OUTCOME_KEYS,
     GUILD_REPORT_OUTCOME_KEYS,
     GUILD_ROLE_KEYS,
+    LAMPKEEPERS_EMBLEM,
+    LAMPKEEPERS_EMBLEM_LABEL_KEY,
     canDemote,
     canManage,
     canPromote,
     canRemove,
     foundBlock,
+    foundRefusalField,
+    type FoundRefusal,
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
@@ -102,7 +106,12 @@ type LoadState = 'loading' | 'ready' | 'error';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, GuildEmblemComponent, GuildFoundFormComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')">
-            <h2 class="title" pmdDialogHeader>{{ t('story.guild_roll.title') }}</h2>
+            <!-- The board hangs in the Lampkeepers' hall, so its heading carries
+                 their mark, named as the guild, not as its parts. -->
+            <h2 class="title roll-title" pmdDialogHeader>
+                <app-guild-emblem class="hall-emblem" [emblem]="hallEmblem" [label]="t(hallEmblemLabelKey)" />
+                {{ t('story.guild_roll.title') }}
+            </h2>
             <p class="notice" role="status">{{ notice() }}</p>
             @if (!signedIn()) {
             <section class="view">
@@ -247,6 +256,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                     <div class="fact"><dt>{{ t(row.key) }}</dt><dd>{{ row.count }}</dd></div>
                     }
                 </dl>
+                <p class="note rescues-note">{{ t('story.guild_roll.card.rescues-note') }}</p>
 
                 <h4 class="sub-title">{{ t('story.guild_roll.card.roster') }}</h4>
                 <ul class="roster">
@@ -332,7 +342,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             <section #subview class="view found-view" [attr.aria-labelledby]="ids.heading">
                 <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.found.heading') }}</h3>
                 <p class="intro">{{ t('story.guild_roll.found.intro') }}</p>
-                <app-guild-found-form [busy]="busyOn('found')" (submitted)="found($event)" (cancelled)="go({ kind: 'roll' })" />
+                <app-guild-found-form [busy]="busyOn('found')" [refusal]="foundRefusal()" (submitted)="found($event)" (cancelled)="go({ kind: 'roll' })" />
             </section>
             }
 
@@ -414,6 +424,16 @@ type LoadState = 'loading' | 'ready' | 'error';
                 margin: 6px 0 0;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
+            }
+
+            .roll-title {
+                display: flex;
+                align-items: center;
+                gap: 0.4em;
+            }
+
+            .hall-emblem {
+                font-size: calc(32px * var(--ui-font-scale, 1));
             }
 
             .row-emblem {
@@ -592,6 +612,8 @@ export class GuildRollDialogComponent {
     protected readonly cardError = signal('');
 
     // ── founding ──
+    /** api-time's last refusal of a found, shown by the form itself (in-game report, 2026-12-19). */
+    protected readonly foundRefusal = signal<FoundRefusal | null>(null);
     private readonly charter = signal<boolean | null>(null);
     private readonly rankTier = signal<number | null>(null);
 
@@ -666,6 +688,10 @@ export class GuildRollDialogComponent {
         return guildLabel(this.trans, guild);
     }
 
+    /** The Lampkeepers' mark in the heading, and its name. */
+    protected readonly hallEmblem = LAMPKEEPERS_EMBLEM;
+    protected readonly hallEmblemLabelKey = LAMPKEEPERS_EMBLEM_LABEL_KEY;
+
     protected emblemText(emblem: GuildEmblem): string {
         return emblemLabel(this.trans, emblem);
     }
@@ -734,6 +760,7 @@ export class GuildRollDialogComponent {
     go(view: GuildRollView): void {
         this.view.set(view);
         this.notice.set('');
+        this.foundRefusal.set(null);
         if (view.kind === 'guild') void this.loadGuild(view.id);
         if (view.kind === 'invite') void this.friends.refresh();
         if (view.kind === 'roll') void this.loadPage();
@@ -832,24 +859,46 @@ export class GuildRollDialogComponent {
 
     // ── writes ──
 
-    /** One write at a time: run it, say how it went, and re-read the page it changed. */
-    private async act(key: string, run: () => Promise<GuildOutcome>, success: string, params?: Record<string, string | number>): Promise<boolean> {
+    /**
+     * One write at a time: run it, say how it went, and re-read the page it
+     * changed. `refused`, when given, says a refusal instead of the notice.
+     */
+    private async act(
+        key: string,
+        run: () => Promise<GuildOutcome>,
+        success: string,
+        params?: Record<string, string | number>,
+        refused?: (outcome: GuildOutcome) => void,
+    ): Promise<boolean> {
         if (this.busy() !== null) return false;
         this.busy.set(key);
         try {
             const outcome = await run();
-            this.say(outcome === 'ok' ? success : GUILD_OUTCOME_KEYS[outcome], params);
+            if (outcome !== 'ok' && refused) refused(outcome);
+            else this.say(outcome === 'ok' ? success : GUILD_OUTCOME_KEYS[outcome], params);
             return outcome === 'ok';
         } finally {
             this.busy.set(null);
         }
     }
 
+    /**
+     * Found from the form. A refusal is said BY the form, under the field it
+     * is about or beside Found: the notice sits at the top of the dialog, out
+     * of sight of a button at the foot of a long form, and a player saw only
+     * "Founding…" flick back to "Found the Guild" (in-game report, 2026-12-19).
+     */
     async found(request: FoundGuildRequest): Promise<void> {
-        const done = await this.act('found', () => this.guilds.found(request), 'story.guild_roll.found.done', { guild: this.label(request) });
+        this.foundRefusal.set(null);
+        const done = await this.act('found', () => this.guilds.found(request), 'story.guild_roll.found.done', { guild: this.label(request) }, outcome =>
+            this.foundRefusal.set({ field: foundRefusalField(outcome), text: this.t(GUILD_OUTCOME_KEYS[outcome]) }),
+        );
+        if (!done) return;
+        // Founded. If the standing read after it did not come back, the roll
+        // still shows it; never leave the player on a form they already sent.
         const own = this.mine()?.membership?.guild.id;
-        if (done && own !== undefined) this.go({ kind: 'guild', id: own });
-        if (done) this.say('story.guild_roll.found.done', { guild: this.label(request) });
+        this.go(own === undefined ? { kind: 'roll' } : { kind: 'guild', id: own });
+        this.say('story.guild_roll.found.done', { guild: this.label(request) });
     }
 
     protected async accept(request: GuildRequest): Promise<void> {

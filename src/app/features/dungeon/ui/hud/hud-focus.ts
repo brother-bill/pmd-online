@@ -1,5 +1,6 @@
 import type { LogLine, LogTone } from '../../../../shared/lib/log-line/log-line';
 import { isEntityRef } from '../../../../shared/lib/log-line/log-line';
+import { MOVE_WAIT_KEY } from '../../../multiplayer/lib/party-wait-lines';
 import type { ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 
 /**
@@ -76,8 +77,8 @@ export function focusFromKeyboard(el: Element): boolean {
 }
 
 /**
- * The pad's step within a group that is not a roving widget (the party
- * panel's Status, Co-op, member rows, mute toggles and collapse tab): the
+ * The pad's step within a group that is not a roving widget (the chat
+ * panel's head and footer controls around its log): the
  * next (`1`) or previous (`-1`) control Tab would reach in the same group,
  * or null at either end. A roving toolbar answers its own arrows (and leaves only its
  * current item focusable), so this never steps across one.
@@ -126,12 +127,13 @@ const IMPORTANT_TONES: ReadonlySet<LogTone> = new Set(['danger', 'levelUp', 'rew
  * Whether a log line is read out under `setting` (doc 69 §6.1): Off says
  * nothing; Everything says every line (coalesced by the announcer);
  * Important says danger, level-ups, rewards, and a `hurt` line only when the
- * Pokémon hurt is your own (the line's `name` passed as a `self` ref).
+ * Pokémon hurt is your own (the line's `name` passed as a `self` ref). It
+ * also says who a Pit party is waiting for (doc 97 §5.2), at most every 30 s.
  */
 export function logLineSpoken(line: LogLine, tone: LogTone, setting: ReadLogAloud): boolean {
     if (setting === 'off') return false;
     if (setting === 'everything') return true;
-    if (IMPORTANT_TONES.has(tone)) return true;
+    if (IMPORTANT_TONES.has(tone) || line.key.startsWith(MOVE_WAIT_KEY)) return true;
     if (tone !== 'hurt') return false;
     const name = line.params?.['name'];
     return name !== undefined && typeof name === 'object' && isEntityRef(name) && name.ref === 'self';

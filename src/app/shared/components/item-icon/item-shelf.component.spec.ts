@@ -52,6 +52,23 @@ describe('PmdItemShelfComponent', () => {
         return { fixture, el: fixture.nativeElement as HTMLElement, media };
     }
 
+    it('marks an English description as English, and not the sentence that ends it', () => {
+        const { fixture, el } = render();
+        fixture.componentInstance.detail.set({
+            label: 'Qué hacer con Baya Aranja',
+            title: 'Baya Aranja',
+            sub: '×3',
+            description: 'Restores HP.',
+            descriptionLang: 'en',
+            descriptionEnd: 'Una línea en español.',
+        });
+        fixture.detectChanges();
+        const desc = el.querySelector('.panel-desc')!;
+        expect(desc.textContent!.trim()).toBe('Restores HP. Una línea en español.');
+        expect(desc.querySelector('[lang="en"]')!.textContent).toBe('Restores HP.');
+        expect(desc.hasAttribute('lang')).toBe(false);
+    });
+
     it('puts the shelf first and the pane beside it, with the projected art and moves', () => {
         const { el } = render();
         const shelf = el.querySelector('.shelf')!;
@@ -67,6 +84,8 @@ describe('PmdItemShelfComponent', () => {
         expect(actions.querySelector('button.action')).not.toBeNull();
         expect(actions.nextElementSibling!.matches('.panel-hint-line')).toBe(true);
         expect(actions.nextElementSibling!.querySelector('.panel-hint')).not.toBeNull();
+        // No language of its own unless the detail says so.
+        expect(panel.querySelector('.panel-desc [lang]')).toBeNull();
         // The scroll region is named by the pane's label.
         const body = panel.querySelector('.panel-body')!;
         const label = el.querySelector(`#${body.getAttribute('aria-labelledby')}`)!;
