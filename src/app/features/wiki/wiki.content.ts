@@ -3561,6 +3561,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: `The army run: one Pokémon in, ${COLOSSEUM.bouts} bouts, and the army you build to win the Final.`,
         sources: [
             'src/app/features/colosseum/lib/colosseum-army-run.ts',
+            'src/app/features/colosseum/lib/colosseum-daily.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
         ],
@@ -3603,6 +3604,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            { title: 'The Daily Card', paragraphs: [
+                'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
+                `You get one attempt a day. It is a normal run in every other way: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
+                'Only one run can be open at a time. Finish it or cash it out before you start the Daily Card, or a normal run after it.',
+                'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
+                'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',
+                'You can copy your result as one line to share. It includes a short card code. A game update during the day can change the card, so compare results only when the date and the code both match.',
+                'If an update changes the card during your run, Marowak calls it off. You get the purse, the fee and your attempt back, and can play the new card until the day turns.',
+            ] },
         ],
     },
     {
