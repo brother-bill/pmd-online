@@ -262,9 +262,14 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
  *  - **Belly Drum** is widened, but its first Pokémon spends the Belly the
  *    rest would need (`DoMoveBellyDrum` asks for the user's), so it only
  *    ever works once.
+ *  - **Substitute** is aimed at the Pokémon in front there, not at its user
+ *    (`waza_p.bin`: target 2, range line 30), so it is never widened. Here it
+ *    stands a decoy up for its user, and Lunar Veil still leaves it alone
+ *    (owner's rule: match EoS). **Shed Tail**, newer, stands the same decoy
+ *    and follows it.
  */
 export const UNSHARED_SELF_MOVES: ReadonlySet<string> = new Set([
-    CURSE_MOVE, 'Synthesis', 'Swallow', 'Charge', 'Belly Drum',
+    CURSE_MOVE, 'Synthesis', 'Swallow', 'Charge', 'Belly Drum', DECOY_MOVE, 'Shed Tail',
 ]);
 
 /**
@@ -278,15 +283,12 @@ export function sharedMoveReaches(moveName: string, mate: { readonly isRemotePee
 
 /**
  * Whether Lunar Veil shares this move with the party on the floor: every
- * move used on the user itself that the engine performs, but for the five
+ * move used on the user itself that the engine performs, but for those
  * above. A self move newer than Explorers of Sky follows its family. A move
  * that calls another (Metronome) is not one: the move it calls is asked.
- * Substitute is named because it is filed `front-1`, its Explorers of Sky
- * range, while here it stands a body up for its user.
  */
 export function isSharedSelfMove(moveName: string): boolean {
     if (UNSHARED_SELF_MOVES.has(moveName) || MOVE_CALLERS[moveName] || !isMoveImplemented(moveName)) return false;
-    if (moveName === DECOY_MOVE) return true;
     const move = getPMDMove(moveName);
     return move.range === 'self' || move.target === 'self';
 }

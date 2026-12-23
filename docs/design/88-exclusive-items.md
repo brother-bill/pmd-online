@@ -1712,13 +1712,17 @@ possible." No item was added. The code is the decompilation EX-6b used
   performs is shared: Recover, the screens, Protect, Rest, Future Sight,
   Teleport and the rest. Self moves newer than EoS follow (Shore Up, Quiver
   Dance, Spiky Shield). Cresselia itself can learn Calm Mind, Double Team,
-  Endure, Future Sight, Light Screen, Mist, Protect, Reflect, Rest and
-  Substitute, and it can call others.
+  Endure, Future Sight, Light Screen, Mist, Protect, Reflect and Rest, and it
+  can call others.
 - **Behavior (decided).**
-  - **Substitute is shared because the owner named it.** In EoS it is aimed at
-    the Pokémon in front, not at the user, so its Lunar Veil never touched it.
-    Here it stands a decoy up for its user, so each teammate gets one too.
-  - **Five moves on the user are not shared**, and Cresselia learns none of
+  - **Substitute is not shared**, because EoS does not share it. There it is
+    aimed at the Pokémon in front and not at its user (`waza_p.bin`: target 2,
+    range line 30), so `GetEntityMoveTargetAndRange` never widens it. The task
+    had named it as shared by mistake, and the owner's rule is to match EoS
+    (corrected 2026-12-23). Here Substitute stands a decoy up for its user
+    alone, with Lunar Veil or without. Shed Tail, newer than EoS, stands the
+    same decoy and follows it.
+  - **Five more moves on the user are not shared**, and Cresselia learns none of
     them. EoS leaves out Curse by name, Synthesis and Swallow (whose "User"
     line is another one) and Charge (a two-turn move there). It does widen
     Belly Drum, but the first Pokémon spends the Belly the next would need.

@@ -875,7 +875,7 @@ export class CombatResolver {
             return [this.resolveCurse(attacker, action, moveData, context)];
         }
         if (moveName === DECOY_MOVE) {
-            return this.resolveDecoy(attacker, moveData, context);
+            return [this.resolveDecoy(attacker, moveData, context)];
         }
 
         // Spit Up with nothing stored fails outright, before it aims (EoS).
@@ -909,7 +909,7 @@ export class CombatResolver {
             return this.resolveHealingWish(attacker, action, moveData, context);
         }
         if (moveName === SHED_TAIL_MOVE) {
-            return this.resolveDecoy(attacker, moveData, context, SHED_TAIL_MOVE);
+            return [this.resolveDecoy(attacker, moveData, context, SHED_TAIL_MOVE)];
         }
         if (moveName === TELEPORT_MOVE) {
             return this.resolveTeleport(attacker, moveData, context);
@@ -1516,18 +1516,16 @@ export class CombatResolver {
      *
      * The spawn itself belongs to the turn engine (it owns the grid and the
      * sprite loader), so this asks for one and reports the answer. No free
-     * tile, or a decoy already standing, is an ordinary failure. Lunar Veil
-     * stands one beside each teammate too, at no further price.
+     * tile, or a decoy already standing, is an ordinary failure.
      */
     private static resolveDecoy(
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
         moveName: string = DECOY_MOVE,
-    ): CombatResult[] {
+    ): CombatResult {
         context.addMessage(usedMove(attacker, moveName));
-        const own = this.selfMoveResult(attacker, attacker, moveData);
-        const { messages } = own;
+        const messages: LogLine[] = [];
         // Shed Tail pays half its user's max HP for the same body, and fails
         // before it stands one when that would leave the user at 0. Substitute
         // is EoS's Decoy Maker and costs nothing (`move-rules/self-ko.ts`).
@@ -1557,19 +1555,17 @@ export class CombatResolver {
             const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
             messages.push(failed);
-            // A price not paid (Shed Tail's) buys nobody a decoy.
-            if (cost !== 0) return [own];
         }
-        const shared = this.shareSelfMove(attacker, moveName, context, mate => {
-            const result = this.selfMoveResult(attacker, mate, moveData);
-            const line = context.spawnDecoy?.(mate)
-                ? logLine('dungeon.log.combat.decoy', { name: who(mate) })
-                : statusUnaffectedMessage(mate);
-            context.addMessage(line);
-            result.messages.push(line);
-            return result;
-        });
-        return [own, ...shared];
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+        };
     }
 
     /** What a self move that rolls nothing did to one body: the user, or a teammate it is shared with. */

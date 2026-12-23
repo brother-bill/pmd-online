@@ -469,15 +469,23 @@ describe('statMovesShareParty: Lunar Veil', () => {
         expect(failed()).toBe(1);
     });
 
-    it('shares Substitute and Teleport: a decoy beside each Pokémon, and a warp for each', () => {
-        for (const [move, hook] of [['Substitute', 'spawnDecoy'], ['Teleport', 'warpEntity']] as const) {
-            for (const [items, reached] of [[[], ['partner']], [['Lunar Veil'], ['partner', 'hero']]] as const) {
-                const at = floor({ ally: 'Cresselia', items: [...items] });
-                const calls = vi.spyOn(at.engine, hook as 'warpEntity').mockReturnValue(true);
-                const results = at.use(at.partner, move);
-                expect(calls.mock.calls.map(([body]) => body.id), move).toEqual(reached);
-                expect(results.map(result => result.targetId), move).toEqual(reached);
-            }
+    it('shares Teleport: a warp for each Pokémon', () => {
+        for (const [items, reached] of [[[], ['partner']], [['Lunar Veil'], ['partner', 'hero']]] as const) {
+            const at = floor({ ally: 'Cresselia', items: [...items] });
+            const calls = vi.spyOn(at.engine, 'warpEntity').mockReturnValue(true);
+            const results = at.use(at.partner, 'Teleport');
+            expect(calls.mock.calls.map(([body]) => body.id)).toEqual(reached);
+            expect(results.map(result => result.targetId)).toEqual(reached);
+        }
+    });
+
+    it('does not share Substitute, which Explorers of Sky aims at the Pokémon in front, nor Shed Tail', () => {
+        for (const move of ['Substitute', 'Shed Tail']) {
+            const at = floor({ ally: 'Cresselia', items: ['Lunar Veil'] });
+            const decoys = vi.spyOn(at.engine, 'spawnDecoy');
+            const results = at.use(at.partner, move);
+            expect(decoys.mock.calls.map(([body]) => body.id), move).toEqual(['partner']);
+            expect(results.map(result => result.targetId), move).toEqual(['partner']);
         }
     });
 
@@ -508,7 +516,7 @@ describe('statMovesShareParty: Lunar Veil', () => {
             'Rock Polish', 'Roost', 'Sharpen', 'Slack Off', 'Stockpile', 'Swords Dance', 'Tail Glow', 'Teleport', 'Wish',
             'Withdraw',
         ]) expect(isSharedSelfMove(move), move).toBe(true);
-        for (const move of ['Substitute', 'Shed Tail', 'Shore Up', 'Quiver Dance', 'Shell Smash', 'Spiky Shield']) {
+        for (const move of ['Shore Up', 'Quiver Dance', 'Shell Smash', 'Spiky Shield']) {
             expect(isSharedSelfMove(move), move).toBe(true);
         }
         for (const move of [...UNSHARED_SELF_MOVES, 'Splash', 'Safeguard', 'Moonlight', 'Rain Dance', 'Metronome', 'Tackle', 'Avalanche']) {
