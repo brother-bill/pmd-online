@@ -67,7 +67,7 @@ function harness() {
         syncEntities: vi.fn(), setEndReason: vi.fn(), endDungeon: vi.fn(),
         allyTacticFor: () => 'normal' as const,
     };
-    const engine = new TurnEngine(store as never, grid, {} as never, leader as never, {} as never);
+    const engine = new TurnEngine(store as never, grid, {} as never, leader as never, { getTileStateAt: () => undefined } as never);
     vi.spyOn(engine, 'isWalkable').mockReturnValue(true);
     engine.setEnemies([quarry, bystander]);
     const offered: string[] = [];

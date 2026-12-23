@@ -243,7 +243,7 @@ export function roundEngine() {
     const engine = new TurnEngine(
         store as never, new EntityGrid(), { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [] } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
     );
     engine.mpRoundMode = () => true;
     engine.mpSelfEngaged = () => true;

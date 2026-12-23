@@ -8234,6 +8234,10 @@
                     "nintendo": "Nintendo (X on top)",
                     "xbox": "Xbox (Y on top)"
                 },
+                "slimBar": {
+                    "label": "Moves and items on screen",
+                    "hint": "With your phone on its side in a dungeon. On: one small row shows your moves and first quick items. Either way, L opens your moves, R all eight quick items, and START then Items your whole bag."
+                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
@@ -10014,6 +10018,32 @@
                 "scroll": "{{where}}; recipe from a scroll"
             },
             "tm-others": "Your other Pokémon that can learn it: {{names}}."
+        },
+        "pit-tutor": {
+            "title": "Electivire's Counter",
+            "purse": "Poké: {{money}}",
+            "back": "Back",
+            "run-only": "A move learned here lasts for this run only.",
+            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
+            "left": "Moves you can still buy this run: {{left}}.",
+            "none-left": "You have bought all the moves I sell in one run.",
+            "member": "{{name}}, Lv {{level}}",
+            "hint": {
+                "member": "Who wants a move back?",
+                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
+                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
+            },
+            "move": {
+                "known": "already knows it",
+                "too-strong": "too strong for this counter",
+                "poor": "not enough Poké",
+                "none": "Nothing here for this one."
+            },
+            "confirm": {
+                "teach": "Teach it: {{cost}} Poké",
+                "other": "Choose another move"
+            }
         },
         "moves": {
             "link": {
@@ -13148,6 +13178,7 @@
                 "price": "{{amount}} P",
                 "done": "Back to the stands",
                 "bought": "Bought",
+                "missing": "You need {{amount}} P more.",
                 "stack": "{{item}} ×{{n}}"
             },
             "speed": {
@@ -19915,32 +19946,6 @@
             },
             "back": "Back",
             "close": "Close"
-        },
-        "pit-tutor": {
-            "title": "Electivire's Counter",
-            "purse": "Poké: {{money}}",
-            "back": "Back",
-            "run-only": "A move learned here lasts for this run only.",
-            "power": "I teach status moves, and attacks of power {{power}} or less, all their hits added up.",
-            "left": "Moves you can still buy this run: {{left}}.",
-            "none-left": "You have bought all the moves I sell in one run.",
-            "member": "{{name}}, Lv {{level}}",
-            "hint": {
-                "member": "Who wants a move back?",
-                "move": "Moves {{name}} could already have learned. Pick one to read it first.",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? It lasts for this run only.",
-                "forget": "{{name}} already knows four moves. Which one should it forget for {{move}}?"
-            },
-            "move": {
-                "known": "already knows it",
-                "too-strong": "too strong for this counter",
-                "poor": "not enough Poké",
-                "none": "Nothing here for this one."
-            },
-            "confirm": {
-                "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
-            }
         }
     },
     "species": {
@@ -20235,6 +20240,7 @@
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
+                "found": "{{name}} found {{trap}}!",
                 "sensed": "{{name}} sensed a hidden trap and avoided it!",
                 "smashed": "{{name}} smashed the {{trap}}!",
                 "sprung": "Oh no! It's {{trap}}!",
@@ -21366,6 +21372,7 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
+                "more_slots": "More quick slots with items: {{count}}. R opens all eight.",
                 "page_hint": "{{label}} ({{key}} or {{pad}})",
                 "system_aria": "Bag and menu"
             },
