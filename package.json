@@ -46,7 +46,7 @@
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",
         "test:coverage": "bash scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
         "generate:eos-exp": "node --experimental-strip-types scripts/generate-eos-exp.ts",
-        "generate:spawn-tables": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-spawn-tables.ts && pnpm run apply:spawn-overrides",
+        "generate:spawn-tables": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-spawn-tables.ts && node scripts/run-scripts.mjs apply:spawn-overrides",
         "apply:spawn-overrides": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/apply-spawn-overrides.ts",
         "generate:site-portraits": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-site-portraits.ts",
         "generate:species-names": "node --experimental-strip-types scripts/generate-species-names.ts",
