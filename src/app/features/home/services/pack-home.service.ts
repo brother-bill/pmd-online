@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { takePrize } from '../lib/furniture-conversion';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 import { BIG_HOME } from '../view-3d/rooms/pack-room';
 import { HomeService } from './home.service';
@@ -87,6 +88,12 @@ export class PackHomeService {
 
     count(ware: string): number {
         return this.record().owned[ware] ?? 0;
+    }
+
+    /** Take a prize of the packs home (`PACK_PRIZES`), once however often it is asked. */
+    async takePrize(prize: string): Promise<void> {
+        const home = await this.load();
+        if (takePrize(home, prize) !== home) await this.update(each => takePrize(each, prize));
     }
 
     /** Pay for one and take it home; false, and nothing changed, for a player who is short or has no space for another kind. */

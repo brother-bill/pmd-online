@@ -393,7 +393,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(new Set(YARD_PRIZES.map(p => p.kind))).toEqual(new Set(['furniture', 'phrase']));
             expect(row('yard-prizes').what).toContain('Quick Chat phrases');
             for (const kind of new Set(FISHING_PRIZES.map(p => p.kind))) {
-                expect(row('pond-prizes').what).toContain({ 'rod-skin': 'rod skins', furniture: 'furniture', emote: 'emotes' }[kind]);
+                expect(row('pond-prizes').what).toContain({ 'rod-skin': 'rod skins', furniture: 'furniture', ware: 'furniture', emote: 'emotes' }[kind]);
             }
         });
     });

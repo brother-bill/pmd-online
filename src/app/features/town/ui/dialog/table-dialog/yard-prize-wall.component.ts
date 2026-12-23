@@ -4,6 +4,7 @@ import { YardPrizeService } from '../../../services/yard-prize.service';
 import type { YardPurchase } from '../../../services/yard-prize.service';
 import { yardPrizesOffered } from '../../../config/yard-prizes';
 import type { YardPrize } from '../../../config/yard-prizes';
+import { furnitureConverts, warePicture } from '../../../../../shared/config/pack-assets';
 import type { YardRecords } from '../../../../../shared/lib/minigames/yard-tickets';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -46,6 +47,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 [ariaLabel]="t('story.yard.prizes.list')">
                 @for (slot of list.window(); track slot.item.id) { @let prize = slot.item;
                 <li class="row" [appPmdCursorRow]="slot">
+                    @if (pictured) {
+                    <span class="picture">@if (pictureOf(prize); as src) { <img [src]="src" alt="" loading="lazy" /> }</span>
+                    }
                     <span class="lines">
                         <span class="row-title" appAutoScrollLine>{{ t(prize.nameKey) }}</span>
                         <span class="row-detail" appAutoScrollLine>{{ t(prize.blurbKey) }}</span>
@@ -110,6 +114,17 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 padding: 4px 0;
             }
 
+            .picture {
+                flex: none;
+                width: 40px;
+                height: 40px;
+            }
+
+            .picture img {
+                width: 100%;
+                height: 100%;
+            }
+
             .lines {
                 display: flex;
                 flex-direction: column;
@@ -160,6 +175,9 @@ export class YardPrizeWallComponent {
     private readonly wall = inject(YardPrizeService);
 
     protected readonly prizes = yardPrizesOffered();
+    /** With the packs' pieces on the wall each has its picture; the name beside it says the same. */
+    protected readonly pictured = furnitureConverts();
+    protected readonly pictureOf = ({ ware }: YardPrize): string | null => (ware ? warePicture(ware) : null);
     protected readonly ledger = signal<YardRecords | null>(null);
     protected readonly notice = signal('');
     /** One purchase at a time: a double tap must not read as "already yours". */
@@ -248,6 +266,7 @@ export class YardPrizeWallComponent {
             storage: 'story.yard.prizes.bought-storage',
             delivered: 'story.yard.prizes.bought',
             owed: 'story.yard.prizes.bought-owed',
+            home: 'packRooms.wares.bought',
             unlocked: 'story.yard.prizes.bought-phrase',
         }[result.delivery];
         return `${this.t(delivered, { name })} ${left}`;

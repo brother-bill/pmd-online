@@ -3,13 +3,16 @@ import { daysUntilWareRoom, nextGameDayRollover, wareRoomsForDayKey } from '@sin
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { prizeWallOf } from '../../../shared/config/pack-prizes.config';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
-import { ROLLED_ROOMS } from '../view-3d/rooms/pack-room-wares';
+import { ROLLED_ROOMS, wareId } from '../view-3d/rooms/pack-room-wares';
+
+type Ware = Pick<CatalogPiece, 'file' | 'picture'>;
 
 /**
  * Which furnished rooms stand in the shop today, on the server's clock
  * (`wareRoomsForDayKey`, the rule the server checks a purchase by): all
- * that is in them is for sale. Everything it answers
+ * that is in them is for sale but the prizes (`PACK_PRIZES`). Everything it answers
  * follows the game day by itself.
  */
 @Injectable({ providedIn: 'root' })
@@ -32,13 +35,13 @@ export class WaresTodayService {
         void this.clock.ensureSynced();
     }
 
-    isOnSaleToday({ file }: Pick<CatalogPiece, 'file'>): boolean {
-        return this.rooms().includes(file);
+    isOnSaleToday(piece: Ware): boolean {
+        return this.rooms().includes(piece.file) && !prizeWallOf(wareId(piece));
     }
 
     /** In how many days a piece is for sale, 0 for today; null for one nobody sells. */
-    daysUntil({ file }: Pick<CatalogPiece, 'file'>): number | null {
-        return this.waits().get(file) ?? null;
+    daysUntil(piece: Ware): number | null {
+        return prizeWallOf(wareId(piece)) ? null : this.waits().get(piece.file) ?? null;
     }
 
     /** Until the shop has other rooms. */
@@ -48,7 +51,9 @@ export class WaresTodayService {
     }
 
     /** Why a piece is not for sale today, in the player's language; null for one that is. */
-    whyNot(piece: Pick<CatalogPiece, 'file'>): string | null {
+    whyNot(piece: Ware): string | null {
+        const wall = prizeWallOf(wareId(piece));
+        if (wall) return this.translations.instant(wall === 'yard' ? 'packRooms.wares.whyNot.yardPrize' : 'packRooms.wares.whyNot.pondPrize') as string;
         const days = this.daysUntil(piece);
         if (!days) return null;
         if (days === 1) return this.translations.instant('packRooms.wares.whyNot.tomorrow') as string;

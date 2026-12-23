@@ -4,13 +4,14 @@ import { WARE_SHOWROOMS } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { describe, expect, it, vi } from 'vitest';
 
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { CatalogPiece } from '../view-3d/rooms/pack-room-decor';
 import { ROLLED_ROOMS } from '../view-3d/rooms/pack-room-wares';
 import { WaresTodayService } from './wares-today.service';
 
 /** A chair of every room there is. */
-const CATALOG: readonly Pick<CatalogPiece, 'file'>[] = ROLLED_ROOMS;
+const CATALOG: readonly Pick<CatalogPiece, 'file' | 'picture'>[] = ROLLED_ROOMS.map(({ file }) => ({ file, picture: `R${file}_Chair_1` }));
 
 describe('WaresTodayService', () => {
     it('answers for the server\'s day, and says why a piece cannot be bought', () => {
@@ -30,11 +31,19 @@ describe('WaresTodayService', () => {
         expect(sold.map(({ file }) => file).sort()).toEqual([...today.rooms()].sort());
         expect(sold).toHaveLength(WARE_SHOWROOMS);
         // What only decorates the maps is never sold.
-        expect(today.daysUntil({ file: 1001 })).toBeNull();
+        expect(today.daysUntil({ file: 1001, picture: 'Tree' })).toBeNull();
         expect(today.whyNot(sold[0])).toBeNull();
         expect(today.whyNot(CATALOG.find(piece => !sold.includes(piece))!)).toMatch(/whyNot\.(tomorrow|later)/);
         // 02:00 New York is 07:00 UTC in winter.
         expect(today.secondsLeft()).toBe(30);
+        // A prize is for sale on no day, once the prize walls have it.
+        const prize = { file: 368, picture: 'R368_Robot_1' };
+        expect(today.daysUntil(prize)).not.toBeNull();
+        usePacks();
+        convertFurniture();
+        expect([today.isOnSaleToday(prize), today.daysUntil(prize), today.whyNot(prize)]).toEqual([false, null, 'packRooms.wares.whyNot.yardPrize']);
+        convertFurniture(false);
+        usePacks(false);
         gameDay.set('2026-12-22');
         expect(CATALOG.filter(piece => today.isOnSaleToday(piece))).not.toEqual(sold);
     });

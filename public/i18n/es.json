@@ -3861,6 +3861,30 @@
                 "punching-bag": {
                     "blurb": "Practica tu técnica entre partida y partida. Nunca devuelve el golpe.",
                     "name": "Saco de boxeo"
+                },
+                "dance-machine": {
+                    "name": "Máquina de baile",
+                    "blurb": "Todo el patio te oirá practicar."
+                },
+                "arcade-machine": {
+                    "name": "Máquina recreativa rosa",
+                    "blurb": "Un trocito del patio para tu casa. Es solo de adorno."
+                },
+                "robot": {
+                    "name": "Robot sonriente",
+                    "blurb": "Sonríe a todo el mundo, a quien gana y a quien pierde."
+                },
+                "arcade-sign": {
+                    "name": "Letrero de recreativos",
+                    "blurb": "Para la pared. Nadie preguntará a qué sala ir."
+                },
+                "sea-painting": {
+                    "name": "Cuadro del mar",
+                    "blurb": "Para la pared. Munchlax jura que el grande está ahí, en alguna parte."
+                },
+                "training-dummy": {
+                    "name": "Muñeco de entrenamiento",
+                    "blurb": "Practica tu técnica entre partida y partida. Nunca devuelve el golpe."
                 }
             },
             "prizes": {
@@ -5555,7 +5579,8 @@
             "prize": {
                 "skinReed": "Aspecto de caña con juncos",
                 "skinGilded": "Aspecto de caña dorada",
-                "aquarium": "Acuario"
+                "aquarium": "Acuario",
+                "telescope": "Telescopio naranja"
             },
             "ui": {
                 "active": "Pescando",
@@ -22893,7 +22918,9 @@
                 "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
                 "owned": "Ya lo tienes. Sirve para todas las salas.",
                 "money": "Te faltan {{short}} Poké.",
-                "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa."
+                "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa.",
+                "yardPrize": "Es un premio del Patio de juegos. Sudowoodo no lo vende.",
+                "pondPrize": "Es un premio del Estanque de Whiscash. Sudowoodo no lo vende."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
             "talk": "Emotes, atuendos y semillas",
@@ -22915,7 +22942,8 @@
             "elsewhere": "Buscar en la exposición",
             "forSale": "A la venta hoy",
             "inDays": "En {{days}} d",
-            "roomsOnly": "Solo para mirar"
+            "roomsOnly": "Solo para mirar",
+            "prize": "Premio"
         },
         "panel": {
             "label": "El panel lateral",

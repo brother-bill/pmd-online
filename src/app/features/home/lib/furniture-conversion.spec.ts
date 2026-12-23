@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { convert, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
+import { convert, takePrize, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
 
 const pay = (money = 0, yard = 0, fishing = 0) => ({ money, yard, fishing });
 const TABLE = new Map<string, OldPiece>([
@@ -28,6 +29,18 @@ describe('the conversion of old furniture', () => {
         const later = convert(first, { chair: 3, harp: 1 }, TABLE);
         expect(later.owned).toEqual({ '9/Rug': 1, '1/Chair': 3 });
         expect(later.converted.due.map(({ id, money }) => [id, money])).toEqual([['furniture-3', 2400], ['furniture-4', 0]]);
+    });
+
+    it('hands a prize of the packs over once, through a save and beside a conversion', () => {
+        for (const [prize, { ware }] of Object.entries(PACK_PRIZES)) {
+            const had = takePrize({ ...NEW, owned: { [ware]: 1 } }, prize);
+            expect(had.owned[ware], prize).toBe(2);
+            const saved = { ...had, converted: readConverted(JSON.parse(JSON.stringify(had.converted))) };
+            expect(takePrize(saved, prize)).toBe(saved);
+            expect(had.converted.due).toEqual([]);
+            expect(convert(had, { chair: 2 }, TABLE).converted.due[0].id).toBe('furniture-2');
+        }
+        expect(takePrize(NEW, 'yard-table-chess')).toBe(NEW);
     });
 
     it('pays nothing again for a piece that left and returned', () => {

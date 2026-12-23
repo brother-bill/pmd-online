@@ -1,4 +1,5 @@
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -44,7 +45,7 @@ export interface Due extends Paid {
 }
 
 export interface Converted {
-    /** How many of each old piece were converted. */
+    /** How many of each old piece were converted; and 1 for each prize of the packs that was handed over (`takePrize`), so it is once. */
     readonly done: Counts;
     /** All that was ever owed for them, for the server's look at sudden gains. */
     readonly paid: Paid;
@@ -100,12 +101,19 @@ export function convert<T extends { readonly owned: Counts; readonly converted: 
     if (!ids.length) return home;
     const after = { ...done, ...Object.fromEntries(ids.map(id => [id, have[id]])) };
     // `done` only grows, so no two conversions of a save share a total.
-    const id = `furniture-${Object.values(after).reduce((all, n) => all + n, 0)}`;
+    const id = `furniture-${Object.entries(after).reduce((all, [old, n]) => all + (table.has(old) ? n : 0), 0)}`;
     return { ...home, owned, converted: { done: after, paid: plus(paid, pay), due: [...due, { id, from, ...pay }] } };
 }
 
+/** The home with a prize of the packs handed over; the same home when it was before. */
+export function takePrize<T extends { readonly owned: Counts; readonly converted: Converted }>(home: T, prize: string): T {
+    const ware = PACK_PRIZES[prize]?.ware;
+    if (!ware || home.converted.done[prize]) return home;
+    return { ...home, owned: { ...home.owned, [ware]: (home.owned[ware] ?? 0) + 1 }, converted: { ...home.converted, done: { ...home.converted.done, [prize]: 1 } } };
+}
+
 const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0);
-const counts = (value: unknown): Counts => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([id, n]) => OLD_FURNITURE.has(id) && count(n)) as [string, number][]);
+const counts = (value: unknown): Counts => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([id, n]) => (OLD_FURNITURE.has(id) || Object.hasOwn(PACK_PRIZES, id)) && count(n)) as [string, number][]);
 const readPaid = (value: Record<string, unknown>): Paid => ({ money: count(value['money']), yard: count(value['yard']), fishing: count(value['fishing']) });
 
 export function readConverted(value: unknown): Converted {

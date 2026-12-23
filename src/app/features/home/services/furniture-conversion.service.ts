@@ -41,6 +41,16 @@ export class FurnitureConversionService {
         await this.homes.update(home => ({ ...home, converted: { ...home.converted, due: home.converted.due.filter(({ id }) => !told.has(id)) } }));
     }
 
+    /** An old piece a prize wall handed over just now: its new one is at home at once, and there is nothing to tell. */
+    async arrived(old: string): Promise<void> {
+        if (!furnitureConverts()) return;
+        const before = new Set((await this.homes.load()).converted.due.map(({ id }) => id));
+        await this.convert();
+        const plain = (each: Due): boolean => !before.has(each.id) && !each.money && !each.yard && !each.fishing && Object.keys(each.from).join() === old;
+        if (!(await this.homes.load()).converted.due.some(plain)) return;
+        await this.homes.update(home => ({ ...home, converted: { ...home.converted, due: home.converted.due.filter(each => !plain(each)) } }));
+    }
+
     private async convert(): Promise<void> {
         // A piece on its way between storage and a room is in both for a moment: next time, then.
         const { rooms } = await this.save.getHome();

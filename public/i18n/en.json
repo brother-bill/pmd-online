@@ -5693,6 +5693,30 @@
                 "punching-bag": {
                     "name": "Punching bag",
                     "blurb": "Practice your form between games. It never hits back."
+                },
+                "dance-machine": {
+                    "name": "Dance machine",
+                    "blurb": "The whole yard will hear you practice."
+                },
+                "arcade-machine": {
+                    "name": "Pink arcade machine",
+                    "blurb": "A piece of the yard for your home. It is only for show."
+                },
+                "robot": {
+                    "name": "Smiling robot",
+                    "blurb": "It smiles at everyone, winners and losers alike."
+                },
+                "arcade-sign": {
+                    "name": "Arcade sign",
+                    "blurb": "For the wall. Nobody will ask which room to go to."
+                },
+                "sea-painting": {
+                    "name": "Painting of the sea",
+                    "blurb": "For the wall. Munchlax swears the big one is in there somewhere."
+                },
+                "training-dummy": {
+                    "name": "Training dummy",
+                    "blurb": "Practice your form between games. It never hits back."
                 }
             },
             "prizes": {
@@ -7387,7 +7411,8 @@
             "prize": {
                 "skinReed": "Reed-wrapped rod skin",
                 "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium"
+                "aquarium": "Aquarium",
+                "telescope": "Orange telescope"
             },
             "ui": {
                 "active": "Fishing",
@@ -23264,7 +23289,9 @@
                 "later": "Not for sale today. Back in {{days}} days.",
                 "owned": "You own this one already. It works in every room.",
                 "money": "You need {{short}} more Poké.",
-                "full": "You own {{most}} kinds of furniture, the most a home can keep."
+                "full": "You own {{most}} kinds of furniture, the most a home can keep.",
+                "yardPrize": "A prize of the Play Yard. Sudowoodo does not sell it.",
+                "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "talk": "Emotes, outfits and seeds",
@@ -23286,7 +23313,8 @@
             "elsewhere": "Look in the showrooms",
             "forSale": "For sale today",
             "inDays": "In {{days}} d",
-            "roomsOnly": "Only to look at"
+            "roomsOnly": "Only to look at",
+            "prize": "Prize"
         },
         "panel": {
             "label": "The side panel",

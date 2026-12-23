@@ -3,6 +3,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ChatService } from '../../multiplayer/services/chat.service';
+import { PrizeHomeLoader } from '../../home/services/prize-home.lazy';
+import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
 import type { YardPrize } from '../config/yard-prizes';
@@ -20,9 +22,11 @@ import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
  * - `delivered` — the ledger says this piece was handed over before.
  * - `owed` — no room in the bag or the storeroom. The piece stays owed and
  *   the hub-entry drain offers it again with the make-room panel.
+ * - `home` — a piece of the art packs, or an old one that became one: with
+ *   the furniture of the new home.
  * - `unlocked` — a Quick Chat phrase, in the stored unlock list.
  */
-export type YardDelivery = 'bag' | 'storage' | 'delivered' | 'owed' | 'unlocked';
+export type YardDelivery = 'bag' | 'storage' | 'delivered' | 'owed' | 'home' | 'unlocked';
 
 /** Why the wall said no. Every one of these is said in text by the wall. */
 export type YardPrizeRefusal = 'unknown' | 'owned' | 'short';
@@ -70,6 +74,7 @@ export class YardPrizeService {
     private readonly records = inject(TownRecordsService);
     private readonly grants = inject(ItemGrantService);
     private readonly chat = inject(ChatService);
+    private readonly homes = inject(PrizeHomeLoader);
     private readonly clock = inject(ServerClock);
 
     /** The yard records as of now, for the balance and the owned marks. */
@@ -142,6 +147,9 @@ export class YardPrizeService {
             }
             return 'unlocked';
         }
+        if (prize.kind === 'ware') {
+            return (await this.homes.takePrize(prize.id)) ? 'home' : 'delivered';
+        }
         // `yard-prizes.spec.ts` holds every furniture prize to a registry row,
         // so the missing-id branch is unreachable; it reports owed rather
         // than claiming a delivery that did not happen.
@@ -155,7 +163,11 @@ export class YardPrizeService {
             itemId: prize.furnitureId,
             source: 'yard',
         });
-        if (placed === 'bag' || placed === 'storage') return placed;
+        if (placed === 'bag' || placed === 'storage') {
+            if (!isConvertedFurniture(prize.furnitureId)) return placed;
+            await this.homes.arrived(prize.furnitureId);
+            return 'home';
+        }
         return placed === 'already-granted' ? 'delivered' : 'owed';
     }
 }

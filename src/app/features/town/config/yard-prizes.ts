@@ -6,18 +6,21 @@
  * from a game you can also play against an NPC, so anything on this wall
  * that touched power would be a power slider with a daily quest attached.
  *
- * Two kinds, both of them things you take back to other people:
+ * Three kinds, all of them things you take back to other people:
  * - `furniture` — a home piece (doc 22). The three tables are `table:`
  *   objects that open the SAME lobby the yard's props do, so a prize you buy
  *   is a place to play; the rest are prize-only pieces nothing else hands out
  *   (doc 43 §1.3).
+ * - `ware` — a piece of the art packs, for the new home (`PACK_PRIZES`).
  * - `phrase` — a quick-chat line, which is the only thing the chat system
  *   (T1) lets a player say that they did not have yesterday.
  */
 
 import { isRefundedFurniture } from '../../../shared/config/furniture-old.config';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
+import { furnitureConverts } from '../../../shared/config/furniture-switch';
 
-export type YardPrizeKind = 'furniture' | 'phrase';
+export type YardPrizeKind = 'furniture' | 'ware' | 'phrase';
 
 export interface YardPrize {
     id: string;
@@ -45,6 +48,8 @@ export interface YardPrize {
      * — a `QUICK_CHAT_GROUPS` row that is not in the base set.
      */
     phraseId?: string;
+    /** The ware it is in the new home, for its picture. */
+    ware?: string;
 }
 
 export const YARD_PRIZES: readonly YardPrize[] = [
@@ -133,13 +138,61 @@ export const YARD_PRIZES: readonly YardPrize[] = [
     },
 ];
 
-/** What the wall offers: a piece the conversion only pays back has left it. `YARD_PRIZES` keeps it, for whoever is still owed one. */
+/** The art packs' prizes (owner, 2026-12-23), in the places of the ones that are only paid back. */
+export const PACK_YARD_PRIZES: readonly YardPrize[] = [
+    {
+        id: 'yard-pack-dance-machine',
+        kind: 'ware',
+        nameKey: 'story.yard.prize.dance-machine.name',
+        blurbKey: 'story.yard.prize.dance-machine.blurb',
+        cost: 30,
+    },
+    {
+        id: 'yard-pack-arcade-machine',
+        kind: 'ware',
+        nameKey: 'story.yard.prize.arcade-machine.name',
+        blurbKey: 'story.yard.prize.arcade-machine.blurb',
+        cost: 18,
+    },
+    {
+        id: 'yard-pack-robot',
+        kind: 'ware',
+        nameKey: 'story.yard.prize.robot.name',
+        blurbKey: 'story.yard.prize.robot.blurb',
+        cost: 18,
+    },
+    {
+        id: 'yard-pack-arcade-sign',
+        kind: 'ware',
+        nameKey: 'story.yard.prize.arcade-sign.name',
+        blurbKey: 'story.yard.prize.arcade-sign.blurb',
+        cost: 12,
+    },
+];
+
+/** The old pieces on the wall once they are converted: what each is then (`FURNITURE_SWAPS`), and its words where it is another thing. */
+export const CONVERTED_ROWS: Readonly<Record<string, Pick<YardPrize, 'ware'> & Partial<Pick<YardPrize, 'nameKey' | 'blurbKey'>>>> = {
+    lantern_stone: { ware: '418/R418_Lantern_2' },
+    fish_mount: { ware: '6/R6_Painting_11', nameKey: 'story.yard.prize.sea-painting.name', blurbKey: 'story.yard.prize.sea-painting.blurb' },
+    punching_bag: { ware: 'nature/adventure-training-dummy', nameKey: 'story.yard.prize.training-dummy.name', blurbKey: 'story.yard.prize.training-dummy.blurb' },
+};
+
+/**
+ * What the wall offers. Once the old furniture is converted, a piece that is
+ * only paid back has left it (`YARD_PRIZES` keeps it, for whoever is still
+ * owed one) and the packs' stand in its place.
+ */
 export function yardPrizesOffered(): readonly YardPrize[] {
-    return YARD_PRIZES.filter(prize => !isRefundedFurniture(prize.furnitureId));
+    if (!furnitureConverts()) return YARD_PRIZES;
+    const kept = YARD_PRIZES.filter(prize => !isRefundedFurniture(prize.furnitureId));
+    return [
+        ...PACK_YARD_PRIZES.map(prize => ({ ...prize, ware: PACK_PRIZES[prize.id].ware })),
+        ...kept.map(prize => ({ ...prize, ...CONVERTED_ROWS[prize.furnitureId ?? ''] })),
+    ];
 }
 
 export function getYardPrize(id: string): YardPrize | undefined {
-    return YARD_PRIZES.find(prize => prize.id === id);
+    return [...YARD_PRIZES, ...PACK_YARD_PRIZES].find(prize => prize.id === id);
 }
 
 /**

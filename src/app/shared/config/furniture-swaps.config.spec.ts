@@ -36,6 +36,7 @@ describe('the old furniture, once it is converted', () => {
         const { fishing } = await load(true);
         expect(fishing.fishingPrizesOffered().map(({ id }) => id)).not.toContain('aquarium');
         expect(fishing.FISHING_PRIZES.map(({ id }) => id)).toContain('aquarium');
+        expect(fishing.fishingPrizesOffered()[2]).toMatchObject({ id: 'pond-pack-telescope', costTickets: 100 });
         expect((await load(false)).fishing.fishingPrizesOffered()).toEqual((await load(false)).fishing.FISHING_PRIZES);
     });
 });

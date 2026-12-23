@@ -23,11 +23,12 @@ import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.c
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { dailyShopStockSizes } from '../../shared/config/shops/shop.config';
 import { TM_TIERS, allTms, type TmTier } from '../../shared/config/shops/tm-stall.config';
-import { FISHING_PRIZES } from '../../shared/config/fishing/fishing.config';
+import { furnitureConverts } from '../../shared/config/pack-assets';
+import { fishingPrizesOffered } from '../../shared/config/fishing/fishing.config';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
 import { CAFE_COSMETICS } from '../restaurant/config/restaurant-quests.config';
 import { CLUB_BAR } from '../rhythm/config/rhythm.config';
-import { YARD_PRIZES } from '../town/config/yard-prizes';
+import { yardPrizesOffered, type YardPrizeKind } from '../town/config/yard-prizes';
 import { commas, countOf, listAnd, percent, sentenceCase, wikiSection } from './lib/wiki-words';
 import { FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { EVOLUTION_SECTION_ID } from './wiki-treasure.content';
@@ -75,17 +76,19 @@ const stallDungeons = Object.keys(EVOLUTION_STALL_DUNGEONS).length;
 const keeper = (key: (typeof BAZAAR_STALLS)[number]['key']): string => BAZAAR_STALLS.find(stall => stall.key === key)?.species ?? key;
 
 /** The pond prize kinds, as the pond's own table names them. */
-const POND_PRIZE_WORDS: Readonly<Record<(typeof FISHING_PRIZES)[number]['kind'], string>> = {
+const POND_PRIZE_WORDS: Readonly<Record<ReturnType<typeof fishingPrizesOffered>[number]['kind'], string>> = {
     'rod-skin': 'rod skins',
     furniture: 'furniture',
+    ware: 'furniture',
     emote: 'emotes',
 };
-const YARD_PRIZE_WORDS: Readonly<Record<(typeof YARD_PRIZES)[number]['kind'], string>> = {
-    furniture: 'home tables and furniture',
+const YARD_PRIZE_WORDS: Readonly<Record<YardPrizeKind, string>> = {
+    furniture: furnitureConverts() ? 'furniture' : 'home tables and furniture',
+    ware: 'furniture',
     phrase: 'Quick Chat phrases',
 };
 const kindsOf = <K extends string>(rows: readonly { kind: K }[], words: Readonly<Record<K, string>>): string =>
-    listAnd([...new Set(rows.map(row => row.kind))].map(kind => words[kind]));
+    listAnd([...new Set(rows.map(row => words[row.kind]))]);
 
 /**
  * TMs, and where a player gets one (parent #6397, Discord: "no Rain Dance
@@ -232,12 +235,12 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'yard-prizes', who: 'Munchlax’s prize wall', where: 'The Play Yard, Guild Grounds',
-        what: `Trades tickets for ${kindsOf(YARD_PRIZES, YARD_PRIZE_WORDS)}.`,
+        what: `Trades tickets for ${kindsOf(yardPrizesOffered(), YARD_PRIZE_WORDS)}.`,
         pays: 'yard-tickets',
     },
     {
         id: 'pond-prizes', who: 'Rods & Prizes', where: 'Whiscash Pond, at the Landing',
-        what: `Trades tickets for ${kindsOf(FISHING_PRIZES, POND_PRIZE_WORDS)}.`,
+        what: `Trades tickets for ${kindsOf(fishingPrizesOffered(), POND_PRIZE_WORDS)}.`,
         pays: 'pond-tickets',
     },
 ];

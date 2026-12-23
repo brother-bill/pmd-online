@@ -14,9 +14,10 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { warePicture } from '../../../../shared/config/pack-assets';
+import { PACK_PRIZES } from '../../../../shared/config/pack-prizes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
-    FISHING_PRIZES,
     fishingPrizesOffered,
     FISHING_RODS,
     type FishingRodId,
@@ -244,6 +245,7 @@ export type PondPanel = 'log' | 'rods';
                             <ul class="rows">
                                 @for (prize of prizes; track prize.id) {
                                     <li class="row">
+                                        @if (pictureOf(prize.id); as src) { <img class="picture" [src]="src" alt="" loading="lazy" /> }
                                         <span class="name">{{ t(prize.nameKey) }}</span>
                                         @if (owned(prize.id)) {
                                             <span class="stat">{{ t('story.fishing.ui.owned') }}</span>
@@ -414,6 +416,11 @@ export type PondPanel = 'log' | 'rods';
                 line-height: 1.35;
                 border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             }
+            .picture {
+                flex: none;
+                width: 40px;
+                height: 40px;
+            }
             .row .name {
                 flex: 1;
             }
@@ -500,6 +507,7 @@ export class PondOverlayComponent {
     });
     protected readonly rods = FISHING_RODS;
     protected readonly prizes = fishingPrizesOffered();
+    protected readonly pictureOf = (id: string): string | null => (PACK_PRIZES[id] ? warePicture(PACK_PRIZES[id].ware) : null);
     protected readonly linesTotal = BALANCE.fishLinesTotal;
     protected readonly ticketCap = BALANCE.fishTicketCapPerDay;
     protected readonly ticketsHelpParams = {
@@ -636,7 +644,8 @@ export class PondOverlayComponent {
     protected async buy(prizeId: string): Promise<void> {
         // A button that only LOOKS disabled (aria-disabled) still clicks:
         // answer it here, without a record write that can only refuse.
-        const cost = FISHING_PRIZES.find(prize => prize.id === prizeId)?.costTickets ?? 0;
+        const prize = this.prizes.find(({ id }) => id === prizeId);
+        const cost = prize?.costTickets ?? 0;
         if (!this.canAfford(cost)) {
             this.notice.set(this.t('story.fishing.ui.cannotAfford'));
             return;
@@ -646,16 +655,19 @@ export class PondOverlayComponent {
         // player who just spent a hundred tickets should not have to go
         // looking through the bag to find out whether they own an object or
         // a line in a record. `owed` is the full-bag case, said out loud.
-        const kind = FISHING_PRIZES.find(prize => prize.id === prizeId)?.kind;
+        const kind = prize?.kind;
         this.notice.set(
             this.t(
                 outcome === 'refused'
                     ? 'story.fishing.ui.cannotAfford'
                     : outcome === 'owed'
                       ? 'story.fishing.ui.boughtOwed'
+                      : outcome === 'home'
+                        ? 'packRooms.wares.bought'
                       : kind === 'furniture'
                         ? 'story.fishing.ui.boughtFurniture'
                         : 'story.fishing.ui.bought',
+                { name: prize ? this.t(prize.nameKey) : '' },
             ),
         );
         await this.refresh();

@@ -35,6 +35,8 @@ import {
 } from '../../../shared/lib/fishing-records/fishing-records';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../shared/lib/items/item-name';
+import { PrizeHomeLoader } from '../../home/services/prize-home.lazy';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -60,9 +62,10 @@ export type FishingUiPhase = 'idle' | 'starting' | FishingPhase3d;
  * `owed` is not a failure: the tickets are spent, the prize is recorded, and
  * the piece is waiting in the grant ledger because the bag and the storeroom
  * were both full. It is a distinct answer from `bought` only so the wall can
- * say where the thing actually is.
+ * say where the thing actually is. `home` is a piece of the art packs, which
+ * is with the furniture of the new home at once.
  */
-export type FishingPurchase = 'refused' | 'bought' | 'owed';
+export type FishingPurchase = 'refused' | 'bought' | 'owed' | 'home';
 
 /**
  * Where an ITEM catch ended up, once the save says so: the bag, Kangaskhan
@@ -142,6 +145,7 @@ export function catchTier(caught: FishingCatch): Fish3dTier {
 export class FishingService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
+    private readonly homes = inject(PrizeHomeLoader);
     private readonly landing = inject(CatchLandingService);
     private readonly records = inject(TownRecordsService);
     private readonly progress = inject(ProgressService);
@@ -808,6 +812,9 @@ export class FishingService {
             return { rec: result.rec, result: result.bought };
         });
         if (!bought) return 'refused';
+        if (prize.kind === 'ware') {
+            return (await this.homes.takePrize(prize.id)) ? 'home' : 'bought';
+        }
         // A furniture prize is an OBJECT, not a line in a record: the piece
         // goes to the bag (or the storeroom) the moment it is paid for, which
         // is what the home editor's palette reads.
@@ -848,6 +855,7 @@ export class FishingService {
         for (const owed of furnitureOwed(rec)) {
             await this.grantFurniture(owed.prizeId, owed.furnitureId);
         }
+        for (const id of rec.prizesOwned ?? []) if (PACK_PRIZES[id]) await this.homes.takePrize(id);
     }
 
     /**

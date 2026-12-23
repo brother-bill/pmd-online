@@ -4,10 +4,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { warePicture } from '../../../../../shared/config/pack-assets';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { OLD_FURNITURE, type Due, type Paid } from '../../../lib/furniture-conversion';
-import { PACK_ROOM_CATALOG_URL, pieceLabel } from '../../../view-3d/rooms/pack-room-decor';
+import { pieceLabel } from '../../../view-3d/rooms/pack-room-decor';
 
 interface Row {
     readonly id: string;
@@ -64,13 +65,13 @@ export class FurnitureConversionDialogComponent {
     protected readonly rows: readonly Row[] = this.due.flatMap(({ id: receipt, from }) =>
         Object.entries(from).map(([id, n]) => {
             const ware = OLD_FURNITURE.get(id)?.ware ?? null;
-            const [file, name] = ware?.split('/') ?? [];
+            const name = ware?.split('/')[1];
             const times = n > 1 ? ` ×${n}` : '';
             return {
                 id: `${receipt}/${id}`,
                 old: itemNameText(id, (key, params) => this.translations.instant(key, params) as string) + times,
                 now: name ? pieceLabel(name.replace(/^[a-z]+-/, '').replace(/-[a-z]$/, '').replace(/-/g, ' ')) + times : null,
-                picture: name && file !== 'nature' ? `${PACK_ROOM_CATALOG_URL}thumbs/${name}.webp` : null,
+                picture: ware && warePicture(ware),
             };
         }));
     protected readonly paid = (['money', 'yard', 'fishing'] as const)

@@ -2317,11 +2317,13 @@ export const FISHING_PRIZE_NAMES: Readonly<Record<string, string>> = {
     'skin-reed': 'Reed-wrapped rod skin',
     'skin-gilded': 'Gilded rod skin',
     aquarium: 'Aquarium',
+    'pond-pack-telescope': 'Orange telescope',
 };
 
 const PRIZE_USE: Readonly<Record<FishingPrizeKind, string>> = {
     'rod-skin': 'A new look for your rod',
     furniture: 'A piece to place at home',
+    ware: 'A piece to place at home',
     emote: 'Emotes for your emote wheel',
 };
 

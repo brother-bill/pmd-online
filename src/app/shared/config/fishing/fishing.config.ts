@@ -16,6 +16,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
 import { isRefundedFurniture } from '../furniture-old.config';
+import { furnitureConverts } from '../furniture-switch';
 import { emotePrizeId, fishingEmotes } from '../emotes/emote-registry';
 
 // ─── Tiers ───
@@ -282,7 +283,7 @@ export const FISHING_JUNK: readonly FishingJunkEntry[] = [
  * nowhere to go once it is bought, which is precisely the bug
  * `fishing-prizes-placeable.spec.ts` exists to catch.
  */
-export type FishingPrizeKind = 'furniture' | 'rod-skin' | 'emote';
+export type FishingPrizeKind = 'furniture' | 'ware' | 'rod-skin' | 'emote';
 
 export interface FishingPrizeDef {
     id: string;
@@ -338,9 +339,19 @@ export const FISHING_PRIZES: readonly FishingPrizeDef[] = [
     })),
 ];
 
-/** What the wall offers: a piece the conversion only pays back has left it. `FISHING_PRIZES` keeps it, for whoever is still owed one. */
+/** The art packs' prize (`PACK_PRIZES`; owner, 2026-12-23), in the place of the aquarium. */
+export const PACK_FISHING_PRIZES: readonly FishingPrizeDef[] = [
+    { id: 'pond-pack-telescope', kind: 'ware', nameKey: 'story.fishing.prize.telescope', costTickets: 100 },
+];
+
+/**
+ * What the wall offers. Once the old furniture is converted, a piece that is
+ * only paid back has left it (`FISHING_PRIZES` keeps it, for whoever is still
+ * owed one) and the packs' stands in its place.
+ */
 export function fishingPrizesOffered(): readonly FishingPrizeDef[] {
-    return FISHING_PRIZES.filter(prize => !isRefundedFurniture(prize.furnitureId));
+    if (!furnitureConverts()) return FISHING_PRIZES;
+    return FISHING_PRIZES.flatMap(prize => (isRefundedFurniture(prize.furnitureId) ? PACK_FISHING_PRIZES : [prize]));
 }
 
 /**
@@ -362,7 +373,7 @@ export interface FishingOwnable {
 
 export function fishingOwnables(): readonly FishingOwnable[] {
     return [
-        ...FISHING_PRIZES.map(prize => ({
+        ...[...FISHING_PRIZES, ...PACK_FISHING_PRIZES].map(prize => ({
             id: prize.id,
             kind: prize.kind,
             furnitureId: prize.furnitureId,

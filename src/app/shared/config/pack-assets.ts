@@ -18,5 +18,11 @@ import { environment } from '../../../environments/environment';
 /** Where the packs' files are, with a slash at the end. */
 export const PACKS_URL: string = environment.packsUrl || 'http://localhost:8098/';
 
+/** The picture of a ware of the rooms (`wareId`); null for one of the outdoor packs, which have none there. */
+export function warePicture(ware: string): string | null {
+    const [file, name] = ware.split('/');
+    return name && file !== 'nature' ? `${PACKS_URL}pack/thumbs/${name}.webp` : null;
+}
+
 export { packsOn, usePacks } from './pack-switch';
 export { convertFurniture, furnitureConverts } from './furniture-switch';
