@@ -73,7 +73,7 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: 'http://localhost:8098/',
-    /** Turn the furniture players own into the packs' (`furniture-swaps.config.ts`). Off until the owner's yes; here Dev tools can switch it on. */
+    /** Turn the furniture players own into the packs' (`furniture-swaps.config.ts`). Production's is on; here Dev tools can switch it on. */
     furnitureConversion: false,
     /**
      * The public half of the key a LOCAL api-time signs attestations with

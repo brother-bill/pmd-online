@@ -40,7 +40,11 @@ export const environment = {
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
     packsUrl: '',
-    furnitureConversion: false,
+    /**
+     * Turn the furniture players own into the packs' (`furniture-swaps.config.ts`; owner's yes, 2026-12-23).
+     * It does nothing until `packsUrl` is set, for what players are given would have no art before.
+     */
+    furnitureConversion: true,
     // Always the published PMD_REGISTRY_PUBLIC_KEY: a production build never
     // reads this (registryPublicKeyFor), and environment.spec.ts keeps it empty.
     registryPublicKey: '',

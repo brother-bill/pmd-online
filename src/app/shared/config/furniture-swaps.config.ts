@@ -7,8 +7,7 @@
  * Not here: the flowers, which keep their ids, and the Crafting Table, which
  * crafting still needs in the home.
  */
-import { furnitureConverts } from './pack-assets';
-
+import { furnitureConverts } from './furniture-switch';
 
 /** The old piece, the ware that takes its place, what the old one is worth, and what the new one costs. */
 export const FURNITURE_SWAPS: readonly (readonly [id: string, ware: string, worth: number, price: number])[] = [
@@ -362,6 +361,11 @@ export const FURNITURE_REFUNDS: readonly (readonly [id: string, kind: 'money' | 
 ];
 
 const OLD: ReadonlySet<string> = new Set([...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id));
+
+/** One of the old pieces, whether or not this page converts them: what the server's lists of tradeable and giftable items are made without. */
+export function isReplacedFurniture(id: string): boolean {
+    return OLD.has(id);
+}
 
 /**
  * A piece that is converted, so it is made, sold and bought nowhere any

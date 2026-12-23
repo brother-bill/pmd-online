@@ -1,4 +1,4 @@
-import { isConvertedFurniture } from './furniture-swaps.config';
+import { isConvertedFurniture, isReplacedFurniture } from './furniture-swaps.config';
 import type { StatusType } from '../types/status';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
@@ -533,6 +533,13 @@ export interface ItemDef {
      * `retired-items.spec.ts` holds every one of those.
      */
     retired?: true;
+    /**
+     * An old piece of furniture that the art packs' took the place of
+     * (`furniture-swaps.config.ts`). It never changes hands, in any build:
+     * `isTradeable`, the market table and pmd-contracts' gift lists leave it
+     * out. Where the furniture is converted it is `retired` as well.
+     */
+    replaced?: true;
     /**
      * A TM's tier (`TM_LIST`): which dungeon level a TM stall first stocks
      * it at and what Electivire asks to teach it (`BALANCE.tmSupply`). Set
@@ -1295,6 +1302,7 @@ const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
         shopWeight: f.shopWeight,
         floorLoot: f.floorLoot,
         lootWeight: f.lootWeight,
+        ...(isReplacedFurniture(f.id) && { replaced: true }),
         ...((f.retired || isConvertedFurniture(f.id)) && { retired: true, stallWeight: 0 }),
         ...(isConvertedFurniture(f.id) && { sellPrice: 0, shopWeight: 0 }),
         // One piece, one place (doc 22 §4 inventory truth): a stacked

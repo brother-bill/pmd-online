@@ -11,6 +11,7 @@ import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { FLOWER_SPECIES, FLOWER_SPECIES_DEFS, wildRowFor } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { isReplacedFurniture } from '../../../../shared/config/furniture-swaps.config';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, POKE_MONEY_ITEM_ID, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
 import { dungeonStallCandidates } from '../../../../shared/config/shops/kecleon-shop.config';
@@ -419,7 +420,10 @@ export function buildItemManifest(
     return drafts(options)
         .map(draft => {
             const key = manifestKey(draft.kind, draft.id);
-            const retiredIn = releases[key]?.retiredIn ?? (draft.retired ? 'registry' : undefined);
+            const given = sources.get(key) ?? [];
+            // Old furniture off its last shelf: only a build without the packs still offers the rest.
+            const gone = draft.retired || (draft.kind === 'furniture' && !given.length && isReplacedFurniture(draft.id));
+            const retiredIn = releases[key]?.retiredIn ?? (gone ? 'registry' : undefined);
             const entry: ManifestEntry = {
                 key,
                 id: draft.id,
@@ -428,7 +432,7 @@ export function buildItemManifest(
                 group: draft.group,
                 art: draft.art,
                 placeholder: draft.placeholder,
-                sources: sources.get(key) ?? [],
+                sources: given,
                 ownership: draft.ownership,
                 availability: ALWAYS,
                 ...(retiredIn ? { retiredIn } : {}),

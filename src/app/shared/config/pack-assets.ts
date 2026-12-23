@@ -14,29 +14,9 @@ import { environment } from '../../../environments/environment';
  * `main.ts` switches them on before the app loads, for some tables read the
  * switch as they are built. A unit spec that wants them calls `usePacks`.
  */
-let on = false;
 
 /** Where the packs' files are, with a slash at the end. */
 export const PACKS_URL: string = environment.packsUrl || 'http://localhost:8098/';
 
-/** Switch the packs on for this page, where the build knows where they are; `usePacks(false)` switches them off. */
-export function usePacks(use = true): void {
-    on = use;
-}
-
-/** Whether the game stands in the packs' art. */
-export function packsOn(): boolean {
-    return on;
-}
-
-let converts = false;
-
-/** Switch the old furniture's conversion on or off for this page, as `usePacks` does the packs: before the app loads. */
-export function convertFurniture(convert = true): void {
-    converts = convert;
-}
-
-/** Whether this page turns the old furniture into the packs' (`furniture-swaps.config.ts`). Off until the owner has seen it work on a real save. */
-export function furnitureConverts(): boolean {
-    return converts && on;
-}
+export { packsOn, usePacks } from './pack-switch';
+export { convertFurniture, furnitureConverts } from './furniture-switch';

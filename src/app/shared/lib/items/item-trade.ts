@@ -49,7 +49,9 @@ export const TRADE_CATEGORY_RULES: Record<ItemCategoryId, TradeRule> = {
 /**
  * Whether a bag copy of `itemId` may be offered in a trade. Unknown ids are
  * refused, and so is Poké: it is a currency pile filed under `throwable`,
- * and a P2P transfer of it is mintable (doc 54 §5, owner Q3).
+ * and a P2P transfer of it is mintable (doc 54 §5, owner Q3). So is an old
+ * piece of furniture (`ItemDef.replaced`): each is converted once, in the
+ * save it is in.
  *
  * Sticky copies are the picker's concern (it counts `qty - stickyQty`), not
  * this predicate's: stickiness belongs to a copy, not to an item.
@@ -57,5 +59,5 @@ export const TRADE_CATEGORY_RULES: Record<ItemCategoryId, TradeRule> = {
 export function isTradeable(itemId: string): boolean {
     if (itemId === POKE_MONEY_ITEM_ID) return false;
     const def = getItemDef(itemId);
-    return def !== undefined && TRADE_CATEGORY_RULES[def.category] === 'yes';
+    return def !== undefined && !def.replaced && TRADE_CATEGORY_RULES[def.category] === 'yes';
 }

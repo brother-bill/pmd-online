@@ -841,7 +841,7 @@ export interface WaresStockShelves {
  * dropped AFTER the server's roll, so it never changes what anyone else is
  * offered. A row this build cannot name (an id from a newer catalogue, which
  * this client could neither draw nor grant) is left off rather than shown as
- * a bare id.
+ * a bare id, and so is a retired one: older builds still sell it.
  */
 export function waresStockShelves(
     rows: WaresStockResponse['rows'],
@@ -882,7 +882,7 @@ export function waresStockShelves(
             continue;
         }
         const item = ITEM_REGISTRY[row.itemKey];
-        if (item?.category !== 'furniture') continue;
+        if (item?.category !== 'furniture' || item.retired) continue;
         shelves.furniture.push({
             itemKey: row.itemKey,
             name: ITEM_CONFIGS[row.itemKey]?.name ?? item.name,
