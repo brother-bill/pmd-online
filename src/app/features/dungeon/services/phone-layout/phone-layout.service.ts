@@ -63,6 +63,14 @@ export class PhoneLayoutService {
     private readonly touch = inject(TouchDeviceService);
 
     /**
+     * A touch phone on its side: the one layout whose on-screen buttons stand
+     * over the game with no height to spare, so the dungeon's bar is put away
+     * there (doc 69 §7, owner 2026-12-23). Never a tablet, a phone held
+     * upright, or a small desktop window.
+     */
+    readonly sideways = computed(() => this.phone() && !this.portrait() && this.touch.isTouchDevice());
+
+    /**
      * Where the chat log rests (`ChatLogPlacement`). The ONE answer: the chat
      * widget docks by it, the HUD dock's stylesheet places the matching lane
      * under the same media queries, and the dungeon HUD stops reserving room

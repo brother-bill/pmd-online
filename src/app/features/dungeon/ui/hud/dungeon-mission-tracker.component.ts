@@ -70,6 +70,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
             [class.collapsed]="collapsed()"
+            [hidden]="layout.sideways() && store.missionObjectives().length === 0"
             [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
                 <span class="count" aria-hidden="true">{{
@@ -121,7 +122,9 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
+                    @if (!layout.sideways()) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
+                    }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
                 </button>
                 @if (scrolls()) {
@@ -174,6 +177,12 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow: hidden;
+            }
+
+            /* A touch phone on its side has no room to say there is nothing
+               to do: the card is there from the first request on. */
+            .tracker[hidden] {
+                display: none;
             }
 
             /* The list takes the pointer so a wheel or a finger scrolls it */
@@ -313,7 +322,7 @@ export class DungeonMissionTrackerComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
-    private readonly layout = inject(PhoneLayoutService);
+    protected readonly layout = inject(PhoneLayoutService);
     private readonly bindings = inject(InputBindingsService);
     protected readonly mark = OBJECTIVE_MARK;
 

@@ -848,6 +848,8 @@ export class ColosseumHudComponent {
     protected readonly announce = computed(() => {
         const s = this.store.settled();
         if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
+        // Between bouts, why the last press did nothing.
+        if (this.store.stage() === 'ready' && this.refusalText()) return this.refusalText();
         const hop = this.store.hop();
         const item = this.store.item();
         if (item) return this.t('story.colosseum.items.title');

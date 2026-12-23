@@ -6302,6 +6302,10 @@
                 },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
+                "slimBar": {
+                    "label": "Movimientos y objetos en pantalla",
+                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y los primeros objetos rápidos. En ambos casos, L abre los movimientos, R los ocho objetos rápidos y START y luego Objetos toda la bolsa."
+                },
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
@@ -11280,6 +11284,7 @@
                 "price": "{{amount}} P",
                 "done": "Volver a las gradas",
                 "bought": "Comprado",
+                "missing": "Te faltan {{amount}} P.",
                 "stack": "{{item}} ×{{n}}"
             },
             "speed": {
@@ -19684,6 +19689,7 @@
             },
             "trap": {
                 "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",
+                "found": "¡{{name}} encontró {{trap}}!",
                 "sensed": "¡{{name}} detectó una trampa oculta y la esquivó!",
                 "smashed": "¡{{name}} destrozó {{trap}}!",
                 "sprung": "¡Oh, no! ¡Es {{trap}}!",
@@ -20762,6 +20768,7 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
+                "more_slots": "Más accesos rápidos con objetos: {{count}}. R abre los ocho.",
                 "page_hint": "{{label}} ({{key}} o {{pad}})",
                 "system_aria": "Bolsa y menú"
             },

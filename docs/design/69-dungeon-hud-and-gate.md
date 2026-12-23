@@ -526,7 +526,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side it still folds behind the Bag's count (§7 has the measurements).
+side (2026-12-23) the whole bar is put away unless the player asks
+for its slim row, which has the first one to four slots (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1269,23 +1270,65 @@ reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.t
 short side ≤ 500px):
 
 - **Desktop / tablet**: as §3.
-- **Phone, landscape (e.g. 844×390)**: the bar keeps the portrait block and
-  **2 move cards visible + a "More" card** that opens the wheel; item slots
-  collapse into the Bag button with a count. Party cards and log default
-  collapsed. Minimap defaults small. The touch deck keeps its corners; the
-  bar sits between them.
-  **2026-12-09 (#6105): the quick slots stay folded here.** The bar is
-  right-aligned along the bottom edge, and the deck's face diamond and
-  START stand over that row: measured at 844×390 with the slots folded, the
-  bar is x 520-841, y 316-387 CSS px, B is x 722-770, y 318-366 (already
-  over Bag), START x 380-464 and ! x 328-372, both y 338-382, the stick
-  x 24-134, y 256-366. One row of four slots and the flip adds about 234
-  CSS px, so the bar runs from about x 290 and the flip came out under B
-  (x ≈ 700-744); right-aligned, the flip and Bag are under B on any width,
-  and below about 790 px START covers slot 1. The middle column clear of
-  the stick and the diamond above START is x 142-664 at 844×390 (522 px),
-  against about 480 px for the bar with the row at its narrowest move
-  cards. Where the landscape bar goes relative to the deck is a follow-up.
+- **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is put away
+  unless the player asks for its slim row (below). A desktop window this
+  small keeps **2 move cards + a "More" card** that opens the wheel, and its
+  item slots collapse into the Bag button with a count. Party cards and log
+  default collapsed. Minimap defaults small.
+  - **Decided (owner's yes, 2026-12-22, on the four-move pictures): the bar
+    is hidden by default.** The owner: "It just feels like it should
+    be opt in, otherwise hidden because all the functionality can be reached
+    through the joypad/gamepad buttons right?" The pictures:
+    [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
+    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png),
+    [turned on, with four long-named moves](previews/landscape-4/1-four-moves-844x390.png),
+    [the same on the smallest phone](previews/landscape-4/2-four-moves-smallest-phone-640x360.png)
+    and [R with all eight slots](previews/landscape-4/3-R-opens-all-eight-844x390.png).
+    It is for a touch phone on its side alone
+    (`PhoneLayoutService.sideways`). Upright phones, tablets, desktops and
+    small desktop windows keep the bar they had.
+    - **What reaches each action with the bar hidden.**
+      `scripts/capture-phone-landscape.cjs` presses these on the on-screen
+      buttons of the real game, and fails if one does nothing:
+
+      | On the bar | By the on-screen buttons |
+      |---|---|
+      | Moves 1-4, and Restore on a move out of PP | L, then the move |
+      | Quick slots 1-8, and choosing an item for an empty one | R, then the slot |
+      | More | L |
+      | Menu | START, or X |
+      | Bag, and the later pages of the strip | START, then Items |
+      | Skip tutorial | its own button stays, on a tutorial floor; also START |
+      | Face in place, while held | hold Y and push the stick |
+      | Face in place, staying on | START, then Face in place; the Face button then shows, and a tap turns it off |
+
+    - **One thing only the row can do:** a tapped move is kept for your next
+      turn while the others are still acting. L, R and START open on your
+      turn only.
+    - **Turned on** in Settings, Controls, "Moves and items on screen"
+      (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
+      everybody until then.
+    - **The slim row:** one row 44 CSS px high, above START, with no panel.
+      First each known move, with its name, type and PP (or the word for why
+      it is shut), then the first quick slots. They are the bar's own
+      buttons drawn small, with the same names for a screen reader.
+      - **The moves come first.** A long name takes two lines at the HUD's
+        text floor ("Dynamic / Punch"), and a slot is left out before a name
+        is squeezed (`slimSlotCount`). Four moves are 66 CSS px each beside
+        one slot at 640×360, and 81 beside four at 844×390.
+      - **It never pages** and has no arrows. A mark on the last cell's edge,
+        "R +4", counts the slots it leaves out that hold an item and names
+        the button that opens all eight. It is not a control: a tap goes to
+        the cell. A screen reader hears it in words on the row. The whole bag
+        is START, then Items, a list that pages.
+    - **Always on screen:** HP, Belly, the floor and turn, the map, the party
+      column with its faces and HP, the wind warning, and the requests once
+      one is taken (left of the map).
+    - **L and R** stand level, 12 px over the face buttons, each centered
+      over its thumb's cluster.
+    - **The log** put away is one 44 px icon. Open, it scrolls, stops over L,
+      and on a first run starts open with the "Chat unlocks…" line last.
+    - **The menu and the bag** are centered over START.
 - **Phone, portrait**: the bar is the quick items: **one row of four
   cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
   cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
@@ -1306,8 +1349,8 @@ short side ≤ 500px):
     `vw` / `vh`. Measured at 390×844 on 2026-12-09 with the flip: slots
     44×44 CSS px from x 69 to 252, the flip 255-299, Bag and Menu to 384,
     in a bar 325 px wide (x 62-387); ‹ adds one more 44 px cell at the
-    row's left. `ui-scale-probe.spec.ts` holds the boxes, taps › to slots
-    5-8 and ‹ back, and holds the landscape strip folded.
+    row's left. `ui-scale-probe.spec.ts` holds the boxes and taps › to
+    slots 5-8 and ‹ back, upright and on its side (above).
   - The bar's cover (`hudBarCover`) and the camera framing measure the
     taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.

@@ -138,6 +138,7 @@ export class UiSettingsService {
     private readonly _alwaysDaytime = signal(false);
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
+    private readonly situationalHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _quickSlotsInstant = signal(false);
@@ -361,7 +362,16 @@ export class UiSettingsService {
 
     /** The effective dungeon HUD prefs for this layout (doc 69 §3.1). */
     dungeonHudPrefs(phone: boolean): DungeonHudPrefs {
-        return resolveDungeonHudPrefs(this._dungeonHud(), phone);
+        return resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
+    }
+
+    /**
+     * Defaults for the moment the player is in (a first run on a phone opens
+     * the log), over the layout's and under the player's own choice. Never
+     * stored: `{}` puts the layout's back.
+     */
+    setSituationalDungeonHud(defaults: Partial<DungeonHudPrefs>): void {
+        this.situationalHud.set(defaults);
     }
 
     /** Record one dungeon HUD choice; it then overrides the layout default. */

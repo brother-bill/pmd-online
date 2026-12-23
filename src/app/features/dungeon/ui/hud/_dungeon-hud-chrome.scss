@@ -150,6 +150,12 @@ $fill-tones: (
 // (chat-widget.component.ts) and still shares the bar's bottom line.
 $bar-height: 156px;
 
+// A finger's target on a phone's bar, either way up (doc 69 §7): 44 CSS px
+// (UI_TOUCH_TARGET_PX). --ui-real-px is one CSS px in design px whatever the
+// scale (the player's UI size included), so this is 44 real px on every
+// phone, and never under the desktop's 54 design px. Never vw / vh.
+$touch-floor: max(54px, calc(44 * var(--ui-real-px, 1px)));
+
 // A divider of the family (owner 2026-11-04: "Better looking dividers with
 // a little gem piece in the middle"): a gold hairline that fades out toward
 // both ends, and a small cut gem at its centre, lit on its top facet and

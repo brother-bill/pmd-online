@@ -577,10 +577,29 @@ export class TileInteractionHandler {
     }
 
     /**
-     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater) and
-     * ask the scene to DRAW it. Until 2026-09-14 the reveal was state-only:
-     * the tile was remembered as seen and stayed invisible and inert, which
-     * made the skill read as "nothing happened" (doc 30 §1.2).
+     * The leader's regular attack went over `pos`, the tile in front (owner
+     * 2026-12-22): a hidden trap there is found. It is not sprung, not
+     * smashed and none of its uses is spent. A trap already seen is no news,
+     * and a Wonder Tile was never hidden, so neither says anything. Draws no
+     * random number. True when a trap was found.
+     */
+    findTrapByAttack(entity: DungeonEntity, pos: GridPosition, context: TurnEngineContext): boolean {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        if (!trap || trap.revealed || trapDef(trap.trapType)?.kind === 'tile') return false;
+        this.revealUntriggered(pos);
+        context.addMessage('dungeon.log.trap.found', {
+            name: who(entity),
+            trap: indefiniteTrap(trap.trapType),
+        });
+        return true;
+    }
+
+    /**
+     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater, the
+     * leader's regular attack) and ask the scene to DRAW it. Until
+     * 2026-09-14 the reveal was state-only: the tile was remembered as seen
+     * and stayed invisible and inert, which made the skill read as "nothing
+     * happened" (doc 30 §1.2).
      */
     private revealUntriggered(pos: GridPosition): void {
         const trapType = this.dungeonState.revealTrap(pos.x, pos.y);

@@ -26,6 +26,7 @@ import {
     purseCeiling,
     runCeiling,
     settleArmyRun,
+    stallPrice,
     startArmyRun,
     takeArmyPiece,
     takeArmyStack,
@@ -41,6 +42,7 @@ import {
     pouchCount,
     rollPouch,
     rollStallStacks,
+    stackPrice,
     takeFromPouch,
     useCapRefusal,
     type ConsumableStack,
@@ -629,8 +631,19 @@ function afterRecruit(r: ArmyReceipt): ArmyPick | null {
     return afterSpoils(r);
 }
 
+/** Does the purse cover at least one thing on Kecleon's stall before the next bout? */
+function canBuyAtStall(r: ArmyReceipt): boolean {
+    const prices = [...armyStallOffer(r).map(p => stallPrice(p.rarity)), ...armyStallStacks(r).map(s => stackPrice(s.item))];
+    return prices.some(price => price !== null && price <= r.run.purse);
+}
+
+/**
+ * The stall where it opens, unless every item on it costs more than the
+ * purse (owner 2026-12-22): that visit is skipped. Only the way IN is
+ * decided here, so a run saved at the stall still opens on it.
+ */
 function afterSpoils(r: ArmyReceipt): ArmyPick | null {
-    return armyStallOpen(r.run) ? 'stall' : null;
+    return armyStallOpen(r.run) && canBuyAtStall(r) ? 'stall' : null;
 }
 
 /** The pick after a settle: the recruit when there is one to make, else straight on (§1.3). */
@@ -769,9 +782,12 @@ export function buyArmyStallPiece(
     if (!fresh(r, expect)) return refuse('stale');
     if (armyPhase(r) !== 'stall') return refuse('phase');
     const piece = armyStallOffer(r)[pick];
-    if (!piece || r.stallBought.includes(pick) || uniqueSignatures(r.run.kit).has(pieceSignature(piece))) return refuse('piece');
+    if (!piece || r.stallBought.includes(pick)) return refuse('piece');
+    // The purse first: the card says it is short, so a full kit is not the reason to give.
+    if (r.run.purse < (stallPrice(piece.rarity) ?? 0)) return refuse('price');
+    if (uniqueSignatures(r.run.kit).has(pieceSignature(piece))) return refuse('piece');
     const run = buyArmyPiece(r.run, piece, replace);
-    if (!run) return refuse(r.run.kit.length >= C.kitSlots && replace === undefined ? 'piece' : 'price');
+    if (!run) return refuse('piece');
     return stay(bump(r, { run, stallBought: [...r.stallBought, pick] }), day);
 }
 
@@ -798,8 +814,9 @@ export function buyArmyStallStack(
     const stack = Number.isInteger(pick) && pick >= 0 ? armyStallStacks(r)[pick] : undefined;
     const index = C.stallPieces + pick;
     if (!stack || r.stallBought.includes(index)) return refuse('item');
+    if (r.run.purse < stackPrice(stack.item)) return refuse('price');
     const run = buyArmyStack(r.run, stack, replace);
-    if (!run) return refuse(addToPouch(r.run.items, stack, replace) ? 'price' : 'item');
+    if (!run) return refuse('item');
     return stay(bump(r, { run, stallBought: [...r.stallBought, index] }), day);
 }
 

@@ -123,7 +123,7 @@ function harness(moves: string[], links: boolean[], linkBoxes = 0): Harness {
         grid,
         OPEN_FLOOR as never,
         adapter as never,
-        {} as never,
+        { getTileStateAt: () => undefined } as never,
     );
     engine.setMoveLinks(adapter.id, links);
 

@@ -2656,7 +2656,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/config/trap-table.ts', 'src/app/features/dungeon/lib/turn-system/trap-effect-handler.ts'],
         topics: [
             { title: 'How traps work', bullets: [
-                'A trap is hidden until something steps on it or a skill reveals it. A found trap stays marked on the floor and the minimap.',
+                'A trap is hidden until something steps on it, a skill reveals it, or a player’s regular attack finds it on the tile in front. A found trap stays marked on the floor and the minimap.',
                 'Every player in a party finds the same trap on the same tile, and reloading does not change it.',
                 'Deeper dungeons lay nastier traps.',
                 'Flying types and Levitate float over ground traps.',
