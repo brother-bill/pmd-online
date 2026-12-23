@@ -1557,6 +1557,7 @@ export class DungeonScene extends BaseScene {
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
+            noteBossTaken: taken => scene.noteBossTaken(taken),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
@@ -5112,6 +5113,7 @@ export class DungeonScene extends BaseScene {
                     enemy.stats.level,
                     { ...enemy.position },
                     enemy.isShiny === true,
+                    (enemy as EnemyEntity).coatDraw,
                 );
             // A teammate's kill: bank our share BEFORE the body leaves the
             // sim — the award reads the species and level off our own copy
@@ -10916,6 +10918,8 @@ export class DungeonScene extends BaseScene {
             this.partySaysJobDone(missionId, undefined, false);
         }
         for (const enemyId of state.defeatedEnemies) {
+            // Before the body goes, and for one that never stood here at all
+            this.noteShinyKnockedOut(enemyId);
             // At any HP: a body zeroed by its KO's HP waits here for a
             // defeat report this snapshot is standing in for
             const enemy = this.turnEngine?.findEnemyBody(enemyId);
@@ -10943,6 +10947,7 @@ export class DungeonScene extends BaseScene {
                 level: spawn.level,
                 at: { ...spawn.at },
                 shiny: spawn.shiny === true,
+                coatDraw: spawn.coatDraw,
             });
         }
         void this.reconcileReplicatedEscorts(state.escorts ?? {});
@@ -12131,6 +12136,9 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
+        // Whoever landed it, the shiny is gone from this run's floor too: our
+        // own parked row must not stand it up again (owner 2026-12-23).
+        this.noteShinyKnockedOut(enemyId);
         const ownKill = this.ownOrderedKill(enemyId, byPeerId, participants);
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
@@ -12720,6 +12728,7 @@ export class DungeonScene extends BaseScene {
                     species: e.speciesName,
                     level: e.stats.level,
                     shiny: e.isShiny === true,
+                    ...(e.coatDraw !== undefined ? { coatDraw: e.coatDraw } : {}),
                 })),
         );
     }
@@ -12978,6 +12987,7 @@ export class DungeonScene extends BaseScene {
         level: number;
         at: { x: number; y: number };
         shiny?: boolean;
+        coatDraw?: number;
     }): Promise<void> {
         const enemy = await this.placeSharedEnemy({ ...spawn, shiny: spawn.shiny === true });
         if (!enemy) return;
@@ -13037,6 +13047,7 @@ export class DungeonScene extends BaseScene {
                         species: live.species,
                         level: live.level,
                         shiny: live.shiny,
+                        coatDraw: live.coatDraw,
                         at: { ...live.pos },
                         dir: live.dir,
                         hp: live.hp,
@@ -13081,6 +13092,8 @@ export class DungeonScene extends BaseScene {
         level: number;
         at: { x: number; y: number };
         shiny: boolean;
+        /** The host's coat draw for a shiny (`EnemyEntity.coatDraw`), so its knockout is recorded here too. */
+        coatDraw?: number;
         dir?: string;
         /** Shared HP; -1 (or absent) keeps the fresh body's full HP. */
         hp?: number;
@@ -13173,6 +13186,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (spawn.coatDraw !== undefined) enemy.coatDraw = spawn.coatDraw;
             if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {
                 enemy.isPassive = !this.dungeonTurnStore.shopHostile();
@@ -13227,19 +13241,57 @@ export class DungeonScene extends BaseScene {
      * the parked row this floor's entry save wrote, which is what a reload
      * resumes from. A body with no draw (a boss, a plain wild, an authored
      * floor) records nothing.
+     *
+     * On a party floor every member records it, whoever landed the kill
+     * (owner 2026-12-23): our own through `ENTITY_DEFEATED`, any other
+     * through the ordered kill (`takeTeammateKill`) or the snapshot that
+     * stood in for it (`adoptSharedFloor`).
      */
     private noteShinyKnockedOut(entityId: string): void {
-        // The engine's list holds a reinforcement or a Monster House wave
-        // too; the body is still on it while its faint plays.
-        const foe = ((this.turnEngine?.getAllEnemies() ?? this.enemies) as EnemyEntity[]).find(enemy => enemy.id === entityId);
-        if (!foe?.isShiny || foe.coatDraw === undefined) return;
+        const draw = this.shinyCoatDraw(entityId);
+        if (draw === undefined) return;
         const floor = this.dungeonTurnStore.floorNumber();
-        this.run.noteCoatTaken(floor, foe.coatDraw);
-        const def = this.run.dungeon();
-        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return;
+        this.run.noteCoatTaken(floor, draw);
+        const id = this.parkedRowId();
+        if (id === null) return;
         this.db
-            .noteRunCoatTaken(savedRunIdFor(this.run, def), this.run.runSeed(), floor, foe.coatDraw)
+            .noteRunCoatTaken(id, this.run.runSeed(), floor, draw)
             .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
+    }
+
+    /**
+     * The coat draw of a shiny on this floor, or undefined. Read off the
+     * body at ANY HP (`findEnemyBody`): a knockout is reported once its HP is
+     * zero, and `getAllEnemies` lists only the living. One the host announced
+     * and this screen never placed (killed while its sprite loaded, or before
+     * we joined) is read off that announcement.
+     */
+    private shinyCoatDraw(enemyId: string): number | undefined {
+        const foe = this.turnEngine?.findEnemyBody(enemyId) as EnemyEntity | undefined;
+        if (foe) return foe.isShiny ? foe.coatDraw : undefined;
+        if (!this.session.isActive()) return undefined;
+        const announced = this.floorSync.announcedReinforcement(enemyId);
+        return announced?.shiny ? announced.coatDraw : undefined;
+    }
+
+    /** The id this run is parked under, or null for a run that never parks (`quicksaveRun`). */
+    private parkedRowId(): string | null {
+        const def = this.run.dungeon();
+        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
+        return savedRunIdFor(this.run, def);
+    }
+
+    /**
+     * This floor's boss is joining this save, or its Pit trial is paying it
+     * (`BossFloor.payBossOnce`): on the run, for the next park, and on the
+     * parked row, which a reload resumes from. Rejects when the row could
+     * not be written, so nothing is handed over unrecorded.
+     */
+    private async noteBossTaken(taken: boolean): Promise<void> {
+        const floor = this.dungeonTurnStore.floorNumber();
+        this.run.noteBossTaken(floor, taken);
+        const id = this.parkedRowId();
+        if (id !== null) await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
     }
 
     /**

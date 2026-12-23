@@ -233,6 +233,21 @@ describe('a suspended run on the wire', () => {
             expect(detail['coatSalt']).toBe(0x51a7);
         });
 
+        it('the boss already taken rides both copies, is kept when the floor\'s own parts are dropped, and is bounded (owner 2026-12-23)', () => {
+            const row: PmdRunState = { ...SKY_TOWER, bossTakenFloor: 9 };
+            expect(parkedRunOf(record(row))?.bossTakenFloor).toBe(9);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('bossTakenFloor');
+            expect(carriedRunOf(row)?.bossTakenFloor).toBe(9);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['lootedTiles']).toBeUndefined();
+            expect((crowded.detail as Record<string, unknown>)['bossTakenFloor']).toBe(9);
+            for (const bad of [0, -1, 1.5, '9', 100001]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, bossTakenFloor: bad } }), String(bad)).not.toHaveProperty('bossTakenFloor');
+            }
+            // A record with no seed rebuilds other floors, whose boss is another roll
+            expect(parkedRunOf({ ...base, detail: { bossTakenFloor: 9 } })).not.toHaveProperty('bossTakenFloor');
+        });
+
         it('a device-to-device carry keeps both, and drops what does not read', () => {
             const parked: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [3] };
             const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
