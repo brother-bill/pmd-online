@@ -12,7 +12,6 @@ import { TurnEngine } from '../turn-system/turn-engine';
 import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
-import { APPLE_ITEM_IDS } from '../turn-system/item-use-handler';
 import { RemotePeerEntity } from '../turn-system/remote-peer-entity';
 import type { PPTracker } from '../turn-system/pp-tracker';
 import type { SecondaryTerrainKind } from '../turn-system/terrain-traversal';
@@ -258,7 +257,30 @@ describe('waterRegen and waterCure: standing on water', () => {
     });
 });
 
-describe('berryHeal: 10 HP more from a Berry or an Apple', () => {
+/**
+ * Explorers of Sky's `APPLES_AND_BERRIES_ITEM_IDS`
+ * (`asm/overlay_10_rodata_022C490C.s`, pret/pmd-sky at `0952645`), in its own
+ * order, by the ids of the items this game has. Its Gummis are named by
+ * color there and by type here (White is Normal, and so on). This game has
+ * 60 of its 65: not Ginseng, nor the X-Eye, Hunger, Pure and Vanish Seeds.
+ */
+const EOS_APPLES_AND_BERRIES = [
+    'heal_seed', 'oran_berry', 'sitrus_berry', 'eyedrop_seed', 'reviver_seed', 'blinker_seed', 'doom_seed', 'life_seed',
+    'rawst_berry', 'quick_seed', 'pecha_berry', 'cheri_berry', 'totter_seed', 'sleep_seed', 'plain_seed', 'warp_seed',
+    'blast_seed', 'joy_seed', 'chesto_berry', 'stun_seed', 'golden_seed', 'vile_seed', 'violent_seed', 'max_elixir',
+    'protein', 'calcium', 'iron', 'nectar', 'dropeye_seed', 'reviser_seed', 'slip_seed', 'via_seed', 'zinc',
+    'apple_red', 'big_apple', 'grimy_food', 'huge_apple', 'golden_apple', 'mix_elixir', 'oren_berry', 'dough_seed',
+    'normal_gummi', 'fire_gummi', 'water_gummi', 'grass_gummi', 'electric_gummi', 'ice_gummi', 'fighting_gummi',
+    'poison_gummi', 'ground_gummi', 'flying_gummi', 'psychic_gummi', 'bug_gummi', 'rock_gummi', 'ghost_gummi',
+    'dragon_gummi', 'dark_gummi', 'steel_gummi', 'wonder_gummi', 'gravelyrock',
+];
+/** This game's own, which follow their family (doc 88 §8 EX-6h). */
+const OUR_OWN_FOOD = [
+    'lum_berry', 'aspear_berry', 'leppa_berry', 'max_reviver_seed', 'elixir', 'dream_juice', 'power_drink', 'guard_drink',
+    'swift_drink', 'fairy_gummi', 'rainbow_gummi', 'wander_gummi', 'meal_box', 'berry_snack',
+];
+
+describe('berryHeal: 10 HP more from anything eaten or drunk', () => {
     /** HP gained by eating `food`, with and without the belt. */
     async function eaten(food: string, species = 'Caterpie', statuses: StatusType[] = []) {
         const meal = {
@@ -272,33 +294,40 @@ describe('berryHeal: 10 HP more from a Berry or an Apple', () => {
         return belted.hp - bare.hp;
     }
 
-    it('Cater-Belt: 10 HP on an Oran Berry, a Pecha Berry and every apple', async () => {
+    it('Cater-Belt: 10 HP on a Berry, an apple, a seed, a drink and a Gummi, a Blast Seed at nobody included', async () => {
         expect(BALANCE.exclusiveItems.berryHealHp).toBe(10);
-        for (const food of ['oran_berry', 'pecha_berry', ...APPLE_ITEM_IDS]) {
+        for (const food of [
+            'oran_berry', 'pecha_berry', 'apple_red', 'golden_apple', 'plain_seed', 'blast_seed', 'blinker_seed',
+            'violent_seed', 'protein', 'power_drink', 'nectar', 'bug_gummi', 'wonder_gummi',
+        ]) {
             expect(await eaten(food), food).toBe(10);
         }
     });
 
-    it('gives nothing for other food, for another species or under Heal Block', async () => {
-        expect(await eaten('nectar')).toBe(0);
-        expect(await eaten('heal_seed')).toBe(0);
+    it('gives nothing for an orb, for another species or under Heal Block', async () => {
+        expect(await eaten('luminous_orb')).toBe(0);
         expect(await eaten('oran_berry', 'Pikachu')).toBe(0);
+        expect(await eaten('plain_seed', 'Pikachu')).toBe(0);
         expect(await eaten('apple_red', 'Caterpie', ['healBlock'])).toBe(0);
     });
 
-    it('names every apple the registry has', () => {
-        const apples = Object.values(ITEM_REGISTRY).filter(item => item.category === 'food' && /\bApple$/.test(item.name));
-        expect(apples.map(item => item.id).sort()).toEqual([...APPLE_ITEM_IDS].sort());
+    it('counts everything on Explorers of Sky\'s list that this game has, and its own food by its family', () => {
+        const eatenHere = Object.values(ITEM_REGISTRY).filter(item => ['food', 'berry', 'seed', 'drink'].includes(item.category));
+        // A new food fails here: say in doc 88 §8 (EX-6h) which family it follows.
+        expect(eatenHere.map(item => item.id).sort()).toEqual([...EOS_APPLES_AND_BERRIES, ...OUR_OWN_FOOD].sort());
     });
 
     it('is in the heal a party\'s floor host resolves for the eater', async () => {
         const { engine } = await play({ species: 'Bulbasaur' });
-        const healFor = (grant?: { mechanics: readonly string[] }) => {
+        const healFor = (grant?: { mechanics: readonly string[] }, food = 'oran_berry') => {
             const mirror = new RemotePeerEntity('peer', 'Caterpie', 50, { x: 1, y: 1 });
             Object.assign(mirror.stats, { maxHp: 200, hp: 20, ability: 'Run Away', secondAbility: undefined, exclusiveGrant: grant });
-            return engine.resolvePartyItemUse(mirror, 'oran_berry', 37, 2, true).self.heal;
+            return engine.resolvePartyItemUse(mirror, food, 37, 2, true).self.heal;
         };
         expect(healFor()).toBe(100);
         expect(healFor({ mechanics: [exclusiveItemId('Cater-Belt')] })).toBe(110);
+        // A seed whose status the host lays heals too.
+        expect(healFor(undefined, 'blinker_seed')).toBeUndefined();
+        expect(healFor({ mechanics: [exclusiveItemId('Cater-Belt')] }, 'blinker_seed')).toBe(10);
     });
 });

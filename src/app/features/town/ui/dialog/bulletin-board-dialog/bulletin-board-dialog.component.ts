@@ -64,6 +64,7 @@ import {
     rescueMissionAsPaid,
     rescueOfferPaid,
     rescuePointsWithheld,
+    rescueRewardLeft,
     rescueRewardRp,
     rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
@@ -73,7 +74,7 @@ import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim'
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
-import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
+import { MissionTurnInService, rescueLimitLine } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
@@ -1174,8 +1175,8 @@ export class BulletinBoardDialogComponent {
     /**
      * One SOS on the Rescues tab (shared SOS, parent #6297). Other rescuers
      * already on the way add their count to the detail; while the reward is
-     * still there the note says only the first to finish gets the item, and
-     * once a first rescue took it the note stays "Reward claimed" with the
+     * still there the note says setting out before the first rescue lands
+     * gets the item too, and once a paid rescue took it the note stays "Reward claimed" with the
      * count still in the detail. The Claim button's name replaces the row
      * text for a screen reader, so it carries the same count and note, each
      * case one whole sentence of its own. Accepting never depends on it.
@@ -1188,7 +1189,7 @@ export class BulletinBoardDialogComponent {
             ? (pointsOnly ? 'story.board.aria.claim-rescue-points-only' : 'story.board.aria.claim-rescue')
             : pointsOnly
                 ? (one ? 'story.board.aria.claim-rescue-points-only-on-the-way-one' : 'story.board.aria.claim-rescue-points-only-on-the-way-many')
-                : (one ? 'story.board.aria.claim-rescue-on-the-way-one' : 'story.board.aria.claim-rescue-on-the-way-many');
+                : (one ? 'story.board.aria.claim-rescue-in-time-one' : 'story.board.aria.claim-rescue-in-time-many');
         const onTheWay = count === 0 ? ''
             : ` · ${this.t(one ? 'story.board.rescue-job.on-the-way-one' : 'story.board.rescue-job.on-the-way-many', { count })}`;
         return {
@@ -1201,7 +1202,7 @@ export class BulletinBoardDialogComponent {
             }) + onTheWay + this.expiryDetail(job),
             bonus: pointsOnly ? [] : this.bonusLabel(rescueOfferPaid(job)),
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
-                : count > 0 ? this.t('story.board.rescue-job.first-finisher-wins') : '',
+                : count > 0 ? this.t('story.board.rescue-job.set-out-in-time') : '',
             action: this.t('story.board.action.claim'),
             actionAria: this.t(ariaKey, { team: job.teamName, count }),
             claim: true,
@@ -2318,8 +2319,9 @@ export class BulletinBoardDialogComponent {
             // The poster's thank-you offer is paid from the COMPLETION's copy
             // of the job, the server's word at the moment of the rescue, not
             // from what the board said when this was claimed. A shared SOS
-            // another rescuer reached first: their completion won the reward,
-            // this one the rescue points alone. Past the pair caps (#6390):
+            // another rescuer reached first, or a rescuer past their own
+            // daily limit (`rewardLeft`): this completion won the rescue
+            // points alone. Past the pair caps (#6390):
             // the rescue counts, the rank points do not.
             const pointsOnly = result.reward === 'points-only';
             const rpWithheld = rescuePointsWithheld(result.job);
@@ -2327,6 +2329,7 @@ export class BulletinBoardDialogComponent {
                 mission: rescueMissionAsPaid(mission, rpWithheld),
                 bonusItem: pointsOnly ? null : rescueOfferPaid(result.job),
                 pointsOnly,
+                rewardLeft: rescueRewardLeft(result.job),
                 rpWithheld,
                 postCredit: result.job.postCredit,
             };
@@ -2368,14 +2371,17 @@ export class BulletinBoardDialogComponent {
      * rank-ups. Everything is paid already; nothing here pays.
      */
     private async showPaid(mission: Mission, paid: TurnInPaid): Promise<void> {
-        const { payment, pointsOnly, rpWithheld, quest } = paid;
+        const { payment, pointsOnly, rewardLeft, rpWithheld, quest } = paid;
         const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
+        const limitLine = rescueLimitLine(paid, reward.rp, (key, params) => this.t(key, params));
         this.notice.set(
             (rpWithheld
                 ? `${itemNames.length
                     ? this.t('story.board.notice.claimed-items-only', { items: itemNames.join(' + ') })
                     : this.t('story.board.notice.rescue-confirmed')} ${this.t('story.board.notice.rp-withheld')}`
+                : limitLine
+                ? limitLine
                 : pointsOnly
                 ? this.t('story.board.notice.claimed-points-only', { rp: reward.rp })
                 : itemNames.length
@@ -2406,12 +2412,19 @@ export class BulletinBoardDialogComponent {
             { ...paid.mission, reward: { ...paid.mission.reward, bonusItem: paid.bonusItem ?? undefined } },
             outro,
             itemId => this.itemLabel(itemId),
-            { pointsOnly, rpWithheld, treasure: paid.treasure, dust: paid.dust },
+            { pointsOnly, rewardLeft, rpWithheld, treasure: paid.treasure, dust: paid.dust },
         );
         this.dialogRef.close();
         await this.rewardScene
             .play(scene)
             .catch(this.crashReports.reportRejection('board/reward-scene'));
+        // The board is closed by now and took its notice with it, so the
+        // reason there was no item gets a box, as on arrival.
+        if (limitLine) {
+            await this.rewardScene
+                .play({ thankers: [], narration: [limitLine], rewards: [] })
+                .catch(this.crashReports.reportRejection('board/rescue-limit'));
+        }
 
         void this.afterScreens(crossed, paid.recruit);
     }

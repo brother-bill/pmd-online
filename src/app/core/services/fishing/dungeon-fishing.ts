@@ -14,16 +14,6 @@ export interface DungeonFishingSpot {
     seed: number;
 }
 
-/** What the pond's records made of a cast's catch. */
-export interface DungeonCatchRecorded {
-    /** Pond tickets this catch paid: 0 once the day's cap is spent. */
-    ticketsAwarded: number;
-    /** The day's ticket cap is reached, by this catch or before it. */
-    ticketCapReached: boolean;
-    /** The better rod this catch unlocked, if it did. */
-    rodUnlocked: Exclude<FishingRodId, 'old'> | null;
-}
-
 /** What a cast came to. Whatever it caught is already saved. */
 export type DungeonCastOutcome =
     /** The player holds no rod: nothing was rolled. */
@@ -31,15 +21,21 @@ export type DungeonCastOutcome =
     /** No bite, or a junk roll, which a dungeon reads the same way. */
     | { kind: 'nothing' }
     /** A Pokémon landed in storage. */
-    | ({
+    | {
           kind: 'caught';
           species: string;
           shiny: boolean;
           sizeCm: number;
           level: number;
-      } & DungeonCatchRecorded)
-    /** A shiny storage had no room for: caught, and waiting at the Guild Register. */
-    | ({ kind: 'held'; species: string; sizeCm: number } & DungeonCatchRecorded)
+          /** Pond tickets this catch paid: 0 once the day's cap is spent. */
+          ticketsAwarded: number;
+          /** The day's ticket cap is reached, by this catch or before it. */
+          ticketCapReached: boolean;
+          /** The better rod this catch unlocked, if it did. */
+          rodUnlocked: Exclude<FishingRodId, 'old'> | null;
+      }
+    /** A Pokémon bit and the whole roster is at its cap: nothing was saved. */
+    | { kind: 'roster-full'; species: string }
     /** A Pokémon bit and storage had no room: nothing was saved. */
     | { kind: 'storage-full'; species: string };
 

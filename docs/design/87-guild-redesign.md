@@ -1064,6 +1064,9 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
+- none (built 2026-12-23, fleet jobs 11181 and 11300) the Guild Roll's
+  registered guilds as a grid of tiles (owner, 2026-12-22), its page rail in
+  the footer: `docs/design/previews/guild-roll/README.md`.
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
 - #6236 done: G-3. The code is built and the square's art is live (§3.6).
