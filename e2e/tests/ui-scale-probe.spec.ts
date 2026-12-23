@@ -33,7 +33,7 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { BOX_TOLERANCE_PX, SCALE_TOLERANCE, settledLayout, type Layout } from '../helpers/settled-layout';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
-import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
+import { cutOffParts, overlapFaults, unreachableControls } from '../helpers/dialog-reach';
 import { keepTouchDeckUp } from '../helpers/touch-deck';
 
 /**
@@ -77,6 +77,11 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   placement rule are unit specs (`chat-panel-geometry`,
  *   `floating-panel-placement`, `chat-widget-layout`); what only a browser
  *   shows is real pointer capture, real HUD boxes and real storage.
+ * - **The Swap Shop in a 1280x720 window**, on the shared page: on both
+ *   tabs the Swap button and the line saying why it is refused are wholly
+ *   drawn, with nothing scrolled to them, and every control of the pane over
+ *   them is reachable. The dialog's body is shorter there than the box the
+ *   counter asks for, and a `scroll="none"` body clips what does not fit.
  * - **The front door's two films, one box** (owner 2026-11-23), on the
  *   shared page: at 16:10 and at 21:9 the intro's `<video>` (raised over
  *   the square by `__pmdTestApi.showIntroFilm`) and the title screen's
@@ -640,6 +645,37 @@ test.describe('desktop, 2560x1440', () => {
         await expectPartyChoiceFits(page, 'desktop 2560x1440');
         await page.setViewportSize({ width: 1280, height: 720 });
         await expectPartyChoiceFits(page, 'desktop 1280x720');
+    });
+
+    test('in a 1280x720 window the Swap Shop shows the whole Swap button and its reason on both tabs', async ({ game }) => {
+        const { page } = game;
+        await page.setViewportSize({ width: 1280, height: 720 });
+        // The small phone's save (below): a 1★ pair for the named swaps, and
+        // a Partner whose family has any-five items.
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const api = (window as any).__pmdTestApi;
+                await api.recruitPartner('Wurmple');
+                await api.addToBag('red_silk', 1);
+                await api.addToBag('fire_dust', 1);
+            }),
+        );
+        await openDialogRect(page, 'swapshop');
+        const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+        const tabs = [
+            ['named', /^Missing: /],
+            ['any five', /^Choose 5 items to pay with/],
+        ] as const;
+        for (const [index, [name, reason]] of tabs.entries()) {
+            const where = `swapshop, ${name}, 1280x720`;
+            await frame.getByRole('tab').nth(index).click();
+            await expect(frame.locator('.swap-row').first(), where).toBeVisible({ timeout: 15_000 });
+            await expect(frame.locator('.why'), where).toHaveText(reason);
+            await expect(frame, `${where}: the frame is at rest`).not.toHaveAttribute('data-settling', '');
+            // The parts first: the other sweep scrolls the pane over them.
+            expect(await cutOffParts(page, where, ['.swap', '.why'])).toEqual([]);
+            expect(await unreachableControls(page, where)).toEqual([]);
+        }
     });
 
     // Not @smoke: the tier's desktop probe above stays one boot and no floor.

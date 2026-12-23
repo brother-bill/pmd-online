@@ -280,13 +280,22 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 margin-bottom: 8px;
             }
 
+            /* A column that may be shorter than the box below asks for: on a
+               1280x720 desktop the title, lede and tabs leave the frame's body
+               less than that, and the body clips (scroll="none"). The layout
+               gives up the difference, so the list and the pane's scroll
+               region shrink and Swap and its reason stay in view. */
             .tab-panel {
                 container-type: inline-size;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
             }
 
             /* A definite box: the windowed list measures what is left of it. */
             .layout {
                 display: flex;
+                min-height: 0;
                 gap: 12px;
                 height: calc(340px * var(--ui-font-scale, 1));
                 max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
