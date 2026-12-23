@@ -49,6 +49,28 @@ const A = { id: 696, email: 'a@example.com' };
 
 const MINUTE = 60_000;
 
+/** How long `until` waits, in real time: under the test's own 5s timeout, so it says what never came. */
+const UNTIL_LIMIT_MS = 4_000;
+
+/**
+ * Waits in REAL time until `ready`, and leaves the fake clock where it is.
+ * Not `vi.waitFor`: under fake timers it moves the clock on at every retry.
+ * `setImmediate` and `performance` are the ones this spec does not fake.
+ */
+async function until(ready: () => boolean, what: string): Promise<void> {
+    const giveUpAt = performance.now() + UNTIL_LIMIT_MS;
+    while (!ready()) {
+        if (performance.now() > giveUpAt) throw new Error(`Never came: ${what}`);
+        await new Promise<void>(resolve => setImmediate(resolve));
+    }
+}
+
+/** `ms` of real time, the fake clock left where it is. */
+async function realTime(ms: number): Promise<void> {
+    const over = performance.now() + ms;
+    await until(() => performance.now() >= over, `${ms}ms of real time`);
+}
+
 interface SaveCall {
     method: string;
     at: number;
@@ -62,6 +84,8 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
     let calls: SaveCall[];
     /** Answers for the next PUTs, in order; a 200 that stores the blob once they run out. */
     let putStatuses: number[];
+    /** How long each answer takes in real time, the fake clock free to move meanwhile; 0 answers at once. */
+    let answerTakesMs: number;
     /** The body a refused PUT answers with (a 409's server copy); `{}` by default. */
     let refusalBody: unknown;
     /** What `RUN_IN_PLAY` answers. */
@@ -82,6 +106,13 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
         return json(200, { savedAt: cloud.savedAt });
     }
 
+    /** `serve`'s answer, `answerTakesMs` of real time after the request arrived. */
+    async function serveSlowly(request: SaveApiRequest): Promise<PmdApiAnswer> {
+        const answer = serve(request);
+        await realTime(answerTakesMs);
+        return answer;
+    }
+
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse('2026-12-10T12:00:00.000Z') });
         localStorage.clear();
@@ -90,6 +121,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
         cloud = null;
         calls = [];
         putStatuses = [];
+        answerTakesMs = 0;
         refusalBody = {};
         playing = false;
         visibility = 'visible';
@@ -100,7 +132,7 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             providers: [
                 provideRouter([]),
                 ...provideFakeAuthSession(server),
-                ...provideFakePmdSave(serve),
+                ...provideFakePmdSave(request => (answerTakesMs > 0 ? serveSlowly(request) : serve(request))),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
                 { provide: DatabaseService, useValue: db },
                 { provide: RUN_IN_PLAY, useValue: { inPlay: () => playing } },
@@ -441,7 +473,28 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
     });
 
     describe('load: one hour of play', () => {
+        /**
+         * The save is built, sent and hashed in real time while the clock is
+         * fake, so the clock stops at each push the town is due and moves on
+         * only once that push is over. Moved on sooner, a push still hashing
+         * the save it stored (`crypto.subtle`, on a real thread) is stamped
+         * with a later time than it was sent at, and the next push finds that
+         * young enough (`SAVE_SYNC.agreementMs`) to skip its GET: 8 GETs for
+         * 9 on a busy computer (2026-12-23).
+         */
         async function playAnHour(sync: SyncService, newCheckpoints: boolean): Promise<number[]> {
+            const pushes = vi.spyOn(sync, 'pushSnapshot');
+            const builds = vi.spyOn(sync, 'buildSaveBlob');
+            /** Every save build and push begun so far is over, its answer taken in. */
+            const quiet = async (): Promise<void> => {
+                await Promise.all(builds.mock.results.map(build => build.value));
+                // A build may be what decides on a push: let it start one.
+                await new Promise<void>(resolve => setImmediate(resolve));
+                await Promise.all(pushes.mock.results.map(push => push.value));
+            };
+            /** When the town's pushes are due, after the run's own. */
+            const townPushes = newCheckpoints ? [MINUTE, 2 * MINUTE] : [5 * MINUTE];
+
             const townArrivals: number[] = [];
             for (let round = 1; round <= 4; round++) {
                 playing = true;
@@ -450,22 +503,33 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
                 await earn(1000 * round);
                 await sync.pushSnapshot();
                 const runEnd = Date.now();
+                /** Plays on in town to `at` after the run's end, through each push due on the way. */
+                const townUntil = async (at: number): Promise<void> => {
+                    for (const due of townPushes) {
+                        if (runEnd + due <= Date.now() || due > at) continue;
+                        const sent = puts().length;
+                        await vi.advanceTimersByTimeAsync(runEnd + due - Date.now());
+                        await until(() => puts().length > sent, `round ${round}'s push ${due / 1000}s after the run`);
+                        await quiet();
+                    }
+                    await vi.advanceTimersByTimeAsync(runEnd + at - Date.now());
+                };
 
-                await vi.advanceTimersByTimeAsync(30_000);
+                await townUntil(30_000);
                 await earn(1000 * round + 100);
                 sync.markDirty(newCheckpoints ? { soon: true } : {});
-                await vi.advanceTimersByTimeAsync(60_000);
+                await townUntil(90_000);
                 await earn(1000 * round + 200);
                 sync.markDirty(newCheckpoints ? { soon: true } : {});
-                await vi.advanceTimersByTimeAsync(150_000);
+                await townUntil(240_000);
                 if (newCheckpoints) {
                     hide();
-                    await vi.advanceTimersByTimeAsync(5_000);
+                    // It sends nothing, but reads the save to find that out.
+                    await quiet();
+                    await townUntil(245_000);
                     show();
-                } else {
-                    await vi.advanceTimersByTimeAsync(5_000);
                 }
-                await vi.advanceTimersByTimeAsync(6 * MINUTE - 245_000);
+                await townUntil(6 * MINUTE);
                 // When the town's last change reached the server, after the run's push.
                 const landed = puts().find(call => call.at > runEnd && call.body?.profile.money === 1000 * round + 200);
                 townArrivals.push(landed ? landed.at - runEnd : Number.POSITIVE_INFINITY);
@@ -487,6 +551,24 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             expect(puts()).toHaveLength(13);
             expect(gets()).toHaveLength(5);
             expect(arrivals).toEqual([2 * MINUTE, 2 * MINUTE, 2 * MINUTE, 2 * MINUTE]);
+        });
+
+        it.each([
+            ['before', false, 9, 9, 5 * MINUTE],
+            ['after', true, 13, 5, 2 * MINUTE],
+        ] as const)('%s: the same counts and times on a slow server and a slow computer', async (_hour, newCheckpoints, put, got, arrival) => {
+            answerTakesMs = 15;
+            const digest = crypto.subtle.digest.bind(crypto.subtle);
+            vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (algorithm, data) => {
+                const hash = await digest(algorithm, data);
+                await realTime(15);
+                return hash;
+            });
+            const sync = await boot();
+            const arrivals = await playAnHour(sync, newCheckpoints);
+            expect(puts()).toHaveLength(put);
+            expect(gets()).toHaveLength(got);
+            expect(arrivals).toEqual([arrival, arrival, arrival, arrival]);
         });
     });
 });
