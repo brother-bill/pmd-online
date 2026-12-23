@@ -958,9 +958,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                         calc(var(--sheet-item-box-h) + 8px + env(safe-area-inset-bottom, 0px))
                     );
                 padding: 0;
-                background: none;
-                border: 0;
-                box-shadow: none;
                 pointer-events: none;
                 isolation: isolate;
 

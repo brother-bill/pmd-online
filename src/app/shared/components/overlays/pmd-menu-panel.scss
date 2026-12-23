@@ -243,6 +243,15 @@
     overflow: visible;
 }
 
+/* Over a map that fills the screen the bag is two panels, each with the shared
+   surface behind it (hub-menu.component.ts), so the one box round them draws
+   nothing itself. */
+.ground-menu.sheet.bag-sheet.over-map {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
 .ground-menu.sheet.bag-sheet .menu-title {
     display: flex;
     padding-top: 4px;
