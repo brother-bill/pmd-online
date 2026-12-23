@@ -108,7 +108,14 @@ export class SignalingClock {
         private readonly report: (detail: string) => void,
         private readonly now: () => number = () => Date.now(),
         private readonly hidden: () => boolean = pageHidden,
+        /** Every message on a watched socket, before it is read here (`SignalingDelivery`). */
+        private readonly tap?: (relay: number, data: unknown, direction: 'in' | 'out') => void,
     ) {}
+
+    /** Whether this socket's messages are being listened to. */
+    watches(socket: unknown): boolean {
+        return typeof socket === 'object' && socket !== null && this.sockets.has(socket);
+    }
 
     /**
      * Watch these sockets (idempotent), and stop watching any that are gone:
@@ -180,6 +187,7 @@ export class SignalingClock {
     }
 
     private frame(relay: number, data: unknown, direction: 'in' | 'out'): void {
+        this.tap?.(relay, data, direction);
         const payload = signalingPayload(data, direction);
         if (!payload) return;
         const now = this.now();

@@ -7906,7 +7906,7 @@
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
                 "connected": "Connected to party {{code}}: another player is linked.",
                 "no-peer": "Nobody has answered on party {{code}}. Check the code with whoever shared it, and that their party is still open. This room stays open, so they can still join, or choose Leave party and try again.",
-                "no-relay": "Party {{code}} can't reach the matchmaking servers. Check your internet connection. This room stays open and keeps trying, or choose Leave party and try again later.",
+                "no-signaling": "Can't reach the party service right now, so party {{code}} can't find other players yet. The room stays open and keeps trying. Check your internet connection, or try again.",
                 "no-route": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Choose Retry, or try another network. On the same Wi-Fi, one of you can switch to mobile data.",
                 "no-route-guest": "A teammate answered on party {{code}}, but your two connections could not reach each other. Some networks block this: school, work and mobile networks, and some Wi-Fi when both players are on it. Sign in, then choose Retry: a signed-in player can connect through the game's relay server, which gets past most of these networks."
             },
@@ -7928,7 +7928,7 @@
                 "code-placeholder": "e.g. QK7PW3",
                 "join": "Join",
                 "created": "Party created! Code: {{code}}",
-                "no-signaling": "Could not reach the signaling network.",
+                "no-signaling": "Can't reach the party service right now.",
                 "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
                 "left": "Left the party.",
                 "retry": "Retry",
@@ -7957,7 +7957,8 @@
                 "rejoining": "Rejoining party {{code}}… waiting up to {{seconds}} seconds for a teammate.",
                 "rejoined": "Rejoined party {{code}}.",
                 "empty": "No teammate in party {{code}} answered within {{seconds}} seconds, so you are playing solo.",
-                "offline": "Could not reach the signaling network. Your party is still saved.",
+                "no-signaling": "Can't reach the party service right now. Still trying to rejoin party {{code}}…",
+                "offline": "Can't reach the party service right now. Your party is still saved.",
                 "cancel": "Cancel",
                 "try-again": "Try again",
                 "dismiss": "Dismiss"

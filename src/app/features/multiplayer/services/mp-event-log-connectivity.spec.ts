@@ -127,6 +127,11 @@ const TAG_VALUES: Record<string, RegExp> = {
     relay_gathered: /^(yes|no)$/,
     local_types: /^(none|(host|prflx|relay|srflx)(,(host|prflx|relay|srflx))*)$/,
     sockets_open: /^(0|1\+)$/,
+    // What the relays did, by position in the pinned list (`signalingTags`).
+    relays_open: /^(none|unknown|\d+(,\d+)*)$/,
+    relays_delivered: /^(none|unknown|\d+(,\d+)*)$/,
+    relays_refused: /^(none|unknown|\d+(,\d+)*)$/,
+    room_heard: /^(peer|own|none|unknown)$/,
     reason: /^(password|pairing|join-error|unavailable|no-peer)$/,
     peers: /^\d$/,
     transport: /^(turn|turn-not-gathered|stun-only)$/,
@@ -238,6 +243,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['srflx', 'host', 'host']);
             expect(tags()).toEqual({
                 turn: 'signed-out', intent: 'create', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '0',
+                relays_open: 'none', relays_delivered: 'none', relays_refused: 'none', room_heard: 'none',
                 reason: 'pairing', peers: '0', transport: 'stun-only',
                 stage: 'pairing', local_candidates: 'host:2 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
@@ -256,6 +262,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['host', 'srflx', 'relay']);
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'host,relay,srflx', sockets_open: '1+',
+                relays_open: '7,9', relays_delivered: 'unknown', relays_refused: 'unknown', room_heard: 'unknown',
                 reason: 'pairing', peers: '0', transport: 'turn',
                 stage: 'pairing', local_candidates: 'host:4 srflx:1 relay:4', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '4', transports_tried: 'stun,turn', turn_in_room: 'unknown',
@@ -270,6 +277,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             await failPairing(['host', 'srflx']);
             expect(tags()).toEqual({
                 turn: 'ok', intent: 'join', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '1+',
+                relays_open: '7', relays_delivered: 'unknown', relays_refused: 'unknown', room_heard: 'unknown',
                 reason: 'pairing', peers: '0', transport: 'turn-not-gathered',
                 stage: 'pairing', local_candidates: 'host:1 srflx:1 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun,turn', turn_in_room: 'unknown',
@@ -285,6 +293,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             log.pairingFailure('join-error');
             expect(tags()).toEqual({
                 turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '0',
+                relays_open: 'unknown', relays_delivered: 'unknown', relays_refused: 'unknown', room_heard: 'unknown',
                 reason: 'join-error', peers: '0', transport: 'stun-only',
                 stage: 'signaling', local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',

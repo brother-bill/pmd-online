@@ -2,6 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
 import { LINK_HELD_MESSAGE, MpEventLogService } from './mp-event-log.service';
 
 /**
@@ -89,11 +90,15 @@ const TAG_VALUES: Record<string, RegExp> = {
     relay_gathered: /^(yes|no)$/,
     local_types: /^(none|(host|prflx|relay|srflx)(,(host|prflx|relay|srflx))*)$/,
     sockets_open: /^(0|1\+)$/,
+    relays_open: /^(none|unknown|\d(,\d)*)$/,
+    relays_delivered: /^(none|unknown|\d(,\d)*)$/,
+    relays_refused: /^(none|unknown|\d(,\d)*)$/,
+    room_heard: /^(peer|own|none|unknown)$/,
     recovered: /^(yes|no)$/,
     recover_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
     was_host: /^(yes|no)$/,
     migration_ms: /^(none|<1s|1-3s|3-10s|10-30s|>30s)$/,
-    reason: /^(password|pairing|join-error|unavailable|no-peer|graceful|ice-disconnected|ice-failed|unbound|stalled)$/,
+    reason: /^(password|pairing|join-error|unavailable|no-peer|no-signaling|graceful|ice-disconnected|ice-failed|unbound|stalled)$/,
     stage: /^(signaling|announced|pairing|connected)$/,
     local_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
     remote_candidates: /^host:\d+ srflx:\d+ relay:\d+$/,
@@ -357,6 +362,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 local_candidates: 'host:0 srflx:0 relay:0', remote_candidates: 'host:0 srflx:0 relay:0',
                 relay_candidates: '0', transports_tried: 'stun', turn_in_room: 'unknown',
                 turn_offered: 'unknown', turn_used: 'none', party_role: 'guest', account: 'unknown',
+                relays_open: '8', relays_delivered: 'unknown', relays_refused: 'unknown', room_heard: 'unknown',
             }]);
             expectPrivateTags(noPeer()[0]);
             // Telemetry only: the attempt the dialog shows records no failure.
@@ -371,12 +377,12 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(log.joinUnanswered()).toBeNull();
         });
 
-        it('is not reported when no relay socket is open (0/N), and the notice says so', () => {
+        it('is not reported when no relay socket is open (0/N): that is no signaling', () => {
             log.beginAttempt('join');
             openSockets(0, 3, 3);
             vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
             expect(noPeer()).toEqual([]);
-            expect(log.joinUnanswered()).toBe('no-relay');
+            expect(log.joinUnanswered()).toBe('no-signaling');
         });
 
         it('turns the join notice from waiting to what to do, until a peer arrives (PMD-ONLINE-Y)', async () => {
@@ -483,13 +489,159 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(stuck).not.toHaveBeenCalled();
         });
 
-        it('no relay open at the no-peer check asks for the retry too', () => {
+        it('relays that cannot be reached ask for no retry: Trystero reconnects them itself', () => {
             log.beginAttempt('join');
             openSockets(0, 3);
             const stuck = vi.fn();
             log.onJoinStuck = stuck;
             vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
-            expect(stuck).toHaveBeenCalledExactlyOnceWith('no-relay');
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            expect(stuck).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('no signaling (doc 49 §6 item 5)', () => {
+        const ROOM = 'sentinelTOPICsentinelTOPIC';
+        const ME = 'selfSELFselfSELFself';
+
+        /** A pinned relay's socket: what goes out is kept, what comes back is the test's to say. */
+        class RelaySocket extends EventTarget {
+            readyState = 1;
+            send(_data: string): void { /* the relay */ }
+            receive(message: unknown[]): void {
+                this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(message) }));
+            }
+        }
+        const announcement = (peerId: string) => ({ kind: 21234, tags: [['x', ROOM]], content: JSON.stringify({ peerId, nonce: 'n' }) });
+        const signal = (payload: Record<string, string>) => ({ kind: 21235, tags: [['x', 'mine']], content: JSON.stringify({ peerId: ALICE, ...payload }) });
+
+        let relays: RelaySocket[];
+        const silent = () => sent('Party connection failed: no-signaling');
+        const noPeer = () => sent('Party connection failed: no-peer');
+        const signalingLines = () => log.snapshot().filter(({ kind }) => kind === 'signaling').map(({ detail }) => detail);
+
+        /** A room as Trystero opens it: every relay open, and our announcement out on each. */
+        const openRoom = (intent: 'create' | 'join' = 'join'): void => {
+            relays = PARTY_SIGNALING_RELAYS.map(() => new RelaySocket());
+            log.beginAttempt(intent);
+            log.watchRelaySockets(() => Object.fromEntries(PARTY_SIGNALING_RELAYS.map((url, i) => [url, relays[i]])));
+            for (const relay of relays) relay.send(JSON.stringify(['EVENT', announcement(ME)]));
+        };
+        /** The relay does its job: our own announcement comes back to us. */
+        const echo = (relay: number): void => relays[relay - 1].receive(['EVENT', 'sub', announcement(ME)]);
+
+        it('relays that are open and deliver nothing: the player is told, and it is reported with which ones', () => {
+            openRoom();
+            relays[5].receive(['AUTH', 'challenge']);
+            relays[3].receive(['OK', 'id', false, 'blocked: no']);
+            relays[1].readyState = 3;
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs - 1);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(1);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            expect(silent()).toHaveLength(1);
+            expect(silent()[0]).toMatchObject({
+                reason: 'no-signaling', intent: 'join', sockets_open: '1+', peers: '0',
+                relays_open: '1,3,4,5,6', relays_delivered: 'none', relays_refused: '4', room_heard: 'none',
+            });
+            expectPrivateTags(silent()[0]);
+            expect(signalingLines()).toEqual(['none delivered (open 1,3,4,5,6, refused 4)']);
+            // It never turns into "nobody is there", which nobody can know.
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs * 2);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            expect(silent()).toHaveLength(1);
+            expect(noPeer()).toEqual([]);
+            // The room is still open, so the attempt records no failure; the facts are on it.
+            const [attempt] = log.attemptSnapshots();
+            expect(attempt.failure).toBeNull();
+            expect(attempt.signaling?.relays[3]).toEqual({ relay: 4, state: 'open', announced: true, delivered: false, refused: true });
+        });
+
+        it('an empty room hears itself: nobody there, not no signaling', () => {
+            openRoom();
+            vi.advanceTimersByTime(400);
+            echo(3);
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
+            expect(log.joinUnanswered()).toBe('no-peer');
+            expect(silent()).toEqual([]);
+            expect(noPeer()[0]).toMatchObject({ relays_delivered: '3', room_heard: 'own' });
+            expect(signalingLines()).toEqual(['relay 3 delivered after <1s']);
+        });
+
+        it('a teammate whose signals arrive and never pairs is no route, not no signaling', () => {
+            openRoom();
+            relays[0].receive(['EVENT', 'sub', signal({ offerId: 'o1', offer: 'sealed' })]);
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs);
+            expect(log.joinUnanswered()).toBeNull();
+            log.pairingFailure('pairing');
+            expect(log.joinUnanswered()).toBe('no-route');
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs);
+            expect(log.joinUnanswered()).toBe('no-route');
+            expect(silent()).toEqual([]);
+            expect(sent('Party connection failed: pairing')[0]).toMatchObject({ relays_delivered: '1', room_heard: 'peer' });
+        });
+
+        it('says it of a party we created too, which is never told nobody is there', () => {
+            openRoom('create');
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            expect(silent()[0]).toMatchObject({ intent: 'create', party_role: 'host' });
+            echo(1);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs * 2);
+            expect(log.joinUnanswered()).toBeNull();
+        });
+
+        it('takes the notice back when a relay delivers, and gives the room its full wait from then', () => {
+            openRoom();
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs + 5_000);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            echo(2);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs - 1);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(1);
+            expect(log.joinUnanswered()).toBe('no-peer');
+        });
+
+        it('never judges a room a teammate is linked in, even over a silent relay', async () => {
+            openRoom();
+            await connect(ALICE);
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs * 4);
+            expect(log.joinUnanswered()).toBeNull();
+            expect(silent()).toEqual([]);
+        });
+
+        it('does not judge silence while the page is hidden, and waits again once it is shown', () => {
+            openRoom();
+            log.page('hidden');
+            vi.advanceTimersByTime(BALANCE.partyJoinNoPeerMs * 2);
+            expect(log.joinUnanswered()).toBeNull();
+            log.page('visible');
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs - 1);
+            expect(log.joinUnanswered()).toBeNull();
+            vi.advanceTimersByTime(1);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+        });
+
+        it('a device that says it is offline is told, and not reported', () => {
+            const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            openRoom();
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs);
+            expect(log.joinUnanswered()).toBe('no-signaling');
+            expect(silent()).toEqual([]);
+            online.mockRestore();
+        });
+
+        it('a new attempt is judged on its own: what the last room heard does not count', () => {
+            openRoom();
+            echo(1);
+            log.endAttempt();
+            openRoom();
+            vi.advanceTimersByTime(BALANCE.partyNoSignalingMs);
+            expect(log.joinUnanswered()).toBe('no-signaling');
         });
     });
 

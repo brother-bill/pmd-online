@@ -14,7 +14,7 @@ import { APP_ROOT, appSourceFiles, appSourceText } from '../../../testing/app-so
  * point that does neither fails, which is the point: it is how an online
  * mode would ship without the notice.
  */
-const OPENS_A_ROOM = /\.(joinParty|createParty|joinWorld|moveWorld)\(/;
+const OPENS_A_ROOM = /\.(joinParty|createParty|reopenParty|joinWorld|moveWorld)\(/;
 const ASKS_THE_GATE = /\bOnlineConsentService\b/;
 
 /** Files that open a room without asking the gate themselves, and why that is right. */

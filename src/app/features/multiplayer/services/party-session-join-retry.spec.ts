@@ -15,8 +15,9 @@ import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
  * 2026-12-02: "Party connection failed: pairing" 8, "no-peer" 9). A join the
  * party dialog opened with `retryOnce` is opened afresh ONCE when the event
  * log says it is stuck in a way that can be transient: a teammate answered
- * and no path connected (`no-route`), or no relay socket was open at the
- * no-peer check (`no-relay`). A second failure is the player's Retry.
+ * and no path connected (`no-route`). A second failure is the player's Retry,
+ * and so is a party service that cannot be reached (`no-signaling`):
+ * Trystero reconnects its relay sockets by itself, whatever room is open.
  */
 
 function fakeTransport() {
@@ -98,7 +99,7 @@ describe('party session — one automatic retry of a stuck join', () => {
         expect(log.joinUnanswered()).toBe('no-route');
     });
 
-    it('reopens a join that found no relay open at the no-peer check', async () => {
+    it('does not reopen a join no relay answers: the notice stays, and Retry reopens it as it was', async () => {
         const transport = fakeTransport();
         build();
         await session.joinParty('ABCDEF', 'join', { retryOnce: true });
@@ -106,7 +107,24 @@ describe('party session — one automatic retry of a stuck join', () => {
         log.watchRelaySockets(() => ({ 'wss://relay.example': { readyState: 3 } }));
         await vi.advanceTimersByTimeAsync(BALANCE.partyJoinNoPeerMs);
         await settle();
+        expect(transport.configs).toHaveLength(1);
+        expect(session.joinUnanswered()).toBe('no-signaling');
+        expect(await session.reopenParty()).toBe(true);
         expect(transport.configs).toHaveLength(2);
+        expect(session.shareCode()).toBe('ABCDEF');
+        expect(session.joinUnanswered()).toBeNull();
+        expect(log.attemptSnapshots().at(-1)?.intent).toBe('join');
+    });
+
+    it('reopens a created party as a created one, and nothing with no party open', async () => {
+        const transport = fakeTransport();
+        build();
+        expect(await session.reopenParty()).toBe(false);
+        const code = await session.createParty();
+        expect(await session.reopenParty()).toBe(true);
+        expect(transport.configs).toHaveLength(2);
+        expect(session.shareCode()).toBe(code);
+        expect(log.attemptSnapshots().at(-1)?.intent).toBe('create');
     });
 
     it('does nothing for a join nobody asked to retry (the rejoin window has its own)', async () => {

@@ -252,6 +252,10 @@ was proposed. What each option came to:
 - **A: shipped, and still the signaling.** The 2026-09-30 re-probe found all
   six pinned relays delivering 5/5 (§2).
 - **B and B': not built.** Nothing has needed them yet.
+  **Decided again by the owner, 2026-12-23: we do not run our own signaling
+  relay for now.** Option B stays unbuilt. It is looked at again only if the
+  weekly probe (§2) or the app's own `no-signaling` report (§6 item 5) shows
+  the public relays failing real joins.
 - **C: not chosen.** Doc 52 §6 keeps the swap cheap: only api-time's
   minting would change.
 - **D: chosen and built, in the EU only.** coturn runs on an EU server the
@@ -298,13 +302,10 @@ Each item is marked with what became of it by 2026-10-06.
    ephemeral-only write policy, placed behind the tunnel on the cluster
    rather than on the API server. Add it to `PARTY_SIGNALING_RELAYS`
    alongside the public ones, never instead of them.
-5. _**Half done.** The bug report's connection section names the route
-   (the Connection screen's diagnostics view did too, until #6979) (direct LAN, direct through NAT, relayed). `unavailable` is still
-   set only when `joinRoom` throws (`party-session.service.ts:1047-1052`).
-   A join that never pairs raises no callback at all, and only the probe's
-   per-side diagnosis tells `no-pairing` from `no-signalling`
-   (`records/audit/1406-ios-party.md` §3.2, §5). In the app the player still
-   just waits, with no error shown._
+5. _**Done, 2026-12-23.** The bug report's connection section names the
+   route (direct LAN, direct through NAT, relayed), and the app now tells the
+   player, and us, when no signaling relay works for their room. What it does
+   is under **No signaling, in the app** at the end of this section._
    **For #819:** the status screen's `unavailable` state reads
    `signalingUnavailable`, which today is set only when `joinRoom` throws.
    Do not derive it from "relay sockets open", because §4 shows sockets can
@@ -315,6 +316,66 @@ Each item is marked with what became of it by 2026-10-06.
    **Trystero upgrade:** 0.25.4 is now safe for relay selection, since the
    list is ours. Its STUN defaults and `getRelays` are byte-identical to
    0.25.2.
+
+### No signaling, in the app (item 5, 2026-12-23)
+
+**How the cases are told apart.** Open sockets prove nothing (§4), and "no
+peer yet" does not either, because the room may really be empty. What does is
+the relay's echo. Trystero subscribes to the room's topic and then announces
+itself on it, and a relay sends an event to every matching subscription, the
+sender's own included. So an empty room still hears itself:
+
+| What came back for this room | Reads as | The player sees |
+|---|---|---|
+| Nothing, from any relay, `BALANCE.partyNoSignalingMs` (15 s) in | `no-signaling` | "Can't reach the party service right now…", with Retry or Try again |
+| Only our own announcement | A relay works and nobody is there: `no-peer` at 30 s, as before | "Nobody has answered on party …" |
+| A teammate's signal, and ICE then failed | `pairing`, as before | "A teammate answered … could not reach each other" |
+| It cannot be told (the sockets cannot be read or listened to) | Never `no-signaling` | As before |
+
+Whether somebody is in the room cannot be known while no relay answers, so
+the `no-signaling` words do not say. They name the one party that cannot find
+players yet, and nothing about other parties or Zosma, which do not use these
+relays once they are connected.
+
+**Measured, 2026-12-23** (from the fleet container). In Chromium, with the
+app's own classifier over the shipped Trystero: three empty rooms on the
+pinned list each heard themselves back in 254 to 288 ms, on all six relays by
+15 s. Two pages in one room heard each other and paired in about 450 ms. On
+the known-broken list nothing was delivered. A bare Node socket that published
+to itself, three runs per relay, got its event back 0.15 to 2.1 s after the
+socket opened on five of the six. relay-can.zombi.cloudrodion.com delivered
+in one of its three Node runs, and in all five Chromium pages. The 15 s bound
+is five times the slowest pairing in §4 (3.0 s), and leaves room for the
+join's own waits (1.5 s) and two of Trystero's socket retries.
+
+**Where it is.** `signaling-delivery.ts` reads the frames `SignalingClock`
+already listens to, and `MpEventLogService.checkSignaling` judges the attempt.
+
+- It covers a join, a reload's rejoin, an accepted invite and a party the
+  player created, since that one waits for ever in the same way. A room a
+  teammate has been linked in is never judged.
+- It is not judged while the page is hidden, when a browser throttles the
+  announcements. The wait starts again when the page is shown.
+- The notice goes the moment a relay delivers, and a join then gets its full
+  30 s to find somebody.
+- Play Together shows it with Retry. With that dialog closed the rejoin
+  banner shows it, with Try again and Dismiss (keyboard, touch, and Y / X on
+  a pad). A rejoin says it in its own line while it tries, and ends as
+  `offline`, which keeps the code, instead of "no teammate answered".
+- It replaces the old `no-relay` notice (no socket open at 30 s) and that
+  notice's one automatic reopening: Trystero keeps one socket per relay for
+  the page's life and announces again when it reconnects, so a new room would
+  wait on the same sockets.
+
+**The report.** `Party connection failed: no-signaling`, on the same path as
+the other failures (§7.3): once per session, at most twice a day from one
+device, and from every device rather than a sample
+(`sentFromEveryDevice`), because the decision in §5 is made on its count. A
+device that says it is offline is told, and not reported. Every join failure
+now carries `relays_open`, `relays_delivered` and `relays_refused` (positions
+in the pinned list, `1,3,6`) and `room_heard` (`peer`, `own` or `none`): no
+URL, address, peer id or party code. The bug report carries the same facts as
+the event log's `signaling` line, which is always among the entries it sends.
 
 ## §7 State on 2026-10-06 (#1579)
 
@@ -452,7 +513,8 @@ The only production signal sent without asking is the `party/connectivity`
 warning (§3). It comes from `captureDegradation`
 (`crash-report.service.ts:327-339`), with fingerprint `[where, message]`, so
 each failure category is one issue: `Party connection failed: pairing`,
-`password`, `join-error`, `unavailable` or `no-peer`. One device sends each category at
+`password`, `join-error`, `unavailable`, `no-peer` or, since 2026-12-23,
+`no-signaling` (§6). One device sends each category at
 most once per session, within the cap of 20 distinct reports a session.
 Since #1627 the same path carries the sampled info-level
 `Party connection paired` and the `Party link dropped: <cause>` warnings
@@ -472,6 +534,7 @@ the outcome of the fetch that filled it.
 | Tags | Means | Cure |
 |---|---|---|
 | `sockets_open: 0` | Signaling never opened | §2, not TURN |
+| `reason: no-signaling` | No relay delivered anything for the room (§6). `relays_open` names those that were open and silent, `relays_refused` those that turned our event away | The probe (§2), then the decision in §5 |
 | `turn: signed-out` | A guest | None as deployed (item 2). This count is the size of the guest question |
 | `turn: ok`, `relay_gathered: no` | Credentials present, but no relay candidate: 3478 blocked, or an allocation refused because the ports or quota ran out | TLS (item 3, #1631), or the relay range (item 7, #1626) |
 | `turn: ok`, `relay_gathered: yes`, `pairing` | A relay was gathered and the pair still failed | Look at the far side, then the pool (item 4) |
@@ -862,3 +925,12 @@ login; the board numbers them, and the number replaces the `none` here.
 - none ((d) answered "gone in practice" on 2026-12-19, 0 of 141 failures,
   so no ticket) Rebuilding or topping up the offer pool when late
   credentials land (§7.2 item 4).
+- none (proposed 2026-12-23 with the `no-signaling` work; the board numbers
+  it): **the relays' facts as a field of their own in the bug report's
+  contract.** `BugReportConnectionSchema` (pmd-contracts) is strict, so
+  api-time has to take the field before the game sends it. Until then the
+  report carries them as the `signaling` event-log line (§6).
+- none (a gap left on purpose: that wait ends by itself after 45 s) A link
+  lost in play holds the room it is in (`PartyRejoinService.linkLost`), and
+  that room's signaling is not judged again, so relays that died since the
+  join still read as "no teammate answered" there.
