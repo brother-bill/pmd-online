@@ -2862,8 +2862,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best. *Designed 2026-12-22* in §16
-   (#6469), waiting for the owner's answers; not built.
+   It needs no server for a local best. *Designed and approved
+   2026-12-22* in §16 (#6469); the run core is built, the screen is not.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120.
    *Designed 2026-12-22, not built* (§15).
@@ -3019,10 +3019,12 @@ Tickets 2, 3 and 4 share no file, so they can run side by side.
 
 ## §16 The Daily Card
 
-_Status: **proposed 2026-12-22, waiting for the owner's answers** to Q-D1 to
-Q-D8 (§16.2). For #6469: the owner unfroze it on 2026-12-22, design first,
-every product choice a question with a recommendation. The code was read at
-pmd-online `1fb500b78`. Nothing here is built. §16.3 on is written to the
+_Status: **approved 2026-12-22** as recommended, with one change: on Q-D5 the
+owner wants friends to see each other's results in a ranking, which is server
+work of its own (#6469, Open items). For #6469: the owner unfroze it on
+2026-12-22, design first, every product choice a question with a
+recommendation. The code was read at pmd-online `1fb500b78`. The run core is
+built (#7542, 2026-12-23); no screen offers it yet. §16.3 on is written to the
 recommended picks._
 
 ### §16.1 In one screen
@@ -3078,9 +3080,12 @@ Technical, not questions. Each follows from the code as it is.
 **The save**
 
 - **The attempt is a marker on the existing receipt**, `colosseum.run.v3`:
-  `daily: { dayKey }`. A receipt without it is a normal run, so every open run
-  reads as it did. The parser fails closed: a marker whose `runSeed` is not its
-  day's seed is a corrupt receipt.
+  `daily: { dayKey, outcomes }`. A receipt without it is a normal run, so every
+  open run reads as it did. `outcomes` is there because the receipt otherwise
+  keeps only the last bout. The parser fails closed: a marker is a corrupt
+  receipt when its `runSeed` is not its day's seed, when an open bout's seed is
+  not the derived one, or when its outcomes are not the bouts played, a loss a
+  heart.
 - **The day's record is `colosseum.daily.v1`**, a new entry in
   `profile.settings`, a JSON string: `day` (the latest day played) and `best`, each
   `{ dayKey, code, outcomes, end?, paid? }`. `outcomes` is one of W, L or D per

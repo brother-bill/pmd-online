@@ -20,6 +20,11 @@ can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
 where it appears. The `gaps` section is the short list of what is missing.
 
+A topic's `keyedBullets` are bullets in the player's language, drawn after its
+English ones: keys of `story.wiki.*` with their params (`WikiText`), which the
+static page draws in English. The bulletin board's depth rule is one
+(`lib/board-depth.ts`), with every number read from pmd-contracts.
+
 ## Figures
 
 A topic can carry a `figure`: a picture drawn from the game's own art,

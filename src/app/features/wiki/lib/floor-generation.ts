@@ -28,15 +28,9 @@ import { FloorLayout } from '../../../shared/lib/floor-generator/enums';
 import type { FloorProperties } from '../../../shared/lib/floor-generator/key_types';
 import { GenerationConstants } from '../../../shared/lib/floor-generator/settings';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
-import type { WikiTable } from '../wiki.models';
+import type { WikiTable, WikiText } from '../wiki.models';
 
-/** A line of text as a key and its params; a param may itself be a keyed text (a dungeon's name). */
-export interface WikiText {
-    readonly key: string;
-    readonly params?: Readonly<Record<string, string | number | WikiText>>;
-    /** Said when the key has no row (a dungeon with no name key). */
-    readonly fallback?: string;
-}
+export type { WikiText };
 
 /** `TranslationService.instant` or the static site's `translate`. */
 export type WikiTranslate = (key: string, params: Readonly<Record<string, string | number>>) => string;
