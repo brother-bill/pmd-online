@@ -50,6 +50,7 @@ import { PackSet, type PackUse } from './pack-room-set';
 import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
+import { besideView, clearestView, type ViewAngle } from './pack-room-view';
 
 /**
  * The furnished rooms' stage: `Home3dScene`, the game's own 3D room, with a
@@ -134,6 +135,9 @@ const DRIFTS = [[0.2, 0.25], [0.75, 0.2], [0.5, 0.5], [0.25, 0.8], [0.8, 0.75]] 
 const SHOP_VIEW = { polar: 0.72, dist: 10.5 } as const;
 /** The corner view that shows both walls, as the pack's own pictures are taken. */
 const START = { az: Math.PI / 4, polar: 0.98 } as const;
+/** Where the lens is, looking at a place of the floor from `dist` meters. */
+const eyeOf = ({ x, z }: FloorPoint, { az, polar }: ViewAngle, dist: number): THREE.Vector3 =>
+    new THREE.Vector3(x + Math.sin(polar) * Math.sin(az) * dist, HOME_3D.pivotRise + Math.cos(polar) * dist, z + Math.sin(polar) * Math.cos(az) * dist);
 const FLAT_ART: Home3dRoomArt = {
     floor: { art: null, repeatY: 1 },
     wall: { art: null, repeatY: 1 },
@@ -572,19 +576,34 @@ class LivePackRoomStage implements PackRoomStage {
         const middle = box.getCenter(new THREE.Vector3());
         this.lookedAt = { x: middle.x, z: middle.z };
         this.unpan();
-        // In the shop the buyer goes into its room, whose walls the view then looks over.
-        if (this.keeper && set.homeRoomAt(middle.x, middle.z) !== set.homeRoomAt(this.leader.x, this.leader.z)) {
-            const spot = set.floor.nearest(middle.x, middle.z);
-            if (spot) {
-                this.way = [];
-                this.errand = null;
-                this.leader = spot;
-            }
-        }
-        const long = box.getSize(new THREE.Vector3()).length();
+        const size = box.getSize(new THREE.Vector3());
+        const { goal } = this.orbit;
         // Far enough for the room round it to be seen, and for a high one to be in the picture.
-        this.orbit.goal.dist = Math.min(this.fitDistance(), 4.2 + long * 1.3 + middle.y * 1.2);
+        const dist = Math.min(this.fitDistance(), 4.2 + size.length() * 1.3 + middle.y * 1.2);
+        const { az, polar } = clearestView({ az: goal.az, polar: goal.polar }, [START.polar, SHOP_VIEW.polar], (view, most) => set.hiddenFrom(eyeOf(middle, view, dist), piece.id, box, most));
+        goal.az = az;
+        goal.polar = polar;
+        goal.dist = dist;
+        // In the shop the buyer goes along to look at it, and stands out of the way.
+        if (this.keeper) this.standBy(set, middle, Math.hypot(size.x, size.z) / 2 + 0.6, az);
         return true;
+    }
+
+    /** Take the buyer to a piece of the shop: beside it as the view has it, in its own room. */
+    private standBy(set: PackSet, at: FloorPoint, off: number, az: number): void {
+        const room = set.homeRoomAt(at.x, at.z);
+        const spots = besideView(at, off, az).flatMap(want => {
+            const spot = set.floor.nearest(want.x, want.z);
+            return spot && set.homeRoomAt(spot.x, spot.z) === room ? [{ spot, off: Math.hypot(spot.x - want.x, spot.z - want.z) }] : [];
+        });
+        const near = spots.find(({ off: by }) => by < 0.4) ?? spots.sort((a, b) => a.off - b.off)[0];
+        const spot = near?.spot ?? set.floor.nearest(at.x, at.z);
+        if (!spot) return;
+        this.getUp();
+        this.way = [];
+        this.errand = null;
+        this.leader = spot;
+        this.turnTo(at.x - spot.x, at.z - spot.z);
     }
 
     async suggest(only?: number): Promise<boolean> {
@@ -782,7 +801,7 @@ class LivePackRoomStage implements PackRoomStage {
             })]);
         }
         set.showTags(this.tags.group);
-        this.tags.part(this.lens);
+        this.tags.part(this.lens, this.editor.current);
     }
 
     pieces(): readonly DecorPiece[] {

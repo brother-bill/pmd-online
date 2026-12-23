@@ -436,6 +436,44 @@ export class PackSet implements Home3dDressing {
         return hits.sort((a, b) => a.distance - b.distance);
     }
 
+    /** How much of a piece and of the floor round it is out of sight from `eye` (the set's space), 0 to 1; more than `most` is not counted on. */
+    hiddenFrom(eye: THREE.Vector3, id: string, box: THREE.Box3, most = 1): number {
+        const middle = box.getCenter(new THREE.Vector3());
+        const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+        const room = this.homeRoomAt(middle.x, middle.z);
+        const looks: [x: number, y: number, z: number, weight: number][] = [
+            [middle.x, middle.y, middle.z, 2],
+            // Four corners of the eight, no two on one edge.
+            ...[[1, 1, 1], [-1, 1, -1], [1, -1, -1], [-1, -1, 1]].map(([x, y, z]): [number, number, number, number] => [middle.x + half.x * 0.8 * x, middle.y + half.y * 0.8 * y, middle.z + half.z * 0.8 * z, 1]),
+            // The room about it counts for less: a wall across half the picture is no look at it either.
+            ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]): [number, number, number, number] => [middle.x + (half.x + 0.8) * x, 0.4, middle.z + (half.z + 0.8) * z, 0.75]).filter(([x, , z]) => this.homeRoomAt(x, z) === room),
+        ];
+        const all = looks.reduce((sum, [, , , weight]) => sum + weight, 0);
+        let hidden = 0;
+        for (const [x, y, z, weight] of looks) {
+            if (hidden / all > most) break;
+            if (this.between(eye, new THREE.Vector3(x, y, z), id)) hidden += weight;
+        }
+        return hidden / all;
+    }
+
+    /** Does anything but `id` stand between two places of the set's space? */
+    private between(from: THREE.Vector3, to: THREE.Vector3, id: string): boolean {
+        const way = to.clone().sub(from);
+        const far = way.length() - 0.1;
+        const local = new THREE.Ray(from, way.normalize());
+        this.sight.set(from.clone().add(this.offset), local.direction);
+        this.sight.far = far;
+        const met = new THREE.Vector3();
+        return this.solids.some(solid => {
+            if (solid.id === id || this.lifted.has(solid.id)) return false;
+            // The floor and what lies on it hide nothing from above.
+            if (solid.box.max.y < Math.min(from.y, to.y)) return false;
+            if (!solid.box.containsPoint(from) && (!local.intersectBox(solid.box, met) || met.distanceTo(from) > far)) return false;
+            return this.sight.intersectObject(solid.mesh, false).length > 0;
+        });
+    }
+
     /** The highest thing to stand on under a point of the set's space. */
     under(x: number, y: number, z: number): PackHit | null {
         const ray = new THREE.Raycaster(new THREE.Vector3(x, y, z).add(this.offset), new THREE.Vector3(0, -1, 0));

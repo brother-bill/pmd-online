@@ -217,7 +217,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: none; } }
             .search { display: flex; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .row { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; --room-icon-size: 15px; --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
-            .ask { position: absolute; top: var(--ui-space-3); left: 50%; transform: translateX(-50%); background-color: rgb(8 14 34 / 0.88); }
+            /* In the corner: what is chosen stands in the middle. */
+            .ask { position: absolute; top: var(--ui-space-3); left: var(--ui-space-3); background-color: rgb(8 14 34 / 0.88); }
             .line { display: flex; align-items: center; gap: 5px; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .end { margin-inline-start: auto; }
             .line { min-height: var(--ui-target-min); }
