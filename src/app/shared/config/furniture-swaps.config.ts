@@ -371,7 +371,14 @@ export function isConvertedFurniture(id: string): boolean {
     return furnitureConverts() && OLD.has(id);
 }
 
-/** The same, of a piece standing in a saved room. */
+const REFUNDED: ReadonlySet<string> = new Set(FURNITURE_REFUNDS.map(([id]) => id));
+
+/** A converted piece that nothing takes the place of: a prize shelf no longer offers it, as it would only be paid back. */
+export function isRefundedFurniture(id: string | undefined): boolean {
+    return furnitureConverts() && id !== undefined && REFUNDED.has(id);
+}
+
+/** The same as `isConvertedFurniture`, of a piece standing in a saved room. */
 export function isConvertedPiece(piece: Readonly<Record<string, unknown>> | null | undefined): boolean {
     return isConvertedFurniture(String(piece?.['furnitureId']));
 }

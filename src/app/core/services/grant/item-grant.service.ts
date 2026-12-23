@@ -400,10 +400,10 @@ export class ItemGrantService {
         return (await this.store.settle(id, destination, active)) ? destination : 'already-granted';
     }
 
-    /** Current stack size for one item on one side, 0 when absent. */
+    /** Current stack size for one item on one side, 0 when absent; a piece the player is no longer shown counts. */
     private async stackAt(destination: 'bag' | 'storage', itemId: string): Promise<number> {
         const rows =
-            destination === 'bag' ? await this.save.getBag() : await this.save.getStorage();
+            destination === 'bag' ? await this.save.getBag({ converted: true }) : await this.save.getStorage({ converted: true });
         return rows.find(row => row.itemId === itemId)?.qty ?? 0;
     }
 

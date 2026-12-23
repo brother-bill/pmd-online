@@ -15,6 +15,7 @@
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
+import { isRefundedFurniture } from '../furniture-swaps.config';
 import { emotePrizeId, fishingEmotes } from '../emotes/emote-registry';
 
 // ─── Tiers ───
@@ -336,6 +337,11 @@ export const FISHING_PRIZES: readonly FishingPrizeDef[] = [
         costTickets: def.costTickets,
     })),
 ];
+
+/** What the wall offers: a piece the conversion only pays back has left it. `FISHING_PRIZES` keeps it, for whoever is still owed one. */
+export function fishingPrizesOffered(): readonly FishingPrizeDef[] {
+    return FISHING_PRIZES.filter(prize => !isRefundedFurniture(prize.furnitureId));
+}
 
 /**
  * Everything the pond can write into `prizesOwned` — the wall's rows AND the

@@ -419,7 +419,7 @@ export class TradeLedgerService {
     }
 
     private async bagCounts(): Promise<Map<string, number>> {
-        return new Map((await this.save.getBag()).map(row => [row.itemId, row.qty]));
+        return new Map((await this.save.getBag({ converted: true })).map(row => [row.itemId, row.qty]));
     }
 
     private async readAll(): Promise<TradeLedgerRow[]> {

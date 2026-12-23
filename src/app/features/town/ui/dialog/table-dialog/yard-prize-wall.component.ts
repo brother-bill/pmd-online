@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { TranslationService } from '@singularity/ngx-utils';
 import { YardPrizeService } from '../../../services/yard-prize.service';
 import type { YardPurchase } from '../../../services/yard-prize.service';
-import { YARD_PRIZES } from '../../../config/yard-prizes';
+import { yardPrizesOffered } from '../../../config/yard-prizes';
 import type { YardPrize } from '../../../config/yard-prizes';
 import type { YardRecords } from '../../../../../shared/lib/minigames/yard-tickets';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -159,7 +159,7 @@ export class YardPrizeWallComponent {
     private readonly trans = inject(TranslationService);
     private readonly wall = inject(YardPrizeService);
 
-    protected readonly prizes = YARD_PRIZES;
+    protected readonly prizes = yardPrizesOffered();
     protected readonly ledger = signal<YardRecords | null>(null);
     protected readonly notice = signal('');
     /** One purchase at a time: a double tap must not read as "already yours". */

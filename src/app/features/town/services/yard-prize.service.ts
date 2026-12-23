@@ -4,7 +4,7 @@ import { TownRecordsService } from '../../../core/services/town-ledger/town-reco
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { getYardPrize, yardPrizeGrantId } from '../config/yard-prizes';
+import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
 import type { YardPrize } from '../config/yard-prizes';
 import {
     claimYardPrize,
@@ -78,7 +78,7 @@ export class YardPrizeService {
     }
 
     async buy(prizeId: string): Promise<YardPurchase> {
-        const prize = getYardPrize(prizeId);
+        const prize = yardPrizesOffered().find(({ id }) => id === prizeId);
         if (!prize) {
             return { ok: false, reason: 'unknown', records: await this.ledger(), short: 0 };
         }

@@ -15,6 +15,8 @@
  *   (T1) lets a player say that they did not have yesterday.
  */
 
+import { isRefundedFurniture } from '../../../shared/config/furniture-swaps.config';
+
 export type YardPrizeKind = 'furniture' | 'phrase';
 
 export interface YardPrize {
@@ -130,6 +132,11 @@ export const YARD_PRIZES: readonly YardPrize[] = [
         furnitureId: 'punching_bag',
     },
 ];
+
+/** What the wall offers: a piece the conversion only pays back has left it. `YARD_PRIZES` keeps it, for whoever is still owed one. */
+export function yardPrizesOffered(): readonly YardPrize[] {
+    return YARD_PRIZES.filter(prize => !isRefundedFurniture(prize.furnitureId));
+}
 
 export function getYardPrize(id: string): YardPrize | undefined {
     return YARD_PRIZES.find(prize => prize.id === id);

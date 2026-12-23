@@ -349,7 +349,7 @@ export class RescueThanksService {
             if (!(await this.takeOne(itemDebit.bagRowId, gift.itemId))) return;
         } else if (current.phase === 'debiting' && current.itemDebit) {
             const fromStorage = current.itemDebit.bagRowId.startsWith(STORAGE_ROW);
-            const rows = fromStorage ? await this.save.getStorage() : await this.save.getBag();
+            const rows = fromStorage ? await this.save.getStorage({ converted: true }) : await this.save.getBag({ converted: true });
             const qty = rows.find(row => row.itemId === gift.itemId)?.qty ?? 0;
             if (!active()) return;
             if (qty === current.itemDebit.beforeQty) {
@@ -517,7 +517,7 @@ export class RescueThanksService {
         }
         // No room yet: still owed by the grant ledger, and collected once it lands
         if (destination !== 'bag' && destination !== 'storage') return;
-        const rows = destination === 'bag' ? await this.save.getBag() : await this.save.getStorage();
+        const rows = destination === 'bag' ? await this.save.getBag({ converted: true }) : await this.save.getStorage({ converted: true });
         const afterQty = Math.max(1, rows.find(row => row.itemId === gift.itemId)?.qty ?? 0);
         const itemDelivery = { grantId, destination, rowId: gift.itemId, beforeQty: afterQty - 1, afterQty };
         const applied = await this.writeJournal(active, journal => {

@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
-    FISHING_PRIZES,
+    fishingPrizesOffered,
     bestRod,
     contestSpeciesForDayKey,
     type FishTier,
@@ -801,7 +801,7 @@ export class FishingService {
     // ─── Prizes ───
 
     async buyPrize(prizeId: string): Promise<FishingPurchase> {
-        const prize = FISHING_PRIZES.find(p => p.id === prizeId);
+        const prize = fishingPrizesOffered().find(p => p.id === prizeId);
         if (!prize) return 'refused';
         const bought = await this.records.mutateFishing(rec => {
             const result = buyPrize(rec, prize.id, prize.costTickets);

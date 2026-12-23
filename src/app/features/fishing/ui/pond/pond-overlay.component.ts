@@ -17,6 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     FISHING_PRIZES,
+    fishingPrizesOffered,
     FISHING_RODS,
     type FishingRodId,
     type FishPoolEntry,
@@ -498,7 +499,7 @@ export class PondOverlayComponent {
         return this.t('story.fishing.ui.held', { items });
     });
     protected readonly rods = FISHING_RODS;
-    protected readonly prizes = FISHING_PRIZES;
+    protected readonly prizes = fishingPrizesOffered();
     protected readonly linesTotal = BALANCE.fishLinesTotal;
     protected readonly ticketCap = BALANCE.fishTicketCapPerDay;
     protected readonly ticketsHelpParams = {

@@ -18,6 +18,7 @@ import { ItemGrantService } from './item-grant.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdPendingGrant } from '../database/database.service';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { stackCapFor } from '../../../shared/lib/items/item-stacking';
 import { homeStorageCap, materialShelfCap } from '../../../shared/lib/items/storage-pools';
@@ -509,6 +510,29 @@ describe('ItemGrantService — a reset mid-delivery', () => {
 
         await expect(h.grants.grant({ id: 'haul:tiny-woods:8:shell', itemId: 'oran_berry', source: 'haul' })).resolves.toBe('bag');
         expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
+    });
+});
+
+describe('ItemGrantService — a piece the player is no longer shown (`isConvertedFurniture`)', () => {
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        usePacks(false);
+        convertFurniture(false);
+    });
+
+    it('is not handed over twice when the tab died between the piece and its settling', async () => {
+        const h = setup();
+        const died = vi.spyOn(h.store, 'settle').mockRejectedValueOnce(new Error('the tab died'));
+        await expect(h.grants.grant({ id: 'yard:prize:lantern', itemId: 'lantern_stone', source: 'yard' })).rejects.toThrow('the tab died');
+        died.mockRestore();
+
+        const after = h.reload();
+        await after.grants.drain();
+        expect(after.collections.pmdStorage.rows).toEqual([expect.objectContaining({ itemId: 'lantern_stone', qty: 1 })]);
+        expect(await after.save.getStorage()).toEqual([]);
     });
 });
 

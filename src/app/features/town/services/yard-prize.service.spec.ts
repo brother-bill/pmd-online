@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -10,7 +10,8 @@ import { ChatService } from '../../multiplayer/services/chat.service';
 import { YardPrizeService } from './yard-prize.service';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import { getYardPrize, yardPrizeGrantId } from '../config/yard-prizes';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
+import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**
@@ -175,5 +176,32 @@ describe('YardPrizeService — reconcile', () => {
         expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
         expect(h.town().quickChatUnlocked).toEqual(['social.good-game']);
         expect(getYardPrize(CHESS)?.furnitureId).toBe('chess_table');
+    });
+});
+
+describe('YardPrizeService — once the old furniture is converted', () => {
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        usePacks(false);
+        convertFurniture(false);
+    });
+
+    it('offers no piece that would only be paid back, and takes no tickets for one', async () => {
+        const offered = yardPrizesOffered().map(({ id }) => id);
+        expect(offered).not.toContain(CHESS);
+        expect(offered).not.toContain(PLAQUE);
+        expect(offered).toContain('yard-piece-lantern-stone');
+        const h = setup({ tickets: 35 });
+        expect(await h.wall.buy(CHESS)).toMatchObject({ ok: false, reason: 'unknown' });
+        expect(h.town().yard?.tickets).toBe(35);
+    });
+
+    it('still hands over one that was paid for before, for the conversion to pay back', async () => {
+        const h = setup({ prizes: [CHESS] });
+        await h.wall.reconcile();
+        expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
     });
 });

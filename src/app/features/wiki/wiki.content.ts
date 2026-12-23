@@ -63,7 +63,7 @@ import {
     RECIPES, dishSteps, ingredientName, isCookedStep, isTimedDish, type DishDef, type IngredientStep,
 } from '../../shared/config/cafe/recipes.config';
 import {
-    FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, tierWeightFor,
+    FISH_TIERS, FISHING_JUNK, FISHING_PRIZES, FISHING_RODS, fishingPrizesOffered, tierWeightFor,
     type FishingJunkEntry, type FishingPrizeKind, type FishingRodId, type FishTier,
 } from '../../shared/config/fishing/fishing.config';
 import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
@@ -2321,7 +2321,7 @@ export const FISHING_PRIZE_TABLE: WikiTable = {
     caption: 'What pond tickets buy',
     headings: ['Prize', 'Tickets', 'What it is'],
     rows: [
-        ...FISHING_PRIZES.filter(prize => prize.kind !== 'emote').map(prize => [
+        ...fishingPrizesOffered().filter(prize => prize.kind !== 'emote').map(prize => [
             FISHING_PRIZE_NAMES[prize.id] ?? prize.id,
             String(prize.costTickets),
             PRIZE_USE[prize.kind],
