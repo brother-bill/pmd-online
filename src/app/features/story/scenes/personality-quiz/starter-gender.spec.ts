@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { speciesGenders } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { EXTRA_STARTER_SPECIES, QUIZ_NATURES, QUIZ_STARTER_SPECIES, quizStarterPair } from './quiz-sitting';
+import {
+    EXTRA_STARTER_SPECIES,
+    QUIZ_NATURES,
+    QUIZ_NEWCOMERS,
+    QUIZ_STARTER_SPECIES,
+    quizNewcomer,
+    quizStarterPair,
+} from './quiz-sitting';
 import { columnCounts, starterGender, tableLeaning } from './starter-gender';
 
 /**
@@ -87,6 +94,46 @@ describe('starterGender', () => {
             // Eevee leans female (Jolly's second); a pair naming it first would make it male.
             expect(starterGender('Eevee', ['Eevee', 'Pikachu'])).toBe('M');
             expect(starterGender('Riolu', ['Pikachu', 'Riolu'])).toBe('F');
+        });
+    });
+
+    describe('a newcomer (owner 2026-12-22)', () => {
+        const other = (gender: 'M' | 'F') => (gender === 'M' ? 'F' : 'M');
+
+        it.each(QUIZ_NATURES.map(nature => [nature]))('%s: its own takes the table\'s gender, with no roll', nature => {
+            const newcomer = quizNewcomer(nature)!;
+            const roll = vi.fn(() => other(newcomer.gender));
+            expect(speciesGenders(newcomer.species)).toEqual(['M', 'F']);
+            expect(starterGender(newcomer.species, quizStarterPair(nature), roll, newcomer)).toBe(newcomer.gender);
+            expect(roll).not.toHaveBeenCalled();
+        });
+
+        it('picked from the full list takes the gender its rows lean to, whatever the roll', () => {
+            for (const [nature, { species, gender }] of Object.entries(QUIZ_NEWCOMERS)) {
+                if (species === 'Grookey') continue;
+                const elsewhere = nature === 'Hardy' ? 'Bold' : 'Hardy';
+                const roll = vi.fn(() => other(gender));
+                expect(tableLeaning(species), species).toBe(gender);
+                expect(starterGender(species, quizStarterPair(elsewhere), roll, quizNewcomer(elsewhere)), species).toBe(gender);
+                expect(roll).not.toHaveBeenCalled();
+            }
+        });
+
+        it('Grookey, with a row of each, takes the roll outside its own two natures', () => {
+            expect(columnCounts('Grookey')).toEqual({ M: 1, F: 1 });
+            expect(tableLeaning('Grookey')).toBeNull();
+            for (const gender of ['M', 'F'] as const) {
+                const roll = vi.fn(() => gender);
+                expect(starterGender('Grookey', quizStarterPair('Hardy'), roll, quizNewcomer('Hardy'))).toBe(gender);
+                expect(roll).toHaveBeenCalledTimes(1);
+            }
+        });
+
+        it('changes nothing for the pair beside it', () => {
+            for (const nature of QUIZ_NATURES) {
+                const pair = quizStarterPair(nature)!;
+                expect(pair.map(species => starterGender(species, pair, undefined, quizNewcomer(nature))), nature).toEqual(['M', 'F']);
+            }
         });
     });
 
