@@ -1738,6 +1738,7 @@ export class KecleonShopDialogComponent {
                 ...detail,
                 sub: this.cellDetail(row),
                 ...this.describe(row.key),
+                itemId: row.key,
                 kind: this.t(wareKindKey(row.key)),
                 note: this.learnerNote(row.key),
             };
@@ -1753,6 +1754,7 @@ export class KecleonShopDialogComponent {
             ...detail,
             sub: reason ? `${price} · ${reason}` : price,
             ...this.describe(row.key),
+            itemId: row.key,
             quiet: !this.needsWords(row.key),
             kind: this.faceOwner(row.key) || this.setOf(row),
             note: this.learnerNote(row.key),

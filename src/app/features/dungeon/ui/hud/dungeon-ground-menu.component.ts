@@ -114,6 +114,8 @@ import type {
     MoveRowPp,
 } from '../../../../shared/components/move-row/move-row-label';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
@@ -342,6 +344,11 @@ function groundRow(
     return { label, disabled, refused, ariaLabel, description, value: { run, ...row } };
 }
 
+/** The Items and Throw pages, and what opens from an item on them. */
+const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
+    'items', 'throw', 'item-action', 'quick-slot', 'give-target', 'use-target',
+]);
+
 @Component({
     selector: 'app-dungeon-ground-menu',
     standalone: true,
@@ -365,12 +372,24 @@ function groundRow(
         BagRowComponent,
         ItemBoxComponent,
         MoveBoxComponent,
+        PmdBandSheetDirective,
     ],
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle>
+        <!-- In place over the canvas, or the bag's pages on a phone held
+             upright: a sheet in the free screen under the strip
+             (PmdBandSheetDirective), as the town Bag is. In place it showed
+             one item a page (owner 2026-12-22). -->
+        <ng-template [appPmdBandSheet]="bagSheet()">
+        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [class.sheet]="bagSheet()" [class.bag-sheet]="bagSheet()">
+            @if (bagSheet()) {
+            <!-- The deck's B is under the sheet, so it carries its own way back. -->
+            <button type="button" libGameBtn variant="secondary" class="sheet-dismiss" (click)="goBack()">
+                {{ t('story.hub_menu.back') }}
+            </button>
+            }
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ bagTitle() }}
@@ -585,6 +604,7 @@ function groundRow(
             <div class="menu-info run-info">{{ runInfo() }}</div>
             }
         </div>
+        </ng-template>
         }
     `,
     styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss'],
@@ -637,6 +657,20 @@ function groundRow(
 
             .ground-rows {
                 display: block;
+            }
+
+            /* The sheet's rows are a finger's 44 real px, at its 16px type. */
+            .ground-menu.sheet {
+                --pmd-ground-row-h: 44px;
+                --lib-game-menu-font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            /* A long page (the eight quick slots) scrolls its rows, never
+               the description out of sight. */
+            .ground-menu.sheet .ground-rows {
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow-y: auto;
             }
 
             /* The bag's title strip: the slot count and Sort together at the
@@ -829,6 +863,9 @@ export class DungeonGroundMenuComponent {
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
+    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
+    /** The bag's pages, the item's own submenus with them, are a sheet on a phone held upright. */
+    protected readonly bagSheet = computed(() => this.portraitTouch() && BAG_PAGES.has(this.menuState()));
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
     /**

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
@@ -6,6 +6,11 @@ import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component
 import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
 import { PmdPointerMediaService } from '../hover-detail/pmd-pointer-media.service';
+import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
+import { getItemDef } from '../../config/item-registry';
+import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
+import { exclusiveWhoLine } from '../../lib/items/exclusive-item-who';
+import { EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
 import { mintId } from '../../lib/util/mint-id';
 
 /** The words of the detail pane: the cursor's pile, as the shelf shows it. */
@@ -20,6 +25,13 @@ export interface ItemShelfDetail {
     readonly description: string;
     /** `'en'` for a registry description (`describeItem`), which is English on every page (WCAG 3.1.2). */
     readonly descriptionLang?: 'en';
+    /**
+     * The registry item the pane describes, when it is one. For an
+     * exclusive item the pane says that it works from the bag and what it
+     * does, in place of `description`, and who can use it, one line
+     * (`exclusiveWhoLine`, owner 2026-12-22). Absent changes nothing.
+     */
+    readonly itemId?: string | null;
     /** A sentence in the page's own language that ends the description. Absent draws nothing. */
     readonly descriptionEnd?: string;
     /**
@@ -140,7 +152,13 @@ export interface ItemShelfDetail {
                 @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 }
-                @if (row.description) {
+                @if (exclusiveEffect(); as effect) {
+                <!-- The line under it says whom it helps, so the text here is
+                     where it works and what it does: said twice, the pane
+                     scrolled its buttons away at 1280x720. -->
+                <p class="panel-desc">{{ worksFromBag() }} · <span lang="en">{{ effect }}</span></p>
+                <p class="panel-who">{{ whoCanUse(row.itemId!) }}</p>
+                } @else if (row.description) {
                 <p class="panel-desc" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
                 }
                 @if (row.note) {
@@ -278,6 +296,7 @@ export interface ItemShelfDetail {
             }
 
             .panel.compact .panel-desc,
+            .panel.compact .panel-who,
             .panel.compact .panel-note {
                 flex: 1 0 100%;
                 order: 3;
@@ -373,6 +392,14 @@ export interface ItemShelfDetail {
                 opacity: 0.85;
             }
 
+            /* Who can use an exclusive item. */
+            .panel-who {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-info);
+            }
+
             /* A fact about the player, not the item: the good-news color,
                which the words carry on their own as well. */
             .panel-note {
@@ -425,6 +452,7 @@ export class PmdItemShelfComponent {
     private readonly media = inject(PmdPointerMediaService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslateService);
+    private readonly language = inject(PAGE_LANGUAGE);
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -445,6 +473,12 @@ export class PmdItemShelfComponent {
     /** Escape or B inside the pane: put focus back on the cursor's cell. */
     readonly back = output<void>();
 
+    /** What the cursor's exclusive item does, or null for anything else. */
+    protected readonly exclusiveEffect = computed(() => {
+        const facts = getItemDef(this.detail()?.itemId ?? '')?.exclusive;
+        return facts ? describeExclusiveEffectOnly(facts) : null;
+    });
+
     /** Tall and narrow: the pane goes under the shelf. */
     protected readonly stacked = this.media.portraitDetail;
     /** A phone held sideways: the pane's compact row. */
@@ -464,6 +498,15 @@ export class PmdItemShelfComponent {
         if (!action) return '';
         const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
         return key ? (this.trans.instant('story.shop.grid.shortcut', { key, action }) as string) : '';
+    }
+
+    /** A method, as `hint` is: the words follow the active language pack. */
+    protected worksFromBag(): string {
+        return this.trans.instant(EXCLUSIVE_BAG_KEYS.marker) as string;
+    }
+
+    protected whoCanUse(itemId: string): string {
+        return exclusiveWhoLine(itemId, (key, params) => this.trans.instant(key, params) as string, this.language());
     }
 
     /**

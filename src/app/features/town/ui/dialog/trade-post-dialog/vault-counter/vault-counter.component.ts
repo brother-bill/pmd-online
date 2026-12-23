@@ -540,6 +540,7 @@ export class VaultCounterComponent {
             title: good,
             sub: parts.join(' '),
             description: this.aboutLine(row),
+            itemId: row.pick?.kind === 'item' ? row.pick.itemId : null,
         };
     });
 

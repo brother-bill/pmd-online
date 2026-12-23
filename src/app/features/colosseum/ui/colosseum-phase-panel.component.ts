@@ -22,6 +22,7 @@ import type { ConsumableId, KitPiece } from '../lib/colosseum-types';
 import { ItemIconComponent } from '../../../shared/components/item-icon/item-icon.component';
 import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { ColosseumDailyCardComponent } from './colosseum-daily-card.component';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../../shared/components/type-chip/type-chip.component';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
@@ -30,8 +31,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
- * 64 v2 §1): the start (the entry fee, and Marowak's How does this work?
- * into the manual, §10.6), the next bout (both sides scouted,
+ * 64 v2 §1): the start (the entry fee, the Daily Card, §16, and Marowak's
+ * How does this work? into the manual, §10.6), the next bout (both sides scouted,
  * the prize, what the kit adds, To the sand or Cash out), the Spoils and
  * Kecleon's stall. The recruit after each bout is the army picker's
  * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
@@ -59,6 +60,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         ColosseumPieceComponent,
+        ColosseumDailyCardComponent,
         ItemIconComponent,
         MovePreviewDirective,
     ],
@@ -90,6 +92,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 <p class="note" data-testid="colosseum-start-short">{{ t('story.colosseum.start.short', { fee: fmt(rules.entryFee) }) }}</p>
                             }
                         }
+                        <!-- The day's shared run (doc 64 §16), beside the normal start. -->
+                        <app-colosseum-daily-card />
                         <!-- Marowak offers the manual (doc 64 §10.6): the same
                              Journal section as the top bar's How to play. -->
                         <div class="host-line" data-testid="colosseum-marowak-line">

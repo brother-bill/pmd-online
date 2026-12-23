@@ -288,6 +288,7 @@ export class ColosseumScene extends BaseScene {
         this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
             start: () => this.act(() => this.runService.start()),
+            startDaily: () => this.act(() => this.runService.startDaily()),
             starter: index => this.act(() => this.runService.chooseStarter(index)),
             recruit: choice => this.act(() => this.runService.recruit(choice)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
@@ -1225,7 +1226,6 @@ export class ColosseumScene extends BaseScene {
     private liveSource(live: LiveBout, seed: number, bell: number | null): TurnSource {
         this.controlBell = bell;
         this.pendingControl = null;
-        this.publishControl(live);
         this.publishItems();
         return async () => {
             if (live.sim.result) return null;
@@ -1635,6 +1635,8 @@ export class ColosseumScene extends BaseScene {
                 return summary;
             };
             const first = publish(0);
+            // With the scoreboard, whose turn its words are read against.
+            if (this.liveBout) this.publishControl(this.liveBout);
             this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
             this.cheer(staging.matchup.bout >= FINAL_ROW ? 1 : 0.6);
             // The Final opens to the whole house on its feet.

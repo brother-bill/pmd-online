@@ -14,9 +14,11 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { describeExclusiveEffectOnly } from '../../../../../shared/config/exclusive-items/exclusive-effect-text';
+import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts } from '../../../../../shared/lib/craft-resolver/craft-resolver';
-import { exclusiveHelpsLine } from '../../../../../shared/lib/items/exclusive-team-helps';
+import { exclusiveWhoLine } from '../../../../../shared/lib/items/exclusive-item-who';
+import { EXCLUSIVE_BAG_KEYS, exclusiveHelpsLine } from '../../../../../shared/lib/items/exclusive-team-helps';
 import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-item-helps';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
@@ -235,7 +237,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                         }
                         <!-- What it needs first, then whom it helps and what it does. -->
                         <p class="helps">{{ helpsLine(row) }}</p>
-                        <p class="effect">{{ effectLine(row.outputId) }}</p>
+                        <p class="who">{{ whoLine(row.outputId) }}</p>
+                        <p class="effect">{{ t(worksFromBagKey) }} · <span lang="en">{{ effectLine(row.output) }}</span></p>
                         }
                         </div>
                         </app-pmd-scroll-shell>
@@ -280,13 +283,22 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 margin-bottom: 8px;
             }
 
+            /* A column that may be shorter than the box below asks for: on a
+               1280x720 desktop the title, lede and tabs leave the frame's body
+               less than that, and the body clips (scroll="none"). The layout
+               gives up the difference, so the list and the pane's scroll
+               region shrink and Swap and its reason stay in view. */
             .tab-panel {
                 container-type: inline-size;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
             }
 
             /* A definite box: the windowed list measures what is left of it. */
             .layout {
                 display: flex;
+                min-height: 0;
                 gap: 12px;
                 height: calc(340px * var(--ui-font-scale, 1));
                 max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
@@ -352,6 +364,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 margin-bottom: 4px;
             }
 
+            /* Here, on .step and on .swap: a bare 32px beat the lib's touch
+               floor, 44 CSS px under a finger (--ui-target-min). */
             .swap-row {
                 display: flex;
                 align-items: center;
@@ -359,7 +373,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 gap: 8px;
                 box-sizing: border-box;
                 width: 100%;
-                min-height: 32px;
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 padding: 6px 8px;
                 text-align: left;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -419,6 +433,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .stars,
             .helps,
+            .who,
             .effect,
             .chosen,
             .why,
@@ -491,8 +506,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             /* Padding clears the 5px inset focus ring (dialog-focus-indicator.spec.ts). */
             .step {
-                min-width: 32px;
-                min-height: 32px;
+                min-width: max(var(--ui-target-min, 24px), 32px);
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 padding: 6px 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -506,7 +521,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .swap {
                 align-self: flex-start;
-                --lib-game-btn-min-height: 32px;
+                min-height: max(var(--ui-target-min, 24px), 32px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
@@ -708,10 +723,17 @@ export class SwapShopDialogComponent {
         return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
     }
 
-    /** What the item does: its Info text, the bag's and storage's own. */
-    protected effectLine(itemId: string): string {
-        return describeItem(itemId);
+    /** Who can use it, whoever is on the team: "Torchic and its evolutions can use it." */
+    protected whoLine(itemId: string): string {
+        return exclusiveWhoLine(itemId, (key, params) => this.t(key, params), documentLocale(this.doc));
     }
+
+    /** What the item does, in the words the bag and storage say it in. */
+    protected effectLine(output: SwapRecipe['output']): string {
+        return describeExclusiveEffectOnly(output);
+    }
+
+    protected readonly worksFromBagKey = EXCLUSIVE_BAG_KEYS.marker;
 
     protected itemName(itemId: string): string {
         return getItemDef(itemId)?.name ?? itemId;

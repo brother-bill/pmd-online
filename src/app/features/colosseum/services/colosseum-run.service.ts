@@ -248,8 +248,15 @@ export class ColosseumRunService {
         const r = this._receipt();
         return r && !r.paid ? armyPhase(r) : r ? 'over' : null;
     });
-    /** Today's net winnings are under the daily cap: a new run may start. */
-    readonly gateOpen = computed(() => armyGateOpen(this._day().net));
+    /**
+     * Today's net winnings are under the daily cap: a new run may start. The
+     * counter was read at the last step, so one from before the rollover is
+     * another day's: the gate opens with the new day's card (doc 64 §16.3).
+     */
+    readonly gateOpen = computed(() => {
+        const { dayKey, net } = this._day();
+        return dayKey !== this.clock.gameDay() || armyGateOpen(net);
+    });
 
     /**
      * Today's Daily Card (doc 64 §16.3): still to be taken, being played, or
