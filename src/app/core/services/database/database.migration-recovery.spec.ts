@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { firstValueFrom, filter, timeout } from 'rxjs';
 import {
     INTERNAL_CONTEXT_MIGRATION_STATUS,
+    OPEN_COLLECTIONS,
     addRxPlugin,
     createRxDatabase,
     getPrimaryKeyOfInternalDocument,
@@ -30,18 +31,21 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
  * (a) Two tabs: one still on the old build, one on the new. It is NOT this.
  *     The new tab migrates cleanly; the migration removes the old version's
  *     storage out from under the OLD tab, which is the one that breaks.
- * (b) The status document the failed #436 migration left behind. It IS this.
- *     RxDB keys a migration's status by target version (`pmdTownRecords-v-6`),
- *     and #444 targets the same v6, so its `migratePromise` reads #436's ERROR
- *     straight away and throws DM4 before its own run has done anything.
- *     `createRxCollection` answers that throw by closing the collection's
- *     storage — while the run it just started is still going. The run then
- *     writes into the closed storage, fails with exactly the owner's message,
- *     and records a NEW ERROR for the next boot to replay. Every reload
- *     re-arms it; the strategy is never given a chance.
+ * (b) The status document the failed #436 migration left behind. It WAS
+ *     this, on rxdb 16. RxDB keys a migration's status by target version
+ *     (`pmdTownRecords-v-6`), and #444 targets the same v6, so its
+ *     `migratePromise` read #436's ERROR straight away and threw DM4 before
+ *     its own run had done anything. `createRxCollection` answered that throw
+ *     by closing the collection's storage, while the run it had just started
+ *     was still going. The run then wrote into the closed storage, failed with
+ *     exactly the owner's message, and recorded a NEW ERROR for the next boot
+ *     to replay. Every reload re-armed it; the strategy was never given a
+ *     chance.
  *
  * The fix (`resetFailedMigrations` in `openSaveDatabase`) puts an ERROR back
- * to RUNNING before the collections open.
+ * to RUNNING before the collections open. rxdb 17 (doc 74 §8.5) does the same
+ * inside its migration (`resetErrorStatus`), so on 17 test (b) shows the old
+ * way recovering rather than the loop; the fix stays, and reports the reset.
  */
 
 const logger = { info: () => undefined };
@@ -124,7 +128,7 @@ const strategies436 = { ...identityStrategies(CURRENT - 1), [CURRENT]: missingSt
 const strategiesFixed = identityStrategies(CURRENT);
 
 describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot loop', () => {
-    it('(b) reproduces it: after #436 failed, #444 fails too, and re-arms the failure as "is closed" for the next boot', async () => {
+    it('(b) was it, on rxdb 16; rxdb 17 recovers by itself: after #436 failed, #444 opened the old way migrates', async () => {
         const name = uniqueDbName('loop');
         await (await saveFromPreviousBuild(name)).close();
 
@@ -132,43 +136,25 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         // returning player saw.
         const first = await bootTheOldWay(name, strategies436);
         expect(first.failure?.code).toBe('DM4');
+        // It leaves its ERROR in the status document for the next boot.
+        expect((await statusWhen(first.db, s => s.status === 'ERROR')).data.error?.message).toContain('is not a function');
         await first.db.close();
 
-        // The #444 build: the strategy is there — and it still fails, straight
-        // away, with #436's error replayed out of the status document.
+        // The #444 build, opened the old way: on rxdb 16 its migratePromise
+        // replayed #436's ERROR at once and re-armed it as "is closed" on every
+        // reload. rxdb 17's migration puts a stored ERROR back to RUNNING
+        // before its own run (`resetErrorStatus`), so the strategy runs, the
+        // save migrates and the status ends DONE. `resetFailedMigrations`
+        // stays in `openSaveDatabase` all the same: it is what reports the
+        // reset (the next test), and it does not lean on RxDB's internals.
         const second = await bootTheOldWay(name, strategiesFixed);
-        expect(second.failure?.code).toBe('DM4');
-        expect(second.failure?.parameters?.error?.message).toContain('migrationStrategies[version] is not a function');
-        // …and the run it had started dies in the storage the failure closed,
-        // writing the message the owner's console showed as the NEW error.
-        const rewritten = await statusWhen(second.db, s => !!s.error?.message?.includes('is closed'));
-        expect(rewritten.data.status).toBe('ERROR');
-        expect(rewritten.data.error?.message).toContain(`RxStorageInstanceDexie is closed ${name}-${TOWN}`);
-        // That write is the doomed run's LAST step, so closing now races nothing.
-        // (A third boot is not run: it would replay this ERROR exactly as the
-        // second replayed #436's, and its own doomed run gives no signal a spec
-        // can wait on — its final status write is skipped when it deep-equals
-        // this one.)
-        await second.db.close();
-
-        // The fix: the stale ERROR is reset and #444's strategy finally runs.
-        const reset: ResetMigration[] = [];
-        const fixed = await openSaveDatabase({
-            name,
-            storage: saveTestStorage(),
-            collections: creators(),
-            lock: noLock,
-            multiInstance: false,
-            onMigrationReset: r => reset.push(r),
-        });
         try {
-            expect(reset.map(r => `${r.collection} v${r.version}`)).toEqual([`${TOWN} v${CURRENT}`]);
-            const doc = await fixed.collections[TOWN].findOne('main').exec();
-            expect(doc?.toJSON()).toEqual(RETURNING_SAVE);
-            const status = await statusWhen(fixed, s => s.status === 'DONE');
+            expect(second.failure).toBeNull();
+            expect((await second.db.collections[TOWN].findOne('main').exec())?.toJSON()).toEqual(RETURNING_SAVE);
+            const status = await statusWhen(second.db, s => s.status === 'DONE');
             expect(status.data.error).toBeUndefined();
         } finally {
-            await fixed.close();
+            await second.db.close();
         }
     });
 
@@ -270,11 +256,18 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
             lock: noLock,
             multiInstance: false,
             migrationTimeoutMs: 50,
+            // rxdb 17's close waits for the stuck run's batch, so it is given
+            // up (`closeSaveDatabase`); the shipped bound is five seconds.
+            closeTimeoutMs: 50,
         }).then(
             () => null,
             (error: unknown) => error,
         );
         expect(failure).toMatchObject({ code: 'MIGRATION_TIMEOUT', collection: TOWN });
+        // …and the close given up left none of its collections counted
+        // against rxdb 17's cap of 13, so the recovery dialog's next open
+        // is not refused with COL23.
+        expect([...OPEN_COLLECTIONS].filter(collection => collection.database.name === name)).toEqual([]);
     });
 
     it('(a) is not it: a tab still open on the old build does not break the new tab\'s migration — the new tab breaks IT', async () => {
@@ -307,8 +300,9 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         await (await saveFromPreviousBuild(name)).close();
 
         let migrated = 0;
-        // Town records only: two tabs of all thirteen collections would be 26
-        // open at once in one process, past open-source RxDB's cap of 16 (COL23).
+        // Town records only: two tabs of all ten collections would be 20
+        // open at once in one process, past open-source RxDB 17's cap of 13
+        // (COL23, doc 74 §1).
         const counting = (): Record<string, RxCollectionCreator> => {
             const town = creators()[TOWN];
             const strategies = town.migrationStrategies as Record<number, typeof identity>;

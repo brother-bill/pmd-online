@@ -5,9 +5,11 @@ decision (job 5195): rxdb 17's free tier caps open collections at 13,
 pmd-online opens 15 (COL23), and there will be no license-limit patch and no
 premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
 `rxdb>firebase` and `rxdb>ajv` overrides in `pnpm-workspace.yaml`.
-**Status: switch built, rxdb 16** (2026-12-20, §8.4's as-built notes): the
-save opens ten collections on rxdb 16.21.1, and a pre-merge save is folded on
-its first open. The rxdb 17 bump (§8.5) waits for the switch to be deployed.
+**Status: built** (2026-12-20, §8.4's and §8.5's as-built notes): the save
+opens ten collections, a pre-merge save is folded on its first open, and the
+app is on rxdb 17.7.2 with the Dexie patch ported and §7.5's cross-version
+check. The bump's pull request merges only after the switch has gone out in
+a production deploy on 16.21.1 (§6.1).
 The owner approved §9 on #7231 on 2026-12-20: "approve doc 74 §9 as written
 (one pmdLocal, keep quizAnswers rows, fix-forward rollback, no return to
 RxDB 16)". §9 records the three answers, §6.3 the decision on DM5, and §8 the
@@ -346,6 +348,11 @@ the owed items in their own collection longest.
    inserts a missing status doc with no `previous`, and an insert over a
    *deleted* one is a 409 that its status writer retries forever. A
    pre-merge build that later opens this save (§6.1) would hit that.
+   **Changed by the rxdb 17 bump (§8.5):** 17's `removeCollectionStorages`
+   deletes the name's status documents along with its meta documents, so on
+   17 the fold cannot leave them. That is harmless. A status document is only
+   written by a migration, and after the fold no older meta of the name is
+   left for any build to migrate from.
 
 The whole fold is bounded by `SAVE_MIGRATION_TIMEOUT_MS`, like a migration.
 A throw closes the database (`closeOrRelease`) and rejects with
@@ -488,6 +495,12 @@ would land on is not a planned route back. The bump ticket (§8.5) records
 that in its own as-built notes. §6.1 and §6.2 apply only between the merge
 and the bump.
 
+**Recorded at the bump (2026-12-20, rxdb 17.7.2): a save created under 17
+is not supported on a 16 build (DM5).** Re-read in 17.7.2's
+`isDatabaseStateVersionCompatibleWithDatabaseCode`: a 16 token still opens
+under 17, and 17 never rewrites it, which §7.5 checks. A 16 build refuses a
+17 token. Nothing was built for that path.
+
 ---
 
 ## §7 Tests
@@ -522,7 +535,11 @@ and `openSaveDatabase`:
 
 The spec does not depend on the rxdb version. On 16.21.1 it is the merge
 ticket's gate, and it must pass **unchanged** on 17 as the bump ticket's
-gate.
+gate. *As landed (§8.5):* every assertion did, but case 4's fixture could
+not. rxdb 17 refuses a write to a collection while its migration is pending
+(COL25), and 16 did not, so the spec now writes the v1 row first and the v0
+rows after it. The stored state is the same. §7.5 writes this case in its
+real order, with rxdb 16.
 
 ### §7.2 Crash and recovery, the counterpart of `database.migration-recovery.spec.ts`
 
@@ -569,6 +586,24 @@ ticket adds a version-crossing check. A test-only `rxdb16` npm alias
 workspace today; both would be new dev dependencies. rxdb 17 then opens and
 folds that save. This is the only check that crosses the two versions'
 storage code, and it can be removed one release after the bump.
+
+*As landed (§8.5):* `database.cross-version.spec.ts`. `fake-indexeddb`
+was already a devDependency by then (`save-database-closed-mid-write.spec.ts`
+uses it), so `rxdb16` was the only new one. rxdb16 writes all fifteen
+collections at once, under 16's cap, through its own Dexie storage (Dexie
+4.0) on one `IDBFactory`. rxdb 17 (Dexie 4.4, patched) then opens that
+`IDBFactory` through `openSaveDatabase` over the app's own storage chain
+(`validatedSaveStorage` around `getRxStorageDexie`). The spec checks four
+things. The database token 16 wrote is accepted. The nine collections open
+at their stored schemas with no migration, and every row reads back
+unchanged. Every retired row lands in `pmdLocal` (ten collections open at
+the peak). The retired collections' IndexedDB databases are deleted. A
+second open writes nothing, and §7.1's half-done `quizAnswers` case is
+written in its real order (v0, then a v1 write over the unmigrated v0, which
+only 16 allows). Dexie refuses two versions in one realm (its import wrapper
+keeps one under `Symbol.for('Dexie')`), so the spec lifts that symbol for
+the one import of rxdb16's storage. Its header says to remove the file, the
+alias and the `rxdb@16>*` overrides one release after the bump (§10).
 
 ### §7.6 e2e
 
@@ -724,6 +759,63 @@ It can only start after §8.4 is deployed.
 - re-measure `SUITE_MEMORY` if the suite's footprint moves;
 - this doc's status goes to "built" with as-landed notes.
 
+As built (2026-12-20, rxdb 17.7.2, the latest 17.x that day). Its pull
+request merges only after §8.4 has gone out in a production deploy on
+16.21.1:
+
+- **Dependencies.** `rxdb` `^17.7.2`. The `rxdb>firebase` and `rxdb>ajv`
+  overrides and their comment are gone, and so is their line in
+  `scripts/library-resolution.test.mjs`. The audit was re-run. 17.7.2 pins
+  ajv 8.20.0, and firebase and mongodb are optional peers it no longer
+  installs, so firebase 12 never enters the graph and no firebase prune is
+  kept for rxdb 17. The test-only `rxdb16` alias brings back 16.21.1's own
+  pins: firebase 11 (@grpc/grpc-js 1.9.16, HIGH GHSA-m9gg-hp2v-232j, and
+  websocket-driver), mongodb 6.21.0 (CRITICAL GHSA-qmhq-mh7j-xr7c) and ajv
+  8.17.1. `pnpm-workspace.yaml` therefore scopes `rxdb@16>firebase: '-'`,
+  `rxdb@16>mongodb: '-'` and `rxdb@16>ajv: ^8.18.0` to the alias. The
+  `ws@^8` floor rose to `^8.23.1`, 17's own pin, because 8.22.1 is under
+  GHSA-37g9-w4hg-h9qr. After that, `pnpm audit` lists no advisory on any
+  rxdb path. Before the bump it listed mongodb 6.21.0 and ws 8.22.1 there.
+  17.7.2 still ships `plugins/validate-z-schema` (now on z-schema 12),
+  `storage-dexie`, `migration-schema` and `storage-memory`.
+- **The Dexie patch** is `patches/rxdb@17.7.2.patch`. 17 had not fixed
+  it: stock 17.7.2 still awaits native promises in the same six transaction
+  scopes, and `scripts/rxdb-dexie-patch.test.mjs` failed on it with
+  PrematureCommitError. The port is the same change to the same functions,
+  in both the ESM and CJS builds. Since 17 compiles classes rather than
+  `_proto` assignments, the context lines differ. The test passes on the
+  patched storage and now pins the 17.7.2 entry.
+- **What rxdb 17 changed under the save**, each found by the existing specs
+  and handled in this PR:
+  - **COL25**: 17 refuses every write to a collection while its migration is
+    pending. The app writes only after `openSaveDatabase` has migrated, so
+    only two spec fixtures changed (§7.1's case 4 and its counterpart in
+    `database.fold-recovery.spec.ts`).
+  - **The fold's removal takes the status documents** (§5.2 step 5).
+  - **A close waits for a running migration.** A database's `close()` runs
+    its `onClose` handlers before it closes any collection, and in 17 a
+    running migration's cancel is one of them, waiting for the batch it is
+    in. A migration stuck mid-batch therefore holds the close, and with it
+    every place under the cap. `closeSaveDatabase` already gives up on a
+    close after `BALANCE.saveDeletedMidOpen.closeTimeoutMs` (5s). It now
+    also takes that database's collections out of `OPEN_COLLECTIONS`, so the
+    recovery dialog's next open is not refused with COL23. A stuck migration
+    is reported after the migration timeout plus those 5s.
+  - **The 2026-09-28 boot loop is fixed upstream.** 17's migration puts a
+    stored ERROR back to RUNNING before its own run (`resetErrorStatus`), so
+    `database.migration-recovery.spec.ts` (b) now shows the old way
+    recovering. `resetFailedMigrations` stays, since it is what reports the
+    reset.
+  - **`incrementalPatch` deletes a key patched to `undefined`**, where 16
+    assigned the `undefined`. `localRows` and `FakeCollection` do the same,
+    which `local-rows.spec.ts` pins against RxDB's own.
+- §7.1 kept every assertion; only case 4's fixture changed (§7.1). §7.5's
+  spec is `database.cross-version.spec.ts` (§7.5).
+- §6.3's decision is recorded there: no return to 16, and a save created
+  under 17 is not supported on a 16 build (DM5).
+- `THIRD_PARTY_NOTICES.md` says 17 (`generate:notice-versions`), and the
+  credits were regenerated.
+
 **Dropped from the draft's bump ticket:** "check that every spec opening a
 real RxDB closes it", which argued that with 10 collections two open saves
 in one vitest worker make 20, past 13. The merge makes that problem
@@ -740,7 +832,11 @@ and `rxdb>ajv` overrides and comment (job 5210). Delete them once the pin
 bump carrying §8.5 has landed there, and re-check the audit: 17.6.0
 depends on `ajv` 8.20.0 (≥ 8.18, the patched line) and on `firebase`
 ^12.10, so whether firebase 12's `@grpc/grpc-js` is clean decides whether
-anything still needs pruning. The comment's "validate-ajv, which
+anything still needs pruning. *Found at the bump (§8.5):* 17.7.2 lists
+firebase only as an optional peer and installs none, so nothing is left to
+prune for rxdb 17 itself. If the superproject installs pmd-online's
+devDependencies, it needs the alias's scoped `rxdb@16>*` overrides until
+the alias goes. The comment's "validate-ajv, which
 pmd-online's save does use" has been stale since #1482 moved the save to
 z-schema, so the `ajv` override no longer guards anything the save runs.
 
@@ -773,7 +869,8 @@ The owner answered all three on #7231 on 2026-12-20, each as recommended.
 ## §10 Open items
 
 Approved 2026-12-20. The fold engine (#3152), the schema and adapter and the
-switch all landed the same day, on `rxdb` `^16.21.1`. One bullet per ticket under #7231 after this one, in build order
+switch all landed the same day, on `rxdb` `^16.21.1`, and the bump to
+17.7.2 was built the same day too. One bullet per ticket under #7231 after this one, in build order
 (§8). Each open bullet carries the parent's id, #7231: the
 children's own ids could not be read where this was written (the board's
 API needs an admin session, and #7231 is not a GitHub issue). Each ticket
@@ -795,9 +892,14 @@ holds the bullets to the parent.
   switch (§8.4): the six stores onto the adapter, `pmdLocal` and
   `saveFolds()` registered, the reset's wipe by kind, §7.1, §7.3, §7.4,
   doc 09 §1 and CLAUDE.md. Its as-built notes are in §8.4.
-- #7231 The rxdb 17 bump (§8.5), after the switch is deployed: the Dexie
-  patch ported, §7.5, no return to 16 recorded in its as-built notes, this
-  doc's status to "built".
+- none (built 2026-12-20 on 17.7.2; its own id could not be read here
+  either. Its pull request merges only after the switch is deployed) The
+  rxdb 17 bump (§8.5): the Dexie patch ported, §7.5's cross-version spec,
+  no return to 16 recorded in §6.3, this doc's status to "built". Its
+  as-built notes are in §8.5.
+- #7231 One release after the bump: delete `database.cross-version.spec.ts`,
+  the `rxdb16` devDependency and the `rxdb@16>firebase`, `rxdb@16>mongodb`
+  and `rxdb@16>ajv` overrides in `pnpm-workspace.yaml` (§7.5).
 - #7231 The superproject override cleanup (§8.6): the `rxdb>firebase` and
   `rxdb>ajv` overrides and comment out of the superproject's
   `pnpm-workspace.yaml`, the audit re-checked.

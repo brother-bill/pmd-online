@@ -141,7 +141,11 @@ export class FakeCollection<T extends Row> {
                 }
                 if (prop === 'incrementalPatch') {
                     return async (patch: Partial<T>) => {
-                        Object.assign(row, patch);
+                        // As rxdb 17's: an `undefined` value deletes its key.
+                        for (const [key, value] of Object.entries(patch)) {
+                            if (value === undefined) delete (row as Record<string, unknown>)[key];
+                            else (row as Record<string, unknown>)[key] = value;
+                        }
                         this.written.next();
                     };
                 }
