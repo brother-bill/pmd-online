@@ -1377,6 +1377,18 @@ describe('Marowak’s Colosseum manual', () => {
         expect(text).not.toMatch(/\bodds\b|multiplier/i);
     });
 
+    it('explains the Daily Card on the normal money rule (doc 64 §16)', () => {
+        const topic = section('colosseum').topics.find(t => t.title === 'The Daily Card');
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain('the same for every player');
+        expect(text).toContain('one attempt a day');
+        expect(text).toContain(`${C.entryFee.toLocaleString('en')} Poké to enter`);
+        expect(text).toContain(`${C.dailyNetWinCap.toLocaleString('en')} Poké daily limit`);
+        expect(text).toContain('2:00 AM New York time');
+        expect(text).toContain('your attempt back');
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily.ts');
+    });
+
     it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {
         expect(COLOSSEUM_RUN_CEILING).toBe(runCeiling());
         expect(COLOSSEUM_TURN_LIMIT).toBe(colosseumTurnLimit(C.teamCap * 2));
