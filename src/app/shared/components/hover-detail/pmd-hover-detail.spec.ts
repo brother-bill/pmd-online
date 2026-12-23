@@ -234,6 +234,36 @@ describe('PmdHoverDetailDirective', () => {
         expect(cardText()).toContain('Reviver Seed');
     });
 
+    /**
+     * A cell's menu gives focus back to its cell and opens a dialog in the
+     * same press, so the cell's open delay is still running when the dialog
+     * lands. A card opened then sits above that dialog and takes its first
+     * Escape.
+     */
+    it('does not open over a dialog that opened from its grid during the delay', async () => {
+        let covered = false;
+        const drivesInput = vi.fn((element: Element | null) => !covered && !!element?.matches('.grid'));
+        const el = await render(true, [
+            { provide: DialogService, useValue: { drivesInput, claimInput: () => () => undefined } },
+        ]);
+
+        for (const enter of [() => widget(el, 0).focus(), () => hover(el, 1)]) {
+            enter();
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs - 1);
+            covered = true;
+            vi.advanceTimersByTime(10_000);
+            flush();
+            expect(cardText()).toBeNull();
+            covered = false;
+        }
+
+        // The dialog on top has closed: the same cell previews again.
+        hover(el, 1);
+        vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+        flush();
+        expect(cardText()).toContain('Reviver Seed');
+    });
+
     it('opens nothing at all on a coarse pointer', async () => {
         const el = await render(false);
         hover(el, 0);

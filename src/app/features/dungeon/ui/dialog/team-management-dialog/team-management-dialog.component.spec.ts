@@ -74,8 +74,8 @@ function enInstant(key: string, params?: Record<string, unknown>): string {
 
 /**
  * Both translation services, over that pack. `get` and the change streams
- * are what ngx-translate's pipe reads, which the move card in the Info
- * panel's move preview (`app-move-details`) renders with.
+ * are what ngx-translate's pipe reads, which the Info panel's move tooltip
+ * (`app-move-info-tip`) renders with.
  */
 const transStub = {
     instant: enInstant,
@@ -1153,67 +1153,92 @@ describe('team & guild register — the party as the first cells of one box of i
 
     // ─── The Info panel's moves as rows, and its matchups as badges (doc 85 §3, BM-5) ───
 
-    /** The Info panel's move buttons, in list order. */
-    function moveButtons(): HTMLButtonElement[] {
-        return [...pane().querySelectorAll<HTMLButtonElement>('.panel [data-move-list] button')];
+    /** The Info panel's move rows, in list order. */
+    function moveRows(): HTMLElement[] {
+        return [...pane().querySelectorAll<HTMLElement>('.panel [data-move-list] > li')];
     }
 
-    function moveButton(move: string): HTMLButtonElement {
-        const found = moveButtons().find(b => b.dataset['move'] === move);
-        expect(found, `no move button for ${move}`).toBeDefined();
+    function moveRow(move: string): HTMLElement {
+        const found = moveRows().find(row => row.dataset['move'] === move);
+        expect(found, `no move row for ${move}`).toBeDefined();
         return found!;
     }
 
-    /** The one move card the panel mounts. */
-    function moveCard(): HTMLElement {
-        return pane().querySelector<HTMLElement>('.panel app-move-preview')!;
+    /** What a screen reader hears for the row. */
+    const moveWords = (move: string) => moveRow(move).querySelector(':scope > .sr-only')!.textContent!.trim();
+
+    /** The "i" beside the row: its bubble opens on focus, hover or a tap. */
+    const moveInfo = (move: string) => moveRow(move).querySelector<HTMLButtonElement>('.lib-info-tip__trigger')!;
+
+    /** The open bubble's text by field, or null while none is open. */
+    function openTip(): Record<string, string> | null {
+        const panel = document.querySelector('.lib-info-tip-overlay .lib-info-tip__panel');
+        if (!panel) return null;
+        return Object.fromEntries(
+            [...panel.querySelectorAll<HTMLElement>('[data-field]')].map(field => [
+                field.dataset['field']!,
+                (field.querySelector('dd') ?? field).textContent!.trim(),
+            ]),
+        );
     }
 
-    /** The move the card shows, or null while it is hidden. */
-    function shownMove(): string | null {
-        return moveCard().hidden ? null : moveCard().getAttribute('data-move');
-    }
-
-    it('draws each move as a focusable libGameBtn row with appMovePreview, inside the data-move-list', async () => {
+    it('draws each move as a row with its own "i", the row\'s words said for a screen reader', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
-        expect(pane().querySelectorAll('.panel app-move-preview')).toHaveLength(1);
-        const details = moveCard().querySelector('app-move-details')!;
-        expect(moveCard().hidden).toBe(true);
-        expect(moveButtons().map(b => b.dataset['move'])).toEqual(['Tackle', 'Quick Attack', 'Sand Attack', 'Bite']);
-        for (const button of moveButtons()) {
-            const name = button.dataset['move']!;
-            expect(button.classList, name).toContain('lib-game-btn');
-            expect(button.disabled, name).toBe(false);
-            expect(tabbables(), name).toContain(button);
-            // The row inside, drawing the move; the card named in words.
-            expect(button.querySelector('app-move-row')!.getAttribute('data-move'), name).toBe(name);
-            expect(button.getAttribute('aria-describedby'), name).toBe(details.id);
+        expect(moveRows().map(row => row.dataset['move'])).toEqual(['Tackle', 'Quick Attack', 'Sand Attack', 'Bite']);
+        for (const row of moveRows()) {
+            const name = row.dataset['move']!;
+            const drawn = row.querySelector('app-move-row')!;
+            expect(drawn.getAttribute('data-move'), name).toBe(name);
+            expect(drawn.getAttribute('aria-hidden'), name).toBe('true');
+            // One control a row, named for its move.
+            expect(row.querySelectorAll('button'), name).toHaveLength(1);
+            expect(tabbables(), name).toContain(moveInfo(name));
+            expect(moveInfo(name).getAttribute('aria-label'), name).toBe(`About: ${name}`);
         }
         // PP is now/max from the save; Bite saved none, so it is full.
-        const ppOf = (move: string) => moveButton(move).querySelector('app-move-row .pp')!.textContent!.trim();
+        const ppOf = (move: string) => moveRow(move).querySelector('app-move-row .pp')!.textContent!.trim();
         expect(ppOf('Tackle')).toBe(`3/${getPMDMove('Tackle').maxPp}`);
         expect(ppOf('Bite')).toBe(`${getPMDMove('Bite').maxPp}/${getPMDMove('Bite').maxPp}`);
-        // The button's name says what the row draws, in the move card's order.
-        expect(moveButton('Tackle').getAttribute('aria-label')).toMatch(
+        expect(moveWords('Tackle')).toMatch(
             new RegExp(`^Tackle, Normal, Physical, power \\d+, 3 of ${getPMDMove('Tackle').maxPp} PP, Rank 2 of 5, 32 of 50 points$`),
         );
-        expect(moveButton('Sand Attack').getAttribute('aria-label')).toBe(
-            `Sand Attack, Ground, Status, 15 of ${getPMDMove('Sand Attack').maxPp} PP`,
-        );
-        // The prose list is gone: no effect sentence beside the rows.
-        expect(pane().querySelector('.panel [data-move-list] strong')).toBeNull();
+        expect(moveWords('Sand Attack')).toBe(`Sand Attack, Ground, Status, 15 of ${getPMDMove('Sand Attack').maxPp} PP`);
     });
 
     it('says No PP on a move with none left, in words and in the row', async () => {
         team.find(e => e.id === 'mon-0004')!.pp = [0, 30, 15];
         await chooseFromMenu(cell('mon-0004'), 'Info');
-        const tackle = moveButton('Tackle');
-        expect(tackle.querySelector('app-move-row .state')!.textContent!.trim()).toBe(enText('dungeon.hud.moves.no_pp'));
-        expect(tackle.getAttribute('aria-label')).toContain(`0 of ${getPMDMove('Tackle').maxPp} PP, No PP`);
-        expect(moveButton('Quick Attack').querySelector('app-move-row .state')).toBeNull();
+        expect(moveRow('Tackle').querySelector('app-move-row .state')!.textContent!.trim()).toBe(enText('dungeon.hud.moves.no_pp'));
+        expect(moveWords('Tackle')).toContain(`0 of ${getPMDMove('Tackle').maxPp} PP, No PP`);
+        expect(moveRow('Quick Attack').querySelector('app-move-row .state')).toBeNull();
     });
 
-    it('opens the move card when a move is focused by keyboard, and a pad step moves it to the next move', async () => {
+    it('stops a move\'s PP at its own max, when a dungeon\'s rank or IQ bonus saved more', async () => {
+        const max = getPMDMove('Bite').maxPp;
+        team.find(e => e.id === 'mon-0004')!.pp = [3, 30, 15, max + 2];
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(moveRow('Bite').querySelector('app-move-row .pp')!.textContent!.trim()).toBe(`${max}/${max}`);
+    });
+
+    it('says a move\'s PP and rank once, on its row, and never in its "i" (owner 2026-12-23)', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        for (const row of moveRows()) {
+            const move = row.dataset['move']!;
+            expect(row.querySelectorAll('app-move-row .pp'), move).toHaveLength(1);
+            const tip = row.querySelector('.lib-info-tip__panel')!.textContent!;
+            expect(tip, move).not.toMatch(/\bPP\b/);
+            expect(tip, move).not.toMatch(/\bRank \d|\bR\d\b/);
+            // Nothing drawn under or beside the row but the "i".
+            expect([...row.children].map(el => el.tagName), move).toEqual(['SPAN', 'APP-MOVE-ROW', 'APP-MOVE-INFO-TIP']);
+        }
+        expect(moveRow('Tackle').querySelector('app-move-rank-meter .chip')!.textContent!.trim()).toBe('R2');
+        expect(moveRow('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
+        // A move the team never used: rank 1, an empty bar. A status move: no meter.
+        expect(moveWords('Quick Attack')).toContain('Rank 1 of 5, 0 of 15 points');
+        expect(moveRow('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
+    });
+
+    it('opens a move\'s "i" on focus, a pad step moves it to the next move, and Escape or B closes only the bubble', async () => {
         // jsdom lays nothing out, and the dialog's walk skips what has no offsetParent.
         onTestFinished(makeElementsVisible());
         await chooseFromMenu(cell('mon-0004'), 'Info');
@@ -1224,33 +1249,41 @@ describe('team & guild register — the party as the first cells of one box of i
             await settle();
         };
 
-        moveButton('Tackle').focus();
+        moveInfo('Tackle').focus();
         await settle();
-        expect(shownMove()).toBe('Tackle');
-        expect(moveCard().querySelector('[data-field="name"]')!.textContent!.trim()).toBe('Tackle');
+        // What the row does not say: the pictures in words, and what rank 2 adds.
+        expect(openTip()).toMatchObject({ type: 'Normal', category: 'Physical', power: '41 (+1)', 'next-rank': '32 / 50' });
+        expect(openTip()!['description']).toBeTruthy();
 
         await pressPad(LibGamepadButton.DPAD_DOWN);
-        expect(document.activeElement).toBe(moveButton('Quick Attack'));
-        expect(shownMove()).toBe('Quick Attack');
+        expect(document.activeElement).toBe(moveInfo('Quick Attack'));
+        // Rank 1 adds nothing, so the power is the row's alone.
+        expect(openTip()).toMatchObject({ 'next-rank': '0 / 15' });
+        expect(openTip()).not.toHaveProperty('power');
 
-        // Escape puts the card away where it stands; the panel stays open.
+        await pressPad(LibGamepadButton.B);
+        expect(openTip()).toBeNull();
+        expect(dialog.panel()).toBe('details');
+        expect(document.activeElement).toBe(moveInfo('Quick Attack'));
+
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(openTip()).toMatchObject({ category: 'Status', 'no-rank': "Doesn't rank" });
         press(document.activeElement!, 'Escape');
         await settle();
-        expect(shownMove()).toBeNull();
+        expect(openTip()).toBeNull();
         expect(dialog.panel()).toBe('details');
-        expect(document.activeElement).toBe(moveButton('Quick Attack'));
-
-        // Off the moves, the card goes.
-        pane().querySelector<HTMLElement>('.panel .back')!.focus();
-        await settle();
-        expect(shownMove()).toBeNull();
     });
 
-    it('opens the move card on a tap, for touch', async () => {
+    it('opens a move\'s "i" on a tap, for touch, and a second tap closes it', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
-        moveButton('Bite').dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+        moveInfo('Bite').click();
         await settle();
-        expect(shownMove()).toBe('Bite');
+        expect(openTip()).toMatchObject({ type: 'Dark' });
+        // Rank 5: no next rank to count toward.
+        expect(openTip()).not.toHaveProperty('next-rank');
+        moveInfo('Bite').click();
+        await settle();
+        expect(openTip()).toBeNull();
     });
 
     it('reads the EXP of a recruit saved with 0 from the start of its level', async () => {
@@ -1258,23 +1291,6 @@ describe('team & guild register — the party as the first cells of one box of i
         // "0 · 2744 to Lv 14".
         await chooseFromMenu(cell('mon-0004'), 'Info');
         expect(pane().querySelector('.panel')!.textContent).toContain('2197 · 547 to Lv 14');
-    });
-
-    it('keeps each move\'s rank meter in its row and its rank detail line under it (doc 87 §7)', async () => {
-        await chooseFromMenu(cell('mon-0004'), 'Info');
-        const item = (move: string) => moveButton(move).closest('li')!;
-        // The button is the control, so its name carries the rank's words
-        // and the meter inside the row is drawn only.
-        const meter = moveButton('Tackle').querySelector('app-move-row .marks app-move-rank-meter')!;
-        expect(meter.querySelector('[role="meter"]')).toBeNull();
-        expect(meter.querySelector('.chip')!.textContent!.trim()).toBe('R2');
-        expect(item('Tackle').querySelector('.rank-detail')!.textContent!.trim()).toBe('Rank 2 (32 / 50): Power 41 (+1), PP 30');
-        expect(moveButton('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
-        // A move the team never used: rank 1, an empty bar.
-        expect(moveButton('Quick Attack').getAttribute('aria-label')).toContain('Rank 1 of 5, 0 of 15 points');
-        // A status move: no chip, no bar, and says so in words.
-        expect(moveButton('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
-        expect(item('Sand Attack').querySelector('.rank-detail')!.textContent!.trim()).toBe("Doesn't rank");
     });
 
     it('draws a type badge beside each type and matchup, aria-hidden, the line\'s words unchanged', async () => {
@@ -1448,7 +1464,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane()).not.toBeNull();
         expect(pane().querySelector('.detail-reorder')).toBeNull();
         expect(dialog.panel()).toBe('details');
-        const listed = [...pane().querySelectorAll<HTMLElement>('.detail-moves button')].map(el => el.dataset['move']);
+        const listed = [...pane().querySelectorAll<HTMLElement>('.detail-moves > li')].map(el => el.dataset['move']);
         expect(listed).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
     });
 
@@ -2144,11 +2160,6 @@ describe('team & guild register — the party as the first cells of one box of i
     it('lays Info out as sections: the name with Nickname, facts as label and value, the sheet, the moves with Reorder', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         const panel = pane().querySelector<HTMLElement>('.panel')!;
-        // The move card is placed in the dialog frame, so nothing between
-        // the two may be positioned (see .panel's styles).
-        for (let el = moveButton('Tackle').parentElement!; el !== panel.parentElement; el = el.parentElement!) {
-            expect(getComputedStyle(el).position, el.className).toMatch(/^(static)?$/);
-        }
         expect(panel.querySelector('.panel-title')!.closest('.info-head')!.querySelector('button.nickname')).not.toBeNull();
 
         // Every fact is a term and its value, so a wrapped value has a column of its own.

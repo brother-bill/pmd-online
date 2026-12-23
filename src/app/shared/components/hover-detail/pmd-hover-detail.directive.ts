@@ -744,6 +744,13 @@ export class PmdHoverDetailDirective {
         if (!this.hoverDetailPreview()) return;
         this.openTimer = setTimeout(() => {
             this.openTimer = null;
+            // Another dialog (or a menu) opened over the grid during the
+            // delay, e.g. a cell menu that hands focus back to its cell as
+            // it opens the Wardrobe. The card would land above that dialog
+            // and take its first Escape. Asked here and not in `show()`,
+            // which also moves an OPEN card, and that card may be the one
+            // holding the input.
+            if (!this.dialogs.drivesInput(this.host)) return;
             if (this.anchor === cell) this.show(cell);
         }, BALANCE.hoverDetailOpenDelayMs);
     }

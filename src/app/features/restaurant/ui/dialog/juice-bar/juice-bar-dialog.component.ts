@@ -40,11 +40,20 @@ import {
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { MAX_IQ } from '../../../../../shared/lib/pokemon-data';
+import { berryCount, berryJuiceIq, berryPiles, takeFromMix, type BerryPile } from '../../../lib/berry-juice/berry-juice';
+import { BerryJuiceService, type BerryJuiceOutcome } from '../../../services/berry-juice/berry-juice.service';
 import {
+    BERRY_CHIP,
+    BERRY_EFFECT,
     SOURCE_KEYS,
     SOURCE_MARKS,
     SOURCE_WHERE_KEYS,
     STAT_KEYS,
+    berryJuiceLines,
+    berryJuicePile,
+    berryJuiceRows,
     feedLines,
     feedsByTheHandful,
     gummiFeedLines,
@@ -62,6 +71,15 @@ interface PileTile {
     key: string;
     pile: JuiceBarPile;
 }
+
+/** One berry tile of the mix, and how many of it are in. */
+interface BerryTile {
+    key: string;
+    pile: BerryPile;
+    mixed: number;
+}
+
+const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
 
 /**
  * Spinda's Café juice bar (owner 2026-12-09, #6030; option B: a row on the
@@ -104,6 +122,15 @@ interface PileTile {
  * `GummiFeedService`'s, the register's own, so nothing about a Gummi
  * changed but where it is fed.
  *
+ * ## Berry juice (owner 2026-12-23, doc 45 §21)
+ *
+ * The five berries that cure one condition are ONE tile on the item shelf,
+ * and pressing it opens a step in between: the loose berries, one tile a
+ * pile, each with a stepper for how many go in. Nothing starts in the mix,
+ * so a press can only ever spend berries the player put there. The mix holds
+ * no more than the day still takes, and the pane says how many that is.
+ * Then the roster, as for everything else. "Change the mix" goes back.
+ *
  * After a feed the footer's live line says what rose, by how much, and every
  * move the seed's levels taught (or the IQ skills a Gummi unlocked); the dialog stays open and reads the save
  * again. A Pokémon with four moves meets the dungeon's keep-4 prompt
@@ -142,7 +169,9 @@ interface PileTile {
             <p class="hint" pmdDialogHeader>
                 @if (pile(); as chosen) {
                 <app-item-icon class="hint-icon" [itemId]="chosen.itemId" aria-hidden="true" />
-                <span>{{ memberHint() }} {{ leftLine() }}</span>
+                <span>{{ memberLine() }}</span>
+                } @else if (mixing()) {
+                <span>{{ memberHint() }}</span>
                 } @else {
                 <span>{{ t('story.restaurant.juice_bar.hint.items') }}</span>
                 }
@@ -228,6 +257,79 @@ interface PileTile {
                     }
                 </div>
             </app-pmd-item-shelf>
+            } @else if (mixing()) {
+            <!-- The berry juice's own step: what goes in it. -->
+            <app-pmd-item-shelf class="shelf" [detail]="berryDetail()" (back)="returnToMix()">
+                <ul
+                    class="grid"
+                    ngGrid
+                    focusMode="roving"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    #mixGrid="appPmdIconGrid"
+                    [appPmdIconGrid]="berryTiles()"
+                    [appPmdItemTileFit]="berryTiles().length"
+                    [ariaLabel]="t('story.restaurant.juice_bar.berry.mix.grid')">
+                    @for (gridRow of mixGrid.rows(); track gridRow.index) {
+                    <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
+                        @for (slot of gridRow.cells; track slot.item.key) {
+                        @let tile = slot.item;
+                        <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                class="tile berry"
+                                appPmdItemTile
+                                ngGridCellWidget
+                                [name]="itemName(tile.pile.itemId)"
+                                [iconId]="tile.pile.itemId"
+                                [qty]="tile.pile.count"
+                                [detail]="berryChip(tile)"
+                                [mark]="sourceMark(tile.pile)"
+                                [tone]="dayLeft() === 0 ? 'blocked' : 'plain'"
+                                [active]="slot.active"
+                                [attr.data-pile]="tile.key"
+                                [attr.aria-label]="berryAria(tile)"
+                                (focus)="pointBerry(slot.index)"
+                                (click)="openBerryPane(slot.index)"></button>
+                        </span>
+                        }
+                    </li>
+                    } @empty {
+                    <li class="grid-row" ngGridRow>
+                        <span class="cell empty" ngGridCell>{{ t('story.restaurant.juice_bar.empty') }}</span>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="mixGrid" [hideSingle]="true" />
+
+                <ng-container ngProjectAs="[pmdShelfArt]">
+                    @if (berryTile(); as shown) {
+                    <app-item-icon class="art" [itemId]="shown.pile.itemId" />
+                    }
+                </ng-container>
+                <div class="moves" pmdShelfActions>
+                    @if (berryTile(); as shown) {
+                    @if (berryRoom() > 0) {
+                    <app-gummi-qty
+                        class="qty"
+                        groupKey="story.restaurant.juice_bar.berry.mix.qty"
+                        aboveKey="story.restaurant.juice_bar.berry.mix.above"
+                        [min]="0"
+                        [max]="berryRoom()"
+                        [value]="shown.mixed"
+                        (valueChange)="setMixed(shown.key, $event)" />
+                    }
+                    <button
+                        type="button"
+                        libGameBtn
+                        class="action next"
+                        [attr.aria-disabled]="mixIq() === 0 ? 'true' : null"
+                        (click)="chooseDrinker()">
+                        {{ nextLabel() }}
+                    </button>
+                    }
+                </div>
+            </app-pmd-item-shelf>
             } @else {
             <!-- Step one: the piles. A press goes straight to step two;
                  nothing is spent until a Pokémon is given the juice. -->
@@ -252,10 +354,10 @@ interface PileTile {
                                 class="tile item"
                                 appPmdItemTile
                                 ngGridCellWidget
-                                [name]="itemName(tile.pile.itemId)"
+                                [name]="pileName(tile.pile)"
                                 [iconId]="tile.pile.itemId"
                                 [qty]="tile.pile.count"
-                                [detail]="chipText(tile.pile.itemId)"
+                                [detail]="chipText(tile.pile)"
                                 [mark]="sourceMark(tile.pile)"
                                 [tone]="tile.pile.source === 'storageLocked' ? 'locked' : 'plain'"
                                 [active]="slot.active"
@@ -286,9 +388,9 @@ interface PileTile {
                  screen reader hears the first line too. -->
             <div class="actions" pmdDialogFooter>
                 <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
-                @if (pile()) {
-                <button type="button" libGameBtn variant="secondary" class="other" (click)="backToItems()">
-                    {{ t('story.restaurant.juice_bar.other') }}
+                @if (pile() || mixing()) {
+                <button type="button" libGameBtn variant="secondary" class="other" (click)="back()">
+                    {{ t(pile()?.source === 'mixed' ? 'story.restaurant.juice_bar.berry.member.change' : 'story.restaurant.juice_bar.other') }}
                 </button>
                 }
             </div>
@@ -412,6 +514,7 @@ export class JuiceBarDialogComponent {
     private readonly save = inject(SaveService);
     private readonly feeder = inject(StatItemFeedService);
     private readonly gummis = inject(GummiFeedService);
+    private readonly berryJuice = inject(BerryJuiceService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -421,6 +524,14 @@ export class JuiceBarDialogComponent {
 
     private readonly piles = signal<JuiceBarPile[]>([]);
     private readonly roster = signal<PmdRosterEntry[]>([]);
+    /** The loose berries, and how many of each pile the player put in the mix. */
+    private readonly berries = signal<BerryPile[]>([]);
+    private readonly mixed = signal<Readonly<Record<string, number>>>({});
+    /** Berries the day still takes. */
+    protected readonly dayLeft = signal(0);
+    /** The berry juice is being made: its mix step, and the roster after it. */
+    protected readonly mixing = signal(false);
+    protected readonly berryCursor = signal(0);
     /** The pile being fed from (step two), or null on the item shelf. Its count follows each re-read. */
     protected readonly pile = signal<JuiceBarPile | null>(null);
     protected readonly notice = signal('');
@@ -434,6 +545,7 @@ export class JuiceBarDialogComponent {
     private busy = false;
 
     private readonly itemGrid = viewChild<PmdIconGridDirective<PileTile>>('itemGrid');
+    private readonly mixGrid = viewChild<PmdIconGridDirective<BerryTile>>('mixGrid');
     private readonly memberGrid = viewChild<PmdIconGridDirective<JuiceBarRow>>('memberGrid');
 
     /** The first read of the bag, storage and roster; a spec awaits it. */
@@ -459,8 +571,15 @@ export class JuiceBarDialogComponent {
         return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
+    /** A tile's name: the item's, or the berry juice's own. */
+    protected pileName(pile: JuiceBarPile): string {
+        return pile.source === 'mixed' ? this.t('story.restaurant.juice_bar.berry.name') : this.itemName(pile.itemId);
+    }
+
     protected readonly title = computed(() => {
         const pile = this.pile();
+        if (pile?.source === 'mixed') return this.t('story.restaurant.juice_bar.berry.member.title');
+        if (!pile && this.mixing()) return this.t('story.restaurant.juice_bar.berry.mix.title');
         return pile
             ? this.t('story.restaurant.juice_bar.title.member', { item: this.itemName(pile.itemId) })
             : this.t('story.restaurant.juice_bar.title.items');
@@ -469,10 +588,14 @@ export class JuiceBarDialogComponent {
     /** Gummis, vitamins and the Life Seed go by the handful; a raising seed is one at a time. */
     protected readonly handful = computed(() => {
         const pile = this.pile();
-        return pile !== null && feedsByTheHandful(pile.itemId);
+        return pile !== null && pile.source !== 'mixed' && feedsByTheHandful(pile.itemId);
     });
 
-    protected readonly memberHint = computed(() => this.effectHint(this.pile()?.itemId ?? ''));
+    protected readonly memberHint = computed(() =>
+        this.mixing()
+            ? this.t('story.restaurant.juice_bar.berry.hint', { need: berriesPerIq })
+            : this.effectHint(this.pile()?.itemId ?? ''),
+    );
 
     /** What an item does, in a sentence: the item pane's description and step two's hint. */
     private effectHint(itemId: string): string {
@@ -484,11 +607,148 @@ export class JuiceBarDialogComponent {
         return this.t('story.restaurant.juice_bar.hint.level', { max: MAX_LEVEL });
     }
 
-    protected readonly leftLine = computed(() => {
+    /** The roster's hint line: what the juice does and what is left, or the mix it is made of. */
+    protected readonly memberLine = computed(() =>
+        this.pile()?.source === 'mixed' ? `${this.mixLine()} ${this.dayLine()}` : `${this.memberHint()} ${this.leftLine()}`,
+    );
+
+    private readonly leftLine = computed(() => {
         const pile = this.pile();
         if (!pile) return '';
         return this.t('story.restaurant.juice_bar.left', { count: pile.count, source: this.t(SOURCE_KEYS[pile.source]) });
     });
+
+    // ─── the berry juice: what goes in it (doc 45 §21) ───
+
+    /** How many berries the day still takes, in a sentence. */
+    protected readonly dayLine = computed(() =>
+        this.dayLeft() === 0
+            ? this.t('story.restaurant.juice_bar.berry.full', { max: berriesPerDay })
+            : this.t('story.restaurant.juice_bar.berry.left', { left: this.dayLeft(), max: berriesPerDay }),
+    );
+
+    protected readonly berryTiles = computed<BerryTile[]>(() =>
+        this.berries().map(pile => {
+            const key = `${pile.itemId}:${pile.source}`;
+            return { key, pile, mixed: this.mixed()[key] ?? 0 };
+        }),
+    );
+
+    /** The berry pile under the cursor, for the pane. */
+    protected readonly berryTile = computed<BerryTile | null>(() => {
+        const tiles = this.berryTiles();
+        return tiles[Math.min(this.berryCursor(), tiles.length - 1)] ?? null;
+    });
+
+    /** What is in the mix. */
+    private readonly mix = computed<BerryPile[]>(() =>
+        this.berryTiles().filter(tile => tile.mixed > 0).map(tile => ({ ...tile.pile, count: tile.mixed })),
+    );
+
+    protected readonly mixIq = computed(() => berryJuiceIq(berryCount(this.mix())));
+
+    protected readonly mixLine = computed(() => {
+        const count = berryCount(this.mix());
+        const iq = this.mixIq();
+        if (count === 0) return this.t('story.restaurant.juice_bar.berry.mix.none');
+        const total = this.t('story.restaurant.juice_bar.berry.mix.total', { count, iq });
+        const spare = count - iq * berriesPerIq;
+        return spare > 0 ? `${total} ${this.t('story.restaurant.juice_bar.berry.mix.spare', { spare })}` : total;
+    });
+
+    /** How many of the cursor's pile can go in: its berries, or what the day has room for beside the rest. */
+    protected readonly berryRoom = computed(() => {
+        const tile = this.berryTile();
+        return tile ? Math.min(tile.pile.count, this.dayLeft() - berryCount(this.mix()) + tile.mixed) : 0;
+    });
+
+    protected readonly berryDetail = computed<ItemShelfDetail | null>(() => {
+        const tile = this.berryTile();
+        if (!tile) return null;
+        const item = this.itemName(tile.pile.itemId);
+        return {
+            label: this.t('story.restaurant.juice_bar.berry.mix.paneLabel', { item }),
+            kind: this.t(SOURCE_WHERE_KEYS[tile.pile.source]),
+            title: item,
+            sub: this.t('story.restaurant.juice_bar.berry.mix.sub', { count: tile.pile.count, mixed: tile.mixed }),
+            description: `${this.mixLine()} ${this.dayLine()}`,
+        };
+    });
+
+    protected berryChip(tile: BerryTile): string {
+        return tile.mixed > 0 ? this.t('story.restaurant.juice_bar.berry.mix.chip', { count: tile.mixed }) : '';
+    }
+
+    protected berryAria(tile: BerryTile): string {
+        const label = this.t('story.restaurant.juice_bar.pile', { item: this.itemName(tile.pile.itemId), count: tile.pile.count });
+        const mixed = this.t('story.restaurant.juice_bar.berry.mix.chip', { count: tile.mixed });
+        return `${label}, ${this.t(SOURCE_KEYS[tile.pile.source])}, ${mixed}`;
+    }
+
+    protected nextLabel(): string {
+        const iq = this.mixIq();
+        return iq > 0
+            ? this.t('story.restaurant.juice_bar.berry.mix.nextIq', { iq })
+            : this.t('story.restaurant.juice_bar.berry.mix.next');
+    }
+
+    protected setMixed(key: string, count: number): void {
+        this.mixed.update(mixed => ({ ...mixed, [key]: count }));
+    }
+
+    protected pointBerry(index: number): void {
+        this.berryCursor.set(index);
+        this.mixGrid()?.pointTo(index);
+    }
+
+    protected openBerryPane(index: number): void {
+        this.pointBerry(index);
+        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
+    }
+
+    protected returnToMix(): void {
+        const index = this.berryTiles().length > 0 ? Math.min(this.berryCursor(), this.berryTiles().length - 1) : 0;
+        this.berryCursor.set(index);
+        afterNextRender(() => this.mixGrid()?.restoreCursor(index), { injector: this.injector });
+    }
+
+    /** On to the roster with the mix, or say why there is no juice yet. */
+    protected chooseDrinker(): void {
+        if (this.mixIq() === 0) {
+            this.notice.set(
+                this.dayLeft() === 0
+                    ? this.dayLine()
+                    : this.t('story.restaurant.juice_bar.berry.refused.few', { need: berriesPerIq }),
+            );
+            return;
+        }
+        const mix = takeFromMix(this.mix(), this.mixIq() * berriesPerIq);
+        this.showMembers({ itemId: mix[0].itemId, source: 'mixed', count: berryCount(mix) });
+    }
+
+    /** Give the mix to this member, and go back to it: what is left, and how much more today. */
+    private async drinkMix(memberId: string, who: string): Promise<BerryJuiceOutcome> {
+        const outcome = await this.berryJuice.drink(memberId, this.mix());
+        if (outcome.kind === 'drank') this.mixed.set({});
+        await this.reload();
+        const lines = berryJuiceLines(outcome, who).map(line => this.line(line));
+        if (outcome.kind === 'drank') lines.push(this.dayLine());
+        this.notice.set(lines.join(' '));
+        this.pile.set(null);
+        this.returnToMix();
+        return outcome;
+    }
+
+    /** The mix held to the piles and the day as they are now. */
+    private settleMix(): void {
+        let room = this.dayLeft();
+        const mixed: Record<string, number> = {};
+        for (const { key, pile, mixed: wanted } of this.berryTiles()) {
+            mixed[key] = Math.min(wanted, pile.count, room);
+            room -= mixed[key];
+        }
+        this.mixed.set(mixed);
+    }
 
     // ─── step one: the item shelf ───
 
@@ -505,6 +765,15 @@ export class JuiceBarDialogComponent {
     protected readonly itemDetail = computed<ItemShelfDetail | null>(() => {
         const pile = this.itemPile();
         if (!pile) return null;
+        if (pile.source === 'mixed') {
+            return {
+                label: this.t('story.restaurant.juice_bar.berry.paneLabel'),
+                kind: this.t(SOURCE_WHERE_KEYS.mixed),
+                title: this.pileName(pile),
+                sub: this.t('story.restaurant.juice_bar.berry.sub', { count: pile.count, left: this.dayLeft(), max: berriesPerDay }),
+                description: this.t('story.restaurant.juice_bar.berry.hint', { need: berriesPerIq }),
+            };
+        }
         const item = this.itemName(pile.itemId);
         const effect = pileEffect(pile.itemId);
         return {
@@ -519,19 +788,19 @@ export class JuiceBarDialogComponent {
         };
     });
 
-    protected chipText(itemId: string): string {
-        const chip = pileChip(itemId);
+    protected chipText(pile: JuiceBarPile): string {
+        const chip = pile.source === 'mixed' ? BERRY_CHIP : pileChip(pile.itemId);
         return chip ? this.line(chip) : '';
     }
 
-    protected sourceMark(pile: JuiceBarPile): string {
+    protected sourceMark(pile: JuiceBarPile | BerryPile): string {
         return SOURCE_MARKS[pile.source];
     }
 
     /** What a focused item tile says: the name and count, where it is kept, what it does. */
     protected pileAria(pile: JuiceBarPile): string {
-        const label = this.t('story.restaurant.juice_bar.pile', { item: this.itemName(pile.itemId), count: pile.count });
-        const effect = pileEffect(pile.itemId);
+        const label = this.t('story.restaurant.juice_bar.pile', { item: this.pileName(pile), count: pile.count });
+        const effect = pile.source === 'mixed' ? BERRY_EFFECT : pileEffect(pile.itemId);
         const description = this.t('story.restaurant.juice_bar.pileDetail', {
             source: this.t(SOURCE_KEYS[pile.source]),
             effect: effect ? this.line(effect) : '',
@@ -549,6 +818,7 @@ export class JuiceBarDialogComponent {
     protected readonly rows = computed<JuiceBarRow[]>(() => {
         const pile = this.pile();
         if (!pile) return [];
+        if (pile.source === 'mixed') return berryJuiceRows(pile.count, this.roster());
         // A Gummi row says where the stepper's count takes the IQ.
         const gainFor = (entry: PmdRosterEntry, itemId: string) => this.gummis.gainFor(entry, itemId);
         return juiceBarRows(pile.itemId, this.roster(), gainFor, this.feedQty());
@@ -572,6 +842,15 @@ export class JuiceBarDialogComponent {
         if (!row || !pile) return null;
         const item = this.itemName(pile.itemId);
         const fact = this.line(row.fact);
+        if (pile.source === 'mixed') {
+            return {
+                label: this.t('story.restaurant.juice_bar.berry.member.paneLabel', { name: row.name }),
+                kind: this.roleWords(row),
+                title: row.name,
+                sub: this.t('story.restaurant.juice_bar.pane.statSub', { level: row.level, fact }),
+                description: row.refused ? this.berryCapped(row) : this.memberHint(),
+            };
+        }
         const gummi = isGummi(pile.itemId);
         const withLevel = gummi || juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
         return {
@@ -588,6 +867,10 @@ export class JuiceBarDialogComponent {
                 : this.memberHint(),
         };
     });
+
+    private berryCapped(row: JuiceBarRow): string {
+        return this.t('story.restaurant.juice_bar.berry.refused.iqMax', { name: row.name, max: MAX_IQ });
+    }
 
     /** Leader, party member or nothing, above the pane's name. */
     private roleWords(row: JuiceBarRow): string | undefined {
@@ -641,7 +924,7 @@ export class JuiceBarDialogComponent {
     private focusPane(): void {
         const pane = this.host.nativeElement.querySelector('.panel-actions');
         const target =
-            pane?.querySelector<HTMLElement>('[role="spinbutton"]') ?? pane?.querySelector<HTMLElement>('button.give');
+            pane?.querySelector<HTMLElement>('[role="spinbutton"]') ?? pane?.querySelector<HTMLElement>('button.action');
         target?.focus();
     }
 
@@ -657,12 +940,23 @@ export class JuiceBarDialogComponent {
     );
 
     private async reload(): Promise<void> {
-        const [bag, storage, roster] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getRoster()]);
-        const piles = juiceBarPiles(bag, storage);
+        const [bag, storage, roster, dayLeft] = await Promise.all([
+            this.save.getBag(),
+            this.save.getStorage(),
+            this.save.getRoster(),
+            this.berryJuice.leftToday(),
+        ]);
+        const berries = berryPiles(bag, storage);
+        const juice = berryJuicePile(berries);
+        // The berry juice first: one tile, whatever else there is to page through.
+        const piles = [...(juice ? [juice] : []), ...juiceBarPiles(bag, storage)];
         this.piles.set(piles);
         this.roster.set(roster);
+        this.berries.set(berries);
+        this.dayLeft.set(dayLeft);
+        this.settleMix();
         const chosen = this.pile();
-        if (chosen) {
+        if (chosen && chosen.source !== 'mixed') {
             // The same pile, re-counted; gone from the list means none left there.
             const fresh = piles.find(pile => pile.itemId === chosen.itemId && pile.source === chosen.source);
             this.pile.set({ ...chosen, count: fresh?.count ?? 0 });
@@ -672,8 +966,21 @@ export class JuiceBarDialogComponent {
         void this.art.load(roster.map(entry => portraitOf(entry)));
     }
 
-    /** Step two for this pile, with focus on its first Pokémon. */
+    /** Step two for this pile, or the berry juice's mix first. */
     choose(pile: JuiceBarPile): void {
+        if (pile.source !== 'mixed') {
+            this.showMembers(pile);
+            return;
+        }
+        this.mixing.set(true);
+        this.mixed.set({});
+        this.berryCursor.set(0);
+        this.notice.set('');
+        this.returnToMix();
+    }
+
+    /** The roster for this pile, with focus on its first Pokémon. */
+    private showMembers(pile: JuiceBarPile): void {
         this.pile.set(pile);
         this.qty.set(1);
         this.memberCursor.set(0);
@@ -681,10 +988,21 @@ export class JuiceBarDialogComponent {
         afterNextRender(() => this.memberGrid()?.restoreCursor(0), { injector: this.injector });
     }
 
-    /** Back to the item shelf (the "Other items" button), on the pile just fed from when it is still there. */
-    protected backToItems(): void {
-        const chosen = this.pile();
+    /** The footer's way back: from the berry juice's roster to its mix, otherwise to the item shelf. */
+    protected back(): void {
+        if (this.pile()?.source !== 'mixed') {
+            this.backToItems();
+            return;
+        }
         this.pile.set(null);
+        this.returnToMix();
+    }
+
+    /** Back to the item shelf, on the pile just fed from when it is still there. */
+    private backToItems(): void {
+        const chosen = this.pile() ?? this.piles().find(pile => pile.source === 'mixed');
+        this.pile.set(null);
+        this.mixing.set(false);
         const index = chosen
             ? this.piles().findIndex(pile => pile.itemId === chosen.itemId && pile.source === chosen.source)
             : -1;
@@ -697,6 +1015,11 @@ export class JuiceBarDialogComponent {
     protected give(row: JuiceBarRow): void {
         const pile = this.pile();
         if (!pile) return;
+        if (pile.source === 'mixed') {
+            if (row.refused) this.notice.set(this.berryCapped(row));
+            else void this.feedTo(row.id);
+            return;
+        }
         const item = this.itemName(pile.itemId);
         if (row.refused) {
             const key = isGummi(pile.itemId) ? 'story.restaurant.juice_bar.refused.noIq' : 'story.restaurant.juice_bar.refused.levelMax';
@@ -711,13 +1034,14 @@ export class JuiceBarDialogComponent {
     }
 
     /** Feed the chosen pile to this member, say what happened, and read everything again. */
-    async feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | undefined> {
+    async feedTo(memberId: string): Promise<StatItemFeedOutcome | GummiFeedOutcome | BerryJuiceOutcome | undefined> {
         const pile = this.pile();
         if (this.busy || !pile) return undefined;
         this.busy = true;
         try {
             // Named before the feed: a refusal for a member gone meanwhile still says who.
             const who = rowName(this.rows(), memberId);
+            if (pile.source === 'mixed') return await this.drinkMix(memberId, who);
             const qty = this.feedQty();
             const item = this.itemName(pile.itemId);
             let outcome: StatItemFeedOutcome | GummiFeedOutcome;
