@@ -7,12 +7,13 @@ import type * as THREE from 'three';
  *
  * The stage-set camera orbits the leader at a fixed pitch, three yaw stops
  * and a clamped zoom, so every pose is a straight ARM from the pivot out to
- * the lens. Each tree and bush is an upright cylinder here
- * (`FoliageBound`, from its own geometry, `CampFoliage.solidBounds`). The
- * arm is shortened to the farthest point on it that stands clear of every
- * bound, grown by a margin: the lens slides in toward the leader, as a
- * third-person spring arm does, and never sits inside a plant. What still
- * stands BETWEEN the lens and the leader is the foliage shader's to fade
+ * the lens. Each standing model is an upright cylinder here
+ * (`FoliageBound`, `Camp3dScenery.bounds`). The arm is shortened to the
+ * farthest point on it that stands clear of every bound, grown by a margin:
+ * the lens slides in toward the leader, as a third-person spring arm does,
+ * and never sits inside one. A tree of the forest's own
+ * (`CampFoliage.solidBounds`) it does not move for: the foliage shader fades
+ * the ones the lens is in, and what stands between it and the leader
  * (`stylize`'s dither, `camp-3d-materials.ts`).
  *
  * Plain numbers, no renderer: the spec walks every stop and zoom from the

@@ -703,14 +703,14 @@
                 "learned": "📜 覚えたレシピ：{{name}}"
             },
             "title": "クラフト",
-            "stations": "クラフトの せつび",
+            "stations": "しごとの しゅるい",
             "station": {
-                "table": "さぎょうだい",
-                "anvil": "かなとこ",
-                "spinning": "いとぐるま",
-                "loom": "はたおりき",
-                "sewing": "ミシン",
-                "potter": "ろくろ"
+                "table": "もっこう",
+                "anvil": "きんぞく",
+                "spinning": "いと",
+                "loom": "おりもの",
+                "sewing": "さいほう",
+                "potter": "ねんどと ガラス"
             },
             "recipes": "レシピ",
             "empty": "この さぎょうだいには まだ レシピが ない。",
@@ -719,7 +719,8 @@
                 "not-ready": "たりない",
                 "locked": "みしゅうとく: レシピのまきものから",
                 "many": "{{item}} x{{qty}}",
-                "undiscovered": "みはっけんの {{category}}"
+                "undiscovered": "みはっけんの {{category}}",
+                "level": "レベル{{level}}が ひつよう"
             },
             "makes": "{{qty}}こ できる",
             "source": {
@@ -741,14 +742,16 @@
                 "locked": "まず レシピのまきもので この レシピを おぼえよう。",
                 "tools": "ひつような どうぐ: {{tools}}",
                 "short": "そざいが たりない: {{items}}",
-                "short-item": "{{item}} ({{have}} / {{need}})"
+                "short-item": "{{item}} ({{have}} / {{need}})",
+                "level": "まず さぎょうだいを レベル{{level}}に しよう。"
             },
             "announce": {
                 "bag": "{{item}}を {{qty}}こ つくった!",
                 "storage": "{{item}}を {{qty}}こ つくった! そうこに おくった。",
                 "owed": "{{item}}を {{qty}}こ つくった! いまは おく ばしょが ない。まちに もどったら うけとれる。",
                 "declined": "{{item}}を {{qty}}こ つくったが、おいていった。",
-                "wardrobe": "{{item}}を つくった! アクセサリーに くわわった。"
+                "wardrobe": "{{item}}を つくった! アクセサリーに くわわった。",
+                "upgraded": "さぎょうだいが レベル{{level}}に なった！"
             },
             "refused": {
                 "owned": "{{item}}は もう もっている。",
@@ -801,7 +804,7 @@
                 "label": "ひょうじ"
             },
             "from": {
-                "craft": "{{stations}}で つくる",
+                "craft": "「{{stations}}」で つくる",
                 "dungeon": "ダンジョンの フロア",
                 "fishing": "いけの つり",
                 "garden": "きみの にわ",
@@ -820,6 +823,15 @@
             },
             "learn": {
                 "scroll-haul": "この レシピは まだ おぼえていない。カクレオンの こうぼうの たなで レシピのまきものが うられていて、{{biomes}}の ダンジョンを クリアすると てに はいることも ある。"
+            },
+            "level": "さぎょうだい: レベル{{level}} / {{max}}",
+            "upgrade": {
+                "name": "レベル{{level}}に つよくする",
+                "action": "つよくする",
+                "opens": {
+                    "2": "きんぞく、いと、おりもの、ねんどと ガラスが つかえる。",
+                    "3": "さいほうと、ねんどと ガラスの オーブや ドリンクが つかえる。"
+                }
             }
         },
         "wardrobe": {
@@ -902,7 +914,7 @@
                 "cafe-day-10": "パッチールのカフェで10日目をクリアする",
                 "cafe-remix": "パッチールのカフェでリミックスをクリアする",
                 "wares": "ウソッキーの雑貨店「アクセサリー」の棚で販売",
-                "craft": "{{station}}でつくれる（レシピのまきもので おぼえる）"
+                "craft": "「{{station}}」でつくれる（レシピのまきもので おぼえる）"
             },
             "knit-beanie": "ボンボンつきニット帽",
             "feather-headband": "羽根のヘアバンド",
@@ -4292,7 +4304,7 @@
                 "palette-empty": "家具が まだありません。ウソッキーが きみの キャンプの 西の道の そばの 屋台で 売っています。",
                 "swatches-empty": "見本が まだありません。ダンジョンをクリアすると、どうぐやが その壁を売ってくれます。",
                 "art-pending": "イラスト準備中",
-                "2d-only": "2Dビューでしか 置けない家具も あります。",
+                "2d-only": "まだ3Dモデルがない家具は、バッグに入ったままです。",
                 "row-label": "{{item}}、{{layer}}、{{count}}個所持",
                 "row-set": "{{set}}セット",
                 "swatch-label": "{{item}}、{{section}}",
@@ -5190,8 +5202,7 @@
             },
             "view3d": {
                 "title": "3Dで見るおうち",
-                "intro": "3Dで部屋をもようがえできます。ここで置いたものは2D表示にも置かれます。",
-                "to-2d": "2D表示",
+                "intro": "部屋を3Dで模様替えします。",
                 "loading": "部屋をつくっています。",
                 "recentre": "カメラをもどす",
                 "description": "{{room}}の3D表示、{{w}}×{{h}}マス。家具: {{pieces}}。住人: {{residents}}。",
@@ -5209,20 +5220,27 @@
                 "lot-description": "区画 {{slot}} の3D表示、{{w}}×{{h}}マス。看板には「{{sign}}」とある。家具: {{pieces}}。",
                 "lot-sold": "売約済み",
                 "walk-position": "リーダーは{{x}}列、{{y}}行にいます。現在の案内: {{prompt}}。",
-                "walk-controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で調べ、{{view}}で2Dに戻ります。",
+                "walk-controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で使います。",
                 "controls-short": "ねらう: {{aim}}、W A S D。置く: {{place}}。{{controls}}ですべての操作を表示します。",
                 "camp": {
                     "description": "{{camp}}の3D表示（おためし）。",
                     "loading": "キャンプをつくっています。",
-                    "to-3d": "3D表示（おためし）",
                     "hud-focus": "画面のボタン",
                     "turn-left": "カメラを左にまわす",
                     "turn-right": "カメラを右にまわす",
-                    "controls": "矢印キーかW・A・S・Dで歩きます。{{interact}}で調べる、{{turnLeft}}と{{turnRight}}でカメラをまわす、{{view}}で2Dにもどります。",
+                    "controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で使い、{{turnLeft}}と{{turnRight}}でカメラを回します。",
                     "editor-controls": "ねらう: {{aim}}、W A S D。置く: {{place}}。カメラをまわす: {{turnLeft}}と{{turnRight}}。{{controls}}ですべての操作を表示します。"
                 },
-                "fallback": "3Dビューが うごかなくなったので、2Dビューに きりかえました。",
-                "fallback-dismiss": "OK"
+                "fallback": "3D表示が止まったため、いまは2D表示です。",
+                "fallback-dismiss": "OK",
+                "only-2d": {
+                    "camp": "この端末ではキャンプを3Dで表示できないため、飾りつけできないシンプルなキャンプを表示しています。この端末に対応できるか確認するため、不具合を報告してください。",
+                    "camp-failed": "3D表示が止まったため、飾りつけできないシンプルなキャンプを表示しています。もう一度3Dを試すか、この端末に対応できるか確認するため、不具合を報告してください。",
+                    "room": "この端末では部屋を3Dで表示できないため、飾りつけできないシンプルな部屋を表示しています。この端末に対応できるか確認するため、不具合を報告してください。",
+                    "room-failed": "3D表示が止まったため、飾りつけできないシンプルな部屋を表示しています。もう一度3Dを試すか、この端末に対応できるか確認するため、不具合を報告してください。"
+                },
+                "to-3d": "3D表示",
+                "retry": "もう一度3Dにする"
             },
             "yard": {
                 "title": "庭の拡張",
@@ -6050,6 +6068,12 @@
                         "keyboard": "Shift+1–8 ・ バーで Page Up / Page Down：バッグの のこり",
                         "gamepad": "RT を長押し → Ⓨ Ⓑ Ⓐ Ⓧ / 十字キー ・ バーで LT / RT：バッグの のこり",
                         "touch": "R を長押し → どうぐをタップ、またはスロットをタップ ・ バーをスワイプ：バッグの のこり"
+                    },
+                    "performance": {
+                        "label": "パフォーマンスを表示",
+                        "keyboard": "Ctrl + Shift + F",
+                        "gamepad": "せってい → ビデオ → パフォーマンスを表示",
+                        "touch": "せってい → ビデオ → パフォーマンスを表示"
                     }
                 },
                 "change": "そうさ設定を変える…",
@@ -6204,7 +6228,22 @@
                     "label": "テクスチャ解像度",
                     "value": "{{px}}ピクセル"
                 },
-                "title": "ビデオ"
+                "title": "ビデオ",
+                "performance": {
+                    "label": "パフォーマンスを表示",
+                    "hint": "フレームレートと、3D表示が描いているもの（三角形の数、描画コール、画質、解像度）を小さなパネルに表示します。",
+                    "hintKey": "フレームレートと、3D表示が描いているもの（三角形の数、描画コール、画質、解像度）を小さなパネルに表示します。{{key}} でいつでも切り替えられます。",
+                    "on": "パフォーマンス表示をオンにしました",
+                    "off": "パフォーマンス表示をオフにしました",
+                    "fps": "{{fps}} FPS（下位1%：{{low}}）",
+                    "frame": "1フレーム {{ms}} ms",
+                    "triangles": "三角形 {{value}}",
+                    "draws": "描画コール {{value}}",
+                    "quality": "画質：{{preset}}",
+                    "qualityAuto": "画質：{{preset}}（自動）",
+                    "resolution": "{{width}} × {{height}} px",
+                    "no3d": "ここに3D表示はありません"
+                }
             },
             "tabs": {
                 "label": "設定のこうもく",
@@ -6914,8 +6953,8 @@
             "workshop": {
                 "scroll": {
                     "name": "{{item}}の レシピ",
-                    "info": "レシピの まきもの。買うと レシピを ずっと おぼえて、バッグの 場所は とりません。レシピに書かれた さぎょうばで つくろう。",
-                    "bought": "{{name}}を おぼえた！ その さぎょうばの クラフト リストに あるよ。"
+                    "info": "レシピの まきもの。買うと レシピを ずっと おぼえて、バッグの 場所は とりません。さぎょうだいで つくろう。",
+                    "bought": "{{name}}を おぼえた！ クラフト リストに あるよ。"
                 }
             },
             "wares": {
@@ -6969,7 +7008,8 @@
                 "anim": "エモート：{{who}}が その場で「{{emote}}」を してみせる。あたまの うえには なにも 出ない。わざ そのものが エモートだ。その わざを もっていない ポケモンは、プレビューの とおり いちばん ちかい わざで かわりに する。",
                 "emoji": "エモート：{{who}}の あたまの うえに、{{glyph}}の 入った ふきだしが ぽんと 出る。",
                 "emojiMark": "エモート：{{who}}の あたまの うえに、{{glyph}}の 入った ふきだしが ぽんと 出て、となりに うごく「{{emote}}」マークが つく。",
-                "portrait": "エモート：{{who}}の あたまの うえの ふきだしに、{{emote}}の かおの ポートレートが ぽんと 出る。チームの リーダーの かおが 出るよ。",
+                "portrait": "エモート：{{who}}の あたまの うえの ふきだしに、{{emote}}の かおの ポートレートが ぽんと 出る。この ポケモンだけの かおだから、ほかの ポケモンには べつに 買ってね。",
+                "face": "{{species}}の かお",
                 "use": "一度 買えば ずっと きみのもの。エモートホイールの あいている わくに 入る。{{key}}で ホイールを ひらいて えらべば、まちでも ゾズマでも ダンジョンでも つかえるよ。",
                 "who": "きみの {{species}}",
                 "whoAny": "きみの ポケモン"
@@ -7601,6 +7641,7 @@
                 "hintTouch": "エモートを タップ・そとを タップで やめる",
                 "pickerLabel": "この わくの エモートを えらぶ",
                 "pickerFor": "わく {{n}}",
+                "notTheirs": "{{emote}}：{{species}}の ぶんは まだ 買っていない",
                 "clear": "(からにする)",
                 "arrange": "ならべる",
                 "arrangePick": "わくを えらぶ",
@@ -7861,7 +7902,7 @@
                 "have": "もっている ざいりょう：{{list}}"
             },
             "sources": {
-                "line": "まだ たりないぞ：{{list}}。 せつびと どうぐは ウソッキーの ざっかの こうぼうの たなに ある。",
+                "line": "まだ たりないぞ：{{list}}。 クラフトテーブルと どうぐは ウソッキーの ざっかの こうぼうの たなに ある。",
                 "part": "{{item}}（{{where}}）",
                 "where": "{{station}}で {{inputs}}から",
                 "where-tools": "{{station}}で {{tools}}を つかって {{inputs}}から",
@@ -9679,7 +9720,7 @@
                 "fishingLeave": "湖から出る",
                 "issueReport": "不具合を報告",
                 "sprint": "ダッシュ（長押し）",
-                "homeView3d": "2Dと3Dの表示をきりかえる",
+                "homeView3d": "もう一度3D表示にする",
                 "homeCameraZoomIn": "3Dカメラ: ズームイン",
                 "homeCameraZoomOut": "3Dカメラ: ズームアウト",
                 "homeCameraRecentre": "3Dカメラ: もとにもどす",
@@ -9714,7 +9755,8 @@
                 "dungeonMapWalk": "マップの地点まで歩く",
                 "dungeonBag": "バッグを開く",
                 "bagSort": "バッグを整理する",
-                "audioMute": "すべての音をミュート／ミュート解除"
+                "audioMute": "すべての音をミュート／ミュート解除",
+                "performanceOverlay": "パフォーマンス表示の切り替え"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -21498,6 +21540,7 @@
             "gardenGrewHours": "育成中の花壇{{beds}}つを、サーバー時間で{{hours}}時間育てました",
             "gardenGrowHours": "+{{hours}}時間育てる",
             "gardenKit": "花壇とじょうろをもらう",
+            "craftingKit": "さぎょうだい・道具・レシピ・材料を入手",
             "gardenLive": "庭（ライブ）",
             "modelViewer": "モデルビューア（名前でどの3Dモデルでも）",
             "modelViewerHint": "レジストリのすべてのモデルを名前と種類で表示します。選ぶまで何も読み込まず、選んだらそれだけを読み込みます。",
@@ -21714,6 +21757,8 @@
             "generatorKeyHint": "オンのときは、フロアでEscを押すとグラウンドメニューの代わりにダンジョンジェネレーターが開きます。",
             "netcodeLog": "ネットコードログ",
             "netcodeLogHint": "[MPSync] の行をコンソールに出力します。コンソールの window.__mpDebug がこれより優先されます。",
+            "classicCamp": "以前のアート",
+            "classicCampHint": "アートパックをオフにして、以前のキャンプ、花、家、店に戻します。ページを再読み込みすると反映されます。",
             "offsetOverlay": "オフセット点",
             "offsetOverlayHint": "リーダーを暗くし、そのフレームのオフセット点（頭、体、手）を表示します。",
             "tileGrid": "タイルグリッド",
@@ -21724,6 +21769,495 @@
             "narrow": "狭い",
             "wide": "広い",
             "wider": "もっと広い"
+        },
+        "tabs": {
+            "label": "開発ツールの項目",
+            "story": "ストーリー",
+            "player": "プレイヤー",
+            "home": "おうち",
+            "world": "ワールド",
+            "previews": "プレビュー",
+            "system": "システム"
+        },
+        "previews": {
+            "label": "プレビュー",
+            "loading": "読み込み中…",
+            "models": "3Dモデル",
+            "pieces": "パックの家具",
+            "piecesOpen": "パックボードを開く（新しいタブ）",
+            "piecesHint": "家具パックの全ピースを3Dで表示し、今の家具と並べて「残す・置き換える・外す」を選べます。パックがあるパソコンでのみ動きます。",
+            "furniture3d": "3Dの家具",
+            "assets": "スプライトシート",
+            "assetsHint": "ゲームが読み込むすべてのシート。マップは一覧、ギャラリーは再生します。",
+            "tab": {
+                "models": "3Dモデル",
+                "pieces": "パック",
+                "furniture3d": "家具3D",
+                "sprites": "ポケモン",
+                "maps": "マップ",
+                "assets": "シート",
+                "rooms": "部屋"
+            }
+        },
+        "season": {
+            "label": "季節",
+            "calendar": "カレンダー",
+            "spring": "春",
+            "summer": "夏",
+            "autumn": "秋",
+            "winter": "冬"
+        }
+    },
+    "packRooms": {
+        "title": "家具つきの部屋",
+        "open": "家具つきの部屋を開く",
+        "hint": "家具パックの部屋を、ゲームの3D表示と光とポケモンで見ます。パックがあるパソコンでだけ動きます。",
+        "locked": "家具つきの部屋は開発ツールです。開発ツールの権限が必要です。",
+        "list": "部屋",
+        "stage": "選んだ部屋",
+        "stageShows": "{{name}}の3D表示",
+        "walker": "部屋を歩くポケモン",
+        "follow": "ポケモンを近くで追う",
+        "numbered": "{{name}} {{number}}",
+        "name": {
+            "apartment": "つなげた部屋：アパート",
+            "house": "つなげた部屋：大きな家",
+            "livingRoom": "リビング",
+            "bedroom": "寝室",
+            "kitchen": "キッチン",
+            "bathroom": "バスルーム",
+            "kidsRoom": "子ども部屋",
+            "library": "図書室",
+            "gameRoom": "ゲームルーム",
+            "lounge": "ラウンジ",
+            "gym": "ジム",
+            "laundry": "洗濯室",
+            "gardenRoom": "植物の部屋",
+            "nursery": "赤ちゃんの部屋",
+            "study": "勉強部屋",
+            "office": "オフィス",
+            "sewingRoom": "裁縫部屋",
+            "garage": "ガレージ",
+            "greenhouse": "ビニールハウス",
+            "garden": "庭",
+            "frontYard": "前庭",
+            "backyard": "裏庭",
+            "beautySalon": "美容室",
+            "cafe": "カフェ",
+            "bakery": "パン屋",
+            "donutShop": "ドーナツ屋",
+            "iceCreamShop": "アイスクリーム屋",
+            "sweetShop": "お菓子屋",
+            "pizzeria": "ピザ屋",
+            "burgerShop": "ハンバーガー屋",
+            "hotDogShop": "ホットドッグ屋",
+            "restaurant": "レストラン",
+            "bar": "バー",
+            "bookShop": "本屋",
+            "clothesShop": "服屋",
+            "cosmeticsShop": "化粧品店",
+            "flowerShop": "花屋",
+            "greengrocer": "八百屋",
+            "supermarket": "スーパー",
+            "hardwareShop": "金物屋",
+            "bikeShop": "自転車屋",
+            "musicShop": "楽器店",
+            "petShop": "ペットショップ",
+            "sportsShop": "スポーツ用品店",
+            "toyShop": "おもちゃ屋",
+            "artGallery": "画廊",
+            "artStudio": "アトリエ",
+            "museum": "博物館",
+            "observatory": "天文台",
+            "photoStudio": "写真スタジオ",
+            "theater": "劇場",
+            "cinema": "映画館",
+            "boxOffice": "チケット売り場",
+            "circus": "サーカス",
+            "stadium": "スタジアム",
+            "yogaStudio": "ヨガスタジオ",
+            "classroom": "教室",
+            "kindergarten": "幼稚園",
+            "meetingRoom": "会議室",
+            "bank": "銀行",
+            "bankVault": "金庫室",
+            "barbershop": "床屋",
+            "carWorkshop": "自動車修理工場",
+            "dentist": "歯医者",
+            "farm": "農場",
+            "fireStation": "消防署",
+            "gasStation": "ガソリンスタンド",
+            "hospital": "病院",
+            "hotel": "ホテル",
+            "pharmacy": "薬局",
+            "policeStation": "警察署",
+            "postOffice": "郵便局",
+            "tailor": "仕立て屋",
+            "warehouse": "倉庫",
+            "hall": "入り口"
+        },
+        "status": {
+            "loading": "{{name}}を読み込み中…",
+            "shown": "{{name}}",
+            "unreachable": "パックのサーバーが応答しません。ブラウザに聞かれたらローカルネットワークへの接続を許可するか、{{url}} でゲームを開いてください。",
+            "failed": "部屋ファイル{{file}}を読み込めませんでした。"
+        },
+        "walk": "歩く",
+        "use": {
+            "open": "開ける：クリックかEnter",
+            "close": "閉める：クリックかEnter",
+            "turn": "回す：クリックかEnter",
+            "sit": "座る：クリックかEnter",
+            "lie": "横になる：クリックかEnter",
+            "rise": "起きる：Enterか歩く",
+            "seated": "向きを変える：矢印キーかWASD。立つ：Enterを押すか、床をクリック",
+            "face": "向きを変える：クリックか矢印キー。立つ：Enterを押す",
+            "lightOn": "明かりをつける：クリックかEnter",
+            "lightOff": "明かりを消す：クリックかEnter",
+            "pick": "選ぶ：クリック",
+            "place": "置く：クリックか Enter。元に戻す：Escape",
+            "blocked": "そこには置けません",
+            "drag": "動かす：家具か矢印をドラッグ",
+            "look": "値段を見る：クリック",
+            "slide": "動かす：ドラッグ、クリックで1歩ずつ",
+            "spin": "回す：ドラッグ、クリックで少しずつ",
+            "talk": "話す：クリック、またはEnter"
+        },
+        "decor": {
+            "hand": "持つ／置く",
+            "pieces": "パックの家具",
+            "search": "家具をさがす",
+            "loading": "家具を読み込み中…",
+            "count": "{{total}}個中{{from}}～{{to}}個目",
+            "none": "何も選んでいません",
+            "chosen": "選択中：{{name}}",
+            "holding": "持っている：{{name}}",
+            "notAdded": "{{name}}を読み込めませんでした",
+            "fine": "細かく動かす",
+            "keys": "家具をクリックして選び、ドラッグで動かします。上の矢印は一方向、四角は二方向に動かし、輪は回します。上に乗っているものも一緒に動きます。床をクリックするとそこへ歩き、壁をクリックすると壁を変えられます。角のボタンを選んでいるときのキー：矢印またはWASDで歩く、選んだ家具なら動かす。Enterで目の前のものを使う、または持ち上げる・置く。Nで次の家具、カンマとピリオドで家具を回す、QとEで視点を回す、Page UpとPage Downで上げ下げ、Deleteでしまう、Ctrl+Zで元に戻す、Escapeで選択をやめる。",
+            "act": {
+                "next": "次の家具",
+                "turnLeft": "家具を左に回す",
+                "turnRight": "家具を右に回す",
+                "moveLeft": "左へ",
+                "moveRight": "右へ",
+                "moveAway": "奥へ",
+                "moveNear": "手前へ",
+                "raise": "上げる",
+                "lower": "下げる",
+                "putAway": "片づける",
+                "undo": "元に戻す",
+                "startOver": "最初から",
+                "take": "持つ／置く",
+                "save": "保存",
+                "discard": "破棄"
+            },
+            "page": "{{pages}}ページ中{{page}}ページ",
+            "pageBack": "前のページ",
+            "pageOn": "次のページ",
+            "partOf": "セット：{{set}}",
+            "size": "{{w}} × {{d}} × {{h}} m",
+            "pieceActs": "{{name}}を動かす",
+            "changes": "変更",
+            "unsaved": "保存していない変更があります",
+            "allSaved": "すべて保存しました",
+            "room": "部屋全体",
+            "shuffle": "おまかせ模様替え",
+            "shuffling": "模様替え中…",
+            "notShuffled": "家具を読み込めませんでした",
+            "actsBack": "前のボタン",
+            "actsOn": "次のボタン",
+            "fineInfo": "こまかく：動きと回転がとても小さくなります",
+            "choose": "部屋の家具をクリックすると、ここに表示されます。"
+        },
+        "leave": {
+            "title": "変更を保存しますか？",
+            "body": "この部屋の変更はまだ保存されていません。",
+            "save": "保存",
+            "discard": "保存しない",
+            "stay": "模様替えを続ける"
+        },
+        "wares": {
+            "open": "ウソッキーの雑貨店を開く（プレビュー）",
+            "hint": "家具パックを売るときの見せ方です。部屋をめくって、気になる物を選ぶと値段がわかります。どの家具も、セットになっている部屋で見られます。ここでは買えません。",
+            "title": "ウソッキーの雑貨店（プレビュー）",
+            "next": "次の家具",
+            "keys": "床をクリックで移動、家具をクリックで表示。矢印キーかWASDで歩く、NかEnterで次の家具、カンマとピリオドで回す、QとEで視点を回す、-と+でズーム。",
+            "details": "選んだ家具",
+            "shelves": "見るもの",
+            "shelf": {
+                "today": "今日",
+                "room": "この部屋",
+                "all": "すべて",
+                "tracked": "チェック"
+            },
+            "choose": "歩き回って、気になる物を押すと値段が見られます。",
+            "closer": "近くで見る",
+            "price": "{{price}} ポケ",
+            "alike": "似ているもの",
+            "alikeBack": "すべての家具",
+            "track": "印をつける",
+            "tracked": "印つき",
+            "noneTracked": "まだ印はありません。ここか模様がえ中に家具を選んで「印をつける」を押してください。",
+            "floorMixed": "そのほかの部屋",
+            "floor": "お店：{{name}}",
+            "whyNot": {
+                "preview": "このプレビューではまだ買えません。",
+                "tomorrow": "今日は売っていません。明日また並びます。",
+                "later": "今日は売っていません。{{days}}日後にまた並びます。"
+            },
+            "trackInfo": "チェックした家具は、ウソッキーの店で目印がつき、チェックの一覧にも出ます。買いたいときにすぐ見つかります。",
+            "back": "店にもどる",
+            "talk": "ウソッキーと話す",
+            "buy": "買う",
+            "furniture": "家具",
+            "looks": "壁と床",
+            "looksInfo": "今いる部屋でためせます。この階を出ると元にもどります。",
+            "todayInfo": "店の品ぞろえは毎日変わります。どれもまた並びます。チェックしておくと、並んだときにすぐ見つかります。",
+            "left": "入れかえまで {{hours}}時間{{minutes}}分",
+            "featured": "今日の部屋：{{room}}",
+            "trackRoom": "この部屋を追跡",
+            "trackRoomInfo": "この部屋の家具すべてにウソッキーの店で印がつき、毎日いくつ売られているかがわかります。",
+            "trackedRooms": "追跡中の部屋",
+            "designToday": "{{room}}：今日は{{total}}点中{{today}}点を販売中",
+            "forDesign": "追跡中の部屋用：{{room}}"
+        },
+        "panel": {
+            "label": "サイドパネル",
+            "hide": "パネルをかくす",
+            "show": "パネルを表示",
+            "pieces": "家具",
+            "options": "表示"
+        },
+        "extra": {
+            "campSpring": "春のキャンプ",
+            "campSummer": "夏のキャンプ",
+            "campAutumn": "秋のキャンプ",
+            "campWinter": "冬のキャンプ",
+            "campSpringMixed": "春のキャンプ：自作モデルとパック",
+            "campSpringOwn": "春のキャンプ：自作モデルのみ",
+            "campSummerMixed": "夏のキャンプ：自作モデルとパック",
+            "campSummerOwn": "夏のキャンプ：自作モデルのみ",
+            "campAutumnMixed": "秋のキャンプ：自作モデルとパック",
+            "campAutumnOwn": "秋のキャンプ：自作モデルのみ",
+            "campWinterMixed": "冬のキャンプ：自作モデルとパック",
+            "campWinterOwn": "冬のキャンプ：自作モデルのみ",
+            "treeColors": "木の色",
+            "nature": "パック：自然",
+            "beach": "パック：ビーチ",
+            "christmas": "パック：クリスマス",
+            "farmPack": "パック：農場",
+            "food": "パック：食べ物",
+            "obstacles": "パック：アスレチック",
+            "officePack": "パック：オフィス",
+            "adventure": "パック：冒険",
+            "school": "パック：学校",
+            "transport": "パック：乗り物",
+            "warehousePack": "パック：倉庫"
+        },
+        "searchRooms": "部屋を探す",
+        "noRoom": "その名前の部屋はありません。",
+        "aisles": {
+            "seats": "ソファといす",
+            "beds": "ベッドとまくら",
+            "tables": "テーブルとデスク",
+            "storage": "たなと収納",
+            "lights": "あかり",
+            "walls": "壁と窓",
+            "floors": "ラグとマット",
+            "plants": "植物と庭",
+            "kitchen": "キッチン",
+            "food": "食べ物と飲み物",
+            "bath": "バスとせんたく",
+            "electronics": "電化製品",
+            "books": "本と文具",
+            "play": "おもちゃ・スポーツ・アート",
+            "clothes": "服とさいほう",
+            "pets": "ペット",
+            "work": "仕事と道具",
+            "label": "家具の種類",
+            "before": "前の種類",
+            "after": "次の種類",
+            "all": "すべて",
+            "none": "その名前のものはありません。"
+        },
+        "design": {
+            "1": "マイデザインルーム1",
+            "2": "マイデザインルーム2",
+            "note": "この部屋は自分だけに見えます。お店の家具をどれでも無料で使えます。ほしいものに印をつけると、お店に表示されます。"
+        },
+        "allKinds": "すべての部屋",
+        "kindCount": "{{kind}}（{{count}}）",
+        "home": {
+            "name": "大きな家（テスト）",
+            "tab": "部屋",
+            "label": "間取り図",
+            "wide": "幅",
+            "deep": "奥行き",
+            "less": {
+                "wide": "幅をせまくする",
+                "deep": "奥行きを短くする"
+            },
+            "more": {
+                "wide": "幅を広げる",
+                "deep": "奥行きを広げる"
+            },
+            "meters": "{{size}} m",
+            "walls": "壁",
+            "floor": "床",
+            "kind": "部屋の種類",
+            "add": {
+                "left": "左に部屋を作る",
+                "right": "右に部屋を作る",
+                "back": "奥に部屋を作る",
+                "front": "手前に部屋を作る"
+            },
+            "side": {
+                "left": "左の壁",
+                "right": "右の壁",
+                "back": "奥の壁",
+                "front": "手前の壁"
+            },
+            "toRoom": "{{side}}：{{room}}",
+            "remove": "この部屋をなくす",
+            "kept": "この部屋が家をつないでいるので、なくせません。",
+            "has": "この壁にあるもの",
+            "way": {
+                "whole": "壁だけ",
+                "window": "窓",
+                "door": "出入り口",
+                "arch": "広いアーチ",
+                "none": "壁なし"
+            },
+            "slideBack": "開口部を手前へずらす",
+            "slideOn": "開口部を先へずらす",
+            "move": "壁を動かす",
+            "out": "外へ押す",
+            "in": "内へ引く",
+            "windows": "窓",
+            "looks": "壁の見た目",
+            "everywhere": "この部屋のすべての壁に使う",
+            "nth": {
+                "wall": "壁 {{number}}",
+                "floor": "床 {{number}}",
+                "window": "窓 {{number}}"
+            },
+            "short": {
+                "between": "この壁はドアを付けるには短すぎます。部屋どうしが接する長さを増やしてください。",
+                "outside": "この壁は窓を付けるには短すぎます。"
+            },
+            "hint": "部屋を押すと選べます。金色のふちをドラッグすると広さが変わり、＋を押すと部屋を増やせます。",
+            "roomIs": "部屋の種類：{{room}}",
+            "kindInfo": "この部屋の使い道です。「おまかせ」はこの種類の家具を並べます。ほかには影響しません。",
+            "size": "広さ",
+            "sizeInfo": "1回で0.5メートル。部屋と部屋の間の壁は、両方の部屋で動きます。",
+            "wallsInfo": "ここで壁を選ぶか、部屋の壁をクリックします。壁は面ごとに見た目を変えられます。",
+            "slide": "開口部を動かす"
+        },
+        "roomBack": "前の部屋：{{name}}",
+        "roomOn": "次の部屋：{{name}}",
+        "own": "自分の部屋",
+        "joined": "パックの家",
+        "idea": {
+            "label": "この部屋のアイデア",
+            "keep": "これにする",
+            "another": "ほかの案",
+            "back": "元に戻す"
+        },
+        "menu": {
+            "close": "閉じる",
+            "act": {
+                "open": "開ける",
+                "close": "閉める",
+                "turn": "回す",
+                "sit": "座る",
+                "lie": "横になる",
+                "lightOn": "明かりをつける",
+                "lightOff": "明かりを消す",
+                "rise": "起きる",
+                "seated": "立つ",
+                "face": "反対を向く",
+                "talk": "ウソッキーと話す"
+            },
+            "noUse": "使えるものはありません"
+        },
+        "about": "{{name}}について",
+        "clearSearch": "検索を消す",
+        "controls": {
+            "keys": {
+                "walk": {
+                    "does": "歩く・家具を動かす",
+                    "press": "矢印、WASD"
+                },
+                "use": {
+                    "does": "使う・持つ・置く",
+                    "press": "Enter"
+                },
+                "turnPiece": {
+                    "does": "家具を回す",
+                    "press": "カンマ、ピリオド"
+                },
+                "raise": {
+                    "does": "家具を上げ下げする",
+                    "press": "Page Up、Page Down"
+                },
+                "away": {
+                    "does": "家具をしまう",
+                    "press": "Delete"
+                },
+                "undo": {
+                    "does": "元に戻す",
+                    "press": "Ctrl+Z"
+                },
+                "turnView": {
+                    "does": "視点を回す",
+                    "press": "ドラッグ、またはQとE"
+                },
+                "slideView": {
+                    "does": "視点をずらす",
+                    "press": "右ドラッグ"
+                },
+                "zoom": {
+                    "does": "拡大・縮小",
+                    "press": "マウスホイール"
+                }
+            },
+            "touch": {
+                "choose": {
+                    "does": "家具を選ぶ",
+                    "press": "タップしてドラッグ"
+                },
+                "turnView": {
+                    "does": "視点を回す",
+                    "press": "1本指"
+                },
+                "zoom": {
+                    "does": "ずらす・拡大縮小",
+                    "press": "2本指"
+                },
+                "walk": {
+                    "does": "歩く",
+                    "press": "床をタップ"
+                }
+            },
+            "pad": {
+                "walk": {
+                    "does": "歩く・家具をずらす",
+                    "press": "左スティック"
+                },
+                "turnView": {
+                    "does": "視点を回す",
+                    "press": "右スティック"
+                },
+                "zoom": {
+                    "does": "拡大・縮小",
+                    "press": "トリガー"
+                },
+                "reset": {
+                    "does": "視点を戻す",
+                    "press": "右スティックを押す"
+                }
+            }
         }
     },
     "site_home": {

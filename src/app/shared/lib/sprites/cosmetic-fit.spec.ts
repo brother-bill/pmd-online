@@ -56,8 +56,7 @@ describe('cosmetic seats: the per-facing anchor choice', () => {
             const base = DEFAULT_SLOT_SEATS.hat[facing];
             // The top hat IS the slot's default (it adds nothing of its own): it lands on the seat.
             expect(own).toEqual(base);
-            // A diagonal keeps the default seat (owner review 2026-12-03, `fitted-facings.spec.ts`).
-            const seat = facing.includes('-') ? base : FIT.hat![index]!;
+            const seat = FIT.hat![index]!;
             expect(pose).toMatchObject({ x: 20 + seat.x, y: 20 + seat.y });
         });
         // The beret sits a row lower than a hat's seat, on every body, measured or not.
@@ -132,11 +131,9 @@ describe('cosmetic seats: mirroring', () => {
 });
 
 describe('cosmetic seats: draw order by facing', () => {
-    it('draws every hat over the head in every facing but the two diagonals turned away', () => {
-        // Those two keep their pre-audit layer (owner review 2026-12-03, pinned in `fitted-facings.spec.ts`).
+    it('draws every hat over the head in every facing', () => {
         for (const def of ACCESSORIES.filter(d => d.slot === 'hat')) {
             PMD_DIRECTIONS.forEach((facing, index) => {
-                if (facing === 'up-right' || facing === 'up-left') return;
                 const pose = resolveAccessoryPose(def, frameFacing(index), OFFSETS, FIT);
                 if (pose) expect({ id: def.id, facing, layer: pose.layer }).toEqual({ id: def.id, facing, layer: 'front' });
             });

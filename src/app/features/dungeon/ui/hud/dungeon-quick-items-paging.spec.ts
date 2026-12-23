@@ -19,6 +19,7 @@ import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HudAnnouncerService } from './hud-announcer.service';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The quick item strip's pages (owner playtest 2026-12-10, doc 86 §4): page
@@ -121,7 +122,7 @@ describe('the quick strip: the slots first, then pages of the rest of the bag', 
         expect(view.count()).toBe('1/3');
         expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 1 to 8, page 1 of 3');
         // The tooltip names the key and the pad button too
-        expect(view.next().title).toBe('Next items (Page Down or Right trigger (RT))');
+        expect(tooltipText(view.next())).toBe('Next items (Page Down or Right trigger (RT))');
     });
 
     it('nothing in the bag but slotted items: one page, both arrows disabled, the toolbar named plainly', () => {

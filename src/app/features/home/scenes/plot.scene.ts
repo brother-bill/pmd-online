@@ -19,7 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import {
-    DoorHandoffRefused, boundDoorStep, doorPressRefusal, doorRefusalBreadcrumb, handoffRoom, interactInRoom, roomInteractionCell,
+    DoorHandoffRefused, boundDoorStep, controlOwnsKey, doorPressRefusal, doorRefusalBreadcrumb, handoffRoom, interactInRoom, roomInteractionCell,
     type DoorPressGuard,
 } from './room-input';
 import { groundMove, visitGround } from './visit-ground';
@@ -28,6 +28,7 @@ import { HOME_3D_WALK } from '../config/home-3d-walk.config';
 import {
     ROOM_ORIGIN,
     atRoomDoor,
+    besideRoomDoor,
     houseHasBackRoom,
     innerDoorOf,
     onInnerDoor,
@@ -64,6 +65,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { MountedAnimLayer } from '../../../core/scenes/district-kit/district-anim-layer';
 import { mountAnimLayer } from '../../../core/scenes/district-kit/district-anim-layer';
 import { campScenery } from './camp-scenery';
+import { campWalls } from './camp-walls';
 import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
@@ -102,6 +104,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
+import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
 import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
 import type { RoomTap } from '../services/plot-scene-source';
@@ -572,6 +575,8 @@ export class PlotScene extends DistrictScene {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
+    private readonly view2d = inject(View2dOnlyService);
     private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
@@ -962,24 +967,29 @@ export class PlotScene extends DistrictScene {
      * A visitor stands on the HOST's ground, clamped to this build's registry
      * like every other field of their snapshot. That is what makes visiting a
      * base mean anything now that a base is a place rather than a layout.
+     *
+     * In 2D-only mode (`View2dOnlyService.camp`) every camp is the one
+     * default camp (`DEFAULT_TERRAIN`), ours or a host's: the saved ground is
+     * not touched, only not drawn.
      */
     private viewTerrain(): TerrainDef {
+        if (this.view2d.camp()) return terrainFor(DEFAULT_TERRAIN);
         return visitGround(this.visits.snapshot(), this.terrains.def());
     }
 
     /**
-     * The structure on screen: the host's while visiting, ours at home — and
-     * a starter tent whose art has not landed is the plain tent (ticket
-     * #1583, part 4), asked of the live manifest like every optional sheet.
+     * The structure on screen: the host's while visiting, ours at home. A
+     * starter's tent is the plain tent and their house the plain house, for
+     * everyone (owner 2026-12-21, `drawableHouse`).
      */
     private viewStructure(): HouseDef {
         return drawableOnCdn(this.standingStructure(), this.sheetLoader);
     }
 
     /**
-     * The structure the plot stands, before the CDN's stand-in: the host's
-     * while visiting, ours at home. The camp's 3D view asks for its model
-     * even while its sheets are not up (`camp3dHouseModelIds`).
+     * The structure the plot stands, before what 2D draws for it: the host's
+     * while visiting, ours at home. The camp's 3D view asks for its model,
+     * which a starter line has its own of (`camp3dHouseModelIds`).
      */
     private standingStructure(): HouseDef {
         const snapshot = this.visits.snapshot();
@@ -1246,6 +1256,8 @@ export class PlotScene extends DistrictScene {
      */
     protected override onMapRead(map: DistrictMapData): void {
         if (this.roomScene) return;
+        // A fresh map stands its own walls first (`standCampWalls`).
+        this.standingWalls = undefined;
         this.anchors = {};
         for (const station of map.stations) {
             const point = { x: station.x, y: station.y };
@@ -1449,8 +1461,9 @@ export class PlotScene extends DistrictScene {
         const attempt = {};
         this.groundOffer = attempt;
         try {
+            // No picker in 2D-only mode (`View2dOnlyService.camp`): the camp is not customizable there.
             const owned = () => this.groundOffer === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d();
+                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp();
             if (!owned() || !this.terrains.stale()) return;
             const data: TerrainPickerData = { moved: true };
             const ref = this.dialogService.open<TerrainPickerDialogComponent, TerrainPickerData, BaseTerrainId | undefined>(
@@ -1684,7 +1697,9 @@ export class PlotScene extends DistrictScene {
         // The camp's own beds become the owner's BEFORE the first draw, or
         // the yard would paint without them and repaint a frame later.
         if (!this.roomScene) {
-            if (!this.mapPreview.active()) await this.seedCampFlowers();
+            // Never in 2D-only mode: the camp on screen is not the saved one,
+            // and nothing may be written for it (owner 2026-12-21).
+            if (!this.mapPreview.active() && !this.view2d.camp()) await this.seedCampFlowers();
             if (!this.stillStaging(stage)) return;
             await this.refreshYard(stage);
             if (!this.stillStaging(stage)) return;
@@ -1725,10 +1740,7 @@ export class PlotScene extends DistrictScene {
         // already said the Phaser side must not poll while the editor owns
         // input — this is that line being true).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-            // Native controls retain their keyboard activation.
-            if (event.target instanceof Element && event.target.closest(
-                'button, input, textarea, select, [contenteditable="true"]',
-            )) return;
+            if (controlOwnsKey(event)) return;
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
@@ -1742,7 +1754,7 @@ export class PlotScene extends DistrictScene {
                     this.interact();
                     break;
                 case INPUT_ACTIONS.HOME_VIEW_3D:
-                    if (!event.repeat) this.toggle3dView();
+                    if (!event.repeat) this.try3dView();
                     break;
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
@@ -1762,7 +1774,7 @@ export class PlotScene extends DistrictScene {
             const pad = activeGamepad();
             const viewPressed = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
                 .some(button => padButtonPressed(pad, button));
-            if (viewPressed && !prevPadView) this.toggle3dView();
+            if (viewPressed && !prevPadView) this.try3dView();
             prevPadView = viewPressed;
             // Any face/d-pad press stands a seated leader up, the same way
             // any key does — a pad player must not be stuck in a chair. So
@@ -2319,9 +2331,8 @@ export class PlotScene extends DistrictScene {
      * The sheet is asked of the LIVE objects manifest (doc 30 §3): a house
      * the CDN does not carry costs no request and no 404, `houseForTier` has
      * already degraded an unavailable choice to the plain house, and
-     * `viewStructure` a starter tent with no art yet to the plain tent — so
-     * the worst case here is a base with no structure drawn on it, and the
-     * door still opens.
+     * `viewStructure` a starter's tent to the plain tent — so the worst case
+     * here is a base with no structure drawn on it, and the door still opens.
      */
     private async createStructure(stage?: StagingTicket): Promise<void> {
         const visit = districtArtVisit(this);
@@ -2531,6 +2542,9 @@ export class PlotScene extends DistrictScene {
      */
     private yardRoom(): RoomLayout | undefined {
         const room = this.savedYardRoom();
+        // 2D-only mode (`View2dOnlyService.camp`): the default camp, none of
+        // the yard's pieces or beds drawn, ours or a host's. The save keeps them.
+        if (room && this.view2d.camp()) return plainRoom(room);
         // A yard bigger than this camp holds (#6142) shows only the pieces
         // inside the camp's limit square: the rest stay in the save, neither
         // drawn nor solid, here, in the 3D frame and for a visitor alike.
@@ -3215,6 +3229,9 @@ export class PlotScene extends DistrictScene {
             this.terrains.house();
             this.terrains.heroTheme();
             this.terrains.def();
+            // 2D-only mode coming or going (a failed camp view, a retry)
+            // moves the ground and the pieces on screen.
+            this.view2d.camp();
             untracked(() => {
                 if (this.restageForTerrain('watcher')) return;
                 const changed = this.structure?.id !== this.viewStructure().id;
@@ -3258,6 +3275,7 @@ export class PlotScene extends DistrictScene {
             this.drawDressing([]);
             return;
         }
+        this.standCampWalls();
         const house = this.viewStructure();
         const props = plotPropColliders({
             door: this.doorPoint(),
@@ -3266,7 +3284,7 @@ export class PlotScene extends DistrictScene {
             placed: this.yardRoom()?.placed ?? [],
             origin: this.yardOrigin,
             // With Sudowoodo's stall in, so a piece never closes the way round it.
-            map: { colliders: this.campColliders(), widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            map: { colliders: this.campColliders(this.standingWalls ?? this.map.colliders), widthPx: this.map.widthPx, heightPx: this.map.heightPx },
             // The road's own arrival point, whichever door this visit came in by.
             spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
             // The sign, the pond and the friend plots' signs; the door is its own.
@@ -3343,10 +3361,35 @@ export class PlotScene extends DistrictScene {
     /** `fittedHouse`'s last answer and what it was for. */
     private houseFit?: { readonly key: string; readonly house: PlotHouse; readonly scale: number };
 
-    /** The map's colliders, with Sudowoodo's stall's box while it stands. */
-    private campColliders(): DistrictMapData['colliders'] {
+    /** The camp's walls (the map's own unless named), with Sudowoodo's stall's box while it stands. */
+    private campColliders(walls = this.map.colliders): DistrictMapData['colliders'] {
         const at = this.anchors.wares;
-        return at ? [...this.map.colliders, waresStallCollider(at)] : this.map.colliders;
+        return at ? [...walls, waresStallCollider(at)] : walls;
+    }
+
+    /** `campWalls` while they stand in the map's walls' place; undefined, the map's own do. */
+    private standingWalls?: DistrictMapData['colliders'];
+
+    /**
+     * Stand the camp's walls as its 3D view draws them (`campWalls`, owner
+     * 2026-12-21: through a bush, over a low rock, up to the bank's foot),
+     * in place of the map's, which are the painting's. A 2D-only plot
+     * (`View2dOnlyService`) shows the painting, so it keeps the map's. Runs
+     * with every refresh of the props, and rebuilds only on a change of the
+     * two: a camp that fell back to 2D under the walker puts one standing on
+     * ground the painting covers in trees out at the door.
+     */
+    private standCampWalls(): void {
+        const walls = this.view2d.camp() ? undefined : campWalls(this.terrain.id);
+        if (!this.obstacles || !walls === !this.standingWalls) return;
+        this.standingWalls = walls;
+        this.obstacles.destroy(true, true);
+        this.obstacles = buildColliders(this, walls ?? this.map.colliders);
+        this.attachPlayerCollider();
+        if (!walls && this.player?.sprite && this.physics.overlap(this.player.sprite, this.obstacles)) {
+            const door = this.doorPoint();
+            this.placeLeader(door.x, door.y + CELL_PX);
+        }
     }
 
     /** This camp's own pieces on the yard's grid at today's tier (`campDressingItems`). */
@@ -4132,7 +4175,9 @@ export class PlotScene extends DistrictScene {
      */
     private syncPickups(): void {
         if (this.roomScene || !this.scene.isActive()) return;
-        const nodes = this.campPickups.available();
+        // The saved camp's nodes lie on the saved camp only: in 2D-only mode
+        // the ground on screen may be the default camp, where they do not.
+        const nodes = this.view2d.camp() && this.terrain.id !== this.terrains.terrain() ? [] : this.campPickups.available();
         const lying = new Set(nodes.map(node => node.id));
         for (const [id, drawn] of this.pickupSprites) {
             if (lying.has(id)) continue;
@@ -4703,7 +4748,7 @@ export class PlotScene extends DistrictScene {
                 // every station kind on the plot (doc 53 §4.3): the house and
                 // the yard, ours at home and the host's on a visit. What it
                 // spends and makes is always the presser's own save.
-                const opening = homeCraftingOpening(target.def, this.plotRooms());
+                const opening = homeCraftingOpening(target.def);
                 if (!opening) return false;
                 this.busyUntilClosed(this.dialogService.openDialog(CRAFTING_DIALOG, { ...HOME_DIALOG, data: opening }));
                 return true;
@@ -5254,6 +5299,14 @@ export class PlotScene extends DistrictScene {
     private readonly tentLayout = tentRoom();
 
     private viewRoom(): RoomLayout | undefined {
+        const room = this.standingRoom();
+        // 2D-only mode (`View2dOnlyService.room`): the default room, nothing
+        // placed, ours, a host's or a slot's. The save keeps every piece.
+        return room && this.view2d.room() ? plainRoom(room) : room;
+    }
+
+    /** The room on screen as saved (`viewRoom` before 2D-only mode). */
+    private standingRoom(): RoomLayout | undefined {
         const lot = this.lotView();
         if (lot) return this.lotRoom(lot);
         const snapshot = this.visits.snapshot();
@@ -5679,8 +5732,16 @@ export class PlotScene extends DistrictScene {
         if (room && (!isOutdoorRoom(room) || this.lotView())) this.enterWalk();
     }
 
+    /**
+     * At the front door: on its cell, or a step beside or before it with
+     * nothing else there for the key (owner 2026-12-21: half a step off the
+     * one cell, E did nothing).
+     */
     private atDoor(): boolean {
-        return atRoomDoor(this.viewRoom() ?? tentRoom(), this.cursorCell());
+        const room = this.viewRoom() ?? tentRoom();
+        const cell = this.cursorCell();
+        if (atRoomDoor(room, cell)) return true;
+        return besideRoomDoor(room, cell) && !this.nearbyResident() && !this.interiorInteraction();
     }
 
     private nearbyResident(): ResidentSprite | undefined {
@@ -7190,11 +7251,11 @@ export class PlotScene extends DistrictScene {
         return this.viewRoom() ?? (this.interiorOpen && !this.lotView() ? this.tentLayout : undefined);
     }
 
-    /** J / L3: the room's walk toggle inside, the camp's outside; neither while UI owns input. */
-    private toggle3dView(): void {
+    /** J / L3, after 3D failed: try it again, the room's inside and the camp's outside; neither while UI owns input. */
+    private try3dView(): void {
         if (this.isUiCaptured()) return;
-        if (this.roomScene && !this.detachCamp3d) this.home3dWalk.toggle();
-        else this.camp3dWalk.toggle();
+        if (this.roomScene && !this.detachCamp3d) this.home3dWalk.to3d();
+        else this.camp3dWalk.to3d();
     }
 
     /**

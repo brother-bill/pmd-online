@@ -25,7 +25,7 @@ import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS } from '../../config/shops/shop.conf
  * - `statue`   — statues, figures and plush (`FurnitureCategory` `statues`)
  * - `cosmetic` — Wardrobe pieces
  * - `powerup`  — everyday dungeon items
- * - `tool`     — tools, and the stations and Tool Rack they hang beside
+ * - `tool`     — tools, the Tool Rack and the Crafting Table's upgrades
  * - `material` — refining steps (planks, ingots, string …)
  */
 export type CraftCategory = 'decor' | 'statue' | 'cosmetic' | 'powerup' | 'tool' | 'material';
@@ -37,6 +37,7 @@ export const CRAFT_CATEGORIES: readonly CraftCategory[] = ['decor', 'statue', 'c
 export function craftCategory(recipe: CraftRecipeDef): CraftCategory {
     const { kind, id } = recipe.output;
     if (kind === 'accessory') return 'cosmetic';
+    if (kind === 'level') return 'tool';
     if (kind === 'furniture') {
         const def = getFurnitureDef(id);
         if (def?.category === 'workshop') return 'tool';

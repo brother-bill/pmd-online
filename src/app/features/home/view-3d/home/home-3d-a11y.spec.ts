@@ -9,7 +9,7 @@ import { FurnitureTransferRecovery } from '../../services/furniture-transfer.rec
 import { HOME_3D_DEVICE } from '../../services/home-3d-capability';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
-import { HOME_RENDERER_STORAGE_KEY } from '../../services/home-renderer-preference.service';
+import { HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -39,8 +39,9 @@ import { Home3dViewComponent } from './home-3d-view.component';
  * - **The live region**: placing, picking up and every refusal are spoken
  *   by ONE polite region, the docked editor's — the 2D copy under the
  *   surface goes quiet, or every line would be read twice.
- * - **Focus return**: Escape goes back to 2D, the editor still open, and
- *   focus lands on the "3D view" button it left from.
+ * - **The way out**: Escape steps out a layer at a time and then closes the
+ *   editor; when a failure takes the surface down instead, focus lands on
+ *   the 2D editor's "3D view" button.
  *
  * jsdom has no WebGL, so the view mounts into its "interrupted" state; the
  * canvas, its name and the camera buttons are drawn regardless, which is
@@ -49,9 +50,6 @@ import { Home3dViewComponent } from './home-3d-view.component';
 
 /** Keys back, with their params, so a name's ingredients can be read. */
 async function configure() {
-    // A player who chose 2D: these start in the 2D editor and switch by its
-    // toggle. With nothing stored the editor would open straight into 3D.
-    localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
     const save = new FakeHomeSave();
     save.storage.push({ itemId: 'table', qty: 2, lockedQty: 0 });
     await TestBed.configureTestingModule({
@@ -74,6 +72,8 @@ async function configure() {
     const store = TestBed.inject(HomeEditorStore);
     const home3d = TestBed.inject(Home3dOverlayService);
     home3d.setForced(true);
+    // Pinned: these start in the 2D editor and go up from there.
+    TestBed.inject(HomeRendererPreferenceService).setRenderer('2d');
     await store.openEditor();
     return { store, home3d };
 }
@@ -102,10 +102,7 @@ describe('The home in 3D — accessibility', () => {
     let restoreDeferredMetadata: () => void;
     beforeAll(() => (restoreDeferredMetadata = skipDeferredMetadata(Home3dOverlayComponent)));
     afterAll(() => restoreDeferredMetadata());
-    afterEach(() => {
-        TestBed.resetTestingModule();
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
-    });
+    afterEach(() => TestBed.resetTestingModule());
 
     describe('names', () => {
         async function view() {
@@ -194,14 +191,14 @@ describe('The home in 3D — accessibility', () => {
             fixture.componentRef.setInput('walk', true);
             const component = fixture.componentInstance as unknown as {
                 updateWalkFrame(frame: Home3dRoomFrame | null): void;
-                scene: { cameraState(): { x: number; y: number; z: number }; actorLift(x: number, z: number, lift: number): number; dispose(): void; setCursor(): void } | null;
+                scene: { cameraState(): { x: number; y: number; z: number }; dispose(): void; setCursor(): void } | null;
                 cameraFrame(dt: number): unknown;
                 aspect: number;
             };
             const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
             const frame: Home3dRoomFrame = { roomId: 'main', leader, residents: [], ghosts: [], prompt: { text: '[E] Crafting Table', x: 48, y: 48 } };
             // A camera boundary, without requiring WebGL in jsdom.
-            component.scene = { cameraState: () => ({ x: 0, y: 4, z: 5 }), actorLift: (_x, _z, lift) => lift, dispose: vi.fn(), setCursor: vi.fn() };
+            component.scene = { cameraState: () => ({ x: 0, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
             Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 800 });
             Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 600 });
             component.updateWalkFrame(frame);
@@ -218,7 +215,7 @@ describe('The home in 3D — accessibility', () => {
             expect(chip.hasAttribute('role')).toBe(false);
             expect(canvas.tabIndex).toBe(-1);
             const left = chip.style.left;
-            component.scene = { cameraState: () => ({ x: 2, y: 4, z: 5 }), actorLift: (_x, _z, lift) => lift, dispose: vi.fn(), setCursor: vi.fn() };
+            component.scene = { cameraState: () => ({ x: 2, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
             component.updateWalkFrame(frame);
             fixture.detectChanges();
             expect(chip.style.left).not.toBe(left);
@@ -343,15 +340,15 @@ describe('The home in 3D — accessibility', () => {
             for (const button of buttons) expect(button.type).toBe('button');
         });
 
-        it('a renderer that cannot start says so as an alert, with the way back', async () => {
+        it('a renderer that cannot start says so as an alert, with one button', async () => {
             const { el } = await view();
             const alert = el.querySelector('[role="alert"]');
             expect(alert?.textContent).toContain('story.home.view3d.fallback');
-            expect(alert?.querySelector('button')?.textContent?.trim()).toBe('story.home.view3d.to-2d');
+            expect(alert?.querySelector('button')?.textContent?.trim()).toBe('story.home.view3d.fallback-dismiss');
         });
     });
 
-    describe('the live region and focus return', () => {
+    describe('the live region and the way out', () => {
         async function both() {
             const ui = await configure();
             const fixture = TestBed.createComponent(EditorHost);
@@ -407,19 +404,33 @@ describe('The home in 3D — accessibility', () => {
             expect(said()).toContain('story.home.editor.picked-up');
         });
 
-        it('Escape goes back to 2D with the editor open, and focus returns to the "3D view" button', async () => {
+        it('Escape puts the piece in hand back, then closes the editor and the surface with it', async () => {
             const ui = await both();
-            const toggle = ui.flatEl.querySelector<HTMLButtonElement>('.view-3d')!;
-            expect(toggle).not.toBeNull();
-            toggle.focus();
             const surfaceEl = await open3d(ui);
             expect(surfaceEl.contains(document.activeElement)).toBe(true);
-            document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-            expect(ui.home3d.isOpen()).toBe(false);
-            // The host's @if takes the surface down on the next check, as the app's does.
+            ui.store.select('table');
+            const escape = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            escape();
+            expect(ui.store.heldFurnitureId()).toBeNull();
+            expect(ui.store.open()).toBe(true);
+            escape();
+            expect(ui.store.open()).toBe(false);
+            ui.fixture.detectChanges();
+            await ui.fixture.whenStable();
             ui.fixture.detectChanges();
             expect(ui.surfaceEl()).toBeNull();
-            expect(document.activeElement).toBe(toggle);
+        });
+
+        it('a failure that takes the surface down returns focus to the 2D editor\'s "3D view" button', async () => {
+            const ui = await both();
+            const button = ui.flatEl.querySelector<HTMLButtonElement>('.view-3d')!;
+            button.focus();
+            const surfaceEl = await open3d(ui);
+            expect(surfaceEl.contains(document.activeElement)).toBe(true);
+            void ui.home3d.close();
+            ui.fixture.detectChanges();
+            expect(ui.surfaceEl()).toBeNull();
+            expect(document.activeElement).toBe(button);
             expect(ui.store.open()).toBe(true);
         });
     });

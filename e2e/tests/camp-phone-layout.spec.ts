@@ -322,11 +322,14 @@ async function decorateTheCabin(page: Page, cdp: CDPSession, view: '2d' | '3d'):
         await expect(overlay.getByRole('img', { name: /in three dimensions/ })).toBeVisible({ timeout: 30_000 });
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
     } else {
+        // The suite's pin: a player lands in the 2D editor only if their 3D failed.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            api.homeRendererPreference.pin2d();
+            await api.home3dOverlay.close();
+        });
+        await expect(overlay).toBeHidden();
         await expect(page.getByRole('button', { name: '3D view', exact: true }).first()).toBeAttached();
-        if (await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.isOpen())) {
-            await tap(cdp, overlay.getByRole('button', { name: '2D view', exact: true }));
-            await expect(overlay).toBeHidden();
-        }
     }
 }
 
@@ -425,7 +428,7 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
             const api = (window as any).__pmdTestApi;
             for (const id of ['chair_wood', 'table', 'bed', 'bookshelf', 'lamp', 'crate']) await api.addToBag(id, 1);
         });
-        // Into 3D on its side, where the 2D editor's toggle is in place (upright it is in the band sheet).
+        // Into 3D on its side, where the 2D editor's "3D view" is in place (upright it is in the band sheet).
         await setShape(page, cdp, SIDEWAYS[0]);
         await decorateTheCabin(page, cdp, '3d');
         const overlay = page.locator('app-home-3d-overlay');
@@ -610,7 +613,7 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
         await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(), undefined, { timeout: 60_000 });
         await waitForPlayerControl(page);
         // The camp in 3D, by the dock's own button, as a player asks for it.
-        await tap(cdp, page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true }));
+        await tap(cdp, page.locator('app-hud-dock').getByRole('button', { name: '3D view', exact: true }));
         const row = page.locator('app-camp-3d-walk-host app-view-3d-camera-tools');
         await expect(row).toBeVisible({ timeout: 30_000 });
         await page.waitForFunction(() => ((window as any).__pmdTestApi.camp3d?.state()?.frames ?? 0) > 1, undefined, { timeout: 30_000 });

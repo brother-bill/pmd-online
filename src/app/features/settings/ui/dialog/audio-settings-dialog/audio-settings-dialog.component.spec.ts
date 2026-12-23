@@ -1773,6 +1773,7 @@ describe('Settings tabs', () => {
             ['Run', 'Shift / B'],
             ['Message history', 'T'],
             ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
+            ['Show performance', 'Ctrl + Shift + F'],
         ]);
         TestBed.inject(InputDeviceService).use('gamepad');
         await TestBed.inject(ApplicationRef).whenStable();
@@ -1788,6 +1789,7 @@ describe('Settings tabs', () => {
             'Ⓑ',
             '',
             'No button until you set one in Change controls',
+            'Settings → Video → Show performance',
         ]);
         // The two quick wheels by touch (#6105): L the moves, R the items.
         TestBed.inject(InputDeviceService).use('touch');

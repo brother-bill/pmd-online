@@ -9,9 +9,11 @@ import { lensCut } from './eyewear-lenses';
 import { usesBodyFit } from './fitted-facings';
 
 /**
- * Owner review, 2026-12-03 (Dev tools > Cosmetics preview): the sides keep
- * the placement audit's seats (#2148) and the one-lens profile cut (#2180);
- * every cosmetic on a diagonal draws as it did before #2148.
+ * A hat takes the body's measured seat in every facing (2026-12-21: the
+ * Crown hung in the air beside a Charmander turned away on a diagonal).
+ * Glasses keep the owner's review of 2026-12-03: the sides have the audit's
+ * seats (#2148) and the one-lens profile cut (#2180), and a diagonal draws as
+ * it did before #2148. So does a neck piece, which has no measured seat.
  */
 
 const byId = (id: string) => ACCESSORIES.find(def => def.id === id)!;
@@ -37,32 +39,12 @@ const SYNTHETIC: CosmeticBodyFit = {
 type PinnedPose = { x: number; y: number; rotation: number; layer: 'front' | 'behind' } | null;
 
 /**
- * Each piece's placement on the diagonals at pmd-online 2cb82c624 (#2148's
+ * Each face and neck piece's placement on the diagonals at pmd-online 2cb82c624 (#2148's
  * parent), read off that commit's `accessories.config.ts`: offset from its
  * dot, degrees, layer, or null for hidden. Pinned literally, so neither a
  * catalogue edit nor a seat table can move a diagonal without this going red.
  */
 const PRE_AUDIT_DIAGONALS: Readonly<Record<string, Readonly<Record<(typeof DIAGONALS)[number], PinnedPose>>>> = {
-    'straw-hat': {
-        'down-right': { x: 0, y: -5, rotation: 8, layer: 'front' }, 'up-right': { x: 0, y: -5, rotation: 8, layer: 'behind' },
-        'up-left': { x: 0, y: -5, rotation: -8, layer: 'behind' }, 'down-left': { x: 0, y: -5, rotation: -8, layer: 'front' },
-    },
-    'ribbon-hat': {
-        'down-right': { x: 0, y: -5, rotation: 0, layer: 'front' }, 'up-right': { x: 0, y: -5, rotation: 0, layer: 'behind' },
-        'up-left': { x: 0, y: -5, rotation: 0, layer: 'behind' }, 'down-left': { x: 0, y: -5, rotation: 0, layer: 'front' },
-    },
-    'chef-toque': {
-        'down-right': { x: -1, y: -7, rotation: 4, layer: 'front' }, 'up-right': { x: 0, y: -7, rotation: 4, layer: 'behind' },
-        'up-left': { x: 0, y: -7, rotation: -4, layer: 'behind' }, 'down-left': { x: 1, y: -7, rotation: -4, layer: 'front' },
-    },
-    'top-hat': {
-        'down-right': { x: -1, y: -7, rotation: 0, layer: 'front' }, 'up-right': { x: 0, y: -7, rotation: 0, layer: 'behind' },
-        'up-left': { x: 0, y: -7, rotation: 0, layer: 'behind' }, 'down-left': { x: 1, y: -7, rotation: 0, layer: 'front' },
-    },
-    'critic-beret': {
-        'down-right': { x: -1, y: -6, rotation: 6, layer: 'front' }, 'up-right': { x: 0, y: -6, rotation: 6, layer: 'front' },
-        'up-left': { x: 0, y: -6, rotation: -6, layer: 'front' }, 'down-left': { x: 1, y: -6, rotation: -6, layer: 'front' },
-    },
     monocle: {
         'down-right': { x: -2, y: -3, rotation: 0, layer: 'front' }, 'up-right': null,
         'up-left': null, 'down-left': { x: 2, y: -3, rotation: 0, layer: 'front' },
@@ -85,25 +67,50 @@ const PRE_AUDIT_DIAGONALS: Readonly<Record<string, Readonly<Record<(typeof DIAGO
     },
 };
 
-describe('cosmetic placement on the diagonals (owner review 2026-12-03: back to before the audit)', () => {
-    it('applies the body fit straight on, straight away and in profile, never on a diagonal', () => {
-        for (const facing of FITTED) expect(usesBodyFit(facing)).toBe(true);
-        for (const facing of DIAGONALS) expect(usesBodyFit(facing)).toBe(false);
+describe('cosmetic placement on the diagonals', () => {
+    it('applies the body fit to a hat in every facing, and to glasses straight on, straight away and in profile', () => {
+        for (const facing of PMD_DIRECTIONS) expect(usesBodyFit(facing, 'hat')).toBe(true);
+        for (const facing of FITTED) expect(usesBodyFit(facing, 'face')).toBe(true);
+        for (const facing of DIAGONALS) expect(usesBodyFit(facing, 'face')).toBe(false);
     });
 
-    it('reads no measured seat on a diagonal, where the table has one, so the default seat there is the rule, not a gap', () => {
-        for (const facing of DIAGONALS) {
-            const index = PMD_DIRECTIONS.indexOf(facing);
-            // The audit still measures the diagonals: the Piplup's hat seat is there to be ignored.
-            expect(PIPLUP.hat![index]).not.toBeNull();
-            expect(measuredSeat(byId('top-hat'), index, PIPLUP)).toBeNull();
-            expect(measuredSeat(byId('top-hat'), index, SYNTHETIC)).toBeNull();
-            expect(measuredSeat(byId('sunglasses'), index, SYNTHETIC)).toBeNull();
+    it('seats every hat on the head it was measured on, in front of it, in all eight facings', () => {
+        const hats = ACCESSORIES.filter(def => def.slot === 'hat');
+        expect(hats.length).toBeGreaterThan(20);
+        for (const fit of [PIPLUP, SYNTHETIC]) {
+            for (const def of hats) {
+                for (const facing of PMD_DIRECTIONS) {
+                    const own = { ...def.placement, ...def.directions?.[facing] };
+                    const base = DEFAULT_SLOT_SEATS.hat[facing];
+                    const seat = fit.hat![PMD_DIRECTIONS.indexOf(facing)]!;
+                    if (own.hidden) continue;
+                    expect({ id: def.id, facing, pose: resolveAccessoryPose(def, frameFacing(facing), OFFSETS, fit) }).toMatchObject({
+                        id: def.id, facing,
+                        pose: { x: HEAD.x + own.offset.x - base.x + seat.x, y: HEAD.y + own.offset.y - base.y + seat.y, layer: 'front' },
+                    });
+                }
+            }
         }
+    });
+
+    it('holds the Crown to the Charmander’s head turned away, not in the air beside it', () => {
+        const charmander = decodeBodyFit(COSMETIC_FIT['0004'])!;
+        const crown = (facing: Direction8) => resolveAccessoryPose(byId('crown'), frameFacing(facing), OFFSETS, charmander);
+        expect(crown('up-right')).toMatchObject({ x: HEAD.x - 3, y: HEAD.y - 4 });
+        expect(crown('up-left')).toMatchObject({ x: HEAD.x + 3, y: HEAD.y - 4 });
+    });
+
+    it('keeps the default seat where nothing was measured', () => {
+        const pose = resolveAccessoryPose(byId('top-hat'), frameFacing('up-right'), OFFSETS, { hat: PMD_DIRECTIONS.map(() => null) });
+        expect(pose).toMatchObject({ x: HEAD.x, y: HEAD.y - 7 });
+    });
+
+    it('reads no measured seat for glasses on a diagonal, where the table has one', () => {
+        const sunglasses = byId('sunglasses');
+        for (const facing of DIAGONALS) expect(measuredSeat(sunglasses, PMD_DIRECTIONS.indexOf(facing), SYNTHETIC)).toBeNull();
         for (const facing of FITTED) {
             const index = PMD_DIRECTIONS.indexOf(facing);
-            expect(measuredSeat(byId('top-hat'), index, SYNTHETIC)).toEqual(SYNTHETIC.hat![index]);
-            expect(measuredSeat(byId('sunglasses'), index, SYNTHETIC)).toEqual(SYNTHETIC.face![index]);
+            expect(measuredSeat(sunglasses, index, SYNTHETIC)).toEqual(SYNTHETIC.face![index]);
         }
     });
 
@@ -123,8 +130,8 @@ describe('cosmetic placement on the diagonals (owner review 2026-12-03: back to 
         });
     });
 
-    it('draws every piece on a diagonal exactly as on an unmeasured body, both lenses as authored', () => {
-        for (const def of ACCESSORIES) {
+    it('draws every face and neck piece on a diagonal exactly as on an unmeasured body, both lenses as authored', () => {
+        for (const def of ACCESSORIES.filter(piece => piece.slot !== 'hat')) {
             for (const facing of DIAGONALS) {
                 const unmeasured = resolveAccessoryPose(def, frameFacing(facing), OFFSETS);
                 for (const fit of [PIPLUP, SYNTHETIC]) {

@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -9,10 +13,11 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
-import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../../../shared/config/craft-recipes.config';
-import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
+import type { CraftOutput, CraftRecipeDef, CraftStationId, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { CRAFT_CATEGORIES, craftCategory, materialSources } from '../../../../../shared/lib/craft-resolver/craft-catalog';
@@ -35,6 +40,10 @@ interface RecipeRow {
     recipe: CraftRecipeDef;
     known: boolean;
     category: CraftCategory;
+    /** The table level it still waits for; undefined when the table is there. */
+    needsLevel?: CraftTableLevel;
+    /** The level this row leads to, on the table's upgrade row only. */
+    upgradesTo?: CraftTableLevel;
 }
 
 /** The filter above the list: every category, or one. */
@@ -69,11 +78,14 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     owed: 'story.crafting.announce.owed',
     declined: 'story.crafting.announce.declined',
     wardrobe: 'story.crafting.announce.wardrobe',
+    level: 'story.crafting.announce.upgraded',
 };
 
 /**
- * The crafting dialog (doc 53 §8): one tab per station, the recipes that
- * station makes, and what the selected one needs.
+ * The crafting dialog (doc 53 §8): one tab per trade of the Crafting Table,
+ * the recipes under it, and what the selected one needs. The next upgrade of
+ * the table is a row like any other, first in the woodwork list and in every
+ * list that still has something it would open.
  *
  * Closing returns nothing; every craft has already been written by
  * `CraftingService` by then.
@@ -124,8 +136,13 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     selector: 'app-crafting-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective,
+    imports: [
+        AutoScrollOverflowDirective,
+        LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective,
+        NgTemplateOutlet,
         PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
@@ -133,8 +150,20 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
         ItemIconComponent,
     ],
     template: `
+        <!-- What a recipe makes. An undiscovered one is a silhouette: the
+             shape, never the name. -->
+        <ng-template #thumb let-row>
+            <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
+                @if (hasIcon(iconOf(row))) {
+                <app-item-icon class="art" [itemId]="iconOf(row)" (failed)="iconFailed(iconOf(row))" />
+                } @else { ? }
+            </span>
+        </ng-template>
         <app-pmd-dialog-frame [label]="t('story.crafting.title')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.crafting.title') }}</h2>
+            <div class="heading-line" pmdDialogHeader>
+                <h2 class="title">{{ t('story.crafting.title') }}</h2>
+                <p class="table-level">{{ t('story.crafting.level', { level: level(), max: maxLevel }) }}</p>
+            </div>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -183,12 +212,15 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                 <button
                                     type="button"
                                     libGameBtn variant="secondary" class="recipe"
-                                    [class.locked]="!row.known"
+                                    [class.locked]="!row.known || !!row.needsLevel"
+                                    [class.upgrade]="!!row.upgradesTo"
+                                    [class.ready]="isReady(row)"
                                     [attr.aria-current]="slot.active ? 'true' : null"
                                     [attr.tabindex]="slot.active ? 0 : -1"
                                     (pointerenter)="hoverRow($event, list, slot.index)"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="pick(list, slot.index)">
+                                    <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row }" />
                                     <span class="recipe-name">{{ rowLabel(row) }}</span>
                                     <span class="recipe-state">{{ rowState(row) }}</span>
                                 </button>
@@ -199,24 +231,19 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                     </div>
 
                     <section class="detail" [attr.aria-labelledby]="selected() ? detailId : null">
+                        <!-- What it needs scrolls; the amount and Craft stay put
+                             under it, so they are never below the fold. -->
+                        <app-pmd-scroll-shell class="about" fill thin>
+                        <div class="about-body" #about appAutoScrollOverflow autoScrollAxis="y" appPmdDialogScroll>
                         @if (selected(); as row) {
                         <div class="output">
-                            <!-- An undiscovered recipe shows its output as a
-                                 silhouette: the shape, never the name. -->
-                            <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
-                                @if (hasIcon(row.recipe.output.id)) {
-                                <app-item-icon
-                                    class="art"
-                                    [itemId]="row.recipe.output.id"
-                                    (failed)="iconFailed(row.recipe.output.id)" />
-                                } @else { ? }
-                            </span>
+                            <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row }" />
                             <span class="output-lines">
                                 <h3 class="output-name" [id]="detailId">
                                     {{ row.known ? outputName(row.recipe.output) : rowLabel(row) }}
                                 </h3>
                                 <span class="output-qty">
-                                    {{ t('story.crafting.makes', { qty: row.recipe.output.qty }) }}
+                                    {{ row.upgradesTo ? opensLine(row.upgradesTo) : t('story.crafting.makes', { qty: row.recipe.output.qty }) }}
                                 </span>
                             </span>
                         </div>
@@ -256,7 +283,12 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             <li class="need none">{{ t('story.crafting.tool.none') }}</li>
                             }
                         </ul>
-                        @if (row.known && row.recipe.output.kind !== 'accessory') {
+                        }
+                        </div>
+                        </app-pmd-scroll-shell>
+                        <div class="actions">
+                        @if (selected(); as row) {
+                        @if (row.known && row.recipe.output.kind !== 'accessory' && !row.upgradesTo) {
                         <!-- How many at once: two plain buttons and a count,
                              so a keyboard, a pad and a finger all reach it.
                              aria-disabled at either end, never [disabled]. -->
@@ -295,25 +327,47 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             [attr.aria-disabled]="canCraft() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="craft()">
-                            {{ count() > 1 ? t('story.crafting.craft-many', { count: count() }) : t('story.crafting.craft') }}
+                            {{ selected()?.upgradesTo ? t('story.crafting.upgrade.action') : count() > 1 ? t('story.crafting.craft-many', { count: count() }) : t('story.crafting.craft') }}
                         </button>
-                        <p class="why" [id]="whyId">{{ refusalReason() }}</p>
+                        <div class="said">
+                            <p class="why" [id]="whyId">{{ refusalReason() }}</p>
+                            <!-- A refused Craft says the line above it: heard, not drawn twice. -->
+                            <p class="announce" role="status" aria-live="polite" aria-atomic="true"
+                                [class.sr-only]="announcement() === refusalReason()">{{ announcement() }}</p>
+                        </div>
+                        </div>
                     </section>
                 </div>
             </div>
-
-            <p class="announce" pmdDialogFooter role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 540px;
+                width: 620px;
+            }
+
+            .heading-line {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 2px 12px;
+                margin-bottom: 6px;
             }
 
             .title {
-                margin: 0 0 6px;
+                margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .table-level {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
+            .recipe.upgrade .recipe-name {
+                color: var(--pmd-gold);
             }
 
             .tabs {
@@ -348,8 +402,8 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .layout {
                 display: flex;
                 gap: 12px;
-                height: calc(340px * var(--ui-font-scale, 1));
-                max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(380px * var(--ui-font-scale, 1));
+                max-height: calc(62dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .pane {
@@ -363,18 +417,40 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .detail {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 6px;
                 flex: 1 1 45%;
                 min-width: 0;
-                overflow: hidden;
+                min-height: 0;
+            }
+
+            .about {
+                flex: 1 1 0;
+                min-height: 0;
+            }
+
+            .about-body {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            .actions {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                flex: none;
+                padding-top: 6px;
+                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
             }
 
             /* A phone: the list above, the detail under it. */
             @container (max-width: 400px) {
                 .layout {
                     flex-direction: column;
-                    height: calc(420px * var(--ui-font-scale, 1));
-                    max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                    height: calc(560px * var(--ui-font-scale, 1));
+                    max-height: calc(84dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 }
 
                 .pane,
@@ -391,7 +467,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             /* Uniform rows (doc 29 §6.1): one line of name, one of state. */
             .row {
-                margin-bottom: 4px;
+                margin-bottom: 2px;
             }
 
             .recipe {
@@ -402,7 +478,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 box-sizing: border-box;
                 width: 100%;
                 min-height: 32px;
-                padding: 6px 8px;
+                padding: 5px 8px;
                 text-align: left;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -424,12 +500,18 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 flex: none;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
+                opacity: 0.75;
+            }
+
+            .recipe.ready .recipe-state {
                 color: var(--pmd-ok);
+                opacity: 1;
             }
 
             /* Said in words by rowState(); the colour is the second signal. */
             .recipe.locked .recipe-state {
                 color: var(--pmd-info);
+                opacity: 1;
             }
 
             .recipe.locked .recipe-name {
@@ -449,13 +531,20 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 flex: none;
                 width: 40px;
                 height: 40px;
-                font-size: 20px;
+                font-size: calc(20px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
 
             .thumb .art {
                 width: 40px;
                 height: 40px;
+            }
+
+            .recipe .thumb,
+            .recipe .thumb .art {
+                width: 20px;
+                height: 20px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             /* The shape of an undiscovered output, with nothing of its look. */
@@ -491,7 +580,12 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             .why {
                 color: var(--pmd-warn);
-                min-height: 1.2em;
+            }
+
+            /* Room for the reason and the last result, so neither moves the
+               Craft button when it comes or goes. */
+            .said {
+                min-height: calc(2.4 * max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))));
             }
 
             .heading {
@@ -575,8 +669,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             }
 
             .craft {
-                align-self: flex-start;
-                margin-top: auto;
+                align-self: stretch;
                 min-height: 32px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -589,7 +682,6 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             .announce {
                 margin: 0;
-                min-height: 1.2em;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-ok);
@@ -609,6 +701,8 @@ export class CraftingDialogComponent {
     private readonly list = viewChild<PmdCursorListDirective<RecipeRow>>(PmdCursorListDirective);
     private readonly craftButton = viewChild<ElementRef<HTMLButtonElement>>('craftButton');
 
+    private readonly about = viewChild<ElementRef<HTMLElement>>('about');
+
     private static seq = 0;
     private readonly uid = ++CraftingDialogComponent.seq;
     protected readonly detailId = `crafting-${this.uid}-output`;
@@ -617,16 +711,16 @@ export class CraftingDialogComponent {
     protected readonly amountValueId = `crafting-${this.uid}-amount-value`;
     protected readonly filterName = `crafting-${this.uid}-filter`;
 
-    /** The stations this dialog tabs, in `CRAFT_STATIONS` order. */
-    private readonly stations: readonly CraftStationId[] = CRAFT_STATIONS.filter(
-        id => id === this.data.station || (this.data.stations ?? CRAFT_STATIONS).includes(id),
-    );
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<CraftStationId>[] = this.stations.map(key => ({
+    protected readonly tabs: readonly PmdTab<CraftStationId>[] = CRAFT_STATIONS.map(key => ({
         key,
         label: this.t(`story.crafting.station.${key}`),
     }));
     protected readonly station = signal<CraftStationId>(this.data.station);
+
+    /** The table's level, and the highest there is. */
+    protected readonly level = this.crafting.level;
+    protected readonly maxLevel = CRAFT_TABLE_UPGRADES.length + 1;
 
     /** What the list shows; back to every category on a station switch. */
     protected readonly category = signal<CategoryFilter>('all');
@@ -639,7 +733,7 @@ export class CraftingDialogComponent {
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly announcement = signal('');
 
-    /** Every recipe this station makes, with its category. */
+    /** Every recipe of this trade, with its category. */
     private readonly stationRows = computed(() =>
         CRAFT_RECIPES.filter(recipe => recipe.station === this.station()).map(recipe => ({
             recipe,
@@ -649,16 +743,31 @@ export class CraftingDialogComponent {
 
     /** The filter's buttons: All, then each category this station makes, in `CRAFT_CATEGORIES` order. */
     protected readonly categories = computed<readonly CategoryFilter[]>(() => {
-        const here = new Set(this.stationRows().map(row => row.category));
+        const here = new Set([...this.stationRows(), ...this.upgradeRows()].map(row => row.category));
         return ['all', ...CRAFT_CATEGORIES.filter(category => here.has(category))];
     });
 
-    /** Known recipes first, then the ones a scroll still has to teach, each in table order. */
+    /** The table's next upgrade, where it belongs: the woodwork list, and any list it is holding back. */
+    private readonly upgradeRows = computed<readonly RecipeRow[]>(() => {
+        const level = this.level();
+        const recipe = nextCraftTableUpgrade(level);
+        if (!recipe) return [];
+        if (this.station() !== 'table' && !this.stationRows().some(row => craftLevelOf(row.recipe) > level)) return [];
+        return [{ recipe, known: true, category: craftCategory(recipe), upgradesTo: upgradeLevelOf(recipe) }];
+    });
+
+    /** The upgrade, then known recipes, then the ones a scroll still has to teach, each in table order. */
     protected readonly rows = computed<readonly RecipeRow[]>(() => {
         const known = this.crafting.known();
         const filter = this.category();
-        const here = this.stationRows().filter(row => filter === 'all' || row.category === filter);
+        const level = this.level();
+        const shown = (row: { category: CraftCategory }): boolean => filter === 'all' || row.category === filter;
+        const here = this.stationRows().filter(shown).map(row => {
+            const needs = craftLevelOf(row.recipe);
+            return needs > level ? { ...row, needsLevel: needs } : row;
+        });
         return [
+            ...this.upgradeRows().filter(shown),
             ...here.filter(row => known.has(row.recipe.id)).map(row => ({ ...row, known: true })),
             ...here.filter(row => !known.has(row.recipe.id)).map(row => ({ ...row, known: false })),
         ];
@@ -696,10 +805,10 @@ export class CraftingDialogComponent {
         const row = this.selected();
         const counts = this.counts();
         if (!row || !counts) return null;
-        return craftability(row.recipe, counts, this.crafting.known(), this.count());
+        return craftability(row.recipe, counts, this.knownFor(row), this.count());
     });
 
-    protected readonly canCraft = computed(() => !this.busy() && this.check()?.ok === true);
+    protected readonly canCraft = computed(() => !this.busy() && !this.selected()?.needsLevel && this.check()?.ok === true);
 
     protected readonly needLines = computed<readonly NeedLine[]>(() => {
         const row = this.selected();
@@ -745,6 +854,7 @@ export class CraftingDialogComponent {
         if (this.busy()) return '';
         const row = this.selected();
         if (!row) return this.t('story.crafting.why.none');
+        if (row.needsLevel) return this.t('story.crafting.why.level', { level: row.needsLevel });
         if (!row.known) return this.t('story.crafting.why.locked');
         const check = this.check();
         if (!check) return this.t('story.crafting.why.loading');
@@ -753,6 +863,12 @@ export class CraftingDialogComponent {
 
     constructor() {
         void this.load();
+        // Another recipe is read from its top.
+        afterRenderEffect(() => {
+            void this.selected()?.recipe.id;
+            const about = this.about()?.nativeElement;
+            if (about) about.scrollTop = 0;
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -816,13 +932,31 @@ export class CraftingDialogComponent {
         this.craftButton()?.nativeElement.focus();
     }
 
+    /** An upgrade is never learned: its id joins the known set by being made. */
+    private knownFor(row: RecipeRow): ReadonlySet<string> {
+        return row.upgradesTo ? new Set([row.recipe.id]) : this.crafting.known();
+    }
+
+    protected opensLine(level: CraftTableLevel): string {
+        return this.t(`story.crafting.upgrade.opens.${level}`);
+    }
+
+    /** The art the row shows: an upgrade shows the table itself. */
+    protected iconOf(row: RecipeRow): string {
+        return row.upgradesTo ? CRAFTING_TABLE_ID : row.recipe.output.id;
+    }
+
     protected rowState(row: RecipeRow): string {
+        if (row.needsLevel) return this.t('story.crafting.row.level', { level: row.needsLevel });
         if (!row.known) return this.t('story.crafting.row.locked');
+        if (!this.counts()) return '';
+        return this.isReady(row) ? this.t('story.crafting.row.ready') : this.t('story.crafting.row.not-ready');
+    }
+
+    /** One craft of this row would go through now. */
+    protected isReady(row: RecipeRow): boolean {
         const counts = this.counts();
-        if (!counts) return '';
-        return craftability(row.recipe, counts, this.crafting.known()).ok
-            ? this.t('story.crafting.row.ready')
-            : this.t('story.crafting.row.not-ready');
+        return !!counts && row.known && !row.needsLevel && craftability(row.recipe, counts, this.knownFor(row)).ok;
     }
 
     /**
@@ -886,6 +1020,7 @@ export class CraftingDialogComponent {
     }
 
     protected outputName(output: CraftOutput): string {
+        if (output.kind === 'level') return this.t('story.crafting.upgrade.name', { level: this.level() + 1 });
         return output.kind === 'accessory' ? this.t(wardrobeKey(output.id)) : this.itemName(output.id);
     }
 
@@ -958,6 +1093,7 @@ export class CraftingDialogComponent {
     private resultSentence(result: CraftResult): string {
         if (result.ok) {
             const output = result.recipe.output;
+            if (result.delivery === 'level') return this.t(DELIVERED.level, { level: this.level() });
             return this.t(DELIVERED[result.delivery], { item: this.outputName(output), qty: output.qty * result.count });
         }
         switch (result.reason) {
@@ -965,6 +1101,8 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.why.locked');
             case 'short':
                 return result.craftability ? this.shortfall(result.craftability) : this.t('story.crafting.error');
+            case 'level':
+                return this.t('story.crafting.why.level', { level: result.recipe ? craftLevelOf(result.recipe) : this.maxLevel });
             case 'owned':
                 return this.t('story.crafting.refused.owned', {
                     item: result.recipe ? this.outputName(result.recipe.output) : '',

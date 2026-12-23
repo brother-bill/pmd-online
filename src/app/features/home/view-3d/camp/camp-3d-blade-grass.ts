@@ -2,7 +2,7 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campGroundCoverOn } from '../../config/camp-ground-cover.config';
+import { campGroundCoverOn, type GroundCoverLook } from '../../config/camp-ground-cover.config';
 import type { CampBiomeBlades } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
@@ -10,6 +10,7 @@ import { clearOfKeepOut } from './camp-3d-foliage';
 import { campGrassShown, grassGround, grassGroundBesideDirt, grassOffDirt, type CampLawn } from './camp-3d-grass';
 import { patchFieldShader, SWAY_MAX, type LambertShader } from './camp-3d-field-shader';
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
+import { InstanceTiles, RANKS, type InstanceTileMesh, type TiledAttribute } from './camp-3d-instance-tiles';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import { LAWN_GROWN, type FoliageUniforms } from './camp-3d-materials';
 import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch, type CampGroundSample } from './camp-3d-lawn-height';
@@ -53,6 +54,10 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   shadow map stay three's own. Blade normals lean to the ground's, so a
  *   blade is lit as the ground beside it is. The wind is value noise
  *   scrolling across the field, times `uWind` (Reduce Motion's 0 holds it).
+ *
+ * - **Far off.** Past `blades.thin.near` from the lens fewer blades are
+ *   drawn, each wider by what is missing, so the lawn covers the ground
+ *   as before; past `simpleFrom` each is of fewer rows (`InstanceTiles`).
  *
  * It casts no shadow and is kept from the AO pass, as the tufts were.
  */
@@ -610,7 +615,7 @@ export function scatterCampBlades(
 }
 
 /** One blade's strip: x across (-1..1, 0 at the tip), y up it (0..1); a quad a row and a pointed tip. */
-export function bladeStrip(segs: number = CAMP_3D.blades.segs): { readonly position: Float32Array; readonly index: Uint16Array } {
+export function bladeStrip(segs: number = CAMP_3D.blades.segs): { readonly position: Float32Array; readonly index: Uint16Array; readonly far: Uint16Array } {
     const position = new Float32Array((segs * 2 + 1) * 3);
     for (let r = 0; r < segs; r++) {
         position.set([-1, r / segs, 0, 1, r / segs, 0], r * 6);
@@ -622,7 +627,10 @@ export function bladeStrip(segs: number = CAMP_3D.blades.segs): { readonly posit
         index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
     index.push((segs - 1) * 2, (segs - 1) * 2 + 1, segs * 2);
-    return { position, index: Uint16Array.from(index) };
+    // Far off: the root, one row half way (a blade of many rows only) and the tip.
+    const mid = Math.floor(segs / 2) * 2;
+    const far = segs > 2 ? [0, 1, mid, 1, mid + 1, mid, mid, mid + 1, segs * 2] : [0, 1, segs * 2];
+    return { position, index: Uint16Array.from(index), far: Uint16Array.from(far) };
 }
 
 const f = (n: number) => n.toFixed(4);
@@ -654,6 +662,7 @@ uniform float uTime;
 uniform float uWind;
 uniform vec3 uFocus;
 uniform vec4 uGrow;
+uniform float uShare;
 varying vec3 vBladeColour;
 varying vec3 vBladeGround;
 varying vec2 vBlade;
@@ -667,7 +676,10 @@ vec3 bgFwd = vec3(-bgSide.z, 0.0, bgSide.x);
 vec3 bgEye = cameraPosition - bgRoot;
 vBladeFade = smoothstep(${f(b.fade.from)}, ${f(b.fade.to)}, length(bgEye) - distance(uFocus, cameraPosition));
 float bgT = position.y;
-float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade) * clamp((uGrow.z - distance(bgRoot.xz, uGrow.xy)) / uGrow.w, 0.0, 1.0);
+float bgKeep = clamp(pow(max(${f(b.thin.near)} / max(length(bgEye), 0.001), 0.0), ${f(b.thin.power)}), ${f(b.thin.floor)}, 1.0);
+float bgRank = floor(aRoot.w / 6.283185) / ${f(RANKS)};
+float bgStay = bgKeep < 1.0 ? clamp((bgKeep - bgRank / uShare) / (bgKeep * ${f(b.thin.band)}), 0.0, 1.0) : 1.0;
+float bgH = bgStay * aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade) * clamp((uGrow.z - distance(bgRoot.xz, uGrow.xy)) / uGrow.w, 0.0, 1.0);
 float bgBend = (aShape.z * ${f(b.lean)} + aShape.w * ${f(b.curve)} * bgT) * bgT;
 float bgGust = campGroundNoise(bgRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
 float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT * aKind.w * ${f(SWAY_MAX)};
@@ -675,7 +687,7 @@ float bgRest = max(1.0 - bgT, 0.0);
 float bgTaper = pow(bgRest, 0.6) * (1.0 + ${f(b.flare)} * bgRest * bgRest * bgRest);
 float bgLeaf = sin(3.14159 * (0.15 + 0.85 * bgT)) * ${f(BROAD_WIDTH)};
 float bgSeed = 0.35 + 0.85 * smoothstep(0.5, 0.75, bgT);
-float bgWidth = (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * mix(mix(bgTaper, bgLeaf, aKind.y), bgSeed, aKind.z);
+float bgWidth = (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * pow(bgKeep, ${f(-b.thin.widen)}) * mix(mix(bgTaper, bgLeaf, aKind.y), bgSeed, aKind.z);
 vec3 bgAt = bgRoot + bgSide * (position.x * bgWidth) + (bgFwd * bgBend + ${windDir3} * bgPush) * bgH;
 bgAt.y += bgH * bgT * (1.0 - 0.4 * (bgBend * bgBend + bgPush * bgPush));
 vec3 bgUp = vec3(aColour.w * 2.0 - 1.0, 0.0, aGround.w * 2.0 - 1.0);
@@ -732,6 +744,8 @@ export const BLADE_SHADER_ANCHORS = {
 /** The blades' own uniform: the straw of a dry tip and a seed head, linear. */
 export interface BladeUniforms {
     readonly uBladeDry: THREE.IUniform<THREE.Color>;
+    /** The share of the laid blades the setting shows (`InstanceTilesOptions.share`): both layers' is the same. */
+    readonly uShare?: THREE.IUniform<number>;
 }
 
 /** Three's Lambert program as the blades' (`onBeforeCompile`'s body, exported for its spec). */
@@ -742,7 +756,7 @@ export function patchBladeShader(
 ): void {
     const vertex = bladeVertex();
     const uGrow = uniforms.uGrow ?? { value: new THREE.Vector4(0, 0, LAWN_GROWN, 1) };
-    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uGrow, uBladeDry: blade.uBladeDry }, {
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uGrow, uBladeDry: blade.uBladeDry, uShare: blade.uShare ?? { value: 1 } }, {
         vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'bgAt',
         fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'bgUv.y',
     });
@@ -757,6 +771,8 @@ export function bladeGrassMaterial(uniforms: FoliageUniforms, blade?: BladeUnifo
 }
 
 export interface CampBladeGrassOptions {
+    /** The ground cover's look, over the camp's own: a season's. */
+    readonly cover?: GroundCoverLook;
     /** What the scatter is seeded from: the camp (its terrain id). */
     readonly seed: string;
     /** Multiplies both layers' counts (`CAMP_3D.blades.count`, `under.count`): the camp's share, or a spec's sliver. */
@@ -769,66 +785,59 @@ export interface CampBladeGrassOptions {
     readonly look?: CampBiomeBlades;
 }
 
-/** One layer's draw: its scatter, its mesh and the attributes it uploads. */
-class BladeDraw {
-    readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
-    private readonly attributes: readonly THREE.InstancedBufferAttribute[];
+/** How far a blade's tip can stand off its root, of its height: every bend, a full gust and a flutter. */
+const BLADE_LEAN = CAMP_3D.blades.lean + CAMP_3D.blades.curve + (CAMP_3D.blades.wind.bend + CAMP_3D.blades.wind.flutter) * SWAY_MAX;
 
-    constructor(readonly scatter: CampBladeScatter, material: THREE.MeshLambertMaterial, readonly triangles: number) {
-        const strip = bladeStrip(LAYERS[scatter.layer].segs);
-        const geometry = new THREE.InstancedBufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(strip.position, 3));
-        // Never read (the shader makes each blade's normal), but three flat-shades
-        // a Lambert geometry with no normal, and that drops the varying the blade's lives in.
-        geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(strip.position.length), 3));
-        geometry.setIndex(new THREE.BufferAttribute(strip.index, 1));
-        const { root, shape, colour, ground, kind } = scatter;
-        // At least one blade's room, so the buffers exist for a camp with none.
-        const room = (array: Float32Array | Uint8Array) => (array.length > 0 ? array : new (array.constructor as Uint8ArrayConstructor)(4));
+/** One layer's draw: its scatter, laid over tiles of ground so the camera culls what it cannot see (`InstanceTiles`). */
+class BladeDraw {
+    private readonly tiles: InstanceTiles;
+    private readonly attributes: readonly TiledAttribute[];
+
+    constructor(readonly scatter: CampBladeScatter, material: THREE.MeshLambertMaterial, readonly triangles: number, share: THREE.IUniform<number>) {
+        const { layer, root, shape, colour, ground, kind } = scatter;
         this.attributes = [
-            new THREE.InstancedBufferAttribute(room(root), 4),
-            new THREE.InstancedBufferAttribute(room(shape), 4, true),
-            new THREE.InstancedBufferAttribute(room(colour), 4, true),
-            new THREE.InstancedBufferAttribute(room(ground), 4, true),
-            new THREE.InstancedBufferAttribute(room(kind), 4, true),
+            { name: 'aRoot', array: root, normalized: false },
+            { name: 'aShape', array: shape, normalized: true },
+            { name: 'aColour', array: colour, normalized: true },
+            { name: 'aGround', array: ground, normalized: true },
+            { name: 'aKind', array: kind, normalized: true },
         ];
-        ['aRoot', 'aShape', 'aColour', 'aGround', 'aKind'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
-        geometry.instanceCount = 0;
-        this.mesh = new THREE.Mesh(geometry, material);
-        this.mesh.name = scatter.layer === 'blades' ? 'camp-3d-grass:blades' : 'camp-3d-grass:under';
-        this.mesh.castShadow = false;
-        this.mesh.receiveShadow = true;
-        // The blades span the whole valley, and the strip's own box is not theirs.
-        this.mesh.frustumCulled = false;
-        this.mesh.visible = false;
+        this.tiles = new InstanceTiles({
+            name: layer === 'blades' ? 'camp-3d-grass:blades' : 'camp-3d-grass:under',
+            strip: bladeStrip(LAYERS[layer].segs),
+            material,
+            size: layer === 'blades' ? CAMP_3D.blades.tile : CAMP_3D.blades.under.tile,
+            margin: { side: BLADE_MAX_HEIGHT * BLADE_LEAN, up: BLADE_MAX_HEIGHT },
+            thin: CAMP_3D.blades.thin,
+            share,
+        }, this.attributes);
     }
 
-    /** Draw `want` blades, scattering on to them first and uploading only what is new. */
+    get mesh(): InstanceTileMesh {
+        return this.tiles.mesh;
+    }
+
+    /** Draw `want` blades, scattering on to them first and laying the tiles out again when there are new ones. */
     show(want: number): void {
         const from = this.scatter.count;
         const to = this.scatter.fillTo(want);
-        if (to > from) {
-            for (const attribute of this.attributes) {
-                // The first upload sends the whole buffer; after it, only what was scattered since.
-                attribute.clearUpdateRanges();
-                attribute.addUpdateRange(from * 4, (to - from) * 4);
-                attribute.needsUpdate = true;
-            }
-        }
-        const drawn = Math.min(want, to);
-        this.mesh.geometry.instanceCount = drawn;
-        this.mesh.visible = drawn > 0;
+        if (to > from) this.tiles.lay(this.attributes, to);
+        this.tiles.show(Math.min(want, to));
     }
 
     get count(): number {
-        return this.mesh.visible ? this.mesh.geometry.instanceCount : 0;
+        return this.tiles.count;
+    }
+
+    dispose(): void {
+        this.tiles.dispose();
     }
 }
 
 export class CampBladeGrass implements CampLawn {
-    /** `camp-3d-grass`, holding the two draws `camp-3d-grass:blades` and `camp-3d-grass:under`. */
+    /** `camp-3d-grass`, holding the two layers `camp-3d-grass:blades` and `camp-3d-grass:under`, each its fullest tile with the others under it. */
     readonly group = new THREE.Group();
-    /** The blades' draw, and the under-layer's. */
+    /** The blades' layer, and the under-layer's: each its first tile (`InstanceTiles.mesh`). */
     readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
     readonly underMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
     readonly meshes: readonly THREE.Mesh[];
@@ -848,8 +857,9 @@ export class CampBladeGrass implements CampLawn {
         this.reading = new CampBladeGround(world, options.keepOut, options.mesh);
         this.scatter = new CampBladeScatter(this.reading, options.seed, max(CAMP_3D.blades.count, 1), { layer: 'blades', look: options.look });
         this.under = new CampBladeScatter(this.reading, options.seed, max(CAMP_3D.blades.under.count, options.look?.under ?? 1), { layer: 'under', look: options.look });
-        this.material = bladeGrassMaterial(uniforms, { uBladeDry: { value: bladeDryColour(options.look) } });
-        this.draws = [new BladeDraw(this.scatter, this.material, BLADE_TRIANGLES), new BladeDraw(this.under, this.material, UNDER_TRIANGLES)];
+        const uShare = { value: 1 };
+        this.material = bladeGrassMaterial(uniforms, { uBladeDry: { value: bladeDryColour(options.look) }, uShare });
+        this.draws = [new BladeDraw(this.scatter, this.material, BLADE_TRIANGLES, uShare), new BladeDraw(this.under, this.material, UNDER_TRIANGLES, uShare)];
         [this.mesh, this.underMesh] = this.draws.map(draw => draw.mesh);
         this.meshes = [this.mesh, this.underMesh];
         this.group.name = 'camp-3d-grass';
@@ -862,7 +872,7 @@ export class CampBladeGrass implements CampLawn {
         for (const draw of this.draws) draw.show(shown ? Math.floor(draw.scatter.max * settings.foliageDensity) : 0);
     }
 
-    /** Blades drawn now, both layers. */
+    /** Blades drawn now, both layers, before the camera culls a tile. */
     get count(): number {
         return this.draws.reduce((sum, draw) => sum + draw.count, 0);
     }
@@ -884,7 +894,7 @@ export class CampBladeGrass implements CampLawn {
 
     dispose(): void {
         this.group.removeFromParent();
-        for (const mesh of this.meshes) mesh.geometry.dispose();
+        for (const draw of this.draws) draw.dispose();
         this.material.dispose();
     }
 }
@@ -900,7 +910,7 @@ export function campLawn(world: CampWorld, uniforms: FoliageUniforms, options: C
     const grass = new CampBladeGrass(world, uniforms, options);
     if (!campGroundCoverOn(options.seed)) return Promise.resolve(grass);
     return import('./camp-3d-ground-cover').then(
-        chunk => new chunk.CampCoveredLawn(grass, new chunk.CampGroundCover(grass.reading, uniforms, { seed: options.seed, share: options.share })),
+        chunk => new chunk.CampCoveredLawn(grass, new chunk.CampGroundCover(grass.reading, uniforms, { seed: options.seed, share: options.share, look: options.cover })),
         () => grass,
     );
 }

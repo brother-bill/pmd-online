@@ -151,7 +151,7 @@ describe('ControlsDialogComponent', () => {
     it('lists every action once, under its surface, with its routes in words', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // Every action, the home's 2D/3D toggle among them: it ships on (ticket #1583, step 3).
+        // Every action, the home's "3D view" among them: it ships on (ticket #1583, step 3).
         expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
         expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
@@ -555,14 +555,14 @@ describe('ControlsDialogComponent', () => {
         expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(['k']);
     });
 
-    it('refuses the home view key for Sprint because the room uses it to switch between 2D and 3D', () => {
+    it('refuses the home view key for Sprint because the room uses it to try 3D again', () => {
         h = render();
         const before = h.bindings.keysFor(INPUT_ACTIONS.SPRINT);
         const viewKey = h.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         startCapture(h, 'Sprint (hold)');
         h.press(viewKey);
         expect(h.bindings.keysFor(INPUT_ACTIONS.SPRINT)).toEqual(before);
-        expect(h.notice()).toContain(`${viewKey.toUpperCase()} is already Switch between the 2D and 3D view in Home plot`);
+        expect(h.notice()).toContain(`${viewKey.toUpperCase()} is already Try the 3D view again in Home plot`);
         expect(h.change('Sprint (hold)').textContent?.trim()).toBe('Cancel');
         expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.SPRINT, { key: viewKey })).toEqual({
             action: INPUT_ACTIONS.HOME_VIEW_3D,
@@ -726,9 +726,9 @@ describe('ControlsDialogComponent', () => {
         });
     });
 
-    it("lists the home's 2D/3D toggle only while its feature is on (ticket #1583)", () => {
+    it("lists the home's 3D view key only while its feature is on (ticket #1583)", () => {
         h = render([{ provide: Home3dOverlayService, useValue: { enabled: () => false } }]);
-        expect(h.el.textContent).not.toContain('Switch between the 2D and 3D view');
+        expect(h.el.textContent).not.toContain('Try the 3D view again');
         // …and its camera, section and all.
         expect(h.el.textContent).not.toContain('3D camera');
         expect(h.el.textContent).not.toContain('Home in 3D');
@@ -736,7 +736,7 @@ describe('ControlsDialogComponent', () => {
         (h.fixture.nativeElement as HTMLElement).remove();
         TestBed.resetTestingModule();
         h = render();
-        const row = h.row('Switch between the 2D and 3D view').textContent ?? '';
+        const row = h.row('Try the 3D view again').textContent ?? '';
         expect(row).toContain(`Keyboard: ${h.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase()}`);
         expect(row).toContain('(L3)');
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());

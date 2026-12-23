@@ -1222,6 +1222,7 @@ const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
         shopWeight: f.shopWeight,
         floorLoot: f.floorLoot,
         lootWeight: f.lootWeight,
+        ...(f.retired && { retired: true, stallWeight: 0 }),
         // One piece, one place (doc 22 §4 inventory truth): a stacked
         // "×3 table" has no meaning once placement moves items out of the
         // bag one at a time.

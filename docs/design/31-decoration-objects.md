@@ -266,6 +266,9 @@ the wiring still to do: `records/handoffs/2026-11-18-flower-growing-v2.md`.
   best can also starts the **radiant** chain: a `222` bloom watered with it
   that breeds or clones gives a radiant seed (genes `'222+'`), a trait drawn
   with a sparkle (2D) and a gold ring (3D), with its own Ledger entry.
+- **The gold rose** (owner, 2026-12-22) comes only from two black roses. Black
+  is `202`, which breeds true. When two black roses breed, the seed is gold
+  with `specialCrossChance` and is stored as `'202*'` (`crossFlowers`).
 - **Friends' water** raises tonight's chance (the owner applies it).
 - **Weeds** sprout beside a flower left dry; pulling them pays Plant Fiber.
   Now and then the patch that comes up is a **clover patch**, drawn with a
@@ -391,7 +394,7 @@ the pieces §3 names in the dump.
 ## 8. Open items
 
 - #1519 done: the Flowers v2 strips drawn and the 19 models posed, the "next ticket" §2.4 names.
-- none (proposed as a fleet ticket by job 10667) The first-seed sources of §2.4 other than the shop: `FlowerFirstSeed` kinds `dungeon`, `fishing`, `resident` and `story` in `flower-species.config.ts`. Only `shop` is wired, so the twelve new breeds can only be reached through a gift, a trade or the Dev tools.
+- none (proposed as a fleet ticket by job 10667) The first-seed sources of §2.4 other than the shop: `FlowerFirstSeed` kinds `dungeon`, `fishing`, `resident` and `story` in `flower-species.config.ts`. Since 2026-12-22 the nine breeds nothing handed out rotate through the garden shelf (`rotation`, `flowerSeedShelf`), three a day, so the other kinds are extras and no longer the only way in.
 - none (owned by doc 42, the art backlog) The nine stand-ins §7 still lists (four wallpapers, five floors, all "lift").
 - none (operator-side, in `~/pokemon-assets`, outside this repository) D5's pipeline changes (§4).
 - none (parked by the owner; doc 22 §3.3 owns the autotiler) The 47-rule autotiler for square rooms (§4, "Parked").

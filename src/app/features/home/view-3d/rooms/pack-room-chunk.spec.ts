@@ -1,0 +1,42 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { appSourceFiles } from '../../../../../testing/app-sources';
+
+/**
+ * The furnished rooms cost a player nothing: the stage is three.js and only
+ * ever a dynamic import made by the dialog, and the dialog only ever one made
+ * by its opener. And the bought files stay on the developer's computer.
+ */
+const APP = join(process.cwd(), 'src/app');
+
+function importers(module: string): { file: string; dynamic: boolean }[] {
+    return appSourceFiles(APP, { extensions: ['.ts'] })
+        .filter(path => !path.endsWith('.spec.ts'))
+        .flatMap(path => {
+            const source = readFileSync(path, 'utf-8');
+            const found: { file: string; dynamic: boolean }[] = [];
+            for (const match of source.matchAll(/(import\s+type[^;]*?from\s+|import\(\s*|from\s+)['"]([^'"]+)['"]/g)) {
+                if (!match[2].endsWith(`/${module}`) || match[1].startsWith('import type')) continue;
+                found.push({ file: path.split('/').at(-1)!, dynamic: match[1].startsWith('import(') });
+            }
+            return found;
+        });
+}
+
+describe('the furnished rooms chunk', () => {
+    it('loads the stage and the dialogs only on demand', () => {
+        expect(importers('pack-room-stage')).toEqual([{ file: 'room-view.component.ts', dynamic: true }]);
+        expect(importers('pack-room-editor')).toEqual([{ file: 'pack-room-stage.ts', dynamic: false }]);
+        expect(importers('pack-room-pieces').map(({ file }) => file).sort()).toEqual(['pack-room-set.ts', 'pack-room-stage.ts']);
+        expect(importers('pack-room-set').map(({ file }) => file).sort()).toEqual(['pack-room-editor.ts', 'pack-room-stage.ts']);
+        expect(importers('wares-shop-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }]);
+        expect(importers('pack-room-dialog.component')).toEqual([{ file: 'open-pack-room.ts', dynamic: true }]);
+    });
+
+    it('reads the files from this computer only', () => {
+        const source = readFileSync(join(APP, 'features/dev-tools/lib/pack-room/pack-room.ts'), 'utf-8');
+        expect(source).toContain("PACK_ROOM_URL = 'http://localhost:8098/rooms/'");
+    });
+});

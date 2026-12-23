@@ -1917,14 +1917,14 @@
                 "learned": "📜 Learned: {{name}}"
             },
             "title": "Crafting",
-            "stations": "Crafting stations",
+            "stations": "Kinds of work",
             "station": {
-                "table": "Crafting Table",
-                "anvil": "Anvil",
-                "spinning": "Spinning Wheel",
-                "loom": "Loom",
-                "sewing": "Sewing Machine",
-                "potter": "Potter's Wheel"
+                "table": "Woodwork",
+                "anvil": "Metal",
+                "spinning": "Yarn",
+                "loom": "Weaving",
+                "sewing": "Sewing",
+                "potter": "Clay and glass"
             },
             "recipes": "Recipes",
             "empty": "This station has no recipes yet.",
@@ -1933,7 +1933,8 @@
                 "not-ready": "Not ready",
                 "locked": "Locked: from a recipe scroll",
                 "many": "{{item}} x{{qty}}",
-                "undiscovered": "Undiscovered {{category}}"
+                "undiscovered": "Undiscovered {{category}}",
+                "level": "Needs level {{level}}"
             },
             "makes": "Makes {{qty}}",
             "source": {
@@ -1955,14 +1956,16 @@
                 "locked": "Learn this recipe from a recipe scroll first.",
                 "tools": "Needs {{tools}}.",
                 "short": "Not enough {{items}}.",
-                "short-item": "{{item}} ({{have}} of {{need}})"
+                "short-item": "{{item}} ({{have}} of {{need}})",
+                "level": "Upgrade the Crafting Table to level {{level}} first."
             },
             "announce": {
                 "bag": "Crafted {{qty}} {{item}}.",
                 "storage": "Crafted {{qty}} {{item}}. It went to storage.",
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
-                "wardrobe": "Crafted {{item}}. It is in your wardrobe now."
+                "wardrobe": "Crafted {{item}}. It is in your wardrobe now.",
+                "upgraded": "The Crafting Table is now level {{level}}!"
             },
             "refused": {
                 "owned": "You already own {{item}}.",
@@ -1996,7 +1999,7 @@
             },
             "from": {
                 "line": "Get it: {{sources}}",
-                "craft": "make it at the {{stations}}",
+                "craft": "craft it under {{stations}}",
                 "haul": "clears in {{biomes}} dungeons",
                 "fishing": "fishing at the pond",
                 "workshop": "Kecleon's workshop shelf",
@@ -2034,6 +2037,15 @@
                 "room": "Room for {{max}} in your bag and storage.",
                 "owed": "No room in your bag or storage. You can still make one; it will wait for you in town.",
                 "stack": "Up to {{max}} at a time: one full stack."
+            },
+            "level": "Crafting Table: level {{level}} of {{max}}",
+            "upgrade": {
+                "name": "Upgrade to level {{level}}",
+                "action": "Upgrade",
+                "opens": {
+                    "2": "Opens Metal, Yarn, Weaving, and Clay and glass.",
+                    "3": "Opens Sewing, and the orbs and drinks under Clay and glass."
+                }
             }
         },
         "wardrobe": {
@@ -2116,7 +2128,7 @@
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
-                "craft": "Made at the {{station}}, once a recipe scroll teaches you how"
+                "craft": "Craft it under {{station}}, once a recipe scroll teaches you how"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -6089,7 +6101,7 @@
                 "palette-empty": "No furniture yet. Sudowoodo sells it at his stall on your camp, beside the west road.",
                 "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
                 "art-pending": "no art yet",
-                "2d-only": "Some pieces can only be placed in the 2D view.",
+                "2d-only": "Some pieces have no 3D model yet, so they stay in the Bag.",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
                 "row-set": "{{set}} set",
                 "swatch-label": "{{item}}, {{section}}",
@@ -6983,11 +6995,16 @@
             },
             "view3d": {
                 "title": "Your home in 3D",
-                "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
-                "to-2d": "2D view",
+                "intro": "Decorate your room in 3D.",
                 "loading": "Building the room.",
-                "fallback": "The 3D view stopped working, so you are in the 2D view.",
+                "fallback": "The 3D view stopped working, so this is the 2D view for now.",
                 "fallback-dismiss": "OK",
+                "only-2d": {
+                    "camp": "Your device can't show your camp in 3D, so you're seeing a simple camp you can't decorate. Please report a bug so we can see whether we can support your device.",
+                    "camp-failed": "The 3D view stopped working, so you're seeing a simple camp you can't decorate. Try 3D again, or report a bug so we can see whether we can support your device.",
+                    "room": "Your device can't show your room in 3D, so you're seeing a simple room you can't decorate. Please report a bug so we can see whether we can support your device.",
+                    "room-failed": "The 3D view stopped working, so you're seeing a simple room you can't decorate. Try 3D again, or report a bug so we can see whether we can support your device."
+                },
                 "recentre": "Recenter camera",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",
@@ -7004,18 +7021,19 @@
                 "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
                 "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
-                "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact and {{view}} to return to 2D.",
+                "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact.",
                 "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
                 "camp": {
                     "description": "{{camp}} in three dimensions, a preview.",
                     "loading": "Building the camp.",
-                    "to-3d": "3D view (preview)",
                     "hud-focus": "On-screen buttons",
                     "turn-left": "Turn camera left",
                     "turn-right": "Turn camera right",
-                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
+                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, and {{turnLeft}} and {{turnRight}} to turn the camera.",
                     "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
-                }
+                },
+                "to-3d": "3D view",
+                "retry": "Try 3D again"
             },
             "yard": {
                 "title": "Yard upgrades",
@@ -7861,6 +7879,21 @@
                 "stepDown": {
                     "line": "This 3D view was running slowly, so Auto lowered the video quality to {{preset}}. You can change it in Settings, under Video.",
                     "dismiss": "OK"
+                },
+                "performance": {
+                    "label": "Show performance",
+                    "hint": "A small panel with the frame rate, and what the 3D view draws: triangles, draw calls, quality, and resolution.",
+                    "hintKey": "A small panel with the frame rate, and what the 3D view draws: triangles, draw calls, quality, and resolution. {{key}} turns it on or off anywhere.",
+                    "on": "Performance panel on",
+                    "off": "Performance panel off",
+                    "fps": "{{fps}} FPS (1% low: {{low}})",
+                    "frame": "{{ms}} ms per frame",
+                    "triangles": "{{value}} triangles",
+                    "draws": "{{value}} draw calls",
+                    "quality": "Quality: {{preset}}",
+                    "qualityAuto": "Quality: {{preset}} (Auto)",
+                    "resolution": "{{width}} × {{height}} px",
+                    "no3d": "No 3D view here"
                 }
             },
             "controls": {
@@ -7930,6 +7963,12 @@
                         "keyboard": "Shift+1–8 · Page Up / Page Down on the bar for the rest of the bag",
                         "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad · LT / RT on the bar for the rest of the bag",
                         "touch": "Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag"
+                    },
+                    "performance": {
+                        "label": "Show performance",
+                        "keyboard": "Ctrl + Shift + F",
+                        "gamepad": "Settings → Video → Show performance",
+                        "touch": "Settings → Video → Show performance"
                     }
                 },
                 "change": "Change controls…",
@@ -8707,8 +8746,8 @@
             "workshop": {
                 "scroll": {
                     "name": "{{item}} recipe",
-                    "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at the station the recipe names.",
-                    "bought": "Learned the {{name}}! It is in the crafting list at its station."
+                    "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at your Crafting Table.",
+                    "bought": "Learned the {{name}}! It is in the crafting list."
                 }
             },
             "wares": {
@@ -8789,7 +8828,8 @@
             "emote": {
                 "who": "your {{species}}",
                 "whoAny": "your Pokémon",
-                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. The face is this Pokémon’s alone: another one needs its own.",
+                "face": "{{species}}’s face",
                 "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
                 "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
                 "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
@@ -9404,6 +9444,7 @@
                 "hintTouch": "Tap an emote · tap outside to cancel",
                 "pickerLabel": "Choose an emote for this slot",
                 "pickerFor": "Slot {{n}}",
+                "notTheirs": "{{emote}}: not bought for {{species}} yet",
                 "clear": "(leave empty)",
                 "arrange": "Arrange",
                 "arrangePick": "Pick a slot",
@@ -9664,7 +9705,7 @@
                 "have": "You have: {{list}}"
             },
             "sources": {
-                "line": "You still need: {{list}}. Stations and tools are on the Workshop shelf at Sudowoodo Wares.",
+                "line": "You still need: {{list}}. The Crafting Table and tools are on the Workshop shelf at Sudowoodo Wares.",
                 "part": "{{item}} ({{where}})",
                 "where": "{{station}}, from {{inputs}}",
                 "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
@@ -11506,7 +11547,7 @@
                 "fishingLeave": "Leave the lake",
                 "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
-                "homeView3d": "Switch between the 2D and 3D view",
+                "homeView3d": "Try the 3D view again",
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
                 "homeCameraRecentre": "3D camera: recenter",
@@ -11524,7 +11565,8 @@
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",
                 "bagSort": "Sort the bag",
-                "audioMute": "Mute or unmute all sound"
+                "audioMute": "Mute or unmute all sound",
+                "performanceOverlay": "Show or hide performance"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -21765,6 +21807,7 @@
             "furniture": "Grant every furniture piece",
             "swatches": "Grant starter wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
+            "craftingKit": "Grant the Crafting Table, tools, recipes and materials",
             "plant": "Plant a starter garden (needs the plot open)",
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
@@ -21839,7 +21882,9 @@
             "colliderMarkers": "Collider markers",
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
-            "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it."
+            "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it.",
+            "classicCamp": "Old art",
+            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
@@ -22076,6 +22121,495 @@
             "title": "Music page",
             "open": "Music page: every track, where it plays, vibes",
             "openHint": "Play any track, see every scene and story point that uses it, and keep your tags and vibe notes. Export gives them to the operator."
+        },
+        "tabs": {
+            "label": "Dev tools sections",
+            "story": "Story",
+            "player": "Player",
+            "home": "Home",
+            "world": "World",
+            "previews": "Previews",
+            "system": "System"
+        },
+        "previews": {
+            "label": "Preview",
+            "loading": "Loading…",
+            "models": "3D models",
+            "pieces": "Pack pieces",
+            "piecesOpen": "Open the pack board (new tab)",
+            "piecesHint": "Every piece of the furniture pack in 3D beside today's furniture, with Keep, Replace and Drop. Runs only on the computer that has the pack.",
+            "furniture3d": "Furniture in 3D",
+            "assets": "Sprite sheets",
+            "assetsHint": "Every sheet the game loads: the map lists them, the gallery plays them.",
+            "tab": {
+                "models": "3D models",
+                "pieces": "Pack pieces",
+                "furniture3d": "Furniture 3D",
+                "sprites": "Pokémon",
+                "maps": "Maps",
+                "assets": "Sheets",
+                "rooms": "Rooms"
+            }
+        },
+        "season": {
+            "label": "Season",
+            "calendar": "Calendar",
+            "spring": "Spring",
+            "summer": "Summer",
+            "autumn": "Fall",
+            "winter": "Winter"
+        }
+    },
+    "packRooms": {
+        "title": "Furnished rooms",
+        "open": "Open the furnished rooms",
+        "hint": "The furniture pack's own rooms in the game's 3D view, with the game's lights and Pokémon. Runs only on the computer that has the pack.",
+        "locked": "The furnished rooms are a developer tool: they need the Dev tools gate.",
+        "list": "Rooms",
+        "stage": "The chosen room",
+        "stageShows": "A 3D view of {{name}}",
+        "walker": "Who walks the room",
+        "follow": "Follow the Pokémon up close",
+        "numbered": "{{name}} {{number}}",
+        "name": {
+            "apartment": "Joined: apartment",
+            "house": "Joined: large house",
+            "livingRoom": "Living room",
+            "bedroom": "Bedroom",
+            "kitchen": "Kitchen",
+            "bathroom": "Bathroom",
+            "kidsRoom": "Kids' room",
+            "library": "Library",
+            "gameRoom": "Game room",
+            "lounge": "Lounge",
+            "gym": "Gym",
+            "laundry": "Laundry",
+            "gardenRoom": "Garden room",
+            "nursery": "Nursery",
+            "study": "Study",
+            "office": "Office",
+            "sewingRoom": "Sewing room",
+            "garage": "Garage",
+            "greenhouse": "Greenhouse",
+            "garden": "Garden",
+            "frontYard": "Front yard",
+            "backyard": "Backyard",
+            "beautySalon": "Beauty salon",
+            "cafe": "Café",
+            "bakery": "Bakery",
+            "donutShop": "Donut shop",
+            "iceCreamShop": "Ice cream shop",
+            "sweetShop": "Candy shop",
+            "pizzeria": "Pizzeria",
+            "burgerShop": "Burger shop",
+            "hotDogShop": "Hot dog shop",
+            "restaurant": "Restaurant",
+            "bar": "Bar",
+            "bookShop": "Bookshop",
+            "clothesShop": "Clothes shop",
+            "cosmeticsShop": "Cosmetics shop",
+            "flowerShop": "Flower shop",
+            "greengrocer": "Greengrocer",
+            "supermarket": "Supermarket",
+            "hardwareShop": "Hardware shop",
+            "bikeShop": "Bike shop",
+            "musicShop": "Music shop",
+            "petShop": "Pet shop",
+            "sportsShop": "Sports shop",
+            "toyShop": "Toy shop",
+            "artGallery": "Art gallery",
+            "artStudio": "Art studio",
+            "museum": "Museum",
+            "observatory": "Observatory",
+            "photoStudio": "Photo studio",
+            "theater": "Theater",
+            "cinema": "Movie theater",
+            "boxOffice": "Box office",
+            "circus": "Circus",
+            "stadium": "Stadium",
+            "yogaStudio": "Yoga studio",
+            "classroom": "Classroom",
+            "kindergarten": "Kindergarten",
+            "meetingRoom": "Meeting room",
+            "bank": "Bank",
+            "bankVault": "Bank vault",
+            "barbershop": "Barbershop",
+            "carWorkshop": "Car workshop",
+            "dentist": "Dentist",
+            "farm": "Farm",
+            "fireStation": "Fire station",
+            "gasStation": "Gas station",
+            "hospital": "Hospital",
+            "hotel": "Hotel",
+            "pharmacy": "Pharmacy",
+            "policeStation": "Police station",
+            "postOffice": "Post office",
+            "tailor": "Tailor",
+            "warehouse": "Warehouse",
+            "hall": "Entrance hall"
+        },
+        "status": {
+            "loading": "Loading {{name}}…",
+            "shown": "{{name}}",
+            "unreachable": "The pack server did not answer. Allow this page to reach your local network if the browser asks, or open the game at {{url}} instead.",
+            "failed": "Room file {{file}} did not load."
+        },
+        "walk": "Walk",
+        "use": {
+            "open": "Open it: click, or press Enter",
+            "close": "Close it: click, or press Enter",
+            "turn": "Turn it: click, or press Enter",
+            "sit": "Sit down: click, or press Enter",
+            "lie": "Lie down: click, or press Enter",
+            "rise": "Get up: press Enter, or walk",
+            "seated": "Look around: arrows or WASD. Get up: press Enter, or click the floor",
+            "face": "Look the other way: click, or use the arrows. Get up: press Enter",
+            "lightOn": "Light on: click, or press Enter",
+            "lightOff": "Light off: click, or press Enter",
+            "pick": "Choose it: click",
+            "place": "Put it down: click, or press Enter. Put it back: Escape",
+            "blocked": "It does not fit there",
+            "drag": "Move it: drag it, or an arrow on it",
+            "look": "See its price: click",
+            "slide": "Slide it: drag, or click for one step",
+            "spin": "Turn it: drag, or click for one step",
+            "talk": "Talk: click, or press Enter"
+        },
+        "decor": {
+            "hand": "Pick up / put down",
+            "pieces": "Pieces of the pack",
+            "search": "Find a piece",
+            "loading": "Loading the pieces…",
+            "count": "{{from}}–{{to}} of {{total}} pieces",
+            "none": "Nothing chosen",
+            "chosen": "Chosen: {{name}}",
+            "holding": "In hand: {{name}}",
+            "notAdded": "{{name}} did not load",
+            "fine": "Fine steps",
+            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "act": {
+                "next": "Next piece",
+                "turnLeft": "Turn piece left",
+                "turnRight": "Turn piece right",
+                "moveLeft": "Move left",
+                "moveRight": "Move right",
+                "moveAway": "Move away",
+                "moveNear": "Move closer",
+                "raise": "Raise",
+                "lower": "Lower",
+                "putAway": "Put away",
+                "undo": "Undo",
+                "startOver": "Start over",
+                "take": "Pick up / put down",
+                "save": "Save",
+                "discard": "Discard"
+            },
+            "page": "Page {{page}} of {{pages}}",
+            "pageBack": "Previous page",
+            "pageOn": "Next page",
+            "partOf": "Part of: {{set}}",
+            "size": "{{w}} × {{d}} × {{h}} m",
+            "pieceActs": "Move {{name}}",
+            "changes": "Changes",
+            "unsaved": "Changes not saved",
+            "allSaved": "Everything is saved",
+            "room": "The whole room",
+            "shuffle": "Decorate for me",
+            "shuffling": "Decorating…",
+            "notShuffled": "The furniture did not load",
+            "actsBack": "Earlier buttons",
+            "actsOn": "More buttons",
+            "fineInfo": "Fine steps: every nudge and turn is much smaller",
+            "choose": "Click a piece in the room to see it here."
+        },
+        "leave": {
+            "title": "Save your changes?",
+            "body": "You changed this room and have not saved it.",
+            "save": "Save",
+            "discard": "Discard",
+            "stay": "Keep decorating"
+        },
+        "wares": {
+            "open": "Open Sudowoodo Wares (preview)",
+            "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
+            "title": "Sudowoodo Wares (preview)",
+            "next": "Next piece",
+            "keys": "Click the floor to walk, or a piece to see it. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
+            "details": "The chosen piece",
+            "shelves": "What to browse",
+            "shelf": {
+                "today": "Today",
+                "room": "This room",
+                "all": "All",
+                "tracked": "Tracked"
+            },
+            "choose": "Walk around and press anything to see its price.",
+            "closer": "Look closer",
+            "price": "{{price}} Poké",
+            "alike": "More like it",
+            "alikeBack": "All pieces",
+            "track": "Track",
+            "tracked": "Tracked",
+            "noneTracked": "Nothing tracked yet. Choose a piece and press Track, here or while decorating.",
+            "floorMixed": "More rooms",
+            "floor": "Shop: {{name}}",
+            "whyNot": {
+                "preview": "Nothing can be bought in this preview yet.",
+                "tomorrow": "Not for sale today. Back tomorrow.",
+                "later": "Not for sale today. Back in {{days}} days."
+            },
+            "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
+            "back": "Back to the shop",
+            "talk": "Talk to Sudowoodo",
+            "buy": "Buy",
+            "furniture": "Furniture",
+            "looks": "Walls and floors",
+            "looksInfo": "Tried on the room you are in, until you leave this floor.",
+            "todayInfo": "The shop offers other things every day. Everything comes back; track a piece to find it when it does.",
+            "left": "New things in {{hours}} h {{minutes}} min",
+            "featured": "Today's room: {{room}}",
+            "trackRoom": "Track this room",
+            "trackRoomInfo": "Everything in this room is marked in Sudowoodo's shop, and the shop tells you how much of it is for sale each day.",
+            "trackedRooms": "Tracked rooms",
+            "designToday": "{{room}}: {{today}} of {{total}} for sale today",
+            "forDesign": "For your room: {{room}}"
+        },
+        "panel": {
+            "label": "The side panel",
+            "hide": "Hide the panel",
+            "show": "Show the panel",
+            "pieces": "Furniture",
+            "options": "View"
+        },
+        "extra": {
+            "campSpring": "Camp in spring",
+            "campSummer": "Camp in summer",
+            "campAutumn": "Camp in fall",
+            "campWinter": "Camp in winter",
+            "campSpringMixed": "Camp in spring: ours and the pack",
+            "campSpringOwn": "Camp in spring: only our models",
+            "campSummerMixed": "Camp in summer: ours and the pack",
+            "campSummerOwn": "Camp in summer: only our models",
+            "campAutumnMixed": "Camp in fall: ours and the pack",
+            "campAutumnOwn": "Camp in fall: only our models",
+            "campWinterMixed": "Camp in winter: ours and the pack",
+            "campWinterOwn": "Camp in winter: only our models",
+            "treeColors": "Tree colors",
+            "nature": "Pack: Nature",
+            "beach": "Pack: Beach",
+            "christmas": "Pack: Christmas",
+            "farmPack": "Pack: Farm",
+            "food": "Pack: Food",
+            "obstacles": "Pack: Obstacle course",
+            "officePack": "Pack: Office",
+            "adventure": "Pack: Adventure",
+            "school": "Pack: School",
+            "transport": "Pack: Transport",
+            "warehousePack": "Pack: Warehouse"
+        },
+        "searchRooms": "Find a room",
+        "noRoom": "No room has that name.",
+        "aisles": {
+            "seats": "Sofas and chairs",
+            "beds": "Beds and pillows",
+            "tables": "Tables and desks",
+            "storage": "Shelves and storage",
+            "lights": "Lights",
+            "walls": "Walls and windows",
+            "floors": "Rugs and mats",
+            "plants": "Plants and garden",
+            "kitchen": "Kitchen",
+            "food": "Food and drink",
+            "bath": "Bath and laundry",
+            "electronics": "Electronics",
+            "books": "Books and stationery",
+            "play": "Toys, sport and art",
+            "clothes": "Clothes and sewing",
+            "pets": "Pets",
+            "work": "Work and tools",
+            "label": "Kind of furniture",
+            "before": "Earlier kinds",
+            "after": "More kinds",
+            "all": "All",
+            "none": "Nothing has that name."
+        },
+        "design": {
+            "1": "My design room 1",
+            "2": "My design room 2",
+            "note": "Only you see this room. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
+        },
+        "allKinds": "All rooms",
+        "kindCount": "{{kind}} ({{count}})",
+        "home": {
+            "name": "My big home (test)",
+            "tab": "Rooms",
+            "label": "Floor plan",
+            "wide": "Width",
+            "deep": "Depth",
+            "less": {
+                "wide": "Narrower",
+                "deep": "Less deep"
+            },
+            "more": {
+                "wide": "Wider",
+                "deep": "Deeper"
+            },
+            "meters": "{{size}} m",
+            "walls": "Walls",
+            "floor": "Floor",
+            "kind": "Room type",
+            "add": {
+                "left": "Build a room to the left",
+                "right": "Build a room to the right",
+                "back": "Build a room behind",
+                "front": "Build a room in front"
+            },
+            "side": {
+                "left": "Left wall",
+                "right": "Right wall",
+                "back": "Back wall",
+                "front": "Front wall"
+            },
+            "toRoom": "{{side}}, to {{room}}",
+            "remove": "Remove this room",
+            "kept": "This room holds the home together, so it stays.",
+            "has": "In this wall",
+            "way": {
+                "whole": "Plain",
+                "window": "Window",
+                "door": "Doorway",
+                "arch": "Wide arch",
+                "none": "Open"
+            },
+            "slideBack": "Slide the opening back",
+            "slideOn": "Slide the opening on",
+            "move": "Move the wall",
+            "out": "Push out",
+            "in": "Pull in",
+            "windows": "Windows",
+            "looks": "Wall looks",
+            "everywhere": "Use on all walls of this room",
+            "nth": {
+                "wall": "Wall look {{number}}",
+                "floor": "Floor {{number}}",
+                "window": "Window {{number}}"
+            },
+            "short": {
+                "between": "This wall is too short for a doorway. Make the rooms meet along more of it.",
+                "outside": "This wall is too short for a window."
+            },
+            "hint": "Press a room to choose it. Drag its gold edges to resize it, or press + to build another.",
+            "roomIs": "Room type: {{room}}",
+            "kindInfo": "What this room is for. \"Decorate for me\" fills it with furniture of this type. It changes nothing else.",
+            "size": "Size",
+            "sizeInfo": "Half a meter a press. A wall between two rooms moves for both of them.",
+            "wallsInfo": "Choose a wall here, or click it in the room. Each side of a wall can have its own look.",
+            "slide": "Move the opening"
+        },
+        "roomBack": "Previous room: {{name}}",
+        "roomOn": "Next room: {{name}}",
+        "own": "Mine",
+        "joined": "Homes of the pack",
+        "idea": {
+            "label": "An idea for this room",
+            "keep": "Keep it",
+            "another": "Another",
+            "back": "Go back"
+        },
+        "menu": {
+            "close": "Close",
+            "act": {
+                "open": "Open",
+                "close": "Close it",
+                "turn": "Turn it",
+                "sit": "Sit down",
+                "lie": "Lie down",
+                "lightOn": "Light on",
+                "lightOff": "Light off",
+                "rise": "Get up",
+                "seated": "Get up",
+                "face": "Look the other way",
+                "talk": "Talk to Sudowoodo"
+            },
+            "noUse": "Nothing to use here"
+        },
+        "about": "About: {{name}}",
+        "clearSearch": "Clear the search",
+        "controls": {
+            "keys": {
+                "walk": {
+                    "does": "Walk, or move a piece",
+                    "press": "Arrows, WASD"
+                },
+                "use": {
+                    "does": "Use, pick up, put down",
+                    "press": "Enter"
+                },
+                "turnPiece": {
+                    "does": "Turn a piece",
+                    "press": "Comma, period"
+                },
+                "raise": {
+                    "does": "Raise or lower a piece",
+                    "press": "Page Up, Page Down"
+                },
+                "away": {
+                    "does": "Put a piece away",
+                    "press": "Delete"
+                },
+                "undo": {
+                    "does": "Undo",
+                    "press": "Ctrl+Z"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "Drag, or Q and E"
+                },
+                "slideView": {
+                    "does": "Slide the view",
+                    "press": "Right-drag"
+                },
+                "zoom": {
+                    "does": "Zoom",
+                    "press": "Mouse wheel"
+                }
+            },
+            "touch": {
+                "choose": {
+                    "does": "Choose a piece",
+                    "press": "Tap it, then drag"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "One finger"
+                },
+                "zoom": {
+                    "does": "Slide or zoom",
+                    "press": "Two fingers"
+                },
+                "walk": {
+                    "does": "Walk",
+                    "press": "Tap the floor"
+                }
+            },
+            "pad": {
+                "walk": {
+                    "does": "Walk, or slide a piece",
+                    "press": "Left stick"
+                },
+                "turnView": {
+                    "does": "Turn the view",
+                    "press": "Right stick"
+                },
+                "zoom": {
+                    "does": "Zoom",
+                    "press": "Triggers"
+                },
+                "reset": {
+                    "does": "Reset the view",
+                    "press": "Press the right stick"
+                }
+            }
         }
     },
     "site_home": {

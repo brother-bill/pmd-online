@@ -5,17 +5,14 @@ import { pmdGenerations } from '../../lib/pokemon-data/pmd-generations';
 import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 
 /**
- * The starter's tent (ticket #1583, part 4).
+ * The starter lines with their own 3D camp models (ticket #1583, part 4;
+ * #2474): a tent at tier 0 (`house_tent_<starter>`) and a house from the deed
+ * (`house_h1sNN`), picked by the hero's line.
  *
- * Playtest: "from outside, the starter home should be a tent themed on the
- * player's starter." So the tier-0 campsite is not one tent but sixteen, one
- * per species in the first column of the quiz's `nature_to_pokemon`
- * (`game-config.ts`), which was every starter the quiz gave until the player
- * chose between both of a nature's pair (owner 2026-12-02). The second column
- * adds three species no line here holds (Eevee, Skitty and Vulpix): their
- * heroes get the plain tent and house until they have art of their own
- * (`STARTER_HOMES_AWAITING_ART`). The one standing on the plot is picked by
- * the hero's line.
+ * **A closed list: adding a starter needs nothing here.** In 2D every camp
+ * draws the plain tent and the plain house (owner 2026-12-21, `drawableHouse`),
+ * and a hero on no line below stands the plain models in 3D too, as Eevee,
+ * Skitty, Vulpix and Klefki do.
  *
  * Keyed by evolution LINE, not by species, because the hero is the quiz
  * starter's roster entry and that entry evolves: a Charizard hero still
@@ -47,34 +44,7 @@ export const STARTER_HOME_FAMILIES = {
     phanpy: ['Phanpy', 'Donphan'],
 } as const satisfies Record<string, readonly string[]>;
 
-/**
- * The quiz heroes with no themed tent or house yet (checked against the live
- * `objects/manifest.json` on 2026-12-02: no `Tent_*` and no `House_Hero_*`
- * sheet for any of the three). Their heroes stand the plain tent and, from
- * the deed, the plain house. No placeholder is shipped for them: a line joins
- * `STARTER_HOME_FAMILIES` (and `HERO_HOUSE_CODES`, `house-registry.ts`) only
- * once its sheets are on the CDN, the art `awaitedStarterHomeSheets` names.
- * `starter-home.config.spec.ts` fails a quiz hero that is in neither list.
- *
- * When the art lands, each line lists every stage from its base, as the
- * others do: Eevee and its eight evolutions, Skitty and Delcatty, Vulpix and
- * Ninetales.
- */
-export const STARTER_HOMES_AWAITING_ART = ['Eevee', 'Skitty', 'Vulpix'] as const;
-
-/**
- * The `objects/` sheets a starter line's tent and tier-1 house are drawn
- * from: exactly the keys `house-registry.ts` builds for a themed line
- * (`starterTent`, `heroHouse`), so the art the operator makes for a waiting
- * line is these, in the existing sets' geometry (tent: one 120² frame, drawn
- * at 80²; house: the 448×336 sheet of 112² cells, rows closed / ajar / open,
- * four night-flicker columns, a day sheet and its night twin).
- */
-export function awaitedStarterHomeSheets(species: string): string[] {
-    return [`Tent_${species}.None`, `House_Hero_${species}_V1.None`, `House_Hero_${species}_V1.Night`];
-}
-
-/** One themed tent per starter line, named for the starter itself. */
+/** One theme per line above, named for the starter itself. */
 export type StarterHomeTheme = keyof typeof STARTER_HOME_FAMILIES;
 
 /** Every theme, in the table's own order (the quiz's starter order). */
@@ -83,7 +53,7 @@ export const STARTER_HOME_THEMES = Object.keys(STARTER_HOME_FAMILIES) as Starter
 /**
  * Whose line `species` is on, or undefined for a species no starter line
  * holds — a debug recruit standing in as hero, a save from before the quiz.
- * Those get the plain tent, which is what every camp had before this.
+ * Those stand the plain tent and house, in 3D as well as 2D.
  */
 export function starterHomeTheme(species: string | undefined): StarterHomeTheme | undefined {
     if (!species) return undefined;
@@ -94,10 +64,9 @@ export function starterHomeTheme(species: string | undefined): StarterHomeTheme 
 
 /**
  * The GROUND the starter home stands on (owner 2026-10-13): the camp nearest
- * the partner's own friend area. `starterHomeTheme()` above is the hero's
- * TENT; the ground under it follows the PARTNER, so a Charmander hero
- * with a Pikachu partner pitches the Charmander tent in the Forest Clearing,
- * the camp nearest Energetic Forest.
+ * the partner's own friend area. The ground follows the PARTNER, so a
+ * Charmander hero with a Pikachu partner pitches their tent in the Forest
+ * Clearing, the camp nearest Energetic Forest.
  *
  * The partner's own Rescue Team row first, then its own primary type's
  * fallback zone. Deliberately NOT `friendAreaFor()`: there is no ancestor

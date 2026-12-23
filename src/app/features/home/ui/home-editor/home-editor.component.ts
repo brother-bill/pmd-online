@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService, LibIconComponent, LibToolTipDirective, type LibIconName } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService, LibIconComponent, type LibIconName, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
@@ -165,10 +165,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
  * dialog) is open while the hands are empty and shuts when a piece is taken;
  * the Bag button or B opens it again. Every verb on a piece (Rotate, Free,
  * Place, Lift, Put away, Undo) is the piece toolbar's, drawn over the room
- * in 2D and in 3D; the header is one row: Done, the room switch, the 2D/3D
- * toggle, the Bag and Controls. Docked in 3D (owner playtest 2026-11-21),
- * Done is the surface's large button on its bar instead, and the toggle is
- * a small "2D view" icon button with a tooltip, leading the row.
+ * in 2D and in 3D; the header is one row: Done, the room switch, "3D view"
+ * (in 2D only, the way back after a failure), the Bag and Controls. Docked
+ * in 3D (owner playtest 2026-11-21), Done is the surface's large button on
+ * its bar instead.
  */
 @Component({
     selector: 'app-home-editor',
@@ -178,7 +178,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         '[class.docked]': 'docked()',
         '(document:keydown)': 'onKeydown($event)',
     },
-    imports: [LibGameButtonDirective, LibIconComponent, LibToolTipDirective,
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibIconComponent,
         PmdDialogFrameComponent,
         HudDockItemDirective,
         HomePieceToolbarComponent,
@@ -187,8 +187,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
     ],
     template: `
         <!-- The house's two actions, for keyboard, pad and touch. Each is an
-             item of the HUD dock (#3112), after the chat's corner and the 3D
-             walk view's "2D view", rather than a row in its own corner of
+             item of the HUD dock (#3112), after the chat's corner and the
+             walk's "3D view", rather than a row in its own corner of
              the design box: Decorate nearer the corner, Residents beyond it,
              which is also their focus order. The label names the real key
              or pad button, bare on touch (boundPrompt).
@@ -252,29 +252,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     <h2 class="title sr-only">{{ editorTitle() }}</h2>
                     <!-- The header row: Done (2D only: docked, Done is the
                          3D surface's large button on its bar), the room
-                         switch, the 2D/3D toggle, the Bag and Controls.
+                         switch, "3D view", the Bag and Controls.
                          Every verb on a piece is the piece toolbar's. -->
                     <div class="header-row">
-                        <!-- Docked, the one 2D/3D toggle (owner playtest
-                             2026-11-21: "the 2D view button should be
-                             moved/tinier"): a small icon button among these
-                             secondary controls, first in the row, so it is
-                             the farthest of them from Done. Named by its
-                             words; ngx-ui's tooltip shows them with the key
-                             on hover, on focus and on a press. -->
-                        @if (to2dButton()) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action to-2d"
-                            [attr.aria-label]="t('story.home.view3d.to-2d')"
-                            [attr.aria-keyshortcuts]="view3dShortcut()"
-                            [libTooltip]="to2dTooltip()"
-                            libTooltipPosition="above"
-                            libTooltipClass="pmd-hud-tooltip"
-                            (click)="toggle3d()">
-                            <lib-icon name="2d" />
-                        </button>
-                        }
                         @if (!docked()) {
                         <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
                             <lib-icon class="action-icon" [name]="DONE_ICON" />
@@ -296,18 +276,16 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             }
                         </div>
                         }
-                        <!-- The 2D/3D toggle (ticket #1583), in the 2D editor
-                             only. Absent unless the feature is on; disabled,
+                        <!-- "3D view" (ticket #1583), in the 2D editor only. Absent unless the feature is on; disabled,
                              with the reason in words below, on a device that
                              cannot draw it. -->
                         @if (view3dButton(); as view) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action view-3d"
-                            [attr.aria-pressed]="home3d.isOpen()"
                             [disabled]="view.block !== null"
                             [attr.aria-describedby]="view.block ? 'home-editor-view-3d-reason' : null"
-                            (click)="toggle3d()">
+                            (click)="show3d()">
                             @if (view3dGlyph()) {
                             <span class="glyph" aria-hidden="true">{{ view3dGlyph() }}</span>
                             }
@@ -322,7 +300,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             type="button"
                             libGameBtn variant="secondary" class="action bag"
                             [attr.aria-label]="t('story.home.editor.action.bag')"
-                            [attr.title]="t('story.home.editor.action.bag')"
+                            [libTooltip]="t('story.home.editor.action.bag')"
                             [attr.aria-expanded]="store.bagOpen()"
                             (click)="toggleBag()">
                             <lib-icon class="action-icon" [name]="BAG_ICON" />
@@ -343,9 +321,8 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         </button>
                         <!-- A phone's 3D surface has no bar (owner
                              2026-12-01), so Done is here: the one filled
-                             button of the row, at its end, as far from
-                             "2D view" as the row goes, in the open sheet and
-                             in its folded bar alike. -->
+                             button of the row, at its end, in the open sheet
+                             and in its folded bar alike. -->
                         @if (docked() && phoneShape.sheet()) {
                         <button type="button" libGameBtn class="action done" [disabled]="store.saving()"
                             [attr.aria-keyshortcuts]="doneShortcut()" (click)="done()">
@@ -730,7 +707,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 width: auto;
             }
 
-            /* ONE row: Done, the room switch, the 2D/3D toggle, the Bag and
+            /* ONE row: Done, the room switch, "3D view", the Bag and
                Controls. Wraps rather than clips on a narrow box. */
             .header-row {
                 display: flex;
@@ -749,19 +726,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             .action.bag {
                 flex: 0 0 auto;
-            }
-
-            /* Docked, the small "2D view" icon: the Bag's size, square, its
-               glyph a line of the row's text tall. A secondary control, so
-               it takes no more than the 24 CSS px target (2.5.8) the row's
-               other buttons have; on touch the lib's coarse-pointer floor
-               still applies. */
-            .action.to-2d {
-                flex: 0 0 auto;
-                padding: 2px 4px;
-            }
-            .action.to-2d lib-icon {
-                font-size: 1.5em;
             }
 
             /* The one way to the key list (Controls dialog). A 24 CSS px
@@ -1329,36 +1293,17 @@ export class HomeEditorComponent {
                     key: 'story.home.editor.legend.turn',
                 });
             }
-            // In 3D, back steps out of the piece's bar, then puts the piece
-            // in hand back (#4474), then opens the Bag; past those it leads
-            // to the 2D editor, as the toggle always does, and the two are
-            // one entry.
-            const backLayer = this.toolbar.menuShown()
+        }
+        entries.push({
+            glyph: glyph(INPUT_ACTIONS.HOME_BACK),
+            key: this.toolbar.menuShown()
                 ? 'story.home.editor.legend.close'
                 : held
                   ? 'story.home.editor.legend.put-back'
                   : !bag
                     ? 'story.home.editor.legend.bag'
-                    : null;
-            if (backLayer) entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_BACK), key: backLayer });
-            entries.push({
-                glyph: (backLayer ? [glyph(INPUT_ACTIONS.HOME_VIEW_3D)] : [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)])
-                    .filter(part => part !== '')
-                    .join(' / '),
-                key: 'story.home.view3d.to-2d',
-            });
-        } else {
-            entries.push({
-                glyph: glyph(INPUT_ACTIONS.HOME_BACK),
-                key: this.toolbar.menuShown()
-                    ? 'story.home.editor.legend.close'
-                    : held
-                      ? 'story.home.editor.legend.put-back'
-                      : !bag
-                        ? 'story.home.editor.legend.bag'
-                        : 'story.home.editor.legend.close',
-            });
-        }
+                    : 'story.home.editor.legend.close',
+        });
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_DONE), key: 'story.home.editor.action.done' });
         if (!this.docked() && this.view3d()?.block === null) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_VIEW_3D), key: 'story.home.editor.action.view-3d' });
@@ -1386,10 +1331,10 @@ export class HomeEditorComponent {
     });
 
     /**
-     * The 2D/3D toggle, while the editor is open and the feature is on, and
+     * The 3D view's offer, while the editor is open and the feature is on, and
      * the room has a docked 3D view: none on a yard with no camp under it
      * (doc 77 §2.1, A5: the flat 3D yard is no editor surface, so that yard
-     * is edited in 2D and the toggle is not offered there). `block` is why
+     * is edited in 2D and 3D is not offered there). `block` is why
      * this device cannot have it, or null.
      */
     protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
@@ -1401,18 +1346,9 @@ export class HomeEditorComponent {
     /** The toggle as a text button in this panel: the 2D editor's "3D view". */
     protected readonly view3dButton = computed(() => (this.docked() ? null : this.view3d()));
 
-    /** Docked, the toggle is the small "2D view" icon button (owner playtest 2026-11-21). */
-    protected readonly to2dButton = computed(() => this.docked() && this.view3d() !== null);
-
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
 
-    /** The 2D icon's tooltip: "[J] 2D view" (the pad's button on a pad, the words alone on touch). */
-    protected readonly to2dTooltip = computed(() =>
-        this.inputDevice.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
-    );
-
-    /** `aria-keyshortcuts` for the 2D/3D toggle, from the bindings. */
-    protected readonly view3dShortcut = computed(() => keyShortcuts(this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)));
+    /** `aria-keyshortcuts` for "3D view", from the bindings. */
 
     /**
      * The Free toggle's prompt: the player's key, or pad button on a pad.
@@ -1609,18 +1545,12 @@ export class HomeEditorComponent {
             for (const action of [...HOME_EDITOR_ACTIONS, INPUT_ACTIONS.HOME_RESIDENTS]) this.gamepad.unregisterAction(action);
         });
 
-        // The wanted view (ticket #1583): 3D for a player who has never
-        // chosen (owner playtest 2026-10-07) and for one who left it in 3D,
-        // on a device that can. A device that cannot stays in 2D with the
-        // reason beside the toggle; a stored 2D stays 2D, unless this visit
-        // carried 3D in through the camp's door: the editor opens in the
-        // view the room is in (`Home3dWalkService.renderer`), never the
-        // other one (decorate-entry e2e, 2026-11-21). `open()`, not
-        // `show3d()`: the default is not a choice, so nothing is stored.
-        // The 3D chunk is fetched by the overlay this mounts, so never
-        // before the editor opens. After a 3D failure this session the
-        // editor opens in 2D until the player presses its "3D view"
-        // (owner 2026-11-19: no automatic retry).
+        // The editor opens in 3D on a device that can draw it, and one that
+        // cannot stays in 2D with the reason beside the button. The 3D chunk
+        // is fetched by the overlay this mounts, so never before the editor
+        // opens. After a 3D failure this session the editor opens in 2D
+        // until the player presses its "3D view" (owner 2026-11-19: no
+        // automatic retry).
         effect(() => {
             const view = this.view3d();
             untracked(() => {
@@ -1872,7 +1802,7 @@ export class HomeEditorComponent {
                 this.done();
                 return true;
             case INPUT_ACTIONS.HOME_VIEW_3D:
-                return this.toggle3d();
+                return this.show3d();
             case INPUT_ACTIONS.HOME_CONTROLS:
                 this.openControls();
                 return true;
@@ -1931,18 +1861,15 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Switch to the 3D view (the button, V, L3). False when it is not on
-     * offer — the feature is off, or this device cannot draw it — so the
-     * key is left alone rather than swallowed.
+     * Try the 3D view again (the 2D editor's button, J, L3). False when it is
+     * not on offer (already up, the feature is off, or this device cannot
+     * draw it), so the key is left alone rather than swallowed.
      */
-    protected toggle3d(): boolean {
-        const view = this.view3d();
+    protected show3d(): boolean {
+        const view = this.view3dButton();
         if (!view || view.block !== null) return false;
-        // Docked, this button is the pressed half: it leads back to 2D. From
-        // 2D it is the player asking for 3D, which lifts a failure's hold.
-        if (!this.docked()) this.roomWalk3d.retry();
-        this.roomWalk3d.chose();
-        void (this.docked() ? this.home3d.show2d() : this.home3d.show3d());
+        this.roomWalk3d.retry();
+        void this.home3d.show3d();
         return true;
     }
 
@@ -1952,9 +1879,8 @@ export class HomeEditorComponent {
      * back (a lifted one to its own cell, a palette one into the Bag, which
      * opens on its row: the store's `cancelHeld`); then, with empty hands
      * and the Bag shut, the Bag opens; and only from the open Bag with
-     * empty hands does it leave — the 2D editor closes, and the docked one
-     * leads to the 2D editor, still open (ticket #1583, step 3), storing
-     * nothing: only the toggle remembers a view. The surface's Escape takes
+     * empty hands does it leave: the editor closes, in 3D and in 2D alike
+     * (owner 2026-12-21: nobody is dropped into 2D). The surface's Escape takes
      * the same steps (`Home3dOverlayComponent.back`).
      */
     protected back(): void {
@@ -1963,8 +1889,7 @@ export class HomeEditorComponent {
             this.store.openBag();
             return;
         }
-        if (this.docked()) void this.home3d.close();
-        else this.done();
+        this.done();
     }
 
     /** The Bag button: open the drawer, or shut it so the room has the whole view. */

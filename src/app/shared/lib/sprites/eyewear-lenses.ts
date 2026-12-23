@@ -91,7 +91,7 @@ const SIDE: Readonly<Record<Direction8, -1 | 0 | 1>> = {
  */
 export function lensCut(view: LensView | undefined, direction: Direction8): LensCut | undefined {
     const side = SIDE[direction];
-    if (!view || side === 0 || !usesBodyFit(direction)) return undefined;
+    if (!view || side === 0 || !usesBodyFit(direction, 'face')) return undefined;
     const away = view === 'quarter' && direction.startsWith('up');
     // Toward the camera and in profile the near lens is on the side the snout turns from; turned away, toward.
     const nearOnRight = away ? side > 0 : side < 0;

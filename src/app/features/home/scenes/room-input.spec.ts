@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     DOOR_PRESS_GUARDS, DoorStepTimeout, boundDoorStep, doorPressRefusal, doorRefusalBreadcrumb,
+    controlOwnsKey,
 } from './room-input';
 
 describe('boundDoorStep: a step of a door walk that may not wait for good (#6016)', () => {
@@ -53,5 +54,27 @@ describe('doorPressRefusal: which guard refused a press on the front door', () =
             timestamp: 1_765_000_000,
             data: { guard: 'departing' },
         });
+    });
+});
+
+describe('a key pressed with a control focused', () => {
+    const press = (html: string, key: string): KeyboardEvent => {
+        document.body.innerHTML = html;
+        const event = new KeyboardEvent('keydown', { key, bubbles: true });
+        document.body.firstElementChild!.dispatchEvent(event);
+        return event;
+    };
+
+    afterEach(() => { document.body.innerHTML = ''; });
+
+    it('leaves a clicked button only the keys that press it, so the door still opens', () => {
+        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', 'e'))).toBe(false);
+        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', 'Enter'))).toBe(true);
+        expect(controlOwnsKey(press('<button type="button">Zoom in</button>', ' '))).toBe(true);
+    });
+
+    it('leaves a text field every key, and the game its own canvas', () => {
+        expect(controlOwnsKey(press('<input>', 'e'))).toBe(true);
+        expect(controlOwnsKey(press('<canvas></canvas>', 'e'))).toBe(false);
     });
 });

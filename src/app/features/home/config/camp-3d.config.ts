@@ -211,8 +211,12 @@ export const CAMP_3D = {
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
      * to the lens shortens until the lens stands `margin` clear of every
-     * tree and bush, never below `minLength`; it eases back out at
-     * `easeOut` (1/s) and snaps in. `fade` (the foliage shader's dither,
+     * standing model (a boulder, a dead tree), never below `minLength`; it
+     * eases back out at `easeOut` (1/s) and snaps in. Under the forest's own
+     * trees it keeps its length (2026-12-21: with more of the wood's edge
+     * open to walk, it kept jumping in close), and the trees the lens is in
+     * or within `beside` of, and any rooted within `rootFrom` to `rootTo`,
+     * fade away instead. `fade` (the foliage shader's dither,
      * camp-3d-materials.ts): a plant fragment fades out from `nearTo` to
      * `nearFrom` units from the lens, and inside the `radius` capsule from
      * the lens to the leader, except the last `focusGap` units at the
@@ -220,7 +224,7 @@ export const CAMP_3D = {
      */
     cameraClear: {
         arm: { margin: 0.45, minLength: 1.6, easeOut: 4 },
-        fade: { nearFrom: 1.8, nearTo: 0.7, radius: 1.1, focusGap: 1.3 },
+        fade: { nearFrom: 1.8, nearTo: 0.7, radius: 1.1, focusGap: 1.3, rootFrom: 3.6, rootTo: 4.6, beside: 1.5 },
     },
     /**
      * The authored landscaping (`camp-3d-scenery.ts`, `camp-scenery.config.ts`,
@@ -440,6 +444,9 @@ export const CAMP_3D = {
         /** The ground mesh's side, and its vertex spacing outside the camp (inside it is the heightmap's texel). */
         size: 220,
         coarseStep: 220 / 260,
+        /** From this far past the camp the ground's lines spread, up to this far apart (`gridLines`), meters. */
+        near: 20,
+        far: 4.5,
         hills: { scale: 0.045, amplitude: 2.8, detailScale: 0.13, detailAmplitude: 0.35 },
         /**
          * The valley rim: `smoothstep(from, to, r)^power × height`. The slice
@@ -551,8 +558,8 @@ export const CAMP_3D = {
         wetFlower: 0x3b2618,
         wetCrop: 0x2f1e12,
         furrows: 3,
-        edge: 0.35,
-        opacity: 0.92,
+        edge: 0.6,
+        opacity: 0.85,
     },
     /** The pond's water (`camp-3d-water.ts`, the shared water's waves and sky). */
     water: {
@@ -597,6 +604,14 @@ export const CAMP_3D = {
         pondClear: 1.45,
         /** Density by distance off the edge: near, mid, far. */
         density: { nearWithin: 6, near: 0.85, midWithin: 22, mid: 0.75, far: 0.62 },
+        /**
+         * How many of the trees the scatter rolls are grown (owner 2026-12-21: a
+         * camp is small, 2,800 trees round it was far too many): none past
+         * `within` of the camp's centre, which the fixed camera hardly sees, and
+         * this `share` of the rest. Thinned after the roll, so every plant rolled
+         * later stands where it stood.
+         */
+        grown: { within: 34, share: 0.45 },
         /** Keep the camera's view of the camp open: skip most trees this close off the edge on its side. */
         view: { within: 9, toward: 0.72, skip: 0.8 },
         /** Oak share this close off the edge, and farther out. */
@@ -823,6 +838,18 @@ export const CAMP_3D = {
      *   times each blade's sway weight (`sway`: the under-layer and broad
      *   leaves less, the tall wisps and seed heads more). Reduce Motion's
      *   `uWind` 0 holds every blade still.
+     * - **Tiles.** Each layer is drawn in squares of `tile` units, so the
+     *   camera culls the ones off screen. Measured 2026-12-20 at High on the
+     *   Forest, standing still: 18.1 M vertices a frame to 11.1 M with the
+     *   shadow map held (`static-shadows.ts`), 13.7 M walking. Smaller tiles
+     *   save little more for twice the draws; the under-layer is cheap (4
+     *   triangles to 7), so its tiles are larger.
+     * - **Thin.** (Owner 2026-12-21: the grass hurts weaker machines.) All
+     *   of it is drawn up to `near` units from the lens and past that
+     *   `(near / distance) ^ power` of it, at least `floor`; what is left is
+     *   `widen` as much wider as it is thinner, and the last `band` of it
+     *   shrinks away, so nothing pops. Past `simpleFrom` a blade is 3
+     *   triangles, not 7, and an under-blade 1.
      * - **Under.** Its own stream, `segs` 2: `height` and `width` (min,
      *   spread), `lean`, `curve`; full on the camp and `falloff.from`
      *   round it, none by `falloff.to` (where the camera sees it close);
@@ -832,6 +859,8 @@ export const CAMP_3D = {
     blades: {
         count: 200000,
         segs: 4,
+        tile: 4,
+        thin: { near: 5, power: 1.45, floor: 0.12, simpleFrom: 6.5, widen: 0.65, band: 0.25 },
         width: { min: 0.016, spread: 0.026 },
         flare: 0.35,
         height: { min: 0.1, spread: 0.16 },
@@ -863,6 +892,7 @@ export const CAMP_3D = {
         under: {
             count: 88000,
             segs: 2,
+            tile: 6,
             width: { min: 0.024, spread: 0.018 },
             height: { min: 0.035, spread: 0.075 },
             lean: 0.25,
@@ -880,7 +910,8 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (ferns, three bushes, the camp's three shrubs, four rocks),
-     * the grass (the blades and their under-layer, two), the wild flowers
+     * the grass (the blades and their under-layer, two layers, each drawn as
+     * the few of its tiles on screen: `blades.tile`), the wild flowers
      * where their models stand (`wildFlowers`: two a kind, `maxKinds` at
      * most), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
@@ -963,9 +994,11 @@ export const CAMP_3D = {
      * standing pieces, the house, the sign and the three pickups; its two
      * flower beds lie on the ground and take none);
      * the spec counts both. No pass changed.
+     * 2026-12-21: −8 main at Full, the far trees' billboards: with
+     * `forest.grown` every tree High draws stands near enough to be a mesh.
      */
     drawBudget: {
-        full: { main: 77, shadow: 42, ao: 18 },
+        full: { main: 69, shadow: 42, ao: 18 },
         light: { main: 74, shadow: 0, ao: 0 },
     },
     /**

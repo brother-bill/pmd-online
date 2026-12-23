@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import {
-    DEFAULT_OUT, SIMPLIFY_ERRORS, assetsHome, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, withinTarget,
+    DEFAULT_OUT, SIMPLIFY_ERRORS, assetsHome, UNSHARP, mergeManifest, parseArgs, parseTierFile, tierFileName, tierPlan, withinTarget,
 } from './derive-model-tiers.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { parseModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
@@ -66,4 +66,16 @@ test('the command line: derive, KTX2 by default, anything else refused', () => {
     assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--force']), /unknown option/);
     assert.throws(() => parseArgs(['upload']), /usage/);
     assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--live']), /unknown option/);
+});
+
+test('compress reads a folder of tiers and writes another, never over the files it read', () => {
+    assert.deepEqual(parseArgs(['compress', '/tmp/live', '--out', '/tmp/packed']), { command: 'compress', from: '/tmp/live', out: '/tmp/packed' });
+    assert.throws(() => parseArgs(['compress', '/tmp/live']), /usage/);
+    assert.throws(() => parseArgs(['compress', '/tmp/live', '--out', '/tmp/live/']), /usage/);
+    assert.throws(() => parseArgs(['compress', '--out', '/tmp/packed']), /usage/);
+});
+
+test('a tier file\'s name gives its id and tier, and nothing else in the folder does', () => {
+    assert.deepEqual(parseTierFile('house_house.phone.glb'), { id: 'house_house', tier: 'phone' });
+    for (const name of ['manifest.json', 'house_house.glb', 'house_house.ultra.glb', 'House.phone.glb']) assert.equal(parseTierFile(name), null, name);
 });

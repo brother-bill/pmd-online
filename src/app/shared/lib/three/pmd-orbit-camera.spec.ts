@@ -189,3 +189,66 @@ describe('PmdOrbitCamera — onPinch', () => {
         expect(cam.step(0).dist).toBeLessThan(before);
     });
 });
+
+describe('PmdOrbitCamera — a view that slides', () => {
+    function sliding() {
+        const onPan = vi.fn();
+        const cam = new PmdOrbitCamera({ reducedMotion: true, orbit: CUSTOM, onPan });
+        const pushed = () => onPan.mock.calls.reduce<[number, number]>(([x, y], [dx, dy]) => [x + dx, y + dy], [0, 0]);
+        return { cam, onPan, pushed };
+    }
+
+    it('says it pans only when told whom to tell, and tells them of real travel alone', () => {
+        expect(camera(CUSTOM).pans).toBe(false);
+        expect(() => camera(CUSTOM).pan(3, 4)).not.toThrow();
+        const { cam, onPan } = sliding();
+        expect(cam.pans).toBe(true);
+        cam.pan(0, 0);
+        expect(onPan).not.toHaveBeenCalled();
+        cam.pan(3, -4);
+        expect(onPan).toHaveBeenCalledExactlyOnceWith(3, -4);
+    });
+
+    it('two fingers moving together slide it as far as they went, and neither turn nor zoom it', () => {
+        const { cam, pushed } = sliding();
+        const start = { ...cam.step(0) };
+        cam.pointerDown(1, 0, 0);
+        cam.pointerDown(2, 100, 0);
+        cam.pointerMove(1, 4, 0);
+        cam.pointerMove(2, 104, 0);
+        expect(pushed()).toEqual([4, 0]);
+        const end = cam.step(0);
+        expect(end.az).toBeCloseTo(start.az, 10);
+        expect(end.dist).toBeCloseTo(start.dist, 10);
+        expect(end.polar).toBe(start.polar);
+    });
+
+    it('two fingers twisting take the scene round with them, the short way across the half turn', () => {
+        const { cam } = sliding();
+        const start = cam.step(0).az;
+        cam.pointerDown(1, 0, 0);
+        // Just short of pointing straight back, then just past it.
+        const at = (angle: number): [number, number] => [100 * Math.cos(angle), 100 * Math.sin(angle)];
+        cam.pointerDown(2, ...at(Math.PI - 0.1));
+        cam.pointerMove(2, ...at(Math.PI + 0.1));
+        expect(cam.step(0).az).toBeCloseTo(start + 0.2, 6);
+    });
+
+    it('one finger still orbits it, and slides nothing', () => {
+        const { cam, onPan } = sliding();
+        const start = cam.step(0).az;
+        cam.pointerDown(1, 0, 0);
+        cam.pointerMove(1, 20, 0);
+        expect(cam.step(0).az).not.toBeCloseTo(start, 3);
+        expect(onPan).not.toHaveBeenCalled();
+    });
+
+    it('without a slide, two fingers only zoom: a twist turns nothing', () => {
+        const cam = camera(CUSTOM);
+        const start = cam.step(0).az;
+        cam.pointerDown(1, 0, 0);
+        cam.pointerDown(2, 100, 0);
+        cam.pointerMove(2, 0, 100);
+        expect(cam.step(0).az).toBe(start);
+    });
+});

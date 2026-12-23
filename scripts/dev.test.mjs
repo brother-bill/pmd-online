@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import {
     ASSET_DIR_ENV,
-    ASSET_PATH,
+    API_DEFAULT, API_PATH, API_URL_ENV, ASSET_PATH,
     ASSET_PROBE,
     createAssetServer,
     describeAssetDir,
@@ -62,9 +62,12 @@ describe('the asset folder', () => {
 });
 
 describe('the server', () => {
-    it('proxies only the asset path, to itself on loopback', () => {
-        assert.deepEqual(Object.keys(proxyConfig(5123)), [ASSET_PATH]);
-        assert.equal(proxyConfig(5123)[ASSET_PATH].target, 'http://127.0.0.1:5123');
+    it('proxies the asset path to itself on loopback and the API to api-time, and nothing else', () => {
+        const proxy = proxyConfig(5123, {});
+        assert.deepEqual(Object.keys(proxy), [ASSET_PATH, API_PATH]);
+        assert.equal(proxy[ASSET_PATH].target, 'http://127.0.0.1:5123');
+        assert.equal(proxy[API_PATH].target, API_DEFAULT);
+        assert.equal(proxyConfig(5123, { [API_URL_ENV]: 'http://127.0.0.1:3999' })[API_PATH].target, 'http://127.0.0.1:3999');
     });
 
     it('answers /assets-local/<key> from the folder, uncached, and 404s the rest', async () => {

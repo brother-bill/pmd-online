@@ -30,6 +30,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
 import type { SwatchFitTable } from '../../../../../shared/config/swatch-fit.config';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
@@ -38,7 +39,6 @@ import { DailyCycleService } from '../../../../../core/services/daily-cycle/dail
 import {
     SHOP_PRICING,
     WARES_CATEGORIES,
-    WORKSHOP_STATIONS,
     dailyShopStock,
     scrollWareRecipe,
     wardrobeWareAccessory,
@@ -57,7 +57,7 @@ import { rankForRp } from '../../../../dungeon/lib/progression';
 import { WATERING_CAN_ID, describeItem, getItemDef } from '../../../../../shared/config/item-registry';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
 import { EmotePreviewArtService } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
-import { getEmoteDef, shopEmotes } from '../../../../../shared/config/emotes/emote-registry';
+import { emotePrice, getEmoteDef, shopEmotes } from '../../../../../shared/config/emotes/emote-registry';
 
 /** The shop's day — what `DailyCycleService` would resolve. */
 const TODAY = '2026-09-27';
@@ -120,7 +120,7 @@ describe('KecleonShopDialogComponent', () => {
                     useValue: {
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
-                        getLeader: async () => null,
+                        getTownLook: async () => ({}),
                         getBag: async () => BAG,
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
@@ -563,7 +563,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                     useValue: {
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money, rankPoints: 0 }),
-                        getLeader: async () => null,
+                        getTownLook: async () => ({}),
                         getBag: async () => bag.map(entry => ({ stickyQty: 0, ...entry })),
                         getStorage: async () => [],
                         getHome: async () => ({ id: 'main' }),
@@ -576,7 +576,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                 { provide: ProgressService, useValue: { clearedIds: cleared.asReadonly() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: { ownedBy: () => new Set<string>() },
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
@@ -696,6 +696,20 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         expect(hover.isOpen()).toBe(false);
     });
 
+    it('sells no Change of Ground in 2D-only mode, where the camp is the one default camp (owner 2026-12-21)', async () => {
+        money = 10_000;
+        const own = await render();
+        openShelf(own, 'story.shop.tab.ground');
+        const withGround = cellLabels(own);
+        expect(withGround.some(label => label.startsWith('story.home.terrain.ware.name'))).toBe(true);
+        fixture.destroy();
+        TestBed.inject(View2dOnlyService).campHeld.set(true);
+        const el = await render();
+        openShelf(el, 'story.shop.tab.ground');
+        expect(cellLabels(el).some(label => label.startsWith('story.home.terrain.ware.name'))).toBe(false);
+        expect(cellLabels(el)).toHaveLength(withGround.length - 1);
+    });
+
     it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
         const el = await render();
         expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
@@ -781,7 +795,7 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;
@@ -988,7 +1002,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => [];
         getStorage = async () => [];
         getHome = async () => ({ id: 'main' });
@@ -1031,7 +1045,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: { ownedBy: () => new Set<string>() },
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
@@ -1131,7 +1145,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => this.bag.map(row => ({ stickyQty: 0, ...row }));
         getStorage = async () => this.storage;
         getHome = async () => ({ id: 'main', rooms: this.rooms });
@@ -1191,7 +1205,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: { ownedBy: () => new Set<string>() },
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
@@ -1236,25 +1250,19 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         await settle();
     }
 
-    /** The five stations the table can also make: owning them fits the rest of the shelf in one window. */
-    const CRAFTED_STATIONS = WORKSHOP_STATIONS.filter(id => id !== 'crafting_table');
-    const ownCraftedStations = () => {
-        save.storage = CRAFTED_STATIONS.map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
-    };
-    /** What the Workshop tab shows with the crafted stations owned: the save's rows, then the server's scrolls. */
+    /** What the Workshop tab shows to a player who owns none of it: the save's rows, then the server's scrolls. */
     const shelf = () => [
-        ...workshopShelf({ ownedStations: new Set(CRAFTED_STATIONS), ownedTools: new Set() }),
+        ...workshopShelf({ ownedStations: new Set(), ownedTools: new Set() }),
         ...serverShelves(DAY).scrolls,
     ];
 
-    it('stocks every station first, the Crafting Table leading', async () => {
+    it('leads with the Crafting Table and sells none of the stations it took over', async () => {
         const today = labels(await openWorkshop());
-        const names = WORKSHOP_STATIONS.map(id => ITEM_CONFIGS[id].name);
-        expect(today.slice(0, names.length).map(label => label.split(', ')[0])).toEqual(names);
+        expect(today[0]).toMatch(/^Crafting Table, /);
+        expect(today.some(label => /^(Anvil|Loom|Spinning Wheel|Sewing Machine|Potter's Wheel), /.test(label))).toBe(false);
     });
 
     it('stocks the table, the basic tools, bundles and the day\'s scrolls on its own tab', async () => {
-        ownCraftedStations();
         const el = await openWorkshop();
         const today = labels(el);
         expect(today).toHaveLength(shelf().length);
@@ -1277,7 +1285,6 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     });
 
     it('teaches a scroll into the known set, never the bag, and takes its row off', async () => {
-        ownCraftedStations();
         const el = await openWorkshop();
         const scroll = shelf().find(entry => scrollWareRecipe(entry.itemKey))!;
         const recipe = scrollWareRecipe(scroll.itemKey)!;
@@ -1302,22 +1309,18 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         expect(save.money).toBe(5_000 + SHOP_PRICING['bed'].sellPrice);
     });
 
-    it('takes a station off once it is placed, and a tool once it is in storage', async () => {
+    it('takes the table off once it is placed, and a tool once it is in storage', async () => {
         save.rooms = [
             {
                 id: 'main',
                 placed: [
                     { instanceId: 't-1', furnitureId: 'crafting_table' },
-                    { instanceId: 'l-1', furnitureId: 'loom' },
                 ],
             },
         ];
         save.storage = [{ itemId: 'saw', qty: 1, lockedQty: 0 }];
         const el = await openWorkshop();
         expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
-        expect(labels(el).some(label => label.startsWith('Loom, '))).toBe(false);
-        // A station you do not own is still for sale (doc 53 §13 Q2).
-        expect(labels(el).some(label => label.startsWith('Anvil, '))).toBe(true);
         expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
         expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
     });
@@ -1336,7 +1339,7 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
         fits = true;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => this.bag.map(row => ({ ...row }));
         canAddToBag = vi.fn(async () => this.fits);
         addToBag = vi.fn(async (itemId: string, qty: number) => {
@@ -1500,15 +1503,9 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
-        getLeader = async () => null;
+        getTownLook = async () => ({});
         getBag = async () => this.bag;
-        /**
-         * The five stations the table can also make, owned, so the Workshop
-         * tab's save-built rows (the table, three tools, three bundles) leave
-         * the server's scroll on the grid's first window.
-         */
-        getStorage = async () =>
-            WORKSHOP_STATIONS.filter(id => id !== 'crafting_table').map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
+        getStorage = async () => [];
         getHome = async (): Promise<{ id: string; rooms: Record<string, unknown>[] }> => ({ id: 'main', rooms: [] });
         canAddToBag = async () => true;
         addToBag = vi.fn(async () => true);
@@ -1567,7 +1564,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: { ownedBy: () => new Set<string>(), grantPurchase: async () => undefined },
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
@@ -1751,8 +1748,8 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
             const el = await open();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
-            // The shelves give way to ONE tab, plus Sell and Buy back.
-            expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell', 'story.shop.tab.buyback']);
+            // The shelves give way to ONE tab, plus the emotes, Sell and Buy back.
+            expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.emotes', 'story.shop.tab.sell', 'story.shop.tab.buyback']);
             expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe(CLOSED_TAB);
             // The line, once, in the body; nothing in the footer.
             const message = el.querySelector('.closed-state .closed-message')!;
@@ -1847,6 +1844,18 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(retryButton(el)).not.toBeNull();
     });
 
+    it('still sells emotes at a closed stall: they are never server stock', async () => {
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
+        const el = await open();
+        openShelf(el, 'story.shop.tab.emotes');
+        await settle();
+        expect(el.querySelector('.closed-state')).toBeNull();
+        expect(labels(el).length).toBeGreaterThan(0);
+        await buyFirst(el);
+        expect(save.spendMoney).toHaveBeenCalled();
+        expect(wares.check).not.toHaveBeenCalled();
+    });
+
     it('Try again asks api-time afresh and, on an answer, brings every shelf back with focus on the first', async () => {
         wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
         const el = await open();
@@ -1881,7 +1890,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(wares.reload).toHaveBeenCalledOnce();
         answer({ state: 'closed', reason: 'refused' });
         await settle();
-        expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.sell', 'story.shop.tab.buyback']);
+        expect(tabNames(el)).toEqual([CLOSED_TAB, 'story.shop.tab.emotes', 'story.shop.tab.sell', 'story.shop.tab.buyback']);
         expect(el.querySelector('.closed-message')!.textContent!.trim()).toBe(CLOSED_LINE);
         expect(retryButton(el)!.hasAttribute('aria-busy')).toBe(false);
         expect(el.querySelector('.notice')).toBeNull();
@@ -1944,11 +1953,12 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             timeZone: 'UTC',
         }).format(new Date(Date.UTC(2026, 9, 31)));
         expect(dayLine(el, 'season')).toBe(`story.shop.wares.season.halloween {"until":"${until}"}`);
-        expect(dayLine(el, 'weekday')).toBe('story.shop.wares.weekday.monday');
+        // In the weekday's place: one line says what kind of day it is.
+        expect(dayLine(el, 'weekday')).toBeNull();
         expect(dayLine(el, 'next-stock')).toContain('story.shop.wares.next_stock');
     });
 
-    it("says which season a seasonal row is, on its cell label and the Buy panel's sub line", async () => {
+    it("says which season a seasonal row is, on its cell label", async () => {
         const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
         expect(seasonal.rows.find(row => row.itemKey === 'wardrobe:witch-hat')?.seasonal).toBe(true);
         wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
@@ -1961,10 +1971,6 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(labels(el)[at]).toContain(said);
         // Every other Wardrobe piece on the shelf today is an everyday one.
         expect(labels(el).filter(label => label.includes(said))).toHaveLength(1);
-        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[at].click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(el.querySelector('.panel-sub')!.textContent).toContain(said);
     });
 
     describe('a furniture shelf groups by set (#4820 part 5)', () => {
@@ -2014,7 +2020,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[2].click();
             fixture.detectChanges();
             await fixture.whenStable();
-            expect(el.querySelector('.panel-sub')!.textContent).toContain(progress('crystal', 0));
+            expect(el.querySelector('.panel')!.textContent).toContain(progress('crystal', 0));
         });
 
         it('counts a piece bought here toward its set', async () => {
@@ -2093,8 +2099,12 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
     let leader: { species: string; shiny?: boolean } | null = { species: 'Pikachu' };
 
+    let emotes: { ownedBy: ReturnType<typeof vi.fn>; grantPurchase: ReturnType<typeof vi.fn> };
+
     beforeEach(async () => {
         leader = { species: 'Pikachu' };
+        // Pikachu already has its Crying Face.
+        emotes = { ownedBy: vi.fn(who => new Set(who ? ['portrait.crying'] : [])), grantPurchase: vi.fn(async () => undefined) };
         await TestBed.configureTestingModule({
             imports: [KecleonShopDialogComponent],
             providers: [
@@ -2113,8 +2123,9 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                     useValue: {
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
-                        getLeader: async () => leader,
+                        getTownLook: async () => ({ leader: leader ?? undefined, look: leader ?? undefined }),
                         getBag: async () => [],
+                        spendMoney: async () => true,
                         getStorage: async () => [],
                         getHome: async () => ({ id: 'main' }),
                         getTownRecords: async () => ({}),
@@ -2126,7 +2137,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: emotes,
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
@@ -2138,7 +2149,8 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                     useValue: {
                         spriteStrip: async () => null,
                         portraitUrl: async () => null,
-                        particle: () => null,
+                        particle: async () => null,
+                        standingSheet: async () => null,
                     },
                 },
             ],
@@ -2194,7 +2206,39 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         }
         // Each preview knows which emote it is drawing.
         const shown = [...el.querySelectorAll('.grid app-emote-preview')].map(p => p.getAttribute('data-emote-kind'));
-        expect(new Set(shown)).toEqual(new Set(shopEmotes().slice(0, shown.length).map(def => def.kind)));
+        const faces = shopEmotes().filter(def => def.kind === 'portrait' && def.id !== 'portrait.crying');
+        expect(shown.slice(0, faces.length)).toEqual(faces.slice(0, shown.length).map(() => 'portrait'));
+    });
+
+    it('draws the faces on a stand-in when nobody leads yet, rather than waiting forever', async () => {
+        leader = null;
+        const asked = vi.spyOn(TestBed.inject(EmotePreviewArtService), 'portraitUrl');
+        const el = await openShelf('story.shop.tab.emotes');
+        expect(asked).toHaveBeenCalledWith(expect.objectContaining({ species: 'Pikachu' }), expect.anything());
+        expect(el.querySelector('.grid [data-emote-art="loading"]')).toBeNull();
+    });
+
+    it('lists every face before any other emote (owner, 2026-12-21)', async () => {
+        await openShelf('story.shop.tab.emotes');
+        const kinds = (fixture.componentInstance as unknown as { rows(): { key: string }[] })
+            .rows().map(row => getEmoteDef(row.key)!.kind);
+        // All but the face this Pokémon has.
+        expect(kinds).toHaveLength(shopEmotes().length - 1);
+        expect(kinds.lastIndexOf('portrait')).toBe(kinds.filter(kind => kind === 'portrait').length - 1);
+    });
+
+    it('sells a face to the Pokémon on the stage, and says whose it is', async () => {
+        const el = await openShelf('story.shop.tab.emotes');
+        const panel = await select(el, 'portrait.sad');
+        expect(panel.querySelector('.panel-kind')!.textContent!.trim()).toBe('story.shop.emote.face {"species":"Pikachu"}');
+        // Pikachu has Happy, so it is not on its shelf; the shelf asked for Pikachu.
+        expect(emotes.ownedBy).toHaveBeenLastCalledWith(expect.objectContaining({ species: 'Pikachu' }));
+        const keys = (fixture.componentInstance as unknown as { rows(): { key: string }[] }).rows().map(row => row.key);
+        expect(keys).not.toContain('portrait.crying');
+        panel.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await vi.waitFor(() =>
+            expect(emotes.grantPurchase).toHaveBeenCalledWith('portrait.sad', expect.objectContaining({ species: 'Pikachu' })),
+        );
     });
 
     it.each([
@@ -2202,10 +2246,13 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         ['anim.bounce', 'story.shop.emote.anim'],
         ['emoji.exclaim', 'story.shop.emote.emojiMark'],
         ['emoji.star', 'story.shop.emote.emoji'],
-    ])('labels %s an Emote, previews it on a stage and says what it is (%s)', async (emoteId, sentence) => {
+    ])('stages %s with its name and price alone, and reads out what it is (%s)', async (emoteId, sentence) => {
         const el = await openShelf('story.shop.tab.emotes');
         const panel = await select(el, emoteId);
-        expect(panel.querySelector('.panel-kind')!.textContent!.trim()).toBe('story.shop.kind.emote');
+        const price = emotePrice(getEmoteDef(emoteId)!);
+        expect(panel.querySelector('.panel-sub')!.textContent).toBe(`story.shop.grid.price {"price":${price}}`);
+        expect(panel.querySelector('.thumb'), 'the stage is the picture').toBeNull();
+        expect(panel.querySelector('.panel-desc')!.classList.contains('sr-only')).toBe(true);
         const stage = panel.querySelector('app-emote-preview.stage')!;
         expect(stage, 'the Buy panel has no stage preview').not.toBeNull();
         expect(stage.getAttribute('data-emote-kind')).toBe(getEmoteDef(emoteId)!.kind);
@@ -2226,12 +2273,13 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         expect(panel.querySelector('.panel-desc')!.textContent).toContain('story.shop.emote.whoAny');
     });
 
-    it('labels every other shelf by its kind, and stages nothing there', async () => {
+    it('keeps the words where no picture says it (the Ground), and stages nothing there', async () => {
         const el = await openShelf('story.shop.tab.ground');
         cellButtons(el)[0].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(el.querySelector('.panel .panel-kind')!.textContent!.trim()).toBe('story.shop.kind.land');
+        expect(el.querySelector('.panel .panel-kind')).toBeNull();
+        expect(el.querySelector('.panel .panel-desc')!.classList.contains('sr-only')).toBe(false);
         expect(el.querySelector('.panel app-emote-preview')).toBeNull();
         // No preview box at all off the Emotes shelf (the slot is opt-in).
         expect(el.querySelector('.panel .panel-preview')).toBeNull();
@@ -2347,7 +2395,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                     useValue: {
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 5_000, rankPoints: 0 }),
-                        getLeader: async () => null,
+                        getTownLook: async () => ({}),
                         getBag: async () => bag,
                         getStorage: async () => [],
                         getHome: async () => ({ id: 'main', rooms: [] }),
@@ -2371,7 +2419,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
                     provide: EmoteService,
-                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                    useValue: { ownedBy: () => new Set<string>() },
                 },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {

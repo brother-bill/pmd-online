@@ -1,3 +1,8 @@
+import { DESIGN_ROOMS, PACK_ROOM_ACTIONS, PACK_ROOM_DECOR_ACTS, PACK_ROOM_HOMES, PACK_ROOM_KINDS } from './features/home/view-3d/rooms/pack-room';
+import { ROOM_CONTROLS } from './features/home/ui/rooms/room-controls/room-controls.component';
+import { PACK_ROOM_EXTRA_NAMES } from './features/home/view-3d/rooms/pack-room-extras';
+import { HOME_KINDS, HOME_SIDES, HOME_WAYS } from './features/home/view-3d/rooms/home-plan';
+import { WARES_DEPARTMENTS } from './features/home/view-3d/rooms/wares-departments';
 import { TUTORIAL_REWARD } from './features/story/config/tutorial.config';
 import { MEW_QUESTIONS } from './features/dungeon/scenes/mew-encounter';
 import { GUARDIAN_TEMPLATE_SLOTS, guardianVoiceLines } from './features/dungeon/config/guardian-voices.config';
@@ -313,6 +318,28 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // Dev tools → Furnished rooms: each room's kind, and the joined homes.
+    'packRooms.name.*': one([...new Set([...PACK_ROOM_KINDS, ...PACK_ROOM_HOMES, ...HOME_KINDS, 'hall'])]),
+    // …the packs on show, and the nature pack's scenes.
+    'packRooms.controls.*': one(Object.entries(ROOM_CONTROLS).flatMap(([device, rows]) => rows.flatMap(row => [`${device}.${row}.does`, `${device}.${row}.press`]))),
+    'packRooms.extra.*': one(PACK_ROOM_EXTRA_NAMES),
+    // …and what a press would do to the thing in front.
+    'packRooms.use.*': one(PACK_ROOM_ACTIONS),
+    'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
+    'packRooms.wares.*': one([
+        'title', 'talk', 'trackRoom', 'trackedRooms', 'back', 'buy', 'furniture', 'looks', 'looksInfo', 'todayInfo', 'next', 'keys', 'details', 'shelves', 'choose', 'closer',
+        'alike', 'alikeBack', 'noneTracked', 'shelf.today', 'shelf.room', 'shelf.all', 'shelf.tracked',
+    ]),
+    'packRooms.home.*': one([
+        'label', 'hint', 'roomIs', 'kindInfo', 'size', 'sizeInfo', 'wallsInfo', 'slide', 'wide', 'deep', 'meters', 'walls', 'floor', 'kind', 'toRoom', 'remove', 'kept', 'has', 'slideBack', 'slideOn', 'move', 'out', 'in', 'windows', 'looks', 'everywhere',
+        ...['less', 'more'].flatMap(way => [`${way}.wide`, `${way}.deep`]), ...['add', 'side'].flatMap(what => HOME_SIDES.map(side => `${what}.${side}`)),
+        ...new Set([...HOME_WAYS.outside, ...HOME_WAYS.between].map(kind => `way.${kind}`)), ...['wall', 'floor', 'window'].map(what => `nth.${what}`), 'short.between', 'short.outside',
+    ]),
+    'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
+    'packRooms.home.nth.*': one(['wall', 'floor']),
+    'packRooms.aisles.*': one(WARES_DEPARTMENTS),
+    'packRooms.design.*': one(DESIGN_ROOMS.map(({ labelKey }) => labelKey.slice(-1))),
+    'packRooms.decor.act.*': one(PACK_ROOM_DECOR_ACTS),
     // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
     // words, every one listed in pmd-contracts (retired ones still read), the
     // townsfolk's own words and owners (`lantern-townsfolk.config.ts`), and the
@@ -523,6 +550,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
+    'story.crafting.upgrade.opens.*': one(['2', '3']),
     // The crafting dialog's filter, its undiscovered rows and its source lines (doc 53 §15).
     'story.crafting.category.*': one(['all', ...CRAFT_CATEGORIES]),
     'story.crafting.kind.*': one(CRAFT_CATEGORIES),

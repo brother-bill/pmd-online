@@ -1,7 +1,6 @@
 import { hashString } from '@singularity/pmd-contracts';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../../../shared/config/furniture-registry';
-import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
 import type { CraftStationId } from '../../../shared/config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../../multiplayer/lib/parse';
 import { asCrop, CROP_RIPE_STAGE } from '../../../shared/lib/garden/garden';
@@ -111,50 +110,17 @@ export function interactVerbOf(def: FurnitureDef): InteractVerb | undefined {
 
 /** What a station hands the crafting dialog (`CraftingDialogData`). */
 export interface HomeCraftingOpening {
-    /** The station pressed: its tab is the one selected. */
+    /** The trade its tab opens on: woodwork at a Crafting Table, its own at a station the table took over. */
     station: CraftStationId;
-    /** Every station kind standing on this plot, in `CRAFT_STATIONS` order. */
-    stations: CraftStationId[];
 }
 
 /**
- * Every station kind placed in these rooms, in `CRAFT_STATIONS` order.
- *
- * The rooms are the WHOLE plot, house rooms and yard alike (doc 53 §4.3): an
- * anvil in the yard beside a table in the cabin is one workshop, so the dialog
- * opened at either can do the ingot → fittings chain in one trip. On a visit
- * these are the host's rooms, which is the social reason to visit: a friend
- * with a loom.
+ * The crafting dialog a placed station opens. Every trade is a tab there and
+ * the crafter's own table level says which are open, so nothing else on the
+ * plot matters. Undefined for a row that is not a station.
  */
-export function stationsOnPlot(rooms: readonly RoomLayout[]): CraftStationId[] {
-    const placed = new Set<CraftStationId>();
-    for (const room of rooms) {
-        for (const item of room.placed) {
-            const station = getFurnitureDef(item.furnitureId)?.station;
-            if (station) placed.add(station);
-        }
-    }
-    return CRAFT_STATIONS.filter(station => placed.has(station));
-}
-
-/**
- * The crafting dialog a placed station opens: its own tab, among one tab per
- * station kind on the plot. Undefined for a row that is not a station.
- */
-export function homeCraftingOpening(
-    def: FurnitureDef,
-    rooms: readonly RoomLayout[],
-): HomeCraftingOpening | undefined {
-    if (!def.station) return undefined;
-    const onPlot = stationsOnPlot(rooms);
-    return {
-        station: def.station,
-        // The pressed station is always a tab, even when the rooms handed in
-        // do not hold it (a layout read mid-edit): the dialog opens on it.
-        stations: onPlot.includes(def.station)
-            ? onPlot
-            : CRAFT_STATIONS.filter(station => station === def.station || onPlot.includes(station)),
-    };
+export function homeCraftingOpening(def: FurnitureDef): HomeCraftingOpening | undefined {
+    return def.station ? { station: def.station } : undefined;
 }
 
 /** What a home game table hands the Play Yard's `TableDialogComponent`. */

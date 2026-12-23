@@ -55,6 +55,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: 'story.controls.action.colosseumView3d',
     [INPUT_ACTIONS.ISSUE_REPORT]: 'story.controls.action.issueReport',
     [INPUT_ACTIONS.AUDIO_MUTE]: 'story.controls.action.audioMute',
+    [INPUT_ACTIONS.PERFORMANCE_OVERLAY]: 'story.controls.action.performanceOverlay',
     [INPUT_ACTIONS.SPRINT]: 'story.controls.action.sprint',
     [INPUT_ACTIONS.DUNGEON_MOVE_1]: 'story.controls.action.dungeonMove1',
     [INPUT_ACTIONS.DUNGEON_MOVE_2]: 'story.controls.action.dungeonMove2',

@@ -3,17 +3,22 @@ import { ACCESSORIES, isEarnedAccessory } from './accessories.config';
 import {
     CRAFT_RECIPES,
     CRAFT_STATIONS,
+    CRAFT_STATION_LEVEL,
+    CRAFT_TABLE_UPGRADES,
+    RETIRED_STATION_LEVEL,
+    craftLevelOf,
     craftRecipeForEarnedBy,
     craftedAccessoryEarnedBy,
     getCraftRecipe,
+    levelFromStations,
+    upgradeLevelOf,
     NEVER_CRAFTABLE_ITEMS,
     starterCraftRecipeIds,
     type CraftRecipeDef,
-    type CraftStationId,
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
-import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
+import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
 import { spendPlan } from '../lib/craft-resolver/craft-resolver';
 import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable, materialSources } from '../lib/craft-resolver/craft-catalog';
 import { FISHING_PRIZES } from './fishing/fishing.config';
@@ -47,7 +52,7 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('no_such_recipe')).toBeUndefined();
     });
 
-    it('ships the refining steps, every crafting tool, the crafted stations and v2\'s power-ups', () => {
+    it('ships the refining steps, every crafting tool, the Tool Rack and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
         // Six steps, v2's second way to string (from plant fiber), its
         // paper and dye, and the garden's Compost (doc 31 v2).
@@ -70,8 +75,8 @@ describe('craft-recipes.config', () => {
             .sort();
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
         const outputs = new Set(furniture.map(recipe => recipe.output.id));
-        expect(crafted.filter(id => !outputs.has(id))).toEqual([]);
-        expect(crafted).toContain('anvil');
+        // …but the five stations the table took over, which nobody can get any more.
+        expect(crafted.filter(id => !outputs.has(id))).toEqual(Object.keys(RETIRED_STATION_LEVEL).sort());
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
         const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         const powerUps = CRAFT_RECIPES.filter(recipe => craftCategory(recipe) === 'powerup');
@@ -185,32 +190,36 @@ describe('craft-recipes.config', () => {
         expect(craftRecipeForEarnedBy(undefined)).toBeUndefined();
     });
 
-    it('makes every station from what stations made before it can make (doc 53 §3.1)', () => {
-        // Which stations an item needs, all the way down: its recipe's own
-        // station, plus whatever its inputs and tools need. A raw find needs
-        // none. A station whose own recipe needs that station is one only
-        // crafting could ever enter: the Anvil from ingots, say.
-        const needs = new Map<string, Set<CraftStationId>>();
-        const stationsFor = (itemId: string): Set<CraftStationId> => {
-            const known = needs.get(itemId);
-            if (known) return known;
-            const recipe = MADE_BY.get(itemId)?.[0];
-            const out = new Set<CraftStationId>(recipe ? [recipe.station] : []);
-            needs.set(itemId, out);
-            for (const from of recipe ? prerequisites(recipe) : []) {
-                for (const station of stationsFor(from)) out.add(station);
+    it('upgrades the table from raw finds and shop goods, so no level waits on a scroll', () => {
+        expect(CRAFT_TABLE_UPGRADES.map(upgradeLevelOf)).toEqual([2, 3]);
+        for (const upgrade of CRAFT_TABLE_UPGRADES) {
+            expect(CRAFT_RECIPES).not.toContain(upgrade);
+            for (const { itemId } of upgrade.inputs) {
+                expect(MADE_BY.get(itemId), `${upgrade.id}: ${itemId}`).toBeUndefined();
+                expect(materialSources(itemId).length, `${upgrade.id}: ${itemId}`).toBeGreaterThan(0);
             }
-            return out;
-        };
-        for (const recipe of CRAFT_RECIPES.filter(r => getFurnitureDef(r.output.id)?.category === 'workshop')) {
-            const station = getFurnitureDef(recipe.output.id)?.station;
-            expect(recipe.station, recipe.id).toBe('table');
-            expect(recipe.learn, recipe.id).toBe('scroll');
-            if (station) expect([...stationsFor(recipe.output.id)], recipe.id).not.toContain(station);
+            for (const tool of upgrade.tools ?? []) expect(WORKSHOP_TOOLS, upgrade.id).toContain(tool);
         }
-        // …and every station kind has a row to make (or buy) it.
-        const placeable = new Set(Object.values(FURNITURE_REGISTRY).map(def => def.station).filter(Boolean));
-        expect([...placeable].sort()).toEqual([...CRAFT_STATIONS].sort());
+    });
+
+    it('opens every recipe at some level, with no recipe below its own trade', () => {
+        for (const recipe of CRAFT_RECIPES) {
+            expect(craftLevelOf(recipe), recipe.id).toBeGreaterThanOrEqual(CRAFT_STATION_LEVEL[recipe.station]);
+            expect(craftLevelOf(recipe), recipe.id).toBeLessThanOrEqual(3);
+        }
+        for (const id of ['escape_orb', 'warp_orb', 'power_drink']) expect(craftLevelOf(getCraftRecipe(id)!), id).toBe(3);
+        expect(craftLevelOf(getCraftRecipe('glass')!)).toBe(2);
+    });
+
+    it('credits each retired station with a level that opens all it could make', () => {
+        for (const [id, level] of Object.entries(RETIRED_STATION_LEVEL)) {
+            const station = getFurnitureDef(id)!.station!;
+            for (const recipe of CRAFT_RECIPES.filter(row => row.station === station)) {
+                expect(craftLevelOf(recipe), `${id}: ${recipe.id}`).toBeLessThanOrEqual(level);
+            }
+        }
+        expect(levelFromStations([])).toBe(1);
+        expect(levelFromStations(['anvil', 'sewing_machine', 'chest'])).toBe(3);
     });
 
     it('names only real rows: inputs and tools in ITEM_REGISTRY, an output where its kind says', () => {
@@ -431,7 +440,7 @@ describe('craft-recipes.config', () => {
         it('files each recipe under what it makes', () => {
             expect(craftCategory(getCraftRecipe('plank')!)).toBe('material');
             expect(craftCategory(getCraftRecipe('hammer')!)).toBe('tool');
-            expect(craftCategory(getCraftRecipe('anvil')!)).toBe('tool');
+            expect(craftCategory(CRAFT_TABLE_UPGRADES[0])).toBe('tool');
             expect(craftCategory(getCraftRecipe('statue_guild')!)).toBe('statue');
             expect(craftCategory(getCraftRecipe('doll_eevee')!)).toBe('statue');
             expect(craftCategory(getCraftRecipe('mission_board')!)).toBe('decor');

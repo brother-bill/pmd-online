@@ -105,6 +105,16 @@ function embeddedWindowedSources(file: string, source: string): string[] {
         .filter(embedded => WINDOWS_ITS_ROWS.test(embedded));
 }
 
+/**
+ * The components a dialog composes from its feature's `ui/` that scroll
+ * themselves, marked for the keyboard: the dialog hands them the scroll.
+ */
+function embeddedScrollers(file: string, source: string): string[] {
+    return [...source.matchAll(/from '(\.\.\/\.\.\/[\w-]+\/[\w-]+\.component)'/g)]
+        .map(match => readFileSync(join(dirname(file), `${match[1]}.ts`), 'utf8'))
+        .filter(embedded => VERTICAL_SCROLLER.test(embedded) && MARKS_SCROLL_REGION.test(embedded));
+}
+
 describe('dialog scroll ownership', () => {
     describe('frame enforcement', () => {
         @Component({
@@ -251,6 +261,10 @@ describe('dialog scroll ownership', () => {
                         expect(MARKS_SCROLL_REGION.test(source)).toBe(true);
                     });
                 }
+            } else if (embeddedScrollers(file, source).length > 0) {
+                it(`${name}: a part of it scrolls itself, so it must hand the frame scroll ownership (scroll="child")`, () => {
+                    expect(declaresChild).toBe(true);
+                });
             } else {
                 it(`${name}: has no scroller of its own, so the body must stay the scroll owner (no scroll="child")`, () => {
                     expect(declaresChild).toBe(false);

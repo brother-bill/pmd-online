@@ -703,14 +703,14 @@
                 "learned": "📜 Aprendido: {{name}}"
             },
             "title": "Fabricación",
-            "stations": "Estaciones de fabricación",
+            "stations": "Tipos de trabajo",
             "station": {
-                "table": "Mesa de trabajo",
-                "anvil": "Yunque",
-                "spinning": "Rueca",
-                "loom": "Telar",
-                "sewing": "Máquina de coser",
-                "potter": "Torno de alfarero"
+                "table": "Carpintería",
+                "anvil": "Metal",
+                "spinning": "Hilo",
+                "loom": "Tejido",
+                "sewing": "Costura",
+                "potter": "Barro y vidrio"
             },
             "recipes": "Recetas",
             "empty": "Esta estación aún no tiene recetas.",
@@ -719,7 +719,8 @@
                 "not-ready": "Falta algo",
                 "locked": "Bloqueada: de un pergamino de receta",
                 "many": "{{item}} x{{qty}}",
-                "undiscovered": "{{category}} sin descubrir"
+                "undiscovered": "{{category}} sin descubrir",
+                "level": "Requiere nivel {{level}}"
             },
             "makes": "Fabrica {{qty}}",
             "source": {
@@ -741,14 +742,16 @@
                 "locked": "Primero aprende esta receta con un pergamino de receta.",
                 "tools": "Necesitas: {{tools}}.",
                 "short": "No tienes suficiente: {{items}}.",
-                "short-item": "{{item}} ({{have}} de {{need}})"
+                "short-item": "{{item}} ({{have}} de {{need}})",
+                "level": "Primero mejora la Mesa de trabajo al nivel {{level}}."
             },
             "announce": {
                 "bag": "Fabricaste {{qty}} {{item}}.",
                 "storage": "Fabricaste {{qty}} {{item}}. Fue al almacén.",
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
                 "declined": "Fabricaste {{qty}} {{item}} y lo dejaste atrás.",
-                "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario."
+                "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario.",
+                "upgraded": "¡La Mesa de trabajo ya es de nivel {{level}}!"
             },
             "refused": {
                 "owned": "Ya tienes {{item}}.",
@@ -820,6 +823,15 @@
             },
             "learn": {
                 "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno."
+            },
+            "level": "Mesa de trabajo: nivel {{level}} de {{max}}",
+            "upgrade": {
+                "name": "Mejorar al nivel {{level}}",
+                "action": "Mejorar",
+                "opens": {
+                    "2": "Abre Metal, Hilo, Tejido y Barro y vidrio.",
+                    "3": "Abre Costura, y los orbes y bebidas de Barro y vidrio."
+                }
             }
         },
         "wardrobe": {
@@ -4292,7 +4304,7 @@
                 "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en su puesto de tu campamento, junto al camino del oeste.",
                 "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
                 "art-pending": "sin ilustración",
-                "2d-only": "Algunas piezas solo se pueden colocar en la vista 2D.",
+                "2d-only": "Algunas piezas aún no tienen modelo 3D, así que se quedan en la Bolsa.",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
                 "row-set": "Conjunto {{set}}",
                 "swatch-label": "{{item}}, {{section}}",
@@ -5190,8 +5202,7 @@
             },
             "view3d": {
                 "title": "Tu casa en 3D",
-                "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
-                "to-2d": "Vista 2D",
+                "intro": "Decora tu habitación en 3D.",
                 "loading": "Construyendo la habitación.",
                 "recentre": "Centrar la cámara",
                 "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
@@ -5209,20 +5220,27 @@
                 "lot-description": "Parcela {{slot}} en tres dimensiones, {{w}} por {{h}} casillas. Su cartel dice «{{sign}}». Muebles: {{pieces}}.",
                 "lot-sold": "Vendida",
                 "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
-                "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar y {{view}} para volver a 2D.",
+                "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar.",
                 "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles.",
                 "camp": {
                     "description": "{{camp}} en tres dimensiones, una vista previa.",
                     "loading": "Construyendo el campamento.",
-                    "to-3d": "Vista 3D (prueba)",
                     "hud-focus": "Botones en pantalla",
                     "turn-left": "Girar la cámara a la izquierda",
                     "turn-right": "Girar la cámara a la derecha",
-                    "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D.",
+                    "controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar, y {{turnLeft}} y {{turnRight}} para girar la cámara.",
                     "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
                 },
-                "fallback": "La vista 3D ha dejado de funcionar, así que estás en la vista 2D.",
-                "fallback-dismiss": "Vale"
+                "fallback": "La vista 3D dejó de funcionar, así que por ahora ves la vista 2D.",
+                "fallback-dismiss": "Vale",
+                "only-2d": {
+                    "camp": "Tu dispositivo no puede mostrar tu campamento en 3D, así que ves un campamento sencillo que no puedes decorar. Informa de un error para que veamos si podemos dar soporte a tu dispositivo.",
+                    "camp-failed": "La vista 3D dejó de funcionar, así que ves un campamento sencillo que no puedes decorar. Prueba el 3D otra vez o informa de un error para que veamos si podemos dar soporte a tu dispositivo.",
+                    "room": "Tu dispositivo no puede mostrar tu habitación en 3D, así que ves una habitación sencilla que no puedes decorar. Informa de un error para que veamos si podemos dar soporte a tu dispositivo.",
+                    "room-failed": "La vista 3D dejó de funcionar, así que ves una habitación sencilla que no puedes decorar. Prueba el 3D otra vez o informa de un error para que veamos si podemos dar soporte a tu dispositivo."
+                },
+                "to-3d": "Vista 3D",
+                "retry": "Probar 3D otra vez"
             },
             "yard": {
                 "title": "Ampliar el patio",
@@ -6050,6 +6068,12 @@
                         "keyboard": "Mayús+1–8 · Re Pág / Av Pág en la barra para el resto de la bolsa",
                         "gamepad": "Mantén RT → Ⓨ Ⓑ Ⓐ Ⓧ / cruceta · LT / RT en la barra para el resto de la bolsa",
                         "touch": "Mantén R → toca un objeto, o toca una ranura · desliza la barra para el resto de la bolsa"
+                    },
+                    "performance": {
+                        "label": "Mostrar rendimiento",
+                        "keyboard": "Ctrl + Mayús + F",
+                        "gamepad": "Ajustes → Vídeo → Mostrar rendimiento",
+                        "touch": "Ajustes → Vídeo → Mostrar rendimiento"
                     }
                 },
                 "change": "Cambiar controles…",
@@ -6204,7 +6228,22 @@
                     "label": "Resolución de texturas",
                     "value": "{{px}} px"
                 },
-                "title": "Vídeo"
+                "title": "Vídeo",
+                "performance": {
+                    "label": "Mostrar rendimiento",
+                    "hint": "Un pequeño panel con los fotogramas por segundo y lo que dibuja la vista 3D: triángulos, llamadas de dibujo, calidad y resolución.",
+                    "hintKey": "Un pequeño panel con los fotogramas por segundo y lo que dibuja la vista 3D: triángulos, llamadas de dibujo, calidad y resolución. {{key}} lo activa o desactiva en cualquier lugar.",
+                    "on": "Panel de rendimiento activado",
+                    "off": "Panel de rendimiento desactivado",
+                    "fps": "{{fps}} FPS (1 % más bajo: {{low}})",
+                    "frame": "{{ms}} ms por fotograma",
+                    "triangles": "{{value}} triángulos",
+                    "draws": "{{value}} llamadas de dibujo",
+                    "quality": "Calidad: {{preset}}",
+                    "qualityAuto": "Calidad: {{preset}} (Automática)",
+                    "resolution": "{{width}} × {{height}} px",
+                    "no3d": "Aquí no hay vista 3D"
+                }
             },
             "tabs": {
                 "label": "Secciones de ajustes",
@@ -6914,8 +6953,8 @@
             "workshop": {
                 "scroll": {
                     "name": "Receta de {{item}}",
-                    "info": "Un pergamino de receta. Al comprarlo aprendes la receta para siempre, y no ocupa sitio en la bolsa. Fabrícala en la estación que indica la receta.",
-                    "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
+                    "info": "Un pergamino de receta. Al comprarlo aprendes la receta para siempre, y no ocupa sitio en la bolsa. Fabrícala en tu Mesa de trabajo.",
+                    "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación."
                 }
             },
             "wares": {
@@ -6969,7 +7008,8 @@
                 "anim": "Un gesto: {{who}} hace «{{emote}}» ahí mismo. No aparece nada sobre su cabeza: el propio movimiento es el gesto. Un Pokémon que no tenga ese movimiento exacto hace el más parecido que tenga, como muestra la vista previa.",
                 "emoji": "Un gesto: aparece un bocadillo con {{glyph}} sobre la cabeza de {{who}}.",
                 "emojiMark": "Un gesto: aparece un bocadillo con {{glyph}} sobre la cabeza de {{who}}, con la marca animada «{{emote}}» al lado.",
-                "portrait": "Un gesto: el propio retrato de {{who}} aparece en un bocadillo sobre su cabeza, con la expresión «{{emote}}». Es la cara de quien lidere tu equipo.",
+                "portrait": "Un gesto: el propio retrato de {{who}} aparece en un bocadillo sobre su cabeza, con la expresión «{{emote}}». La cara es solo de este Pokémon: otro necesita la suya.",
+                "face": "Cara de {{species}}",
                 "use": "Tuyo para siempre una vez comprado: va a un hueco libre de tu rueda de gestos. Abre la rueda con {{key}} y elígelo para usarlo, en el pueblo, en Zosma o en una mazmorra.",
                 "who": "tu {{species}}",
                 "whoAny": "tu Pokémon"
@@ -7601,6 +7641,7 @@
                 "hintTouch": "Toca un gesto · toca fuera para cancelar",
                 "pickerLabel": "Elige un gesto para esta ranura",
                 "pickerFor": "Ranura {{n}}",
+                "notTheirs": "{{emote}}: aún sin comprar para {{species}}",
                 "clear": "(dejar vacía)",
                 "arrange": "Ordenar",
                 "arrangePick": "Elige una ranura",
@@ -7861,7 +7902,7 @@
                 "have": "Tienes: {{list}}"
             },
             "sources": {
-                "line": "Aún te falta: {{list}}. Las estaciones y las herramientas están en el estante Taller del Bazar de Sudowoodo.",
+                "line": "Aún te falta: {{list}}. La mesa de artesanía y las herramientas están en el estante Taller del Bazar de Sudowoodo.",
                 "part": "{{item}} ({{where}})",
                 "where": "{{station}}, a partir de {{inputs}}",
                 "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
@@ -9679,7 +9720,7 @@
                 "fishingLeave": "Salir del lago",
                 "issueReport": "Informar de un error",
                 "sprint": "Correr (mantener)",
-                "homeView3d": "Cambiar entre la vista 2D y la 3D",
+                "homeView3d": "Probar la vista 3D otra vez",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
                 "homeCameraZoomOut": "Cámara 3D: alejar",
                 "homeCameraRecentre": "Cámara 3D: centrar",
@@ -9714,7 +9755,8 @@
                 "dungeonMapWalk": "Caminar a un punto del mapa",
                 "dungeonBag": "Abrir la bolsa",
                 "bagSort": "Ordenar la bolsa",
-                "audioMute": "Silenciar o activar todo el sonido"
+                "audioMute": "Silenciar o activar todo el sonido",
+                "performanceOverlay": "Mostrar u ocultar el rendimiento"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -10751,7 +10793,7 @@
                 "waiting": "Esperan un hogar: {{names}}",
                 "waiting_one": "{{name}} ({{camp}})",
                 "waiting_more": " y {{count}} más",
-                "none": "Aún no tienes ninguna Zona Amiga. Las venden en la tienda de Sudowoodo.",
+                "none": "Aún no tienes ninguna Zona Amiga. Las venden en el Bazar de Sudowoodo.",
                 "money": "{{money}} Pokés",
                 "close": "Cerrar",
                 "owned": "Tuya",
@@ -21498,6 +21540,7 @@
             "gardenGrewHours": "Han crecido {{beds}} bancal(es) {{hours}} h de tiempo del servidor",
             "gardenGrowHours": "Crecer +{{hours}} h",
             "gardenKit": "Dar bancales de flores + regadera",
+            "craftingKit": "Dar la mesa de trabajo, herramientas, recetas y materiales",
             "gardenLive": "Huerto (en directo)",
             "modelViewer": "Visor de modelos (cualquier modelo 3D por nombre)",
             "modelViewerHint": "Todos los modelos del registro por nombre y tipo. No se carga nada hasta que eliges uno, y entonces solo ese.",
@@ -21714,6 +21757,8 @@
             "generatorKeyHint": "Activado, Esc en un piso abre el generador de mazmorras en lugar del menú.",
             "netcodeLog": "Registro de red",
             "netcodeLogHint": "Imprime las líneas [MPSync] en la consola. window.__mpDebug en la consola lo anula.",
+            "classicCamp": "Arte antiguo",
+            "classicCampHint": "Desactiva los packs de arte: vuelven el campamento, las flores, la casa y la tienda de antes. Recarga la página para verlo.",
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
@@ -21724,6 +21769,495 @@
             "narrow": "Estrecho",
             "wide": "Ancho",
             "wider": "Más ancho"
+        },
+        "tabs": {
+            "label": "Secciones de herramientas",
+            "story": "Historia",
+            "player": "Jugador",
+            "home": "Casa",
+            "world": "Mundo",
+            "previews": "Vistas previas",
+            "system": "Sistema"
+        },
+        "previews": {
+            "label": "Vista previa",
+            "loading": "Cargando…",
+            "models": "Modelos 3D",
+            "pieces": "Piezas del paquete",
+            "piecesOpen": "Abrir el tablero del paquete (pestaña nueva)",
+            "piecesHint": "Cada pieza del paquete de muebles en 3D junto a los muebles actuales, con Conservar, Cambiar y Quitar. Solo funciona en el ordenador que tiene el paquete.",
+            "furniture3d": "Muebles en 3D",
+            "assets": "Hojas de sprites",
+            "assetsHint": "Todas las hojas que carga el juego: el mapa las enumera y la galería las reproduce.",
+            "tab": {
+                "models": "Modelos 3D",
+                "pieces": "Paquete",
+                "furniture3d": "Muebles 3D",
+                "sprites": "Pokémon",
+                "maps": "Mapas",
+                "assets": "Hojas",
+                "rooms": "Habitaciones"
+            }
+        },
+        "season": {
+            "label": "Estación",
+            "calendar": "Calendario",
+            "spring": "Primavera",
+            "summer": "Verano",
+            "autumn": "Otoño",
+            "winter": "Invierno"
+        }
+    },
+    "packRooms": {
+        "title": "Habitaciones amuebladas",
+        "open": "Abrir las habitaciones amuebladas",
+        "hint": "Las habitaciones del paquete de muebles en la vista 3D del juego, con sus luces y sus Pokémon. Solo funciona en el ordenador que tiene el paquete.",
+        "locked": "Las habitaciones amuebladas son una herramienta de desarrollo: necesitan el acceso de desarrollador.",
+        "list": "Habitaciones",
+        "stage": "La habitación elegida",
+        "stageShows": "Vista 3D de {{name}}",
+        "walker": "Quién recorre la habitación",
+        "follow": "Seguir al Pokémon de cerca",
+        "numbered": "{{name}} {{number}}",
+        "name": {
+            "apartment": "Unidas: apartamento",
+            "house": "Unidas: casa grande",
+            "livingRoom": "Sala de estar",
+            "bedroom": "Dormitorio",
+            "kitchen": "Cocina",
+            "bathroom": "Baño",
+            "kidsRoom": "Cuarto infantil",
+            "library": "Biblioteca",
+            "gameRoom": "Sala de juegos",
+            "lounge": "Salón",
+            "gym": "Gimnasio",
+            "laundry": "Lavandería",
+            "gardenRoom": "Cuarto con plantas",
+            "nursery": "Cuarto del bebé",
+            "study": "Estudio",
+            "office": "Oficina",
+            "sewingRoom": "Cuarto de costura",
+            "garage": "Garaje",
+            "greenhouse": "Vivero",
+            "garden": "Jardín",
+            "frontYard": "Patio delantero",
+            "backyard": "Patio trasero",
+            "beautySalon": "Salón de belleza",
+            "cafe": "Cafetería",
+            "bakery": "Panadería",
+            "donutShop": "Tienda de donuts",
+            "iceCreamShop": "Heladería",
+            "sweetShop": "Tienda de dulces",
+            "pizzeria": "Pizzería",
+            "burgerShop": "Hamburguesería",
+            "hotDogShop": "Tienda de perritos calientes",
+            "restaurant": "Restaurante",
+            "bar": "Bar",
+            "bookShop": "Librería",
+            "clothesShop": "Tienda de ropa",
+            "cosmeticsShop": "Tienda de cosméticos",
+            "flowerShop": "Floristería",
+            "greengrocer": "Frutería",
+            "supermarket": "Supermercado",
+            "hardwareShop": "Ferretería",
+            "bikeShop": "Tienda de bicicletas",
+            "musicShop": "Tienda de música",
+            "petShop": "Tienda de mascotas",
+            "sportsShop": "Tienda de deportes",
+            "toyShop": "Juguetería",
+            "artGallery": "Galería de arte",
+            "artStudio": "Estudio de arte",
+            "museum": "Museo",
+            "observatory": "Observatorio",
+            "photoStudio": "Estudio de fotografía",
+            "theater": "Teatro",
+            "cinema": "Cine",
+            "boxOffice": "Taquilla",
+            "circus": "Circo",
+            "stadium": "Estadio",
+            "yogaStudio": "Estudio de yoga",
+            "classroom": "Aula",
+            "kindergarten": "Jardín de infancia",
+            "meetingRoom": "Sala de reuniones",
+            "bank": "Banco",
+            "bankVault": "Cámara acorazada",
+            "barbershop": "Barbería",
+            "carWorkshop": "Taller mecánico",
+            "dentist": "Dentista",
+            "farm": "Granja",
+            "fireStation": "Parque de bomberos",
+            "gasStation": "Gasolinera",
+            "hospital": "Hospital",
+            "hotel": "Hotel",
+            "pharmacy": "Farmacia",
+            "policeStation": "Comisaría",
+            "postOffice": "Oficina de correos",
+            "tailor": "Sastrería",
+            "warehouse": "Almacén",
+            "hall": "Entrada"
+        },
+        "status": {
+            "loading": "Cargando {{name}}…",
+            "shown": "{{name}}",
+            "unreachable": "El servidor del paquete no respondió. Permite que esta página acceda a tu red local si el navegador lo pide, o abre el juego en {{url}}.",
+            "failed": "No se cargó el archivo de habitación {{file}}."
+        },
+        "walk": "Caminar",
+        "use": {
+            "open": "Abrir: haz clic o pulsa Intro",
+            "close": "Cerrar: haz clic o pulsa Intro",
+            "turn": "Girar: haz clic o pulsa Intro",
+            "sit": "Sentarse: haz clic o pulsa Intro",
+            "lie": "Acostarse: haz clic o pulsa Intro",
+            "rise": "Levantarse: pulsa Intro o camina",
+            "seated": "Mirar alrededor: flechas o WASD. Levantarse: pulsa Intro o haz clic en el suelo",
+            "face": "Mirar a otro lado: haz clic o usa las flechas. Levantarse: pulsa Intro",
+            "lightOn": "Encender la luz: haz clic o pulsa Intro",
+            "lightOff": "Apagar la luz: haz clic o pulsa Intro",
+            "pick": "Elegir: haz clic",
+            "place": "Déjalo: haz clic o pulsa Intro. Devolverlo: Escape",
+            "blocked": "Ahí no cabe",
+            "drag": "Muévela: arrástrala, o arrastra una de sus flechas",
+            "look": "Ver el precio: haz clic",
+            "slide": "Deslízala: arrastra, o haz clic para un paso",
+            "spin": "Gírala: arrastra, o haz clic para un paso",
+            "talk": "Hablar: haz clic o pulsa Intro"
+        },
+        "decor": {
+            "hand": "Recoger / dejar",
+            "pieces": "Piezas del paquete",
+            "search": "Buscar una pieza",
+            "loading": "Cargando las piezas…",
+            "count": "{{from}}–{{to}} de {{total}} piezas",
+            "none": "Nada elegido",
+            "chosen": "Elegido: {{name}}",
+            "holding": "En la mano: {{name}}",
+            "notAdded": "{{name}} no se cargó",
+            "fine": "Pasos finos",
+            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con el botón de la esquina elegido: flechas o WASD caminan o mueven la pieza elegida; Intro usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Q y E la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
+            "act": {
+                "next": "Siguiente pieza",
+                "turnLeft": "Girar pieza a la izquierda",
+                "turnRight": "Girar pieza a la derecha",
+                "moveLeft": "Mover a la izquierda",
+                "moveRight": "Mover a la derecha",
+                "moveAway": "Alejar",
+                "moveNear": "Acercar pieza",
+                "raise": "Subir",
+                "lower": "Bajar",
+                "putAway": "Retirar",
+                "undo": "Deshacer",
+                "startOver": "Empezar de nuevo",
+                "take": "Recoger / dejar",
+                "save": "Guardar",
+                "discard": "Descartar"
+            },
+            "page": "Página {{page}} de {{pages}}",
+            "pageBack": "Página anterior",
+            "pageOn": "Página siguiente",
+            "partOf": "Parte de: {{set}}",
+            "size": "{{w}} × {{d}} × {{h}} m",
+            "pieceActs": "Mover {{name}}",
+            "changes": "Cambios",
+            "unsaved": "Cambios sin guardar",
+            "allSaved": "Todo está guardado",
+            "room": "Toda la sala",
+            "shuffle": "Decorar por mí",
+            "shuffling": "Decorando…",
+            "notShuffled": "Los muebles no se cargaron",
+            "actsBack": "Botones anteriores",
+            "actsOn": "Más botones",
+            "fineInfo": "Pasos finos: cada movimiento y giro es mucho menor",
+            "choose": "Haz clic en un mueble de la sala para verlo aquí."
+        },
+        "leave": {
+            "title": "¿Guardar los cambios?",
+            "body": "Has cambiado esta sala y no la has guardado.",
+            "save": "Guardar",
+            "discard": "Descartar",
+            "stay": "Seguir decorando"
+        },
+        "wares": {
+            "open": "Abrir el Bazar de Sudowoodo (vista previa)",
+            "hint": "Cómo podría venderse el paquete de muebles: recorre sus salas, elige cualquier cosa para ver su precio y mira cada pieza en la sala a la que pertenece. Aquí no se puede comprar nada.",
+            "title": "Bazar de Sudowoodo (vista previa)",
+            "next": "Siguiente pieza",
+            "keys": "Haz clic en el suelo para andar o en una pieza para verla. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
+            "details": "La pieza elegida",
+            "shelves": "Qué ver",
+            "shelf": {
+                "today": "Hoy",
+                "room": "Esta sala",
+                "all": "Todo",
+                "tracked": "Marcadas"
+            },
+            "choose": "Pasea y pulsa cualquier cosa para ver su precio.",
+            "closer": "Ver de cerca",
+            "price": "{{price}} Poké",
+            "alike": "Más parecidos",
+            "alikeBack": "Todas las piezas",
+            "track": "Seguir",
+            "tracked": "En seguimiento",
+            "noneTracked": "Aún no sigues nada. Elige una pieza y pulsa Seguir, aquí o al decorar.",
+            "floorMixed": "Más salas",
+            "floor": "Tienda: {{name}}",
+            "whyNot": {
+                "preview": "En esta vista previa aún no se puede comprar nada.",
+                "tomorrow": "Hoy no está a la venta. Vuelve mañana.",
+                "later": "Hoy no está a la venta. Vuelve en {{days}} días."
+            },
+            "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
+            "back": "Volver a la tienda",
+            "talk": "Hablar con Sudowoodo",
+            "buy": "Comprar",
+            "furniture": "Muebles",
+            "looks": "Paredes y suelos",
+            "looksInfo": "Se prueba en la sala donde estás, hasta que dejes esta planta.",
+            "todayInfo": "La tienda ofrece cosas distintas cada día. Todo vuelve; marca una pieza para encontrarla cuando lo haga.",
+            "left": "Novedades en {{hours}} h {{minutes}} min",
+            "featured": "La sala de hoy: {{room}}",
+            "trackRoom": "Seguir esta sala",
+            "trackRoomInfo": "Todo lo de esta sala queda marcado en la tienda de Sudowoodo, y la tienda te dice cuánto está a la venta cada día.",
+            "trackedRooms": "Salas seguidas",
+            "designToday": "{{room}}: {{today}} de {{total}} a la venta hoy",
+            "forDesign": "Para tu sala: {{room}}"
+        },
+        "panel": {
+            "label": "El panel lateral",
+            "hide": "Ocultar el panel",
+            "show": "Mostrar el panel",
+            "pieces": "Muebles",
+            "options": "Vista"
+        },
+        "extra": {
+            "campSpring": "Campamento en primavera",
+            "campSummer": "Campamento en verano",
+            "campAutumn": "Campamento en otoño",
+            "campWinter": "Campamento en invierno",
+            "campSpringMixed": "Campamento en primavera: nuestros modelos y el paquete",
+            "campSpringOwn": "Campamento en primavera: solo nuestros modelos",
+            "campSummerMixed": "Campamento en verano: nuestros modelos y el paquete",
+            "campSummerOwn": "Campamento en verano: solo nuestros modelos",
+            "campAutumnMixed": "Campamento en otoño: nuestros modelos y el paquete",
+            "campAutumnOwn": "Campamento en otoño: solo nuestros modelos",
+            "campWinterMixed": "Campamento en invierno: nuestros modelos y el paquete",
+            "campWinterOwn": "Campamento en invierno: solo nuestros modelos",
+            "treeColors": "Colores de los árboles",
+            "nature": "Paquete: Naturaleza",
+            "beach": "Paquete: Playa",
+            "christmas": "Paquete: Navidad",
+            "farmPack": "Paquete: Granja",
+            "food": "Paquete: Comida",
+            "obstacles": "Paquete: Pista de obstáculos",
+            "officePack": "Paquete: Oficina",
+            "adventure": "Paquete: Aventura",
+            "school": "Paquete: Escuela",
+            "transport": "Paquete: Transporte",
+            "warehousePack": "Paquete: Almacén"
+        },
+        "searchRooms": "Buscar una habitación",
+        "noRoom": "Ninguna habitación tiene ese nombre.",
+        "aisles": {
+            "seats": "Sofás y sillas",
+            "beds": "Camas y almohadas",
+            "tables": "Mesas y escritorios",
+            "storage": "Estantes y almacenaje",
+            "lights": "Luces",
+            "walls": "Paredes y ventanas",
+            "floors": "Alfombras",
+            "plants": "Plantas y jardín",
+            "kitchen": "Cocina",
+            "food": "Comida y bebida",
+            "bath": "Baño y lavandería",
+            "electronics": "Electrónica",
+            "books": "Libros y papelería",
+            "play": "Juguetes, deporte y arte",
+            "clothes": "Ropa y costura",
+            "pets": "Mascotas",
+            "work": "Trabajo y herramientas",
+            "label": "Tipo de mueble",
+            "before": "Tipos anteriores",
+            "after": "Más tipos",
+            "all": "Todo",
+            "none": "Nada tiene ese nombre."
+        },
+        "design": {
+            "1": "Mi sala de diseño 1",
+            "2": "Mi sala de diseño 2",
+            "note": "Solo tú ves esta sala. Aquí puedes usar gratis todo lo que hay en la tienda: marca lo que quieras y la tienda te lo mostrará."
+        },
+        "allKinds": "Todas las salas",
+        "kindCount": "{{kind}} ({{count}})",
+        "home": {
+            "name": "Mi casa grande (prueba)",
+            "tab": "Salas",
+            "label": "Plano de la casa",
+            "wide": "Ancho",
+            "deep": "Fondo",
+            "less": {
+                "wide": "Más estrecha",
+                "deep": "Menos profunda"
+            },
+            "more": {
+                "wide": "Más ancha",
+                "deep": "Más profunda"
+            },
+            "meters": "{{size}} m",
+            "walls": "Paredes",
+            "floor": "Suelo",
+            "kind": "Tipo de sala",
+            "add": {
+                "left": "Construir una sala a la izquierda",
+                "right": "Construir una sala a la derecha",
+                "back": "Construir una sala detrás",
+                "front": "Construir una sala delante"
+            },
+            "side": {
+                "left": "Pared izquierda",
+                "right": "Pared derecha",
+                "back": "Pared del fondo",
+                "front": "Pared delantera"
+            },
+            "toRoom": "{{side}}, hacia {{room}}",
+            "remove": "Quitar esta sala",
+            "kept": "Esta sala une la casa, así que se queda.",
+            "has": "En esta pared",
+            "way": {
+                "whole": "Lisa",
+                "window": "Ventana",
+                "door": "Puerta",
+                "arch": "Arco ancho",
+                "none": "Abierta"
+            },
+            "slideBack": "Mover la abertura hacia atrás",
+            "slideOn": "Mover la abertura hacia delante",
+            "move": "Mover la pared",
+            "out": "Empujar",
+            "in": "Acercar",
+            "windows": "Ventanas",
+            "looks": "Aspecto de la pared",
+            "everywhere": "Usar en todas las paredes de esta sala",
+            "nth": {
+                "wall": "Pared {{number}}",
+                "floor": "Suelo {{number}}",
+                "window": "Ventana {{number}}"
+            },
+            "short": {
+                "between": "Esta pared es demasiado corta para una puerta. Haz que las salas se toquen más.",
+                "outside": "Esta pared es demasiado corta para una ventana."
+            },
+            "hint": "Pulsa una sala para elegirla. Arrastra sus bordes dorados para cambiar su tamaño, o pulsa + para construir otra.",
+            "roomIs": "Tipo de sala: {{room}}",
+            "kindInfo": "Para qué sirve esta sala. «Decorar por mí» la llena con muebles de este tipo. No cambia nada más.",
+            "size": "Tamaño",
+            "sizeInfo": "Medio metro por pulsación. Una pared entre dos salas se mueve para ambas.",
+            "wallsInfo": "Elige una pared aquí o haz clic en ella en la sala. Cada lado de una pared puede tener su propio aspecto.",
+            "slide": "Mover la abertura"
+        },
+        "roomBack": "Sala anterior: {{name}}",
+        "roomOn": "Sala siguiente: {{name}}",
+        "own": "Mías",
+        "joined": "Casas del paquete",
+        "idea": {
+            "label": "Una idea para esta sala",
+            "keep": "Conservar",
+            "another": "Otra",
+            "back": "Volver"
+        },
+        "menu": {
+            "close": "Cerrar",
+            "act": {
+                "open": "Abrir",
+                "close": "Cerrar",
+                "turn": "Girar",
+                "sit": "Sentarse",
+                "lie": "Acostarse",
+                "lightOn": "Encender la luz",
+                "lightOff": "Apagar la luz",
+                "rise": "Levantarse",
+                "seated": "Levantarse",
+                "face": "Mirar al otro lado",
+                "talk": "Hablar con Sudowoodo"
+            },
+            "noUse": "Aquí no hay nada que usar"
+        },
+        "about": "Acerca de: {{name}}",
+        "clearSearch": "Borrar la búsqueda",
+        "controls": {
+            "keys": {
+                "walk": {
+                    "does": "Caminar o mover una pieza",
+                    "press": "Flechas, WASD"
+                },
+                "use": {
+                    "does": "Usar, coger, soltar",
+                    "press": "Intro"
+                },
+                "turnPiece": {
+                    "does": "Girar una pieza",
+                    "press": "Coma, punto"
+                },
+                "raise": {
+                    "does": "Subir o bajar una pieza",
+                    "press": "Re Pág, Av Pág"
+                },
+                "away": {
+                    "does": "Guardar una pieza",
+                    "press": "Supr"
+                },
+                "undo": {
+                    "does": "Deshacer",
+                    "press": "Ctrl+Z"
+                },
+                "turnView": {
+                    "does": "Girar la vista",
+                    "press": "Arrastrar, o Q y E"
+                },
+                "slideView": {
+                    "does": "Deslizar la vista",
+                    "press": "Arrastrar con el botón derecho"
+                },
+                "zoom": {
+                    "does": "Acercar o alejar",
+                    "press": "Rueda del ratón"
+                }
+            },
+            "touch": {
+                "choose": {
+                    "does": "Elegir una pieza",
+                    "press": "Tócala y arrastra"
+                },
+                "turnView": {
+                    "does": "Girar la vista",
+                    "press": "Un dedo"
+                },
+                "zoom": {
+                    "does": "Deslizar o acercar",
+                    "press": "Dos dedos"
+                },
+                "walk": {
+                    "does": "Caminar",
+                    "press": "Toca el suelo"
+                }
+            },
+            "pad": {
+                "walk": {
+                    "does": "Caminar o deslizar una pieza",
+                    "press": "Stick izquierdo"
+                },
+                "turnView": {
+                    "does": "Girar la vista",
+                    "press": "Stick derecho"
+                },
+                "zoom": {
+                    "does": "Acercar o alejar",
+                    "press": "Gatillos"
+                },
+                "reset": {
+                    "does": "Restablecer la vista",
+                    "press": "Pulsa el stick derecho"
+                }
+            }
         }
     },
     "site_home": {

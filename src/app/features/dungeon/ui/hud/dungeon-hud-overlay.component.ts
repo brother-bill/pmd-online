@@ -16,7 +16,7 @@ import { entityName } from '../../lib/turn-system/log-ref';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
@@ -132,7 +132,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 @Component({
     selector: 'app-dungeon-hud-overlay',
     standalone: true,
-    imports: [
+    imports: [LibToolTipDirective,
         DungeonStatusPanelComponent,
         DungeonGroundMenuComponent,
         DungeonMinimapComponent,
@@ -209,7 +209,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         aria-controls="dhud-side-panel"
                         [attr.aria-expanded]="!sideCompact()"
                         [attr.aria-label]="t(sideCompact() ? 'dungeon.hud.side.expand' : 'dungeon.hud.side.collapse')"
-                        [title]="sideFoldHint()"
+                        [libTooltip]="sideFoldHint()" libTooltipPassEscape
                         (mousedown)="$event.preventDefault()"
                         (click)="toggleSide()">
                         <app-hud-icon [name]="sideCompact() ? 'chevron-right' : 'chevron-left'" />

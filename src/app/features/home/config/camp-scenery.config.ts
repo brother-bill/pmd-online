@@ -21,6 +21,9 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *   `camp-3d-scenery.spec.ts` holds every footprint off the ground a
  *   walker reaches, the yard, the path, the pond, the signs and the
  *   pickups, and off every other piece.
+ *   Since 2026-12-21 the walls stand as the 3D view draws them (`CAMP_WALK`,
+ *   doc 67 §5.4), so a walker comes up to some of these: a tall one holds
+ *   its drawn foot there. Run `pnpm run emit:camp-walk-ground` after an edit.
  * - **Which preset draws it** (`rank`, `sceneryShown`): `hero` and
  *   `dressing` from Low up, `detail` from the cover density the grass needs
  *   (Medium up), and nothing on the software row (measured, doc 67 §5.1).

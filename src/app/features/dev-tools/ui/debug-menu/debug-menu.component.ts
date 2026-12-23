@@ -21,6 +21,7 @@ import {
     copyText,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import {
     ASSET_BASE_OVERRIDE_KEY,
     AssetService,
@@ -35,10 +36,13 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { GardenService } from '../../../home/services/garden.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { pinnedSeason, pinSeason, type CampSeason } from '../../../../shared/config/pack-seasons.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { WATERING_CAN_ID } from '../../../../shared/config/item-registry';
+import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES } from '../../../../shared/config/craft-recipes.config';
+import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
@@ -82,6 +86,7 @@ import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openModelViewer } from '../../services/open-model-viewer';
+import { openPackRoom, openWaresPreview } from '../../services/open-pack-room';
 import { openMusicPage } from '../../services/open-music-page';
 import { openCosmeticsPreview } from '../../services/open-cosmetics-preview';
 import { openStoryDevPanel } from '../../services/open-story-dev-panel';
@@ -121,6 +126,8 @@ import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprit
 const MAX_TEAM_LEVEL = 100;
 /** Watering cans the garden kit hands over — enough not to think about it. */
 const GARDEN_KIT_CANS = 3;
+/** How many of each material the crafting kit adds past what the table upgrades ask. */
+const CRAFTING_KIT_SPARE = 20;
 
 /**
  * The hub's widths, in its own `em` (13.5px at 1080p, so 26em is 351px,
@@ -169,6 +176,65 @@ function writeHubWidth(width: DevHubWidth): void {
     }
 }
 
+/**
+ * The hub's tabs (owner 2026-12-20: "its hard to find all the right buttons
+ * since theres so much now"). Only the open tab's controls are built. Every
+ * viewer of art, models, sprites, maps and sheets sits under Previews.
+ */
+export const DEV_HUB_TABS = ['story', 'player', 'home', 'world', 'previews', 'system'] as const;
+export type DevHubTab = (typeof DEV_HUB_TABS)[number];
+const HUB_TAB_KEYS: Readonly<Record<DevHubTab, string>> = {
+    story: 'devTools.tabs.story',
+    player: 'devTools.tabs.player',
+    home: 'devTools.tabs.home',
+    world: 'devTools.tabs.world',
+    previews: 'devTools.tabs.previews',
+    system: 'devTools.tabs.system',
+};
+
+/** The Previews tab's kinds, one shown at a time. */
+export const DEV_PREVIEW_TABS = ['models', 'rooms', 'pieces', 'furniture3d', 'sprites', 'maps', 'assets'] as const;
+export type DevPreviewTab = (typeof DEV_PREVIEW_TABS)[number];
+
+/**
+ * The furniture pack's preview and keep/replace board: a server on the
+ * developer's own machine. Purchased files are never served by the game,
+ * whose dev server can be public, so the hub only opens it in a new tab.
+ */
+export const PACK_BOARD_URL = 'http://localhost:8098/';
+/** The previews that read the bought pack off the developer's own machine: a dev server's only. */
+const PACK_PREVIEWS: ReadonlySet<DevPreviewTab> = new Set(['rooms', 'pieces']);
+const PREVIEW_ROWS: readonly { readonly id: DevPreviewTab; readonly labelKey: string }[] = [
+    { id: 'models', labelKey: 'devTools.previews.tab.models' },
+    { id: 'rooms', labelKey: 'devTools.previews.tab.rooms' },
+    { id: 'pieces', labelKey: 'devTools.previews.tab.pieces' },
+    { id: 'furniture3d', labelKey: 'devTools.previews.tab.furniture3d' },
+    { id: 'sprites', labelKey: 'devTools.previews.tab.sprites' },
+    { id: 'maps', labelKey: 'devTools.previews.tab.maps' },
+    { id: 'assets', labelKey: 'devTools.previews.tab.assets' },
+];
+
+/** Where the last tab and preview kind are kept: this browser only, like the width. */
+export const DEV_HUB_TAB_KEY = 'pmd.devTools.hubTab.v1';
+export const DEV_PREVIEW_TAB_KEY = 'pmd.devTools.previewTab.v1';
+
+function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+    try {
+        const stored = globalThis.localStorage?.getItem(key);
+        return allowed.find(value => value === stored) ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function writeStored(key: string, value: string): void {
+    try {
+        globalThis.localStorage?.setItem(key, value);
+    } catch {
+        /* Storage blocked: the choice lasts for this page only. */
+    }
+}
+
 /** One switch as the hub lists it: its name, what it does and its hotkey, as keys. */
 interface HubToggle {
     readonly id: DevToolToggle;
@@ -190,6 +256,16 @@ const DUNGEON_TOGGLES: readonly HubToggle[] = [
 
 const MAPS_TOGGLES: readonly HubToggle[] = [
     { id: 'colliderMarkers', labelKey: 'devTools.toggle.colliderMarkers', hintKey: 'devTools.toggle.colliderMarkersHint', hotkey: null },
+    { id: 'classicCamp', labelKey: 'devTools.toggle.classicCamp', hintKey: 'devTools.toggle.classicCampHint', hotkey: null },
+];
+
+/** Which season the camps wear: the calendar's, or one held for a look at it. */
+const SEASON_ROWS: readonly { readonly season: CampSeason | null; readonly labelKey: string }[] = [
+    { season: null, labelKey: 'devTools.season.calendar' },
+    { season: 'spring', labelKey: 'devTools.season.spring' },
+    { season: 'summer', labelKey: 'devTools.season.summer' },
+    { season: 'autumn', labelKey: 'devTools.season.autumn' },
+    { season: 'winter', labelKey: 'devTools.season.winter' },
 ];
 
 const NETWORK_TOGGLES: readonly HubToggle[] = [
@@ -261,6 +337,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
         LibGameChoiceDirective,
         LibGameRangeDirective,
         NgTemplateOutlet,
+        PmdTabStripComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -314,22 +391,6 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         </button>
                     </span>
                 </div>
-                <div class="width-row" role="group" aria-labelledby="dev-width-label">
-                    <span class="width-label" id="dev-width-label">{{ t('devTools.width.label') }}</span>
-                    @for (row of widthRows; track row.id) {
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="chrome"
-                            [attr.data-testid]="'dev-tools-width-' + row.id"
-                            [attr.aria-pressed]="width() === row.id"
-                            (click)="setWidth(row.id)">
-                            {{ t(row.labelKey) }}
-                        </button>
-                    }
-                </div>
-
                 @if (assetOverride(); as base) {
                     <div class="debug-override" role="status">
                         {{ t('devTools.assets.override', { base: base }) }}
@@ -339,386 +400,530 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     </div>
                 }
 
-                <section aria-labelledby="dev-sec-story">
-                    <h3 class="debug-section" id="dev-sec-story">{{ t('devTools.section.story') }}</h3>
-                    <!-- The first thing in the hub (owner 2026-11-14: switching
-                         between story scenes, stepping back and forward and
-                         choosing plot lines "is important"). The browser's
-                         Story tab lists every point by act and plot line;
-                         its banner then steps Back / Replay / Next. -->
-                    <button type="button" libGameBtn class="lead" data-testid="open-story-browser" aria-describedby="dev-story-hint" (click)="openStoryBrowser('story')">
-                        {{ t('devTools.story.browser') }}
-                    </button>
-                    <p class="hint" id="dev-story-hint">{{ t('devTools.story.browserHint') }}</p>
-                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('script')">
-                        {{ t('devTools.story.script') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('dialogs')">
-                        {{ t('devTools.story.dialogs') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('flags')">
-                        {{ t('devTools.story.flags') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('overview')">
-                        {{ t('devTools.story.overview') }}
-                    </button>
-                    <h4 class="debug-subsection">{{ t('devTools.story.resets') }}</h4>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (all)', resetStoryAll)">
-                        {{ t('devTools.story.resetAll') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (Act 1)', resetStoryAct1)">
-                        {{ t('devTools.story.resetAct1') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Missions reset', resetMissions)">
-                        {{ t('devTools.story.resetMissions') }}
-                    </button>
-                </section>
-
-                <section aria-labelledby="dev-sec-maps">
-                    <h3 class="debug-section" id="dev-sec-maps">{{ t('devTools.section.maps') }}</h3>
-                    <button type="button" libGameBtn variant="secondary" data-testid="open-map-browser" (click)="openMapBrowser()">
-                        {{ t('devTools.maps.browser') }}
-                    </button>
-                    <p class="hint">{{ t('devTools.maps.browserHint') }}</p>
-                    <!-- Dev and e2e builds only (zoneDevToolsOpen): NOT the
-                         admin-in-production path that opens the rest. -->
-                    @if (zoneBrowserAllowed) {
-                        <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="zoneBrowserOpen()" (click)="toggleZoneBrowser()">
-                            {{ t('devTools.maps.zoneBrowser') }}
+                <app-pmd-tab-strip
+                    #hubTabs="pmdTabStrip"
+                    class="hub-tabs"
+                    data-testid="dev-hub-tabs"
+                    [tabs]="hubTabRows()"
+                    [selected]="hubTab()"
+                    [ariaLabel]="t('devTools.tabs.label')"
+                    (selectedChange)="setHubTab($event)" />
+                @switch (hubTab()) {
+                    @case ('story') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('story')" [attr.aria-labelledby]="hubTabs.tabId('story')">
+                    <section aria-labelledby="dev-sec-story">
+                        <h3 class="debug-section" id="dev-sec-story">{{ t('devTools.section.story') }}</h3>
+                        <!-- The first thing in the hub (owner 2026-11-14: switching
+                             between story scenes, stepping back and forward and
+                             choosing plot lines "is important"). The browser's
+                             Story tab lists every point by act and plot line;
+                             its banner then steps Back / Replay / Next. -->
+                        <button type="button" libGameBtn class="lead" data-testid="open-story-browser" aria-describedby="dev-story-hint" (click)="openStoryBrowser('story')">
+                            {{ t('devTools.story.browser') }}
                         </button>
-                        <p class="hint">{{ t('devTools.maps.zoneBrowserHint') }}</p>
+                        <p class="hint" id="dev-story-hint">{{ t('devTools.story.browserHint') }}</p>
+                        <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('script')">
+                            {{ t('devTools.story.script') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('dialogs')">
+                            {{ t('devTools.story.dialogs') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('flags')">
+                            {{ t('devTools.story.flags') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('overview')">
+                            {{ t('devTools.story.overview') }}
+                        </button>
+                        <h4 class="debug-subsection">{{ t('devTools.story.resets') }}</h4>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (all)', resetStoryAll)">
+                            {{ t('devTools.story.resetAll') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (Act 1)', resetStoryAct1)">
+                            {{ t('devTools.story.resetAct1') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Missions reset', resetMissions)">
+                            {{ t('devTools.story.resetMissions') }}
+                        </button>
+                    </section>
+                    </div>
                     }
-                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: mapsToggles }" />
-                </section>
-
-                <!-- Owner R19: every track, where it plays, and the owner's
-                     vibe notes. A lazy dialog (openMusicPage), like the
-                     story browser: the listening pass stays out of the hub. -->
-                <section aria-labelledby="dev-sec-music">
-                    <h3 class="debug-section" id="dev-sec-music">{{ t('devTools.section.music') }}</h3>
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="open-music-page"
-                        aria-describedby="dev-music-hint"
-                        (click)="openMusicPage()">
-                        {{ t('devTools.music.open') }}
-                    </button>
-                    <p class="hint" id="dev-music-hint">{{ t('devTools.music.openHint') }}</p>
-                </section>
-
-                <section aria-labelledby="dev-sec-pokemon">
-                    <h3 class="debug-section" id="dev-sec-pokemon">{{ t('devTools.section.pokemon') }}</h3>
-                    <!-- Any species, any animation, through the game's own
-                         sprite code (owner request 2026-11-14). A CDK dialog,
-                         so the hub closes as it opens. -->
-                    <app-sprite-viewer-entry [hint]="false" (opened)="steppedAside()" />
-                    <p class="hint">
-                        {{ t('devTools.pokemon.viewerHint') }}
-                        <kbd class="hotkey" [attr.aria-label]="t('devTools.hotkey', { key: 'V' })">V</kbd>
-                    </p>
-                    <!-- Any species in any cosmetics, all eight facings side by
-                         side (owner, 2026-12-02). A lazy dialog
-                         (openCosmeticsPreview), so the hub closes as it opens. -->
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="open-cosmetics-preview"
-                        aria-describedby="dev-cosmetics-hint"
-                        (click)="openCosmeticsPreview()">
-                        {{ t('devTools.pokemon.cosmetics') }}
-                    </button>
-                    <p class="hint" id="dev-cosmetics-hint">{{ t('devTools.pokemon.cosmeticsHint') }}</p>
-                </section>
-
-                <section aria-labelledby="dev-sec-progress">
-                    <h3 class="debug-section" id="dev-sec-progress">{{ t('devTools.section.progress') }}</h3>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Dungeon progress reset', resetProgress)">
-                        {{ t('devTools.progress.reset') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Cleared next dungeon', clearNextDungeon)">
-                        {{ t('devTools.progress.clearNext') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('All dungeons cleared', clearAllDungeons)">
-                        {{ t('devTools.progress.clearAll') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Rank maxed', maxRank)">
-                        {{ t('devTools.progress.maxRank', { rank: topRank.name }) }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Team reset to Lv 5', resetLevels)">
-                        {{ t('devTools.progress.resetLevels') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Team +10 levels', levelUp10)">
-                        {{ t('devTools.progress.levelUp10') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Team set to Lv 50', setLevel50)">
-                        {{ t('devTools.progress.level50') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Team rested', restTeam)">
-                        {{ t('devTools.progress.rest') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('+1,000 Poké', addMoney)">
-                        {{ t('devTools.progress.money1k') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('+100,000 Poké', addBigMoney)">
-                        {{ t('devTools.progress.money100k') }}
-                    </button>
-                </section>
-
-                <section aria-labelledby="dev-sec-home">
-                    <h3 class="debug-section" id="dev-sec-home">{{ t('devTools.section.home') }}</h3>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Plot granted', unlockPlot)">
-                        {{ t('devTools.home.plot') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Deeds bought', buyAllDeeds)">
-                        {{ t('devTools.home.deeds') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Furniture granted', grantFurniture)">
-                        {{ t('devTools.home.furniture') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Swatches granted', grantSwatches)">
-                        {{ t('devTools.home.swatches') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Garden kit granted', grantGardenKit)">
-                        {{ t('devTools.home.gardenKit') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Starter garden planted', plantGarden)">
-                        {{ t('devTools.home.plant') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Garden day advanced', advanceGardenDay)">
-                        {{ t('devTools.home.advanceDay') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="run('Night slept', sleepNight)">
-                        {{ t('devTools.home.sleep') }}
-                    </button>
-                    <!-- Live controls + readout (owner 2026-11-04): applies at
-                         once, in the 2D plot and the 3D camp alike. -->
-                    <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
-                    <app-debug-garden-panel />
-                    <!-- Any one 3D model by name (owner ask 2026-11-20): a CDK
-                         dialog, so the hub closes as it opens. -->
-                    <button
-                        type="button"
-                        libGameBtn
-                        variant="secondary"
-                        data-testid="open-model-viewer"
-                        aria-describedby="dev-model-viewer-hint"
-                        (click)="openModelViewer()">
-                        {{ t('devTools.home.modelViewer') }}
-                    </button>
-                    <p class="hint" id="dev-model-viewer-hint">{{ t('devTools.home.modelViewerHint') }}</p>
-                    <!-- Every furniture row's 3D draw in a room and a yard, for
-                         the operator making models/<id>.glb files. -->
-                    <h4 class="debug-subsection">{{ t('devTools.home.furniture3d') }}</h4>
-                    <app-debug-furniture-3d-panel />
-                </section>
-
-                <!-- Spinda's Café (#4264 item 13): only while the café is the
-                     live scene, since every button but the unlock acts on it. -->
-                @if (inCafe()) {
-                    <section aria-labelledby="dev-sec-cafe" data-testid="dev-cafe">
-                        <h3 class="debug-section" id="dev-sec-cafe">{{ t('devTools.section.cafe') }}</h3>
-                        <button type="button" libGameBtn variant="secondary" data-testid="dev-cafe-unlock" (click)="unlockCafe()">
-                            {{ t('devTools.cafe.unlock') }}
+                    @case ('player') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('player')" [attr.aria-labelledby]="hubTabs.tabId('player')">
+                    <section aria-labelledby="dev-sec-progress">
+                        <h3 class="debug-section" id="dev-sec-progress">{{ t('devTools.section.progress') }}</h3>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Dungeon progress reset', resetProgress)">
+                            {{ t('devTools.progress.reset') }}
                         </button>
-                        <h4 class="debug-subsection">{{ t('devTools.cafe.runHeading') }}</h4>
-                        <label class="range-label" for="dev-cafe-day">{{ t('devTools.cafe.dayLabel') }}</label>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Cleared next dungeon', clearNextDungeon)">
+                            {{ t('devTools.progress.clearNext') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('All dungeons cleared', clearAllDungeons)">
+                            {{ t('devTools.progress.clearAll') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Rank maxed', maxRank)">
+                            {{ t('devTools.progress.maxRank', { rank: topRank.name }) }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Team reset to Lv 5', resetLevels)">
+                            {{ t('devTools.progress.resetLevels') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Team +10 levels', levelUp10)">
+                            {{ t('devTools.progress.levelUp10') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Team set to Lv 50', setLevel50)">
+                            {{ t('devTools.progress.level50') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Team rested', restTeam)">
+                            {{ t('devTools.progress.rest') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('+1,000 Poké', addMoney)">
+                            {{ t('devTools.progress.money1k') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('+100,000 Poké', addBigMoney)">
+                            {{ t('devTools.progress.money100k') }}
+                        </button>
+                    </section>
+                    </div>
+                    }
+                    @case ('home') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('home')" [attr.aria-labelledby]="hubTabs.tabId('home')">
+                    <section aria-labelledby="dev-sec-home">
+                        <h3 class="debug-section" id="dev-sec-home">{{ t('devTools.section.home') }}</h3>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Plot granted', unlockPlot)">
+                            {{ t('devTools.home.plot') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Deeds bought', buyAllDeeds)">
+                            {{ t('devTools.home.deeds') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Furniture granted', grantFurniture)">
+                            {{ t('devTools.home.furniture') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Swatches granted', grantSwatches)">
+                            {{ t('devTools.home.swatches') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Garden kit granted', grantGardenKit)">
+                            {{ t('devTools.home.gardenKit') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="dev-crafting-kit" (click)="run('Crafting kit granted', grantCraftingKit)">
+                            {{ t('devTools.home.craftingKit') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Starter garden planted', plantGarden)">
+                            {{ t('devTools.home.plant') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Garden day advanced', advanceGardenDay)">
+                            {{ t('devTools.home.advanceDay') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="run('Night slept', sleepNight)">
+                            {{ t('devTools.home.sleep') }}
+                        </button>
+                        <!-- Live controls + readout (owner 2026-11-04): applies at
+                             once, in the 2D plot and the 3D camp alike. -->
+                        <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
+                        <app-debug-garden-panel />
+                    </section>
+
+                    <!-- Spinda's Café (#4264 item 13): only while the café is the
+                         live scene, since every button but the unlock acts on it. -->
+                    @if (inCafe()) {
+                        <section aria-labelledby="dev-sec-cafe" data-testid="dev-cafe">
+                            <h3 class="debug-section" id="dev-sec-cafe">{{ t('devTools.section.cafe') }}</h3>
+                            <button type="button" libGameBtn variant="secondary" data-testid="dev-cafe-unlock" (click)="unlockCafe()">
+                                {{ t('devTools.cafe.unlock') }}
+                            </button>
+                            <h4 class="debug-subsection">{{ t('devTools.cafe.runHeading') }}</h4>
+                            <label class="range-label" for="dev-cafe-day">{{ t('devTools.cafe.dayLabel') }}</label>
+                            <div class="range-row">
+                                <input
+                                    id="dev-cafe-day"
+                                    type="range"
+                                    libGameRange
+                                    min="1"
+                                    step="1"
+                                    data-testid="dev-cafe-day"
+                                    aria-describedby="dev-cafe-run-hint"
+                                    [max]="cafeDays"
+                                    [attr.aria-valuetext]="t('devTools.cafe.day', { day: cafeDay() })"
+                                    [value]="cafeDay()"
+                                    (input)="onCafeDay($event)" />
+                                <span class="readout" aria-hidden="true">{{ cafeDay() }}</span>
+                            </div>
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="dev-cafe-start-run"
+                                aria-describedby="dev-cafe-run-hint"
+                                (click)="startCafeRun()">
+                                {{ t('devTools.cafe.startRun', { day: cafeDay() }) }}
+                            </button>
+                            <p class="hint" id="dev-cafe-run-hint">{{ t('devTools.cafe.startRunHint', { day: cafeDay() }) }}</p>
+                            <h4 class="debug-subsection">{{ t('devTools.cafe.serviceHeading') }}</h4>
+                            <p class="hint" id="dev-cafe-service-hint">{{ t('devTools.cafe.serviceHint') }}</p>
+                            <div class="cafe-slot" role="group" aria-labelledby="dev-cafe-size-label">
+                                <span class="cafe-slot-label" id="dev-cafe-size-label">{{ t('devTools.cafe.groupSize') }}</span>
+                                @for (row of cafeGroupSizes; track row.size) {
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.data-testid]="'dev-cafe-size-' + row.size"
+                                        [attr.aria-pressed]="cafeGroupSize() === row.size"
+                                        (click)="cafeGroupSize.set(row.size)">
+                                        {{ t(row.labelKey) }}
+                                    </button>
+                                }
+                            </div>
+                            @for (seat of cafeSeats(); track seat) {
+                                <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-dish-' + seat">
+                                    <span class="cafe-slot-label" [id]="'dev-cafe-dish-' + seat">{{ t('devTools.cafe.pickDish', { n: seat + 1 }) }}</span>
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.data-testid]="'dev-cafe-dish-' + seat + '-any'"
+                                        [attr.aria-pressed]="cafeOrder()[seat] === ''"
+                                        (click)="pickCafeDish(seat, '')">
+                                        {{ t('devTools.cafe.anyDish') }}
+                                    </button>
+                                    @for (dish of cafeDishes(); track dish.id) {
+                                        <button
+                                            type="button"
+                                            libGameBtn variant="secondary"
+                                            [attr.data-testid]="'dev-cafe-dish-' + seat + '-' + dish.id"
+                                            [attr.aria-pressed]="cafeOrder()[seat] === dish.id"
+                                            (click)="pickCafeDish(seat, dish.id)">
+                                            {{ t(dish.nameKey) }}
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="dev-cafe-spawn"
+                                aria-describedby="dev-cafe-service-hint"
+                                (click)="spawnCafeGroup()">
+                                {{ t('devTools.cafe.spawn') }}
+                            </button>
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="dev-cafe-close"
+                                aria-describedby="dev-cafe-service-hint"
+                                (click)="cafe({ kind: 'close' })">
+                                {{ t('devTools.cafe.close') }}
+                            </button>
+                            <h4 class="debug-subsection">{{ t('devTools.cafe.wear') }}</h4>
+                            <p class="hint" id="dev-cafe-wear-hint">{{ t('devTools.cafe.wearHint') }}</p>
+                            @for (row of cafeSlots; track row.slot) {
+                                <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-slot-' + row.slot" aria-describedby="dev-cafe-wear-hint">
+                                    <span class="cafe-slot-label" [id]="'dev-cafe-slot-' + row.slot">{{ t(row.labelKey) }}</span>
+                                    @for (cosmetic of row.cosmetics; track cosmetic.id) {
+                                        <button
+                                            type="button"
+                                            libGameBtn variant="secondary"
+                                            [attr.data-testid]="'dev-cafe-wear-' + cosmetic.id"
+                                            [attr.aria-pressed]="cafeWorn()[row.slot] === cosmetic.id"
+                                            (click)="cafe({ kind: 'wear', id: cosmetic.id })">
+                                            {{ t(cosmetic.nameKey) }}
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </section>
+                    }
+                    </div>
+                    }
+                    @case ('world') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('world')" [attr.aria-labelledby]="hubTabs.tabId('world')">
+                    <section aria-labelledby="dev-sec-time">
+                        <h3 class="debug-section" id="dev-sec-time">{{ t('devTools.section.time') }}</h3>
+                        <label class="range-label" for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
                         <div class="range-row">
                             <input
-                                id="dev-cafe-day"
+                                id="dev-time-of-day"
                                 type="range"
                                 libGameRange
-                                min="1"
-                                step="1"
-                                data-testid="dev-cafe-day"
-                                aria-describedby="dev-cafe-run-hint"
-                                [max]="cafeDays"
-                                [attr.aria-valuetext]="t('devTools.cafe.day', { day: cafeDay() })"
-                                [value]="cafeDay()"
-                                (input)="onCafeDay($event)" />
-                            <span class="readout" aria-hidden="true">{{ cafeDay() }}</span>
+                                min="0"
+                                max="23.5"
+                                step="0.5"
+                                aria-describedby="dev-time-hint"
+                                [attr.aria-valuetext]="devHourClock() ?? t('story.settings.dev.timeLive')"
+                                [value]="lighting.pinnedHour() ?? 12"
+                                (input)="onDevHour($event)" />
+                            <span class="readout" aria-hidden="true">{{ devHourClock() ?? t('story.settings.dev.timeLive') }}</span>
                         </div>
                         <button
                             type="button"
                             libGameBtn variant="secondary"
-                            data-testid="dev-cafe-start-run"
-                            aria-describedby="dev-cafe-run-hint"
-                            (click)="startCafeRun()">
-                            {{ t('devTools.cafe.startRun', { day: cafeDay() }) }}
+                            data-testid="dev-time-live"
+                            aria-describedby="dev-time-hint"
+                            [disabled]="lighting.pinnedHour() === undefined"
+                            (click)="onDevHourLive()">
+                            {{ t('story.settings.dev.timeLive') }}
                         </button>
-                        <p class="hint" id="dev-cafe-run-hint">{{ t('devTools.cafe.startRunHint', { day: cafeDay() }) }}</p>
-                        <h4 class="debug-subsection">{{ t('devTools.cafe.serviceHeading') }}</h4>
-                        <p class="hint" id="dev-cafe-service-hint">{{ t('devTools.cafe.serviceHint') }}</p>
-                        <div class="cafe-slot" role="group" aria-labelledby="dev-cafe-size-label">
-                            <span class="cafe-slot-label" id="dev-cafe-size-label">{{ t('devTools.cafe.groupSize') }}</span>
-                            @for (row of cafeGroupSizes; track row.size) {
+                        <p id="dev-time-hint" class="hint">{{ t('story.settings.dev.timeHint') }}</p>
+                        <div class="width-row" role="group" aria-labelledby="dev-square-weather-label" aria-describedby="dev-square-weather-hint">
+                            <span class="width-label" id="dev-square-weather-label">{{ t('devTools.time.squareWeather') }}</span>
+                            @for (row of squareWeatherRows; track row.id) {
                                 <button
                                     type="button"
-                                    libGameBtn variant="secondary"
-                                    [attr.data-testid]="'dev-cafe-size-' + row.size"
-                                    [attr.aria-pressed]="cafeGroupSize() === row.size"
-                                    (click)="cafeGroupSize.set(row.size)">
+                                    libGameBtn
+                                    variant="secondary"
+                                    [attr.data-testid]="'dev-square-weather-' + row.id"
+                                    [attr.aria-pressed]="storyDirector.squareWeatherPin() === row.pin"
+                                    (click)="storyDirector.pinSquareWeather(row.pin)">
                                     {{ t(row.labelKey) }}
                                 </button>
                             }
                         </div>
-                        @for (seat of cafeSeats(); track seat) {
-                            <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-dish-' + seat">
-                                <span class="cafe-slot-label" [id]="'dev-cafe-dish-' + seat">{{ t('devTools.cafe.pickDish', { n: seat + 1 }) }}</span>
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary"
-                                    [attr.data-testid]="'dev-cafe-dish-' + seat + '-any'"
-                                    [attr.aria-pressed]="cafeOrder()[seat] === ''"
-                                    (click)="pickCafeDish(seat, '')">
-                                    {{ t('devTools.cafe.anyDish') }}
-                                </button>
-                                @for (dish of cafeDishes(); track dish.id) {
-                                    <button
-                                        type="button"
-                                        libGameBtn variant="secondary"
-                                        [attr.data-testid]="'dev-cafe-dish-' + seat + '-' + dish.id"
-                                        [attr.aria-pressed]="cafeOrder()[seat] === dish.id"
-                                        (click)="pickCafeDish(seat, dish.id)">
-                                        {{ t(dish.nameKey) }}
-                                    </button>
-                                }
-                            </div>
-                        }
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary"
-                            data-testid="dev-cafe-spawn"
-                            aria-describedby="dev-cafe-service-hint"
-                            (click)="spawnCafeGroup()">
-                            {{ t('devTools.cafe.spawn') }}
-                        </button>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary"
-                            data-testid="dev-cafe-close"
-                            aria-describedby="dev-cafe-service-hint"
-                            (click)="cafe({ kind: 'close' })">
-                            {{ t('devTools.cafe.close') }}
-                        </button>
-                        <h4 class="debug-subsection">{{ t('devTools.cafe.wear') }}</h4>
-                        <p class="hint" id="dev-cafe-wear-hint">{{ t('devTools.cafe.wearHint') }}</p>
-                        @for (row of cafeSlots; track row.slot) {
-                            <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-slot-' + row.slot" aria-describedby="dev-cafe-wear-hint">
-                                <span class="cafe-slot-label" [id]="'dev-cafe-slot-' + row.slot">{{ t(row.labelKey) }}</span>
-                                @for (cosmetic of row.cosmetics; track cosmetic.id) {
-                                    <button
-                                        type="button"
-                                        libGameBtn variant="secondary"
-                                        [attr.data-testid]="'dev-cafe-wear-' + cosmetic.id"
-                                        [attr.aria-pressed]="cafeWorn()[row.slot] === cosmetic.id"
-                                        (click)="cafe({ kind: 'wear', id: cosmetic.id })">
-                                        {{ t(cosmetic.nameKey) }}
-                                    </button>
-                                }
-                            </div>
-                        }
+                        <p id="dev-square-weather-hint" class="hint">{{ t('devTools.time.squareWeatherHint') }}</p>
                     </section>
-                }
 
-                <section aria-labelledby="dev-sec-dungeon">
-                    <h3 class="debug-section" id="dev-sec-dungeon">{{ t('devTools.section.dungeon') }}</h3>
-                    <p class="hint">{{ t('devTools.dungeon.onFloorOnly') }}</p>
-                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('nextFloor')">
-                        {{ t('devTools.dungeon.nextFloor') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('bossFloor')">
-                        {{ t('devTools.dungeon.bossFloor') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('generator')">
-                        {{ t('devTools.dungeon.generator') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" data-testid="dev-dungeon-defeat-all" (click)="dungeon('defeatAll')">
-                        {{ t('devTools.dungeon.defeatAll') }}
-                    </button>
-                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
-                </section>
+                    <!-- Owner R19: every track, where it plays, and the owner's
+                         vibe notes. A lazy dialog (openMusicPage), like the
+                         story browser: the listening pass stays out of the hub. -->
+                    <section aria-labelledby="dev-sec-music">
+                        <h3 class="debug-section" id="dev-sec-music">{{ t('devTools.section.music') }}</h3>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="open-music-page"
+                            aria-describedby="dev-music-hint"
+                            (click)="openMusicPage()">
+                            {{ t('devTools.music.open') }}
+                        </button>
+                        <p class="hint" id="dev-music-hint">{{ t('devTools.music.openHint') }}</p>
+                    </section>
 
-                <section aria-labelledby="dev-sec-time">
-                    <h3 class="debug-section" id="dev-sec-time">{{ t('devTools.section.time') }}</h3>
-                    <label class="range-label" for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
-                    <div class="range-row">
-                        <input
-                            id="dev-time-of-day"
-                            type="range"
-                            libGameRange
-                            min="0"
-                            max="23.5"
-                            step="0.5"
-                            aria-describedby="dev-time-hint"
-                            [attr.aria-valuetext]="devHourClock() ?? t('story.settings.dev.timeLive')"
-                            [value]="lighting.pinnedHour() ?? 12"
-                            (input)="onDevHour($event)" />
-                        <span class="readout" aria-hidden="true">{{ devHourClock() ?? t('story.settings.dev.timeLive') }}</span>
+                    <section aria-labelledby="dev-sec-dungeon">
+                        <h3 class="debug-section" id="dev-sec-dungeon">{{ t('devTools.section.dungeon') }}</h3>
+                        <p class="hint">{{ t('devTools.dungeon.onFloorOnly') }}</p>
+                        <button type="button" libGameBtn variant="secondary" (click)="dungeon('nextFloor')">
+                            {{ t('devTools.dungeon.nextFloor') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="dungeon('bossFloor')">
+                            {{ t('devTools.dungeon.bossFloor') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" (click)="dungeon('generator')">
+                            {{ t('devTools.dungeon.generator') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="dev-dungeon-defeat-all" (click)="dungeon('defeatAll')">
+                            {{ t('devTools.dungeon.defeatAll') }}
+                        </button>
+                        <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
+                    </section>
                     </div>
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="dev-time-live"
-                        aria-describedby="dev-time-hint"
-                        [disabled]="lighting.pinnedHour() === undefined"
-                        (click)="onDevHourLive()">
-                        {{ t('story.settings.dev.timeLive') }}
-                    </button>
-                    <p id="dev-time-hint" class="hint">{{ t('story.settings.dev.timeHint') }}</p>
-                    <div class="width-row" role="group" aria-labelledby="dev-square-weather-label" aria-describedby="dev-square-weather-hint">
-                        <span class="width-label" id="dev-square-weather-label">{{ t('devTools.time.squareWeather') }}</span>
-                        @for (row of squareWeatherRows; track row.id) {
+                    }
+                    @case ('previews') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('previews')" [attr.aria-labelledby]="hubTabs.tabId('previews')">
+                    <!-- Plain buttons, not a second tab strip: two strips would both
+                         answer LB/RB, which belong to the tabs above. -->
+                    <div class="width-row" role="group" aria-labelledby="dev-previews-label">
+                        <span class="width-label" id="dev-previews-label">{{ t('devTools.previews.label') }}</span>
+                        @for (row of previewRows; track row.id) {
                             <button
                                 type="button"
                                 libGameBtn
                                 variant="secondary"
-                                [attr.data-testid]="'dev-square-weather-' + row.id"
-                                [attr.aria-pressed]="storyDirector.squareWeatherPin() === row.pin"
-                                (click)="storyDirector.pinSquareWeather(row.pin)">
+                                class="chrome"
+                                [attr.data-testid]="'dev-preview-' + row.id"
+                                [attr.aria-pressed]="previewTab() === row.id"
+                                (click)="setPreviewTab(row.id)">
                                 {{ t(row.labelKey) }}
                             </button>
                         }
                     </div>
-                    <p id="dev-square-weather-hint" class="hint">{{ t('devTools.time.squareWeatherHint') }}</p>
-                </section>
+                    @switch (previewTab()) {
+                        @case ('models') {
+                        <section aria-labelledby="dev-sec-models">
+                            <h3 class="debug-section" id="dev-sec-models">{{ t('devTools.previews.models') }}</h3>
+                            <!-- Any one 3D model by name (owner ask 2026-11-20): a CDK
+                                 dialog, so the hub closes as it opens. -->
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                data-testid="open-model-viewer"
+                                aria-describedby="dev-model-viewer-hint"
+                                (click)="openModelViewer()">
+                                {{ t('devTools.home.modelViewer') }}
+                            </button>
+                            <p class="hint" id="dev-model-viewer-hint">{{ t('devTools.home.modelViewerHint') }}</p>
+                        </section>
+                        }
+                        @case ('rooms') {
+                        <section aria-labelledby="dev-sec-rooms">
+                            <h3 class="debug-section" id="dev-sec-rooms">{{ t('packRooms.title') }}</h3>
+                            <!-- The pack's arranged rooms in the game's 3D room
+                                 (owner ask 2026-12-20): a CDK dialog, so the hub closes. -->
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                data-testid="open-pack-room"
+                                aria-describedby="dev-rooms-hint"
+                                (click)="openPackRoom()">
+                                {{ t('packRooms.open') }}
+                            </button>
+                            <p class="hint" id="dev-rooms-hint">{{ t('packRooms.hint') }}</p>
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                data-testid="open-wares-preview"
+                                aria-describedby="dev-wares-hint"
+                                (click)="openWaresPreview()">
+                                {{ t('packRooms.wares.open') }}
+                            </button>
+                            <p class="hint" id="dev-wares-hint">{{ t('packRooms.wares.hint') }}</p>
+                        </section>
+                        }
+                        @case ('pieces') {
+                        <section aria-labelledby="dev-sec-pieces">
+                            <h3 class="debug-section" id="dev-sec-pieces">{{ t('devTools.previews.pieces') }}</h3>
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                data-testid="open-pack-board"
+                                aria-describedby="dev-pieces-hint"
+                                (click)="openPackBoard()">
+                                {{ t('devTools.previews.piecesOpen') }}
+                            </button>
+                            <p class="hint" id="dev-pieces-hint">{{ t('devTools.previews.piecesHint') }}</p>
+                        </section>
+                        }
+                        @case ('furniture3d') {
+                        <section aria-labelledby="dev-sec-furniture3d">
+                            <h3 class="debug-section" id="dev-sec-furniture3d">{{ t('devTools.previews.furniture3d') }}</h3>
+                            <!-- Every furniture row's 3D draw in a room and a yard, for
+                                 the operator making models/<id>.glb files. -->
+                            @defer (on immediate) {
+                                <app-debug-furniture-3d-panel />
+                            } @placeholder {
+                                <p class="hint">{{ t('devTools.previews.loading') }}</p>
+                            }
+                        </section>
+                        }
+                        @case ('sprites') {
+                        <section aria-labelledby="dev-sec-pokemon">
+                            <h3 class="debug-section" id="dev-sec-pokemon">{{ t('devTools.section.pokemon') }}</h3>
+                            <!-- Any species, any animation, through the game's own
+                                 sprite code (owner request 2026-11-14). A CDK dialog,
+                                 so the hub closes as it opens. -->
+                            <app-sprite-viewer-entry [hint]="false" (opened)="steppedAside()" />
+                            <p class="hint">
+                                {{ t('devTools.pokemon.viewerHint') }}
+                                <kbd class="hotkey" [attr.aria-label]="t('devTools.hotkey', { key: 'V' })">V</kbd>
+                            </p>
+                            <!-- Any species in any cosmetics, all eight facings side by
+                                 side (owner, 2026-12-02). A lazy dialog
+                                 (openCosmeticsPreview), so the hub closes as it opens. -->
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="open-cosmetics-preview"
+                                aria-describedby="dev-cosmetics-hint"
+                                (click)="openCosmeticsPreview()">
+                                {{ t('devTools.pokemon.cosmetics') }}
+                            </button>
+                            <p class="hint" id="dev-cosmetics-hint">{{ t('devTools.pokemon.cosmeticsHint') }}</p>
+                        </section>
+                        }
+                        @case ('maps') {
+                        <section aria-labelledby="dev-sec-maps">
+                            <h3 class="debug-section" id="dev-sec-maps">{{ t('devTools.section.maps') }}</h3>
+                            <button type="button" libGameBtn variant="secondary" data-testid="open-map-browser" (click)="openMapBrowser()">
+                                {{ t('devTools.maps.browser') }}
+                            </button>
+                            <p class="hint">{{ t('devTools.maps.browserHint') }}</p>
+                            <!-- Dev and e2e builds only (zoneDevToolsOpen): NOT the
+                                 admin-in-production path that opens the rest. -->
+                            @if (zoneBrowserAllowed) {
+                                <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="zoneBrowserOpen()" (click)="toggleZoneBrowser()">
+                                    {{ t('devTools.maps.zoneBrowser') }}
+                                </button>
+                                <p class="hint">{{ t('devTools.maps.zoneBrowserHint') }}</p>
+                            }
+                            <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: mapsToggles }" />
+                            <div class="cafe-slot" role="group" aria-labelledby="dev-season-label">
+                                <span class="cafe-slot-label" id="dev-season-label">{{ t('devTools.season.label') }}</span>
+                                @for (row of seasonRows; track row.labelKey) {
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.data-testid]="'dev-season-' + (row.season ?? 'calendar')"
+                                        [attr.aria-pressed]="season() === row.season"
+                                        (click)="setSeason(row.season)">
+                                        {{ t(row.labelKey) }}
+                                    </button>
+                                }
+                            </div>
+                        </section>
+                        }
+                        @case ('assets') {
+                        <section aria-labelledby="dev-sec-assets">
+                            <h3 class="debug-section" id="dev-sec-assets">{{ t('devTools.previews.assets') }}</h3>
+                            <p class="hint">{{ t('devTools.previews.assetsHint') }}</p>
+                            <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="assetMapOpen()" (click)="toggleAssetMap()">
+                                {{ t('devTools.assets.map') }}
+                            </button>
+                            <!-- The map's moving half (doc 30 §4): every sheet PLAYED
+                                 in the hub at game scale, which a table of img
+                                 elements cannot do. -->
+                            <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="gallery.open()" (click)="toggleGallery()">
+                                {{ t('devTools.assets.gallery') }}
+                            </button>
+                        </section>
+                        }
+                    }
+                    </div>
+                    }
+                    @case ('system') {
+                    <div role="tabpanel" class="hub-panel" [id]="hubTabs.panelId('system')" [attr.aria-labelledby]="hubTabs.tabId('system')">
+                    <div class="width-row" role="group" aria-labelledby="dev-width-label">
+                        <span class="width-label" id="dev-width-label">{{ t('devTools.width.label') }}</span>
+                        @for (row of widthRows; track row.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="chrome"
+                                [attr.data-testid]="'dev-tools-width-' + row.id"
+                                [attr.aria-pressed]="width() === row.id"
+                                (click)="setWidth(row.id)">
+                                {{ t(row.labelKey) }}
+                            </button>
+                        }
+                    </div>
 
-                <section aria-labelledby="dev-sec-network">
-                    <h3 class="debug-section" id="dev-sec-network">{{ t('devTools.section.network') }}</h3>
-                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: networkToggles }" />
-                    <p class="hint" data-testid="dev-sprite-meter">
-                        {{ t(spriteMeterOn ? 'devTools.network.meterOn' : 'devTools.network.meterOff') }}
-                    </p>
-                    <p class="hint">{{ t('devTools.assets.baseHint', { base: assetBase }) }}</p>
-                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="assetMapOpen()" (click)="toggleAssetMap()">
-                        {{ t('devTools.assets.map') }}
-                    </button>
-                    <!-- The map's moving half (doc 30 §4): every sheet PLAYED
-                         in the hub at game scale, which a table of img
-                         elements cannot do. -->
-                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="gallery.open()" (click)="toggleGallery()">
-                        {{ t('devTools.assets.gallery') }}
-                    </button>
-                    <!-- Doc 47 P4-7: one frame's render-node tree, the same
-                         capture as __pmdTestApi.renderGraph(), with repeated
-                         siblings folded. Too long for the panel, so it goes
-                         to the console and the clipboard, and the status line
-                         says how big it was and whether the clipboard took it. -->
-                    <button type="button" libGameBtn variant="secondary" (click)="dumpRenderGraph()">
-                        {{ t('devTools.assets.renderGraph') }}
-                    </button>
-                </section>
+                    <section aria-labelledby="dev-sec-network">
+                        <h3 class="debug-section" id="dev-sec-network">{{ t('devTools.section.network') }}</h3>
+                        <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: networkToggles }" />
+                        <p class="hint" data-testid="dev-sprite-meter">
+                            {{ t(spriteMeterOn ? 'devTools.network.meterOn' : 'devTools.network.meterOff') }}
+                        </p>
+                        <p class="hint">{{ t('devTools.assets.baseHint', { base: assetBase }) }}</p>
+                        <!-- Doc 47 P4-7: one frame's render-node tree, the same
+                             capture as __pmdTestApi.renderGraph(), with repeated
+                             siblings folded. Too long for the panel, so it goes
+                             to the console and the clipboard, and the status line
+                             says how big it was and whether the clipboard took it. -->
+                        <button type="button" libGameBtn variant="secondary" (click)="dumpRenderGraph()">
+                            {{ t('devTools.assets.renderGraph') }}
+                        </button>
+                    </section>
 
-                <section aria-labelledby="dev-sec-session">
-                    <h3 class="debug-section" id="dev-sec-session">{{ t('devTools.section.session') }}</h3>
-                    <button type="button" libGameBtn variant="secondary" (click)="reload()">{{ t('devTools.session.reload') }}</button>
-                    <button type="button"
-                        libGameBtn variant="secondary"
-                        class="danger"
-                        (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
-                        {{ t(wipeArmed() ? 'devTools.session.wipeArmed' : 'devTools.session.wipe') }}
-                    </button>
-                </section>
+                    <section aria-labelledby="dev-sec-session">
+                        <h3 class="debug-section" id="dev-sec-session">{{ t('devTools.section.session') }}</h3>
+                        <button type="button" libGameBtn variant="secondary" (click)="reload()">{{ t('devTools.session.reload') }}</button>
+                        <button type="button"
+                            libGameBtn variant="secondary"
+                            class="danger"
+                            (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
+                            {{ t(wipeArmed() ? 'devTools.session.wipeArmed' : 'devTools.session.wipe') }}
+                        </button>
+                    </section>
+                    </div>
+                    }
+                }
 
                 <div class="debug-status" role="status">{{ status() }}</div>
             </div>
@@ -848,6 +1053,18 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 display: flex;
                 gap: 6px;
                 margin-left: auto;
+            }
+
+            /* Six tabs as two even rows of three at the default width. */
+            .hub-tabs {
+                margin: 0.25em 0;
+                --pmd-tab-flex: 1 1 30%;
+            }
+
+            .hub-panel {
+                display: flex;
+                flex-direction: column;
+                gap: 0.3em;
             }
 
             .width-row {
@@ -993,6 +1210,7 @@ export class DebugMenuComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
+    private readonly crafting = inject(CraftingService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
@@ -1015,6 +1233,17 @@ export class DebugMenuComponent {
     /** Top of the rank ladder — named on the button so the two never drift. */
     protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
 
+    /** The open tab and preview kind, remembered in this browser. */
+    protected readonly hubTab = signal<DevHubTab>(readStored(DEV_HUB_TAB_KEY, DEV_HUB_TABS, 'story'));
+    protected readonly previewTab = signal<DevPreviewTab>(
+        readStored(DEV_PREVIEW_TAB_KEY, DEV_PREVIEW_TABS.filter(id => !PACK_PREVIEWS.has(id) || isDevMode()), 'models'),
+    );
+    /** The pack board is on a developer's machine: only the dev build lists it. */
+    protected readonly previewRows = PREVIEW_ROWS.filter(row => !PACK_PREVIEWS.has(row.id) || isDevMode());
+    protected readonly hubTabRows = computed<readonly PmdTab<DevHubTab>[]>(() =>
+        DEV_HUB_TABS.map(key => ({ key, label: this.t(HUB_TAB_KEYS[key]) })),
+    );
+
     protected readonly widthRows = WIDTH_ROWS;
     /** The panel's width preset, remembered in this browser. */
     protected readonly width = signal<DevHubWidth>(readHubWidth());
@@ -1022,6 +1251,9 @@ export class DebugMenuComponent {
 
     protected readonly dungeonToggles = DUNGEON_TOGGLES;
     protected readonly mapsToggles = MAPS_TOGGLES;
+    protected readonly seasonRows = SEASON_ROWS;
+    /** The season the camps are held in, or null: the calendar's. */
+    protected readonly season = signal(pinnedSeason());
     protected readonly networkToggles = NETWORK_TOGGLES;
 
     /** The Café section is up while the café is the live scene (`isCafeScene`). */
@@ -1134,12 +1366,27 @@ export class DebugMenuComponent {
         this.tools.openHub();
     }
 
+    protected setHubTab(tab: DevHubTab): void {
+        this.hubTab.set(tab);
+        writeStored(DEV_HUB_TAB_KEY, tab);
+    }
+
+    protected setPreviewTab(tab: DevPreviewTab): void {
+        this.previewTab.set(tab);
+        writeStored(DEV_PREVIEW_TAB_KEY, tab);
+    }
+
     protected setWidth(width: DevHubWidth): void {
         this.width.set(width);
         writeHubWidth(width);
     }
 
     /** A switch's checkbox. */
+    protected setSeason(season: CampSeason | null): void {
+        pinSeason(season);
+        this.season.set(season);
+    }
+
     protected onSwitch(id: DevToolToggle, event: Event): void {
         const box = event.target as HTMLInputElement;
         if (!this.tools.setToggle(id, box.checked)) box.checked = this.tools.stored(id);
@@ -1235,6 +1482,16 @@ export class DebugMenuComponent {
         if (await openModelViewer(this.dialogs, this.tools)) this.close();
     }
 
+    /** Previews → Furnished rooms: the hub closes, so the page has the pad. */
+    protected async openPackRoom(): Promise<void> {
+        if (await openPackRoom(this.dialogs, this.tools)) this.close();
+    }
+
+    /** Previews → Furnished rooms → Sudowoodo's Wares: likewise. */
+    protected async openWaresPreview(): Promise<void> {
+        if (await openWaresPreview(this.dialogs, this.tools)) this.close();
+    }
+
     /** Pokémon → Cosmetics preview (owner, 2026-12-02): the hub closes, so the page has the pad. */
     protected async openCosmeticsPreview(): Promise<void> {
         if (await openCosmeticsPreview(this.dialogs, this.tools)) this.close();
@@ -1246,6 +1503,10 @@ export class DebugMenuComponent {
     }
 
     /** Maps → Map browser: the hub closes, so the preview has the screen. */
+    protected openPackBoard(): void {
+        window.open(PACK_BOARD_URL, '_blank', 'noopener');
+    }
+
     protected async openMapBrowser(): Promise<void> {
         this.close();
         const { MapBrowserDialogComponent } = await import(
@@ -1678,6 +1939,26 @@ export class DebugMenuComponent {
             enforceCap: true,
         });
         return `${granted}; watering can ×${GARDEN_KIT_CANS} ${cans ? '→ bag' : 'REFUSED (bag full)'}`;
+    };
+
+    /**
+     * The Crafting Table, one of each tool, every recipe scroll learned, and
+     * enough of each material for both table upgrades and a few crafts after.
+     */
+    protected readonly grantCraftingKit = async (): Promise<string> => {
+        const tools = [...new Set(CRAFT_RECIPES.flatMap(recipe => recipe.tools ?? []))];
+        const made = new Set(CRAFT_RECIPES.map(recipe => recipe.output.id));
+        const raw = [...new Set(CRAFT_RECIPES.flatMap(recipe => recipe.inputs.map(({ itemId }) => itemId)))]
+            .filter(id => !made.has(id) && ITEM_REGISTRY[id]?.category === 'material');
+        const upgrades = CRAFT_TABLE_UPGRADES.flatMap(recipe => recipe.inputs);
+        const granted = await this.grantEach([CRAFTING_TABLE_ID, ...tools], 'table and tools');
+        let refused = 0;
+        for (const id of new Set([...raw, ...upgrades.map(({ itemId }) => itemId)])) {
+            const need = upgrades.reduce((sum, { itemId, qty }) => (itemId === id ? sum + qty : sum), 0);
+            if (!await this.save.storeGranted(id, need + CRAFTING_KIT_SPARE)) refused++;
+        }
+        const learned = await this.crafting.learn(CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(({ id }) => id));
+        return `${granted}; ${learned.length} recipes learned${refused ? `; ${refused} materials REFUSED (no room)` : ''}`;
     };
 
     /**

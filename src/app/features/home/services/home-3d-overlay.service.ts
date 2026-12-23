@@ -214,7 +214,7 @@ export interface Home3dSceneSource {
  *
  * It also carries the feature switch: `BALANCE.home3dEnabled`, or a page
  * the e2e suite has turned it on for (`__pmdTestApi.home3dOverlay.enable`).
- * Off, no toggle exists anywhere.
+ * Off, no "3D view" exists anywhere.
  */
 @Injectable({ providedIn: 'root' })
 export class Home3dOverlayService extends FullViewHost {
@@ -227,21 +227,10 @@ export class Home3dOverlayService extends FullViewHost {
     /** The switch: the balance flag, or a test page that forced it on. */
     readonly enabled = computed(() => BALANCE.home3dEnabled || this.forced());
 
-    /**
-     * The toggle, both ways — the editor's "3D view" and the 3D chrome's
-     * "2D view" each call one of these, so the remembered choice and the
-     * surface on screen cannot disagree. The caller has already checked the
-     * switch and the device.
-     */
+    /** The editor's "3D view": the caller has already checked the switch and the device. */
     show3d(): Promise<void> {
         this.preference.setRenderer('3d');
         return this.open();
-    }
-
-    /** Back to the 2D room; resolves once the 3D view has gone and Phaser is awake. */
-    show2d(): Promise<void> {
-        this.preference.setRenderer('2d');
-        return this.close();
     }
 
     /** Test hook only (`__pmdTestApi`). Never set from game code. */

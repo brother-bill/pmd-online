@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
@@ -108,7 +108,7 @@ import {
     selector: 'app-dungeon-quick-items',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibToolTipDirective,
         LibGameButtonDirective,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
@@ -138,7 +138,7 @@ import {
                 tabindex="-1"
                 [disabled]="page() === 0"
                 [attr.aria-label]="t('dungeon.hud.items.prev')"
-                [title]="pageHint('dungeon.hud.items.prev', INPUT_ACTIONS.DIALOG_PAGE_PREV)"
+                [libTooltip]="pageHint('dungeon.hud.items.prev', INPUT_ACTIONS.DIALOG_PAGE_PREV)" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="pageBy(-1)">
                 <app-hud-icon class="chevron" name="chevron-left" />
@@ -165,7 +165,7 @@ import {
                 [attr.aria-disabled]="cell.kind === 'quick' && cell.cell.kind === 'spent' ? 'true' : null"
                 [attr.tabindex]="cell.kind === 'quick' && cell.cell.kind === 'spent' ? -1 : null"
                 [attr.aria-label]="cellLabel(cell)"
-                [title]="cellLabel(cell)"
+                [libTooltip]="cellLabel(cell)" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="pressCell($index)">
                 @if (cell.kind === 'quick') {
@@ -202,7 +202,7 @@ import {
                 tabindex="-1"
                 [disabled]="page() >= pageCount() - 1"
                 [attr.aria-label]="t('dungeon.hud.items.next')"
-                [title]="pageHint('dungeon.hud.items.next', INPUT_ACTIONS.DIALOG_PAGE_NEXT)"
+                [libTooltip]="pageHint('dungeon.hud.items.next', INPUT_ACTIONS.DIALOG_PAGE_NEXT)" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="pageBy(1)">
                 <app-hud-icon class="chevron" name="chevron-right" />
@@ -217,7 +217,7 @@ import {
                 class="sys bag"
                 [disabled]="bagEmpty()"
                 [attr.aria-label]="bagHint(t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() }))"
-                [title]="bagHint(bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag'))"
+                [libTooltip]="bagHint(bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag'))" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="pressBag()">
                 <app-hud-icon class="glyph" name="bag" />

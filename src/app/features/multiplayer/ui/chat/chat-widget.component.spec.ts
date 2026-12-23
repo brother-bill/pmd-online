@@ -39,6 +39,7 @@ import { HudDockComponent } from '../../../../shared/components/overlays/hud-doc
 // budget: awaited inside the test, it took over 5 s when the full suite kept
 // the box busy (2026-10-06), and 2.6 s the day before.
 import '../dialog/party-dialog/party-dialog.component';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /** The panel's buttons, each by its one class that names it (the head's: chat-move, log-fold, chat-resize). */
 function headButtons(root: HTMLElement): string[] {
@@ -525,7 +526,7 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
     it('carries the one-liner on the pill, before it is opened at all', async () => {
         const ui = await setup();
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
-        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.solo');
+        expect(tooltipText(ui.pill())).toContain('story.chat.solo');
     });
 
     it('sends `/` straight to the field, solo included', async () => {
@@ -583,7 +584,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         worldTalk(false);
         const ui = await openIn('world');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorld');
-        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.world');
+        expect(tooltipText(ui.pill())).toContain('story.chat.world');
         ui.pill()?.click();
         ui.detect();
 
@@ -636,7 +637,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         worldTalk(true);
         const ui = await openIn('world');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorldTalk');
-        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.worldTalk');
+        expect(tooltipText(ui.pill())).toContain('story.chat.worldTalk');
         ui.pill()?.click();
         ui.detect();
         expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderWorld');
@@ -3106,7 +3107,7 @@ describe('ChatWidgetComponent — the field never collapses (polish pass 2026-11
         const ui = await setup();
         const quick = ui.root.querySelector<HTMLButtonElement>('.quick-btn');
         expect(quick?.querySelector('.quick-label')?.textContent?.trim()).toBe('story.chat.quick');
-        expect(quick?.getAttribute('title')).toBe('story.chat.quick');
+        expect(tooltipText(quick)).toBe('story.chat.quick');
     });
 
     it('gives the panel a floor wide enough for the folded footer, never wider than the screen', () => {

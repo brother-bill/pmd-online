@@ -72,7 +72,7 @@ test('Beach cancel preserves its story; phone confirmation earns no completion r
         // test below): checked once the welcome is read, not polled against
         // the camp's loading screen.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toMatchObject({
-            terrain: 'forest', house: 'tent_charmander', houseDrawn: true,
+            terrain: 'forest', house: 'tent', houseDrawn: true,
         });
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;

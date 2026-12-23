@@ -11,7 +11,6 @@ import { firstRowControl, padRoutesHeld, stepRowControl } from '../../lib/camp-h
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../services/camp-3d-walk.service';
-import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
@@ -29,21 +28,18 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  * camp is offered in 3D, shown in 3D, or interrupted.
  *
  * - **In 3D** (`isOpen`): the view, behind this file's ONE @defer (three.js
- *   stays out of the main chunk, `camp-3d-chunk.spec.ts`), and the dock's
- *   "2D view", declared here so it is there while the chunk loads. On a
- *   touch device the mounted view's compact camera panel carries "2D view"
- *   as an icon instead (`View3dHudPanelService`, owner 2026-11-23),
- *   and the dock drops it. There is no "Press J … to return to 2D" hint
- *   (owner 2026-11-23: "no need to have Press J … at all").
- * - **In 2D** on a pilot camp (`offered`): the dock's "3D view (preview)",
- *   the touch way in. J / L3 are the plot scene's, both ways.
- * - **Fallen back** (`interrupted`): the one notice a failure gets
- *   (`View3dFallbackNoticeComponent`). Every failure falls back by itself
- *   (owner 2026-11-19): a chunk that does not download (`@error`), a view
- *   that loses its context or cannot build (`lostContext`), or one that
- *   never says it is ready (`Camp3dWalkService.viewReady`, the mount
- *   deadline) is `Camp3dWalkService.fail`. The notice's button only
- *   dismisses it; nothing is stored (doc 56 §4).
+ *   stays out of the main chunk, `camp-3d-chunk.spec.ts`).
+ * - **In 2D** on a pilot camp (`offered`), which is only after 3D failed:
+ *   the dock's "3D view". J / L3 are the plot scene's, the same way.
+ * - **2D-only** (`interrupted`, owner 2026-12-21): the one notice
+ *   (`View3dFallbackNoticeComponent`) that the camp is the simple default
+ *   one, not decoratable, with "Report a bug". Up once per visit where the
+ *   device cannot draw 3D, and once per failure: every failure falls back
+ *   by itself (owner 2026-11-19): a chunk that does not download (`@error`),
+ *   a view that loses its context or cannot build (`lostContext`), or one
+ *   that never says it is ready (`Camp3dWalkService.viewReady`, the mount
+ *   deadline) is `Camp3dWalkService.fail`, and then "Try 3D again" is there
+ *   too. Dismissing stores nothing (doc 56 §4).
  *
  * While the 2D camp offers 3D, the camp's models are fetched ahead at the
  * video preset's tier (`ModelPrefetchService`, #3531), so the switch finds
@@ -95,18 +91,6 @@ const PAD_ROW_BUTTONS: readonly number[] = [
             } @error {
                 <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
-            <!-- The HUD dock's slot 10 (hud-dock.service.ts), the room walk
-                 view's "2D view" slot: the two are never up at once. Named
-                 "2D view" alone; the key or pad button in front of it is a
-                 hint, and aria-keyshortcuts says the key. The house's walk
-                 host draws the same switch (app-view-3d-toggle). Not while
-                 the view's compact touch panel holds it as an icon. -->
-            @if (!hudPanel.holdsHud()) {
-                <ng-template appHudDockItem [dockOrder]="10">
-                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
-                        [shortcut]="viewShortcut()" (toggled)="walk.to2d()" />
-                </ng-template>
-            }
             <!-- Slot 11: the way to the row's buttons, named with its key or
                  pad route (F6 / R-up). Not on touch, where a finger taps
                  the row itself. -->
@@ -117,13 +101,14 @@ const PAD_ROW_BUTTONS: readonly number[] = [
                 </ng-template>
             }
         } @else if (walk.offered()) {
+            <!-- The way out of 2D, which is only where a failed 3D view left the player. -->
             <ng-template appHudDockItem [dockOrder]="10">
-                <app-view-3d-toggle [name]="t('story.home.view3d.camp.to-3d')" [prompt]="to3dPrompt()"
+                <app-view-3d-toggle [name]="t('story.home.view3d.to-3d')" [prompt]="to3dPrompt()"
                     [shortcut]="viewShortcut()" (toggled)="walk.to3d()" />
             </ng-template>
         }
         @if (walk.interrupted()) {
-            <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
+            <app-view-3d-fallback-notice surface="camp" [retry]="walk.offered()" (retried)="walk.to3d()" (dismissed)="walk.dismissInterruption()" />
         }
     `,
     styles: [`
@@ -144,7 +129,6 @@ const PAD_ROW_BUTTONS: readonly number[] = [
 })
 export class Camp3dWalkHostComponent {
     protected readonly walk = inject(Camp3dWalkService);
-    protected readonly hudPanel = inject(View3dHudPanelService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
@@ -203,13 +187,9 @@ export class Camp3dWalkHostComponent {
         this.walk.viewReady();
     }
 
-    /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
-    protected readonly to2dPrompt = computed(() =>
-        this.input.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
-    );
-    /** "[J] 3D view (preview)", the same way. */
+    /** "[J] 3D view" (or "[L3] …" on a pad, the bare words on touch): the action's own binding. */
     protected readonly to3dPrompt = computed(() =>
-        this.input.boundPrompt(this.t('story.home.view3d.camp.to-3d'), INPUT_ACTIONS.HOME_VIEW_3D),
+        this.input.boundPrompt(this.t('story.home.view3d.to-3d'), INPUT_ACTIONS.HOME_VIEW_3D),
     );
     protected readonly viewShortcut = computed(() => {
         this.bindings.bindings();

@@ -3,7 +3,8 @@
 Every developer tool is in one place, the **Dev tools hub** (F3), behind
 one flag and one gate (owner 2026-11-14: "combine dev/debug flags so its
 more manageable"). Settings has no developer rows. A player never meets
-any of it.
+any of it; the performance overlay (below) is not one of them, and is for
+everyone.
 
 ## The flag and the gate
 
@@ -127,7 +128,9 @@ trigger and face button already means something in town and in the 3D camp.
 | **Garden (live) → Grow +6 h** (#4607): every growing bed with a `plantedAt` is planted six hours earlier, then the garden settles (`GardenService.debugGrowHours`, owner only, refused on a visit; the day pointer, wilting and breeding do not move). "Grow to next stage" and "Grow to bloom" shift by the readout's own hours. The readout lists each bed's hours to its next stage and to bloom, or "not planted yet" for a bed waiting for a trusted clock | Dev tools → Home and garden → Garden (live) | — |
 | **Garden (live) → Reset garden**: every flower and crop bed back to an unwatered mound planted now on the server clock (`debugResetGarden`; genes, weeds and the Ledger kept; on an untrusted clock it is planted at the first trusted settle) | Dev tools → Home and garden → Garden (live) | — |
 | **Furniture in 3D**: every furniture row by name and how the 3D views draw it in a room and in a yard (a shipped model and whether it is tiered, a placeholder slot and the picture meanwhile, a box / turnaround / card / floor or wall decal, a flower or crop bed's stages shipped of total, a night glow), with a "Missing a model only" filter and a count line; press a row for its `models/<id>.glb` slots. The list is `furniture3dCoverage()` (`features/home/lib/furniture-3d-coverage.ts`), resolved through the views' own functions | Dev tools → Home and garden → Furniture in 3D | — |
-| **Model viewer**: any one of the registry's 3D models (`MODEL_REGISTRY`), by name, grouped by kind (yard and room furniture, houses, crops, flowers, signs, pickups, scenery) with a text filter. Opening it loads names only; choosing a row fetches the stage chunk once (three.js, `model-viewer-stage.ts`) and that one model through `PmdModelLibrary` (manifest tiers, HEAD on an unlisted file), freeing the last model. The first view and Reset view frame the whole model (`modelViewerFrame`: the sphere round it, at any turn, fitted to the narrower field of view). Turntable left / right in eighths, zoom (buttons or the wheel), reset; tier (phone / desktop / high, each with its size from `models/manifest.json`, or, for a model the manifest does not list, from a HEAD of each tier file's Content-Length, "missing" only on a HEAD miss); noon / dusk / night light (the camp look's rows, and a light-giving piece's own light); the registry row's size and base, the file URL, triangles and texture sizes. A missing file is named (HEAD or GET miss), a placeholder row says it has no file. For a furniture id, **As placed** stands the yard copy at its registry size beside the room's fit (`home3dStandModel`: the footprint, capped by the picture height) on a 0.5 grid, with the 2D sprite (`objects/<sheet>.png`) beside them. Under a staging server (`?assets=`) placeholder rows are asked for too | Dev tools → Home and garden → Model viewer; or a row of Furniture in 3D → View model | — |
+| **Model viewer**: any one of the registry's 3D models (`MODEL_REGISTRY`), by name, grouped by kind (yard and room furniture, houses, crops, flowers, signs, pickups, scenery) with a text filter. Opening it loads names only; choosing a row fetches the stage chunk once (three.js, `model-viewer-stage.ts`) and that one model through `PmdModelLibrary` (manifest tiers, HEAD on an unlisted file), freeing the last model. The first view and Reset view frame the whole model (`modelViewerFrame`: the sphere round it, at any turn, fitted to the narrower field of view). Turntable left / right in eighths, zoom (buttons or the wheel), reset; tier (phone / desktop / high, each with its size from `models/manifest.json`, or, for a model the manifest does not list, from a HEAD of each tier file's Content-Length, "missing" only on a HEAD miss); noon / dusk / night light (the camp look's rows, and a light-giving piece's own light); the registry row's size and base, the file URL, triangles and texture sizes. A missing file is named (HEAD or GET miss), a placeholder row says it has no file. For a furniture id, **As placed** stands the yard copy at its registry size beside the room's fit (`home3dStandModel`: the footprint, capped by the picture height) on a 0.5 grid, with the 2D sprite (`objects/<sheet>.png`) beside them. Under a staging server (`?assets=`) placeholder rows are asked for too | Dev tools → Previews → Models; or a row of Furniture in 3D → View model | — |
+| **Furnished rooms**: the rooms of the bought furniture packs (twenty long ones whose doors and drawers move, 160 square ones that were made as one mesh a piece), two homes joined from them, and, only to look at, the itch.io packs laid out on display floors with a camp in each season built from the nature pack, from the game's own models recolored, and from both (`room-preview-extras.ts`). A search finds a room by name. All are drawn by the home's own 3D scene (its graphics preset and Pokémon billboards) under a light, a tone curve and a corner shading of their own (`room-preview-look.ts`), the same on every preset. Walk a Pokémon with the keys or by pressing the floor, turn the camera all the way round (walls stay solid; following close, they open in a circle round the Pokémon and the lens never moves for them), and use what is there by a click or Enter: open doors, drawers and lids, turn knobs and taps, switch lamps, sit (the arrows then look round) and lie down. In the joined homes a window of each shared wall is cut down into a doorway (`room-preview-doorway.ts`). A click on a room the furniture closes off puts the Pokémon there. Noon / dusk / night, four species. **Decorate** moves the furniture: a click chooses a piece and shows its name, set and size with its buttons over it (four at a time; the arrows bring the rest) and handles to drag it along an axis, in a plane or round (`room-preview-gizmo.ts`); dragging the chosen piece moves it by the point it was grabbed at, onto the floor, a table, a shelf or a wall (what stands on it comes along). It is outlined in red where it does not fit. Any piece of the pack comes in from the paged list, and **Decorate for me** furnishes the room anew from the pack's rooms of its kind (`room-preview-arrange.ts`). **My design room 1 and 2** are one square each with every piece free to try. **My big home** is built a square at a time on its **Plan** tab, up to 4 by 3 squares of 5 m, each with its own walls and floor, and each wall between two squares whole, a doorway, a wide arch or gone (`home-plan.ts`). **Track** marks a piece to find again in Sudowoodo Wares. Nothing is kept until **Save** (in this browser, `pmd:room-preview:<room>`), and leaving a changed room asks first. Dev build only, and only on the computer that holds the pack: the files come from its local preview server (`ROOM_PREVIEW_URL`), never the CDN | Dev tools → Previews → Rooms | — |
+| **Sudowoodo Wares (preview)**: how the pack could be sold. Flip through the packs' furnished rooms, or find one by name, choose anything for its name, set, size and price, and browse this room's pieces, everything by department (`wares-departments.ts`) or by name, or the pieces the player tracks, counted on their tab; a piece from another room is shown in its own. Prices are the game's furniture bands by size (`room-preview-wares.ts`). Nothing can be bought. Needs the same preview server | Dev tools → Previews → Rooms → Open Sudowoodo Wares | — |
 | **Café: unlock everything**: top café level by stars, every dish, layout, radio record and cosmetic owned (`unlockEverything` in `restaurant-records.ts`, through `RestaurantRecordsService.devUnlockEverything`) | Dev tools → Spinda's Café (listed only while the café is the live scene) | — |
 | **Café: start a run on day N** (1–10) with every upgrade bought: the crew bot wins day 1 (`debugPlantRun`'s planting), the checkpoint moves to day N's planning, is kept on the save (it is the title card's Continue too) and starts; the days before N are day 1's row again | Dev tools → Spinda's Café, in the café lobby (not mid-service) | — |
 | Café: wear any owned cosmetic (awning, tablecloth, sign) through `wearCosmetic`; the tablecloth redraws at once, the awning and sign show on the Guild Grounds | Dev tools → Spinda's Café | — |
@@ -154,6 +157,33 @@ The dungeon hotkeys only listen behind the flag or the open gate, and each
 only acts while its switch is on (V needs no switch: it opens a tool and
 changes nothing on the floor). Every hotkey's action is also a button, so a
 pad or a touch screen reaches all of them.
+
+## The performance overlay (every player)
+
+Not a developer tool, and behind no flag: any player can turn it on, in
+production too (owner 2026-12-21), and be asked to when they report a slow
+game.
+
+- **Open it:** **Ctrl+Shift+F** anywhere (the Control key on a Mac too;
+  remappable, key or pad button, in Settings → Change controls), or
+  **Settings → Video → Show performance**, which a pad or a finger reaches.
+  Remembered on the device (`localStorage` key `pmd:performance-overlay`),
+  never in the save.
+- **In a 3D view** (the camp, the home, the lake, the Colosseum): the frame
+  rate over the last second and its 1% low over the last five, the frame
+  time, the triangles and draw calls of a whole frame (the picture, the
+  shadow map, ambient occlusion and bloom together), the quality and whether
+  Auto chose it, the size the view is drawn at, and the graphics card where
+  the browser names it. Frames are the ones the view drew, so a frame rate
+  cap reads as the cap.
+- **In a 2D scene:** the frame rate and frame time, and "No 3D view here".
+- **How it counts:** a 3D view puts its renderer in `LIVE_RENDERERS`
+  (`shared/lib/graphics/graphics-settings.ts`) while it is up; a new one must
+  too (`ThreeStage` does it for its owners). `PerformanceSampler`
+  (`features/settings/ui/performance-overlay/`) turns off `info.autoReset`
+  and clears the counters once a frame while the overlay is on. A view's
+  `bench()` reads the same counters, so take its draw calls with the overlay
+  off. While off, the overlay runs nothing.
 
 ## What is not behind the gate
 

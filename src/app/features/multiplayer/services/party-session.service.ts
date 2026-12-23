@@ -24,6 +24,8 @@ import {
 } from '../lib/parse';
 import { STORY_SHARE_ACTIONS } from '../lib/story-share';
 import type { StoryShareHave, StorySharePack, StorySharePackWire, StorySharePhase } from '../lib/story-share';
+import { ROOM_SYNC_ACTION, packRoomSync, parseRoomSync } from '../lib/room-sync';
+import type { RoomSyncMessage, RoomSyncWire } from '../lib/room-sync';
 import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
 import type { RhythmMessage } from '../lib/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
@@ -1503,6 +1505,12 @@ export class PartySessionService {
      */
     onGardenWater?: (payload: GardenWaterPayload, fromPeerId: string) => void;
     /**
+     * Someone in a furnished room of the packs (`roomSync`, room-sync.ts).
+     * Parsed before it gets here; for the visit only, never a write.
+     * `RoomSyncService` owns this slot.
+     */
+    onRoomSync?: (message: RoomSyncMessage, fromPeerId: string) => void;
+    /**
      * A party member sent chat (doc 23) — ChatService validates + logs it.
      * `via` is `'world'` for a line the world room carried (never Team Talk:
      * a `k: 't'` from the world is dropped here) and absent for the party
@@ -1627,6 +1635,7 @@ export class PartySessionService {
     private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
     private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendGardenWaterAction?: (payload: GardenWaterPayload, to: string) => void;
+    private sendRoomSyncAction?: (payload: RoomSyncWire, to?: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
@@ -2245,6 +2254,18 @@ export class PartySessionService {
             const request = parseGardenWater(payload);
             if (request) this.onGardenWater?.(request, context.peerId);
         };
+        // Whoever is in the same furnished room of the packs (room-sync.ts).
+        const roomSync = makeAction<RoomSyncWire>(ROOM_SYNC_ACTION);
+        this.sendRoomSyncAction = (payload, to) => {
+            if (!isCurrentRoom()) return;
+            if (to === undefined) void roomSync.send(payload);
+            else void roomSync.send(payload, { target: to });
+        };
+        roomSync.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseRoomSync(payload);
+            if (message) this.onRoomSync?.(message, context.peerId);
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
@@ -2449,6 +2470,7 @@ export class PartySessionService {
         this.sendHomeSnapAction = undefined;
         this.sendPlotDirtyAction = undefined;
         this.sendGardenWaterAction = undefined;
+        this.sendRoomSyncAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
@@ -3654,6 +3676,11 @@ export class PartySessionService {
         if (!this.sendGardenWaterAction) return false;
         this.sendGardenWaterAction(payload, toPeerId);
         return true;
+    }
+
+    /** To one peer in the same furnished room, or to the whole party. */
+    sendRoomSync(message: RoomSyncMessage, toPeerId?: string): void {
+        this.sendRoomSyncAction?.(packRoomSync(message), toPeerId);
     }
 
     /**

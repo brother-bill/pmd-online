@@ -20,6 +20,7 @@ import { QuickSlotsService } from '../../services/quick-slots/quick-slots.servic
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DUNGEON_ITEM_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /**
  * The bottom bar's quick items and Bag / Menu (doc 69 §3 [I] [J], ticket
@@ -235,7 +236,7 @@ describe('the quick item slots', () => {
         const view = render([stack(BERRY, 3), stack(ORB, 1, true)], slotsOf(BERRY, SEED, null, ORB));
         const berry = getItemDef(BERRY)!.name;
         expect(view.slot(1).getAttribute('aria-label')).toBe(`${berry}, 3, Shift + 1`);
-        expect(view.slot(1).getAttribute('title')).toBe(`${berry}, 3, Shift + 1`);
+        expect(tooltipText(view.slot(1))).toBe(`${berry}, 3, Shift + 1`);
         expect(view.slot(1).querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
         expect(view.slot(2).getAttribute('aria-label')).toBe(`${getItemDef(SEED)!.name}, none left, Shift + 2`);
         expect(view.slot(2).getAttribute('aria-disabled')).toBe('true');
@@ -458,7 +459,7 @@ describe('the Bag and Menu buttons', () => {
         const bag = view.host.querySelector<HTMLButtonElement>('button.bag')!;
         const menu = view.host.querySelector<HTMLButtonElement>('button.menu')!;
         expect(bag.getAttribute('aria-label')).toBe('Bag, 5 items (I)');
-        expect(bag.title).toBe('Bag (I)');
+        expect(tooltipText(bag)).toBe('Bag (I)');
         expect(menu.textContent?.trim()).toContain('Menu');
         bag.click();
         menu.click();
@@ -471,7 +472,7 @@ describe('the Bag and Menu buttons', () => {
         const bag = view.host.querySelector<HTMLButtonElement>('button.bag')!;
         expect(bag.disabled).toBe(true);
         expect(bag.getAttribute('aria-label')).toBe('Bag, empty (I)');
-        expect(bag.title).toBe('The bag is empty (I)');
+        expect(tooltipText(bag)).toBe('The bag is empty (I)');
         bag.click();
         view.fixture.componentInstance.pressBag();
         expect(view.bagOpens()).toBe(0);
@@ -482,15 +483,15 @@ describe('the Bag and Menu buttons', () => {
     it("names the bag key in the Bag's title and name, and follows a remap (#6105, doc 69 §6.2)", () => {
         const view = render([stack(BERRY, 3)]);
         const bag = view.host.querySelector<HTMLButtonElement>('button.bag')!;
-        expect(bag.title).toBe('Bag (I)');
+        expect(tooltipText(bag)).toBe('Bag (I)');
         TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.DUNGEON_BAG, { keys: ['k'] });
         view.fixture.detectChanges();
-        expect(bag.title).toBe('Bag (K)');
+        expect(tooltipText(bag)).toBe('Bag (K)');
         expect(bag.getAttribute('aria-label')).toBe('Bag, 3 items (K)');
         // No key bound: the plain name
         TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.DUNGEON_BAG, { keys: [] });
         view.fixture.detectChanges();
-        expect(bag.title).toBe('Bag');
+        expect(tooltipText(bag)).toBe('Bag');
         expect(bag.getAttribute('aria-label')).toBe('Bag, 3 items');
     });
 });

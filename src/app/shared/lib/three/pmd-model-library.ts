@@ -4,17 +4,11 @@ import { BALANCE } from '../../config/balance.config';
 import type { FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../config/model-registry';
 import { modelFileCandidates, type ModelFileCandidate, type ModelManifest } from '../graphics/model-tiers';
-import type * as MaterialGradeModule from './material-grade';
-import { STAGE_MODEL_MATERIAL, type StageModelMaterial } from './stage-look';
+import type * as ModelFinishModule from './model-finish';
+import type { ModelParser } from './model-parser';
+import { materialTextures, modelMaterials } from './model-parts';
 
-/**
- * Turns a fetched `.glb` into a scene graph. The real one is
- * `createGltfParser`; a spec passes its own.
- */
-export interface ModelParser {
-    parse(data: ArrayBuffer, resourcePath: string): Promise<THREE.Object3D>;
-    dispose(): void;
-}
+export type { ModelParser };
 
 export interface PmdModelLibraryDeps {
     /** CDN-relative path → URL, as `PmdAssetTextures` takes it. */
@@ -58,12 +52,6 @@ export interface PmdModelLibraryDeps {
     grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
 }
 
-/** Where `angular.json` copies three's Draco decoder (`node_modules/three/examples/jsm/libs/draco/gltf`). */
-export const DRACO_DECODER_PATH = '/draco/';
-
-/** Where `angular.json` copies three's Basis transcoder for KTX2 textures (`node_modules/three/examples/jsm/libs/basis`). */
-export const BASIS_TRANSCODER_PATH = '/basis/';
-
 /**
  * A model the CDN answered as missing (a 404, any 4xx but a 408 or a 429),
  * or whose file the parser could not read, stays the placeholder until the
@@ -72,36 +60,6 @@ export const BASIS_TRANSCODER_PATH = '/basis/';
  * an answer, and is never remembered here.
  */
 const sessionMisses = new Set<string>();
-
-/**
- * GLTFLoader, DRACOLoader and, given a renderer, KTX2Loader, each behind a
- * dynamic `import()`, so they form their own lazy chunk and are fetched
- * only when a shipped model is asked for (`pmd-model-library-chunk.spec.ts`
- * holds all three).
- */
-export async function createGltfParser(
-    decoderPath = DRACO_DECODER_PATH,
-    ktx2?: { readonly renderer: THREE.WebGLRenderer; readonly transcoderPath?: string },
-): Promise<ModelParser> {
-    const [{ GLTFLoader }, { DRACOLoader }, ktx2Module] = await Promise.all([
-        import('three/addons/loaders/GLTFLoader.js'),
-        import('three/addons/loaders/DRACOLoader.js'),
-        ktx2 ? import('three/addons/loaders/KTX2Loader.js') : Promise.resolve(null),
-    ]);
-    const draco = new DRACOLoader().setDecoderPath(decoderPath);
-    const gltf = new GLTFLoader().setDRACOLoader(draco);
-    const basis = ktx2 && ktx2Module
-        ? new ktx2Module.KTX2Loader().setTranscoderPath(ktx2.transcoderPath ?? BASIS_TRANSCODER_PATH).detectSupport(ktx2.renderer)
-        : null;
-    if (basis) gltf.setKTX2Loader(basis);
-    return {
-        parse: async (data, resourcePath) => (await gltf.parseAsync(data, resourcePath)).scene,
-        dispose: () => {
-            draco.dispose();
-            basis?.dispose();
-        },
-    };
-}
 
 /**
  * Why a file gave no model: `miss`, a definite answer (remembered for the
@@ -173,7 +131,7 @@ export const MODEL_FILE = 'pmdModelFile';
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;
     private readonly grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
-    private grading?: Promise<typeof MaterialGradeModule>;
+    private finish?: Promise<typeof ModelFinishModule>;
     private readonly misses: Set<string>;
     /** `id@tier` → the file it resolved to. */
     private readonly templates = new Map<string, Promise<THREE.Object3D | null>>();
@@ -307,12 +265,12 @@ export class PmdModelLibrary {
             this.misses.add(url);
             return { outcome: 'miss' };
         }
-        smoothModel(scene);
+        // The finish and the grades' table are a chunk of their own, fetched with the first model file.
+        this.finish ??= import('./model-finish');
+        const { gradeModel, materialGradeFor, matteModel, smoothModel } = await this.finish;
+        if (!row.authored) smoothModel(scene);
         if (!row.metal) matteModel(scene);
-        // The grades and their table are a chunk of their own, fetched with the first model file.
-        this.grading ??= import('./material-grade');
-        const { gradeModel, materialGradeFor } = await this.grading;
-        const grade = materialGradeFor(id, this.grades);
+        const grade = !row.authored && materialGradeFor(id, this.grades);
         if (grade) gradeModel(scene, grade);
         scene.scale.setScalar(row.scale);
         scene.position.y += row.yOffset;
@@ -342,7 +300,7 @@ export class PmdModelLibrary {
         // A loader chunk that did not arrive is asked for again by the next model, not kept failed.
         this.parser ??= (this.deps.createParser
             ? this.deps.createParser()
-            : createGltfParser(DRACO_DECODER_PATH, support ? { renderer: support } : undefined)).catch((error: unknown) => {
+            : import('./model-parser').then(chunk => chunk.createGltfParser(undefined, support ? { renderer: support } : undefined))).catch((error: unknown) => {
             this.parser = undefined;
             throw error;
         });
@@ -385,76 +343,6 @@ export class PmdModelLibrary {
             clearTimeout(timer);
         }
     }
-}
-
-/**
- * The owner's rule for every model (2026-11-02, the Tripo pilot): it
- * renders SMOOTH. Each texture is linearly filtered and mipmapped and each
- * material normal shaded, whatever the file's samplers or flags say, so a
- * nearest-filtered export can never come out pixelated.
- */
-export function smoothModel(root: THREE.Object3D): void {
-    for (const material of modelMaterials(root)) {
-        if ('flatShading' in material && material.flatShading) {
-            material.flatShading = false;
-            material.needsUpdate = true;
-        }
-        for (const texture of materialTextures(material)) {
-            texture.magFilter = THREE.LinearFilter;
-            texture.minFilter = THREE.LinearMipmapLinearFilter;
-            texture.generateMipmaps = true;
-            texture.needsUpdate = true;
-        }
-    }
-}
-
-/**
- * The stage's one material rule for a model (#4819, doc 79 §8): every
- * metal-rough material under `root` is clamped to `rule`, by default
- * `STAGE_MODEL_MATERIAL` (metalness 0, roughness 1, matte as the room's
- * shell, the camp's ground and the cards are). A metalness map goes once
- * the factor is 0, and a roughness map goes under a floor, since it could
- * only lower the factor; a map no slot holds any more is freed. The color,
- * its map, the normal map and the emissive are the file's.
- */
-export function matteModel(root: THREE.Object3D, rule: StageModelMaterial = STAGE_MODEL_MATERIAL): void {
-    const materials = modelMaterials(root);
-    const dropped = new Set<THREE.Texture>();
-    for (const material of materials) {
-        const standard = material as THREE.MeshStandardMaterial;
-        if (!standard.isMeshStandardMaterial) continue;
-        standard.metalness = Math.min(standard.metalness, rule.maxMetalness);
-        standard.roughness = Math.max(standard.roughness, rule.minRoughness);
-        // A map toggles a define: the program has to be built again without it.
-        if (standard.metalnessMap && rule.maxMetalness <= 0) {
-            dropped.add(standard.metalnessMap);
-            standard.metalnessMap = null;
-            standard.needsUpdate = true;
-        }
-        if (standard.roughnessMap && rule.minRoughness > 0) {
-            dropped.add(standard.roughnessMap);
-            standard.roughnessMap = null;
-            standard.needsUpdate = true;
-        }
-    }
-    if (!dropped.size) return;
-    // glTF packs metalness and roughness in one texture, which other materials of the file may share.
-    for (const material of materials) for (const texture of materialTextures(material)) dropped.delete(texture);
-    for (const texture of dropped) texture.dispose();
-}
-
-function modelMaterials(root: THREE.Object3D): Set<THREE.Material> {
-    const materials = new Set<THREE.Material>();
-    root.traverse(child => {
-        const mesh = child as Partial<THREE.Mesh>;
-        const own = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-        for (const material of own) materials.add(material);
-    });
-    return materials;
-}
-
-function materialTextures(material: THREE.Material): THREE.Texture[] {
-    return Object.values(material).filter(value => (value as Partial<THREE.Texture> | null)?.isTexture) as THREE.Texture[];
 }
 
 /** Every geometry, material and texture under `root`, each disposed once. */

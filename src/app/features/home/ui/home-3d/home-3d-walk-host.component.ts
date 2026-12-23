@@ -4,7 +4,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
-import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -20,8 +19,13 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  * (`lostContext`), or one that never says it is ready
  * (`Home3dWalkService.viewReady`, the mount deadline) is
  * `Home3dWalkService.fail`, which takes the view down onto the 2D room and
- * puts up the one notice (`View3dFallbackNoticeComponent`). No button has to
- * be pressed to get the 2D room back, and none stores 2D.
+ * puts up the one notice (`View3dFallbackNoticeComponent`). The notice and
+ * the dock then offer 3D again.
+ *
+ * That 2D room is 2D-only (owner 2026-12-21, `View2dOnlyService.room`): the
+ * default room, nothing placed, not decoratable. Where the device cannot
+ * draw 3D at all the same notice is up once per visit to the house, with
+ * "Report a bug" and no retry.
  */
 @Component({
     selector: 'app-home-3d-walk-host',
@@ -31,30 +35,21 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
-                <app-home-3d-view [walk]="true" (ready)="mounted()" (leave)="walk.to2d()" (lostContext)="walk.contextLost()" />
+                <app-home-3d-view [walk]="true" (ready)="mounted()" (leave)="walk.contextLost()" (lostContext)="walk.contextLost()" />
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.loading') }}</p>
             } @error {
                 <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
-            <!-- In the HUD dock (#3112), beside the chat's corner item, rather
-                 than in the stage's own bottom-right corner where the chat
-                 and the house's Decorate sat too. Declared here, outside the
-                 view's lazy chunk, so it is there while three.js loads.
-                 Named "2D view" alone; the key or pad button in front of it
-                 is a hint, and aria-keyshortcuts says the key. The camp's
-                 host draws the same switch (app-view-3d-toggle). -->
-            @if (!hudPanel.holdsHud()) {
-                <!-- Not while the view's phone row holds it as an icon
-                     (owner 2026-11-30, View3dHudPanelService). -->
-                <ng-template appHudDockItem [dockOrder]="10">
-                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
-                        [shortcut]="to2dShortcut()" (toggled)="walk.to2d()" />
-                </ng-template>
-            }
+        } @else if (walk.offered()) {
+            <!-- The way out of 2D, which is only where a failed 3D view left the player. -->
+            <ng-template appHudDockItem [dockOrder]="10">
+                <app-view-3d-toggle [name]="t('story.home.view3d.to-3d')" [prompt]="to3dPrompt()"
+                    [shortcut]="to3dShortcut()" (toggled)="walk.to3d()" />
+            </ng-template>
         }
         @if (walk.interrupted()) {
-            <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
+            <app-view-3d-fallback-notice surface="room" [retry]="walk.offered()" (retried)="walk.to3d()" (dismissed)="walk.dismissInterruption()" />
         }
     `,
     styles: [`
@@ -73,15 +68,13 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 })
 export class Home3dWalkHostComponent {
     protected readonly walk = inject(Home3dWalkService);
-    /** Whether the view's phone row holds "2D view" (`holdsHud`). */
-    protected readonly hudPanel = inject(View3dHudPanelService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
-    /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
-    protected readonly to2dPrompt = computed(() =>
-        this.input.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
+    /** "[J] 3D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
+    protected readonly to3dPrompt = computed(() =>
+        this.input.boundPrompt(this.t('story.home.view3d.to-3d'), INPUT_ACTIONS.HOME_VIEW_3D),
     );
-    protected readonly to2dShortcut = computed(() => {
+    protected readonly to3dShortcut = computed(() => {
         const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         return key ? key.toUpperCase() : null;
     });

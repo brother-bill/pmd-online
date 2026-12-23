@@ -27,7 +27,10 @@ import type { HomeStyleId } from './home-style.config';
 import { STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
 import type { StarterHomeTheme } from './starter-home.config';
 
-/** A tier-0 tent themed on the hero's starter line (`starter-home.config.ts`). */
+/**
+ * A starter line's tent (`starter-home.config.ts`). In 2D it is the plain
+ * tent like everybody's (owner 2026-12-21); the id only picks the 3D model.
+ */
 export type StarterTentId = `tent_${StarterHomeTheme}`;
 
 /**
@@ -60,7 +63,8 @@ export const HERO_HOUSE_CODES = {
  * A tier-1 house in the hero's starter design: `h1s` and the hero code, so
  * `h1s02` is the Charmander line's. Never stored on `pmdHome.house` (the
  * pick stays `house`); it is what the snapshot carries for a host whose
- * house is standing, so a visitor draws the host's design, not their own.
+ * house is standing, so a visitor's 3D camp stands the host's model, not
+ * their own. In 2D it is the plain house (owner 2026-12-21).
  */
 export type HeroHouseId = `h1s${(typeof HERO_HOUSE_CODES)[StarterHomeTheme]}`;
 
@@ -128,9 +132,8 @@ export type HouseDoorPose = 'closed' | 'ajar' | 'open';
  * by day costs nothing to look at and keeps the night draw's frame in step.
  *
  * `legacy` is the complete structure to draw while the replacement is not on
- * the CDN (or does not match this geometry). The plain V2 house's is the old
- * painting, which has no `visual`; a hero house's is the plain V2 house, so
- * `drawableHouse` walks the chain to the first sheet the CDN carries.
+ * the CDN (or does not match this geometry): the plain V2 house's is the old
+ * painting, which has no `visual`.
  */
 export interface HouseVisualDef {
     readonly day: string;
@@ -161,22 +164,14 @@ const TENT: HouseDef = {
 };
 
 /**
- * One starter's tent (ticket #1583, part 4): the plain tent's size, ground
- * and interior with its own canvas. The sheets landed on 2026-10-06 at 120²
- * source px, drawn at the plain tent's 80² so the yard does not move.
- * `drawableHouse` still draws the plain tent for a sheet the live manifest
- * does not list, so a CDN that loses one degrades instead of going blank.
+ * One starter line's tent: an identity, not a picture. It is the plain tent
+ * in every field but its id and name, because 2D draws one tent for everyone
+ * (owner 2026-12-21). The id rides the home snapshot and names the 3D
+ * camp's model (`house_tent_<starter>`). Closed at the sixteen lines that
+ * have a model: a new starter needs no row and stands the plain tent.
  */
 function starterTent(theme: StarterHomeTheme): HouseDef {
-    const species = `${theme[0].toUpperCase()}${theme.slice(1)}`;
-    return {
-        ...TENT,
-        id: `tent_${theme}`,
-        sheet: `Tent_${species}.None`,
-        art: { ...TENT.art },
-        footprint: { ...TENT.footprint },
-        nameKey: `story.home.house.tent_${theme}.name`,
-    };
+    return { ...TENT, id: `tent_${theme}`, nameKey: `story.home.house.tent_${theme}.name` };
 }
 
 const STARTER_TENTS: readonly HouseDef[] = STARTER_HOME_THEMES.map(starterTent);
@@ -218,32 +213,12 @@ const HOUSE: HouseDef = {
 };
 
 /**
- * One starter's tier-1 house (ticket #2474): the owner-accepted design
- * (2026-11-10, `docs/art/themed-house-2474/`) on the plain V2 house's grid,
- * with its display box, footprint, door anchor, tier and interior. Its
- * `legacy` is the plain V2 house, which has a legacy of its own, so a CDN
- * missing the design draws the plain house as that CDN would draw it.
+ * One starter line's tier-1 house (ticket #2474), an identity like
+ * `starterTent`: 2D draws the plain house for everyone, and the id names the
+ * 3D camp's model (`house_h1sNN`). Closed at the same sixteen lines.
  */
 function heroHouse(theme: StarterHomeTheme): HouseDef {
-    const species = `${theme[0].toUpperCase()}${theme.slice(1)}`;
-    const day = `House_Hero_${species}_V1.None`;
-    const { visual: plain, ...rest } = HOUSE;
-    return {
-        ...rest,
-        id: `h1s${HERO_HOUSE_CODES[theme]}`,
-        sheet: day,
-        art: { ...HOUSE.art },
-        footprint: { ...HOUSE.footprint },
-        nameKey: `story.home.house.hero_${theme}.name`,
-        visual: {
-            ...plain!,
-            day,
-            night: `House_Hero_${species}_V1.Night`,
-            geometry: { ...plain!.geometry },
-            doorRows: [...plain!.doorRows],
-            legacy: HOUSE,
-        },
-    };
+    return { ...HOUSE, id: `h1s${HERO_HOUSE_CODES[theme]}`, nameKey: `story.home.house.hero_${theme}.name` };
 }
 
 const HERO_HOUSES: readonly HouseDef[] = STARTER_HOME_THEMES.map(heroHouse);
@@ -326,11 +301,6 @@ export function starterTentFor(species: string | undefined): StarterTentId | und
     return theme ? `tent_${theme}` : undefined;
 }
 
-/** Every starter tent's `objects/` key — the placeholder ledger's rows. */
-export function starterTentSheets(): string[] {
-    return STARTER_TENTS.map(house => house.sheet);
-}
-
 /** One of the sixteen hero houses (`h1s01`–`h1s16`). */
 export function isHeroHouse(id: string | undefined): id is HeroHouseId {
     return HERO_HOUSE_IDS.has(id as HouseId);
@@ -341,13 +311,9 @@ export function heroHouseFor(theme: StarterHomeTheme): HouseDef {
     return HERO_HOUSE_BY_THEME.get(theme)!;
 }
 
-/** Every hero house's day `objects/` key — the placeholder ledger's rows. */
-export function heroHouseSheets(): string[] {
-    return HERO_HOUSES.map(house => house.sheet);
-}
-
 /**
- * MY structure: the one resolver for the plot at home
+ * MY structure's identity (what 2D draws of it is `drawableHouse`'s answer:
+ * the plain tent or house, whatever the line): the one resolver for the plot at home
  * (`HomeTerrainService.structureFor`) and the snapshot a visitor receives
  * (`HomeService.buildMine`), so the two can never disagree.
  *
@@ -395,23 +361,24 @@ export function houseForTier(house: HouseId, tier: number, tent?: HouseId): Hous
 /**
  * The structure to DRAW, given what the live `objects/` manifest carries.
  *
- * A starter tent whose sheet has not landed is the plain tent: the same size
- * and the same ground, so nothing about the yard moves when the art arrives.
- * A replacement sheet that has not landed is its `legacy` definition, asked
- * the same question in turn: a hero house falls to the plain V2 house, and
- * that to the legacy painting, which has no `visual` and ends the chain — so
- * a CDN with none of them draws what a CDN without the legacy sheet always
- * drew. Every step keeps the 112² box and the 5×3 footprint. The dome and
- * the hut are one held frame with no `visual`, as the legacy painting is, so
- * they end the chain the same way: a CDN without the sheet draws no
- * structure at all, and the door still opens.
+ * One tent and one house for everyone (owner 2026-12-21): a starter's tent
+ * is the plain tent and a hero house is the plain house, at home and on a
+ * visit, whatever sheets the CDN has. The structure's own id still reaches the
+ * 3D camp as `intended` (`home3dYardHouse`), which stands that line's model.
+ *
+ * A replacement sheet that has not landed is its `legacy` definition: the V2
+ * house falls to the legacy painting, which has no `visual` and ends the
+ * chain, so a CDN with neither draws what a CDN without the legacy sheet
+ * always drew. The dome and the hut are one held frame with no `visual`, as
+ * the legacy painting is, so they end the chain the same way: a CDN without
+ * the sheet draws no structure at all, and the door still opens.
  *
  * `exists` is the caller's whole test for a usable sheet: the plot passes
  * the manifest AND the accepted geometry (`houseSheetUsable`), so a sheet
  * the manifest does not list is never requested.
  */
 export function drawableHouse(house: HouseDef, exists: (sheet: string) => boolean): HouseDef {
-    if (house.visual) return exists(house.sheet) ? house : drawableHouse(house.visual.legacy, exists);
-    if (house.id === 'tent' || !isTentFamily(house.id) || exists(house.sheet)) return house;
-    return TENT;
+    if (isTentFamily(house.id)) return TENT;
+    const drawn = isHeroHouse(house.id) ? HOUSE : house;
+    return drawn.visual && !exists(drawn.sheet) ? drawn.visual.legacy : drawn;
 }

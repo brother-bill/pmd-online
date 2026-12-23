@@ -58,7 +58,7 @@ import { GardenService } from './garden.service';
  *    keys not swallowed, the door's curtain not left waiting, one notice
  *    that takes no focus, and nothing stored;
  *  - and no loop: the next visit stays 2D without asking for 3D again,
- *    until the player's own toggle does.
+ *    until the player's own "3D view" does.
  *
  * The findings table is `records/handoffs/view-3d-fallback.md`.
  *
@@ -136,7 +136,7 @@ async function expectPlayable2d(rig: FallbackRig, curtain: Promise<void>): Promi
     // One short notice, which takes no focus.
     const notices = rig.el.querySelectorAll('app-view-3d-fallback-notice [role="alert"]');
     expect(notices).toHaveLength(1);
-    expect(notices[0].textContent).toContain('story.home.view3d.fallback');
+    expect(notices[0].textContent).toContain('story.home.view3d.only-2d.');
     expect(rig.el.contains(document.activeElement)).toBe(false);
 }
 
@@ -264,10 +264,10 @@ function deadlineArmed(walk: Home3dWalkService | Camp3dWalkService): boolean {
 
 /**
  * No loop: out of the house and back in stays 2D, and asks for no 3D; the
- * player's own toggle tries again. `heal` takes the forced failure away
+ * player's own "3D view" tries again. `heal` takes the forced failure away
  * first, so the retry can be seen to work.
  */
-async function expectRoomHeldUntilToggle(
+async function expectRoomHeldUntilTo3d(
     rig: Awaited<ReturnType<typeof roomRig>>, renderers: () => number, heal: () => void = () => undefined,
 ): Promise<void> {
     const made = renderers();
@@ -277,11 +277,16 @@ async function expectRoomHeldUntilToggle(
     await rig.enter();
     expect(rig.walk.isOpen()).toBe(false);
     expect(rig.walk.held()).toBe(true);
-    expect(rig.el.querySelector('app-view-3d-fallback-notice'), 'no second notice on its own').toBeNull();
+    // 2D-only mode (owner 2026-12-21): the room is the default one, and the
+    // notice says so once on this visit too, "Try 3D again" beside it.
+    expect(rig.walk.interrupted(), 'the notice again, once for this visit').toBe(true);
+    await settle(rig.fixture);
+    expect(rig.el.querySelectorAll('app-view-3d-fallback-notice'), 'one notice').toHaveLength(1);
+    expect(rig.el.querySelector('app-view-3d-fallback-notice [data-command="retry"]'), 'with its retry').not.toBeNull();
     expect(renderers(), 'no 3D was asked for again').toBe(made);
     expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBeNull();
     heal();
-    rig.walk.toggle();
+    rig.walk.to3d();
     await settle(rig.fixture);
     expect(rig.walk.held()).toBe(false);
     expect(rig.walk.isOpen()).toBe(true);
@@ -332,7 +337,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         await block.render(DeferBlockState.Error);
         await expectPlayable2d(rig, curtain);
         expect(rig.walk.held()).toBe(true);
-        await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length);
+        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
     });
 
     it('the lazy 3D chunk never arrives: the mount deadline takes it down', async () => {
@@ -347,7 +352,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         expect(rig.walk.isOpen(), 'not before its time').toBe(true);
         rig.timer.advance(1);
         await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length);
+        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
     });
 
     it('three.js cannot create the renderer (no WebGL context)', async () => {
@@ -357,7 +362,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         const rig = await roomRig();
         const { curtain } = await rig.enter();
         await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length, () => createRenderer.mockImplementation(working));
+        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length, () => createRenderer.mockImplementation(working));
     });
 
     it('the context is lost during play and never restored', async () => {
@@ -375,7 +380,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         await settle(rig.fixture);
         expect(rig.walk.isOpen()).toBe(false);
         expect(createRenderer).toHaveBeenCalledOnce();
-        await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length);
+        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
     });
 
     it("the scene's build throws once the renderer exists", async () => {
@@ -397,7 +402,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         const { curtain } = await rig.enter();
         expect(rig.reported).toHaveBeenCalledWith('home-3d/frame', failure);
         await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length,
+        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length,
             () => vi.mocked(Home3dScene.prototype.start).mockImplementation(() => undefined));
     });
 
@@ -416,19 +421,17 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         });
     }
 
-    it("a stored 3D choice on a device that can no longer draw it: the 2D room, and no renderer asked for", async () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
+    it("a device that cannot draw 3D: the 2D room, and no renderer asked for", async () => {
         const rig = await roomRig({ device: 'no-webgl' });
         await rig.enter();
         expect(rig.walk.isOpen()).toBe(false);
         expect(createRenderer).not.toHaveBeenCalled();
         expect(rig.game.loop.callback).toBe(rig.ownStep);
         expect(rig.game.canvas.style.visibility).toBe('visible');
-        // The device's gate, not a failure: no notice, and the choice stays as stored.
+        // The device's gate, not a failure: no notice.
         expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
-        // Its toggle is inert there: nothing can switch it to a renderer it does not have.
-        rig.walk.toggle();
+        // "3D view" is inert there: nothing can switch it to a renderer it does not have.
+        rig.walk.to3d();
         await settle(rig.fixture);
         expect(rig.walk.isOpen()).toBe(false);
     });
@@ -545,7 +548,7 @@ async function campRig(options: CampRigOptions = {}) {
     return { ...rig, arrive, createScene, scene: () => made, timer };
 }
 
-/** No loop: back onto the camp stays 2D, and builds nothing; the dock's "3D view (preview)" tries again (after `heal`). */
+/** No loop: back onto the camp stays 2D, and builds nothing; the dock's "3D view" tries again (after `heal`). */
 async function expectCampHeldUntilToggle(rig: Awaited<ReturnType<typeof campRig>>, heal: () => void = () => undefined): Promise<void> {
     const made = rig.createScene.mock.calls.length;
     // The camp's 2D walks grid-aligned again: no camera azimuth turns its keys.
@@ -557,7 +560,12 @@ async function expectCampHeldUntilToggle(rig: Awaited<ReturnType<typeof campRig>
     expect(rig.walk.isOpen()).toBe(false);
     expect(rig.walk.held()).toBe(true);
     expect(rig.walk.offered(), 'the way back to 3D is still on offer').toBe(true);
-    expect(rig.el.querySelector('app-view-3d-fallback-notice'), 'no second notice on its own').toBeNull();
+    // 2D-only mode (owner 2026-12-21): the camp is the default one, and the
+    // notice says so once on this visit too, "Try 3D again" beside it.
+    expect(rig.walk.interrupted(), 'the notice again, once for this visit').toBe(true);
+    await settle(rig.fixture);
+    expect(rig.el.querySelectorAll('app-view-3d-fallback-notice'), 'one notice').toHaveLength(1);
+    expect(rig.el.querySelector('app-view-3d-fallback-notice [data-command="retry"]'), 'with its retry').not.toBeNull();
     expect(rig.createScene.mock.calls.length, 'no 3D was built again').toBe(made);
     expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBeNull();
     heal();
@@ -706,8 +714,7 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
     });
 
-    it('a stored 3D choice on a device that can no longer draw it: the 2D camp, and nothing built', async () => {
-        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
+    it('a device that cannot draw 3D: the 2D camp, and nothing built', async () => {
         const rig = await campRig({ device: 'no-webgl' });
         await rig.arrive();
         expect(rig.walk.isOpen()).toBe(false);
@@ -715,7 +722,6 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         expect(rig.createScene).not.toHaveBeenCalled();
         expect(rig.game.loop.callback).toBe(rig.ownStep);
         expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
     });
 
     it('a room failure holds the room only: the camp still walks in 3D', async () => {

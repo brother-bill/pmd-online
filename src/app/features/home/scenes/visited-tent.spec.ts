@@ -93,6 +93,7 @@ const VISITOR_YARD: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
 const methods = PlotScene.prototype as unknown as {
     resolveDescriptor(): Promise<{ key: string }>;
     viewStructure(): HouseDef;
+    standingStructure(): HouseDef;
     viewRoom(): RoomLayout | undefined;
     yardRoom(): RoomLayout | undefined;
     interiorRooms(): RoomLayout[];
@@ -115,6 +116,7 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
         structureFor: vi.fn((tier: number) => houseForTier('house', tier, 'tent_charmander')),
     };
     const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+        view2d: { camp: () => false, room: () => false },
         roomScene: opts.roomScene,
         stagingGeneration: 0,
         stagingOwner: store.operation(),
@@ -134,23 +136,25 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
 }
 
 describe('visiting a tier-0 campsite, through the real producer', () => {
-    it('stands the host\'s starter tent, never the visitor\'s', async () => {
+    it('draws the regular tent, and stands the host\'s starter tent for 3D, never the visitor\'s', async () => {
         const { store } = await visitWith(await hostCampsite());
         expect(store.visit()?.status).toBe('ready');
         const { call, terrains } = visitorScene(store, { roomScene: false });
-        expect(call('viewStructure').id).toBe('tent_pikachu');
+        expect(call('viewStructure').id).toBe('tent');
+        expect(call('standingStructure').id).toBe('tent_pikachu');
         expect(terrains.structureFor).not.toHaveBeenCalled();
     });
 
     it('an evolved host hero stands its line\'s tent; an absent cast, the plain tent', async () => {
-        const evolved = await visitWith(await hostCampsite('Raichu'));
-        expect(visitorScene(evolved.store, { roomScene: false, live: ['Tent.Flip', 'Tent_Pikachu.None'] }).call('viewStructure').id)
-            .toBe('tent_pikachu');
-        const absent = await visitWith(await hostCampsite(null));
-        expect(visitorScene(absent.store, { roomScene: false }).call('viewStructure').id).toBe('tent');
+        const evolved = visitorScene((await visitWith(await hostCampsite('Raichu'))).store, { roomScene: false });
+        expect(evolved.call('standingStructure').id).toBe('tent_pikachu');
+        expect(evolved.call('viewStructure').id).toBe('tent');
+        const absent = visitorScene((await visitWith(await hostCampsite(null))).store, { roomScene: false });
+        expect(absent.call('standingStructure').id).toBe('tent');
+        expect(absent.call('viewStructure').id).toBe('tent');
     });
 
-    it('a themed tent whose sheet this client lacks is the plain tent', async () => {
+    it('a client without the starter\'s 2D sheet draws the same tent', async () => {
         const { store } = await visitWith(await hostCampsite());
         expect(visitorScene(store, { roomScene: false, live: ['Tent.Flip'] }).call('viewStructure').id).toBe('tent');
     });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
@@ -48,7 +48,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
     selector: 'app-dungeon-mission-tracker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective],
+    imports: [LibToolTipDirective, LibGameButtonDirective],
     template: `
         <aside class="tracker" data-hud-obstacle [class.collapsed]="collapsed()" [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
@@ -66,7 +66,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [attr.aria-expanded]="!collapsed()"
                     [attr.aria-label]="t('dungeon.hud.requests.fold')"
-                    [title]="foldKey()"
+                    [libTooltip]="foldKey()" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
                     (click)="toggle()">
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>

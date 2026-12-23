@@ -46,7 +46,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
@@ -84,7 +84,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.compact]': 'cardsCollapsed()' },
-    imports: [
+    imports: [LibToolTipDirective,
         LibGameButtonDirective,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
@@ -480,7 +480,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                          in the Co-op status screen. Its own row of the card
                          cost the third teammate's HP at 1920x1080
                          (integration pass 2026-11-06). -->
-                    <app-registered-seal class="seal" [registered]="peer.vf === 1" [glyphOnly]="true" [attr.title]="sealLabel(peer)" />
+                    <app-registered-seal class="seal" [registered]="peer.vf === 1" [glyphOnly]="true" [libTooltip]="sealLabel(peer)" libTooltipPassEscape />
                     <span class="peer-label" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
                     <span class="sr-only">, {{ sealLabel(peer) }}</span>
                     @if (peer.level) {

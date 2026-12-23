@@ -229,7 +229,7 @@ describe('Home3dScene — Settings → Video, live', () => {
         expect(scene.graphicsState()).toEqual({
             quality: 'light', modelTier: 'phone', shadowMapSize: 0, devicePixelRatioCap: DEFAULT_GRAPHICS_LIMITS.devicePixelRatioCap,
         });
-        expect(scene.gl.shadowMap).toMatchObject({ enabled: false, type: THREE.PCFShadowMap });
+        expect(scene.gl.shadowMap).toMatchObject({ enabled: false, type: THREE.PCFShadowMap, autoUpdate: false });
         scene.resize(1280, 720, 2);
         // The software row's render scale, 0.75, over the device's 2.
         expect(scene.gl.pixelRatio).toBeCloseTo(1.5, 6);

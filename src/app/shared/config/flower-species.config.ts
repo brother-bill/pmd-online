@@ -142,7 +142,9 @@ const LILY_TABLE: Record<string, FlowerColour> = {
 
 /**
  * Rose: yellow alone leaves it white, and red shows pink, then red. Its
- * hybrid is the blue rose.
+ * hybrid is the blue rose. Red at full strength with no yellow (`202`) is the
+ * black rose, which breeds true, and two of those can give a gold one
+ * (`specialCross`, owner 2026-12-22).
  */
 const ROSE_TABLE: Record<string, FlowerColour> = {
     '000': 'white', '001': 'white',  '002': 'white',
@@ -151,7 +153,7 @@ const ROSE_TABLE: Record<string, FlowerColour> = {
     '100': 'white', '101': 'pink',   '102': 'pink',
     '110': 'white', '111': 'pink',   '112': 'pink',
     '120': 'white', '121': 'red',    '122': 'red',
-    '200': 'white', '201': 'red',    '202': 'red',
+    '200': 'white', '201': 'red',    '202': 'black',
     '210': 'white', '211': 'red',    '212': 'red',
     '220': 'white', '221': 'red',    '222': 'blue',
 };
@@ -315,6 +317,8 @@ const GRACIDEA_TABLE: Record<string, FlowerColour> = {
  *
  *  - `shop`: its beds are on the Wares counter at the `decor` price band
  *    (`BALANCE.furniturePriceBand.decor`, set on the furniture rows).
+ *  - `rotation`: its two stock beds take turns on the garden shelf
+ *    (`flowerSeedShelf`), `BALANCE.gardenV2.seedBreedsPerDay` breeds a day.
  *  - `dungeon`: a seed in the haul of a dungeon whose theme is `theme`, a
  *    `ThemeTag` (`dungeon-registry.ts`; a string here, since importing that
  *    file would close an import cycle through `balance.config.ts`).
@@ -323,14 +327,16 @@ const GRACIDEA_TABLE: Record<string, FlowerColour> = {
  *    Grass-type resident).
  *  - `story`: handed over in story act `act`.
  *
- * Only `shop` is wired today (the five first species, the rose and the
- * lavender). The other kinds are what the art order's twelve new breeds ask
- * for (`docs/art/orders/2026-11-18-flower-art-order.md`), and each names the
+ * `shop` and `rotation` are wired (the owner, 2026-12-22: the nine breeds
+ * nothing handed out rotate through the shop). The other kinds are what the
+ * art order asked for
+ * (`docs/art/orders/2026-11-18-flower-art-order.md`), and each names the
  * system that has to hand the seed out. Until it does, that species is only
  * reachable through a gift, a trade or the Dev tools.
  */
 export type FlowerFirstSeed =
     | { readonly kind: 'shop' }
+    | { readonly kind: 'rotation' }
     | { readonly kind: 'dungeon'; readonly theme: string }
     | { readonly kind: 'fishing' }
     | { readonly kind: 'resident'; readonly species: string }
@@ -352,12 +358,22 @@ export interface FlowerSpeciesRow {
     /** Species whose adjacent watered blooms may supply pollen (today: itself). */
     readonly pollenSpecies: readonly string[];
     /**
-     * Every colour reachable in this species' table, in Ledger order. "A full
+     * Every colour this species can wear (its table's, and its
+     * `specialCross` child), in Ledger order. "A full
      * species set" means every one of them has bloomed once.
      */
     readonly colours: readonly FlowerColour[];
-    /** The colours that pay tickets on their first bloom: the `222` slot, or none. */
+    /**
+     * The colours that pay tickets on their first bloom: the `222` slot and
+     * the `specialCross` child, where the species has them.
+     */
     readonly hybrids: readonly FlowerColour[];
+    /**
+     * A colour no genotype gives: two blooms whose genotype wears `parents`
+     * have `BALANCE.gardenV2.specialCrossChance` of a `child`-coloured seed.
+     * It is stored as `SPECIAL_MARK` after the parents' own three loci.
+     */
+    readonly specialCross?: { readonly parents: FlowerColour; readonly child: FlowerColour };
     /** Genotype → colour. Exactly 27 rows. */
     readonly table: Readonly<Record<string, FlowerColour>>;
     /**
@@ -371,6 +387,13 @@ export interface FlowerSpeciesRow {
     /** The reward row a full set unlocks (sold already carrying `222`). One of `beds`. */
     readonly wildRow: string;
     readonly firstSeed: FlowerFirstSeed;
+    /**
+     * No longer offered (the Gracidea, owner 2026-12-22): its beds are
+     * `retired` rows, the shops skip its Wild row, and the Ledger and the
+     * wiki list it only for a save that has already grown one. The row stays,
+     * so a bed or a seed bag somebody owns still grows and breeds.
+     */
+    readonly retired?: true;
     /**
      * The species' stage strips (the art order's 2D spec,
      * `docs/art/orders/2026-11-18-flower-art-order.md`, all seventeen live on
@@ -541,8 +564,9 @@ export const FLOWER_SPECIES_ROWS = {
         id: 'rose',
         nameKey: 'story.home.garden.species.rose',
         pollenSpecies: ['rose'],
-        colours: ['white', 'pink', 'red', 'blue'],
-        hybrids: ['blue'],
+        colours: ['white', 'pink', 'red', 'black', 'blue', 'gold'],
+        hybrids: ['blue', 'gold'],
+        specialCross: { parents: 'black', child: 'gold' },
         table: ROSE_TABLE,
         beds: stripBeds('rose', ['021', '101']),
         seedRow: 'flowers_rose_1',
@@ -561,7 +585,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('sunflower', ['011', '101']),
         seedRow: 'flowers_sunflower_1',
         wildRow: 'flowers_sunflower_wild',
-        firstSeed: { kind: 'resident', species: 'grass' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('sunflower'),
         models: speciesModels('sunflower'),
     },
@@ -575,7 +599,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('cosmos', ['111', '101']),
         seedRow: 'flowers_cosmos_1',
         wildRow: 'flowers_cosmos_wild',
-        firstSeed: { kind: 'dungeon', theme: 'meadow' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('cosmos'),
         models: speciesModels('cosmos'),
     },
@@ -589,7 +613,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('hyacinth', ['011', '101']),
         seedRow: 'flowers_hyacinth_1',
         wildRow: 'flowers_hyacinth_wild',
-        firstSeed: { kind: 'fishing' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('hyacinth'),
         models: speciesModels('hyacinth'),
     },
@@ -603,7 +627,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('mum', ['011', '101']),
         seedRow: 'flowers_mum_1',
         wildRow: 'flowers_mum_wild',
-        firstSeed: { kind: 'story', act: 2 },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('mum'),
         models: speciesModels('mum'),
     },
@@ -617,7 +641,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('windflower', ['011', '101']),
         seedRow: 'flowers_windflower_1',
         wildRow: 'flowers_windflower_wild',
-        firstSeed: { kind: 'dungeon', theme: 'sky' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('windflower'),
         models: speciesModels('windflower'),
     },
@@ -645,7 +669,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('bellflower', ['011', '101']),
         seedRow: 'flowers_bellflower_1',
         wildRow: 'flowers_bellflower_wild',
-        firstSeed: { kind: 'resident', species: 'chimecho' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('bellflower'),
         models: speciesModels('bellflower'),
     },
@@ -659,7 +683,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('orchid', ['021', '101']),
         seedRow: 'flowers_orchid_1',
         wildRow: 'flowers_orchid_wild',
-        firstSeed: { kind: 'dungeon', theme: 'jungle' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('orchid'),
         models: speciesModels('orchid'),
     },
@@ -673,7 +697,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('poppy', ['011', '101']),
         seedRow: 'flowers_poppy_1',
         wildRow: 'flowers_poppy_wild',
-        firstSeed: { kind: 'dungeon', theme: 'grass' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('poppy'),
         models: speciesModels('poppy'),
     },
@@ -687,7 +711,7 @@ export const FLOWER_SPECIES_ROWS = {
         beds: stripBeds('lotus', ['011', '101']),
         seedRow: 'flowers_lotus_1',
         wildRow: 'flowers_lotus_wild',
-        firstSeed: { kind: 'fishing' },
+        firstSeed: { kind: 'rotation' },
         stageStrip: stageStrip('lotus'),
         models: speciesModels('lotus'),
     },
@@ -702,6 +726,7 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_gracidea_1',
         wildRow: 'flowers_gracidea_wild',
         firstSeed: { kind: 'story', act: 3 },
+        retired: true,
         stageStrip: stageStrip('gracidea'),
         models: speciesModels('gracidea'),
     },

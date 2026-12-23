@@ -7,7 +7,7 @@ import {
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
-    CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
+    CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, starterCraftRecipeIds, upgradeLevelOf, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
@@ -1388,12 +1388,12 @@ export const TRADE_NEVER = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[
 
 /** The stations as en.json names them; the spec checks it. */
 export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
-    table: 'Crafting Table',
-    anvil: 'Anvil',
-    spinning: 'Spinning Wheel',
-    loom: 'Loom',
-    sewing: 'Sewing Machine',
-    potter: 'Potter’s Wheel',
+    table: 'Woodwork',
+    anvil: 'Metal',
+    spinning: 'Yarn',
+    loom: 'Weaving',
+    sewing: 'Sewing',
+    potter: 'Clay and glass',
 };
 
 /** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
@@ -1438,15 +1438,18 @@ export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
     .map(recipeOutputName);
 
+/** "Level 2 takes 8 Wood, 4 Iron Ore and 6 Clay." */
+const upgradeSentence = (upgrade: (typeof CRAFT_TABLE_UPGRADES)[number]): string =>
+    `Level ${upgradeLevelOf(upgrade)} takes ${listAnd(upgrade.inputs.map(input => `${input.qty} ${getItemDef(input.itemId)?.name ?? input.itemId}`))}.`;
+
 export const CRAFT_STATION_TABLE: WikiTable = {
-    caption: 'Crafting stations',
-    headings: ['Station', 'Where it can stand', 'Recipes', 'Known from the start'],
+    caption: 'What the Crafting Table makes',
+    headings: ['Kind of work', 'Table level', 'Recipes', 'Known from the start'],
     rows: CRAFT_STATIONS.map(station => {
-        const piece = Object.values(FURNITURE_REGISTRY).find(def => def.station === station);
         const recipes = CRAFT_RECIPES.filter(recipe => recipe.station === station);
         return [
             CRAFT_STATION_NAMES[station],
-            piece?.outdoors ? 'House or yard' : 'House',
+            [...new Set(recipes.map(craftLevelOf))].sort().join(' or '),
             String(recipes.length),
             String(recipes.filter(recipe => recipe.learn === 'starter').length),
         ];
@@ -3177,11 +3180,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/material-haul/material-haul.ts',
         ],
         topics: [
-            { title: 'Stations', paragraphs: [
-                'Place a station in your house or yard, walk up and choose Craft. The Crafting window has a tab for every station on your plot.',
-                `Sudowoodo’s Workshop shelf sells each station, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}. Start with the Crafting Table.`,
+            { title: 'The Crafting Table', paragraphs: [
+                'Place a Crafting Table in your house or yard, walk up and choose Craft. The Crafting window has a tab for each kind of work.',
+                `A new table is level 1. Upgrade it in the Crafting window: ${CRAFT_TABLE_UPGRADES.map(upgradeSentence).join(' ')} The level is yours, so every table you use has it. Players who owned an Anvil, Spinning Wheel or Loom start at level 2, and owners of a Sewing Machine or Potter’s Wheel at level 3.`,
+                `Sudowoodo’s Workshop shelf sells the Crafting Table, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}.`,
                 'Crafting is instant and never fails. Materials come from your bag, then home storage. Tools are needed but never spent. Clothes go to your wardrobe.',
-                'At a friend’s home you can craft with your own materials.',
+                'At a friend’s home you can craft with your own materials, at your own table level.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. A recipe scroll teaches each of the rest.`,
@@ -3259,11 +3263,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only blooms that have been open since that day began can breed, so a flower that opens during the day first breeds a night later.',
                 `A watered bloom with no partner can copy itself instead, with a ${percent(BALANCE.flowerCloneChance)} chance. A room gets at most ${BALANCE.flowerSpreadLimit} new seedlings a day, and only where there is room for them.`,
                 'Color comes from hidden genes. Two flowers of the same color can carry different genes.',
+                `A gold rose comes only from two black roses. When they breed, ${percent(GARDEN.specialCrossChance)} of their seeds are gold.`,
                 'Reloading does not reroll a breeding attempt.',
             ], table: {
                 caption: 'Flowers',
                 headings: ['Species', 'Colors', 'Hybrid'],
-                rows: Object.values(FLOWER_SPECIES_DEFS).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
+                rows: Object.values(FLOWER_SPECIES_DEFS).filter(def => !def.retired).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
             } },
             { title: 'Watering cans', paragraphs: [
                 'The plain can waters one flower. A Copper can also waters the flowers around it and helps breeding a little.',

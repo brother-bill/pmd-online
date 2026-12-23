@@ -4,7 +4,7 @@ import type { GraphicsSettingsService, GraphicsStepDown } from './graphics-setti
 /** The parts of the store a run reads and writes: a spec hands in its own. */
 export type GraphicsAutoStore = Pick<
     GraphicsSettingsService,
-    'mode' | 'limits' | 'autoWanted' | 'device' | 'noteSoftwareRenderer' | 'recordAutoGuess' | 'recordAutoProbe' | 'autoStepDown'
+    'mode' | 'campLimits' | 'autoWanted' | 'device' | 'noteSoftwareRenderer' | 'recordAutoGuess' | 'recordAutoProbe' | 'autoStepDown'
 >;
 
 /**
@@ -62,7 +62,7 @@ export class GraphicsAutoRun {
             this.watchdog.reset();
             return;
         }
-        if (!GraphicsFpsWatchdog.watches(this.store.limits().fpsCap)) {
+        if (!GraphicsFpsWatchdog.watches(this.store.campLimits().fpsCap)) {
             this.watchdog.reset();
             return;
         }

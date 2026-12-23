@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
 import { mulberry32 } from '@singularity/pmd-contracts';
 
@@ -34,6 +35,14 @@ export const LAKE_RAMPS = {
     cattail: [0x3a2412, 0x5c3a1c],
     leaf: [0x1c3e1a, 0x28562a, 0x3a7234, 0x55924a],
 } as const satisfies Record<string, Ramp>;
+
+/** The bank's grass in the season the pond wears (`pack-seasons.config.ts`), darkest first; winter's lies under snow. */
+export const LAKE_SEASON_GRASS: Readonly<Record<CampSeason, Ramp>> = {
+    spring: [0x3d6a22, 0x55902e, 0x74b53e, 0xa4d85e],
+    summer: LAKE_RAMPS.grass,
+    autumn: [0x8a6a26, 0xb08c36, 0xd0aa4a, 0xe8c86a],
+    winter: [0x9fb2c4, 0xc3d2de, 0xdfe9f0, 0xf6fafc],
+};
 
 /** A painted texture and what it averages to (the far-distance stand-in). */
 export interface PixelTexture {
@@ -92,8 +101,8 @@ class Canvas {
 }
 
 /** Grass: a mid field, lighter flecks, and dark tufts with a lit tip. */
-function paintGrass(rand: () => number): PixelTexture {
-    const [g0, g1, g2, g3] = LAKE_RAMPS.grass;
+function paintGrass(rand: () => number, ramp: Ramp): PixelTexture {
+    const [g0, g1, g2, g3] = ramp;
     const c = new Canvas(32, 32);
     for (let y = 0; y < 32; y++) {
         for (let x = 0; x < 32; x++) c.set(x, y, rand() < 0.22 ? g2 : g1);
@@ -255,10 +264,10 @@ export interface LakeTextures {
 }
 
 /** Paint the whole set. Deterministic: the same seed gives the same texels. */
-export function paintLakeTextures(seed: number): LakeTextures {
+export function paintLakeTextures(seed: number, grass: Ramp = LAKE_RAMPS.grass): LakeTextures {
     const rand = mulberry32(seed);
     return {
-        grass: paintGrass(rand),
+        grass: paintGrass(rand, grass),
         sand: paintSand(rand),
         planks: paintPlanks(rand),
         bark: paintBark(rand),

@@ -65,6 +65,11 @@ describe('environments', () => {
         expect(e2e.worldUrl).toBe('');
     });
 
+    it('only dev reads the art packs, from this computer, until the owner ships them', () => {
+        expect(dev.packsUrl).toBe('http://localhost:8098/');
+        for (const env of [e2e, prod, community, communityE2e]) expect(env.packsUrl).toBe('');
+    });
+
     it('only the shipped build registers the service worker', () => {
         // Dev would serve stale code between edits, and the e2e suite must
         // boot the build it just made, not a cached shell (angular.json gives

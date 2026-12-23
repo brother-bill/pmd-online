@@ -19,7 +19,7 @@ import { flowerLook } from '../../../../shared/lib/garden/garden';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { Camp3dGardenMarks, type Camp3dGardenGround, type Camp3dSparkleSource } from '../camp/camp-3d-garden';
-import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
+import { flowerFootprints, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
@@ -852,6 +852,8 @@ export class Home3dRoom {
         const footprints = [...this.pieces.values()].flatMap(visual => {
             if (!visual.shadow) return [];
             const holder = stood.get(visual.piece.instanceId);
+            const plants = holder && flowerFootprints(holder);
+            if (plants) return plants;
             return [(holder ? home3dModelBlob(holder) : null) ?? visual.shadow];
         });
         const house = this.houseFootprint();

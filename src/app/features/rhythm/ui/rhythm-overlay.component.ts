@@ -10,7 +10,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -389,7 +389,7 @@ function rowGone(status: RhythmRowStatus): boolean {
     host: {
         '(document:keydown)': 'onKeyDown($event)',
     },
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective, LibToolTipDirective, 
         AutoScrollOverflowDirective,
         RhythmLobbyPanelComponent,
         RhythmPartyPanelComponent,
@@ -499,7 +499,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                         <div
                             class="progress"
                             aria-hidden="true"
-                            [attr.title]="t('story.rhythm.ui.songProgress')"
+                            [libTooltip]="t('story.rhythm.ui.songProgress')" libTooltipPassEscape
                         >
                             <div class="progress-fill" [style.transform]="progressFill()"></div>
                         </div>

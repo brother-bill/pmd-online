@@ -246,8 +246,8 @@ test('walks the back room\'s door in 3D, and shows it at 2560x1440 and 390x844',
         const again = await waitInRoom(page, 'main');
         expect(again.doorArrival, 'out onto the main room\'s step in 3D').toEqual({ roomId: 'main', cell: main.innerDoor!.at });
 
-        // J again: back to 2D, the fixture's choice, and out by the front door for the next viewport's walk in.
-        await page.keyboard.press(viewKey);
+        // Back to 2D, the fixture's pin, and out by the front door for the next viewport's walk in.
+        await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.pin2d());
         await expect(canvas).toBeHidden({ timeout: 30_000 });
         await leaveByFrontDoor(page, interactKey);
     }

@@ -28,7 +28,9 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    So are the emotes' particles and the sheets' player under them
  *    (`home-3d-emote-particles.ts`, `particle-sheet-player.ts`, 2026-11-29,
  *    to pay for the actors' eased size), the scene's `loadEmotes`, asked for
- *    by the first frame with an effect or the first wet bed's sparkle.
+ *    by the first frame with an effect or the first wet bed's sparkle. So
+ *    are the sprites' own shadows (`pmd-actor-sun-shadows.ts`), which only
+ *    a dressed set (`Home3dScene.dress`, the Dev tools) asks for.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -52,6 +54,12 @@ const WALK_HOST = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-
  * dialog's dynamic import (`model-viewer-chunk.spec.ts`), and mounts no view.
  */
 const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
+/** The Dev tools furnished rooms draw in the room's own scene, in a lazy chunk of their own (`pack-room-chunk.spec.ts`). */
+const PACK_ROOM_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-stage.ts');
+/** The furnished rooms' set, loaded by that stage: a type of the room's scene only. */
+const PACK_ROOM_SET = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-set.ts');
+/** And how that set is lit: a type of the room's scene only, too. */
+const PACK_ROOM_LOOK = join('src', 'app', 'features', 'dev-tools', 'lib', 'pack-room', 'pack-room-look.ts');
 /**
  * Whiscash Pond's lake reads one pure helper of the room's input
  * (`home3dTriggersFree`, no three.js). The lake is a lazy chunk of its own,
@@ -75,11 +83,12 @@ esbuild.build({
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
             // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
-            // (material-grade.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
+            // (model-finish.ts and the parser, model-parser.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
             // the room's first draw) and the post chain (stage-post.ts, asked for where a setting wants AO) are dynamic
             // imports: chunks of their own, as the app build splits them. So are the emotes and the sheets' player
-            // (home-3d-emote-particles.ts, asked for by the first frame with an effect or the first wet bed).
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$|\/stage-post$|\/home-3d-emote-particles$/.test(args.path)) return { path: args.path, external: true };
+            // (home-3d-emote-particles.ts, asked for by the first frame with an effect or the first wet bed), and a dressed
+            // set's sprite shadows (pmd-actor-sun-shadows.ts, asked for by the Dev tools' furnished rooms alone).
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/model-finish$|\/model-parser$|\/object-outline-rings$|\/stage-post$|\/home-3d-emote-particles$|\/pmd-actor-sun-shadows$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -122,6 +131,8 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
         // The emotes and the particle sheets' player (`Home3dScene.loadEmotes`) are their own chunk too.
         expect(measured.inputs.filter(input => /home-3d-emote-particles\.ts|particle-sheet-player\.ts/.test(input))).toEqual([]);
+        // A dressed set's sprite shadows are the Dev tools' alone: no player's room fetches them.
+        expect(measured.inputs.filter(input => /pmd-actor-sun-shadows\.ts/.test(input))).toEqual([]);
         expect(measured.inputs.some(input => input.endsWith('home-3d-scene.ts'))).toBe(true);
     }, 60_000);
 
@@ -132,7 +143,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
             .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
             .filter(path => /view-3d\/home\//.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
+        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, PACK_ROOM_STAGE, PACK_ROOM_LOOK, PACK_ROOM_SET, LAKE_VIEW].sort());
         // The lake takes the room's input helpers and nothing else of the room.
         const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
         expect(lake.match(/view-3d\/home\/[\w-]+/g)).toEqual(['view-3d/home/home-3d-input']);

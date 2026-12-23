@@ -44,10 +44,9 @@ interface StructureLighting {
 }
 
 /**
- * The sixteen starter tents (ticket #1583, part 4) are the tent in a starter's
- * colours: the same 80² canvas, so the tent's answer holds for each — no
- * window, no lit doorway. Their art is not cut yet; whoever lands a sheet
- * with a real opening in it adds that row's seeds here.
+ * The starter tents (ticket #1583, part 4) are drawn as the plain tent
+ * (`drawableHouse`), so its answer holds for each: no window, no lit doorway.
+ * Only the drawn structure is ever lit; the rows keep the table total.
  */
 const STARTER_TENT: StructureLighting = { width: 80, height: 80, openings: [], doorPool: false };
 const STARTER_TENT_LIGHTING = Object.fromEntries(
@@ -55,10 +54,8 @@ const STARTER_TENT_LIGHTING = Object.fromEntries(
 ) as Record<StarterTentId, StructureLighting>;
 
 /**
- * The sixteen hero houses (#2474) are authored sheets on the plain V2
- * house's grid, so `plotStructureTarget` never gives them window seeds (those
- * address the legacy painting's pixels): a painted night pair carries its own
- * openings, and day only gets the door pool at the shared door anchor.
+ * The hero houses (#2474) are drawn as the plain house (`drawableHouse`), which
+ * is what is lit. These rows only keep the table total, as the tents' do.
  */
 const HERO_HOUSE: StructureLighting = { width: 112, height: 112, openings: [], doorPool: true };
 const HERO_HOUSE_LIGHTING = Object.fromEntries(

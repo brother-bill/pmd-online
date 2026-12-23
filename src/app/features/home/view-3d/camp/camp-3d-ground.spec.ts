@@ -26,6 +26,17 @@ describe('gridLines', () => {
     it('needs no coarse lines when the camp fills the span', () => {
         expect(gridLines(0, 0, 1, 1, 0.5, 3)).toEqual([0, 0.5, 1]);
     });
+
+    it('spreads past the camp\'s surroundings, and still reaches the edge', () => {
+        const { near, far } = CAMP_3D.world;
+        const lines = gridLines(-110, -10, 10, 110, 0.5, 0.85);
+        const gaps = lines.slice(1).map((at, i) => ({ at: Math.max(Math.abs(at), Math.abs(lines[i])) - 10, gap: at - lines[i] }));
+        for (const { at, gap } of gaps.filter(row => row.at > 0 && row.at <= near)) expect(gap, String(at)).toBeLessThanOrEqual(0.8501);
+        expect(Math.max(...gaps.map(row => row.gap))).toBeLessThanOrEqual(far + 1e-6);
+        expect(lines[0]).toBeLessThanOrEqual(-110);
+        expect(lines.at(-1)).toBeGreaterThanOrEqual(110);
+        expect(lines.length).toBeLessThan(200);
+    });
 });
 
 describe('buildCampGround', () => {

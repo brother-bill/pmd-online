@@ -15,6 +15,7 @@ import {
     FLOWER_STAGE_LADDER,
     FLOWER_ROW_SEED_GENES,
     RADIANT_MARK,
+    SPECIAL_MARK,
     WEEDS_CLOVER_FURNITURE_ID,
     WEEDS_FURNITURE_ID,
     flowerColour,
@@ -535,6 +536,20 @@ export function crossGenes(a: string, b: string, rng: () => number): string {
         child.push(inheritAllele(left[locus], rng) + inheritAllele(right[locus], rng));
     }
     return formatGenes(child);
+}
+
+/**
+ * Cross two flowers of one species: `crossGenes`, and then the species'
+ * `specialCross`. The pair is judged by its loci, so a gold rose is as good
+ * a parent as the black one it came from. The extra draw is taken only for
+ * such a pair, so no other pair's result moves.
+ */
+export function crossFlowers(species: FlowerSpecies, a: string, b: string, rng: () => number): string {
+    const child = crossGenes(a, b, rng);
+    const parents = FLOWER_SPECIES_DEFS[species].specialCross?.parents;
+    if (!parents) return child;
+    const special = [a, b, child].every(genes => flowerColour(species, lociOf(genes)) === parents);
+    return special && chance(BALANCE.gardenV2.specialCrossChance, rng) ? `${child}${SPECIAL_MARK}` : child;
 }
 
 // ─── the day's sky ───
@@ -1116,7 +1131,7 @@ function pollinate(options: PollinateOptions): BredChild[] {
         const base = cloning ? BALANCE.flowerCloneChance : BALANCE.flowerBreedChance;
         if (!chance(breedChance(base, pairBonus + options.bonus), rng)) continue;
 
-        let genes = cloning ? parent.state.genes : crossGenes(parent.state.genes, partner.state.genes, rng);
+        let genes = cloning ? parent.state.genes : crossFlowers(parent.species, parent.state.genes, partner.state.genes, rng);
         const species = parent.species;
         const chain = [parent, partner].some(p =>
             startsRadiantChain(p.species, p.state.genes, tended?.[p.item.instanceId], ending),
@@ -1474,6 +1489,9 @@ export interface LedgerRow {
 export function ledgerRows(rec: PmdGardenRecord): LedgerRow[] {
     const out: LedgerRow[] = [];
     for (const def of Object.values(FLOWER_SPECIES_DEFS)) {
+        // A retired species shows only to a player who grew it: a page of
+        // gaps nobody can fill is not a collection.
+        if (def.retired && !def.colours.some(colour => rec.firstBloom[bloomKey(def.id, colour)])) continue;
         for (const colour of def.colours) {
             out.push({
                 species: def.id,
@@ -1490,6 +1508,7 @@ export function ledgerRows(rec: PmdGardenRecord): LedgerRow[] {
 export function unlockedWildRows(rec: PmdGardenRecord): string[] {
     return rec.wild
         .filter(isFlowerSpecies)
+        .filter(species => !FLOWER_SPECIES_DEFS[species].retired)
         .map(wildRowFor)
         .sort();
 }

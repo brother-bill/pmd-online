@@ -9,7 +9,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
-import type { CraftRecipeDef } from '../../../../../shared/config/craft-recipes.config';
+import type { CraftRecipeDef, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
@@ -54,6 +54,8 @@ describe('CraftingDialogComponent', () => {
     let storageCap: number;
     let craftRecipe: ReturnType<typeof vi.fn>;
     let restoreVisibility: () => void;
+    /** The table's level: the top one, except where a test is about levels. */
+    let level: ReturnType<typeof signal<CraftTableLevel>>;
 
     beforeEach(() => {
         pad = new Subject();
@@ -78,10 +80,11 @@ describe('CraftingDialogComponent', () => {
             },
         });
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        level = signal<CraftTableLevel>(3);
         const known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
         TestBed.configureTestingModule({
             providers: [
-                { provide: CraftingService, useValue: { known, load: async () => known(), craftRecipe } },
+                { provide: CraftingService, useValue: { known, level, load: async () => known(), craftRecipe } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -119,24 +122,19 @@ describe('CraftingDialogComponent', () => {
     }
 
     describe('layout', () => {
-        it('opens on the station pressed, with a tab per station in table order', async () => {
+        it('opens on the trade asked for, with a tab per trade in order', async () => {
             await open({ station: 'anvil' });
             expect(tabs().map(tab => tab.textContent!.trim())).toEqual([
-                'Crafting Table',
-                'Anvil',
-                'Spinning Wheel',
-                'Loom',
-                'Sewing Machine',
-                "Potter's Wheel",
+                'Woodwork',
+                'Metal',
+                'Yarn',
+                'Weaving',
+                'Sewing',
+                'Clay and glass',
             ]);
             const selected = tabs().find(tab => tab.getAttribute('aria-selected') === 'true');
-            expect(selected?.textContent?.trim()).toBe('Anvil');
+            expect(selected?.textContent?.trim()).toBe('Metal');
             expect(document.querySelector('cdk-dialog-container')!.getAttribute('aria-label')).toBe('Crafting');
-        });
-
-        it('tabs only the stations the caller names, always including the one pressed', async () => {
-            await open({ station: 'loom', stations: ['potter', 'table'] });
-            expect(tabs().map(tab => tab.textContent!.trim())).toEqual(['Crafting Table', 'Loom', "Potter's Wheel"]);
         });
 
         it('lists known recipes first, then focusable locked rows that say a scroll teaches them', async () => {
@@ -381,6 +379,65 @@ describe('CraftingDialogComponent', () => {
             expect(live().textContent?.trim()).toBe('Not enough Wood (1 of 2).');
         });
     });
+    describe('the Crafting Table\'s level', () => {
+        const title = () => document.querySelector('.table-level')!.textContent!.trim();
+
+        it('leads the woodwork list with the next upgrade: its cost, what it opens, and Upgrade', async () => {
+            level.set(1);
+            await open();
+            expect(title()).toBe('Crafting Table: level 1 of 3');
+            expect(rowNames().slice(0, 2)).toEqual(['Upgrade to level 2', 'Plank']);
+            expect(detailName()).toBe('Upgrade to level 2');
+            expect(document.querySelector('.output-qty')!.textContent).toContain('Opens Metal, Yarn, Weaving, and Clay and glass.');
+            expect(document.querySelector('.needs')!.textContent).toContain('Clay');
+            expect(document.querySelector('.amount')).toBeNull();
+            expect(craftButton().textContent!.trim()).toBe('Upgrade');
+            expect(craftButton().getAttribute('aria-disabled')).toBe('true');
+        });
+
+        it('holds back a trade above the level, says which level, and shows the upgrade there too', async () => {
+            level.set(1);
+            await open({ station: 'anvil' });
+            expect(rowNames()[0]).toBe('Upgrade to level 2');
+            expect(rows()[1].textContent).toContain('Needs level 2');
+            rows()[1].click();
+            await settle();
+            expect(why()).toBe('Upgrade the Crafting Table to level 2 first.');
+            craftButton().click();
+            await settle();
+            expect(craftRecipe).not.toHaveBeenCalled();
+        });
+
+        it('upgrades from the list, says so, and offers the next one', async () => {
+            level.set(1);
+            bag = [['wood', 8], ['iron_ore', 4], ['clay', 6], ['hammer', 1], ['saw', 1]].map(([itemId, qty]) => ({ itemId: String(itemId), qty: Number(qty) }));
+            craftRecipe.mockImplementation(async (recipe: CraftRecipeDef): Promise<CraftResult> => {
+                level.set(2);
+                return { ok: true, recipe, delivery: 'level', count: 1 };
+            });
+            await open();
+            expect(why()).toBe('');
+            craftButton().click();
+            await settle();
+            expect(craftRecipe.mock.calls[0][0].id).toBe('crafting_table_level_2');
+            expect(live().textContent?.trim()).toBe('The Crafting Table is now level 2!');
+            expect(title()).toBe('Crafting Table: level 2 of 3');
+            expect(rowNames()[0]).toBe('Upgrade to level 3');
+        });
+
+        it('has no upgrade row at the top level, nor on a trade that is fully open', async () => {
+            await open();
+            expect(rowNames()[0]).toBe('Plank');
+            level.set(2);
+            tabs()[1].click();
+            await settle();
+            expect(rowNames()[0]).not.toContain('Upgrade');
+            tabs()[5].click();
+            await settle();
+            expect(rowNames()[0]).toBe('Upgrade to level 3');
+        });
+    });
+
     describe('v2: filter, silhouettes, sources and amount (doc 53 §15)', () => {
         it('filters the list by what a recipe makes, with one radio per category the station has', async () => {
             await open();
@@ -421,7 +478,7 @@ describe('CraftingDialogComponent', () => {
             expect(from[0]).toContain('clears in forest');
             expect(from[0]).toContain('fishing at the pond');
             expect(from[0]).toContain("Kecleon's workshop shelf");
-            expect(from[1]).toContain('make it at the Crafting Table');
+            expect(from[1]).toContain('craft it under Woodwork');
         });
 
         it('crafts several at once, up to what the materials cover', async () => {

@@ -24,6 +24,8 @@ export interface ItemShelfDetail {
      * which one the cursor is on. Absent draws nothing.
      */
     readonly kind?: string;
+    /** The description is only for a screen reader: a sighted player sees it in the preview. */
+    readonly quiet?: boolean;
 }
 
 /**
@@ -46,7 +48,8 @@ export interface ItemShelfDetail {
  * - the pane beside it (UNDER it on a tall, narrow screen,
  *   `PmdPointerMediaService.portraitDetail`) shows the CURSOR's pile: a large
  *   icon (`[pmdShelfArt]`), the kind and the name, the facts, an optional
- *   larger preview (`[pmdShelfPreview]`, the Wares counter's emote stage),
+ *   larger preview in the icon's place (`[pmdShelfPreview]`, the Wares
+ *   counter's emote stage and its wardrobe piece on your Pokémon),
  *   the description, and the consumer's buttons (`[pmdShelfActions]`) with
  *   the key hint on its own line after them, never in their row (it comes
  *   and goes with the device, and must not move a button as it does);
@@ -110,9 +113,12 @@ export interface ItemShelfDetail {
                 appPmdDialogScroll>
                 <span class="sr-only" [id]="panelLabelId">{{ row.label }}</span>
                 <div class="panel-head">
+                    <!-- A larger preview below is the picture: no thumb then. -->
+                    @if (!preview()) {
                     <span class="thumb large" aria-hidden="true">
                         <ng-content select="[pmdShelfArt]" />
                     </span>
+                    }
                     <div class="panel-lines">
                         @if (row.kind) {
                         <p class="panel-kind">{{ row.kind }}</p>
@@ -124,7 +130,9 @@ export interface ItemShelfDetail {
                 @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 }
-                <p class="panel-desc">{{ row.description }}</p>
+                @if (row.description) {
+                <p class="panel-desc" [class.sr-only]="row.quiet">{{ row.description }}</p>
+                }
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
                 </div>

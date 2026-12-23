@@ -69,6 +69,12 @@ class FakeEmotes {
             .map(id => getEmoteDef(id)!)
             .sort((a, b) => a.id.localeCompare(b.id));
 
+    /** A face bought for someone else: on the wheel, not playable now. */
+    readonly notTheirs = signal<string | null>(null);
+    readonly speakerName = signal('Pikachu');
+    readonly syncSpeaker = vi.fn(async () => undefined);
+    readonly canPlay = (id: string) => id !== this.notTheirs();
+
     readonly assigned: { index: number; id: string | null }[] = [];
 
     async setSlot(index: number, id: string | null): Promise<void> {
@@ -166,6 +172,23 @@ function setup(
         active: () => root.querySelector<HTMLElement>('.wheel')?.getAttribute('aria-activedescendant'),
     };
 }
+
+describe('EmoteWheelComponent — a face that is another Pokémon’s (owner, 2026-12-21)', () => {
+    it('keeps its slot, says whose it is not, and learns who leads as it opens', () => {
+        const t = setup();
+        const face = t.emotes.slots()[0]!;
+        t.emotes.notTheirs.set(face);
+        t.holdV();
+        expect(t.emotes.syncSpeaker).toHaveBeenCalled();
+        const [first, second] = t.options();
+        const name = getEmoteDef(face)!.nameKey;
+        expect(first.getAttribute('aria-disabled')).toBe('true');
+        expect(first.getAttribute('aria-label')).toBe(`story.emote.wheel.notTheirs:${name},Pikachu`);
+        expect(first.querySelector('.name')!.textContent).toBe(name);
+        expect(second.hasAttribute('aria-disabled')).toBe(false);
+        expect(t.emotes.slots()[0]).toBe(face);
+    });
+});
 
 describe('EmoteWheelComponent — opening (doc 23 §11.2)', () => {
     it('is absent until the hold opens it, and takes no space before that', () => {
