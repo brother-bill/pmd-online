@@ -353,6 +353,10 @@ only a number and not only in a detail box. The rest is **Behavior
 - The detail box lists each number with its bonus, for example
   "Power 97 (+7)", "Accuracy 84 (+4)" and "PP 9 (+2)", and repeats the
   points in text ("32 / 50"). The bar is never the only carrier.
+- The Team box's Info panel has no detail box (owner, 2026-12-23): the row
+  says the PP and the rank, and the "i" beside it says the raised power, the
+  raised accuracy and the points ("Next rank: 32 / 50"), never the PP or the
+  rank again, so a rank's extra PP is read in the dungeon's lists.
 - The word is "Rank", the owner's word. The team's exploration rank (doc
   04's Bronze, Silver…) is always a name, never a number, so the two don't
   read alike.

@@ -15,16 +15,11 @@ import { environment } from '../../../../environments/environment';
  *   file is in world units, base at y = 0, front +Z),
  * - no fit exception row (stretch, height cap, yaw, anchor).
  *
- * - `art` gives a listed furniture id a new 2D display box (its sprite is
- *   rendered from the candidate model at 16 px a cell, so the old box drawn
- *   for the replaced sheet would squash it), and drops its turnaround.
- *
- * Value: `{ "ids": ["bed"], "art": { "bed": { "w": 32, "h": 40 } } }`.
+ * Value: `{ "ids": ["bed"] }`.
  * Read once per page.
  */
 export interface ArtPreview {
     readonly ids: ReadonlySet<string>;
-    readonly art: Readonly<Record<string, { readonly w: number; readonly h: number }>>;
 }
 
 const KEY = 'pmd:art-preview';
@@ -32,20 +27,14 @@ let cached: ArtPreview | undefined;
 
 export function artPreview(): ArtPreview {
     if (cached) return cached;
-    cached = { ids: new Set<string>(), art: {} };
+    cached = { ids: new Set<string>() };
     if (!isDevMode() && !environment.debugHooks) return cached;
     try {
         const raw = globalThis.localStorage?.getItem(KEY);
         if (!raw) return cached;
-        const parsed = JSON.parse(raw) as { ids?: unknown; art?: unknown };
+        const parsed = JSON.parse(raw) as { ids?: unknown };
         const ids = Array.isArray(parsed.ids) ? parsed.ids.filter((id): id is string => typeof id === 'string') : [];
-        const art: Record<string, { w: number; h: number }> = {};
-        if (parsed.art && typeof parsed.art === 'object') {
-            for (const [id, box] of Object.entries(parsed.art as Record<string, { w?: unknown; h?: unknown }>)) {
-                if (typeof box?.w === 'number' && typeof box.h === 'number') art[id] = { w: box.w, h: box.h };
-            }
-        }
-        cached = { ids: new Set(ids), art };
+        cached = { ids: new Set(ids) };
     } catch {
         // A malformed value is no preview.
     }
@@ -55,9 +44,4 @@ export function artPreview(): ArtPreview {
 /** Whether `modelId` is a preview candidate on this page. */
 export function isArtPreview(modelId: string): boolean {
     return artPreview().ids.has(modelId);
-}
-
-/** The candidate 2D display box for furniture `id`, when the preview sets one. */
-export function artPreviewBox(id: string): { readonly w: number; readonly h: number } | undefined {
-    return artPreview().art[id];
 }
