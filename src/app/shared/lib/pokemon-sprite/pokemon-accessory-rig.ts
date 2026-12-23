@@ -1,5 +1,5 @@
-import { normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
-import type { AccessoryFit } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_FACINGS, normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, AccessoryNudge } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../config/accessories.config';
 import { registerOutdoorPokemon } from '../lighting/town-lighting';
@@ -45,8 +45,9 @@ function ensureTexture(scene: Phaser.Scene): void {
 
 /**
  * A look's nudges held to the contract's rules (clamped, snapped, an unknown
- * layer `auto`), slot by slot; a slot left out stays out. What the parser
- * hands over already is; a caller building one by hand gets the same.
+ * layer `auto`), slot by slot, each facing's own included; a slot left out
+ * stays out. What the parser hands over already is; a caller building one by
+ * hand gets the same.
  */
 export function normalizeAccessoryFit(fit: AccessoryFit | undefined): AccessoryFit {
     const kept: AccessoryFit = {};
@@ -69,14 +70,25 @@ export function wornAccessoryFit(worn: readonly AccessoryDefinition[], fit: Acce
     return kept;
 }
 
-/** Whether two normalized looks nudge every slot alike. */
+/** Whether two nudges are the same one; a missing one matches only a missing one. */
+function sameNudge(a: AccessoryNudge | undefined, b: AccessoryNudge | undefined): boolean {
+    if (!a || !b) return a === b;
+    return a.x === b.x && a.y === b.y && a.rotation === b.rotation && a.layer === b.layer;
+}
+
+/**
+ * Whether two normalized looks nudge every slot alike, facing by facing. A
+ * facing with a nudge of its own never matches one without, even where both
+ * would draw the same today.
+ */
 export function sameAccessoryFit(a: AccessoryFit, b: AccessoryFit): boolean {
     const slots = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof AccessoryFit)[]);
     for (const slot of slots) {
         const x = a[slot];
         const y = b[slot];
         if (x === y) continue;
-        if (!x || !y || x.x !== y.x || x.y !== y.y || x.rotation !== y.rotation || x.layer !== y.layer) return false;
+        if (!sameNudge(x, y)) return false;
+        if (!ACCESSORY_FIT_FACINGS.every(facing => sameNudge(x?.facings?.[facing], y?.facings?.[facing]))) return false;
     }
     return true;
 }
@@ -153,8 +165,8 @@ export class PokemonAccessoryRig {
         private readonly fitFor: (texture: string) => CosmeticBodyFit | undefined = cosmeticFitFor,
         /**
          * The look's player nudges (pmd-contracts `accessory-fit.ts`), one per
-         * slot, applied on top of each facing's seat. Absent is no nudge.
-         * `setFit` changes it on a live rig.
+         * slot and any facing's own, applied on top of each facing's seat.
+         * Absent is no nudge. `setFit` changes it on a live rig.
          */
         fit?: AccessoryFit,
     ) {

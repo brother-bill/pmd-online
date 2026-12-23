@@ -1,15 +1,16 @@
-import type { AccessoryFit, AccessorySlotFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, AccessoryNudge, AccessorySlotFit } from '@singularity/pmd-contracts';
 import { ACCESSORY_FIT_RULES } from '@singularity/pmd-contracts';
 import { ACCESSORIES } from '../../config/accessories.config';
-import { accessoryFrame, nudgeOffset, resolveAccessoryPose } from './accessory-pose';
+import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, AccessoryPose, CosmeticBodyFit, OffsetData } from './accessory-pose';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 
 /**
  * The player's nudge (parent #7316) on top of the placement: applied after
- * the seat, the catalog's offset and the frame rules, mirrored per facing
- * by the contract's rule, and never on a hidden placement.
+ * the seat, the catalog's offset and the frame rules, the facing's own or the
+ * mirrored "all directions" one by the contract's rule, and never on a hidden
+ * placement.
  */
 
 const hat = ACCESSORIES.find(def => def.id === 'straw-hat')!;
@@ -72,12 +73,6 @@ describe('resolveAccessoryPose with a player nudge', () => {
             expect(after.rotation).toBe(before.rotation);
             expect(after.layer).toBe(before.layer);
         }
-        // The rule itself: right side and down as stored, left side and up negated, 0 never -0.
-        expect(nudgeOffset(nudge({ x: 4, y: 1 }), 'right')).toEqual({ x: 4, y: 1 });
-        expect(nudgeOffset(nudge({ x: 4, y: 1 }), 'down')).toEqual({ x: 4, y: 1 });
-        expect(nudgeOffset(nudge({ x: 4, y: 1 }), 'left')).toEqual({ x: -4, y: 1 });
-        expect(nudgeOffset(nudge({ x: 4, y: 1 }), 'up')).toEqual({ x: -4, y: 1 });
-        expect(Object.is(nudgeOffset(nudge({ x: 0 }), 'up').x, 0)).toBe(true);
     });
 
     it('lands on top of the body\'s measured seat for each facing, after the catalog offset', () => {
@@ -152,5 +147,75 @@ describe('resolveAccessoryPose with a player nudge', () => {
                 expect(resolveAccessoryPose(def, frame, walkOffsets, undefined, loud)).toBeNull();
             }
         }
+    });
+});
+
+describe('resolveAccessoryPose with a nudge of a facing\'s own (owner 2026-12-23)', () => {
+    const own = (fit: Partial<AccessoryNudge>): AccessoryNudge => ({ x: 0, y: 0, rotation: 0, layer: 'auto', ...fit });
+    const facing = (name: (typeof PMD_DIRECTIONS)[number]) => frameAt(PMD_DIRECTIONS.indexOf(name));
+    /** How far `fit` moves the hat in one facing, off where it sits with none. */
+    const moved = (name: (typeof PMD_DIRECTIONS)[number], fit: AccessoryFit, bodyFit?: CosmeticBodyFit) => {
+        const before = resolveAccessoryPose(hat, facing(name), walkOffsets, bodyFit)!;
+        const after = resolveAccessoryPose(hat, facing(name), walkOffsets, bodyFit, fit)!;
+        return { x: after.x - before.x, y: after.y - before.y };
+    };
+
+    it('draws each facing\'s own y: lower looking straight on, higher on the diagonal', () => {
+        const fit: AccessoryFit = {
+            hat: nudge({ y: -1, facings: { down: own({ y: 2 }), 'down-right': own({ y: -4 }), right: own({ y: -2 }) } }),
+        };
+        // On the default seat and on a body's measured one alike.
+        const bodyFit: CosmeticBodyFit = { hat: Array.from({ length: 8 }, (_, i) => ({ x: i, y: -9 - i })) };
+        for (const seats of [undefined, bodyFit]) {
+            expect(moved('down', fit, seats)).toEqual({ x: 0, y: 2 });
+            expect(moved('down-right', fit, seats)).toEqual({ x: 0, y: -4 });
+            expect(moved('right', fit, seats)).toEqual({ x: 0, y: -2 });
+            // The five with none of their own keep the "all directions" one.
+            for (const name of ['up-right', 'up', 'up-left', 'left', 'down-left'] as const) {
+                expect(moved(name, fit, seats), name).toEqual({ x: 0, y: -1 });
+            }
+        }
+    });
+
+    it('never mirrors a facing\'s own x, on the left side or straight up', () => {
+        const fit: AccessoryFit = { hat: nudge({ x: 2, facings: { left: own({ x: 3 }), up: own({ x: -1 }) } }) };
+        expect(moved('left', fit)).toEqual({ x: 3, y: 0 });
+        expect(moved('up', fit)).toEqual({ x: -1, y: 0 });
+        // The "all directions" x still is, beside them, and the right side takes nothing from the left.
+        expect(moved('down-left', fit)).toEqual({ x: -2, y: 0 });
+        expect(moved('up-left', fit)).toEqual({ x: -2, y: 0 });
+        expect(moved('right', fit)).toEqual({ x: 2, y: 0 });
+    });
+
+    it('takes the rotation and the layer from the facing too, whole: nothing is added from the "all directions" one', () => {
+        const fit: AccessoryFit = {
+            hat: nudge({ x: 1, y: 1, rotation: 30, layer: 'front', facings: { right: own({ rotation: -10, layer: 'behind' }), down: own({ y: 1 }) } }),
+        };
+        const right = resolveAccessoryPose(hat, facing('right'), walkOffsets, undefined, fit)!;
+        // Authored at 12 degrees facing right.
+        expect(right.rotation).toBe(2 * Math.PI / 180);
+        expect(right.layer).toBe('behind');
+        expect(moved('right', fit)).toEqual({ x: 0, y: 0 });
+        // `auto` on a facing is the catalog's layer for it, not the slot's `front`.
+        const behindHat: AccessoryDefinition = { ...hat, placement: { ...hat.placement, layer: 'behind' }, directions: {} };
+        expect(resolveAccessoryPose(behindHat, facing('down'), walkOffsets, undefined, fit)!.layer).toBe('behind');
+        expect(resolveAccessoryPose(behindHat, facing('up'), walkOffsets, undefined, fit)!.layer).toBe('front');
+    });
+
+    it('holds a facing on its usual seat when its own nudge moves nothing', () => {
+        const fit: AccessoryFit = { hat: nudge({ x: 4, y: -4, rotation: 20, layer: 'behind', facings: { down: own({}) } }) };
+        expectIdentical(
+            resolveAccessoryPose(hat, facing('down'), walkOffsets, undefined, fit),
+            resolveAccessoryPose(hat, facing('down'), walkOffsets),
+        );
+        expect(moved('right', fit)).toEqual({ x: 4, y: -4 });
+    });
+
+    it('never un-hides a hidden placement', () => {
+        const loud = own({ x: 6, y: -8, rotation: 30, layer: 'front' });
+        const fit: AccessoryFit = { neck: nudge({ facings: { up: loud, down: loud } }) };
+        expect(resolveAccessoryPose(pendant, facing('up'), walkOffsets, undefined, fit)).toBeNull();
+        expect(resolveAccessoryPose(pendant, { ...facing('down'), animation: 'Sleep' }, walkOffsets, undefined, fit)).toBeNull();
+        expect(resolveAccessoryPose(pendant, facing('down'), walkOffsets, undefined, fit)).not.toBeNull();
     });
 });
