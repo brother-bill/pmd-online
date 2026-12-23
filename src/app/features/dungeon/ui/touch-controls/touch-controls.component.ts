@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { LibGameCountComponent, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
@@ -47,6 +47,13 @@ import {
  * its base shows the eight tile directions, and what gameplay reads snaps to
  * the nearest one (`snapStickToNotch`), the knob riding that notch. In town
  * it stays a plain analog stick.
+ *
+ * Settings, Controls can put a D-PAD in the stick's place (player request
+ * #7600, `UiSettingsService.touchPad`): the same box, fixed, that a plain tap
+ * steps. Gameplay reads the same left stick at full tilt in one of the eight
+ * directions (`dpadNotch`), so every scene the stick drives the D-pad drives
+ * by the same rules; the UI world gets a HELD d-pad button, so a menu
+ * repeats at a real pad's pace instead of the stick's slower one.
  *
  * Layout is pure CSS: portrait = an opaque deck in normal flow below the
  * canvas (phaser-game.component.scss gives it the remaining height);
@@ -179,9 +186,27 @@ import {
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
+                    [class.dpad]="dpad()"
+                    [class.engaged]="dpad() && stickEngaged()"
                     [style.left.px]="planted()?.left ?? null"
                     [style.top.px]="planted()?.top ?? null"
                 >
+                    @if (dpad()) {
+                    <!-- Settings, Touch controls: D-pad. The cross is drawn
+                         twice, a dark line under a light one, so its edge
+                         holds over any scene (1.4.11). A held arm fills and
+                         its arrow grows; between two arms, both do. -->
+                    <svg class="cross" viewBox="0 0 90 90" aria-hidden="true">
+                        <path class="cross-halo" [attr.d]="crossPath" />
+                        <path class="cross-body" [attr.d]="crossPath" />
+                        @for (arm of dpadArms; track arm) {
+                            <g class="arm" [class.on]="armHeld(arm)" [attr.transform]="'rotate(' + arm * 45 + ' 45 45)'">
+                                <rect class="arm-fill" x="32" y="5" width="26" height="26" rx="4" />
+                                <path class="arrow" d="M45 10 L53 22 L37 22 Z" />
+                            </g>
+                        }
+                    </svg>
+                    } @else {
                     <!-- The eight tile directions, on a floor only: the
                          knob snaps to them, and the one it is on lights. -->
                     @if (notched()) {
@@ -199,6 +224,7 @@ import {
                         [class.engaged]="stickEngaged()"
                         [style.transform]="'translate(' + knob().x + 'px,' + knob().y + 'px)'"
                     ></div>
+                    }
                 </div>
             </div>
 
@@ -427,6 +453,43 @@ import {
                 pointer-events: none;
             }
 
+            /* The D-pad (Settings, Touch controls), in the stick's own box */
+            .cross {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+            }
+
+            .cross path { stroke-linejoin: round; }
+
+            .cross-halo {
+                fill: none;
+                stroke: rgba(0, 0, 0, 0.9);
+                stroke-width: 5;
+            }
+
+            .cross-body {
+                fill: rgba(58, 58, 74, 0.85);
+                stroke: rgba(255, 255, 255, 0.92);
+                stroke-width: 1.5;
+            }
+
+            .arm-fill { fill: transparent; }
+
+            .arrow {
+                fill: #fff;
+                transform-origin: 45px 18px;
+            }
+
+            .arm.on .arm-fill { fill: #fff; }
+
+            .arm.on .arrow {
+                fill: #16161c;
+                transform: scale(1.3);
+            }
+
             /* ── Portrait: opaque deck below the canvas ─────────────────── */
             @media (orientation: portrait) {
                 .deck {
@@ -544,6 +607,11 @@ import {
                 button:active,
                 button.pressed,
                 .stick-base.planted {
+                    background: rgb(60, 60, 78);
+                    border-color: #fff;
+                }
+
+                .stick-base.dpad.engaged {
                     background: rgb(60, 60, 78);
                     border-color: #fff;
                 }
@@ -693,6 +761,18 @@ export class TouchControlsComponent {
     /** Settings, Touch buttons layout: Xbox places instead of Nintendo's. */
     protected readonly xboxFaces = computed(() => this.uiSettings.touchFaceLayout() === 'xbox');
 
+    /** Settings, Touch controls: a fixed D-pad in the stick's place. */
+    protected readonly dpad = computed(() => this.uiSettings.touchPad() === 'dpad');
+    /** The D-pad's arms, as notches: up, right, down, left. */
+    protected readonly dpadArms = [0, 2, 4, 6] as const;
+    /** The cross, in the drawing's 90x90 box: arms a third of it wide. */
+    protected readonly crossPath = 'M30 3 H60 V30 H87 V60 H60 V87 H30 V60 H3 V30 H30 Z';
+    /** An arm is held on its own direction and on the diagonal either side of it. */
+    protected armHeld(arm: number): boolean {
+        const notch = this.activeNotch();
+        return notch !== null && [0, 1, 7].includes((notch - arm + 8) % 8);
+    }
+
     /**
      * The four face buttons. Each is placed by its own grid area (its key),
      * so the layout lives in the stylesheet: Nintendo by default (X top,
@@ -787,6 +867,10 @@ export class TouchControlsComponent {
     private stickCenter = { x: 0, y: 0, radius: 1 };
     /** Touch identifiers that began on the canvas inside the zone (see onTouch). */
     private readonly stickTouches = new Set<number>();
+    /** The d-pad button the on-screen D-pad holds down in the UI world. */
+    private heldArm: number | null = null;
+    /** The D-pad press gameplay has not had a frame to read yet: its pending frame. */
+    private unreadPress: number | null = null;
     private menuDpad: number | null = null;
     /** The menu d-pad's pending first repeat, then the repeat itself (see syncMenuDpad). */
     private menuRepeat: ReturnType<typeof setTimeout> | null = null;
@@ -814,10 +898,23 @@ export class TouchControlsComponent {
         const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
         for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
         this.watchLayout();
+        // Swapped under a thumb (Settings picked with another finger): let go,
+        // so neither control leaves its direction held.
+        effect(() => {
+            this.dpad();
+            untracked(() => {
+                if (this.stickPointer === null) return;
+                this.dropUnread();
+                if (this.heldArm !== null) this.updateDpad(null, 0, 0);
+                this.letGoStick();
+            });
+        });
         this.destroyRef.onDestroy(() => {
             for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
             for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
             for (const button of [...this.heldButtons]) this.setButton(button, false);
+            this.dropUnread();
+            if (this.heldArm !== null) this.updateDpad(null, 0, 0);
             this.updateStick(0, 0); // also ends a running menu repeat
             setVirtualPadEnabled(false);
         });
@@ -926,6 +1023,14 @@ export class TouchControlsComponent {
         if (!this.claims(event.target, event.clientX, event.clientY)) return;
         event.preventDefault();
         event.stopPropagation();
+        if (this.dpad()) {
+            this.stickPointer = event.pointerId;
+            this.stickCenter = this.dpadBox();
+            this.stickEngaged.set(true);
+            this.holdForAFrame();
+            this.trackDpad(event.clientX, event.clientY);
+            return;
+        }
         const zone = this.stickZone().nativeElement.getBoundingClientRect();
         const size = this.stickBase().nativeElement.offsetWidth;
         const radius = Math.max(1, size / 2);
@@ -941,18 +1046,24 @@ export class TouchControlsComponent {
         if (event.pointerId !== this.stickPointer) return;
         event.preventDefault();
         event.stopPropagation();
-        this.trackStick(event.clientX, event.clientY);
+        if (this.dpad()) this.trackDpad(event.clientX, event.clientY);
+        else this.trackStick(event.clientX, event.clientY);
     };
 
     private readonly onPointerEnd = (event: PointerEvent): void => {
         if (event.pointerId !== this.stickPointer) return;
         event.stopPropagation();
+        this.letGoStick();
+    };
+
+    private letGoStick(): void {
         this.stickPointer = null;
         this.stickEngaged.set(false);
         this.planted.set(null);
         this.knob.set({ x: 0, y: 0 });
-        this.updateStick(0, 0);
-    };
+        if (this.dpad()) this.updateDpad(null, 0, 0);
+        else this.updateStick(0, 0);
+    }
 
     /**
      * Phaser reads touch events, not pointer events, so the pointerdown the
@@ -984,13 +1095,85 @@ export class TouchControlsComponent {
      * there — a dialog, a HUD button, L — is the target instead, and keeps
      * its touch; so does the canvas while a scene claims its own taps
      * (`claimCanvasTouches`: tap to start, the home editor, the chop board).
+     *
+     * The D-pad stays put, so it claims its own box and nothing else: the
+     * rest of the zone is the game's to tap.
      */
     private claims(target: EventTarget | null, x: number, y: number): boolean {
         const zone = this.stickZone().nativeElement;
+        if (this.dpad()) {
+            if (!(target instanceof HTMLCanvasElement) && !(target instanceof Node && zone.contains(target))) return false;
+            const pad = this.dpadBox();
+            return Math.max(Math.abs(x - pad.x), Math.abs(y - pad.y)) <= pad.radius;
+        }
         if (target instanceof Node && zone.contains(target)) return true;
         if (!(target instanceof HTMLCanvasElement) || canvasTouchesClaimed()) return false;
         const box = zone.getBoundingClientRect();
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    }
+
+    /**
+     * The D-pad's touch box in client px: its center, and half its side. It
+     * is the drawn pad, or three `BALANCE.touchDpad.armMinPx` arms where the
+     * drawn one is smaller (a phone on its side draws 110px), so an arm is
+     * never under the 44px touch-target floor.
+     */
+    private dpadBox(): { x: number; y: number; radius: number } {
+        const box = this.stickBase().nativeElement.getBoundingClientRect();
+        return {
+            x: box.left + box.width / 2,
+            y: box.top + box.height / 2,
+            radius: Math.max(box.width, 3 * BALANCE.touchDpad.armMinPx) / 2,
+        };
+    }
+
+    /**
+     * Gameplay polls the pad once a frame, so on a slow phone a quick tap
+     * could go down and up between two reads and take no step. The press
+     * stays on the pad until a whole frame has had it, as a tapped key does
+     * (`key-tap-latch.ts`); a tap longer than that is let go at once.
+     */
+    private holdForAFrame(): void {
+        this.dropUnread();
+        this.unreadPress = requestAnimationFrame(() => {
+            this.unreadPress = requestAnimationFrame(() => {
+                this.unreadPress = null;
+                if (this.stickPointer === null) setPadStick(0, 0);
+            });
+        });
+    }
+
+    private dropUnread(): void {
+        if (this.unreadPress !== null) cancelAnimationFrame(this.unreadPress);
+        this.unreadPress = null;
+    }
+
+    private trackDpad(clientX: number, clientY: number): void {
+        const { x: cx, y: cy, radius } = this.stickCenter;
+        const x = (clientX - cx) / radius;
+        const y = (clientY - cy) / radius;
+        this.updateDpad(dpadNotch(x, y, this.activeNotch()), x, y);
+    }
+
+    /**
+     * Point the D-pad: full tilt that way for gameplay and the wheels, and
+     * the arm held as a real pad's d-pad button for menus, which ngx-ui
+     * repeats (250 / 250). Gameplay first, so a menu that skips the analog
+     * while the on-screen stick is over (`virtualStickDeflected`) sees it,
+     * and the arm before the UI's analog, so the emote wheel, which steps on
+     * the one and aims with the other, ends where the thumb points.
+     */
+    private updateDpad(notch: number | null, x: number, y: number): void {
+        this.activeNotch.set(notch);
+        const [vx, vy] = notch === null ? [0, 0] : NOTCH_VECTORS[notch];
+        if (this.stickPointer !== null || this.unreadPress === null) setPadStick(vx, vy);
+        const arm = notch === null ? null : dpadArm(notch, x, y, this.heldArm);
+        if (arm !== this.heldArm) {
+            if (this.heldArm !== null) this.gamepad.setVirtualButton(ARM_BUTTONS[this.heldArm], false);
+            this.heldArm = arm;
+            if (arm !== null) this.gamepad.setVirtualButton(ARM_BUTTONS[arm], true);
+        }
+        this.gamepad.setVirtualStick(vx, vy);
     }
 
     private trackStick(clientX: number, clientY: number): void {
@@ -1151,6 +1334,59 @@ export function snapStickToNotch(x: number, y: number): [number, number] {
     if (notch === null) return [0, 0];
     const [nx, ny] = NOTCH_VECTORS[notch];
     return [nx, ny];
+}
+
+/** Each arm's d-pad button, by its notch. */
+const ARM_BUTTONS: Readonly<Record<number, number>> = {
+    0: LibGamepadButton.DPAD_UP,
+    2: LibGamepadButton.DPAD_RIGHT,
+    4: LibGamepadButton.DPAD_DOWN,
+    6: LibGamepadButton.DPAD_LEFT,
+};
+
+/**
+ * The direction a finger on the D-pad presses, as a notch (0 = up,
+ * clockwise), or null on the very center. `x` and `y` run -1..1 across the
+ * touch box, which is a 3x3 grid: the arms are its side cells, the diagonals
+ * its corners, and the middle cell goes to the nearest arm. A finger that
+ * slid off the pad keeps pressing the edge it left by. `held` is the
+ * direction already pressed: it keeps the finger until it is
+ * `BALANCE.touchDpad.holdSlack` into the next cell, so a thumb resting on a
+ * line does not flicker between two.
+ */
+export function dpadNotch(x: number, y: number, held: number | null = null): number | null {
+    if (Math.hypot(x, y) < BALANCE.touchDpad.center) return null;
+    const reach = Math.max(1, Math.abs(x), Math.abs(y));
+    const [px, py] = [x / reach, y / reach];
+    const notch = dpadCell(px, py);
+    if (held === null || held === notch) return notch;
+    const [hx, hy] = NOTCH_VECTORS[held].map(v => Math.sign(v) * (2 / 3));
+    const away = Math.hypot(hx - px, hy - py);
+    const pull = Math.min(1, BALANCE.touchDpad.holdSlack / away);
+    return dpadCell(px + (hx - px) * pull, py + (hy - py) * pull) === held ? held : notch;
+}
+
+function dpadCell(x: number, y: number): number {
+    const side = (v: number) => (Math.abs(v) <= 1 / 3 ? 0 : Math.sign(v));
+    let [col, row] = [side(x), side(y)];
+    if (col === 0 && row === 0) {
+        if (Math.abs(x) >= Math.abs(y)) col = Math.sign(x);
+        else row = Math.sign(y);
+    }
+    return NOTCH_VECTORS.findIndex(([nx, ny]) => Math.sign(nx) === col && Math.sign(ny) === row);
+}
+
+/**
+ * The one arm a menu steps by. On a diagonal that is the arm already held,
+ * when the diagonal is beside it (sliding from down to down-right is still
+ * down, not a step right), or else the one the finger is further along.
+ */
+export function dpadArm(notch: number, x: number, y: number, held: number | null): number {
+    if (notch % 2 === 0) return notch;
+    const beside = [notch - 1, (notch + 1) % 8];
+    if (held !== null && beside.includes(held)) return held;
+    const [vertical, horizontal] = beside[0] % 4 === 0 ? beside : [beside[1], beside[0]];
+    return Math.abs(x) >= Math.abs(y) ? horizontal : vertical;
 }
 
 /**
