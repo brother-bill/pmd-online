@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ConnectionHealthService } from '@singularity/ngx-ui';
+import type { SeededTeamVerdict } from '@singularity/pmd-contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import {
     finishSeededAttempt,
@@ -52,10 +55,16 @@ const TICKET = {
     seed: 4_000_000_000,
     startedAt: '2026-12-15T08:00:00.000Z',
     closesAt: '2026-12-16T07:00:00.000Z',
+    team: 'held',
 };
+
+/** The save a daily brought its team from, as the last push stored it (SR-8). */
+const SAVE = { slot: 1, revision: 42, blobHash: 'ab'.repeat(32) };
 
 function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
     const record = vi.fn();
+    const worldTicketSave = vi.fn(async (): Promise<typeof SAVE | null> => null);
+    const renewSession = vi.fn(async () => false);
     let seeded: PmdSeededRecord = {};
     const townRecords = {
         seeded: async () => seeded,
@@ -70,7 +79,8 @@ function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
             provideHttpClientTesting(),
             { provide: ConnectionHealthService, useValue: { record } },
             { provide: ONLINE_FEATURES, useValue: options.online ?? true },
-            { provide: PmdAuthService, useValue: { isSignedIn: () => options.signedIn ?? false, renewSession: async () => false } },
+            { provide: PmdAuthService, useValue: { isSignedIn: () => options.signedIn ?? false, renewSession } },
+            { provide: SyncService, useValue: { worldTicketSave } },
             { provide: TownRecordsService, useValue: townRecords },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
@@ -79,6 +89,8 @@ function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
         attempts: TestBed.inject(SeededAttemptsService),
         http: TestBed.inject(HttpTestingController),
         record,
+        worldTicketSave,
+        renewSession,
         setRecord: (next: PmdSeededRecord) => (seeded = next),
         getRecord: () => seeded,
     };
@@ -355,7 +367,7 @@ describe('SeededAttemptsService: the public board and Report (doc 87 §5.3, SR-7
         expect(read.request.params.get('key')).toBe(WEEK);
         expect(read.request.withCredentials).toBe(true);
         read.flush(PUBLIC);
-        expect(await board).toEqual({ kind: 'board', board: PUBLIC });
+        expect(await board).toEqual({ kind: 'board', board: PUBLIC, ownTeam: null });
     });
 
     it('says the public board is unavailable on a 5xx or an answer it cannot read', async () => {
@@ -412,5 +424,157 @@ describe('SeededAttemptsService: the public board and Report (doc 87 §5.3, SR-7
         const sent = attempts.reportEntry(4, '');
         (await next(http, '/pmd/seeded/board/reports')).error(new ProgressEvent('error'));
         expect(await sent).toBe('offline');
+    });
+});
+
+describe('SeededAttemptsService: the daily and its team (doc 87 §5.3.1, SR-8)', () => {
+    const OPEN = '/pmd/seeded/attempts';
+    const END = `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`;
+    const PUBLIC_BOARD = '/pmd/seeded/board/public';
+    const created = { status: 201, statusText: 'Created' };
+
+    const ended = (extra: object = {}) => ({
+        attemptKey: ATTEMPT_KEY,
+        mode: 'daily',
+        key: DAY,
+        generatorVersion: GENERATOR_VERSION,
+        floor: 9,
+        turns: 300,
+        outcome: 'fainted',
+        startedAt: '2026-12-15T08:00:00.000Z',
+        floorAt: '2026-12-15T08:10:00.000Z',
+        endedAt: '2026-12-15T08:11:00.000Z',
+        ...extra,
+    });
+
+    const played = (team?: SeededTeamVerdict, key = DAY): PmdSeededRecord => ({
+        daily: {
+            result: {
+                key, floor: 9, turns: 300, elapsedMs: 1, end: 'fainted', team: [], at: 'x',
+                recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: 600_000, ...(team ? { team } : {}) },
+            },
+        },
+    });
+
+    const row = (rank: number, entryId: number, you = false) => ({
+        rank, entryId, you, alias: `P${entryId}`, aliasAvatar: 'pikachu', floor: Math.max(1, 50 - rank), outcome: 'fainted', timeMs: 1_000, review: null,
+    });
+    const boardOf = (rows: ReturnType<typeof row>[], own: ReturnType<typeof row> | null = null) => ({ mode: 'daily', key: DAY, heldRows: 10, rows, own });
+
+    it('pushes the save, then names its slot, revision and hash on a daily\'s open', async () => {
+        const { attempts, http, worldTicketSave } = setup({ signedIn: true });
+        worldTicketSave.mockResolvedValue(SAVE);
+        const source = attempts.source('daily');
+        const open = await next(http, OPEN);
+        expect(worldTicketSave).toHaveBeenCalledTimes(1);
+        expect(open.request.body).toEqual({ mode: 'daily', generator: GENERATOR_VERSION, save: SAVE });
+        open.flush(TICKET, created);
+        expect(await source).toEqual({ kind: 'recorded', ticket: TICKET });
+    });
+
+    it('names no save on a weekly: its team is the server\'s', async () => {
+        const { attempts, http, worldTicketSave } = setup({ signedIn: true });
+        const source = attempts.source('weekly');
+        const open = await next(http, OPEN);
+        expect(open.request.body).toEqual({ mode: 'weekly', generator: GENERATOR_VERSION });
+        expect(worldTicketSave).not.toHaveBeenCalled();
+        open.flush({ ...TICKET, mode: 'weekly', key: WEEK, team: null }, created);
+        expect(await source).toMatchObject({ kind: 'recorded', ticket: { team: null } });
+    });
+
+    it('still opens, naming none, when the push is too slow or fails', async () => {
+        const { attempts, http, worldTicketSave } = setup({ signedIn: true });
+        vi.useFakeTimers();
+        worldTicketSave.mockReturnValueOnce(new Promise(() => undefined));
+        const slow = attempts.source('daily');
+        await vi.waitFor(() => expect(worldTicketSave).toHaveBeenCalled());
+        await vi.advanceTimersByTimeAsync(BALANCE.seededSaveTimeoutMs - 1_000);
+        http.expectNone(req => req.url.endsWith(OPEN));
+        await vi.advanceTimersByTimeAsync(1_000);
+        vi.useRealTimers();
+        const open = await next(http, OPEN);
+        expect(open.request.body).toEqual({ mode: 'daily', generator: GENERATOR_VERSION });
+        open.flush({ ...TICKET, team: 'unnamed' }, created);
+        expect(await slow).toMatchObject({ kind: 'recorded', ticket: { team: 'unnamed' } });
+
+        worldTicketSave.mockRejectedValueOnce(new Error('no database'));
+        const failed = attempts.source('daily');
+        const second = await next(http, OPEN);
+        expect(second.request.body).toEqual({ mode: 'daily', generator: GENERATOR_VERSION });
+        second.flush(TICKET, created);
+        expect((await failed).kind).toBe('recorded');
+    });
+
+    it('records an attempt whose open and end carry no verdict, or one it does not know', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const { team: _team, ...before } = TICKET;
+        for (const ticket of [before, { ...TICKET, team: 'a-later-word' }]) {
+            const source = attempts.source('daily');
+            (await next(http, OPEN)).flush(ticket, created);
+            expect(await source).toEqual({ kind: 'recorded', ticket: { ...TICKET, team: null } });
+        }
+        for (const result of [ended(), ended({ team: 'a-later-word' }), ended({ team: null })]) {
+            const end = attempts.end(ATTEMPT_KEY, { floor: 9, turns: 300, end: 'fainted' });
+            (await next(http, END)).flush(result, created);
+            expect(await end).toEqual({ attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: 600_000 });
+        }
+    });
+
+    it('keeps the verdict with the recorded result', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const end = attempts.end(ATTEMPT_KEY, { floor: 9, turns: 300, end: 'fainted' });
+        (await next(http, END)).flush(ended({ team: 'team-flag' }), created);
+        expect(await end).toEqual({ attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: 600_000, team: 'team-flag' });
+    });
+
+    it('answers the public daily board with the player\'s own verdict, listed or not', async () => {
+        const { attempts, http, setRecord, renewSession } = setup({ signedIn: true });
+        const read = async (body: object) => {
+            const board = attempts.publicBoard('daily', DAY);
+            const request = await next(http, PUBLIC_BOARD);
+            expect(request.request.params.get('mode')).toBe('daily');
+            request.flush(body);
+            return board;
+        };
+        setRecord(played('held'));
+        expect(await read(boardOf([row(1, 4), row(2, 5, true)]))).toMatchObject({ ownTeam: { verdict: 'held', listed: true } });
+        expect(await read(boardOf([row(1, 4)], row(60, 5, true)))).toMatchObject({ ownTeam: { verdict: 'held', listed: true } });
+        setRecord(played('lineage'));
+        expect(await read(boardOf([row(1, 4)]))).toMatchObject({ ownTeam: { verdict: 'lineage', listed: false } });
+        // Nothing to tell: no verdict, another day's attempt, or none at all.
+        for (const record of [played(), played('held', '2026-12-14'), {}]) {
+            setRecord(record);
+            expect(await read(boardOf([row(1, 4)]))).toMatchObject({ kind: 'board', ownTeam: null });
+        }
+        expect(renewSession).not.toHaveBeenCalled();
+    });
+
+    it('calls a held result gone only once a renewed session\'s read leaves it out too', async () => {
+        const { attempts, http, setRecord, renewSession } = setup({ signedIn: true });
+        setRecord(played('held'));
+        const asGuest = boardOf([row(1, 4), row(2, 5)]);
+
+        // The token had run out: the first read was a guest's.
+        renewSession.mockResolvedValue(true);
+        const stale = attempts.publicBoard('daily', DAY);
+        (await next(http, PUBLIC_BOARD)).flush(asGuest);
+        (await next(http, PUBLIC_BOARD)).flush(boardOf([row(1, 4), row(2, 5, true)]));
+        expect(await stale).toMatchObject({ ownTeam: { verdict: 'held', listed: true } });
+
+        // Left out for real: the fresh read's rows are the ones answered.
+        const gone = attempts.publicBoard('daily', DAY);
+        (await next(http, PUBLIC_BOARD)).flush(asGuest);
+        (await next(http, PUBLIC_BOARD)).flush(boardOf([row(1, 4)]));
+        expect(await gone).toEqual({ kind: 'board', board: boardOf([row(1, 4)]), ownTeam: { verdict: 'held', listed: false } });
+
+        // The second read failed, or the session would not renew: the board, and no claim.
+        const failed = attempts.publicBoard('daily', DAY);
+        (await next(http, PUBLIC_BOARD)).flush(asGuest);
+        (await next(http, PUBLIC_BOARD)).flush(null, { status: 503, statusText: 'Unavailable' });
+        expect(await failed).toEqual({ kind: 'board', board: asGuest, ownTeam: null });
+        renewSession.mockResolvedValue(false);
+        const offline = attempts.publicBoard('daily', DAY);
+        (await next(http, PUBLIC_BOARD)).flush(asGuest);
+        expect(await offline).toEqual({ kind: 'board', board: asGuest, ownTeam: null });
     });
 });

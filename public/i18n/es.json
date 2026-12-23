@@ -21124,6 +21124,16 @@
                 "refused": "El servidor no registró este intento, así que no aparece en ninguna tabla.",
                 "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos."
             },
+            "team": {
+                "held": "Tu equipo pasó la comprobación del servidor, así que este resultado puede aparecer en la tabla pública.",
+                "listed": "Tu equipo pasó la comprobación del servidor, así que tu resultado está en esta tabla.",
+                "unlisted": "Tu resultado ya no está en esta tabla. Tus amigos lo siguen viendo en la tabla de amigos.",
+                "unnamed": "Fuera de la tabla pública: tu partida no había llegado al servidor cuando saliste, así que no se pudo comprobar tu equipo.",
+                "out_of_sync": "Fuera de la tabla pública: la partida del servidor no era la misma con la que saliste, así que no se pudo comprobar tu equipo.",
+                "unscanned": "Fuera de la tabla pública: el servidor no había comprobado tu partida cuando saliste.",
+                "lineage": "Fuera de la tabla pública: el servidor no pudo confirmar de dónde viene tu partida.",
+                "team_flag": "Fuera de la tabla pública: el servidor no pudo confirmar tu equipo."
+            },
             "board": {
                 "title": "Tabla de amigos",
                 "open": "Tabla de amigos",
@@ -21154,9 +21164,12 @@
                 "public": {
                     "title": "Tabla pública",
                     "about": "El mejor intento de cada jugador en la prueba de esta semana: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                    "about_daily": "Intentos de hoy terminados, con equipos comprobados por el servidor: primero el piso más hondo, luego el mejor tiempo.",
                     "hold": "Los {{count}} primeros resultados dicen «Revisión pendiente» hasta que un moderador los haya comprobado.",
                     "empty": "Nadie ha terminado todavía la prueba de esta semana.",
+                    "empty_daily": "Todavía no hay nadie en la tabla pública de hoy.",
                     "own": "Tu mejor intento esta semana",
+                    "own_daily": "Tu resultado de hoy",
                     "review": {
                         "pending": "Revisión pendiente",
                         "cleared": "Revisado"
