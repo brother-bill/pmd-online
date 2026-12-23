@@ -650,14 +650,14 @@ test.describe('desktop, 2560x1440', () => {
     test('in a 1280x720 window the Swap Shop shows the whole Swap button and its reason on both tabs', async ({ game }) => {
         const { page } = game;
         await page.setViewportSize({ width: 1280, height: 720 });
-        // The small phone's save (below): a 1★ pair for the named swaps, and
+        // Two 1★ items of different pairs, so every named swap is refused, and
         // a Partner whose family has any-five items.
         await page.evaluate(() =>
             (window as any).__pmdTestApi.arrange(async () => {
                 const api = (window as any).__pmdTestApi;
                 await api.recruitPartner('Wurmple');
                 await api.addToBag('red_silk', 1);
-                await api.addToBag('fire_dust', 1);
+                await api.addToBag('blue_silk', 1);
             }),
         );
         await openDialogRect(page, 'swapshop');
