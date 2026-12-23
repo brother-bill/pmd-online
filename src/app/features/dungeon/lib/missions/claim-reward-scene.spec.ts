@@ -147,6 +147,20 @@ describe('claimRewardScene', () => {
         expect(scene.rewards).toEqual([{ kind: 'rp', amount: 30 }]);
     });
 
+    it.each([false, true])('a points-only rescue whose reward is still on offer (rpWithheld %s): thanks alone, and never that another rescuer got it', rpWithheld => {
+        const rp = rpWithheld ? 0 : 30;
+        const scene = claimRewardScene(
+            mission({ kind: 'player-rescue', type: 'rescue', target: 'Pikachu', reward: { money: 0, rp, item: 'reviver_seed' } }),
+            undefined,
+            undefined,
+            { pointsOnly: true, rewardLeft: true, rpWithheld },
+        );
+        expect(scene.thankers).toEqual([
+            { species: 'Pikachu', lines: [{ key: 'story.reward.thanks.rescue.1', emotion: 'Joyous' }] },
+        ]);
+        expect(scene.rewards).toEqual(rpWithheld ? [] : [{ kind: 'rp', amount: 30 }]);
+    });
+
     it('a points-only rescue past the pair caps (#6390): thanks without promising points, and hands over nothing', () => {
         const scene = claimRewardScene(
             mission({
